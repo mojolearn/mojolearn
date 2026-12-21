@@ -3367,13 +3367,16 @@ class _ModuleParameters:
         return self._items[self._at - 1]
 
 
-def _bind_module(obj, value):
-    """An optimizer constructed over a model's own parameters (`_ModuleParameters`): bound to that model through the
-    core's bind_params(module=) (training/module_live_params.mojo), the model kept with the optimizer as torch's
-    optimizer keeps its Parameters. Any other value: nothing (its arrays were bound at the construction)."""
-    if type(value) is _ModuleParameters:
-        obj.__dict__["_held_module"] = value._module
-        obj._bind_params(module=value._module)
+def _module_of(params, module):
+    """The construction's `module` (lane w600a): the model whose own parameters an optimizer steps. torch's form
+    `Adam(model.parameters())` names it through `params` (`_ModuleParameters`) and is sent as the core's `module=`
+    value, the form every language takes (training/module_live_params.mojo; the core holds the model and binds the
+    optimizer to its storage). Both forms at once name the model twice and are refused. Layout only."""
+    if type(params) is _ModuleParameters:
+        if module is not None and module is not params._module:
+            raise TypeError("give the optimizer model.parameters() or module=model, not both")
+        return params._module
+    return module
 
 
 def _held_block(value, name, lift):
@@ -3382,8 +3385,8 @@ def _held_block(value, name, lift):
     {'params': [arrays], **options} is ONE TREE value of `name` whose arrays are TREE_ARRAY nodes of the block (the core
     lifts each dict into its `lift` class); any other value its arrays, the block as given. (Deleted: the ParamGroup
     lifting and the group counting.) Layout only: one walk over the groups. Lane w600 (S1): a model's own parameters
-    (`_ModuleParameters`) keep no arrays and send no block: `_bind_module` binds the optimizer to the model after the
-    construction."""
+    (`_ModuleParameters`) keep no arrays and send no block: the construction's `module` (`_module_of`) names the
+    model, and the core binds the optimizer to its storage."""
     if type(value) is _ModuleParameters:
         return (), None, None
     items = list(value) if isinstance(value, (list, tuple)) else ([] if value is None else [value])
