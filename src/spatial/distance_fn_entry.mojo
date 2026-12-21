@@ -29,8 +29,8 @@ zero diagonal; scikit-learn checks finiteness, SciPy does not).
   6   metrics.pairwise.cosine_distances(X, Y)
   7   metrics.pairwise.haversine_distances(X, Y)
   8   metrics.nan_euclidean_distances(X, Y, *, squared, missing_values, copy)
-  9   metrics.pairwise_distances_argmin(X, Y, *, axis, metric, metric_kwargs)              (m,) int64
-  10  metrics.pairwise_distances_argmin_min(X, Y, *, axis, metric, metric_kwargs)          (m,) int64, (m,) float32
+  9   metrics.pairwise_distances_argmin(X, Y, *, axis, metric, metric_kwargs, w, V, VI)    (m,) int64
+  10  metrics.pairwise_distances_argmin_min(X, Y, *, axis, metric, metric_kwargs, w, V, VI) (m,) int64, (m,) float32
   11  metrics.pairwise_distances_chunked(X, Y, *, reduce_func, metric, n_jobs, working_memory, ...)   the row blocks
 
 THE REQUEST (descriptor; every word borrowed until return):
@@ -704,9 +704,10 @@ def _finite_check(addr: Int, count: Int, mode: Int, name: String) raises:
             raise Error("ValueError: Input " + name + " contains NaN.")
 
 
-def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool) raises:
+def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool, who: String) raises:
     """pairwise_distances_argmin's metric_kwargs (a dict lent with its text keys, S-DICT): `p` (Minkowski's) is read;
-    any other key is refused in words (w, V and VI arrays are pairwise_distances' keywords)."""
+    any other key is refused in words (the metric's arrays w, V and VI are this function's own keyword arguments,
+    addresses 2-4, admitted by `_prepare` as pairwise_distances' are)."""
     var count = q[_I_KW_COUNT]
     if count <= 0 or a[_A_KW_VALUES] == 0:
         return
@@ -724,9 +725,9 @@ def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool) raises:
             p = Float32(values[kk])
             given = True
         else:
-            raise Error("TypeError: mojolearn.metrics.pairwise_distances_argmin: metric_kwargs takes the number 'p'; '"
-                        + name + "' is not taken here (pass w, V or VI to pairwise_distances and take the argmin of "
-                        + "its result)")
+            raise Error("TypeError: " + who + ": metric_kwargs takes the number 'p'; '"
+                        + name + "' is not taken here (the metric's arrays are keyword arguments of this function: "
+                        + "w=, V=, VI=)")
 
 
 def _metric_values(metric: Int, k: Int, mut pl: _Plan, f: _F64P, q: _I, scipy_fn: Bool, who: String) raises -> Int:
@@ -1027,7 +1028,7 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
         qq[_I_YDTYPE] = q[_I_XDTYPE]
     var p = Float32(2.0)
     var p_given = False
-    _metric_kwargs_p(a, q, p, p_given)
+    _metric_kwargs_p(a, q, p, p_given, who)
     var ff = List[Float64](length=DISTANCE_FN_FLOATS, fill=0.0)
     for t in range(DISTANCE_FN_FLOATS):  # driver-loop: over the request's float words
         ff[t] = f[t]
