@@ -12,8 +12,8 @@ Mac, after the columns ran; it is no input of a column. tools/release_core_colum
 from pathlib import Path
 
 import release_changed as RC   # tools/ is on sys.path (every caller of this package puts it there)
-from release_core_columns import (ADMIT_FORMAT, ADMIT_TOOL, COLUMNS, EVIDENCE_FORMAT, held_lanes, read_json, sha256,
-                                  word)
+from release_core_columns import (ADMIT_FORMAT, ADMIT_TOOL, COLUMNS, EVIDENCE_FORMAT, RT, held_lanes, read_json,
+                                  sha256, word)
 
 #: the next action of a row by its status, in the old ledger's words (its old readers, tools/release_report.py and
 #: tools/release_requirements.py, are deleted; tools/release_capi.py and THE RELEASE RECORD of tools/ops/verdict_table.py read the rows)
@@ -45,7 +45,9 @@ def evidence_row(column, path, version):
         bad.append("version %s, not %s" % (prov.get("version"), version))
     if prov.get("numeric_mode") != "identical":
         bad.append("a %r library (identical only)" % prov.get("numeric_mode"))
-    if (prov.get("device_code") == 1) != (w == "cpu"):
+    # (lane w525) every CPU column of tools/ops/release_targets.py CPU_COLUMNS (cpu, cpu-arm64-macos) is of the host
+    # library, vendor `cpu` (COLUMNS[w][3])
+    if (prov.get("device_code") == 1) != RT.is_cpu_column(w):
         bad.append("device_code %r is not the %s column's" % (prov.get("device_code"), w))
     if prov.get("vendor") != COLUMNS[w][3]:
         bad.append("vendor %r, not %r" % (prov.get("vendor"), COLUMNS[w][3]))
