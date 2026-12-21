@@ -20,7 +20,8 @@ word and its DK_HAS_* / resident bits OR-ed into ints 0 and 1 by the route (the 
 gives the XDecomp kit kinds). The kit is made once per call and closed on every path (its device buffers return to the
 pool).
 
-THE OPERATION WORD: DECOMP_FN_OP_* below.
+THE OPERATION WORD: DECOMP_FN_OP_* below (lane w530-t13: 7 linalg.inv, 8 linalg.det, 9 linalg.slogdet on lu_factor's and
+solve's route; their request: the section "linalg.inv, linalg.det and linalg.slogdet" below).
 THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0 in0 (a, M, X, or lu: 0 when lu_solve is given lu_factor's RESULT), 1 in1 (b, piv or dictionary), 2 in2
             (lu_solve's b; sparse_encode's init: 0 when not given), 3 out0 (sparse_encode's code; the jl scalar's frame
@@ -80,10 +81,14 @@ from core.result_store import (
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
 from x_decomp.descriptor_schema import XD_DEV_FREE
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
-from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
+from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS, DK_ABS, DK_LOGS
+# lane w530-t13: linalg.inv / det / slogdet (the pinned float64 product, the host split of a data move)
+from checks.numerics import identical_mul64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
     ld_lu_solve_run, ld_lstsq_run,
@@ -99,8 +104,12 @@ comptime DECOMP_FN_OP_LSTSQ = 3
 comptime DECOMP_FN_OP_RANDOMIZED_SVD = 4
 comptime DECOMP_FN_OP_SPARSE_ENCODE = 5
 comptime DECOMP_FN_OP_JL_MIN_DIM = 6
-comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim"
-comptime DECOMP_FN_OPERATION_COUNT = 7
+# lane w530-t13 (2026-12-20): linalg.inv, linalg.det, linalg.slogdet on lu_factor's and solve's route
+comptime DECOMP_FN_OP_INV = 7
+comptime DECOMP_FN_OP_DET = 8
+comptime DECOMP_FN_OP_SLOGDET = 9
+comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet"
+comptime DECOMP_FN_OPERATION_COUNT = 10
 comptime DECOMP_FN_ADDRESSES = 6
 comptime DECOMP_FN_INTS = 24
 comptime DECOMP_FN_FLOATS = 2
@@ -151,6 +160,7 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 def _kit(a: _IntP, q: _IntP) raises -> DKit:
@@ -727,6 +737,312 @@ def _jl_min_dim(a: _IntP, f: _F64P) raises -> Int:
     return 0
 
 
+# ---- linalg.inv, linalg.det and linalg.slogdet (lane w530-t13, 2026-12-20; w522-expose-result.md task T13): SciPy's
+# inv and det and numpy's slogdet on THE LU BODY: lu_factor's route (`_lu_words`) for the factor whose diagonal gives
+# the determinant, and solve's sequence (`_solve_into`) on the identity for the inverse, so every column and every
+# build mode computes them exactly as linalg.lu_factor and linalg.solve do. Stacks (..., M, M) are taken matrix by
+# matrix (a driver loop; each factor is parallel inside its table).
+#
+# THE REQUESTS: input a at address 0 (any rank: its rank at int 8, its extents at ints 9 ..); inv: ints 17
+# check_finite, 18 assume_a (_ASSUME_*), 19 lower; det: int 17 check_finite; slogdet: none.
+
+comptime _ASSUME_NONE = 0
+comptime _ASSUME_GENERAL = 1
+comptime _ASSUME_DIAGONAL = 2
+comptime _ASSUME_UPPER = 3
+comptime _ASSUME_LOWER = 4
+comptime _ASSUME_POS = 5
+comptime _ASSUME_SYM = 6
+comptime _ASSUME_HER = 7
+#: the floor of the log-determinant's logs: x_decomp/decomp_owner_kit.mojo `kit_logdet`'s (FLT_MIN); a factor whose
+#: diagonal holds an exact zero never reaches it (slogdet answers sign 0 and -inf first)
+comptime _LOGDET_FLOOR = 1.1754943508222875e-38
+
+
+def _a_shape(q: _IntP) -> List[Int]:
+    """Input a's shape (its rank_pack / extents_pack words, ints 8 ..)."""
+    var rank = q[_I_B_RANK]
+    var shape = List[Int]()
+    for axis in range(rank):  # small-loop(a's axes: at most 8)
+        shape.append(q[_I_B_RANK + 1 + axis])
+    return shape^
+
+
+def _tuple_text(shape: List[Int]) -> String:
+    """A shape as Python prints the tuple: (2, 3), (4,), ()."""
+    var text = String("(")
+    for axis in range(len(shape)):  # small-loop(the axes)
+        if axis > 0:
+            text += ", "
+        text += String(shape[axis])
+    if len(shape) == 1:
+        text += ","
+    return text + ")"
+
+
+def _shaped(var name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
+    """A field of any rank (rank 0: a scalar; rank > 2 keeps every extent)."""
+    var rank = len(shape)
+    var rows = shape[0] if rank >= 1 else 1
+    var cols = 0
+    if rank >= 2:
+        cols = 1
+        for axis in range(1, rank):  # small-loop(the field's axes)
+            cols *= shape[axis]
+    var field = ResultArray(name^, dtype, rank, rows, cols, data^)
+    if rank > 2:
+        for axis in range(rank):  # small-loop(the field's axes)
+            field.shape.append(shape[axis])
+    return field^
+
+
+def _stack_items(shape: List[Int]) -> Int:
+    var items = 1
+    for axis in range(len(shape) - 2):  # small-loop(the stack's axes)
+        items *= shape[axis]
+    return items
+
+
+def _batch_shape(shape: List[Int]) -> List[Int]:
+    var out = List[Int]()
+    for axis in range(len(shape) - 2):  # small-loop(the stack's axes)
+        out.append(shape[axis])
+    return out^
+
+
+def _all_finite(address: Int, count: Int) -> Bool:
+    """One parallel scan of the count float32 words at address (true for none)."""
+    return count == 0 or host_all_finite_f32_strided(address, count * 4, 4, 1, count)
+
+
+def _structured(src: Int, dst: _F32P, n: Int, assume: Int, lower: Bool):
+    """SciPy's assume_a read of one matrix: 'diagonal' keeps the diagonal, 'upper triangular' / 'lower triangular'
+    that triangle, 'sym' / 'her' the symmetric matrix of the triangle `lower` names (the other entries are never
+    read). Data movement only, rows split across the host's cores; once per matrix."""
+    var s = _F32P(unsafe_from_address=src)
+    var tasks = host_predict_task_count_work(n, n * n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _rows(t: Int) {imm s, imm dst, imm n, imm assume, imm lower, imm chunk}:
+        for i in range(t * chunk, min(n, (t + 1) * chunk)):  # parallel: this task's output rows
+            for j in range(n):
+                var v = Float32(0)
+                if assume == _ASSUME_DIAGONAL:
+                    v = s[i * n + i] if i == j else Float32(0)
+                elif assume == _ASSUME_UPPER:
+                    v = s[i * n + j] if j >= i else Float32(0)
+                elif assume == _ASSUME_LOWER:
+                    v = s[i * n + j] if j <= i else Float32(0)
+                elif lower:
+                    v = s[max(i, j) * n + min(i, j)]
+                else:
+                    v = s[min(i, j) * n + max(i, j)]
+                dst[i * n + j] = v
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+
+
+def _inv(a: _IntP, q: _IntP) raises -> Int:
+    """`linalg.inv(a, overwrite_a=False, check_finite=True, *, assume_a=None, lower=False)` (scipy.linalg._basic.inv):
+    each matrix's inverse is linalg.solve of it and the identity (`_solve_into`: the same route, factor and solve);
+    assume_a reads only the part SciPy reads ('diagonal', a triangle, the symmetric matrix of the `lower` triangle;
+    None and 'general' the whole matrix). SciPy's order: finiteness, rank, square, empty, then the solves; a singular
+    matrix is refused with every singular slice named. Field ainv (a's shape)."""
+    var shape = _a_shape(q)
+    var nd = len(shape)
+    var count = 1
+    for axis in range(nd):  # small-loop(a's axes)
+        count *= shape[axis]
+    var finite = _all_finite(a[_A_IN0], count)
+    if q[_I_P0] != 0 and not finite:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if nd < 2:
+        raise Error("ValueError: Expected at least ndim=2, got a1.ndim=" + String(nd))
+    if shape[nd - 1] != shape[nd - 2]:
+        raise Error("ValueError: Expected square matrix, got a1.shape=" + _tuple_text(shape))
+    var assume = q[_I_P1]
+    if assume == _ASSUME_POS:
+        raise Error("ValueError: mojolearn.linalg.inv: assume_a='pos' is not served (the positive-definite check is "
+                    + "Cholesky's); invert a symmetric positive-definite matrix with linalg.cho_solve(linalg.cho_factor"
+                    + "(a), identity), or pass assume_a='sym'")
+    var lower = q[_I_P2] != 0
+    var n = shape[nd - 1]
+    var cells = n * n
+    var items = _stack_items(shape)
+    var out = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+    var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    if count > 0 and not finite:
+        # check_finite=False with an infinity or NaN: the answer is NaN (the GPU route refuses what the host factor
+        # would carry, so neither runs: every column answers the same)
+        for i in range(count):  # small-loop(the answer's words: no factor ran)
+            out_at[i] = bitcast[DType.float32](UInt32(0x7FC00000))
+    elif count > 0:
+        var identity = List[Float32](length=cells, fill=Float32(0))
+        for i in range(n):  # small-loop(the identity's diagonal)
+            identity[i * n + i] = Float32(1)
+        var copy = List[Float32](length=cells if (assume != _ASSUME_NONE and assume != _ASSUME_GENERAL) else 1,
+                                 fill=Float32(0))
+        var singular_slices = String("")
+        for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
+            var src = a[_A_IN0] + item * cells * 4
+            if assume != _ASSUME_NONE and assume != _ASSUME_GENERAL:
+                _structured(src, _F32P(unsafe_from_address=Int(copy.unsafe_ptr())), n, assume, lower)
+                src = Int(copy.unsafe_ptr())
+            var kit = _kit(a, q)
+            try:
+                var fields = List[ResultArray]()
+                _solve_into(kit, src, n, n, Int(identity.unsafe_ptr()), _Rhs(False, n, n), fields)
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(out_at + item * cells)),
+                              src=_U8P(unsafe_from_address=Int(fields[0].data.unsafe_ptr())), count=cells * 4)
+                var singular = Int(MutPointer[Int64, MutUntrackedOrigin](
+                    unsafe_from_address=Int(fields[1].data.unsafe_ptr()))[])
+                if singular != 0:
+                    if singular_slices.byte_length() > 0:
+                        singular_slices += ", "
+                    singular_slices += String(item)
+            finally:
+                kit.close()
+        _ = len(identity)  # read through their addresses above
+        _ = len(copy)
+        if singular_slices.byte_length() > 0:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("ainv"), MEMBER_F32, shape, out^))
+    return result_mint(-1, fields^)
+
+
+def _factor_of(a: _IntP, q: _IntP, src: Int, n: Int, mut lu: List[Float32], mut piv: List[Int32]) raises -> Int:
+    """lu_factor's factor of the n x n matrix at src (`_lu_words`, the same route) into lu and piv; the first exactly
+    zero diagonal's number or 0. Its own kit, closed on every path (a resident factor's device buffers go back)."""
+    var kit = _kit(a, q)
+    try:
+        var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+        var route = _lu_words(kit, src, n, Int(lu.unsafe_ptr()), Int(piv.unsafe_ptr()), buffers)
+        return route[0]
+    finally:
+        kit.close()
+
+
+def _det(a: _IntP, q: _IntP) raises -> Int:
+    """`linalg.det(a, overwrite_a=False, check_finite=True)` (scipy.linalg._basic.det): the product of the diagonal of
+    lu_factor's U (`_factor_of`), its sign flipped once per row interchange, taken in float64 with pinned products
+    (SciPy promotes the float32 determinant to float64; here the product itself is float64, so it cannot overflow
+    where SciPy's float32 one would). An empty matrix's determinant is 1, a 1 x 1 matrix's is its entry. Field det
+    (float64: a scalar, or the stack's extents)."""
+    var shape = _a_shape(q)
+    var nd = len(shape)
+    var count = 1
+    for axis in range(nd):  # small-loop(a's axes)
+        count *= shape[axis]
+    var finite = _all_finite(a[_A_IN0], count)
+    if q[_I_P0] != 0 and not finite:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if nd < 2:
+        raise Error("ValueError: The input array must be at least two-dimensional.")
+    if shape[nd - 1] != shape[nd - 2]:
+        raise Error("ValueError: Last 2 dimensions of the array must be square but received shape "
+                    + _tuple_text(shape) + ".")
+    var n = shape[nd - 1]
+    var items = _stack_items(shape)
+    var out = List[UInt8](unsafe_uninit_length=max(items * 8, 8))
+    var out_at = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var cells = n * n
+    var lu = List[Float32](length=max(cells, 1), fill=Float32(0))
+    var piv = List[Int32](length=max(n, 1), fill=Int32(0))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        var src = a[_A_IN0] + item * cells * 4
+        if n == 0:
+            out_at[item] = 1.0
+        elif not finite:
+            out_at[item] = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+        elif n == 1:
+            out_at[item] = Float64(_F32P(unsafe_from_address=src)[0])
+        else:
+            _ = _factor_of(a, q, src, n, lu, piv)
+            var product = Float64(1)
+            var flips = 0
+            for i in range(n):  # small-loop(U's diagonal and the pivots, n words, once per matrix)
+                product = identical_mul64(product, Float64(lu[i * n + i]))
+                if Int(piv[i]) != i:
+                    flips += 1
+            out_at[item] = -product if (flips & 1) != 0 else product
+    _ = len(lu)  # written by the factor through its address, read above
+    _ = len(piv)
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("det"), MEMBER_F64, _batch_shape(shape), out^))
+    return result_mint(-1, fields^)
+
+
+def _slogdet(a: _IntP, q: _IntP) raises -> Int:
+    """`linalg.slogdet(a)` (numpy.linalg.slogdet; SciPy has none): (sign, logabsdet) of each matrix from lu_factor's
+    factor (`_factor_of`): an exactly zero diagonal gives (0, -inf); else sign is the product of the diagonal's signs,
+    flipped once per row interchange, and logabsdet the sum of log |u_ii| through the x_decomp elementwise cells and
+    the kit's total (the strided diagonal, OP_ABS, OP_LOGS, rows then sums: x_decomp/decomp_owner_kit.mojo
+    `kit_logdet`'s sequence, one body). float32 (numpy's float32 answer for float32 input). An empty matrix gives
+    (1, 0); a matrix holding an infinity or NaN gives (NaN, NaN). Fields sign and logabsdet (a scalar each, or the
+    stack's extents)."""
+    var shape = _a_shape(q)
+    var nd = len(shape)
+    if nd < 2:
+        raise Error("LinAlgError: " + String(nd) + "-dimensional array given. Array must be at least two-dimensional")
+    if shape[nd - 1] != shape[nd - 2]:
+        raise Error("LinAlgError: Last 2 dimensions of the array must be square")
+    var count = 1
+    for axis in range(nd):  # small-loop(a's axes)
+        count *= shape[axis]
+    var finite = _all_finite(a[_A_IN0], count)
+    var n = shape[nd - 1]
+    var items = _stack_items(shape)
+    var signs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var logs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var sign_at = _F32P(unsafe_from_address=Int(signs.unsafe_ptr()))
+    var log_at = _F32P(unsafe_from_address=Int(logs.unsafe_ptr()))
+    var cells = n * n
+    var lu = List[Float32](length=max(cells, 1), fill=Float32(0))
+    var piv = List[Int32](length=max(n, 1), fill=Int32(0))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        if n == 0:
+            sign_at[item] = Float32(1)
+            log_at[item] = Float32(0)
+            continue
+        if not finite:
+            sign_at[item] = bitcast[DType.float32](UInt32(0x7FC00000))
+            log_at[item] = bitcast[DType.float32](UInt32(0x7FC00000))
+            continue
+        var singular = _factor_of(a, q, a[_A_IN0] + item * cells * 4, n, lu, piv)
+        if singular != 0:
+            sign_at[item] = Float32(0)
+            log_at[item] = bitcast[DType.float32](UInt32(0xFF800000))  # -inf
+            continue
+        var negative = 0
+        for i in range(n):  # small-loop(U's diagonal signs and the pivots, n words, once per matrix)
+            if lu[i * n + i] < Float32(0):
+                negative += 1
+            if Int(piv[i]) != i:
+                negative += 1
+        sign_at[item] = Float32(-1) if (negative & 1) != 0 else Float32(1)
+        var kit = _kit(a, q)
+        try:
+            var held = kit.borrow(Int(lu.unsafe_ptr()), n, n)
+            var diagonal = kit.strided(held, n, n + 1, 0)
+            var absolute = kit.ew(DK_ABS, diagonal)
+            var logged = kit.ew(DK_LOGS, absolute, scalar=_LOGDET_FLOOR)
+            var total = kit.colsum(kit.rowsum(logged))
+            log_at[item] = Float32(kit.word(total))
+        finally:
+            kit.close()
+    _ = len(lu)  # read and written through their addresses above
+    _ = len(piv)
+    var batch = _batch_shape(shape)
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("sign"), MEMBER_F32, batch, signs^))
+    fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
+    return result_mint(-1, fields^)
+
+
 def decomp_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -751,6 +1067,12 @@ def decomp_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _sparse_encode(a, q, f)
         elif operation == DECOMP_FN_OP_JL_MIN_DIM:
             word = _jl_min_dim(a, f)
+        elif operation == DECOMP_FN_OP_INV:
+            word = _inv(a, q)
+        elif operation == DECOMP_FN_OP_DET:
+            word = _det(a, q)
+        elif operation == DECOMP_FN_OP_SLOGDET:
+            word = _slogdet(a, q)
         else:
             raise Error("RuntimeError: unknown decomposition function operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = word

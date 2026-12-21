@@ -464,7 +464,8 @@ def kit_eye[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], n: Int) raise
 
 
 def kit_inv[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES], a: Int) raises -> Int:
-    """`_inv(k, A)`: A^-1 through the LU solve of the identity."""
+    """`_inv(k, A)`: A^-1 through the LU solve of the identity (the LU kernels XD_LU / XD_LU_SOLVE run, the factor and
+    solve linalg.inv takes through linalg.solve's route: x_decomp/fn_entry.mojo `_inv`; lane w530-t13)."""
     var piv = List[Int32]()
     var factored = kit_lu[E, D, RES, X](kit, a, piv)
     if factored[1] != 0:
@@ -477,7 +478,9 @@ def kit_inv[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES],
 
 
 def kit_logdet[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES], a: Int) raises -> Float64:
-    """`_logdet(k, A)`: the sum of log|diag(LU)| (the LU's info not read)."""
+    """`_logdet(k, A)`: the sum of log|diag(LU)| (the LU's info not read). The same cells in the same order as
+    linalg.slogdet's logabsdet (x_decomp/fn_entry.mojo `_slogdet`: the strided diagonal, OP_ABS, OP_LOGS at FLT_MIN,
+    rows then sums; lane w530-t13), one body."""
     var piv = List[Int32]()
     var factored = kit_lu[E, D, RES, X](kit, a, piv)
     var diagonal = kit_diag(kit, factored[0])
