@@ -32,6 +32,12 @@ its ordinary call, on one device):
     StandardScaler's sample_weight carried to every block), the Gaussian process classifier's fit (class ranges),
     RBFSampler's transform, the scalers' transform and inverse_transform and the classifier's predict / predict_proba
     (row blocks), the forecasters' fits over several series and their predict / forecast (series ranges).
+  kept (parallel/parallel_devices_kept.mojo; lane w540-p4, NO_DUPLICATES P4: were the classes ParallelForestPredictor,
+    ParallelQueries, ReferenceShardedNeighbors and DistributedIVFIndex): the forests' predict / predict_proba (a fitted
+    copy per fit and device list whose groves pool spans the devices), the neighbors' kneighbors, radius_neighbors,
+    predict, predict_proba and KernelDensity's score_samples (row blocks of rows_per_shard rows, or the fitted rows
+    split into reference blocks of reference_rows_per_shard rows), IVFIndex's search (the index's parts on the
+    devices). Each keeps its per-device state between calls, made once per fit.
 
 ONE DEVICE (lane w520-d2a, item 8) never reaches this entry: a list of one device (device 0) resolves to no `devices`
 (core/member_devices.mojo `_one_device`), so the estimator's fit and calls take the ordinary path, the same
@@ -88,7 +94,8 @@ from parallel.parallel_devices_shard import (
     devices_fit_es_split, devices_series_call, devices_int_value, devices_param,
 )
 from parallel.parallel_devices_kept import (
-    devices_forest_predict, devices_neighbors_call, devices_ivf_search, DEVICES_FOREST_CLASSES,
+    devices_forest_predict, devices_neighbors_call, devices_ivf_search, devices_forest_class,
+    devices_neighbors_class, DEVICES_IVF_SEARCH,
 )
 
 #: the drivers' entry table (core/member_devices.mojo MEMBER_DEVICES_TABLE; routed by parallel/function_rows_devices.mojo)
@@ -472,6 +479,21 @@ def _call(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
     var handle = entry[].handle
     var op = r[].operation
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    # lane w540-p4 (NO_DUPLICATES P4): the drivers that keep per-device state between calls
+    # (parallel/parallel_devices_kept.mojo; were ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors and
+    # DistributedIVFIndex)
+    if devices_forest_class(name) and query < 0 and (op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA):
+        ref forest_kept = _KeptP(unsafe_from_address=r[].kept)[]
+        if devices_forest_predict(entry, handle, op, call, keys, values, r[].second, forest_kept, r[].x_inout,
+                                  r[].decided, devices):
+            return
+    if devices_neighbors_class(name):
+        ref query_kept = _KeptP(unsafe_from_address=r[].kept)[]
+        if devices_neighbors_call(entry, handle, op, call, keys, values, r[].second, query_kept, devices):
+            return
+    if name == "IVFIndex" and op == MEMBER_OP_PREDICT and query == DEVICES_IVF_SEARCH:
+        if devices_ivf_search(entry, handle, call, r[].second, devices):
+            return
     if query < 0:
         if (name == "SVC" or name == "SVR") and (op == MEMBER_OP_PREDICT or (op == MEMBER_OP_DECISION
                                                                            and name == "SVC")):
