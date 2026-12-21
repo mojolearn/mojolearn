@@ -1,12 +1,12 @@
-diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
---- a/ensemble/meta_more_run.mojo
-+++ b/ensemble/meta_more_run.mojo
-@@ -420,7 +420,7 @@ def threshold_codes(scores: Int, wide: Bool, n: Int, threshold: Float64, neg: Int, pos: Int, dst: Int):
-         var codes = _I32P(unsafe_from_address=dst)
-         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-             var s = _F64P(unsafe_from_address=scores)[r] if wide else Float64(_F32P(unsafe_from_address=scores)[r])
--            codes[r] = Int32(pos) if s >= threshold else Int32(neg)
-+            codes[r] = Int32(pos) if s > threshold else Int32(neg)  # SABOTAGE (threshold-strict): at the threshold is negative
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -1560,7 +1560,7 @@ def threshold_row(scores: MutPointer[UInt64, MutAnyOrigin], r: Int, threshold: UInt64, neg: Int32, pos: Int32,
+         return neg
+     if strict != 0:
+         return pos if sf64_lt(threshold, s) else neg
+-    return neg if sf64_lt(s, threshold) else pos
++    return pos if sf64_lt(threshold, s) else neg  # SABOTAGE (threshold-strict): at the threshold is negative
 
-     host_parallelize(task, tasks)
 
+ def ovo_vote_kernel(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int64,

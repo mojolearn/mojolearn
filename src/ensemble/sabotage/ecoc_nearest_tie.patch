@@ -1,12 +1,12 @@
-diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
---- a/ensemble/meta_more_run.mojo
-+++ b/ensemble/meta_more_run.mojo
-@@ -235,7 +235,7 @@ def ecoc_nearest(scores: Int, n: Int, m: Int, book: List[Float64], k: Int, dst: Int):
-                 for j in range(m):  # small-loop(one code row's bits)
-                     var diff = y[r * m + j] - b[c * m + j]
-                     d2 += identical_mul64(diff, diff)
--                if c == 0 or d2 < top:
-+                if c == 0 or d2 <= top:  # SABOTAGE (ecoc-nearest-tie): a tie goes to the last class
-                     top = d2
-                     best = c
-             codes[r] = Int32(best)
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -1544,7 +1544,7 @@ def ecoc_nearest_row(scores: MutPointer[UInt64, MutAnyOrigin], book: MutPointer[UInt64, MutAnyOrigin], m: Int, k: Int,
+         for j in range(m):
+             var diff = sf64_sub(scores.unsafe_load(r * m + j), book.unsafe_load(c * m + j))
+             d2 = sf64_add(d2, sf64_mul(diff, diff))
+-        if c == 0 or sf64_lt(d2, top):
++        if c == 0 or not sf64_lt(top, d2):  # SABOTAGE (ecoc-nearest-tie): a tie goes to the last class
+             top = d2
+             best = c
+     return Int32(best)

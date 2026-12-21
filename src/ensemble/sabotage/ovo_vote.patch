@@ -1,12 +1,12 @@
-diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
---- a/ensemble/meta_more_run.mojo
-+++ b/ensemble/meta_more_run.mojo
-@@ -144,7 +144,7 @@ def ovo_vote(codes_at: List[Int], conf_at: List[Int], n: Int, k: Int, dst: Int):
-                     if code == 0:
-                         votes[i] += 1.0
-                     elif code == 1:
--                        votes[j] += 1.0
-+                        votes[i] += 1.0  # SABOTAGE (ovo-vote): a pair's vote for its second class goes to its first
-                     p += 1
-             for c in range(k):  # small-loop(one row's classes)
-                 var s = sums[c]
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -1520,7 +1520,7 @@ def ovo_vote_row(codes: MutPointer[Int32, MutAnyOrigin], confs: MutPointer[UInt32, MutAnyOrigin], n: Int, k: Int,
+         for i in range(c):
+             var p = _ovo_pair(i, c, k)
+             s = sf64_add(s, sf64_from_f32(bitcast[DType.float32](confs.unsafe_load(p * n + r))))
+-            if codes.unsafe_load(p * n + r) == 1:
++            if codes.unsafe_load(p * n + r) == 0:  # SABOTAGE (ovo-vote): a pair's vote for its first class goes to its second
+                 votes += 1
+         for j in range(c + 1, k):
+             var p = _ovo_pair(c, j, k)

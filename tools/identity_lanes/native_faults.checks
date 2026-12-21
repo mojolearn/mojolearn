@@ -1931,13 +1931,14 @@ capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_simpson_weight.patch	
 # coverage-c-integ-run-no-x-gpu: signal/device/sig_device.mojo sig_integ_run_kernel ignores x (device only);
 # integrate.simpson and cumulative_trapezoid with x on a GPU column
 capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_run_no_x_gpu.patch	# column: gpu
-# lane w550-a7 ovo-vote: ensemble/meta_more_run.mojo ovo_vote gives a pair's vote for its second class to its first;
-# OneVsOneClassifier predict / decision_function (the meta-estimator's verify cases also move)
+# lane w550-a7 ovo-vote (audit w550-a7a: the body moved to the glue): xtrees/ops_device_elem.mojo ovo_vote_row gives a
+# pair's vote for its first class to its second (host column and kernel alike); OneVsOneClassifier predict /
+# decision_function (the meta-estimator's verify cases also move)
 checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/ovo_vote.patch
-# lane w550-a7 ecoc-nearest-tie: ensemble/meta_more_run.mojo ecoc_nearest gives a tie to the last class;
+# lane w550-a7 ecoc-nearest-tie: xtrees/ops_device_elem.mojo ecoc_nearest_row gives a tie to the last class;
 # OutputCodeClassifier.predict
 checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/ecoc_nearest_tie.patch
-# lane w550-a7 threshold-strict: ensemble/meta_more_run.mojo threshold_codes makes a score at the threshold negative;
+# lane w550-a7 threshold-strict: xtrees/ops_device_elem.mojo threshold_row makes a score at the threshold negative;
 # FixedThresholdClassifier / TunedThresholdClassifierCV predict and the tuned candidates' labels
 checks/native_tests/meta_more_bodies.mojo	ensemble/sabotage/threshold_strict.patch
 # lane w550-a7 interp-right-end: ensemble/meta_more_run.mojo interp measures from the wrong knot;

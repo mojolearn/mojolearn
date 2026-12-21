@@ -1,75 +1,109 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE MORE KINDS' BODIES, ON HAND-WORKED INPUTS (lane w550-a7; ensemble/meta_more_run.mojo, `mquantile` the grid of
-model_selection/inspection_run.mojo). Each expected value is worked out by hand below from scikit-learn
-1.9.1's / numpy's / scipy's definitions (never by calling the body under test):
+"""THE MORE KINDS' BODIES, ON HAND-WORKED INPUTS (lane w550-a7, reworked by audit w550-a7a): the per-row stages'
+host column (xtrees/ops_device_elem.mojo `ovo_vote_host`, `ecoc_nearest_host`, `threshold_codes_host`: the one body
+per row the device kernels run too), the library's row argmax (xtrees/ops.mojo `argmax_rows`, XT_ARGMAX_ROWS'
+host column) and ensemble/meta_more_run.mojo's candidate stages, `mquantile` the grid of
+model_selection/inspection_run.mojo. Each expected value is worked out by hand below from scikit-learn 1.9.1's /
+numpy's / scipy's definitions (never by calling the body under test):
 
-  ovo_vote (multiclass.py `_ovr_decision_function`), k = 3, one row: pair codes (0,1)->1, (0,2)->0, (1,2)->1 give one
-    vote each to classes 1, 0 and 2; confidences 0.5, -0.25, 1.0 give sums -0.5 + 0.25 = -0.25 (class 0),
-    0.5 - 1.0 = -0.5 (class 1), -0.25 + 1.0 = 0.75 (class 2); decision = 1 + s / (3 (|s| + 1)):
-    1 - 0.25 / 3.75, 1 - 0.5 / 4.5, 1 + 0.75 / 5.25; its argmax is class 2.
-  ovo_binary_codes: decision column 1 of rows [0, -0.2], [0, 0.3] above 0.0 -> codes 0, 1.
-  argmax_rows_f64: [1, 3, 3] -> 1 (numpy: the first largest).
-  ecoc_nearest (pairwise_distances_argmin): book [[1, -1], [-1, 1]]; row [0.9, -0.8] -> class 0, [-0.1, 0.2] -> 1, the
-    tie [0, 0] -> 0.
+  ovo vote (multiclass.py `_ovr_decision_function`), k = 3, one row, A TIE OF VOTES: pair codes (0,1)->1, (0,2)->0,
+    (1,2)->1 give one vote each to classes 1, 0 and 2; confidences 0.5, -0.25, 1.0: sum[i] -= c, sum[j] += c pair by
+    pair gives class 0: -0.5 + 0.25 = -0.25, class 1: 0.5 - 1.0 = -0.5, class 2: -0.25 + 1.0 = 0.75; decision =
+    votes + s / (3 (|s| + 1)): 1 - 0.25 / 3.75, 1 - 0.5 / 4.5, 1 + 0.75 / 5.25: the confidences break the tie, the
+    argmax is class 2. All confidences 0 with the same codes: every class 1.0 exactly, the argmax the first, class 0.
+  argmax (numpy's first largest): [1, 3, 3] -> 1.
+  nearest code (pairwise_distances_argmin, euclidean): book [[1, -1], [-1, 1]]; row [0.9, -0.8]: squared distances
+    0.01 + 0.04 = 0.05 and 3.61 + 3.24 = 6.85 -> class 0; row [-0.1, 0.2]: to class 0 (-1.1)^2 + (1.2)^2 = 1.21 +
+    1.44 = 2.65, to class 1 (0.9)^2 + (-0.8)^2 = 0.81 + 0.64 = 1.45 -> class 1; the tie [0, 0] (2 and 2) -> the
+    first, class 0.
+  threshold (FixedThresholdClassifier `_threshold_scores_to_class_labels`, threshold 0.5, negative 0, positive 1):
+    scores 0.2, 0.5, 0.8 -> 0, 1, 1 (a score AT the threshold is positive); strict (OneVsOne's two-class `Y >
+    thresh`): 0, 0, 1.
   linspace (numpy): (0, 1, 5) -> 0, 0.25, 0.5, 0.75, 1; (2, 2, 3) -> 2, 2, 2.
   interp (numpy), xp [0, 1, 2], fp [0, 10, 20]: 0.5 -> 5, -1 -> 0, 3 -> 20, 2 -> 20.
   tuned_objective: two folds over [0, 1] scoring [1, 0] and [0, 3] -> means 0.5, 1.5, best index 1.
   self_select: probabilities [[0.9, 0.1], [0.4, 0.6], [0.5, 0.5]]: threshold 0.55 picks rows 0, 1 (classes 0, 1);
     k_best 1 picks row 0; k_best 5 picks every row.
-  threshold_codes: scores 0.2, 0.5, 0.8 at 0.5 (negative 0, positive 1) -> 0, 1, 1 (at the threshold is positive).
   chain_order_valid: [1, 0] is a permutation of two outputs, [0, 0] is not.
+  stream_permutation: RandomStream's permutation of 5 holds each of 0 .. 4 once.
   mquantile (scipy mquantiles, alphap = betap = 0.4) of [1, 2, 3, 4]: p = 0 gives aleph 0.4, clipped to k 1, gamma 0:
     x[0] = 1; p = 1 gives aleph 4.6, clipped to k 3, gamma 1: x[3] = 4.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
+from xtrees.ops_device_elem import ovo_vote_host, ecoc_nearest_host, threshold_codes_host
+from xtrees.ops import argmax_rows
 from ensemble.meta_more_run import (
-    ovo_vote, ovo_binary_codes, argmax_rows_f64, ecoc_nearest, linspace, interp, tuned_objective, self_select,
-    threshold_codes, chain_order_valid, mquantile,
+    linspace, interp, tuned_objective, self_select, chain_order_valid, mquantile, stream_permutation,
 )
 
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
-def test_ovo_vote() raises:
-    var c0: List[Int32] = [1]
-    var c1: List[Int32] = [0]
-    var c2: List[Int32] = [1]
-    var f0: List[Float32] = [0.5]
-    var f1: List[Float32] = [-0.25]
-    var f2: List[Float32] = [1.0]
-    var codes: List[Int] = [Int(c0.unsafe_ptr()), Int(c1.unsafe_ptr()), Int(c2.unsafe_ptr())]
-    var confs: List[Int] = [Int(f0.unsafe_ptr()), Int(f1.unsafe_ptr()), Int(f2.unsafe_ptr())]
+
+def _p64(values: List[Float64]) -> _F64P:
+    return _F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _p32(values: List[Float32]) -> _F32P:
+    return _F32P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _pi(values: List[Int32]) -> _I32P:
+    return _I32P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def test_ovo_vote_tie() raises:
+    # pair-major: pairs (0,1), (0,2), (1,2), one row each
+    var codes: List[Int32] = [1, 0, 1]
+    var confs: List[Float32] = [0.5, -0.25, 1.0]
     var out = List[Float64](length=3, fill=0.0)
-    ovo_vote(codes, confs, 1, 3, Int(out.unsafe_ptr()))
-    require(out[0] == 1.0 - 0.25 / 3.75, "ovo_vote: class 0 is one vote and -0.25 / 3.75")
-    require(out[1] == 1.0 - 0.5 / 4.5, "ovo_vote: class 1 is one vote and -0.5 / 4.5")
-    require(out[2] == 1.0 + 0.75 / 5.25, "ovo_vote: class 2 is one vote and 0.75 / 5.25")
+    ovo_vote_host(_pi(codes), _p32(confs), 1, 3, _p64(out))
+    require(out[0] == 1.0 - 0.25 / 3.75, "ovo vote: class 0 is one vote and -0.25 / 3.75")
+    require(out[1] == 1.0 - 0.5 / 4.5, "ovo vote: class 1 is one vote and -0.5 / 4.5")
+    require(out[2] == 1.0 + 0.75 / 5.25, "ovo vote: class 2 is one vote and 0.75 / 5.25")
     var best = List[Int32](length=1, fill=Int32(-1))
-    argmax_rows_f64(Int(out.unsafe_ptr()), 1, 3, Int(best.unsafe_ptr()))
-    require(best[0] == 2, "ovo_vote: the argmax is class 2")
-    _ = len(c0) + len(c1) + len(c2) + len(f0) + len(f1) + len(f2)
+    argmax_rows(_p64(out), 1, 3, _pi(best))
+    require(best[0] == 2, "ovo vote: the tied votes go to class 2 by its confidence")
+    var zeros: List[Float32] = [0.0, 0.0, 0.0]
+    var flat = List[Float64](length=3, fill=-1.0)
+    ovo_vote_host(_pi(codes), _p32(zeros), 1, 3, _p64(flat))
+    require(flat[0] == 1.0 and flat[1] == 1.0 and flat[2] == 1.0, "ovo vote: a full tie is one vote each")
+    argmax_rows(_p64(flat), 1, 3, _pi(best))
+    require(best[0] == 0, "ovo vote: a full tie goes to the first class")
+    _ = len(codes) + len(confs) + len(zeros)
 
 
-def test_ovo_binary_and_argmax() raises:
-    var y: List[Float64] = [0.0, -0.2, 0.0, 0.3]
-    var codes = List[Int32](length=2, fill=Int32(-1))
-    ovo_binary_codes(Int(y.unsafe_ptr()), 2, 0.0, Int(codes.unsafe_ptr()))
-    require(codes[0] == 0 and codes[1] == 1, "ovo_binary_codes: class 1 where its decision is above 0")
+def test_argmax_first() raises:
     var row: List[Float64] = [1.0, 3.0, 3.0]
     var best = List[Int32](length=1, fill=Int32(-1))
-    argmax_rows_f64(Int(row.unsafe_ptr()), 1, 3, Int(best.unsafe_ptr()))
-    require(best[0] == 1, "argmax_rows_f64: the first largest")
+    argmax_rows(_p64(row), 1, 3, _pi(best))
+    require(best[0] == 1, "argmax: the first largest")
+    _ = len(row)
 
 
 def test_ecoc_nearest() raises:
     var book: List[Float64] = [1.0, -1.0, -1.0, 1.0]
     var scores: List[Float64] = [0.9, -0.8, -0.1, 0.2, 0.0, 0.0]
     var codes = List[Int32](length=3, fill=Int32(-1))
-    ecoc_nearest(Int(scores.unsafe_ptr()), 3, 2, book, 2, Int(codes.unsafe_ptr()))
-    require(codes[0] == 0, "ecoc_nearest: [0.9, -0.8] is nearest class 0")
-    require(codes[1] == 1, "ecoc_nearest: [-0.1, 0.2] is nearest class 1")
-    require(codes[2] == 0, "ecoc_nearest: a tie goes to the first class")
+    ecoc_nearest_host(_p64(scores), _p64(book), 3, 2, 2, _pi(codes))
+    require(codes[0] == 0, "nearest code: [0.9, -0.8] is nearest class 0")
+    require(codes[1] == 1, "nearest code: [-0.1, 0.2] is nearest class 1")
+    require(codes[2] == 0, "nearest code: a tie goes to the first class")
+    _ = len(book) + len(scores)
+
+
+def test_threshold_at() raises:
+    var scores: List[Float64] = [0.2, 0.5, 0.8]
+    var codes = List[Int32](length=3, fill=Int32(-1))
+    threshold_codes_host(_p64(scores), 3, 0.5, 0, 1, 0, _pi(codes))
+    require(codes[0] == 0 and codes[1] == 1 and codes[2] == 1, "threshold: at or above the threshold is positive")
+    threshold_codes_host(_p64(scores), 3, 0.5, 0, 1, 1, _pi(codes))
+    require(codes[0] == 0 and codes[1] == 0 and codes[2] == 1, "threshold strict: only above the threshold")
+    _ = len(scores)
 
 
 def test_linspace_interp() raises:
@@ -120,15 +154,19 @@ def test_self_select() raises:
     require(len(every) == 3, "self_select k_best above the rows: every row")
 
 
-def test_threshold_and_order() raises:
-    var scores: List[Float64] = [0.2, 0.5, 0.8]
-    var codes = List[Int32](length=3, fill=Int32(-1))
-    threshold_codes(Int(scores.unsafe_ptr()), True, 3, 0.5, 0, 1, Int(codes.unsafe_ptr()))
-    require(codes[0] == 0 and codes[1] == 1 and codes[2] == 1, "threshold_codes: at or above the threshold")
+def test_order_and_permutation() raises:
     var ok: List[Int] = [1, 0]
     var bad: List[Int] = [0, 0]
     require(chain_order_valid(ok, 2), "chain_order_valid: [1, 0]")
     require(not chain_order_valid(bad, 2), "chain_order_valid: [0, 0] is no permutation")
+    var drawn = stream_permutation(UInt64(7), UInt64(1), 5)
+    var seen = List[Int](length=5, fill=0)
+    for i in range(5):
+        var v = Int(drawn[i])
+        require(v >= 0 and v < 5, "stream_permutation: every element in [0, 5)")
+        seen[v] += 1
+    for i in range(5):
+        require(seen[i] == 1, "stream_permutation: each element once")
 
 
 def test_mquantile() raises:
