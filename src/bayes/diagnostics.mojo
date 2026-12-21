@@ -67,7 +67,7 @@ from core.soft_f64 import SF64_SIGN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from bayes.common import U64P, u64p
-from bayes.d64_normal import d64_normal_inv_cdf
+from core.special_d64 import sd_ndtri  # lane w530-t1: the one float64 normal quantile (bayes/d64_normal.mojo deleted)
 
 comptime DIAG_RHAT = 0
 comptime DIAG_ESS = 1
@@ -262,7 +262,7 @@ def z_scale(src: U64P, count: Int, s: U64P, dst: U64P):
         var lo = _lower(s, count, k)
         var hi = _upper(s, count, k)
         var rank = ddiv(dfrom_int(lo + 1 + hi), D64_TWO)
-        dst[i] = d64_normal_inv_cdf(ddiv(dsub(rank, _Q375), den))
+        dst[i] = sd_ndtri(ddiv(dsub(rank, _Q375), den))
 
 
 def fold_abs(src: U64P, count: Int, s: U64P, dst: U64P):
