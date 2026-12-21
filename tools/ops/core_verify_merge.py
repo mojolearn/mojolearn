@@ -36,7 +36,6 @@ Serial by nature: a few dozen small JSON files read once and two files written (
 """
 import json
 import platform
-import re
 import sys
 from pathlib import Path
 
@@ -73,16 +72,15 @@ def read_int(path, default=None):
 
 
 def index_counts(root=SRC):
-    """audit verify-parts (2026-12-09): the index's lane count and each unit's (core/verify_table.mojo
-    VERIFY_LANE_COUNT, VERIFY_TABLE_UNITS; core/verify_table_<unit>.mojo VERIFY_<UNIT>_LANE_COUNT), the generated
-    tables of the tree the column runs from: the coverage a merged column is held to."""
-    index = (root / "core" / "verify_table.mojo").read_text()
-    total = int(re.search(r"^comptime VERIFY_LANE_COUNT = (\d+)$", index, re.M).group(1))
-    names = re.search(r'^comptime VERIFY_TABLE_UNITS: StaticString = "(.*)"$', index, re.M).group(1).split("\\n")
-    per = {}
-    for u in names:
-        text = (root / "core" / ("verify_table_%s.mojo" % u)).read_text()
-        per[u] = int(re.search(r"^comptime VERIFY_%s_LANE_COUNT = (\d+)$" % u.upper(), text, re.M).group(1))
+    """audit verify-parts (2026-12-09): the index's lane count and each unit's, the tables of the tree the column runs
+    from: the coverage a merged column is held to. Lane w591: read from the data files beside ROOT's tree
+    (tools/ops/verify_data.py: the index's lane count, and per unit the lanes the index places in its table, which
+    every table file must hold: core/verify_data.mojo refuses one that does not)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import verify_data as VD  # tools/ops
+    models = Path(root).parent / "python_capi" / "mojolearn_capi" / "models"
+    total = VD.index(models)["lanes"]
+    per = {u: VD.table(u, models)["lanes"] for u in VD.index(models)["tables"]}
     return total, per
 
 
