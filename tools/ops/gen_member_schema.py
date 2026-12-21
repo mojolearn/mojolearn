@@ -6519,7 +6519,7 @@ HASH_OUT = SRC / "core" / "member_schema_hash.mojo"
 #: the C root (capi/mojolearn_core_capi.mojo) ONLY: the front of a split build compiles it, no family unit does, and
 #: every other reader asks at run time (core/package_version_read.mojo `package_version()`: the process slot the C
 #: handshake publishes, else the front's own mojolearn_core_version). So a release's version bump moves the front's
-#: bytes and nothing of a unit; tools/ops/capi_split.py keys the front without this module (KEY_FRONT_SKIP, with the
+#: bytes and nothing of a unit; tools/ops/capi_split.py keys the front without this module (KEY_VERSION_MODULE, with the
 #: proof that the C root is its only importer) and tools/ops/check_versions.py checks it against capi/VERSION.txt.
 PACKAGE_VERSION_OUT = SRC / "core" / "package_version.mojo"
 
@@ -6546,7 +6546,7 @@ def package_version_text():
         '"""The package version, the one literal of it in the C library (audit changed-only, 2026-12-10, D1). Imported by',
         'capi/mojolearn_core_capi.mojo ONLY (the front of a split build): every other reader calls',
         'core/package_version_read.mojo `package_version()` at run time, so no family unit compiles the version and a',
-        'release moves no unit\'s bytes (tools/ops/capi_split.py KEY_FRONT_SKIP checks the importers)."""',
+        'release moves no unit\'s bytes (tools/ops/capi_split.py KEY_VERSION_MODULE checks the importers)."""',
         "",
         "# The package version (capi/VERSION.txt).",
         "comptime PACKAGE_VERSION: StaticString = %s" % mojo_str(package_version()),
