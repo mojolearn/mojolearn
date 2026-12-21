@@ -127,7 +127,7 @@ def ovo_vote(codes_at: List[Int], conf_at: List[Int], n: Int, k: Int, dst: Int):
     def task(unit: Int) {imm codes_list, imm conf_list, imm n, imm k, imm pairs, imm dst, imm chunk}:
         var codes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_list)
         var confs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=conf_list)
-        var out = _F64P(unsafe_from_address=dst)
+        var res = _F64P(unsafe_from_address=dst)
         var votes = List[Float64](length=max(k, 1), fill=0.0)
         var sums = List[Float64](length=max(k, 1), fill=0.0)
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
@@ -149,7 +149,7 @@ def ovo_vote(codes_at: List[Int], conf_at: List[Int], n: Int, k: Int, dst: Int):
             for c in range(k):  # small-loop(one row's classes)
                 var s = sums[c]
                 var a = s if s >= 0.0 else -s
-                out[r * k + c] = votes[c] + s / identical_mul64(3.0, a + 1.0)
+                res[r * k + c] = votes[c] + s / identical_mul64(3.0, a + 1.0)
         _ = len(votes)
         _ = len(sums)
 
@@ -294,6 +294,52 @@ def chain_columns_copy(src: Int, n: Int, d_src: Int, d_dst: Int, dst: Int):
     host_parallelize(task, tasks)
 
 
+def chain_rows_place(src: Int, n: Int, d: Int, dst: Int, width: Int):
+    """The float32 rows at `src` (n x d) as the first d columns of the rows at `dst` (n x width): the augmented X of a
+    chain, its later columns filled by the chain. Rows split over the host's cores."""
+    var tasks = host_predict_task_count_work(n, n * max(d, 1))
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(unit: Int) {imm src, imm n, imm d, imm dst, imm width, imm chunk}:
+        var a = _F32P(unsafe_from_address=src)
+        var b = _F32P(unsafe_from_address=dst)
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            for c in range(d):  # native data loop (one row's columns)
+                b[r * width + c] = a[r * d + c]
+
+    host_parallelize(task, tasks)
+
+
+def column_words(src: Int, n: Int, stride: Int, col: Int, dst: Int):
+    """Column `col` of the 4-byte words at `src` (n x stride, row-major) as n dense words at `dst`, bit for bit (an
+    output's int32 codes or float32 targets). Rows split over the host's cores."""
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(unit: Int) {imm src, imm n, imm stride, imm col, imm dst, imm chunk}:
+        var a = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+        var b = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            b[r] = a[r * stride + col]
+
+    host_parallelize(task, tasks)
+
+
+def chain_target_put(dst: Int, n: Int, width: Int, col: Int, y: Int, t: Int, which: Int):
+    """cv=None: column `col` of the augmented float32 rows at `dst` (n x width) set to output `which` of the float32
+    targets at `y` (n x t), as given (scikit-learn's `X_aug = hstack((X, Y[:, order]))`). Rows over the host's cores."""
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(unit: Int) {imm dst, imm n, imm width, imm col, imm y, imm t, imm which, imm chunk}:
+        var a = _F32P(unsafe_from_address=dst)
+        var b = _F32P(unsafe_from_address=y)
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            a[r * width + col] = b[r * t + which]
+
+    host_parallelize(task, tasks)
+
+
 def chain_column_put(dst: Int, n: Int, width: Int, col: Int, src: Int, stride: Int, at: Int):
     """Column `col` of the float32 rows at `dst` (n x width) set to column `at` of the float64 rows at `src`
     (n x stride), rounded once to float32 (the augmented X a later member reads). Rows split over the host's cores."""
@@ -314,19 +360,19 @@ def chain_column_put(dst: Int, n: Int, width: Int, col: Int, src: Int, stride: I
 
 def self_select(proba: Int, n_u: Int, k: Int, criterion: Int, threshold: Float64, k_best: Int,
                 mut chosen: List[Int], mut codes: List[Int32]):
-    """One self-training round's selection (semi_supervised/_self_training.py fit): per unlabelled row (float32
+    """One self-training round's selection (semi_supervised/_self_training.py fit): per unlabelled row (float64
     probabilities at `proba`, n_u x k) its predicted class (the first largest probability) and that probability;
     criterion 'threshold' (0): the rows whose probability is above `threshold`; 'k_best' (1): the k_best largest (every
     row when k_best >= n_u; scikit-learn's argpartition leaves ties to chance, here the earlier row wins). `chosen`
     gets the positions among the unlabelled rows in ascending order, `codes` their classes. Once per round."""
     var best = List[Int32](length=max(n_u, 1), fill=Int32(0))
     var top = List[Float64](length=max(n_u, 1), fill=0.0)
-    var p = _F32P(unsafe_from_address=proba)
+    var p = _F64P(unsafe_from_address=proba)
     for r in range(n_u):  # native data loop (one round's unlabelled rows: the argmax and the top probability)
         var b = 0
-        var v = Float64(p[r * k])
+        var v = p[r * k]
         for c in range(1, k):  # small-loop(one row's classes)
-            var w = Float64(p[r * k + c])
+            var w = p[r * k + c]
             if w > v:
                 v = w
                 b = c

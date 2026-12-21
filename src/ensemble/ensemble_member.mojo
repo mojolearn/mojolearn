@@ -372,6 +372,29 @@ from core.meta_words import (
 )
 # lane w25-pipeline: THE PIPELINE KIND (its body: ensemble/meta_pipeline_run.mojo; this member holds its state)
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_UNION, META_COLUMNS, META_TTR
+# lane w550-a7: THE MORE KINDS (their bodies: ensemble/meta_more_run.mojo; this member holds their state)
+from core.meta_words import (
+    META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD,
+    META_TUNED_THRESHOLD, META_FROZEN, meta_more_kind,
+)
+from ensemble.meta_more_run import (
+    more_words_ok, ovo_pairs, ovo_vote, ovo_binary_codes, argmax_rows_f64, ecoc_code_book, ecoc_nearest,
+    chain_order_valid, chain_random_order, chain_columns_copy, chain_column_put, self_select, threshold_codes,
+    linspace, isclose, tuned_objective, chain_rows_place, chain_target_put, column_words,
+    OVO_DECISION, ECOC_CODE_SIZE, ECOC_SEED, ECOC_DECISION, CHAIN_ORDER_KIND, CHAIN_SEED, CHAIN_CV, CHAIN_METHOD,
+    CHAIN_ORDER_COUNT, CHAIN_HEAD, CHAIN_ORDER_RANDOM, CHAIN_ORDER_GIVEN, CHAIN_BY_PREDICT, CHAIN_BY_PROBA,
+    CHAIN_BY_LOG_PROBA, CHAIN_BY_DECISION, SELF_THRESHOLD, SELF_CRITERION, SELF_K_BEST, SELF_MAX_ITER, FIX_AUTO,
+    FIX_THRESHOLD, FIX_POS_GIVEN, FIX_RESPONSE, TUN_SCORER, TUN_RESPONSE, TUN_THRESHOLDS, TUN_REFIT, TUN_STORE,
+    TUN_POSITIVE, TUN_GIVEN, TUN_HEAD, MORE_RESPONSE_DECISION, SELF_DONE_MAX_ITER, SELF_DONE_NO_CHANGE,
+    SELF_DONE_ALL_LABELED,
+)
+from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
+from core.member_labels_types import MemberLabels
+from checks.numerics import identical_log64
+from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
+from core.seam_scorer import seam_msel_scorer_value
+from model_selection.msel_route_entries import meta_route_entries
+from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
 from ensemble.meta_ttr_run import (
     TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
 )
@@ -430,6 +453,23 @@ comptime META_BLOCK_OOB = MEMBER_BLOCK_FAMILY + 4
 #: the packed words: [flag (soft vote / passthrough), the weight count, the weights...] float64 (`_vote_form`;
 #: core/schema/ensemble_vote.json _vote_form, hashed by digest_)
 comptime META_BLOCK_VOTE_FORM = MEMBER_BLOCK_FAMILY + 23
+#: lane w550-a7, THE MORE KINDS' blocks (numbered from FAMILY + 40, apart from the kinds before them): the fitted words
+#: (`more_words`, float64) and codes (`more_codes`, int32: SelfTrainingClassifier's transduction then labeled_iter) of
+#: the restore walk, then views by name only: OutputCodeClassifier's code_book_ (k x m float64 inside the fitted
+#: words), a chain's order_ (int64), SelfTrainingClassifier's transduction_ (int32 codes), labeled_iter_ (int64),
+#: n_iter_ (int64), termination_condition_ (its text code), TunedThresholdClassifierCV's best_threshold_ and best_score_
+#: (float64), ClassifierChain's chain_method_ (its text code).
+comptime META_BLOCK_MORE = MEMBER_BLOCK_FAMILY + 40
+comptime META_BLOCK_MORE_CODES = MEMBER_BLOCK_FAMILY + 41
+comptime META_BLOCK_CODE_BOOK = MEMBER_BLOCK_FAMILY + 42
+comptime META_BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 43
+comptime META_BLOCK_TRANSDUCTION = MEMBER_BLOCK_FAMILY + 44
+comptime META_BLOCK_LABELED_ITER = MEMBER_BLOCK_FAMILY + 45
+comptime META_BLOCK_N_ITER = MEMBER_BLOCK_FAMILY + 46
+comptime META_BLOCK_TERMINATION = MEMBER_BLOCK_FAMILY + 47
+comptime META_BLOCK_BEST_THRESHOLD = MEMBER_BLOCK_FAMILY + 48
+comptime META_BLOCK_BEST_SCORE = MEMBER_BLOCK_FAMILY + 49
+comptime META_BLOCK_CHAIN_METHOD = MEMBER_BLOCK_FAMILY + 50
 
 #: The entry's settings words of each unit kind.
 comptime META_OVR_DECISION = 0          # the base has decision_function (1.0)
@@ -660,7 +700,19 @@ def _classifier_kind(kind: Int) -> Bool:
     return (kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_OVR
             or kind == META_CALIBRATED or kind == META_BAG_CLASSIFIER or kind == META_ADA_CLASSIFIER
             or kind == META_SEARCH_CLASSIFIER or kind == META_MULTI_CLASSIFIER or kind == META_RFE_CLASSIFIER
-            or kind == META_PIPE_CLASSIFIER)
+            or kind == META_PIPE_CLASSIFIER or _more_classifier(kind))
+
+
+def _more_kind(kind: Int) -> Bool:
+    """THE MORE KINDS (lane w550-a7; core/meta_words.mojo META_OVO .. META_FROZEN)."""
+    return meta_more_kind(kind)
+
+
+def _more_classifier(kind: Int) -> Bool:
+    """The more kinds fitted on the META's class codes (a ClassifierChain reads its outputs' values and codes them
+    itself; a FrozenEstimator is what its estimator is)."""
+    return (kind == META_OVO or kind == META_ECOC or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+            or kind == META_TUNED_THRESHOLD)
 
 
 def _pipe_kind(kind: Int) -> Bool:
@@ -675,7 +727,7 @@ def _union_kind(kind: Int) -> Bool:
 
 def _named_kind(kind: Int) -> Bool:
     """The kinds NEW accepts by name outside META_VOTE_CLASSIFIER .. META_KIND_LAST (lane w25-pipeline)."""
-    return _pipe_kind(kind) or _union_kind(kind) or kind == META_TTR
+    return _pipe_kind(kind) or _union_kind(kind) or kind == META_TTR or _more_kind(kind)
 
 
 def _search_kind(kind: Int) -> Bool:
@@ -2133,6 +2185,18 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # fit-time admission when a step reads y as numbers (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`); such a
     # step is fitted on them (ensemble/meta_pipeline_run.mojo `_step_y`). Empty for every other state
     var pipe_label_values: List[Float32]
+    # Lane w550-a7, THE MORE KINDS (ensemble/meta_more_run.mojo): their fitted words (`more_words`: OutputCode's book and
+    # constant columns, a chain's order and each output's labels, SelfTraining's iteration count and end, a threshold
+    # classifier's class codes and best threshold) and SelfTraining's codes (`more_codes`: transduction then
+    # labeled_iter), both exported in the restore walk; `more_view` the int64 / int32 words an attribute read builds;
+    # `more_fit` the fit-time admission's words (pos_label's class code, the class code of label 1; -2 when absent) and
+    # `more_label_words` the labels' reprs (a scorer's refusal words), written before each fit of a threshold classifier
+    var more_words: List[Float64]
+    var more_codes: List[Int32]
+    var more_view: List[Int64]
+    var more_fit: List[Float64]
+    var more_label_words: List[String]
+    var more_text: List[Int32]  # one text code an attribute read hands out (termination_condition_, chain_method_)
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -2265,6 +2329,12 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_gil = 0
         self.pipe_blocks = List[List[Float32]]()
         self.pipe_label_values = List[Float32]()
+        self.more_words = List[Float64]()
+        self.more_codes = List[Int32]()
+        self.more_view = List[Int64]()
+        self.more_fit = List[Float64]()
+        self.more_label_words = List[String]()
+        self.more_text = List[Int32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -2289,7 +2359,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV22", 22, "meta", _CHUNK, _INDEX_SPAN]  # V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV23", 23, "meta", _CHUNK, _INDEX_SPAN]  # V23 (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2355,6 +2425,22 @@ def _name(kind: Int) -> String:
         return String("ColumnTransformer")
     if kind == META_TTR:
         return String("TransformedTargetRegressor")
+    if kind == META_OVO:
+        return String("OneVsOneClassifier")
+    if kind == META_ECOC:
+        return String("OutputCodeClassifier")
+    if kind == META_CHAIN_CLASSIFIER:
+        return String("ClassifierChain")
+    if kind == META_CHAIN_REGRESSOR:
+        return String("RegressorChain")
+    if kind == META_SELF_TRAINING:
+        return String("SelfTrainingClassifier")
+    if kind == META_FIXED_THRESHOLD:
+        return String("FixedThresholdClassifier")
+    if kind == META_TUNED_THRESHOLD:
+        return String("TunedThresholdClassifierCV")
+    if kind == META_FROZEN:
+        return String("FrozenEstimator")
     return String("StackingRegressor")
 
 
@@ -2438,6 +2524,9 @@ def _drop_states(slot: _SlotPtr):
     slot[].ii_steps = List[IterImpHeldStep]()
     slot[].ii_member = False
     slot[].pipe_blocks = List[List[Float32]]()  # lane w25-pipeline: after the states that may borrow them (freed above)
+    slot[].more_words = List[Float64]()  # lane w550-a7: THE MORE KINDS' fitted words (`more_fit` is the next fit's own)
+    slot[].more_codes = List[Int32]()
+    slot[].more_view = List[Int64]()
     # lane w3-fix-c (2026-11-23): `rfe_hops` is NEW's (the plan entry's dotted-getter path, as `rfe_run` and
     # `refusal`), not fitted state: FIT's `_drop_states` emptied it before `_fit_rfe` read it, so the rounds'
     # forwarded export read the base plan's NEW words (META_RFE_CLASSIFIER 14) as its first hop. The release
@@ -2799,6 +2888,17 @@ def _new(call: _CallPtr) raises:
             if len(slot[].masks) != len(slot[].plans) or not ttr_words_ok(slot[].words, len(slot[].plans)):
                 raise Error("member ABI: a TransformedTargetRegressor member needs its regressor (and transformer), "
                             + "one mask each and its two words")
+        elif _more_kind(kind):
+            # THE MORE KINDS (lane w550-a7): one base estimator and mask, the kind's settings words (ensemble/
+            # meta_more_run.mojo `more_words_ok`); the base copied per unit at each fit or import (`_expand`)
+            if len(slot[].plans) != 1 or len(slot[].masks) != 1 or not more_words_ok(
+                    kind == META_OVO, kind == META_ECOC, kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR,
+                    kind == META_SELF_TRAINING, kind == META_FIXED_THRESHOLD, kind == META_TUNED_THRESHOLD,
+                    slot[].words):
+                raise Error("member ABI: a " + _name(kind) + " member needs its one base estimator, its mask and its "
+                            + "settings words")
+            slot[].base_plans = slot[].plans.copy()
+            slot[].base_masks = slot[].masks.copy()
         elif _rfe_kind(kind):
             if len(slot[].plans) != 1 or len(slot[].masks) != 1 or len(slot[].words) != META_RFE_WORDS:
                 raise Error("member ABI: an RFE member needs its one estimator, its mask and its "
@@ -7602,6 +7702,1390 @@ def _call_ttr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(_name(slot[].kind), operation)
 
 
+# ------------------------------------------------------------ THE MORE KINDS (lane w550-a7)
+#
+# scikit-learn 1.9.1's OneVsOneClassifier, OutputCodeClassifier, ClassifierChain, RegressorChain,
+# SelfTrainingClassifier, FixedThresholdClassifier, TunedThresholdClassifierCV and FrozenEstimator on THE UNIT KINDS'
+# machinery: the base estimator's plan copied per unit (`_expand`), independent units fitted as ONE member set over the
+# caller's X (`_set_of`, `_add` / `_add_drawn` with each unit's row draw, target and column draw: the GIL-free kinds on
+# the host's workers, a device member on its device), each unit's answers read through its member (`_member_of` /
+# `member_f32_block`, `_codes_into`, `_unit_answer`); the arithmetic between them is ensemble/meta_more_run.mojo's.
+# A driver loop runs only over model structure: the chain's members (each reads the columns the earlier ones made),
+# the self-training rounds, the folds and thresholds of a tuned threshold. The kinds are not indexed (`_indexed_kind`):
+# a caller's row index is gathered once at the entry (`_fit`, `_operate_gathered`).
+
+
+def _more_log_kind(kind: Int) -> Bool:
+    """The more kinds with predict_log_proba (META_QUERY_LOG_PROBA, `_log_proba_meta`: the log of their
+    predict_proba)."""
+    return (kind == META_CHAIN_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+            or kind == META_TUNED_THRESHOLD or kind == META_FROZEN)
+
+
+def _more_mask(kind: Int, base: Int) -> Int:
+    """The kind-exact capability mask of a more kind over its base's mask `base`: what scikit-learn's class answers
+    (its `available_if` rules), fit, export and import always, the base's GIL bits and notices; never sample weights
+    (scikit-learn routes none to these fits)."""
+    var mask = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
+    mask |= base & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR | MEMBER_CAN_NOTICES)
+    if kind == META_FROZEN:
+        # FrozenEstimator: every method its estimator has (`__getattr__`), fit doing nothing
+        return mask | (base & (MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE
+                               | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SCORE_SAMPLES
+                               | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_MULTI_OUTPUT))
+    var scores = (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) != 0
+    if kind == META_OVO:
+        mask |= MEMBER_CAN_CLASSIFIER
+        if (base & MEMBER_CAN_PREDICT) != 0 and scores:
+            mask |= MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION
+        if (base & MEMBER_CAN_PARTIAL_FIT) != 0:
+            mask |= MEMBER_CAN_PARTIAL_FIT
+    elif kind == META_ECOC:
+        mask |= MEMBER_CAN_CLASSIFIER
+        if scores:
+            mask |= MEMBER_CAN_PREDICT
+    elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        mask |= MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_SCORE
+        if (base & MEMBER_CAN_PREDICT) != 0:
+            mask |= MEMBER_CAN_PREDICT
+        if kind == META_CHAIN_CLASSIFIER:
+            mask |= base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION)
+    else:
+        mask |= MEMBER_CAN_CLASSIFIER | (base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION))
+        if kind == META_SELF_TRAINING:
+            mask |= base & MEMBER_CAN_PREDICT
+        elif scores:
+            mask |= MEMBER_CAN_PREDICT
+    return mask
+
+
+def _more_fit_check(slot: _SlotPtr, call: _CallPtr, name: String) raises:
+    """A more kind's fit arguments, in order (CHECK FIRST: nothing released or written): no sample weights
+    (scikit-learn routes none to these fits), y given with X's rows; a chain's float32 rows x outputs (its labels' values:
+    it codes each output itself), every other kind's one column of int32 class codes and its class count. A
+    FrozenEstimator's fit reads nothing (`_fit_frozen`)."""
+    var kind = slot[].kind
+    if call[].weights.given():
+        raise Error("TypeError: " + name + ".fit() got an unexpected keyword argument 'sample_weight'")
+    if not call[].y.given():
+        raise Error("ValueError: " + name + " requires y to be passed, but the target y is None")
+    if call[].y.rows != call[].x.rows:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(call[].x.rows)
+                    + ", " + String(call[].y.rows) + "]")
+    if kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        if not call[].y.dense_host(MEMBER_F32) or call[].y.cols < 1:
+            raise Error("TypeError: a " + name + " member reads Y as dense host float32 rows of outputs")
+        return
+    if not call[].y.dense_host(MEMBER_I32) or call[].y.cols != 1:
+        raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
+    if call[].classes < 1:
+        raise Error("member ABI: a " + name + " member needs its class count at fit")
+    if (kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD) and call[].classes > 2:
+        # BaseThresholdClassifier.fit: `type_of_target(y) != 'binary'`
+        raise Error("ValueError: Only binary classification is supported. Unknown label type: multiclass")
+
+
+def _unit_answer(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: Int,
+                 mut answer: List[Float64]) raises -> Int:
+    """One unit's `operation` (predict, predict_proba or decision_function) over the n x d float32 rows at `x`, its
+    answer widened once into float64 `answer` (n x columns; a classifier's predict as its class codes); answers the
+    column count. The unit's own call-stage option words ride on the call (`member_call_staged`)."""
+    var asked = member_call_of(plan, state)
+    var cols = max(member_outputs_of(plan, asked, operation), 1)
+    var said = asked.out_dtype
+    var dtype = MEMBER_F32
+    if operation == MEMBER_OP_PREDICT and plan.classes > 0:
+        dtype = MEMBER_I64 if said == MEMBER_I64 else MEMBER_I32
+    elif said == MEMBER_F64:
+        dtype = MEMBER_F64
+    var raw = List[Int64](length=max(n * cols, 1), fill=Int64(0))  # 8 bytes an element: room for any answer dtype
+    var call = member_call_staged(plan, state)
+    call.x = MemberMatrix(x, n, d)
+    call.dst = MemberMatrix(Int(raw.unsafe_ptr()), n, cols, dtype)
+    _ = member_call(plan.member, operation, call)
+    answer = List[Float64](length=max(n * cols, 1), fill=0.0)
+    member_convert(Int(raw.unsafe_ptr()), dtype, cols, Int(answer.unsafe_ptr()), MEMBER_F64, n, cols, False)
+    _ = len(raw)  # read by the convert through its address
+    return cols
+
+
+def _merge_rows(a: List[Int32], b: List[Int32]) -> List[Int32]:
+    """Two ascending row lists as one ascending list (a one-vs-one pair's rows: scikit-learn's `X[indcond]`)."""
+    var merged = List[Int32](capacity=len(a) + len(b))
+    var i = 0
+    var j = 0
+    while i < len(a) or j < len(b):  # native data loop (two classes' rows, once per pair per fit)
+        if j >= len(b) or (i < len(a) and a[i] < b[j]):
+            merged.append(a[i])
+            i += 1
+        else:
+            merged.append(b[j])
+            j += 1
+    return merged^
+
+
+def _class_rows(codes: Int, n: Int, k: Int) -> List[List[Int32]]:
+    """Each class's rows in ascending order (one pass over the int32 codes)."""
+    var by_class = List[List[Int32]](capacity=k)
+    for _ in range(k):  # small-loop(the classes)
+        by_class.append(List[Int32]())
+    var y = _I32P(unsafe_from_address=codes)
+    for r in range(n):  # native data loop (one pass over the codes, once per fit)
+        var c = Int(y[r])
+        if c >= 0 and c < k:
+            by_class[c].append(Int32(r))
+    return by_class^
+
+
+def _all_columns(d: Int) -> List[Int32]:
+    var cols = List[Int32](capacity=max(d, 1))
+    for c in range(d):  # small-loop(the column numbers 0 .. d-1, once per call)
+        cols.append(Int32(c))
+    return cols^
+
+
+def _fit_one(slot: _SlotPtr, call: _CallPtr, u: Int, classes: Int, target: Int, draw: Int, count: Int,
+             notices: Bool) raises -> Int:
+    """Unit `u` fitted alone (a member set of one: its seed, class weights and option words as every unit's) on the
+    caller's X at its row draw (`draw` 0: every row) with `target`; its state handed to the caller, owning its rows
+    when drawn (THE LIFETIME RULE); its fit notices kept when `notices`."""
+    var run = _set_of(slot, call[].x.data, call[].x.rows, call[].x.cols, MEMBER_I32)
+    _add(slot, run, u, classes, target, 0, draw, count)
+    _fit_set(run, call, 1)
+    var state = run.states[0]
+    run.states[0] = 0
+    if notices:
+        _take_notices(slot, u, run.plans[0], state)
+    if draw != 0:
+        try:
+            member_own(slot[].plans[u], state)
+        except error:
+            var gone = MemberCall(slot[].plans[u].route, state)
+            member_free(slot[].plans[u], gone)
+            raise error^
+    return state
+
+
+def _free_unit(plan: MemberPlan, state: Int):
+    """A unit state no fitted attribute keeps (a fold's member, a self-training round's member) freed. Never raises."""
+    if state != 0:
+        var gone = MemberCall(plan.route, state)
+        member_free(plan, gone)
+
+
+def _more_folds(slot: _SlotPtr, n: Int, codes: Int, k: Int, targets: Int, partition: Bool, mut rows: List[Int32],
+                mut counts: List[Int32], mut tr_at: List[Int], mut tr_n: List[Int], mut te_at: List[Int],
+                mut te_n: List[Int]) raises:
+    """The folds of a chain's or a tuned threshold's cv over the fit's n rows, as int32 row numbers: a splitter's (THE
+    SPLITTER CV: its spec's sides over `codes` of k classes, or a regressor's float32 `targets`, then checked as a
+    user's index list, a partition when `partition`) or an int cv's (`xt_device_folds`, Stacking's folds: stratified
+    over `codes` of k classes as scikit-learn's StratifiedKFold, plain KFold for k 0). Once per fit."""
+    if slot[].split.kind != MSEL_SPEC_NONE:
+        _split_folds(slot, n, codes, k, _no_groups(), targets, 0, MEMBER_F32)
+        _user_folds(slot, n, tr_at, tr_n, te_at, te_n, partition)
+        return
+    var n_splits = slot[].folds
+    if k == 0 and n_splits > n:
+        raise Error("ValueError: Cannot have number of splits n_splits=" + String(n_splits) + " greater than the "
+                    + "number of samples: n_samples=" + String(n) + ".")
+    rows = List[Int32](length=max(n_splits * n, 1), fill=Int32(0))
+    counts = List[Int32](length=n_splits + 1, fill=Int32(0))
+    var zeros = List[Int32]()
+    var codes_at = codes
+    if k == 0:
+        zeros = List[Int32](length=max(n, 1), fill=Int32(0))  # (KFold reads no codes)
+        codes_at = Int(zeros.unsafe_ptr())
+    var status = xt_device_folds(slot[].glue, codes_at, Int(rows.unsafe_ptr()), Int(counts.unsafe_ptr()), n, n_splits,
+                                 k)
+    _ = len(zeros)
+    if status == 1:
+        raise Error("ValueError: n_splits=" + String(n_splits)
+                    + " cannot be greater than the number of members in each class.")
+    if status != 0:
+        raise Error("ValueError: y codes outside [0, n_classes)")
+    var rows_at = Int(rows.unsafe_ptr())
+    for f in range(n_splits):  # driver-loop: over the cv folds (their train and test rows)
+        var c = Int(counts[f])
+        if c == 0:
+            continue
+        tr_at.append(rows_at + 4 * (f * n))
+        tr_n.append(n - c)
+        te_at.append(rows_at + 4 * (f * n + n - c))
+        te_n.append(c)
+
+
+def _fit_more(slot: _SlotPtr, call: _CallPtr) raises:
+    """FIT of a more kind (after `_more_fit_check` and the previous fit's release)."""
+    var kind = slot[].kind
+    if kind == META_OVO:
+        _fit_ovo(slot, call)
+    elif kind == META_ECOC:
+        _fit_ecoc(slot, call)
+    elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        _fit_chain(slot, call)
+    elif kind == META_SELF_TRAINING:
+        _fit_self(slot, call)
+    elif kind == META_FIXED_THRESHOLD:
+        _fit_fixed(slot, call)
+    else:
+        _fit_tuned(slot, call)
+
+
+# ---- OneVsOneClassifier
+
+
+def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
+    """OneVsOneClassifier.fit (multiclass.py `_fit_ovo_binary`): one unit per class pair (i, j), i < j in order, fitted
+    on the rows of the two classes (ascending) with code 0 for class i and 1 for class j (class j's native indicator,
+    `xt_indicator_codes`, read at the pair's rows), every pair a unit of ONE member set."""
+    var k = call[].classes
+    if k < 2:
+        raise Error("ValueError: OneVsOneClassifier can not be fit when only one class is present.")
+    var n = call[].x.rows
+    var by_class = _class_rows(call[].y.data, n, k)
+    slot[].targets = List[List[Int32]]()
+    for j in range(k):  # driver-loop: over the classes (one native indicator each)
+        var yj = List[Int32](length=max(n, 1), fill=Int32(0))
+        _ = xt_indicator_codes(slot[].glue, call[].y.data, Int(yj.unsafe_ptr()), 0, n, j)
+        slot[].targets.append(yj^)
+    var pairs = ovo_pairs(k)
+    _expand(slot, pairs)
+    var draws = List[List[Int32]](capacity=pairs)
+    for i in range(k):  # driver-loop: over the pairs' first class
+        for j in range(i + 1, k):  # driver-loop: over the pairs' second class (their rows)
+            draws.append(_merge_rows(by_class[i], by_class[j]))
+    var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32)
+    var p = 0
+    for i in range(k):  # driver-loop: over the pairs' first class
+        for j in range(i + 1, k):  # driver-loop: over the pairs' second class (admission into the set)
+            _add(slot, run, p, 2, Int(slot[].targets[j].unsafe_ptr()), 0, Int(draws[p].unsafe_ptr()), len(draws[p]))
+            p += 1
+    _fit_set(run, call, 1)
+    slot[].states = List[Int](length=pairs, fill=0)
+    _keep_states(slot, run, 0)
+    _own_drawn(slot, List[Bool](length=pairs, fill=True))
+    _ = len(draws)  # read by the set's draws above
+    slot[].classes = k
+
+
+def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
+    """OneVsOneClassifier.partial_fit (multiclass.py `_partial_fit_ovo_binary`): the first call (classes= given) makes
+    one unfitted unit per pair; every call hands each pair's unit its own partial_fit over this batch's rows of the
+    two classes (codes 0 / 1), a pair with no rows in the batch left as it is. A later batch of another class count is
+    refused in words. A driver loop over the pairs; one gather of the pair's rows each."""
+    var name = _name(slot[].kind)
+    if len(slot[].base_masks) == 0 or (slot[].base_masks[0] & MEMBER_CAN_PARTIAL_FIT) == 0:
+        raise Error("AttributeError: This '" + name + "' has no attribute 'partial_fit'")
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + name + " member reads X as dense host float32 rows")
+    var n = call[].x.rows
+    var d = call[].x.cols
+    if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != n or call[].y.cols != 1:
+        raise Error("TypeError: a " + name + " member reads y as one dense host column of int32 class codes")
+    if call[].weights.given():
+        raise Error("TypeError: " + name + ".partial_fit() got an unexpected keyword argument 'sample_weight'")
+    var k = call[].classes
+    if k < 2:
+        raise Error("ValueError: OneVsOneClassifier.partial_fit needs at least two classes: pass classes= on the first "
+                    + "call")
+    if slot[].fitted and k != slot[].classes:
+        raise Error("ValueError: Mini-batch contains " + String(k) + " classes where the first partial_fit had "
+                    + String(slot[].classes))
+    var pairs = ovo_pairs(k)
+    if not slot[].fitted:
+        _drop_states(slot)
+        _expand(slot, pairs)
+        slot[].states = List[Int](length=pairs, fill=0)
+        for u in range(pairs):  # driver-loop: over the pairs (one new unfitted state each)
+            var made = member_new(slot[].plans[u])
+            slot[].states[u] = made.state
+            slot[].plans[u].classes = 2
+    var by_class = _class_rows(call[].y.data, n, k)
+    var cols = _all_columns(d)
+    var p = 0
+    for i in range(k):  # driver-loop: over the pairs' first class
+        for j in range(i + 1, k):  # driver-loop: over the pairs' second class (one partial_fit each)
+            var rows = _merge_rows(by_class[i], by_class[j])
+            var m = len(rows)
+            if m > 0:
+                var block = List[Float32](length=max(m * d, 1), fill=0.0)
+                _ = xt_gather_f32(slot[].glue, call[].x.data, Int(rows.unsafe_ptr()), Int(cols.unsafe_ptr()),
+                                  Int(block.unsafe_ptr()), n, d, m, d)
+                var yb = List[Int32](length=max(m, 1), fill=Int32(0))
+                var y = _I32P(unsafe_from_address=call[].y.data)
+                for r in range(m):  # native data loop (the pair's batch rows: code 1 for class j)
+                    yb[r] = Int32(1) if Int(y[Int(rows[r])]) == j else Int32(0)
+                var unit = member_call_of(slot[].plans[p], slot[].states[p])
+                unit.x = MemberMatrix(Int(block.unsafe_ptr()), m, d)
+                unit.y = MemberMatrix(Int(yb.unsafe_ptr()), m, 1, MEMBER_I32)
+                unit.classes = 2
+                _ = member_call(slot[].plans[p].member, MEMBER_OP_PARTIAL_FIT, unit)
+                member_own(slot[].plans[p], slot[].states[p])  # (the batch block goes with this call)
+                _ = len(block)
+                _ = len(yb)
+            p += 1
+    _ = len(cols)
+    slot[].features = d
+    slot[].classes = k
+    # the units' outputs: asked now; a pair no batch has reached yet is unfitted, so they are asked again at the first
+    # predict (`_ovo_scores`), which then raises that unit's own words as scikit-learn's predict would
+    slot[].state_words = List[Int64](capacity=pairs)
+    for u in range(pairs):  # driver-loop: over the pairs (the export view)
+        slot[].state_words.append(Int64(slot[].states[u]))
+    try:
+        _nested_outputs(slot)
+        slot[].more_words = List[Float64]()
+    except:
+        slot[].more_words = [0.0]
+    slot[].fitted = True
+
+
+def _ovo_scores(slot: _SlotPtr, call: _CallPtr, mut decision_rows: List[Float64]) raises:
+    """OneVsOneClassifier.decision_function before its two-class cut: every pair unit's predicted code and its
+    confidence (its decision value, or its probability of code 1: `_predict_binary`), then the vote
+    (ensemble/meta_more_run.mojo `ovo_vote`) into float64 n x k `decision_rows`."""
+    var name = _name(slot[].kind)
+    if len(slot[].more_words) == 1 and slot[].more_words[0] == 0.0:
+        _nested_outputs(slot)  # a partial_fit state: each unit's outputs, asked now (an unfitted pair raises here)
+        slot[].more_words = List[Float64]()
+    var rows = _rows(slot, call, name)
+    var n = rows.n
+    var k = slot[].classes
+    var pairs = ovo_pairs(k)
+    var decision = slot[].words[OVO_DECISION] != 0.0 and (slot[].base_masks[0] & MEMBER_CAN_DECISION) != 0
+    var codes = List[List[Int32]](capacity=pairs)
+    var confs = List[List[Float32]](capacity=pairs)
+    var codes_at = List[Int](capacity=pairs)
+    var confs_at = List[Int](capacity=pairs)
+    for p in range(pairs):  # driver-loop: over the pair units (their codes and confidences)
+        var c = List[Int32](length=max(n, 1), fill=Int32(0))
+        _codes_into(slot, p, slot[].states[p], rows, Int(c.unsafe_ptr()))
+        var keep = List[List[Float32]]()
+        var m = _member_of(slot, p, slot[].states[p], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, 1.0)
+        var block = _F32P(unsafe_from_address=member_f32_block(m, rows, keep))
+        var stride = max(m.cols, 1)
+        var col = 0 if decision else (1 if stride > 1 else 0)
+        var conf = List[Float32](length=max(n, 1), fill=0.0)
+        for r in range(n):  # small-loop(one column of one unit's block)
+            conf[r] = block[r * stride + col]
+        _ = len(keep)
+        codes_at.append(Int(c.unsafe_ptr()))
+        confs_at.append(Int(conf.unsafe_ptr()))
+        codes.append(c^)
+        confs.append(conf^)
+    decision_rows = List[Float64](length=max(n * k, 1), fill=0.0)
+    ovo_vote(codes_at, confs_at, n, k, Int(decision_rows.unsafe_ptr()))
+    _ = len(codes)  # read by the vote through their addresses
+    _ = len(confs)
+
+
+def _call_ovo(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """OneVsOneClassifier predict (k > 2: the row argmax of the decision; k == 2: the decision of class 1 above
+    `_threshold_for_binary_predict`, 0.0 with decision_function, else 0.5) and decision_function (n x k; one column of
+    class 1 for two classes), float64."""
+    var name = _name(slot[].kind)
+    if operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_DECISION:
+        member_unsupported(name, operation)
+    var n = call[].x.rows
+    var k = slot[].classes
+    var rows = List[Float64]()
+    _ovo_scores(slot, call, rows)
+    if operation == MEMBER_OP_PREDICT:
+        _codes_dst(call, n, name)
+        if k == 2:
+            var decides = slot[].words[OVO_DECISION] != 0.0 and (slot[].base_masks[0] & MEMBER_CAN_DECISION) != 0
+            ovo_binary_codes(Int(rows.unsafe_ptr()), n, 0.0 if decides else 0.5, call[].dst.data)
+        else:
+            argmax_rows_f64(Int(rows.unsafe_ptr()), n, k, call[].dst.data)
+        return
+    var width = 1 if k == 2 else k
+    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
+        raise Error("TypeError: a " + name + " member writes decision_function as dense host float64 rows")
+    var dst = _F64P(unsafe_from_address=call[].dst.data)
+    for r in range(n):  # native data loop (the vote's rows copied to the caller's dst)
+        if k == 2:
+            dst[r] = rows[r * 2 + 1]
+        else:
+            for c in range(k):  # small-loop(one row's classes)
+                dst[r * k + c] = rows[r * k + c]
+    _ = len(rows)
+
+
+# ---- OutputCodeClassifier
+
+
+def _fit_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
+    """OutputCodeClassifier.fit: the code book (ensemble/meta_more_run.mojo `ecoc_code_book`, int(k * code_size)
+    columns), then one unit per column whose codes differ between classes, fitted on code 1 where the row's class has
+    the bit 1 (else 0), every unit of ONE member set; a column with one code for every class is scikit-learn's
+    `_ConstantPredictor` (its value answers that column; no unit). Fitted words: [k, m, the book (k x m), each column's
+    unit (-1: constant)]."""
+    var k = call[].classes
+    var n = call[].x.rows
+    var size = slot[].words[ECOC_CODE_SIZE]
+    var m = Int(Float64(k) * size)
+    if m < 1:
+        raise Error("ValueError: OutputCodeClassifier fits int(n_classes * code_size) estimators, and "
+                    + String(k) + " classes with code_size=" + String(size) + " give none")
+    var decision = slot[].words[ECOC_DECISION] != 0.0
+    var book = ecoc_code_book(seed_of_word(slot[].words[ECOC_SEED]), k, m, decision)
+    var unit_of = List[Float64](length=m, fill=-1.0)
+    var columns = List[Int]()
+    for c in range(m):  # small-loop(the code columns, once per fit)
+        var same = True
+        for i in range(1, k):  # small-loop(the classes' bits in one column)
+            if book[i * m + c] != book[c]:
+                same = False
+                break
+        if not same:
+            unit_of[c] = Float64(len(columns))
+            columns.append(c)
+    var units = len(columns)
+    _expand(slot, units)
+    slot[].targets = List[List[Int32]]()
+    var target_at = List[Int](length=max(units, 1), fill=0)
+    for u in range(units):  # driver-loop: over the units (one code column each, filled below)
+        slot[].targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
+        target_at[u] = Int(slot[].targets[u].unsafe_ptr())
+    var y_at = call[].y.data
+    var book_at = Int(book.unsafe_ptr())
+    var targets_at = Int(target_at.unsafe_ptr())
+    var columns_at = Int(columns.unsafe_ptr())
+
+    def _codes(u: Int) {imm y_at, imm book_at, imm targets_at, imm columns_at, imm n, imm m}:
+        var y = _I32P(unsafe_from_address=y_at)
+        var b = _F64P(unsafe_from_address=book_at)
+        var col = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[u]
+        var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=targets_at)[u])
+        for r in range(n):  # native data loop (one unit's codes)
+            dst[r] = Int32(1) if b[Int(y[r]) * m + col] == 1.0 else Int32(0)
+
+    if units > 0:
+        host_parallelize(_codes, units)
+    var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32)
+    for u in range(units):  # driver-loop: over the units (admission into the set, once each)
+        _add(slot, run, u, 2, target_at[u], 0, 0, 0)
+    if units > 0:
+        _fit_set(run, call, 1)
+    slot[].states = List[Int](length=units, fill=0)
+    _keep_states(slot, run, 0)
+    _ = len(target_at)
+    _ = len(columns)
+    var words = List[Float64](capacity=2 + k * m + m)
+    words.append(Float64(k))
+    words.append(Float64(m))
+    for i in range(k * m):  # small-loop(the book's words)
+        words.append(book[i])
+    for c in range(m):  # small-loop(the columns' units)
+        words.append(unit_of[c])
+    slot[].more_words = words^
+    slot[].classes = k
+
+
+def _predict_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
+    """OutputCodeClassifier.predict: each column's score (its unit's decision value with a decision_function base,
+    else its probability of code 1; a constant column its code), then the nearest code row by euclidean distance
+    (ensemble/meta_more_run.mojo `ecoc_nearest`): int32 class codes."""
+    var name = _name(slot[].kind)
+    var rows = _rows(slot, call, name)
+    var n = rows.n
+    var k = Int(slot[].more_words[0])
+    var m = Int(slot[].more_words[1])
+    _codes_dst(call, n, name)
+    var book = List[Float64](capacity=k * m)
+    for i in range(k * m):  # small-loop(the book's words)
+        book.append(slot[].more_words[2 + i])
+    var decision = slot[].words[ECOC_DECISION] != 0.0
+    var scores = List[Float64](length=max(n * m, 1), fill=0.0)
+    for c in range(m):  # driver-loop: over the code columns (one unit's scores, or the constant)
+        var u = Int(slot[].more_words[2 + k * m + c])
+        if u < 0:
+            var value = book[c]
+            for r in range(n):  # small-loop(one constant column)
+                scores[r * m + c] = value
+            continue
+        var keep = List[List[Float32]]()
+        var unit = _member_of(slot, u, slot[].states[u], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA,
+                              1.0)
+        var block = _F32P(unsafe_from_address=member_f32_block(unit, rows, keep))
+        var stride = max(unit.cols, 1)
+        var col = 0 if decision else (1 if stride > 1 else 0)
+        for r in range(n):  # small-loop(one column of one unit's block, widened)
+            scores[r * m + c] = Float64(block[r * stride + col])
+        _ = len(keep)
+    ecoc_nearest(Int(scores.unsafe_ptr()), n, m, book, k, call[].dst.data)
+    _ = len(scores)
+
+
+# ---- ClassifierChain / RegressorChain
+
+
+def _chain_order(words: List[Float64], t: Int) raises -> List[Int]:
+    """The chain's order_: 0 .. t-1 (order=None), a permutation of this library's stream ('random'), or the given
+    order, refused as scikit-learn refuses one that is not a permutation of the outputs."""
+    var kind = Int(words[CHAIN_ORDER_KIND])
+    var order = List[Int]()
+    if kind == CHAIN_ORDER_RANDOM:
+        return chain_random_order(seed_of_word(words[CHAIN_SEED]), t)
+    if kind == CHAIN_ORDER_GIVEN:
+        for j in range(Int(words[CHAIN_ORDER_COUNT])):  # small-loop(the given order)
+            order.append(Int(words[CHAIN_HEAD + j]))
+        if not chain_order_valid(order, t):
+            raise Error("ValueError: invalid order")
+        return order^
+    for j in range(t):  # small-loop(the outputs)
+        order.append(j)
+    return order^
+
+
+@always_inline
+def _label_value(labels: MemberLabels, c: Int) -> Float64:
+    """Class c's label as a float64 (a chain output's labels are numbers: its Y is float32)."""
+    if labels.dtype == MEMBER_I64:
+        return Float64(bitcast[DType.int64](labels.words[c]))
+    return bitcast[DType.float64](labels.words[c])
+
+
+def _chain_operation(method: Int) -> Int:
+    if method == CHAIN_BY_DECISION:
+        return MEMBER_OP_DECISION
+    if method == CHAIN_BY_PROBA or method == CHAIN_BY_LOG_PROBA:
+        return MEMBER_OP_PREDICT_PROBA
+    return MEMBER_OP_PREDICT
+
+
+def _chain_values(answer: List[Float64], cols: Int, n: Int, operation: Int, log: Bool, classifier: Bool,
+                  more: List[Float64], at: Int, name: String) raises -> List[Float64]:
+    """One chain member's answer as one value per row (scikit-learn's `_get_response_values` of one output): predict a
+    classifier's label value (its class codes looked up in its output's labels at fitted word `at`) or a regressor's
+    prediction; predict_proba the probability of the second class (`predict_proba[:, 1]`; log when `log`);
+    decision_function its one column. A multiclass output answers no single column: refused in words."""
+    var values = List[Float64](length=max(n, 1), fill=0.0)
+    if operation == MEMBER_OP_PREDICT:
+        for r in range(n):  # native data loop (one member's rows)
+            if classifier:
+                values[r] = more[at + Int(answer[r * cols])]
+            else:
+                values[r] = answer[r * cols]
+        return values^
+    if (operation == MEMBER_OP_PREDICT_PROBA and cols > 2) or (operation == MEMBER_OP_DECISION and cols > 1):
+        raise Error("ValueError: " + name + " reads one column of predict_proba or decision_function per output: an "
+                    + "output with " + String(cols) + " classes answers none (scikit-learn's chain takes binary outputs "
+                    + "for these methods)")
+    var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and cols > 1) else 0
+    for r in range(n):  # native data loop (one member's rows)
+        var v = answer[r * cols + col]
+        values[r] = identical_log64(v) if log else v
+    return values^
+
+
+def _chain_value_starts(more: List[Float64], t: Int) -> List[Int]:
+    """Each output's first label word in a classifier chain's fitted words ([t, order, counts, values])."""
+    var starts = List[Int](capacity=t)
+    var at = 1 + 2 * t
+    for o in range(t):  # small-loop(the outputs)
+        starts.append(at)
+        at += Int(more[1 + t + o])
+    return starts^
+
+
+def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
+    """ClassifierChain / RegressorChain.fit (multioutput.py `_BaseChain.fit`): the order, the augmented X (X then one
+    column per chain position: the true targets of the earlier outputs with cv=None, else their cross-validated
+    answers by chain_method, `_chain_cv_column`), member j fitted on X and the first j added columns (a column draw of
+    the augmented rows) with output order[j] as its target (a classifier's codes, each output coded on its own:
+    core/member_labels.mojo `member_labels_encode_columns`). With cv=None the members are independent: ONE member set;
+    with a cv they are fitted along the chain. Fitted words: [t, the order, (a classifier) each output's class count,
+    then its labels' values]."""
+    var classifier = slot[].kind == META_CHAIN_CLASSIFIER
+    var name = _name(slot[].kind)
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var t = call[].y.cols
+    var words = slot[].words.copy()
+    var order = _chain_order(words, t)
+    var codes = List[Int32]()
+    var labels = List[MemberLabels]()
+    var counts = List[Int]()
+    if classifier:
+        member_labels_encode_columns(call[].y, name, codes, labels, counts)
+        if len(counts) == 0:
+            counts.append(labels[0].count())
+    var width = d + t
+    var xa = List[Float32](length=max(n * width, 1), fill=0.0)
+    var xa_at = Int(xa.unsafe_ptr())
+    chain_rows_place(call[].x.data, n, d, xa_at, width)
+    var cv = words[CHAIN_CV] != 0.0
+    if not cv:
+        for j in range(t):  # driver-loop: over the chain (the true targets as the later members' columns)
+            chain_target_put(xa_at, n, width, d + j, call[].y.data, t, order[j])
+    var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var targets = List[List[Int32]](capacity=t)  # each position's codes, or its float32 targets as their bits
+    var cols = List[List[Int32]](capacity=t)
+    for j in range(t):  # driver-loop: over the chain (one target column and one column list each)
+        var column = List[Int32](length=max(n, 1), fill=Int32(0))
+        if classifier:
+            column_words(Int(codes.unsafe_ptr()), n, t, order[j], Int(column.unsafe_ptr()))
+        else:
+            column_words(call[].y.data, n, t, order[j], Int(column.unsafe_ptr()))
+        targets.append(column^)
+        cols.append(_all_columns(d + j))
+    _expand(slot, t)
+    slot[].states = List[Int](length=t, fill=0)
+    var method = Int(words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
+    var more = List[Float64]()
+    more.append(Float64(t))
+    for j in range(t):  # small-loop(the order)
+        more.append(Float64(order[j]))
+    if classifier:
+        for o in range(t):  # small-loop(the outputs' class counts)
+            more.append(Float64(counts[o]))
+        for o in range(t):  # small-loop(the outputs)
+            for c in range(counts[o]):  # small-loop(one output's labels)
+                more.append(_label_value(labels[o], c))
+    var starts = _chain_value_starts(more, t) if classifier else List[Int]()
+    if not cv:
+        var run = _set_of(slot, xa_at, n, width, y_dtype)
+        for j in range(t):  # driver-loop: over the chain (admission into the set, once each)
+            _add_drawn(slot, run, j, counts[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
+                       Int(cols[j].unsafe_ptr()), d + j)
+        _fit_set(run, call, 1)
+        _keep_states(slot, run, 0)
+    else:
+        for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones filled)
+            var k_j = counts[order[j]] if classifier else 0
+            var run = _set_of(slot, xa_at, n, width, y_dtype)
+            _add_drawn(slot, run, j, k_j, Int(targets[j].unsafe_ptr()), 0, 0, 0, Int(cols[j].unsafe_ptr()), d + j)
+            _fit_set(run, call, 1)
+            _keep_states(slot, run, j)
+            if j < t - 1:
+                _chain_cv_column(slot, call, xa_at, n, width, d, j, Int(targets[j].unsafe_ptr()), k_j, classifier,
+                                 method, more, starts[order[j]] if classifier else 0, name)
+    _own_drawn(slot, List[Bool](length=t, fill=True))
+    _ = len(xa)  # read by the sets' column draws above
+    _ = len(targets)
+    _ = len(cols)
+    _ = len(codes)
+    slot[].more_words = more^
+    slot[].classes = 0
+
+
+def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: Int, d: Int, j: Int, target: Int,
+                     k_j: Int, classifier: Bool, method: Int, more: List[Float64], at: Int, name: String) raises:
+    """`cross_val_predict(estimator, X_aug[:, :d + j], y, cv=cv, method=chain_method)` of chain member j: its fold
+    members (one member set, the train rows of each fold of the chain's cv) answer their test rows by chain_method
+    (column 1 of a two-column answer), written into column d + j of the augmented rows; the fold members are then
+    freed (scikit-learn keeps none)."""
+    var dj = d + j
+    var rows = List[Int32]()
+    var counts = List[Int32]()
+    var tr_at = List[Int]()
+    var tr_n = List[Int]()
+    var te_at = List[Int]()
+    var te_n = List[Int]()
+    _more_folds(slot, n, target if classifier else 0, k_j, 0 if classifier else target, True, rows, counts, tr_at, tr_n,
+                te_at, te_n)
+    var cols = _all_columns(dj)
+    var run = _set_of(slot, xa_at, n, width, MEMBER_I32 if classifier else MEMBER_F32)
+    for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
+        _add_drawn(slot, run, j, k_j, target, 0, tr_at[f], tr_n[f], Int(cols.unsafe_ptr()), dj)
+    var operation = _chain_operation(method)
+    var xa = _F32P(unsafe_from_address=xa_at)
+    try:
+        _fit_set(run, call, 1)
+        for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's test rows answered)
+            var m = te_n[f]
+            var block = List[Float32](length=max(m * dj, 1), fill=0.0)
+            _ = xt_gather_f32(slot[].glue, xa_at, te_at[f], Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()), n, width,
+                              m, dj)
+            var answer = List[Float64]()
+            var acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, dj, answer)
+            var values = _chain_values(answer, acols, m, operation, method == CHAIN_BY_LOG_PROBA, classifier, more, at,
+                                       name)
+            var te = _I32P(unsafe_from_address=te_at[f])
+            for i in range(m):  # native data loop (the fold's test rows: one word each)
+                xa[Int(te[i]) * width + dj] = Float32(values[i])
+            _ = len(block)
+    finally:
+        for f in range(len(run.states)):  # driver-loop: over the fold members (none is kept)
+            _free_unit(run.plans[f], run.states[f])
+            run.states[f] = 0
+    _ = len(rows)  # read through the fold addresses above
+    _ = len(counts)
+    _ = len(cols)
+
+
+def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: List[Float64]) raises:
+    """`_BaseChain._get_predictions(X, output_method)`: along the chain, member j answers X and the earlier members'
+    chain_method answers (its feature column), and its `operation` answer goes to output order[j] of `table`
+    (float64 n x t)."""
+    var classifier = slot[].kind == META_CHAIN_CLASSIFIER
+    var name = _name(slot[].kind)
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var t = Int(slot[].more_words[0])
+    var method = Int(slot[].words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
+    var feature_op = _chain_operation(method)
+    var starts = _chain_value_starts(slot[].more_words, t) if classifier else List[Int]()
+    var width = d + t
+    var xa = List[Float32](length=max(n * width, 1), fill=0.0)
+    var xa_at = Int(xa.unsafe_ptr())
+    chain_rows_place(call[].x.data, n, d, xa_at, width)
+    table = List[Float64](length=max(n * t, 1), fill=0.0)
+    for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones made)
+        var o = Int(slot[].more_words[1 + j])
+        var at = starts[o] if classifier else 0
+        var dj = d + j
+        var block = List[Float32]()
+        var bx = call[].x.data
+        if j > 0:
+            block = List[Float32](length=max(n * dj, 1), fill=0.0)
+            chain_columns_copy(xa_at, n, width, dj, Int(block.unsafe_ptr()))
+            bx = Int(block.unsafe_ptr())
+        var answer = List[Float64]()
+        var acols = _unit_answer(slot[].plans[j], slot[].states[j], feature_op, bx, n, dj, answer)
+        var feature = _chain_values(answer, acols, n, feature_op, method == CHAIN_BY_LOG_PROBA, classifier,
+                                    slot[].more_words, at, name)
+        if j < t - 1:
+            chain_column_put(xa_at, n, width, dj, Int(feature.unsafe_ptr()), 1, 0)
+        var output = feature.copy()
+        if operation != feature_op or method == CHAIN_BY_LOG_PROBA:
+            var asked = List[Float64]()
+            var ocols = _unit_answer(slot[].plans[j], slot[].states[j], operation, bx, n, dj, asked)
+            output = _chain_values(asked, ocols, n, operation, False, classifier, slot[].more_words, at, name)
+        for r in range(n):  # native data loop (one output's column of the answer)
+            table[r * t + o] = output[r]
+        _ = len(block)
+    _ = len(xa)
+
+
+def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """ClassifierChain / RegressorChain predict (each output's label value or prediction), predict_proba and
+    decision_function (a classifier chain: each output's probability of its second class, its decision value), float64
+    rows x outputs; score: the subset accuracy of a classifier chain (ClassifierMixin.score: every output right, weighted
+    by sample_weight) or the uniform-average R^2 of a regressor chain (RegressorMixin.score, TransformedTargetRegressor's
+    one R^2 body)."""
+    var classifier = slot[].kind == META_CHAIN_CLASSIFIER
+    var name = _name(slot[].kind)
+    var n = call[].x.rows
+    var t = Int(slot[].more_words[0])
+    if operation == MEMBER_OP_SCORE:
+        var table = List[Float64]()
+        _chain_answer(slot, call, MEMBER_OP_PREDICT, table)
+        if not call[].y.dense_host(MEMBER_F32) or call[].y.rows != n or call[].y.cols != t:
+            raise Error("TypeError: a " + name + " member scores Y as dense host float32 rows of its outputs")
+        var weighted = call[].weights.rows > 0
+        if classifier:
+            var y = _F32P(unsafe_from_address=call[].y.data)
+            var w = _F32P(unsafe_from_address=call[].weights.data) if weighted else _F32P(unsafe_from_address=0)
+            var right = Float64(0.0)
+            var total = Float64(0.0)
+            for r in range(n):  # native data loop (the rows in order: subset accuracy)
+                var all_right = True
+                for o in range(t):  # small-loop(one row's outputs)
+                    if table[r * t + o] != Float64(y[r * t + o]):
+                        all_right = False
+                        break
+                var weight = Float64(w[r]) if weighted else 1.0
+                total += weight
+                if all_right:
+                    right += weight
+            call[].value = right / total if total != 0.0 else 0.0
+        else:
+            var pred = List[Float32](length=max(n * t, 1), fill=0.0)
+            for i in range(n * t):  # native data loop (the predictions rounded once, as the core scores a regressor)
+                pred[i] = Float32(table[i])
+            call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t,
+                                                  call[].weights.data if weighted else 0)
+            _ = len(pred)
+        _ = len(table)
+        return
+    if operation != MEMBER_OP_PREDICT and not (classifier and (operation == MEMBER_OP_PREDICT_PROBA
+                                                               or operation == MEMBER_OP_DECISION)):
+        member_unsupported(name, operation)
+    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != t:
+        raise Error("TypeError: a " + name + " member writes its answer as dense host float64 rows of its outputs")
+    var answer = List[Float64]()
+    _chain_answer(slot, call, operation, answer)
+    var dst = _F64P(unsafe_from_address=call[].dst.data)
+    for i in range(n * t):  # native data loop (the answer copied to the caller's dst)
+        dst[i] = answer[i]
+    _ = len(answer)
+
+
+# ---- SelfTrainingClassifier
+
+
+def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
+    """SelfTrainingClassifier.fit (semi_supervised/_self_training.py): y's unlabelled rows carry the code -1 (the
+    schema's "unlabeled": the label -1 is no class). Each round fits the base on the labelled rows (one unit at its row
+    draw), takes its predict_proba of the unlabelled rows (one gather), labels the rows the criterion picks
+    (ensemble/meta_more_run.mojo `self_select`), until every row is labelled, max_iter rounds ran, or a round picks
+    none; then the base is fitted on every labelled row (estimator_). Fitted words: [n_iter, termination]; codes:
+    transduction (-1: still unlabelled), then labeled_iter."""
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var k = call[].classes
+    var y = _I32P(unsafe_from_address=call[].y.data)
+    var trans = List[Int32](length=max(n, 1), fill=Int32(-1))
+    var iters = List[Int32](length=max(n, 1), fill=Int32(-1))
+    var labelled = 0
+    for r in range(n):  # native data loop (the given labels and the rows labelled at round 0)
+        trans[r] = y[r]
+        if Int(y[r]) >= 0:
+            iters[r] = Int32(0)
+            labelled += 1
+    if labelled == 0:
+        raise Error("ValueError: SelfTrainingClassifier needs at least one labelled row (a label other than -1)")
+    var max_iter = Int(slot[].words[SELF_MAX_ITER])
+    var criterion = Int(slot[].words[SELF_CRITERION])
+    var threshold = slot[].words[SELF_THRESHOLD]
+    var k_best = Int(slot[].words[SELF_K_BEST])
+    _expand(slot, 1)
+    var cols = _all_columns(d)
+    var n_iter = 0
+    var done = -1
+    while labelled < n and (max_iter < 0 or n_iter < max_iter):  # driver-loop: over the self-training rounds
+        n_iter += 1
+        var rows_l = List[Int32](capacity=labelled)
+        var rows_u = List[Int32](capacity=n - labelled)
+        for r in range(n):  # native data loop (the labelled and unlabelled rows, once per round)
+            if Int(trans[r]) >= 0:
+                rows_l.append(Int32(r))
+            else:
+                rows_u.append(Int32(r))
+        var state = _fit_one(slot, call, 0, k, Int(trans.unsafe_ptr()), Int(rows_l.unsafe_ptr()), len(rows_l), False)
+        var chosen = List[Int]()
+        var picked = List[Int32]()
+        try:
+            var m = len(rows_u)
+            var block = List[Float32](length=max(m * d, 1), fill=0.0)
+            _ = xt_gather_f32(slot[].glue, call[].x.data, Int(rows_u.unsafe_ptr()), Int(cols.unsafe_ptr()),
+                              Int(block.unsafe_ptr()), n, d, m, d)
+            var proba = List[Float64]()
+            var pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, Int(block.unsafe_ptr()), m, d,
+                                     proba)
+            self_select(Int(proba.unsafe_ptr()), m, pcols, criterion, threshold, k_best, chosen, picked)
+            _ = len(block)
+            _ = len(proba)
+        finally:
+            _free_unit(slot[].plans[0], state)
+        for i in range(len(chosen)):  # small-loop(the round's picked rows)
+            var r = Int(rows_u[chosen[i]])
+            trans[r] = picked[i]
+            iters[r] = Int32(n_iter)
+            labelled += 1
+        if len(chosen) == 0:
+            done = SELF_DONE_NO_CHANGE
+            break
+    if n_iter == max_iter:
+        done = SELF_DONE_MAX_ITER
+    if labelled == n:
+        done = SELF_DONE_ALL_LABELED
+    var final_rows = List[Int32](capacity=labelled)
+    for r in range(n):  # native data loop (every labelled row)
+        if Int(trans[r]) >= 0:
+            final_rows.append(Int32(r))
+    var kept = _fit_one(slot, call, 0, k, Int(trans.unsafe_ptr()), Int(final_rows.unsafe_ptr()), len(final_rows), True)
+    slot[].states = List[Int](length=1, fill=kept)
+    _ = len(cols)
+    slot[].more_words = [Float64(n_iter), Float64(done)]
+    var codes = List[Int32](capacity=2 * n)
+    for r in range(n):  # native data loop (transduction_)
+        codes.append(trans[r])
+    for r in range(n):  # native data loop (labeled_iter_)
+        codes.append(iters[r])
+    slot[].more_codes = codes^
+    slot[].classes = k
+
+
+# ---- FixedThresholdClassifier / TunedThresholdClassifierCV
+
+
+def _fit_fixed(slot: _SlotPtr, call: _CallPtr) raises:
+    """FixedThresholdClassifier.fit: estimator_ fitted on every row (one unit). Fitted words: the negative and positive
+    class codes of `_threshold_scores_to_class_labels` (pos_label None: codes 0 and 1; given: its class code from the
+    fit-time admission, -2 when it names no class, raised at predict as scikit-learn raises it there)."""
+    var k = call[].classes
+    _expand(slot, 1)
+    slot[].states = List[Int](length=1, fill=_fit_one(slot, call, 0, k, call[].y.data, 0, 0, True))
+    var neg = 0
+    var pos = 1
+    if slot[].words[FIX_POS_GIVEN] != 0.0:
+        pos = Int(slot[].more_fit[0]) if len(slot[].more_fit) > 0 else -2
+        neg = 1 - pos if pos >= 0 else 0
+    slot[].more_words = [Float64(neg), Float64(pos)]
+    slot[].classes = k
+
+
+def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
+    """TunedThresholdClassifierCV.fit (model_selection/_classification_threshold.py `_fit`): estimator_ on every row
+    (refit=True) or on the first fold's train rows; the fold members (one member set, the train rows of each fold of
+    the cv: stratified folds of an int cv, or a splitter's) answer their test rows by the response method (the
+    probability of class 1, or the decision value); per fold the candidate thresholds (numpy's linspace from the
+    lowest to the highest answer, or the given list) and the scorer at each (`_CurveScorer`: the labels the threshold
+    gives, the search's ONE scorer body `seam_msel_scorer_value`); the folds' scores interpolated at the decision
+    thresholds and averaged; the best. Fitted words: [best_threshold_, best_score_, m, (store_cv_results) the m
+    thresholds, the m scores]."""
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var w = slot[].words.copy()
+    var y = call[].y.data
+    var refit = w[TUN_REFIT] != 0.0
+    var operation = MEMBER_OP_DECISION if Int(w[TUN_RESPONSE]) == MORE_RESPONSE_DECISION else MEMBER_OP_PREDICT_PROBA
+    var rows = List[Int32]()
+    var counts = List[Int32]()
+    var tr_at = List[Int]()
+    var tr_n = List[Int]()
+    var te_at = List[Int]()
+    var te_n = List[Int]()
+    _more_folds(slot, n, y, 2, 0, False, rows, counts, tr_at, tr_n, te_at, te_n)
+    if not refit and len(te_at) > 1:
+        raise Error("ValueError: When cv has several folds, refit cannot be False.")
+    _expand(slot, 1)
+    var kept = 0
+    if refit:
+        kept = _fit_one(slot, call, 0, 2, y, 0, 0, True)
+    else:
+        kept = _fit_one(slot, call, 0, 2, y, tr_at[0], tr_n[0], True)
+    slot[].states = List[Int](length=1, fill=kept)
+    var given = List[Float64]()
+    for i in range(Int(w[TUN_GIVEN])):  # small-loop(the given thresholds)
+        given.append(w[TUN_HEAD + i])
+    var count = Int(w[TUN_THRESHOLDS])
+    var row = msel_scorer_row(Int(w[TUN_SCORER]))
+    var positive = -1
+    if w[TUN_POSITIVE] != 0.0:
+        positive = Int(slot[].more_fit[1]) if len(slot[].more_fit) > 1 else -2
+    var entries = meta_route_entries()
+    var notices = List[Float64]()
+    var fold_thresholds = List[List[Float64]]()
+    var fold_scores = List[List[Float64]]()
+    var cols = _all_columns(d)
+    var run = _set_of(slot, call[].x.data, n, d, MEMBER_I32)
+    for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
+        _add(slot, run, 0, 2, y, 0, tr_at[f], tr_n[f])
+    try:
+        _fit_set(run, call, 1)
+        for f in range(len(te_at)):  # driver-loop: over the cv folds (each fold's curve)
+            var m = te_n[f]
+            var block = List[Float32](length=max(m * d, 1), fill=0.0)
+            _ = xt_gather_f32(slot[].glue, call[].x.data, te_at[f], Int(cols.unsafe_ptr()), Int(block.unsafe_ptr()),
+                              n, d, m, d)
+            var answer = List[Float64]()
+            var acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, d, answer)
+            var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and acols > 1) else 0
+            var scores = List[Float64](length=max(m, 1), fill=0.0)
+            var truth = List[Int32](length=max(m, 1), fill=Int32(0))
+            var te = _I32P(unsafe_from_address=te_at[f])
+            var codes_y = _I32P(unsafe_from_address=y)
+            var lo = Float64(0.0)
+            var hi = Float64(0.0)
+            for i in range(m):  # native data loop (the fold's test rows: their score and their class)
+                var s = answer[i * acols + col]
+                scores[i] = s
+                truth[i] = codes_y[Int(te[i])]
+                if i == 0 or s < lo:
+                    lo = s
+                if i == 0 or s > hi:
+                    hi = s
+            var thresholds = given.copy() if count < 0 else linspace(lo, hi, count)
+            var labels = List[Int32](length=max(m, 1), fill=Int32(0))
+            var values = List[Float64](capacity=len(thresholds))
+            for q in range(len(thresholds)):  # driver-loop: over the candidate thresholds (one score each)
+                threshold_codes(Int(scores.unsafe_ptr()), True, m, thresholds[q], 0, 1, Int(labels.unsafe_ptr()))
+                values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
+                                                     Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()), m, 2, 1,
+                                                     positive, notices))
+            if len(thresholds) > 0 and isclose(thresholds[0], thresholds[len(thresholds) - 1]):
+                raise Error("ValueError: The provided estimator makes constant predictions. Therefore, it is "
+                            + "impossible to optimize the decision threshold.")
+            fold_thresholds.append(thresholds^)
+            fold_scores.append(values^)
+            _ = len(block)
+            _ = len(scores)
+            _ = len(truth)
+            _ = len(labels)
+    finally:
+        for f in range(len(run.states)):  # driver-loop: over the fold members (none is kept)
+            _free_unit(run.plans[f], run.states[f])
+            run.states[f] = 0
+    _ = len(rows)
+    _ = len(counts)
+    _ = len(cols)
+    if len(notices) > 0:
+        # the scorer's warnings (an ill-defined metric at some threshold), raised by the PACK after the fit
+        slot[].notice_owner.append(0)
+        slot[].notice_words.append(notices^)
+    var decision = given.copy()
+    if count >= 0:
+        var low = Float64(0.0)
+        var high = Float64(0.0)
+        for f in range(len(fold_thresholds)):  # small-loop(the folds: their lowest and highest threshold)
+            for q in range(len(fold_thresholds[f])):  # small-loop(one fold's thresholds)
+                var v = fold_thresholds[f][q]
+                if (f == 0 and q == 0) or v < low:
+                    low = v
+                if (f == 0 and q == 0) or v > high:
+                    high = v
+        decision = linspace(low, high, count)
+    var objective = List[Float64]()
+    var best = tuned_objective(decision, fold_thresholds, fold_scores, objective)
+    var store = w[TUN_STORE] != 0.0
+    var more = List[Float64]()
+    more.append(decision[best])
+    more.append(objective[best])
+    more.append(Float64(len(decision)) if store else 0.0)
+    if store:
+        for i in range(len(decision)):  # small-loop(cv_results_' thresholds)
+            more.append(decision[i])
+        for i in range(len(objective)):  # small-loop(cv_results_' scores)
+            more.append(objective[i])
+    slot[].more_words = more^
+    slot[].classes = 2
+
+
+def _threshold_scores(slot: _SlotPtr, call: _CallPtr, mut scores: List[Float64]) raises -> Bool:
+    """A threshold classifier's y_score over X (`_get_response_values_binary`): estimator_'s probability of the positive
+    class (classes[-1] when pos_label is None), or its decision value (negated when the positive class is the first);
+    answers whether it was predict_proba."""
+    var kind = slot[].kind
+    var n = call[].x.rows
+    var proba = True
+    var pos = 1
+    if kind == META_FIXED_THRESHOLD:
+        proba = Int(slot[].words[FIX_RESPONSE]) != MORE_RESPONSE_DECISION
+        pos = Int(slot[].more_words[1])
+        if pos < 0:
+            var shown = String("")
+            for i in range(len(slot[].more_label_words)):  # small-loop(the classes' reprs)
+                shown += (" " if i > 0 else "") + slot[].more_label_words[i]
+            raise Error("ValueError: pos_label is not a valid label: It should be one of [" + shown + "]")
+    else:
+        proba = Int(slot[].words[TUN_RESPONSE]) != MORE_RESPONSE_DECISION
+    var answer = List[Float64]()
+    var cols = _unit_answer(slot[].plans[0], slot[].states[0],
+                            MEMBER_OP_PREDICT_PROBA if proba else MEMBER_OP_DECISION, call[].x.data, n,
+                            call[].x.cols, answer)
+    scores = List[Float64](length=max(n, 1), fill=0.0)
+    for r in range(n):  # native data loop (one column of estimator_'s answer)
+        if proba:
+            scores[r] = answer[r * cols + (pos if pos < cols else cols - 1)]
+        else:
+            scores[r] = -answer[r * cols] if pos == 0 else answer[r * cols]
+    _ = len(answer)
+    return proba
+
+
+def _predict_threshold(slot: _SlotPtr, call: _CallPtr) raises:
+    """FixedThresholdClassifier / TunedThresholdClassifierCV predict: `_threshold_scores_to_class_labels(y_score,
+    threshold, classes_, pos_label)` (ensemble/meta_more_run.mojo `threshold_codes`): the positive class where the
+    score is at or above the threshold ('auto': 0.5 over probabilities, 0.0 over decision values; the tuned
+    best_threshold_), int32 codes."""
+    var name = _name(slot[].kind)
+    var n = call[].x.rows
+    _codes_dst(call, n, name)
+    var scores = List[Float64]()
+    var proba = _threshold_scores(slot, call, scores)
+    var threshold = Float64(0.0)
+    var neg = 0
+    var pos = 1
+    if slot[].kind == META_FIXED_THRESHOLD:
+        if slot[].words[FIX_AUTO] != 0.0:
+            threshold = 0.5 if proba else 0.0
+        else:
+            threshold = slot[].words[FIX_THRESHOLD]
+        neg = Int(slot[].more_words[0])
+        pos = Int(slot[].more_words[1])
+    else:
+        threshold = slot[].more_words[0]
+    threshold_codes(Int(scores.unsafe_ptr()), True, n, threshold, neg, pos, call[].dst.data)
+    _ = len(scores)
+
+
+# ---- FrozenEstimator
+
+
+def _fit_frozen(slot: _SlotPtr) raises:
+    """FrozenEstimator.fit: `check_is_fitted(self.estimator)`, then nothing (the frozen state is the estimator's fitted
+    copy the construction adopted: core/member_state_ops.mojo `member_state_new_named`)."""
+    if _refused_first(slot):
+        raise Error(slot[].refusal.copy())
+    if not slot[].fitted or len(slot[].states) != 1 or slot[].states[0] == 0:
+        raise Error("NotFittedError: This FrozenEstimator's estimator is not fitted yet. Fit the estimator before "
+                    + "freezing it.")
+
+
+def _forward_unit(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """A more kind's call its estimator_ answers (scikit-learn's delegation): SelfTraining's, the threshold
+    classifiers' predict_proba and decision_function, every call of a FrozenEstimator; refused in scikit-learn's
+    AttributeError words when the estimator has no such method. Its own call-stage option words ride on it."""
+    var name = _name(slot[].kind)
+    var need = 0
+    var method = String("")
+    if operation == MEMBER_OP_PREDICT:
+        need = MEMBER_CAN_PREDICT
+        method = String("predict")
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        need = MEMBER_CAN_PREDICT_PROBA
+        method = String("predict_proba")
+    elif operation == MEMBER_OP_DECISION:
+        need = MEMBER_CAN_DECISION
+        method = String("decision_function")
+    elif operation == MEMBER_OP_SCORE:
+        need = MEMBER_CAN_SCORE
+        method = String("score")
+    elif operation == MEMBER_OP_TRANSFORM:
+        need = MEMBER_CAN_TRANSFORM
+        method = String("transform")
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM:
+        need = MEMBER_CAN_INVERSE_TRANSFORM
+        method = String("inverse_transform")
+    elif operation == MEMBER_OP_SCORE_SAMPLES:
+        need = MEMBER_CAN_SCORE_SAMPLES
+        method = String("score_samples")
+    if need == 0:
+        member_unsupported(name, operation)
+    if len(slot[].base_masks) == 0 or (slot[].base_masks[0] & need) == 0:
+        raise Error("AttributeError: This '" + name + "' has no attribute '" + method + "'")
+    var plan = slot[].plans[0].copy()
+    var inner = member_call_of(plan, slot[].states[0])
+    inner.x = call[].x
+    inner.y = call[].y
+    inner.weights = call[].weights
+    inner.dst = call[].dst
+    inner.flags = call[].flags & ~MEMBER_FAMILY_QUERY  # (no query of this META is its estimator's)
+    member_call_options(plan, inner)
+    _ = member_call(plan.member, operation, inner)
+    call[].value = inner.value
+    call[].out_cols = inner.out_cols
+
+
+def _call_more(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """Every call of a fitted more kind but FIT, EXPORT and IMPORT (refused in the ABI's words where scikit-learn's
+    class has no such method). X is read whole (a row index was gathered at the entry)."""
+    _fitted(slot)
+    var kind = slot[].kind
+    var name = _name(kind)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + name + " member reads whole host views (no row or column index)")
+    if kind == META_FROZEN:
+        _forward_unit(slot, call, operation)
+        return
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
+    if kind == META_OVO:
+        _call_ovo(slot, call, operation)
+    elif kind == META_ECOC:
+        if operation != MEMBER_OP_PREDICT:
+            member_unsupported(name, operation)
+        _predict_ecoc(slot, call)
+    elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        _call_chain(slot, call, operation)
+    elif kind == META_SELF_TRAINING:
+        if operation == MEMBER_OP_PREDICT:
+            var rows = _rows(slot, call, name)
+            _codes_dst(call, rows.n, name)
+            _codes_into(slot, 0, slot[].states[0], rows, call[].dst.data)
+        elif operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
+            _forward_unit(slot, call, operation)
+        else:
+            member_unsupported(name, operation)
+    else:
+        if operation == MEMBER_OP_PREDICT:
+            _predict_threshold(slot, call)
+        elif operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
+            _forward_unit(slot, call, operation)
+        else:
+            member_unsupported(name, operation)
+
+
+def _outputs_more(call: _CallPtr, kind: Int, plan: MemberPlan, state: Int, fitted: Bool, classes: Int,
+                  more: List[Float64]) raises:
+    """OUTPUTS of a more kind: predict one int32 code column (a chain: float64 rows x outputs; a FrozenEstimator: its
+    estimator's); OneVsOne's decision_function k float64 columns (one for two classes); a chain's predict_proba and
+    decision_function one float64 column per output; the forwarded calls (SelfTraining's and the threshold
+    classifiers' predict_proba and decision_function, every FrozenEstimator call) the estimator's own width and dtype:
+    its fitted unit's when there is one (`state`), else its plan's with the class count."""
+    var asked = call[].flags
+    var name = _name(kind)
+    var forwarded = kind == META_FROZEN or (
+        (kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD)
+        and (asked == MEMBER_OP_PREDICT_PROBA or asked == MEMBER_OP_DECISION))
+    if forwarded:
+        if state != 0:
+            var inner = member_call_of(plan, state)
+            call[].out_cols = member_outputs_of(plan, inner, asked)
+            call[].out_dtype = inner.out_dtype
+        else:
+            var base = plan.copy()
+            base.classes = classes
+            call[].out_cols = member_outputs(base, asked, max(call[].x.cols, 1), max(call[].y.cols, 1))
+            call[].out_dtype = member_output_dtype(base, asked, max(call[].x.cols, 1), max(call[].y.cols, 1),
+                                                   MEMBER_DTYPE_UNSAID)
+        call[].classes = classes
+        return
+    if kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        if asked != MEMBER_OP_PREDICT and not (kind == META_CHAIN_CLASSIFIER and (asked == MEMBER_OP_PREDICT_PROBA
+                                                                                  or asked == MEMBER_OP_DECISION)):
+            member_unsupported(name, asked)
+        call[].out_cols = Int(more[0]) if (fitted and len(more) > 0) else max(call[].y.cols, 1)
+        call[].out_dtype = MEMBER_F64
+        call[].classes = 0
+        return
+    if asked == MEMBER_OP_PREDICT:
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_I32
+    elif asked == MEMBER_OP_DECISION and kind == META_OVO:
+        call[].out_cols = 1 if classes == 2 else classes
+        call[].out_dtype = MEMBER_F64
+    else:
+        member_unsupported(name, asked)
+    call[].classes = classes
+
+
+def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
+    """EXPORT of a more kind's blocks: its fitted words (META_BLOCK_MORE) and SelfTraining's codes (the restore walk),
+    and, by name only, the attribute views (META_BLOCK_CODE_BOOK .. META_BLOCK_CHAIN_METHOD; built once per read)."""
+    var kind = slot[].kind
+    var name = _name(kind)
+    if block == META_BLOCK_MORE:
+        var count = len(slot[].more_words)
+        call[].dst = MemberMatrix(Int(slot[].more_words.unsafe_ptr()), 1 if count > 0 else 0, count, MEMBER_F64)
+        return
+    if block == META_BLOCK_MORE_CODES and kind == META_SELF_TRAINING:
+        var count = len(slot[].more_codes)
+        call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1 if count > 0 else 0, count, MEMBER_I32)
+        return
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        raise Error("member ABI: a meta member has no fitted-state block " + String(block))
+    var words_at = Int(slot[].more_words.unsafe_ptr())
+    if block == META_BLOCK_CODE_BOOK and kind == META_ECOC:
+        var k = Int(slot[].more_words[0])
+        var m = Int(slot[].more_words[1])
+        call[].dst = MemberMatrix(words_at + 2 * size_of[Float64](), k, m, MEMBER_F64)
+        return
+    if block == META_BLOCK_ORDER and (kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR):
+        var t = Int(slot[].more_words[0])
+        slot[].more_view = List[Int64](capacity=t)
+        for j in range(t):  # small-loop(the order)
+            slot[].more_view.append(Int64(Int(slot[].more_words[1 + j])))
+        call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, t, MEMBER_I64)
+        return
+    if block == META_BLOCK_CHAIN_METHOD and kind == META_CHAIN_CLASSIFIER:
+        slot[].more_text = [Int32(Int(slot[].words[CHAIN_METHOD]))]
+        call[].dst = MemberMatrix(Int(slot[].more_text.unsafe_ptr()), 1, 1, MEMBER_I32)
+        return
+    if kind == META_SELF_TRAINING:
+        var n = len(slot[].more_codes) // 2
+        if block == META_BLOCK_TRANSDUCTION:
+            call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1, n, MEMBER_I32)
+            return
+        if block == META_BLOCK_LABELED_ITER:
+            slot[].more_view = List[Int64](capacity=n)
+            for r in range(n):  # native data loop (labeled_iter_, once per read)
+                slot[].more_view.append(Int64(slot[].more_codes[n + r]))
+            call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, n, MEMBER_I64)
+            return
+        if block == META_BLOCK_N_ITER:
+            slot[].more_view = [Int64(Int(slot[].more_words[0]))]
+            call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, 1, MEMBER_I64)
+            return
+        if block == META_BLOCK_TERMINATION:
+            slot[].more_text = [Int32(Int(slot[].more_words[1]))]
+            call[].dst = MemberMatrix(Int(slot[].more_text.unsafe_ptr()), 1, 1, MEMBER_I32)
+            return
+    if kind == META_TUNED_THRESHOLD and (block == META_BLOCK_BEST_THRESHOLD or block == META_BLOCK_BEST_SCORE):
+        call[].dst = MemberMatrix(words_at + (0 if block == META_BLOCK_BEST_THRESHOLD else 1) * size_of[Float64](), 1, 1,
+                                  MEMBER_F64)
+        return
+    raise Error("member ABI: a " + name + " member has no fitted-state block " + String(block))
+
+
+def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
+    """MEMBER_IMPORT_DONE of a more kind: its fitted words checked against its units (a pair per class pair, a unit per
+    varying code column, a member per output, one estimator_), each unit's class count set from them (a pair or a code
+    column 2, a chain member its output's, estimator_ the class count), the units' outputs asked, the state fitted."""
+    var kind = slot[].kind
+    var name = _name(kind)
+    var classes = call[].classes
+    var units = len(slot[].states)
+    var more = slot[].more_words.copy()
+    if kind == META_FROZEN:
+        slot[].classes = classes if (len(slot[].base_masks) > 0
+                                     and (slot[].base_masks[0] & MEMBER_CAN_CLASSIFIER) != 0) else 0
+    elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        slot[].classes = 0
+    else:
+        slot[].classes = classes
+    if kind == META_OVO and units != ovo_pairs(classes):
+        raise Error("member ABI: a " + name + " member import needs one member per class pair")
+    if kind == META_ECOC:
+        var ok = len(more) >= 2 and Int(more[0]) == classes
+        if ok:
+            var k = Int(more[0])
+            var m = Int(more[1])
+            ok = len(more) == 2 + k * m + m
+            var fitted_units = 0
+            for c in range(m if ok else 0):  # small-loop(the code columns)
+                var u = Int(more[2 + k * m + c])
+                if u >= units or u < -1:
+                    ok = False
+                if u >= 0:
+                    fitted_units += 1
+            ok = ok and fitted_units == units
+        if not ok:
+            raise Error("member ABI: a " + name + " member import needs its code book and one member per varying "
+                        + "column")
+    if kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        var t = Int(more[0]) if len(more) > 0 else -1
+        var order = List[Int]()
+        for j in range(t if t > 0 and len(more) > t else 0):  # small-loop(the order)
+            order.append(Int(more[1 + j]))
+        var ok = t == units and chain_order_valid(order, t)
+        if ok and kind == META_CHAIN_CLASSIFIER:
+            var total = 0
+            for o in range(t):  # small-loop(the outputs' class counts)
+                total += Int(more[1 + t + o]) if len(more) > 1 + t + o else 0
+            ok = len(more) == 1 + 2 * t + total
+        if not ok:
+            raise Error("member ABI: a " + name + " member import needs its order and one member per output")
+    if (kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
+            or kind == META_FROZEN) and units != 1:
+        raise Error("member ABI: a " + name + " member import needs its one estimator")
+    if (kind == META_SELF_TRAINING and (len(more) != 2 or len(slot[].more_codes) % 2 != 0)) or (
+            kind == META_FIXED_THRESHOLD and len(more) != 2) or (kind == META_TUNED_THRESHOLD and len(more) < 3):
+        raise Error("member ABI: a " + name + " member import needs its fitted words")
+    for u in range(units):  # driver-loop: over the units (their class count)
+        var c = slot[].classes
+        if kind == META_OVO or kind == META_ECOC:
+            c = 2
+        elif kind == META_CHAIN_CLASSIFIER:
+            var t = Int(more[0])
+            c = Int(more[1 + t + Int(more[1 + u])])
+        elif kind == META_CHAIN_REGRESSOR:
+            c = 0
+        slot[].plans[u].classes = c
+    _nested_outputs(slot)
+    slot[].fitted = True
+
+
+def meta_state_more_words(state: Int) raises -> List[Float64]:
+    """A fitted more kind's fitted words (a ClassifierChain's labels for classes_, a TunedThresholdClassifierCV's
+    cv_results_: ensemble/meta_admit_result.mojo). Once per attribute read."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    _fitted(slot)
+    return slot[].more_words.copy()
+
+
+def meta_state_more_fit(state: Int, var words: List[Float64], var label_words: List[String]) raises:
+    """THE FIT-TIME ADMISSION of a threshold classifier (ensemble/meta_admit_more.mojo `meta_more_renew`), before its
+    fit: [pos_label's class code, the class code of label 1] (-2: not a class) and the labels' reprs."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    slot[].more_fit = words^
+    slot[].more_label_words = label_words^
+
+
 def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """THE GATHERED ROWS (lane vdf-meta2): a call with a host row index to a kind that hands none on
     (`_indexed_kind`), or an index type the indexed predict does not read (int64 rows: VoteRows reads
@@ -7725,6 +9209,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     door proved the whole block its drawn members read. THE ONE-PROGRAM RIDGE (lane 7 wave 5,
     `META_MULTI_RIDGE_FIT`) is its own route: no nested unit is fitted (the door's ridge route proved
     nothing either)."""
+    if slot[].kind == META_FROZEN:
+        _fit_frozen(slot)  # lane w550-a7: FrozenEstimator.fit changes nothing (no state is released or fitted)
+        return
     _seed_fit_begin(slot, call)
     try:
         _fit_routes(slot, call)
@@ -7870,6 +9357,9 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].kind == META_TTR:
         ttr_fit_check(call[], name)  # THE TRANSFORMED-TARGET KIND (lane w25-pipeline)
         return
+    if _more_kind(slot[].kind):
+        _more_fit_check(slot, call, name)  # THE MORE KINDS (lane w550-a7)
+        return
     var y_dtype = MEMBER_I32 if _classifier_kind(slot[].kind) else MEMBER_F32
     # THE 2-D y (lane mf-search4): a multi-output kind, or a search whose
     # every candidate is one, reads rows x outputs.
@@ -8000,6 +9490,8 @@ def _fit_run(slot: _SlotPtr, call: _CallPtr) raises:
             _fit_union(slot, call)  # lane w25-pipeline
         elif slot[].kind == META_TTR:
             _fit_ttr(slot, call)  # lane w25-pipeline
+        elif _more_kind(slot[].kind):
+            _fit_more(slot, call)  # lane w550-a7: THE MORE KINDS
         else:
             _fit_vote(slot, call)
         if slot[].refusal_late and slot[].refusal.byte_length() != 0 and not _rfe_kind(slot[].kind):
@@ -8823,6 +10315,10 @@ def _outputs(call: _CallPtr) raises:
             _plan_parts(Int(words[1]), ttr_plans, ttr_words)
             ttr_outputs(ttr_plans, List[Int](), ttr_words, False, call[], _name(kind))
             return
+        if _more_kind(kind):
+            # lane w550-a7: THE MORE KINDS before a fit, from the base's plan and the settings words
+            _outputs_more(call, kind, _plan_first(Int(words[1])), 0, False, call[].classes, List[Float64]())
+            return
         if _rfe_kind(kind):
             var entry_words = _plan_words(Int(words[1]))
             if len(entry_words) != META_RFE_WORDS:
@@ -8937,6 +10433,17 @@ def _outputs(call: _CallPtr) raises:
             _outputs_refused(call, slot[].kind)
         else:
             ttr_outputs(slot[].plans, slot[].states, slot[].words, slot[].fitted, call[], _name(slot[].kind))
+        return
+    if _more_kind(slot[].kind):
+        # lane w550-a7: THE MORE KINDS (a fitted state's units answer; else the base's plan)
+        if _refused_first(slot):
+            _outputs_refused(call, slot[].kind)
+        elif slot[].fitted and len(slot[].states) > 0 and slot[].states[0] != 0:
+            _outputs_more(call, slot[].kind, slot[].plans[0], slot[].states[0], True, slot[].classes,
+                          slot[].more_words)
+        else:
+            _outputs_more(call, slot[].kind, slot[].base_plans[0], 0, slot[].fitted,
+                          slot[].classes if slot[].fitted else call[].classes, slot[].more_words)
         return
     if _rfe_kind(slot[].kind):
         if slot[].fitted:
@@ -9226,6 +10733,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                                   len(slot[].out_classes), MEMBER_I64)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, len(slot[].scalar_words), MEMBER_F64)
+    elif _more_kind(slot[].kind) and block >= META_BLOCK_MORE and block <= META_BLOCK_CHAIN_METHOD:
+        _export_more(slot, call, block)  # lane w550-a7: THE MORE KINDS' fitted words and attribute views
     else:
         raise Error("member ABI: a meta member has no fitted-state block " + String(block))
 
@@ -9247,6 +10756,11 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
             names.append(META_BLOCK_REFIT_TIME)  # lane w520-s5a: refit_time_ of a refitted search
     elif _rfe_kind(kind):
         names.append(META_BLOCK_RFE)
+    elif _more_kind(kind):
+        # lane w550-a7: THE MORE KINDS' fitted words, and SelfTrainingClassifier's codes
+        names.append(META_BLOCK_MORE)
+        if kind == META_SELF_TRAINING:
+            names.append(META_BLOCK_MORE_CODES)
     elif not _unit_kind(kind):
         names.append(META_BLOCK_WIDTHS)
         if kind == META_COLUMNS:
@@ -9404,12 +10918,14 @@ def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].block == META_BLOCK_NESTED:
         var count = call[].x.rows * call[].x.cols
-        var unit = _unit_kind(slot[].kind)
+        # lane w550-a7: THE MORE KINDS hold one unit per fitted clone of their base, as the unit kinds
+        var unit = _unit_kind(slot[].kind) or _more_kind(slot[].kind)
         var wrong = count < 1 if unit else count != len(slot[].plans)
-        if _search_kind(slot[].kind) or _rfe_kind(slot[].kind):
-            wrong = count != 1  # the refitted best only; an RFE's final estimator
-        # a Pipeline of passthrough steps holds no nested state (lane w25-pipeline): its empty list is whole
-        var none_held = _pipe_kind(slot[].kind) and len(slot[].plans) == 0 and count == 0
+        if _search_kind(slot[].kind) or _rfe_kind(slot[].kind) or slot[].kind == META_FROZEN:
+            wrong = count != 1  # the refitted best only; an RFE's final estimator; a FrozenEstimator's estimator
+        # a Pipeline of passthrough steps holds no nested state (lane w25-pipeline): its empty list is whole; an
+        # OutputCodeClassifier whose every code column is constant fits no unit (lane w550-a7)
+        var none_held = ((_pipe_kind(slot[].kind) and len(slot[].plans) == 0) or slot[].kind == META_ECOC) and count == 0
         if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
             raise Error("member ABI: a meta member imports one int64 state handle per member")
         _drop_states(slot)
@@ -9514,12 +11030,33 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].unit_held = [List[Int32]()]
         slot[].unit_cols = [List[Int32]()]
         slot[].unit_oob = [List[Int32]()]
+    elif call[].block == META_BLOCK_MORE and _more_kind(slot[].kind):
+        # lane w550-a7: THE MORE KINDS' fitted words (empty for a kind that keeps none)
+        var count = call[].x.rows * call[].x.cols
+        if count > 0 and (call[].x.dtype != MEMBER_F64 or call[].x.data == 0):
+            raise Error("member ABI: a " + _name(slot[].kind) + " member imports its fitted words as float64 words")
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        slot[].more_words = List[Float64](capacity=count)
+        for i in range(count):  # small-loop(the fitted words, once per restore)
+            slot[].more_words.append(words[i])
+    elif call[].block == META_BLOCK_MORE_CODES and slot[].kind == META_SELF_TRAINING:
+        var count = call[].x.rows * call[].x.cols
+        if count > 0 and (call[].x.dtype != MEMBER_I32 or call[].x.data == 0):
+            raise Error("member ABI: a SelfTrainingClassifier member imports its codes as int32 words")
+        var codes = _I32P(unsafe_from_address=call[].x.data)
+        slot[].more_codes = List[Int32](capacity=count)
+        for i in range(count):  # driver-loop: over the fitted rows' codes (once per restore)
+            slot[].more_codes.append(codes[i])
     elif call[].block != 0 or call[].flags != MEMBER_IMPORT_DONE:
         raise Error("member ABI: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:
         var kind = slot[].kind
-        if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not _pipe_kind(kind)):
+        if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not _pipe_kind(kind)
+                                                        and kind != META_ECOC):
             raise Error("member ABI: a meta member import needs its nested states")
+        if _more_kind(kind):
+            _import_more_done(slot, call)  # lane w550-a7: THE MORE KINDS (their units' class counts, their words)
+            return
         if _stack_kind_code(kind) and len(slot[].widths) != len(slot[].stack_kinds):
             raise Error("member ABI: a stacking member import needs its widths")
         if kind == META_CALIBRATED and len(slot[].pair_first) != len(slot[].states):
@@ -10013,6 +11550,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             return union_mask(kind[].masks, kind[].words) | _reads_given(kind, kind[].masks)  # lane w25-pipeline
         if kind[].kind == META_TTR:
             return ttr_mask(kind[].masks)  # lane w25-pipeline (its regressor reads the transformed y, never the given)
+        if _more_kind(kind[].kind):
+            # lane w550-a7: THE MORE KINDS (the units are the base's clones; a classifier unit reads re-coded codes,
+            # a chain unit the augmented X, so the given y is never handed down)
+            return _more_mask(kind[].kind, kind[].base_masks[0] if len(kind[].base_masks) > 0 else 0)
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
             return _kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
         return _kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
@@ -10055,7 +11596,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         return 0
     if (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and call[].block == META_QUERY_LOG_PROBA
-            and (slot[].kind == META_BAG_CLASSIFIER or slot[].kind == META_ADA_CLASSIFIER)):
+            and (slot[].kind == META_BAG_CLASSIFIER or slot[].kind == META_ADA_CLASSIFIER or _more_log_kind(slot[].kind))):
         # predict_log_proba (lane w520-s4): one compare for every other query call
         _log_proba_meta(slot, call)
         return 0
@@ -10074,6 +11615,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             _call_rfe(slot, call, MEMBER_OP_TRANSFORM)
     elif operation == MEMBER_OP_PARTIAL_FIT and (slot[].kind == META_OVR or _multi_kind(slot[].kind)):
         _partial_fit_units(slot, call)  # w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit
+    elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind == META_OVO:
+        _partial_fit_ovo(slot, call)  # lane w550-a7: OneVsOneClassifier.partial_fit
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
@@ -10441,6 +11984,9 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if slot[].kind == META_TTR:
         _call_ttr(slot, call, operation)  # THE TRANSFORMED-TARGET KIND (lane w25-pipeline)
         return
+    if _more_kind(slot[].kind):
+        _call_more(slot, call, operation)  # THE MORE KINDS (lane w550-a7)
+        return
     if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
         _predict(slot, call, operation)
     elif operation == MEMBER_OP_SCORE and _multi_kind(slot[].kind):
@@ -10472,7 +12018,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV22) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
+# (MojolearnEnsembleMemberStoreV23) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
 # table (MojolearnMemberStateTableV24), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
