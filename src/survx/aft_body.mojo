@@ -16,7 +16,8 @@ from core.d64_words import (
 )
 from survival.w64 import WP64
 from survival.cox import tri_index
-from survx.dmath import d_log_q, d_softplus, d_mills_series, d_normal_sf2
+from survx.dmath import d_softplus
+from core.tails_d64 import d_log_ndtr, d_mills_series, d_normal_sf2  # lane w530-t2: the one tail body
 
 comptime _INV_SQRT_2PI = UInt64(0x3FD9884533D43651)  # 0.3989422804014327
 comptime _HALF_LOG_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.9189385332046728
@@ -60,7 +61,7 @@ def d_aft_g(kind: Int, w: D64, event: Bool, mut g0: D64, mut g1: D64, mut g2: D6
             g2 = dneg(D64_ONE)
             return
         var lam = d_mills(w)
-        g0 = d_log_q(w)
+        g0 = d_log_ndtr(dneg(w))  # log Q(w)
         g1 = dneg(lam)
         g2 = dneg(dmul(lam, dsub(lam, w)))
         return

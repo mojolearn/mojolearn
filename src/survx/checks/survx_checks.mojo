@@ -33,7 +33,8 @@ from survival.common import F64P, normal_quantile
 from core.d64_words import dw, dv
 from survx.aj import aj_fit
 from survx.finegray import fg_expand
-from survx.dmath import d_log_q
+from core.d64_words import dneg
+from core.tails_d64 import d_log_ndtr
 from survx.aft_body import d_mills
 from survx.reads import survx_reads_host
 from survx.cr_run import aj_read_words, csh_read_words
@@ -53,8 +54,8 @@ def _p(values: List[Float64]) -> F64P:
 
 
 def log_q(w: Float64) -> Float64:
-    """survx/dmath.mojo `d_log_q` on host doubles."""
-    return dv(d_log_q(dw(w)))
+    """log Q(w): core/tails_d64.mojo `d_log_ndtr(-w)` on host doubles (survx's former `d_log_q`)."""
+    return dv(d_log_ndtr(dneg(dw(w))))
 
 
 def mills(w: Float64) -> Float64:

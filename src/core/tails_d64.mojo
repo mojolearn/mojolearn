@@ -594,6 +594,18 @@ def d_ndtri(p: D64) -> D64:
     return dneg(z) if low else z
 
 
+def d_mills_series(w: D64) -> D64:
+    """Q(w) / phi(w) * w for large w: 1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8, Horner in 1/w^2 (survx/aft.mojo
+    `_mills_series`; survx's copy moved here)."""
+    var r = ddiv(D64_ONE, dmul(w, w))
+    var acc = dfrom_int(105)
+    acc = dsub(dmul(acc, r), dfrom_int(15))
+    acc = dadd(dmul(acc, r), _THREE)
+    acc = dsub(dmul(acc, r), D64_ONE)
+    acc = dadd(dmul(acc, r), D64_ONE)
+    return acc
+
+
 def d_log_ndtr(x: D64) -> D64:
     """scipy.special.log_ndtr(x) = log Q(-x), Q the normal upper tail: past 30 the head -w^2/2 - log(2 pi)/2 with
     Mills' series 1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8, w = -x; log(Q) from the gamma tail for 0 <= w <= 30; log1p(-Q(-w))
@@ -602,14 +614,8 @@ def d_log_ndtr(x: D64) -> D64:
         return D64_NAN
     var w = dneg(x)
     if dgt(w, _THIRTY):
-        var r = ddiv(D64_ONE, dmul(w, w))
-        var acc = dfrom_int(105)
-        acc = dsub(dmul(acc, r), dfrom_int(15))
-        acc = dadd(dmul(acc, r), _THREE)
-        acc = dsub(dmul(acc, r), D64_ONE)
-        acc = dadd(dmul(acc, r), D64_ONE)
         var head = dsub(dneg(dmul(D64_HALF, dmul(w, w))), _LOG_SQRT_2PI)
-        return dsub(dadd(head, dlog(acc)), dlog(w))
+        return dsub(dadd(head, dlog(d_mills_series(w))), dlog(w))
     if dge(w, D64_ZERO):
         return dlog(dmul(D64_HALF, d_normal_sf2(w)))
     return d_log1p(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))

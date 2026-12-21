@@ -9,7 +9,7 @@ on the host, the soft binary64 twin in a kernel, the same IEEE word) with every 
 of `pd_be_ws_words(n_t, n_r)` words (no List inside the body). The host column (`pd_be_run`, one host task per
 metric) and the device column (pharmadev/kernels.mojo `pd_be_kernel`, one thread per metric: the batch is the
 metrics, pharmadev/pharmadev_device_run.mojo `pd_be_device`) both call it. Student's t quantile and tail are the
-family's port over words, pharmadev/be_tails.mojo, on both columns.
+one body of the distribution tails, core/tails_d64.mojo (`d_stdtrit`, `d_student_p`), on both columns.
 
 Designs (the PowerTOST / FDA conventions):
     "2x2"      two-sequence two-period crossover. delta_i = log T_i - log R_i; sequence 0 = TR (test first), 1 = RT.
@@ -31,7 +31,7 @@ positive and finite (a word test). `bioequivalent` is 1 iff log-scale lower boun
 log theta2 (both inclusive), compared on the words. p_value is p_lower when p_lower >= p_upper, else p_upper (false
 for a NaN p_lower, as the host's `>=`). Every published word is canonical (`dcanon`).
 BITS (2026-12-01, against the host-only float64 version): the same operations in the same order on the host, except
-Student's quantile, whose starting value's power is exp(p log x) over words (be_tails.mojo), so ci_lower, ci_upper
+Student's quantile, whose starting value's power is exp(p log x) over words (core/tails_d64.mojo), so ci_lower, ci_upper
 and bioequivalent can move in the last bits; a NaN p-value is the canonical word. The device equals the host by IEEE.
 """
 from core.d64_words import (
@@ -39,7 +39,7 @@ from core.d64_words import (
     dcanon, dfrom_int,
 )
 from core.host_parallel import host_parallelize
-from pharmadev.be_tails import be_student_ppf, be_student_p, BE_TAIL_LESS, BE_TAIL_GREATER
+from core.tails_d64 import d_stdtrit, d_student_p, D_TAIL_LESS, D_TAIL_GREATER  # lane w530-t2: the one tail body (pharmadev/be_tails.mojo, its copy, deleted)
 
 comptime PD_BE_2X2 = 0
 comptime PD_BE_PAIRED = 1
@@ -220,7 +220,7 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
             var_est = dmul(dmul(_QUARTER, s2), dadd(ddiv(D64_ONE, dfrom_int(n1)), ddiv(D64_ONE, dfrom_int(n2))))
         mse = dmul(D64_HALF, s2)
     var se = dsqrt(var_est)
-    var tq = be_student_ppf(dsub(D64_ONE, alpha), df)
+    var tq = d_stdtrit(df, dsub(D64_ONE, alpha))
     var lo = dsub(est, dmul(tq, se))
     var hi = dadd(est, dmul(tq, se))
     var l1 = dlog(theta1)
@@ -228,8 +228,8 @@ def pd_be_metric(design: Int, test: WPtr, n_t: Int, reference: WPtr, n_r: Int, s
     var p_lower = D64_NAN
     var p_upper = D64_NAN
     if dgt(se, D64_ZERO):
-        p_lower = be_student_p(ddiv(dsub(est, l1), se), df, BE_TAIL_GREATER)
-        p_upper = be_student_p(ddiv(dsub(est, l2), se), df, BE_TAIL_LESS)
+        p_lower = d_student_p(ddiv(dsub(est, l1), se), df, D_TAIL_GREATER)
+        p_upper = d_student_p(ddiv(dsub(est, l2), se), df, D_TAIL_LESS)
     var p_value = p_lower if dge(p_lower, p_upper) else p_upper
     dst[PD_BE_POINT * metrics + j] = dcanon(dexp(est))
     dst[PD_BE_CI_LOWER * metrics + j] = dcanon(dexp(lo))

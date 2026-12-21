@@ -7,9 +7,8 @@ model (x_prep/common.mojo).
 Reference: scikit-learn 1.9 `sklearn/feature_selection/_univariate_selection.py`
 (`f_oneway` / `f_classif`, `chi2`, `r_regression` / `f_regression` with
 force_finite). The p-values are scipy's `fdtrc` and `chdtrc`, here the
-regularized incomplete beta (continued fraction, Numerical Recipes 3rd ed.
-6.4 `betacf`) and incomplete gamma (6.2 `gser` / `gcf`) in float32, with
-lgamma by recurrence plus Stirling's series. The ANOVA sums are the two-pass
+one tail body of the tree (core/tails_d64.mojo: the public `special.fdtrc` /
+`gammaincc`) in binary64 words, rounded once to float32. The ANOVA sums are the two-pass
 spelling (within-class squares about each class mean, between-class squares
 of the means), not the reference's sum-of-squares-minus-square-of-sums,
 which cancels catastrophically in float32. A score the reference returns as
@@ -25,7 +24,10 @@ from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st, canonical_nan, RUN, run_block
 from checks.numerics import ftz
 from core.special_scalar import special_lgamma_pos
-from x_prep.prims import add, acc_add, sub, mul, div, logf, expf
+from x_prep.prims import add, acc_add, sub, mul, div
+from core.d64_words import D64, D64_ONE, dsub, dfrom_f32
+from core.cast_in import f64_to_f32_bits
+from core.tails_d64 import d_betainc, d_gammaincc, d_fdtrc
 
 comptime F32_MAX = Float32(3.4028235e38)
 
@@ -33,9 +35,6 @@ comptime F32_MAX = Float32(3.4028235e38)
 @always_inline
 def pos_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
-comptime SF_ITERS = 300
-comptime SF_EPS = Float32(3.0e-7)
-comptime SF_TINY = Float32(1.0e-30)
 
 
 def lgammaf(x_in: Float32) -> Float32:
@@ -48,99 +47,50 @@ def lgammaf(x_in: Float32) -> Float32:
     return special_lgamma_pos(ftz(x_in))
 
 
-def _betacf(a: Float32, b: Float32, x: Float32) -> Float32:
-    var qab = add(a, b)
-    var qap = add(a, Float32(1))
-    var qam = sub(a, Float32(1))
-    var c = Float32(1)
-    var d = sub(Float32(1), div(mul(qab, x), qap))
-    if abs(d) < SF_TINY:
-        d = SF_TINY
-    d = div(Float32(1), d)
-    var h = d
-    for m in range(1, SF_ITERS + 1):
-        var fm = Float32(m)
-        var m2 = mul(Float32(2), fm)
-        var aa = div(mul(mul(fm, sub(b, fm)), x), mul(add(qam, m2), add(a, m2)))
-        d = add(Float32(1), mul(aa, d))
-        if abs(d) < SF_TINY:
-            d = SF_TINY
-        c = add(Float32(1), div(aa, c))
-        if abs(c) < SF_TINY:
-            c = SF_TINY
-        d = div(Float32(1), d)
-        h = mul(h, mul(d, c))
-        aa = div(sub(Float32(0), mul(mul(add(a, fm), add(qab, fm)), x)), mul(add(a, m2), add(qap, m2)))
-        d = add(Float32(1), mul(aa, d))
-        if abs(d) < SF_TINY:
-            d = SF_TINY
-        c = add(Float32(1), div(aa, c))
-        if abs(c) < SF_TINY:
-            c = SF_TINY
-        d = div(Float32(1), d)
-        var del_ = mul(d, c)
-        h = mul(h, del_)
-        if abs(sub(del_, Float32(1))) < SF_EPS:
-            break
-    return h
+# ONE BODY (lane w530-t2, 2026-12-20; task T2 of the expose list). The p-values below were this family's own float32
+# continued fractions (NR 6.4 `betacf`, 6.2 `gser` / `gcf`, 300 terms at relative 3e-7). They are now the one tail
+# body of the tree, core/tails_d64.mojo (the public `special.betainc` / `gammaincc` / `fdtrc`, every statistics test),
+# evaluated in binary64 words on the arguments widened exactly and rounded ONCE to float32 (`_f32`: the integer
+# round-to-nearest-even narrowing, the same word on every column, Apple's kernels included). Once per scored feature
+# (p-values of f_classif, f_regression, chi2, the scorecard's and spatial autocorrelation's chi-square tails), never
+# per row. BITS CHANGE on every column together: the float32 fraction's error (about 1e-6 relative) is gone, so the
+# p-values are scikit-learn's float64 p-values rounded to float32.
 
 
+@always_inline
+def _f32(w: D64) -> Float32:
+    """The float32 nearest to the binary64 word (round to nearest even), the same word on the host and in a kernel."""
+    return bitcast[DType.float32](f64_to_f32_bits(w))
+
+
+@always_inline
 def betainc(a: Float32, b: Float32, x: Float32) -> Float32:
-    """The regularized incomplete beta I_x(a, b), 0 <= x <= 1."""
+    """The regularized incomplete beta I_x(a, b), 0 <= x <= 1: core/tails_d64.mojo `d_betainc` on the widened words,
+    rounded once to float32 (0 for x <= 0, 1 for x >= 1, as before)."""
     if x <= Float32(0):
         return Float32(0)
     if x >= Float32(1):
         return Float32(1)
-    var lbt = add(sub(sub(lgammaf(add(a, b)), lgammaf(a)), lgammaf(b)),
-                  add(mul(a, logf(x)), mul(b, logf(sub(Float32(1), x)))))
-    var bt = expf(lbt)
-    if x < div(add(a, Float32(1)), add(add(a, b), Float32(2))):
-        return div(mul(bt, _betacf(a, b, x)), a)
-    return sub(Float32(1), div(mul(bt, _betacf(b, a, sub(Float32(1), x))), b))
+    var xw = dfrom_f32(x)
+    return _f32(d_betainc(dfrom_f32(a), dfrom_f32(b), xw, dsub(D64_ONE, xw)))
 
 
+@always_inline
 def gammaincc(a: Float32, x: Float32) -> Float32:
-    """The regularized upper incomplete gamma Q(a, x)."""
+    """The regularized upper incomplete gamma Q(a, x): core/tails_d64.mojo `d_gammaincc` on the widened words, rounded
+    once to float32 (1 for x <= 0, as before)."""
     if x <= Float32(0):
         return Float32(1)
-    var gln = lgammaf(a)
-    if x < add(a, Float32(1)):
-        var ap = a
-        var s = div(Float32(1), a)
-        var del_ = s
-        for _ in range(SF_ITERS):
-            ap = add(ap, Float32(1))
-            del_ = mul(del_, div(x, ap))
-            s = add(s, del_)
-            if abs(del_) < mul(abs(s), SF_EPS):
-                break
-        return sub(Float32(1), mul(s, expf(sub(sub(mul(a, logf(x)), x), gln))))
-    var b = add(sub(x, a), Float32(1))
-    var c = div(Float32(1), SF_TINY)
-    var d = div(Float32(1), b)
-    var h = d
-    for i in range(1, SF_ITERS + 1):
-        var an = mul(sub(Float32(0), Float32(i)), sub(Float32(i), a))
-        b = add(b, Float32(2))
-        d = add(mul(an, d), b)
-        if abs(d) < SF_TINY:
-            d = SF_TINY
-        c = add(b, div(an, c))
-        if abs(c) < SF_TINY:
-            c = SF_TINY
-        d = div(Float32(1), d)
-        var del_ = mul(d, c)
-        h = mul(h, del_)
-        if abs(sub(del_, Float32(1))) < SF_EPS:
-            break
-    return mul(expf(sub(sub(mul(a, logf(x)), x), gln)), h)
+    return _f32(d_gammaincc(dfrom_f32(a), dfrom_f32(x)))
 
 
+@always_inline
 def f_sf(dfn: Float32, dfd: Float32, fv: Float32) -> Float32:
-    """scipy.special.fdtrc: P(F > fv)."""
+    """scipy.special.fdtrc: P(F > fv), core/tails_d64.mojo `d_fdtrc` on the widened words, rounded once to float32
+    (1 for fv <= 0, as before)."""
     if fv <= Float32(0):
         return Float32(1)
-    return betainc(mul(Float32(0.5), dfd), mul(Float32(0.5), dfn), div(dfd, add(dfd, mul(dfn, fv))))
+    return _f32(d_fdtrc(dfrom_f32(dfn), dfrom_f32(dfd), dfrom_f32(fv)))
 
 
 def f_classif_unit(t: Int, f: FP, q: IP):
