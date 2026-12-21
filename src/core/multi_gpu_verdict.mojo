@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE CROSS-VENDOR TEST'S VERDICT (lane w604, 2026-12-21): the rules the compare role of core/multi_gpu_evidence.mojo
-applies to the role documents it read, as plain functions over typed values, so a native check
-(checks/native_tests/cross_vendor_compare_check.mojo) holds every refusal without a GPU, a socket or a verify lane.
-Verify is started and judged through the exported C functions: the compare runs inside the library's internal C
+"""THE CROSS-VENDOR TEST'S VERDICT (lane w604, 2026-12-21; audit w604a): the rules the compare role of
+core/multi_gpu_evidence.mojo applies to the role documents it read, as plain functions over typed values, so a native
+check (checks/native_tests/cross_vendor_compare_check.mojo) holds every refusal without a GPU, a socket or a verify
+lane. Verify is started and judged through the exported C functions: the compare runs inside the library's internal C
 function `mojolearn_verify_multi_gpu`, which calls these; nothing here reads a file, a clock or a device.
 
 WHAT PASSES (`xv_verdict`), in the order the refusals are reported:
@@ -12,15 +12,22 @@ WHAT PASSES (`xv_verdict`), in the order the refusals are reported:
      transformer on a CPU library) is NOT_ON_COLUMN in a rehearsal and REFUSED otherwise;
   2. the setup holds (every worker owns a shard; the caller's words);
   3. no worker, reference or Coordinator refused;
-  4. with cross=vendors: every worker ran on a GPU column, no two workers of one vendor, the Coordinator recorded the
-     same distinct vendors, and every worker's vendor has its own machine's reference (`xv_cross_refusal`);
-  5. THE ROLES OVERLAPPED IN TIME: every worker recorded its start and end (unix milliseconds), every two workers'
-     spans overlap and each overlaps the Coordinator's span (`xv_overlap_refusal`): a run of one machine after the
-     other is refused in words;
-  6. the Coordinator drove every round of the case with every worker joined: its rows are the case's rounds, each
-     row holds one state per worker, and it admitted `workers` workers (`xv_rounds_refusal`);
-  7. every worker and every reference equals the anchor after every step (the per-step digests, when the anchor
-     has them) and at the end (the final digest): DIFFER names the first role and step that does not.
+  4. with cross=vendors (`xv_cross_refusal`): every worker ran on a GPU column; the workers' vendors, as each worker's
+     LIBRARY reports the vendor it was compiled for (its install block, never the caller's `gpu=` / `driver=` words),
+     are NVIDIA ("cuda") and AMD ("hip"), never two of one vendor; the vendor the Coordinator recorded for the name each
+     worker joined with (the worker's hello, again its library's word) is that worker's; every worker's vendor has its
+     own machine's reference on a GPU column;
+  5. THE WORKERS TRAINED AT THE SAME TIME, judged on ONE clock, the Coordinator's (`xv_same_time_refusal`): in every
+     round of every session the Coordinator received the commit of every admitted worker inside that round (its
+     `applied_<name>` mark, milliseconds after the round began, not after the round ended): the lockstep cannot advance
+     a round without every worker, so a run of one machine after the other never has them. The two machines' wall
+     clocks are never compared with each other (a skew of minutes neither passes a sequential run nor fails a
+     simultaneous one); each role's own start and end (its machine's clock) are required for the record only;
+  6. the Coordinator drove every round of the case with every worker joined: its rows are the case's rounds, each row
+     holds one state per worker, and it admitted each worker by the name it joined with (`xv_rounds_refusal`);
+  7. every worker and every reference equals the anchor after every step (the per-step digests, when the anchor has
+     them) and at the end (the final digest), and each worker's per-step digests are the states the Coordinator
+     received from it: DIFFER names the first role and step that does not.
 
 PARALLEL PLAN: none needed; a verdict is a few string compares per role and step, once per case of one compare."""
 
@@ -36,17 +43,23 @@ comptime XV_CROSS_NONE = 0
 comptime XV_CROSS_VENDORS = 1
 comptime XV_CROSS_REHEARSAL = 2
 
+#: the library's vendor words (core/device_route.mojo `device_vendor_word`) of the two vendors the real run joins
+comptime XV_VENDOR_NVIDIA = "cuda"
+comptime XV_VENDOR_AMD = "hip"
+
 
 struct XvRole(Copyable, Movable):
     """One worker's or reference's document as the compare read it (or the compare's own one-process run): its label
     in the verdict's words, its final digest, its per-step digests (empty for a case that records none), its refusal
-    and its not-on-column words ("" none), where it ran (device, the library's vendor and column, the GPU model and
-    driver words the caller probed) and its span in unix milliseconds (0 not recorded)."""
+    and its not-on-column words ("" none), the name a worker joined the Coordinator with ("" for a reference), where it
+    ran (device, the library's vendor and column, the GPU model and driver words the caller probed: descriptive only)
+    and its span in unix milliseconds on its own machine's clock (0 not recorded)."""
     var label: String
     var digest: String
     var steps: List[String]
     var error: String
     var skipped: String
+    var joined_as: String
     var device: Int
     var vendor: String
     var column: String
@@ -61,6 +74,7 @@ struct XvRole(Copyable, Movable):
         self.steps = List[String]()
         self.error = error^
         self.skipped = String("")
+        self.joined_as = String("")
         self.device = -1
         self.vendor = String("")
         self.column = String("")
@@ -72,8 +86,11 @@ struct XvRole(Copyable, Movable):
 
 struct XvCoordinator(Copyable, Movable):
     """The Coordinator's document as the compare read it: its refusal and not-on-column words, its span (unix
-    milliseconds), the rounds its sessions drove (rows, every session), how many sessions' rows did not hold one
-    state per worker, and the workers' names and declared vendors it admitted (its last session's)."""
+    milliseconds, its machine's clock), the rounds its sessions drove (rows, every session), how many sessions' rows
+    did not hold one state per worker, the workers' names and declared vendors it admitted (its first session's order),
+    every row's state of each worker in that order (rows x workers over the sessions, row-major), the receipts on its
+    own clock (a worker's commit received inside its round: `xv_same_time_refusal`) and the words of an inconsistency
+    found while reading its sessions ("" none)."""
     var error: String
     var skipped: String
     var start_ms: Int
@@ -82,6 +99,9 @@ struct XvCoordinator(Copyable, Movable):
     var uneven: Int
     var names: List[String]
     var vendors: List[String]
+    var states: List[String]
+    var receipts: Int
+    var reading: String
 
     def __init__(out self, var error: String):
         self.error = error^
@@ -92,6 +112,9 @@ struct XvCoordinator(Copyable, Movable):
         self.uneven = 0
         self.names = List[String]()
         self.vendors = List[String]()
+        self.states = List[String]()
+        self.receipts = 0
+        self.reading = String("")
 
 
 struct XvVerdict(Copyable, Movable):
@@ -127,80 +150,108 @@ def xv_tampered(digest: String) -> String:
     return String(digest[byte=0:n - 1]) + chr(moved)
 
 
-def _ms_words(role: XvRole) -> String:
-    return String(role.start_ms) + " to " + String(role.end_ms) + " ms"
+def _name_at(names: List[String], name: String) -> Int:
+    """The index of `name` in `names`, -1 when absent."""
+    for k in range(len(names)):  # small-loop(the admitted workers: two)
+        if names[k] == name:
+            return k
+    return -1
+
+
+def _vendor_words(vendor: String) -> String:
+    """A library vendor word as the verdict says it."""
+    if vendor == XV_VENDOR_NVIDIA:
+        return String("NVIDIA (cuda)")
+    if vendor == XV_VENDOR_AMD:
+        return String("AMD (hip)")
+    return String("'") + vendor + "'"
 
 
 def xv_cross_refusal(workers: List[XvRole], references: List[XvRole], coordinator: XvCoordinator) -> String:
-    """The cross-vendor rule (`cross=vendors`): every worker on a GPU column, no two of one vendor; the Coordinator's
-    own record of the vendors the workers declared holds as many distinct vendors; every worker's vendor has a
-    reference of that vendor on a GPU column (each machine's own one-process run). The words of the refusal, else ""
-    (a worker that refused is reported as its own refusal before this rule)."""
+    """The cross-vendor rule (`cross=vendors`, module note rule 4). The words of the refusal, else "" (a worker that
+    refused is reported as its own refusal before this rule)."""
+    var nvidia = False
+    var amd = False
     for t in range(len(workers)):  # small-loop(the workers: two)
         if workers[t].column != "gpu":
             return (String("cross=vendors: ") + workers[t].label + " ran on the " + workers[t].column + " column ("
                     + workers[t].vendor + "), not a GPU")
+        if workers[t].vendor != XV_VENDOR_NVIDIA and workers[t].vendor != XV_VENDOR_AMD:
+            return (String("cross=vendors: ") + workers[t].label + "'s library is compiled for "
+                    + _vendor_words(workers[t].vendor) + ": the cross-vendor test joins an NVIDIA GPU and an AMD GPU")
         for u in range(t):  # small-loop(the workers before it)
             if workers[u].vendor == workers[t].vendor:
                 return (String("cross=vendors: ") + workers[u].label + " and " + workers[t].label + " both ran on "
-                        + workers[t].vendor + ": the cross-vendor test needs GPUs of different vendors (NVIDIA and "
-                        + "AMD), never two of one vendor")
-    if len(coordinator.vendors) != len(workers):
+                        + _vendor_words(workers[t].vendor) + ": the cross-vendor test needs an NVIDIA GPU and an AMD "
+                        + "GPU at the same time, never two of one vendor")
+        if workers[t].vendor == XV_VENDOR_NVIDIA:
+            nvidia = True
+        else:
+            amd = True
+    if not nvidia or not amd:
+        return String("cross=vendors: the workers did not run on both an NVIDIA GPU and an AMD GPU")
+    if len(coordinator.vendors) != len(coordinator.names) or len(coordinator.names) != len(workers):
         return (String("cross=vendors: the Coordinator recorded ") + String(len(coordinator.vendors))
-                + " worker vendors for " + String(len(workers)) + " workers")
-    for t in range(len(coordinator.vendors)):  # small-loop(the vendors the Coordinator recorded: two)
-        for u in range(t):  # small-loop(the vendors before it)
-            if coordinator.vendors[u] == coordinator.vendors[t]:
-                return (String("cross=vendors: the Coordinator admitted two workers that declared ")
-                        + coordinator.vendors[t] + ": the cross-vendor test needs GPUs of different vendors")
+                + " worker vendors and " + String(len(coordinator.names)) + " names for " + String(len(workers))
+                + " workers")
+    for t in range(len(workers)):  # small-loop(the workers: two)
+        var k = _name_at(coordinator.names, workers[t].joined_as)
+        if k < 0:
+            return (String("cross=vendors: the Coordinator admitted no worker named '") + workers[t].joined_as + "' ("
+                    + workers[t].label + ")")
+        if coordinator.vendors[k] != workers[t].vendor:
+            return (String("cross=vendors: ") + workers[t].label + "'s library is compiled for "
+                    + _vendor_words(workers[t].vendor) + ", and the Coordinator recorded its hello as "
+                    + _vendor_words(coordinator.vendors[k]))
     for t in range(len(workers)):  # small-loop(the workers: two)
         var found = False
         for r in range(len(references)):  # small-loop(the references: one per machine)
             if references[r].vendor == workers[t].vendor and references[r].column == "gpu":
                 found = True
         if not found:
-            return (String("cross=vendors: no one-process reference ran on ") + workers[t].vendor + " (the machine of "
-                    + workers[t].label + "): each machine runs its own reference")
+            return (String("cross=vendors: no one-process reference ran on ") + _vendor_words(workers[t].vendor)
+                    + " (the machine of " + workers[t].label + "): each machine runs its own reference")
     return String("")
 
 
-def xv_overlap_refusal(workers: List[XvRole], coordinator: XvCoordinator) -> String:
-    """THE TIME-OVERLAP RULE: every worker recorded a span (start and end in unix milliseconds, end not before start),
-    so did the Coordinator; every two workers' spans overlap (each started before the other ended), and each worker's
-    span overlaps the Coordinator's. The words of the refusal, else "". A run of one machine after the other fails
-    here in words."""
+def xv_same_time_refusal(workers: List[XvRole], coordinator: XvCoordinator, rounds: Int) -> String:
+    """THE SAME-TIME RULE (module note rule 5): every role recorded its own span for the record (start and end in unix
+    milliseconds of its machine, end not before start; never compared across machines), and on the Coordinator's one
+    clock every round of every session holds a receipt of every admitted worker's commit inside that round. The words
+    of the refusal, else "". A run of one machine after the other fails here in words, whatever the two clocks read."""
     if coordinator.start_ms <= 0 or coordinator.end_ms < coordinator.start_ms:
-        return String("the Coordinator recorded no start and end time: that the roles ran at the same time cannot be "
-                      + "checked")
+        return String("the Coordinator recorded no start and end time (the record holds every role's span)")
     for t in range(len(workers)):  # small-loop(the workers: two)
         if workers[t].start_ms <= 0 or workers[t].end_ms < workers[t].start_ms:
-            return (workers[t].label + " recorded no start and end time: that the roles ran at the same time cannot "
-                    + "be checked")
-    for t in range(len(workers)):  # small-loop(the workers: two)
-        for u in range(t):  # small-loop(the workers before it)
-            if workers[t].start_ms >= workers[u].end_ms or workers[u].start_ms >= workers[t].end_ms:
-                return (workers[u].label + " ran from " + _ms_words(workers[u]) + " and " + workers[t].label
-                        + " from " + _ms_words(workers[t]) + " (unix time): they did not train at the same time; "
-                        + "the cross-vendor test trains on both GPUs at once, never one after the other")
-        if workers[t].start_ms >= coordinator.end_ms or coordinator.start_ms >= workers[t].end_ms:
-            return (workers[t].label + " ran from " + _ms_words(workers[t]) + " and the Coordinator from "
-                    + String(coordinator.start_ms) + " to " + String(coordinator.end_ms)
-                    + " ms (unix time): the worker was not joined while the Coordinator ran")
+            return workers[t].label + " recorded no start and end time (the record holds every role's span)"
+    if coordinator.reading.byte_length() > 0:
+        return coordinator.reading.copy()
+    var wanted = rounds * len(workers)
+    if coordinator.receipts != wanted:
+        return (String("on the Coordinator's clock ") + String(coordinator.receipts) + " of the " + String(wanted)
+                + " commits (" + String(len(workers)) + " workers x " + String(rounds) + " rounds) arrived inside "
+                + "their round: the workers did not train at the same time; the cross-vendor test trains on both GPUs "
+                + "at once, every round in lockstep, never one after the other")
     return String("")
 
 
-def xv_rounds_refusal(coordinator: XvCoordinator, workers: Int, rounds: Int) -> String:
+def xv_rounds_refusal(coordinator: XvCoordinator, workers: List[XvRole], rounds: Int) -> String:
     """Every worker joined for every round: the Coordinator drove `rounds` rows over its sessions, every session's
-    rows held one state per worker, and it admitted `workers` workers. The words of the refusal, else ""."""
+    rows held one state per worker, and it admitted every worker by the name it joined with. The words of the
+    refusal, else ""."""
     if coordinator.rounds != rounds:
         return (String("the Coordinator drove ") + String(coordinator.rounds) + " rounds of the case's "
                 + String(rounds))
     if coordinator.uneven > 0:
         return (String("the Coordinator's rows of ") + String(coordinator.uneven)
                 + " session(s) do not hold one state per worker in every round")
-    if len(coordinator.names) != workers:
+    if len(coordinator.names) != len(workers):
         return (String("the Coordinator admitted ") + String(len(coordinator.names)) + " workers of "
-                + String(workers))
+                + String(len(workers)))
+    for t in range(len(workers)):  # small-loop(the workers: two)
+        if _name_at(coordinator.names, workers[t].joined_as) < 0:
+            return (String("the Coordinator admitted no worker named '") + workers[t].joined_as + "' ("
+                    + workers[t].label + ")")
     return String("")
 
 
@@ -217,6 +268,23 @@ def _against(role: XvRole, anchor: XvRole) -> String:
     if role.digest != anchor.digest:
         return (role.label + " (" + role.vendor + ") ended at " + role.digest + ", " + anchor.label + " ("
                 + anchor.vendor + ") at " + anchor.digest)
+    return String("")
+
+
+def _received(role: XvRole, coordinator: XvCoordinator) -> String:
+    """A worker's per-step digests against the states the Coordinator received from it (its column of the rows): the
+    DIFFER words of the first step that differs, "" when they agree or the worker records none."""
+    var count = len(coordinator.names)
+    var k = _name_at(coordinator.names, role.joined_as)
+    if len(role.steps) == 0 or k < 0:
+        return String("")
+    if len(coordinator.states) != len(role.steps) * count:
+        return (role.label + " recorded " + String(len(role.steps)) + " step digests, the Coordinator "
+                + String(len(coordinator.states)) + " states of " + String(count) + " workers")
+    for s in range(len(role.steps)):  # small-loop(the case's training steps: a few)
+        if coordinator.states[s * count + k] != role.steps[s]:
+            return (role.label + " (" + role.vendor + ") after step " + String(s + 1) + " recorded " + role.steps[s]
+                    + ", the Coordinator received " + coordinator.states[s * count + k] + " from it")
     return String("")
 
 
@@ -251,16 +319,19 @@ def xv_verdict(anchor: XvRole, setup_error: String, workers: List[XvRole], refer
         var vendors = xv_cross_refusal(workers, references, coordinator)
         if vendors.byte_length() > 0:
             return XvVerdict(String(XV_REFUSED), vendors^)
-    var overlap = xv_overlap_refusal(workers, coordinator)
-    if overlap.byte_length() > 0:
-        return XvVerdict(String(XV_REFUSED), overlap^)
-    var joined = xv_rounds_refusal(coordinator, len(workers), rounds)
+    var same_time = xv_same_time_refusal(workers, coordinator, rounds)
+    if same_time.byte_length() > 0:
+        return XvVerdict(String(XV_REFUSED), same_time^)
+    var joined = xv_rounds_refusal(coordinator, workers, rounds)
     if joined.byte_length() > 0:
         return XvVerdict(String(XV_REFUSED), joined^)
     for t in range(len(workers)):  # small-loop(the workers: two)
         var differ = _against(workers[t], anchor)
         if differ.byte_length() > 0:
             return XvVerdict(String(XV_DIFFER), differ^)
+        var received = _received(workers[t], coordinator)
+        if received.byte_length() > 0:
+            return XvVerdict(String(XV_DIFFER), received^)
     for r in range(len(references)):  # small-loop(the references: one per machine)
         var differ = _against(references[r], anchor)
         if differ.byte_length() > 0:
