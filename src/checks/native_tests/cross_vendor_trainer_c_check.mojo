@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.ParallelByteLanguageModelTrainer
 # oracle-invariant: mojolearn.cross_vendor.Worker
-# oracle-invariant: mojolearn.models.ParallelCausalLM
+# oracle-invariant: mojolearn.models.CausalLM
 # oracle-invariant: mojolearn.ops.DistributedProgram
 """THE CROSS-VENDOR TRAINER KINDS OF THE C LIBRARY (lane P1c2, 2026-12-07): core/cross_vendor_trainer_member.mojo's
 ParallelByteLanguageModelTrainer admission and the Worker's commit policy and log line, on the host column (the
@@ -18,7 +18,8 @@ independent of the code under test:
      the policy, keys ascending (losses_f32_hex, then state), the loss words joined by "," ; and its refusals
   3  a committed event's log line: the door's JSON (keys sorted, no spaces, null for an absent hash, Python's float
      repr), without `seconds` on a refused row
-  4  ParallelCausalLM's layer_devices [0, 1, 1] kept as given; a negative index refused in the door's words
+  4  CausalLM's devices [0, 1, 1] (one device per layer; was ParallelCausalLM's layer_devices, lane w540-p4) kept as
+     given, None placing nothing; a negative index refused in words
   5  DistributedProgram.residency()'s optimizer_ranges: per rank and parameter [first, width], rank-major
 
 FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.checks): the learning rate admitted
@@ -37,9 +38,9 @@ from training.cross_vendor_trainer_member import (
     cross_worker_log_line,
 )
 
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NUMBERS
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_NONE
 from core.result_store import ResultArray
-from transformer.causal_member import _layer_devices
+from transformer.causal_member import _devices_of, LmCausalSlot
 from autograd.distributed_entries import DistributedResidency
 from autograd.session_op_admit import SessionSink
 from autograd.owned_program_member import _distributed_residency
@@ -171,18 +172,26 @@ def _log_case() raises:
 
 
 def _layer_case() raises:
+    # lane w540-p4 (NO_DUPLICATES P4): ParallelCausalLM's layer_devices is CausalLM's devices (transformer/causal_member
+    # .mojo `_devices_of`: the list kept on the state for the placement, None placing nothing)
     var v = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
     v.numbers = [0.0, 1.0, 1.0]
-    var got = _layer_devices(v)
-    require(len(got) == 3 and got[0] == 0 and got[1] == 1 and got[2] == 1, "layer_devices kept as given")
+    var slot = LmCausalSlot()
+    _devices_of(v, slot)
+    ref got = slot.layer_devices
+    require(slot.parallel and len(got) == 3 and got[0] == 0 and got[1] == 1 and got[2] == 1, "devices kept as given")
+    var none = LmCausalSlot()
+    _devices_of(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")), none)
+    require(not none.parallel and len(none.layer_devices) == 0, "devices=None places nothing")
     var bad = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
     bad.numbers = [0.0, -1.0]
     var said = String("")
     try:
-        _ = _layer_devices(bad)
+        var refused = LmCausalSlot()
+        _devices_of(bad, refused)
     except error:
         said = String(error)
-    _refused(said, "layer_devices requires one nonnegative device index per layer")
+    _refused(said, "ValueError: devices requires one nonnegative device index per layer")
 
 
 def _residency_case() raises:
