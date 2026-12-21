@@ -255,6 +255,20 @@ API_NOT_MEASURED = (
     ("mojolearn.array_astype", "a host dtype conversion of an Array; the board never times a CPU route (AGENTS.md)"),
     ("mojolearn.array_reduce", "a host reduction of an Array (min / max / sum / argmax); the board never times a "
                                "CPU route (AGENTS.md)"),
+    # lane w530-t20 (2026-12-22): numpy's plain-array order statistics and running sums, the plain-array forms of the
+    # bodies the estimators and the Session run (x_prep/prims.mojo quantile_lerp / order_median, THE SCAN ORDER)
+    ("mojolearn.quantile", "the plain-array form of the one quantile body (x_prep/prims.mojo quantile_lerp), timed "
+     "inside the lanes whose fits call it: QuantileTransformer, RobustScaler, KBinsDiscretizer(strategy='quantile')"),
+    ("mojolearn.percentile", "quantile at q / 100: the same body, timed with quantile's lanes"),
+    ("mojolearn.nanquantile", "quantile of the non-NaN values: the same body, timed with quantile's lanes"),
+    ("mojolearn.nanpercentile", "nanquantile at q / 100: the same body, timed with quantile's lanes"),
+    ("mojolearn.median", "the plain-array form of the one median body (x_prep/prims.mojo order_median), timed inside "
+     "the count-data recipes' lanes (highly_variable_genes' bin medians, normalize_total's median total)"),
+    ("mojolearn.nanmedian", "median of the non-NaN values: the same body, timed with median's lanes"),
+    ("mojolearn.cumsum", "the plain-array form of the Session's cumsum (THE SCAN ORDER of autograd/import_ops.mojo), "
+     "timed inside the lanes whose programs run it (imported CumSum graphs, the Session's cumsum)"),
+    ("mojolearn.cumprod", "the plain-array form of the Session's cumprod (its log-step product), timed with the "
+     "Session's tensor-op lanes"),
     ("mojolearn.adapters.single_cell.*", "the single-cell front-ends' plan and name lookups (which step, which slots, "
                                          "name positions): call planning, no numeric work to race"),
     # lane verify-in-core round 3
