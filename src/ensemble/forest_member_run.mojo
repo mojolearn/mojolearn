@@ -195,7 +195,7 @@ from core.member_abi import (
 )
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import (
-    xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob, xt_tree_node_moments,
+    xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob,
 )
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, rte_transform_csr_run
 from xtrees.trees_forest_run import trees_check_features
@@ -241,7 +241,6 @@ comptime _ET_P_SEED = 13
 comptime _ET_P_MAX_SAMPLES = 18
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
-from ensemble.forest_auxiliary_units import FOREST_MOMENTS
 from checks.numerics import identical_mul64, identical_log64, identical_log2_64
 from ensemble.forest_importance_body import forest_importances_from_gains
 # FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
@@ -1807,40 +1806,6 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     slot[].moments = List[Float64]()
     slot[].tree_i64 = List[List[Int64]]()
     slot[].tree_f64 = List[List[Float64]]()
-    if estimator == "DecisionTree":
-        # (lane w520-s4a) tree_'s leaf moments (XT_TREE_NODE_MOMENTS on the glue's device or its host column): one
-        # walk of this fit's rows and one stable sort of their leaves, a DecisionTree fit only (one tree); the
-        # regressor's one-output y, the fit's row weights (class weights folded in) when it has any
-        var mx = x_rows_addr
-        var m_row_major = not x_f_order or (fold.n > 0 and not on_device)
-        var my = call[].y.data if (not slot[].classifier and targets <= 1) else 0
-        var mw = fit.weights if not w_dev else 0
-        var m_xs = List[Float32]()
-        var m_yt = List[Float32]()
-        var m_ws = List[Float32]()
-        if fold.n > 0:
-            if on_device:
-                m_xs = List[Float32](length=rows * cols, fill=0.0)
-                _take_rows_f32(call[].x.data, fold.index, rows, cols, Int(m_xs.unsafe_ptr()))
-                mx = Int(m_xs.unsafe_ptr())
-                m_row_major = True
-            if my != 0:
-                m_yt = List[Float32](length=rows, fill=0.0)
-                _take_rows_f32(call[].y.data, fold.index, rows, 1, Int(m_yt.unsafe_ptr()))
-                my = Int(m_yt.unsafe_ptr())
-            if w_dev:
-                m_ws = List[Float32](length=rows, fill=0.0)
-                _take_rows_f32(call[].weights.data, fold.index, rows, 1, Int(m_ws.unsafe_ptr()))
-                mw = Int(m_ws.unsafe_ptr())
-        var nodes0 = Int(slot[].offsets[1]) if len(slot[].offsets) > 1 else 0
-        slot[].moments = List[Float64](length=max(nodes0 * FOREST_MOMENTS, 1), fill=0.0)
-        var tree0: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
-            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr())]
-        _ = xt_tree_node_moments(_glue(call, estimator), tree0, mx, my, mw, Int(slot[].moments.unsafe_ptr()), rows,
-                                 cols, nodes0, m_row_major)
-        _ = len(m_xs)
-        _ = len(m_yt)
-        _ = len(m_ws)
     slot[].tree_imp = List[Float32]()
     if tree_importance:
         # the trees' vectors after the forest's (one copy per such fit), the forest's vector kept as before

@@ -9,11 +9,10 @@ from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
 from ensemble.forest_auxiliary_units import (
     AuxI32, AuxF32, AuxI64, forest_auxiliary_row, forest_path_length, forest_path_write, FOREST_PATH_STARTS,
-    forest_log_word, forest_et_oob_sampled, forest_tree_leaf, forest_moments_add, FOREST_MOMENTS,
+    forest_log_word, forest_et_oob_sampled,
 )
 from core.device_fold import device_exclusive_scan_total
 from core.philox import launch_uniform_int
-from core.stable_radix_sort import stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len
 from extratrees.checks.pcg_rng import row_sample_seed
 from ensemble.oob_device import (
     OOB_TPB, OOB_WORDS, OOB_STATS, rf_oob_rows_kernel, rf_oob_clf_stats_kernel, rf_oob_score_kernel,
@@ -339,106 +338,3 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     _ = dy_codes^
     _ = dy_values^
     return valid
-
-
-def _tree_leaf_kernel(colid: AuxI32, quesval: AuxF32, left: AuxI32, x: AuxF32, keys: MutPointer[UInt32, MutAnyOrigin],
-                      ids: MutPointer[UInt32, MutAnyOrigin], rows: Int32, cols: Int32, row_major: Int32):
-    """Each row's leaf in tree 0 as its sort key, its index as its value (lane w520-s4a)."""
-    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if r >= Int(rows):
-        return
-    keys.unsafe_store(r, UInt32(forest_tree_leaf(colid, quesval, left, x, r, Int(rows), Int(cols),
-                                                 row_major != Int32(0))))
-    ids.unsafe_store(r, UInt32(r))
-
-
-def _tree_moments_kernel(keys: MutPointer[UInt32, MutAnyOrigin], ids: MutPointer[UInt32, MutAnyOrigin],
-                         left: AuxI32, y: AuxF32, w: AuxF32, out: MutPointer[UInt64, MutAnyOrigin], rows: Int32,
-                         nodes: Int32, has_y: Int32, has_w: Int32):
-    """One thread per node (lane w520-s4a): a leaf finds its rows in the sorted keys (two binary searches) and sums
-    them in increasing row order (`forest_moments_add`, the host column's body); an inner node writes zeros."""
-    var k = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if k >= Int(nodes):
-        return
-    var at = k * FOREST_MOMENTS
-    for j in range(FOREST_MOMENTS):
-        out.unsafe_store(at + j, UInt64(0))
-    if left.unsafe_load(k) != Int32(-1):
-        return
-    var lo = 0
-    var hi = Int(rows)
-    while lo < hi:
-        var mid = (lo + hi) // 2
-        if Int(keys.unsafe_load(mid)) < k:
-            lo = mid + 1
-        else:
-            hi = mid
-    var start = lo
-    hi = Int(rows)
-    while lo < hi:
-        var mid = (lo + hi) // 2
-        if Int(keys.unsafe_load(mid)) <= k:
-            lo = mid + 1
-        else:
-            hi = mid
-    for j in range(start, lo):
-        var r = Int(ids.unsafe_load(j))
-        forest_moments_add(out, at, w.unsafe_load(r) if has_w != Int32(0) else Float32(1.0),
-                           y.unsafe_load(r) if has_y != Int32(0) else Float32(0.0))
-
-
-def forest_tree_moments_device(forest: List[Int], x: Int, rows: Int, cols: Int, nodes: Int, row_major: Bool, y: Int,
-                               w: Int, out: Int) raises:
-    """`forest_tree_moments_host` on the glue's device: the leaves as keys, one stable radix sort of (leaf, row)
-    pairs (core/stable_radix_sort.mojo: rows of a leaf stay in increasing order), then one thread per node. X, y, w
-    and the tree go up once; the nodes x FOREST_MOMENTS words come down once."""
-    if rows <= 0 or nodes <= 0:
-        return
-    var ctx = process_ctx["MojolearnTreesT39AuxiliaryV1"]()
-    var dcol = ctx.enqueue_create_buffer[DType.int32](nodes)
-    var dthr = ctx.enqueue_create_buffer[DType.float32](nodes)
-    var dleft = ctx.enqueue_create_buffer[DType.int32](nodes)
-    var dx = ctx.enqueue_create_buffer[DType.float32](rows * cols)
-    var dy = ctx.enqueue_create_buffer[DType.float32](rows)
-    var dw = ctx.enqueue_create_buffer[DType.float32](rows)
-    var keys = ctx.enqueue_create_buffer[DType.uint32](rows)
-    var ids = ctx.enqueue_create_buffer[DType.uint32](rows)
-    var tk = ctx.enqueue_create_buffer[DType.uint32](rows)
-    var tv = ctx.enqueue_create_buffer[DType.uint32](rows)
-    var counts = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_counts_len(rows), 1))
-    var bsum = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_bsum_len(rows), 1))
-    var dout = ctx.enqueue_create_buffer[DType.uint64](nodes * FOREST_MOMENTS)
-    ctx.enqueue_copy(dst_buf=dcol, src_ptr=AuxI32(unsafe_from_address=forest[1]))
-    ctx.enqueue_copy(dst_buf=dthr, src_ptr=AuxF32(unsafe_from_address=forest[2]))
-    ctx.enqueue_copy(dst_buf=dleft, src_ptr=AuxI32(unsafe_from_address=forest[3]))
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
-    if y != 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=AuxF32(unsafe_from_address=y))
-    if w != 0:
-        ctx.enqueue_copy(dst_buf=dw, src_ptr=AuxF32(unsafe_from_address=w))
-    ctx.enqueue_function[_tree_leaf_kernel](dcol.unsafe_ptr(), dthr.unsafe_ptr(), dleft.unsafe_ptr(), dx.unsafe_ptr(),
-        keys.unsafe_ptr(), ids.unsafe_ptr(), Int32(rows), Int32(cols), Int32(1) if row_major else Int32(0),
-        grid_dim=(rows + 255) // 256, block_dim=256)
-    var bits = 1
-    while (1 << bits) < nodes:  # small-loop(the key width: the bits of the node count)
-        bits += 1
-    stable_radix_sort_pairs_u32(ctx, rows, bits, keys, ids, tk, tv, counts, bsum)
-    ctx.enqueue_function[_tree_moments_kernel](keys.unsafe_ptr(), ids.unsafe_ptr(), dleft.unsafe_ptr(),
-        dy.unsafe_ptr(), dw.unsafe_ptr(), dout.unsafe_ptr(), Int32(rows), Int32(nodes),
-        Int32(1) if y != 0 else Int32(0), Int32(1) if w != 0 else Int32(0),
-        grid_dim=(nodes + 127) // 128, block_dim=128)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=out), src_buf=dout)
-    ctx.synchronize()
-    _ = dcol^
-    _ = dthr^
-    _ = dleft^
-    _ = dx^
-    _ = dy^
-    _ = dw^
-    _ = keys^
-    _ = ids^
-    _ = tk^
-    _ = tv^
-    _ = counts^
-    _ = bsum^
-    _ = dout^

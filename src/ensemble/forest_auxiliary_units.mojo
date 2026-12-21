@@ -11,7 +11,7 @@ comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
 comptime AuxF32 = MutPointer[Float32, MutAnyOrigin]
 # (lane w520-s4a) the later bodies' imports, kept below the header the fault arms' hunks read
 from core.host_parallel import host_parallelize
-from core.soft_f64 import sf64_log, sf64_add, sf64_mul, sf64_div, sf64_from_f32, SF64_ONE
+from core.soft_f64 import sf64_log
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.philox import uniform_int_host, RNG_STRIDE
 from extratrees.checks.pcg_rng import row_sample_seed
@@ -262,99 +262,3 @@ def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows
             Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, out, score)
     _ = len(masks)
     return valid
-
-
-# ---- A DECISION TREE'S NODE MOMENTS (lane w520-s4a, XT_TREE_NODE_MOMENTS): for tree_'s impurity, value and weighted
-# sample counts. The builders keep each node's row count and each leaf's value, not the second moment a regressor's
-# impurity needs, so a DecisionTree fit (one tree: the cost of one walk of the training rows and one stable sort of
-# their leaves) ends with each LEAF's FOREST_MOMENTS words (`forest_moments_add`) in binary64 (soft binary64: every vendor and
-# the host column the same words), summed over the leaf's rows in increasing row order; inner nodes stay zero and
-# tree_ folds them up at its first read (ensemble/forest_member_run.mojo `_tree_arrays`). A classifier passes no y.
-comptime FOREST_MOMENTS = 7
-
-
-@always_inline
-def forest_tree_leaf(colid: AuxI32, quesval: AuxF32, left: AuxI32, x: AuxF32, r: Int, rows: Int,
-                     cols: Int, row_major: Bool) -> Int:
-    """Row r's leaf in tree 0 (`ftz(x) <= quesval` goes left, right is left + 1, a leaf has left -1)."""
-    var node = 0
-    var child = Int(left[0])
-    while child != -1:
-        var c = Int(colid[node])
-        var v = x[r * cols + c] if row_major else x[c * rows + r]
-        node = child if ftz(v) <= quesval[node] else child + 1
-        child = Int(left[node])
-    return node
-
-
-@always_inline
-def forest_moments_add(out: MutPointer[UInt64, MutAnyOrigin], at: Int, w: Float32, y: Float32):
-    """One row into a leaf's seven binary64 words (soft binary64): rows += 1, sum w, sum w y, sum w y^2, and for a
-    positive y the deviance criteria's terms sum w y ln y (poisson), sum w ln y (gamma), sum w / y
-    (inverse_gaussian)."""
-    out[at] = sf64_add(out[at], SF64_ONE)
-    var wv = sf64_from_f32(w)
-    var yv = sf64_from_f32(y)
-    out[at + 1] = sf64_add(out[at + 1], wv)
-    var wy = sf64_mul(wv, yv)
-    out[at + 2] = sf64_add(out[at + 2], wy)
-    out[at + 3] = sf64_add(out[at + 3], sf64_mul(wy, yv))
-    if y > Float32(0):
-        var ly = sf64_log(yv)
-        out[at + 4] = sf64_add(out[at + 4], sf64_mul(wy, ly))
-        out[at + 5] = sf64_add(out[at + 5], sf64_mul(wv, ly))
-        out[at + 6] = sf64_add(out[at + 6], sf64_div(wv, yv))
-
-
-def forest_tree_moments_host(forest: List[Int], x: Int, rows: Int, cols: Int, nodes: Int, row_major: Bool, y: Int,
-                             w: Int, out: Int) raises:
-    """The node moments on the host column: each row's leaf (rows over the host workers), the rows grouped by leaf in
-    increasing row order (a counting sort, stable), then each leaf's sums in that order (leaves over the host
-    workers). `out` holds nodes x FOREST_MOMENTS float64 words, zeroed here."""
-    var col = AuxI32(unsafe_from_address=forest[1])
-    var q = AuxF32(unsafe_from_address=forest[2])
-    var lft = AuxI32(unsafe_from_address=forest[3])
-    var xp = AuxF32(unsafe_from_address=x)
-    var leaf = List[Int32](length=max(rows, 1), fill=Int32(0))
-    var lp = leaf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var tasks = host_predict_task_count_work(rows, rows)
-    var chunk = host_predict_chunk(rows, tasks)
-
-    def walk(task: Int) {imm lp, imm col, imm q, imm lft, imm xp, imm chunk, imm rows, imm cols, imm row_major}:
-        for r in range(task * chunk, min((task + 1) * chunk, rows)):  # native data loop (this task's rows)
-            lp[r] = Int32(forest_tree_leaf(col, q, lft, xp, r, rows, cols, row_major))
-
-    host_parallelize(walk, tasks)
-    var starts = List[Int](length=nodes + 1, fill=0)
-    for r in range(rows):  # native data loop (the leaves' row counts: the counting sort, host column)
-        starts[Int(leaf[r]) + 1] += 1
-    for k in range(nodes):  # small-loop(the tree's nodes: the prefix of the counts)
-        starts[k + 1] += starts[k]
-    var order = List[Int32](length=max(rows, 1), fill=Int32(0))
-    var fill = starts.copy()
-    for r in range(rows):  # native data loop (the stable placement: increasing rows within a leaf)
-        order[fill[Int(leaf[r])]] = Int32(r)
-        fill[Int(leaf[r])] += 1
-    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=out)
-    for i in range(nodes * FOREST_MOMENTS):  # small-loop(the tree's nodes x FOREST_MOMENTS words, zeroed)
-        op[i] = UInt64(0)
-    var sp = starts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var orp = order.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var yp = AuxF32(unsafe_from_address=y)
-    var wp = AuxF32(unsafe_from_address=w)
-    var has_y = y != 0
-    var has_w = w != 0
-    var node_tasks = host_predict_task_count_work(nodes, rows)
-    var node_chunk = host_predict_chunk(nodes, node_tasks)
-
-    def sums(task: Int) {imm op, imm sp, imm orp, imm yp, imm wp, imm has_y, imm has_w, imm node_chunk, imm nodes}:
-        for k in range(task * node_chunk, min((task + 1) * node_chunk, nodes)):  # native data loop (nodes)
-            for j in range(sp[k], sp[k + 1]):  # native data loop (the leaf's rows, increasing)
-                var r = Int(orp[j])
-                forest_moments_add(op, k * FOREST_MOMENTS, wp[r] if has_w else Float32(1.0),
-                                   yp[r] if has_y else Float32(0.0))
-
-    host_parallelize(sums, node_tasks)
-    _ = len(leaf)
-    _ = len(starts)
-    _ = len(order)
