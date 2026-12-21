@@ -131,7 +131,6 @@
       "expect": [{"of": "indices", "values": [1, 0, 3, 4]}, {"of": "distances", "values": [0.0, 1.0, 0.25, 0.75], "tolerance": 1e-6}]},
      {"method": "kneighbors", "on": "$hs", "values": [{"key": "return_distance", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],
       "expect": [{"of": "indices", "values": [1, 0, 3, 4]}, {"of": "distances", "absent": true}]}
-   ]}
    ]},
 
   {"name": "method_outputs_kalman_filter_intermediates",
