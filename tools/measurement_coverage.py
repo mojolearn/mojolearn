@@ -48,7 +48,9 @@ MAIN_BOARDS = {"nvidia": "bench/results/bench_board/main-nvidia-l40s/board.json"
 #: drivers: tools/speed_gbdt_arm.py and bench/speed/forest_speed_arm.py (trees),
 #: tools/classical_two_datasets.py (classical), tools/bench_board_more.py (classical2).
 DRIVER_CLASSES = {
-    "trees/gbdt-symmetric": ("GradientBoosting", "GradientBoostingRegressor", "GradientBoostingClassifier"),
+    # (HistGradientBoosting*: scikit-learn's histogram form of the same gbdt body and builder, lane w520-s4)
+    "trees/gbdt-symmetric": ("GradientBoosting", "GradientBoostingRegressor", "GradientBoostingClassifier",
+                             "HistGradientBoostingRegressor", "HistGradientBoostingClassifier"),
     "trees/gbdt-symmetric-1000": ("GradientBoosting",),
     "trees/gbdt-depthwise": ("GradientBoosting",),
     "trees/gbdt-lossguide": ("GradientBoosting",),
@@ -142,6 +144,10 @@ INDIRECT = {
     # linalg.svd's factor (norm and cond have no lane: add-recipe)
     "mojolearn.linalg.inv": ("algos/lu-factor", "lu_factor's factor (the lane's clock) and linalg.solve's solve of "
                              "the identity on it"),
+    "mojolearn.linalg.norm": ("algos/svd", "the entrywise and induced norms are one fixed-order reduction; the spectral "
+                              "and nuclear orders run svdvals (this lane's factor)"),
+    "mojolearn.linalg.cond": ("algos/lu-factor", "the norm of the matrix times the norm of its inverse: inv's "
+                              "route (lu_factor, this lane) and the norm reduction"),
     "mojolearn.linalg.det": ("algos/lu-factor", "lu_factor's factor, then the product of U's diagonal"),
     "mojolearn.linalg.slogdet": ("algos/lu-factor", "lu_factor's factor, then the signs and the log sum of U's "
                                  "diagonal"),
