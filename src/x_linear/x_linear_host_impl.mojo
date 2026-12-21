@@ -19,6 +19,7 @@ from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check
 from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
 from x_linear.sgd import SGD_IP_WORDS
+from x_linear.lars import LARS_IP_WORDS  # lane w550-a3: lars_fit's flags and sample-count words
 from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
 from x_linear.bayes import BAYES_EIGH_REFUSAL, bayes_posterior_cell, ard_posterior_cell, ard_kept_count, ard_std_row, bayes_factor_std_row
 from x_linear.bayes_words import bayes_out_words, ard_out_words, BAYES_FP_WORDS, ARD_FP_WORDS
@@ -93,9 +94,9 @@ def x_linear_fit_host(
         while len(ipl) < SGD_IP_WORDS:  # small-loop(at most the three warm-start words)
             ipl.append(Int32(0))
     if a == ALGO_LARS:
-        # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a): a 4-word request (the checks' callers)
-        # asks for no path; once per fit
-        while len(ipl) < 5:  # small-loop(at most the one capacity word)
+        # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a) and the flags and sample-count words (ip[5],
+        # ip[6], lane w550-a3): a shorter request (the checks' callers) asks for no path and no flag; once per fit
+        while len(ipl) < LARS_IP_WORDS:  # small-loop(at most the three padding words)
             ipl.append(Int32(0))
     if a == ALGO_LOGCV:
         # ip[7], keep coefs_paths_ (x_linear/logcv_host.mojo, lane w520-s1a): a shorter request keeps none; n_ip (the
