@@ -464,17 +464,21 @@ def gen_clip():
 
 # ------------------------------------------------------------------------------------------------- the loss
 
-def ce_reference(logits, targets, ignore, reduction, smooth, num_items, grad):
+def ce_reference(logits, targets, ignore, reduction, smooth, num_items, grad, weight=None):
     x = torch.tensor(logits, dtype=torch.float64, requires_grad=True)
     t = torch.tensor(targets, dtype=torch.int64)
+    # lane w601a: torch's per-class weight= (the one body serves it on every column)
+    w = None if weight is None else torch.tensor(np.asarray(weight, np.float64), dtype=torch.float64)
     if num_items:
         # Hugging Face's fixed_cross_entropy: a sum divided by num_items_in_batch
-        loss = F.cross_entropy(x, t, ignore_index=ignore, reduction="sum", label_smoothing=smooth) / num_items
+        loss = F.cross_entropy(x, t, weight=w, ignore_index=ignore, reduction="sum",
+                               label_smoothing=smooth) / num_items
         rows = None
     else:
-        loss = F.cross_entropy(x, t, ignore_index=ignore, reduction=["none", "sum", "mean"][reduction],
+        loss = F.cross_entropy(x, t, weight=w, ignore_index=ignore, reduction=["none", "sum", "mean"][reduction],
                                label_smoothing=smooth)
-        rows = F.cross_entropy(x.detach(), t, ignore_index=ignore, reduction="none", label_smoothing=smooth)
+        rows = F.cross_entropy(x.detach(), t, weight=w, ignore_index=ignore, reduction="none",
+                               label_smoothing=smooth)
     dl = None
     if grad:
         loss.backward()
@@ -488,8 +492,8 @@ def gen_cross_entropy():
     fix = fx("cross_entropy", f"{TORCH} torch.nn.functional.cross_entropy(logits, targets, ignore_index, reduction,"
              " label_smoothing) in float64 with autograd for dlogits; with num_items, Hugging Face's"
              " fixed_cross_entropy (a 'sum' divided by num_items_in_batch), which the docstring names",
-             "mojolearn.cross_entropy(logits, targets, ignore_index, reduction, label_smoothing, num_items,"
-             " return_grad)")
+             "mojolearn.cross_entropy(input, target, weight, ignore_index=ignore_index, reduction=reduction,"
+             " label_smoothing=label_smoothing, num_items=num_items, return_grad=return_grad)")
     r = rng("ce")
     rows = [("mean_grad", 16, 10, -100, 2, 0.0, 0, True, 1.0, 0),
             ("sum_grad", 9, 7, -100, 1, 0.0, 0, True, 1.0, 0),
@@ -528,10 +532,39 @@ def gen_cross_entropy():
             c.outslot(n * v, 1)
         c.why("float32 softmax with a max shift against float64: the loss within 2e-6 relative plus 4e-7 of the"
               " logit magnitude (the shift and the log of the sum), dlogits within 1e-5 relative plus 2e-7 / count")
+    # lane w601a: torch's per-class weight= on every column: the weighted mean over the kept targets' weights, its
+    # sum and its per-row losses, each with ignored rows, the gradient pinned from torch's autograd
+    for name, n, v, red, n_ign in [("weighted_mean", 8, 5, 2, 2), ("weighted_sum", 6, 4, 1, 1),
+                                   ("weighted_none", 5, 3, 0, 1)]:
+        logits = f32(r.normal(0, 1, (n, v)))
+        targets = r.integers(0, v, n)
+        targets[r.choice(n, n_ign, replace=False)] = -100
+        weight = f32(r.uniform(0.25, 2.0, v))
+        loss, rowv, dl = ce_reference(logits, targets, -100, red, 0.0, 0, red != 0, weight)
+        c = fix.case(name).op("TRAIN_OP_CE").word("N", n).word("V", v).word("IGNORE", -100).word("REDUCTION", red)
+        c.word("NUM_ITEMS", 0).word("GRAD", int(red != 0)).word("WEIGHTED", 1).float("SMOOTH", 0.0).items(n)
+        c.input(logits, 0).input(targets.astype(np.float32), 0).input(weight, 0)
+        mag = float(np.max(np.abs(logits))) + 1.0
+        if red == 0:
+            c.outslot(1, 1).output(rowv, 1, 2e-6, 4e-7 * mag)
+            c.outslot(n * v, 1)
+        else:
+            c.output([loss], 1, 2e-6, 4e-7 * mag)
+            c.outslot(n, 1)
+            c.output(dl, 1, 1e-5, 2e-7 / max(1, (n - n_ign)))
+        c.why("as the unweighted rows, the weights in [0.25, 2) (a float32 weight sum: the tolerance holds)")
+    # lane w601a: torch's own values where the oracle refused before: a mean over no kept target is NaN with +0.0
+    # gradients, a NaN logit gives a NaN loss and a NaN gradient row (the one body is torch's here)
+    for name, targets, logits in [("all_ignored_mean", [-100, -100], [0.1, 0.2, 0.3, 0.4]),
+                                  ("nonfinite_logit", [0, 1], [0.1, float("nan"), 0.3, 0.4])]:
+        loss, _rows, dl = ce_reference(f32(np.array(logits).reshape(2, 2)), np.array(targets), -100, 2, 0.0, 0, True)
+        c = fix.case(name).op("TRAIN_OP_CE").word("N", 2).word("V", 2).word("IGNORE", -100).word("REDUCTION", 2)
+        c.word("NUM_ITEMS", 0).word("GRAD", 1).float("SMOOTH", 0.0).items(2)
+        c.input(logits, 0).input(np.array(targets, np.float32), 0)
+        c.output([loss], 1, 0.0, 0.0).outslot(2, 1).output(dl, 1, 1e-5, 1e-7)
+        c.why("torch's values: NaN passes only against NaN; the finite cells within the rows' tolerance")
     for name, targets, logits, red, text in [
-            ("all_ignored_mean", [-100, -100], [0.1, 0.2, 0.3, 0.4], 2, "MEAN over zero unignored rows"),
-            ("target_out_of_range", [0, 3], [0.1, 0.2, 0.3, 0.4], 2, "is neither ignore_index nor in [0, vocab)"),
-            ("nonfinite_logit", [0, 1], [0.1, float("nan"), 0.3, 0.4], 2, "NaN in logits")]:
+            ("target_out_of_range", [0, 3], [0.1, 0.2, 0.3, 0.4], 2, "nor ignore_index")]:
         c = fix.case(name).op("TRAIN_OP_CE").word("N", 2).word("V", 2).word("IGNORE", -100).word("REDUCTION", red)
         c.word("NUM_ITEMS", 0).word("GRAD", 1).float("SMOOTH", 0.0).items(2)
         c.input(logits, 0).input(np.array(targets, np.float32), 0).outslot(1, 1).outslot(2, 1).outslot(4, 1)

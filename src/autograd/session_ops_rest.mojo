@@ -486,34 +486,9 @@ def sor_nll_loss[E: Exec](
                           slo_leading_shape(s), code_flag)
 
 
-def sor_cross_entropy_classes[E: Exec](
-    mut tape: Tape, mut ex: E, logits: Tensor, codes: Tensor, codes_are_ids: Bool, reduction: Int, has_ignore: Bool,
-    ignore_index: Int, class_weight: Optional[Tensor], position_weight: Optional[Tensor], smoothing: Float32,
-    code_flag: Int = 0,
-) raises -> Tensor:
-    """Session.cross_entropy over class codes with torch's options: logits (..., C), one code a position (float
-    class values, or Session.ids), class weights (C), ignore_index, label_smoothing in [0, 1], the session's
-    per-position weight; log_softmax over the classes, then the general class loss
-    (autograd/session_loss_options.mojo slo_class_loss). A code that is neither a class nor ignore_index sets the
-    session's code flag (no launch, no wait of its own) and is refused by value and position at the session's next
-    read-back (the deferred code check)."""
-    var name = String("cross_entropy")
-    var zs = tape.shape_of(logits)
-    var N = zs.rows()
-    var C = zs.cols()
-    if C < 1:
-        _refuse(name, "logits need at least one class")
-    if _count(tape, codes) != N:
-        _refuse(name, "codes must hold one class code per position of the logits (" + String(N) + ")")
-    var words = tape.value_of(ex, codes)
-    var ids = words
-    if not codes_are_ids:
-        ids = slo_codes_ids(tape, ex, words, N)
-    var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
-    var z = rn_as_shape(tape, ex, logits, ShapeN.matrix(N, C))
-    var logp = tape.log_softmax(ex, z)
-    return slo_class_loss(tape, ex, logp, ids, N, C, class_weight, ignore, smoothing, reduction, position_weight,
-                          slo_leading_shape(zs), code_flag)
+# lane w601a: sor_cross_entropy_classes moved to autograd/session_loss_options.mojo slo_cross_entropy_classes (the
+# Session and the top-level mojolearn.cross_entropy call it there; this module's closure is too wide for the
+# training unit).
 
 
 def _as_values[E: Exec](mut tape: Tape, mut ex: E, t: Tensor, is_ids: Bool) raises -> FP:

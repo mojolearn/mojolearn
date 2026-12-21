@@ -75,7 +75,7 @@ from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_
 from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import (
-    slo_leading_shape, slo_codes_ids, slo_admit_ids, SLO_NO_IGNORE,
+    slo_leading_shape, slo_codes_ids, slo_admit_ids, SLO_NO_IGNORE, slo_cross_entropy_classes,
 )
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
@@ -265,7 +265,7 @@ from autograd.session_ops_rest import (
     SOR_TRAPEZOID_SCAN, sor_name, sor_batch_norm, sor_group_norm, sor_instance_norm, sor_prelu, sor_mish,
     sor_multihead_attention, sor_positional_encoding, sor_smooth_l1_loss, sor_nll_loss, sor_kl_div,
     sor_bce_with_logits, sor_ctc_loss, sor_selective_scan, sor_ssd_scan, sor_trapezoid_scan,
-    SOR_CE_CLASSES, sor_cross_entropy_classes,
+    SOR_CE_CLASSES,
 )
 # session-ops-rest end
 
@@ -2139,7 +2139,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var ce_cw: Optional[Tensor] = None
                 if ce_weighted:
                     ce_cw = Optional[Tensor](x[2])
-                t = sor_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ce_has_ignore,
+                t = slo_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ce_has_ignore,
                                               ce_ignore, ce_cw, None, Float32(0), self._code_flag_word())
                 self._code_pending(hs[1], ce_classes, ce_ignore if ce_has_ignore else SLO_NO_IGNORE, not ce_ids,
                                    "cross_entropy")
@@ -3362,7 +3362,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if ce_pw:
                 pw = Optional[Tensor](x[3 if ce_cw else 2])
             var ce_ids = self.int_words[self._slot(hs[1])]
-            var ce_out = sor_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
+            var ce_out = slo_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
                                                    ints[2], cw, pw, fs[0], self._code_flag_word())
             self._code_pending(hs[1], self.tape.cols(x[0]), ints[2] if ints[1] == 1 else SLO_NO_IGNORE, not ce_ids,
                                "cross_entropy")
