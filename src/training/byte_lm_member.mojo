@@ -192,6 +192,7 @@ from training.byte_lm_glue_abi import (
     BYTE_LM_ANSWER_LOGITS, BYTE_LM_ANSWER_NEXT,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.numerics import identical_mul64  # audit w540-p4a: `_row_weighted_mean`'s pinned products
 from core.byte_lm_format import byte_lm_model_format_is  # lane split-build round 2: moved there, unchanged (untangle-front: then to core/)
 # lane w540-p4 (NO_DUPLICATES P4): LanguageModelTrainer(devices=)'s training cell, through its seam (module note THE
 # DEVICES; the cell's module imports this one back, so never a direct import)
@@ -1103,7 +1104,9 @@ def _row_weighted_mean(losses: List[Float64], rows_each: Int) -> Float64:
     var total = Float64(0.0)
     var rows = Float64(0.0)
     for k in range(len(losses)):  # small-loop(the step's logical shards)
-        var product = Float64(rows_each) * losses[k]
+        # audit w540-p4a: the product PINNED (checks/numerics.mojo `identical_mul64`: no code generator fuses it into
+        # the add below), so x86-64 and Arm hosts answer the same bits; a plain `*` was only a separate word by hope
+        var product = identical_mul64(Float64(rows_each), losses[k])
         total = total + product
         rows = rows + Float64(rows_each)
     return total / rows
