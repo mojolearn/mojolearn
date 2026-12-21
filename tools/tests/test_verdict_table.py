@@ -814,7 +814,8 @@ def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
     good = {"exit": 0, "cells": [{"outcome": "MATCHED"}, {"outcome": "NOT_ON_COLUMN"}]}
     bad = {"exit": 1, "cells": [{"outcome": "MATCHED"}, {"outcome": "DIFFERS"}]}
     reports = {}
-    for column, doc in (("cpu", good), ("metal", good), ("cuda", good), ("hip", bad)):
+    # (lane w525) the Arm CPU column joins like every column: its own `verify cpu-arm64-macos` row, admitted at SHA
+    for column, doc in (("cpu", good), ("cpu-arm64-macos", good), ("metal", good), ("cuda", good), ("hip", bad)):
         reports[column] = tmp_path / f"{column}.json"
         reports[column].write_text(json.dumps(doc))
     assert VT.add_columns(repo, reports, SHA)[0] == 0
