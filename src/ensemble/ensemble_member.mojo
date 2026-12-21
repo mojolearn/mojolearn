@@ -7835,6 +7835,30 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var block = _rfe_block(slot, call, name)
     var n = call[].x.rows
     var k = len(slot[].rfe_columns)
+    if operation == MEMBER_OP_SCORE and mode == RFE_MODE_CV:
+        # scikit-learn 1.9.1 _rfe.py RFECV.score: `self._get_scorer()(self, X, y)`, the `scoring` scorer (None:
+        # "accuracy" for a classifier, "r2" otherwise, never the estimator's own score) on this RFECV's predictions,
+        # i.e. estimator_ on the kept columns. The scorer is the cross-validation carrier's (base plan 1, admitted with
+        # that scoring at the fit, ensemble/meta_admit_named.mojo `_selector_renew`): a new unfitted carrier state lends
+        # its scorer words to the search's FITTED UNIT score (`_search_state_score`), which fits nothing. Once per call.
+        if not call[].y.given():
+            raise Error("TypeError: RFECV.score() missing 1 required positional argument: 'y'")
+        if len(slot[].base_plans) < 2:
+            raise Error("NotFittedError: this RFECV holds no scorer: its scorer is admitted with its fit; fit it "
+                        + "before score")
+        var cplan = slot[].base_plans[1].copy()
+        var carrier = member_new(cplan)
+        try:
+            var cslot = _SlotPtr(unsafe_from_address=_held(carrier.state))
+            var labels = slot[].classes if slot[].kind == META_RFE_CLASSIFIER else 0
+            call[].value = _search_state_score(cslot, slot[].plans[0], slot[].masks[0], slot[].states[0],
+                                               Int(block.unsafe_ptr()), n, k, 0, call[].y.data, labels,
+                                               max(call[].y.cols, 1))
+        finally:
+            member_free(cplan, carrier)
+        _ = len(block)  # read by the score above
+        call[].out_cols = 1
+        return
     if operation == MEMBER_OP_SCORE:
         var base_mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
         if (base_mask & MEMBER_CAN_SCORE) == 0:

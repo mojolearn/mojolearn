@@ -263,7 +263,7 @@
           "name": "scoring", "type": "scorer", "default": null,
           "kind_texts": ["TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "", ""],
           "stage": "fit", "value": "str|None|estimator",
-          "doc": "A scorer name from get_scorer_names (or a make_scorer specification), or None for the estimator's own score. A Python callable is refused: name a scorer."
+          "doc": "A scorer name from get_scorer_names (or a make_scorer specification), or None for 'accuracy' with a classifier and 'r2' otherwise. It scores every fold's steps and score(). A Python callable is refused: name a scorer."
         },
         {
           "name": "verbose", "type": "ignored", "default": 0,
