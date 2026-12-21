@@ -1,0 +1,30 @@
+{
+  "source": "lane w600 (2026-12-22; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S1, defect 1 of part (b)): an optimizer given a Sequential's own parameters (torch's optim.SGD(model.parameters()), the C form bind_params(module=)) updates THE MODEL: each lane loads known weights into a Sequential (one linear layer of 2 outputs over 3 inputs, no bias: one (2, 3) weight in PyTorch's (out, in) layout), binds an optimizer to the model, takes one step with a known gradient and judges the MODEL's state_dict against the step worked by hand (exact in float32: every value a short binary fraction). The torch-style optimizers and the sequence optimizers bind through different finals and bodies (training/optim_member.mojo `_bind_entry`, `_bind`), so one lane each. Fault arm: core/sabotage/w600_params_live_copies.patch (the step's buffer is never written back into the model, the defect this removes: both lanes then digest and judge the loaded weights).",
+  "lanes": [
+    {"lane": "identity.sequential-parameters-live.sgd", "profile": "identity",
+     "note": "SGD(lr=0.5) bound to the Sequential's own parameters: W = [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5]] loaded, one step with G = [[0.25, 0.5, -0.5], [1.0, -0.25, 0.125]]; torch's SGD without momentum writes W - lr G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]] into the model (torch/optim/sgd.py _single_tensor_sgd: param.add_(grad, alpha=-lr)), which the model's state_dict answers. Tamper: the step's first gradient word.",
+     "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false,
+     "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"on": 0, "method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"on": 0, "method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"method": "bind_params", "values": [{"key": "module", "ref": "make:0"}]},
+       {"method": "step", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2, 3], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+       {"on": 0, "method": "state_dict", "digest": true}
+     ],
+     "expect": [{"values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625], "atol": 0}]},
+
+    {"lane": "identity.sequential-parameters-live.lion", "profile": "identity",
+     "note": "Lion(lr=0.5, weight_decay 0) bound to the Sequential's own parameters (a sequence optimizer: its bind reads module as its first final): the same W and G as the SGD lane; Lion's first step from a zero momentum writes W - lr sign((1 - beta1) G) = W - 0.5 sign(G) = [[0.0, -1.5, 0.75], [1.0, 0.5, -1.0]] into the model (lion-pytorch's update: p.add_(sign(exp_avg * beta1 + grad * (1 - beta1)), alpha=-lr); no torch reference, the formula worked by hand), which the model's state_dict answers. Tamper: the loaded weights' first word (a gradient word's tamper keeps its sign, which is all Lion's first step reads).",
+     "estimator": "Lion", "construct": {"lr": 0.5}, "fit": false,
+     "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"on": 0, "method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"on": 0, "method": "load_state_dict", "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"method": "bind_params", "values": [{"key": "module", "ref": "make:0"}]},
+       {"method": "step", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2, 3], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+       {"on": 0, "method": "state_dict", "digest": true}
+     ],
+     "expect": [{"values": [0.0, -1.5, 0.75, 1.0, 0.5, -1.0], "atol": 0}]}
+  ]
+}

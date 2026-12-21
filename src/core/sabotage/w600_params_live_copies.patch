@@ -1,0 +1,10 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2986,6 +2986,6 @@
+         _live_restore(slot, call)
+         raise error^
+     _live_restore(slot, call)
+-    if query != Q_PARAMS_TO_DEVICE:
++    if False:  # SABOTAGE w600-params-live-copies: the stepped buffer never reaches the model (copies stepped again)
+         module_live_import(slot[].live, name)
+
