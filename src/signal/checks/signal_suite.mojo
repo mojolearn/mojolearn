@@ -36,7 +36,9 @@ On the GPU build every filter also runs through the device column and its words 
 from std.math import cos, sin, pow, floor
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
-from signal.sig_math import sinpi64, cospi64, bessel_i0_64, PI64
+from signal.sig_math import sinpi64, cospi64, PI64
+from core.special_d64 import sd_i0  # lane w530-t1: signal/sig_math.mojo bessel_i0_64 deleted; the one I0 body
+from core.d64_words import dw, dv
 from signal.windows import (
     WinSpec, WIN_HANN, WIN_BARTLETT, WIN_TRIANG, WIN_BOXCAR, WIN_HAMMING, WIN_BLACKMAN, WIN_NUTTALL,
     WIN_BLACKMANHARRIS, WIN_FLATTOP, WIN_PARZEN, WIN_BOHMAN, WIN_BARTHANN, WIN_COSINE, WIN_KAISER, WIN_GAUSSIAN,
@@ -184,9 +186,9 @@ def check_sinpi_cospi() raises:
 
 
 def check_bessel_i0() raises:
-    require(bessel_i0_64(Float64(0)) == Float64(1), "I0(0)")
-    _close64(bessel_i0_64(Float64(1)), 1.2660658777520082, 2e-15, "I0(1)")
-    _close64(bessel_i0_64(Float64(5)), 27.239871823604442, 3e-14, "I0(5)")
+    require(dv(sd_i0(dw(Float64(0)))) == Float64(1), "I0(0)")
+    _close64(dv(sd_i0(dw(Float64(1)))), 1.2660658777520082, 2e-15, "I0(1)")
+    _close64(dv(sd_i0(dw(Float64(5)))), 27.239871823604442, 3e-14, "I0(5)")
 
 
 def check_windows() raises:
