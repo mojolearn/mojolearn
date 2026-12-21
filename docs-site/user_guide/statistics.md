@@ -79,7 +79,8 @@ print(stats.kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]).statistic)
 
 `spearmanr` of a 2-D array gives the correlation matrix of its columns (rows with `axis=1`).
 `kendalltau` gives tau-b or tau-c (`variant=`) and the exact p-value for small untied samples.
-Spearman's and Kendall's coefficients come from exact integer counts.
+Spearman's and Kendall's coefficients come from exact integer counts (Kendall's pairs by sorting, in time
+proportional to n log n). `pearsonr` and `kendalltau` broadcast `x` and `y` against each other.
 
 ## Describing data
 
@@ -94,7 +95,8 @@ print(stats.zscore([1.0, 2.0, 3.0]))
 
 `describe` gives the number of observations, the minimum and maximum (one array: row 0 the minimum, row
 1 the maximum, so `mn, mx = res.minmax` works), the mean, the variance, the skewness and the kurtosis.
-`iqr` takes `rng=`, `scale=` (a number or `"normal"`) and `interpolation=`.
+`iqr` takes `rng=`, `scale=` (a number or `"normal"`) and `interpolation=`. `sem`, `iqr`, `f_oneway` and
+`kendalltau` take a tuple of axes, as in SciPy.
 
 ## Permutation and Monte Carlo p-values
 
