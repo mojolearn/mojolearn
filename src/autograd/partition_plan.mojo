@@ -38,6 +38,10 @@ struct PartitionPlan(Copyable, Movable):
     var origins: List[Int]
     var column_first: List[Int]
     var column_width: List[Int]
+    #: lane w601: per parameter, the axis its range (column_first, column_width) is taken along: 1 the columns
+    #: (a matmul's or an (in, out) linear's weight, every bias), 0 the rows (an (out, in) linear's weight, torch's
+    #: layout, which Session.linear records); read where a piece's optimizer state is cut (partition_entries)
+    var split_axis: List[Int]
     #: lane scvi-2: per node, whether its last integer is a random key a training microbatch advances
     #: (autograd/program_replay_metadata.mojo program_node_random), and whether any node is: resolved once in
     #: `schedule`, so a program with no random node never tests a node (autograd/partition_runtime.mojo wave)
@@ -58,6 +62,7 @@ struct PartitionPlan(Copyable, Movable):
         self.origins = List[Int]()
         self.column_first = List[Int]()
         self.column_width = List[Int]()
+        self.split_axis = List[Int]()
         self.random = List[Bool]()
         self.has_random = False
 
@@ -112,6 +117,30 @@ def column_bytes(a: GraphBytes, lo: Int, width: Int) raises -> GraphBytes:
     return GraphBytes(ShapeN.matrix(a.shape.rows(), width), data^, a.integer)
 
 
+def row_bytes(a: GraphBytes, lo: Int, width: Int) raises -> GraphBytes:
+    """Rows [lo, lo + width) of a rank-two parameter (lane w601: an (out, in) linear weight's output rows), one
+    contiguous copy of packed words, no host arithmetic on tensor values."""
+    if a.shape.ndim != 2 or lo < 0 or width < 1 or lo + width > a.shape.rows():
+        raise Error("tensor partition requires a valid rank-two row range")
+    var cols = a.shape.cols()
+    var data = List[Float32](unsafe_uninit_length=width * cols)
+    unsafe_memcpy(dest=data.unsafe_ptr(), src=a.words.unsafe_ptr() + lo * cols, count=width * cols)
+    return GraphBytes(ShapeN.matrix(width, cols), data^, a.integer)
+
+
+def range_bytes(a: GraphBytes, axis: Int, lo: Int, width: Int) raises -> GraphBytes:
+    """`width` rows (axis 0) or columns (axis 1) of a rank-two parameter from `lo` (PartitionPlan.split_axis)."""
+    if axis == 0:
+        return row_bytes(a, lo, width)
+    return column_bytes(a, lo, width)
+
+
+def _linear_out_in(p: OpsProgram, k: Int) -> Bool:
+    """Node k is a linear (code 19) whose weight is torch's (out, in): its second integer, the layout word, is 1
+    (autograd/ops_api.mojo OPS_LINEAR; Session.linear always records it)."""
+    return p.code[k] == 19 and p.i_at[k + 1] - p.i_at[k] > 1 and p.ints[p.i_at[k] + 1] == 1
+
+
 def partition_plan(p: OpsProgram, values: List[GraphBytes], trainable: List[Bool],
                    stages: Int, tensor_shards: Int) raises -> PartitionPlan:
     if stages < 1 or tensor_shards < 1 or tensor_shards > stages:
@@ -142,14 +171,18 @@ def partition_plan(p: OpsProgram, values: List[GraphBytes], trainable: List[Bool
         var sh = p.param_shapes[j]
         # This split is based on independent output columns and single owner
         # use, not a benchmark shape. Shared weights retain one whole owner.
-        if uses[j] != 1 or sh.ndim != 2 or sh.cols() < 2 or values[j].integer:
+        if uses[j] != 1 or sh.ndim != 2 or values[j].integer:
+            continue
+        # the outputs: the weight's columns, or its rows for torch's (out, in) linear weight (lane w601)
+        var n_out = sh.rows() if _linear_out_in(p, k) else sh.cols()
+        if n_out < 2:
             continue
         if count == 3:
             var br = p.args[p.a_at[k] + 2]
             if br >= 0:
                 continue
             var b = -br - 1
-            if uses[b] != 1 or p.param_shapes[b].ndim != 2 or p.param_shapes[b].rows() != 1 or p.param_shapes[b].cols() != sh.cols():
+            if uses[b] != 1 or p.param_shapes[b].ndim != 2 or p.param_shapes[b].rows() != 1 or p.param_shapes[b].cols() != n_out:
                 continue
             split_weight[b] = True
         split_weight[j] = True
@@ -163,6 +196,7 @@ def partition_plan(p: OpsProgram, values: List[GraphBytes], trainable: List[Bool
         plan.origins.append(j)
         plan.column_first.append(0)
         plan.column_width.append(0)
+        plan.split_axis.append(1)
         plan.trainable.append(trainable[j])
         plan.program.params.append(0)
         plan.program.param_shapes.append(p.param_shapes[j])
@@ -189,14 +223,18 @@ def partition_plan(p: OpsProgram, values: List[GraphBytes], trainable: List[Bool
             plan.placement.append(base_stage)
             continue
         var old_weight = -p.args[p.a_at[k] + 1] - 1
-        var columns = p.param_shapes[old_weight].cols()
+        # lane w601: torch's (out, in) linear weight splits along its rows (the outputs), each piece a linear
+        # with the same layout word; every other split weight along its columns
+        var out_in = _linear_out_in(p, k)
+        var w_axis = 0 if out_in else 1
+        var columns = p.param_shapes[old_weight].rows() if out_in else p.param_shapes[old_weight].cols()
         var pieces = min(tensor_shards, columns)
         var outputs = List[Int]()
         for part in range(pieces):  # driver-loop: logical tensor partitions
             var lo = columns * part // pieces
             var width = columns * (part + 1) // pieces - lo
             var args: List[Int] = [hs[0]]
-            var weight = column_bytes(values[old_weight], lo, width)
+            var weight = range_bytes(values[old_weight], w_axis, lo, width)
             args.append(-len(plan.parameters) - 1)
             plan.program.params.append(0)
             plan.program.param_shapes.append(weight.shape)
@@ -204,6 +242,7 @@ def partition_plan(p: OpsProgram, values: List[GraphBytes], trainable: List[Bool
             plan.origins.append(old_weight)
             plan.column_first.append(lo)
             plan.column_width.append(width)
+            plan.split_axis.append(w_axis)
             plan.trainable.append(trainable[old_weight])
             if len(hs) == 3:
                 var old_bias = -p.args[p.a_at[k] + 2] - 1
@@ -215,10 +254,13 @@ def partition_plan(p: OpsProgram, values: List[GraphBytes], trainable: List[Bool
                 plan.origins.append(old_bias)
                 plan.column_first.append(lo)
                 plan.column_width.append(width)
+                plan.split_axis.append(1)
                 plan.trainable.append(trainable[old_bias])
             var plain = List[Int]()
             if p.code[k] == 19:
                 plain.append(0)
+                if out_in:
+                    plain.append(1)
             outputs.append(_emit_node(plan.program, p.code[k], args, plain, fs))
             plan.placement.append((base_stage + part) % stages)
         # Concatenate the independently computed output columns. Nonlinear
