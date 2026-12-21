@@ -18,7 +18,8 @@ metric). No kernel is touched.
 Kinds (the second word of each class's `_mojolearn_member`): 0
 PoissonRegressor, 1 GammaRegressor, 2 TweedieRegressor, 3 HuberRegressor,
 4 BayesianRidge, 5 ARDRegression, 6 Lars, 7 LassoLars, 8 QuantileRegressor, 9 RidgeClassifier, 10 RidgeCV,
-11 LassoCV, 12 ElasticNetCV, 13 LogisticRegressionCV, 14 IsotonicRegression.
+11 LassoCV, 12 ElasticNetCV, 13 LogisticRegressionCV, 14 IsotonicRegression, and (lane w550-a3) 15 LarsCV,
+16 LassoLarsCV, 17 LassoLarsIC, 18 RidgeClassifierCV.
 
 MEMBER_OP_NEW parameters (Float64 words; word 0 is the kind, the count is
 the kind's):
@@ -68,6 +69,17 @@ the kind's):
   * kind 14, 7 words: [0] 14, [1] increasing (0 False, 1 True, 2 'auto'),
     [2] y_min given (0 / 1), [3] y_min, [4] y_max given, [5] y_max,
     [6] out_of_bounds (0 'nan', 1 'clip', 2 'raise').
+  * kinds 15, 16 (lane w550-a3), 6 words: [0] kind, [1] fit_intercept, [2] max_iter, [3] cv (as LassoCV's word 6:
+    5 for None, an int, or minus a splitter spec's handle), [4] max_n_alphas, [5] positive (LassoLarsCV; 0 for LarsCV).
+    Blocks: COEF, SCALARS [intercept, n_iter, alpha_], then after a fit active_, alphas_, coef_path_ (Lars') and
+    `XL_MEMBER_BLOCK_CV_ALPHAS` float64 1 x grid (cv_alphas_), `XL_MEMBER_BLOCK_MSE_PATH` float32 grid x splits.
+  * kind 17 (lane w550-a3), 7 words: [0] 17, [1] fit_intercept, [2] max_iter, [3] criterion (0 'aic', 1 'bic'),
+    [4] positive, [5] noise_variance given, [6] noise_variance. Blocks: COEF, SCALARS [intercept, n_iter, alpha_,
+    noise_variance_], then after a fit alphas_ (float32 1 x steps) and `XL_MEMBER_BLOCK_CRITERION` float64 1 x steps.
+  * kind 18 (lane w550-a3), 5 + A words: [0] 18, [1] fit_intercept, [2] store_cv_results, [3] cv (0 None, an int,
+    minus a splitter spec's handle), [4] A, [5 ..] the A alphas, then a class_weight tail (as kind 9's from word 3).
+    A classifier of kind 9's form, with SCALARS [alpha_, best_score_] and, with store_cv_results, CV_RESULTS
+    (float32 targets x alphas).
 The estimator's own checks (solver, warm_start, alpha >= 0, Tweedie's power
 and link words, Huber's epsilon >= 1, BayesianRidge's compute_score, Lars' jitter, LassoLars' alpha >= 0, the quantile in (0, 1), RidgeClassifier's positive and solver words) run at the caller's admission.
 
