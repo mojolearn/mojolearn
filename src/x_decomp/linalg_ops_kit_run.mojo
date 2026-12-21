@@ -29,6 +29,7 @@ from x_decomp.descriptor_schema import (
     XD_ORDER, XD_DEV_REDUCE, XD_DEV_ORDER, XD_ORDER_SMALL, XD_DEV_ORDER_SMALL,
     XD_SVD, XD_DEV_SVD, XD_RANK, XD_ORTH_DIAG, XD_DEV_ORTH_DIAG, XD_GEQRF, XD_ORGQR, XD_EIGH,
     XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_EIGH_TO,
+    XD_ABSMAX_SIGN, XD_DEV_ABSMAX, XD_NORM,
 )
 from x_decomp.descriptor_mani_schema import XD_CAP_DEV_EIGH
 
@@ -50,6 +51,7 @@ comptime OP_SCALE = 14
 comptime OP_ADDS = 22
 comptime OP_LE = 34
 comptime OP_SELECT = 35
+comptime OP_RECIP = 16  # lane w530-t13: the pinv weight (x_decomp/pinv_cell.mojo `pinv_weight`)
 
 
 struct KitStore(Movable):
@@ -669,6 +671,33 @@ struct LinKit(Movable):
         var out = self.zeros(rows, cols)
         tsqr_fill_eye(self.ptr(out), rows, cols)
         return out
+
+    def absmax_signs(mut self, a: Int, by_col: Bool) raises -> Int:
+        """lane w530-t13 (linalg.svd's sign rule): the sign of each column (by_col: a 1 x cols matrix) or row (rows
+        x 1) of a, that of its largest-|.| entry, ties to the lower index, -1 only when that entry is negative
+        (x_decomp/cells.mojo `absmax_sign_cell`, scikit-learn's svd_flip: XD_ABSMAX_SIGN, or XD_DEV_ABSMAX on a
+        device matrix)."""
+        var rows = self.r(a)
+        var cols = self.c(a)
+        var out_rows = 1 if by_col else rows
+        var out_cols = cols if by_col else 1
+        if rows * cols and self.resident:
+            var out = self.device_output(out_rows, out_cols)
+            var da = self.device(a)
+            _ = self.dcall(XD_DEV_ABSMAX, [da, self.matrices[out].device, rows, cols, Int(by_col)])
+            return out
+        var out = self.zeros(out_rows, out_cols)
+        if rows * cols:
+            var pa = self.addr(a)
+            var po = self.addr(out)
+            _ = self.hcall(XD_ABSMAX_SIGN, [pa, po], [rows, cols, Int(by_col)])
+        return out
+
+    def norm_reduce(mut self, x: Int, dst: Int, outer: Int, length: Int, inner: Int, kind: Int, p: Float64) raises:
+        """lane w530-t13: XD_NORM over the host words at `x` into `dst` (x_decomp/norm_cell.mojo; the host column's
+        loop or the device column's kernels, inside the table)."""
+        var floats: List[Float64] = [p]
+        _ = self.call(XD_NORM, [x, dst], [outer, length, inner, kind], floats)
 
 
 def lin_svd_tall_run(mut kit: LinKit, a: Int, full: Bool, rtol: Float64, mut s_out: Int, mut vt_out: Int) raises -> Int:
