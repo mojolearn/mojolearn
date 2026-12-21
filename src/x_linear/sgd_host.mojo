@@ -23,6 +23,10 @@ from x_linear.sgd import (
     sgd_mb_on,
     sgd_mb_one,
     sgd_one,
+    sgd_start_of,
+    SGD_IP_WARM,
+    SGD_IP_T0,
+    SGD_IP_EPOCH_BASE,
 )
 from x_linear.sgd_loop_words import sgd_loop_store
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
@@ -69,6 +73,13 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     var bsum = ldi(ip, 13) != 0
     var swp = y + n
     var problems = k if k > 2 else 1
+    # THE WARM START (x_linear/sgd.mojo; lane w520-s1): ip[14..16], the start
+    # words behind the targets and weights (the caller pads a 14-word request,
+    # x_linear/x_linear_host_impl.mojo); read once per fit
+    var warm = ldi(ip, SGD_IP_WARM) != 0
+    var t0 = Int(ldi(ip, SGD_IP_T0))
+    var epoch_base = Int(ldi(ip, SGD_IP_EPOCH_BASE))
+    var start_block = Int(y + n * (2 if has_sw else 1)) if warm else 0
     var epr = fw + problems * (n + d)  # the host's epochs run per problem
     # one-vs-rest problems are independent (their own targets, q, order and
     # result slots): the host may run them at once (lane linear-cpu)
@@ -76,8 +87,10 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     def run_problems(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm k, imm fw, imm iw, imm res, imm problems,
                                         imm loss, imm penalty, imm alpha, imm l1r, imm lr, imm eta0, imm power_t,
                                         imm eps, imm fit_intercept, imm max_iter, imm tol, imm nic, imm do_shuffle,
-                                        imm seed, imm swp, imm has_sw, imm has_cw, imm fp, imm epr, imm batch, imm bsum}:
+                                        imm seed, imm swp, imm has_sw, imm has_cw, imm fp, imm epr, imm batch, imm bsum,
+                                        imm warm, imm t0, imm epoch_base, imm start_block}:
         for c in range(lo, hi):
+            var start = sgd_start_of(warm, start_block, problems, d, c, t0, epoch_base)
             var ys = fw + c * (n + d)
             var q = ys + n
             var idx = iw + c * n
@@ -104,7 +117,7 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
                     seed + UInt64(1000003) * UInt64(c), res, c * d, res, problems * d + c, idx,
                     swp, has_sw, ld(fp, 6 + c) if has_cw else Float32(1),
                     ld(fp, 6 + problems + c) if has_cw else Float32(1), has_cw, batch,
-                    FP(unsafe_from_address=Int(sl.unsafe_ptr())), k == 1, bsum,
+                    FP(unsafe_from_address=Int(sl.unsafe_ptr())), start, k == 1, bsum,
                 )
                 _ = sl^
             else:
@@ -114,7 +127,7 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
                     seed + UInt64(1000003) * UInt64(c), k == 1,
                     res, c * d, res, problems * d + c, q, idx,
                     swp, has_sw, ld(fp, 6 + c) if has_cw else Float32(1),
-                    ld(fp, 6 + problems + c) if has_cw else Float32(1), has_cw,
+                    ld(fp, 6 + problems + c) if has_cw else Float32(1), has_cw, start,
                 )
             st(epr, c, i2f(ep))
 

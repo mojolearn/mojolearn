@@ -153,7 +153,7 @@ integers. Per call:
   src/core/member_convert.mojo, once, over the host's cores): a predict, a transform, a fit output (KMeans' training
   labels for `fit_predict` / `kmeans_fit`), and `attribute()` (`centers()`, `coef()`). No copy is made in the glue.
 - A function that takes float32 (or float16) only and refuses float64 by design (`cross_vendor$ordered_fold`,
-  `cross_vendor$fold_pair`, `parallel_training$ordered_sum_gradients`, `models_safetensors$widen_f16`) takes R's
+  `parallel_training$ordered_sum_gradients`, `models_safetensors$widen_f16`) takes R's
   float value: `as_float32(x)` / `as_float16(x)` (the core rounds once, `array_astype`) hold the elements' IEEE
   bytes in a raw vector of class `mojolearn_float32` / `mojolearn_float16`, sent by pointer as that dtype with no
   cast; a float32 output of such a call is answered in the same class, and `as.numeric()` gives the exact doubles.

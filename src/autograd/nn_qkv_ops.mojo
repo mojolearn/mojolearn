@@ -38,7 +38,7 @@ comptime QKV_CAUSAL = 1
 comptime QKV_MASK_BOOL = 2
 #: the mask words are float32 values added to the scaled scores (PyTorch's float mask); -inf masks the word
 comptime QKV_MASK_ADD = 4
-#: key padding (2026-12-16, multi_head_attention's key_lengths with attn_mask): p3 holds the batch rows' key counts
+#: key padding (2026-12-16, multihead_attention's key_lengths with attn_mask): p3 holds the batch rows' key counts
 #: as float values; keys from the count on are left out (the row's loop stops there: no per-word test)
 comptime QKV_KEY_LIMIT = 8
 #: with QKV_MASK_BOOL: a nonzero word is LEFT OUT (torch.nn.MultiheadAttention's boolean attn_mask, True masks)

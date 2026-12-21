@@ -73,17 +73,17 @@ def test_one_red_fast_check_reads_as_everything_else_passed(tmp_path, monkeypatc
         "stage-linux": _step("done", "gate-linux holds 4 Linux wheels"),
         "gate-nvidia": _step("failed", "gate-nvidia: red: the fast checks on this GPU: checks: 31 passed: 30 failed: 1 | "
                              "KEPT from this job", kind="test", tag=tag,
-                             parts=dict(columns=["cuda", "ptx"], smoke=True, linked=True, fast=True, fast_carry=False)),
+                             parts=dict(columns=["cuda"], smoke=True, linked=True, fast=True, fast_carry=False)),
         "gate-amd": _step("done", "green (capi-gate-amd-1)", tag="capi-gate-amd-1"),
         "build-macos": _step("owed", "the Apple build of dddddddddddd is running (pid 7): building metal fast"),
     }
     r.state["carry"] = {
-        "column:cuda": dict(tag=tag, gpu=GPU, commit=COMMIT), "column:ptx": dict(tag=tag, gpu=GPU, commit=COMMIT),
+        "column:cuda": dict(tag=tag, gpu=GPU, commit=COMMIT),
         "smoke:nvidia": dict(tag=tag, gpu=GPU, commit=COMMIT), "linked:nvidia": dict(tag=tag, gpu=GPU, commit=COMMIT),
         "fastrows:nvidia": dict(tag=tag, gpu=GPU, commit=COMMIT, passed=30, rows=31)}
     lines = ST.lines(r)
     assert lines[0] == "Mojolearn 0.9.2: frozen at dddddddddddd, freeze number 1 of this version"
-    for part in ("identical verify, cuda", "identical verify, ptx", "installed wheel smoke", "linked languages"):
+    for part in ("identical verify, cuda", "installed wheel smoke", "linked languages"):
         assert " PASSED " in _row(lines, "NVIDIA", part) and "ran in this freeze (job %s)" % tag in _row(lines, "NVIDIA", part)
     fast = _row(lines, "NVIDIA", "fast checks")
     assert " FAILED " in fast and "30 of 31 passed; the 30 that passed are kept and are not run again" in fast
@@ -114,12 +114,11 @@ def test_the_next_freeze_reads_as_carried_and_one_part_running(tmp_path, monkeyp
         "gate-nvidia": _step("owed", "submitted (runs: fast; carried: ...); rerun the release to read it", tag="nvc-release-gate-2",
                              parts=dict(columns=[], smoke=False, linked=False, fast=True, fast_carry=True, fast_seed=seed))}
     r.state["carry"] = {"column:cuda": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD),
-                        "column:ptx": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD),
                         "smoke:nvidia": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD),
                         "linked:nvidia": dict(tag="nvc-release-gate-1", gpu=GPU, commit=OLD)}
     lines = ST.lines(r)
     assert "freeze number 2 of this version" in lines[0]
-    for part in ("identical verify, cuda", "identical verify, ptx", "installed wheel smoke", "linked languages"):
+    for part in ("identical verify, cuda", "installed wheel smoke", "linked languages"):
         row = _row(lines, "NVIDIA", part)
         assert " CARRIED " in row and "from the freeze at cccccccccccc (job nvc-release-gate-1, NVIDIA L40S, 550.54)" in row
     fast = _row(lines, "NVIDIA", "fast checks")

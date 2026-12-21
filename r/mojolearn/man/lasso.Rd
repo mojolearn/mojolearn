@@ -4,26 +4,31 @@
 \title{Linear regression with an l1 penalty, fitted by coordinate descent}
 \description{Linear regression with an l1 penalty, fitted by coordinate descent. The estimator Lasso of the mojolearn core.}
 \usage{
-lasso(alpha = 1.0, ..., fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
-    solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE,
-    warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL)
+lasso(alpha = 1.0, ..., fit_intercept = TRUE, precompute = FALSE, copy_X = TRUE,
+    max_iter = 1000, tol = 0.0001, warm_start = FALSE, positive = FALSE,
+    random_state = NULL, selection = "cyclic", numeric_mode = NULL, devices = NULL)
 }
 \arguments{
 \item{alpha}{Penalty strength, finite and >= 0 (default 1.0).}
 \item{fit_intercept}{Whether to fit an (unpenalized) intercept (default TRUE).}
-\item{max_iter}{Maximum number of coordinate-descent epochs (default 1000).}
-\item{tol}{Stopping tolerance (default 0.001).}
-\item{solver}{As on `ElasticNet` (default "auto").}
-\item{selection}{As on `ElasticNet` (default "cyclic").}
 \item{precompute}{As on `ElasticNet` (default FALSE).}
 \item{copy_X}{As on `ElasticNet` (default TRUE).}
+\item{max_iter}{Maximum number of coordinate-descent epochs (default 1000).}
+\item{tol}{The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y (default 0.0001).}
 \item{warm_start}{As on `ElasticNet` (default FALSE).}
 \item{positive}{As on `ElasticNet` (default FALSE).}
 \item{random_state}{As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{selection}{As on `ElasticNet` (default "cyclic").}
 \item{numeric_mode}{Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{fit()}}{Arguments: \code{check_input}: Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip (default TRUE).}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- lasso()

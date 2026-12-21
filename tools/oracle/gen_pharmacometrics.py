@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Oracle fixtures of the pharmacometrics matrix exponentials (`mojolearn.pharmacometrics.expm`, `expm_multiply`;
+"""Oracle fixtures of the pharmacometrics matrix exponentials (`mojolearn.linalg.expm`, `expm_multiply`;
 lane oracle-G1, 2026-12-04).
 
     ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_pharmacometrics.py [--write] [--jobs N]
@@ -65,8 +65,8 @@ def matrices():
 
 
 def build_expm():
-    f = Fixture(FAMILY, "mojolearn.pharmacometrics.expm", f"{SCIPY} scipy.linalg.expm (float64)",
-                "pharmacometrics.expm(A)", REGEN)
+    f = Fixture(FAMILY, "mojolearn.linalg.expm", f"{SCIPY} scipy.linalg.expm (float64)",
+                "linalg.expm(A)", REGEN)
     for name, a in matrices():
         a32 = f32(a)
         e = sla.expm(a32)
@@ -96,9 +96,9 @@ def affine_ref(a, x0, u, t):
 
 
 def build_expm_multiply():
-    f = Fixture(FAMILY, "mojolearn.pharmacometrics.expm_multiply", f"{SCIPY} scipy.sparse.linalg.expm_multiply "
+    f = Fixture(FAMILY, "mojolearn.linalg.expm_multiply", f"{SCIPY} scipy.sparse.linalg.expm_multiply "
                 "(float64; with u, Van Loan's augmented scipy.linalg.expm)",
-                "pharmacometrics.expm_multiply(A, B, t=..., u=...)", REGEN)
+                "linalg.expm_multiply(A, B, t=..., u=...)", REGEN)
     r = rng("multiply")
     for name, n, b, times, with_u in [("one_time", 3, 1, [1.0], False), ("times_grid", 5, 1, [0.0, 0.5, 2.0, 7.5], False),
                                       ("infusion", 4, 1, [0.25, 1.0, 6.0], True), ("batch_two", 3, 2, [0.3, 3.0], True)]:

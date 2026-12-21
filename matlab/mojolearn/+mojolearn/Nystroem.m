@@ -15,6 +15,7 @@ classdef Nystroem < mojolearn.Model
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): components_, component_indices_, normalization_, eigenvalues_, eigenvectors_, sweeps_, n_features_in_
 %

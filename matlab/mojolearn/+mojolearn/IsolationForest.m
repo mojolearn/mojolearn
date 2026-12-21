@@ -19,6 +19,7 @@ classdef IsolationForest < mojolearn.Model
 %     output_type: Only None is accepted (None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and scores (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: score_samples, decision_function
 %   Fitted attributes (properties): n_offsets, n_feature, n_threshold, n_left, n_right, offset_, max_samples_, n_features_in_, fit_loop_
 %

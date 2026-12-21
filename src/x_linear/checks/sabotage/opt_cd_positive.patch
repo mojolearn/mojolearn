@@ -11,12 +11,12 @@ index 728cce6162..162ccb9a94 100644
          if t.lead():
              var b = ym
              for j in range(dd):
-@@ -509,7 +509,7 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
-     var l1r = ld(res, dd + 2)
-     var nf = ld(ew, sc + 2)
-     var iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), fm(fm(alpha, l1r), nf),
--                               fm(fm(alpha, fs(Float32(1), l1r)), nf), ldi(ip, 0), ld(fp, 1), ldi(ip, 6) != 0)
-+                               fm(fm(alpha, fs(Float32(1), l1r)), nf), ldi(ip, 0), ld(fp, 1), False)  # SABOTAGE option positive: the device ignores it
-     if t.lead():
-         ecv_finish(res, ew, base, w, sc, dd, ldi(ip, 1) != 0, alpha, l1r, iters)
- 
+@@ -513,7 +513,7 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
+     var l1_refit = fm(fm(alpha, l1r), nf)
+     var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), nf)
+     var iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), l1_refit, l2_refit, ldi(ip, 0), ld(fp, 1),
+-                               ldi(ip, 6) != 0)
++                               False)  # SABOTAGE option positive: the device ignores it
+     # dual_gap_ (lane w520-s1a): the host's `_gap` at the final w on the lead, after every thread's last Qw update
+     # (x_linear/cd.mojo enetcv_fit's refit; the word after mse_path_)
+     t.sync()

@@ -44,7 +44,7 @@ var back = tok.decode(ids)
 
 From Python, `mojolearn.BpeTokenizer.from_files(encoder_json, vocab_bpe)`
 loads the two-file format (token spellings and the merge list), which users download themselves;
-`from_ranks_file(path)` and `from_token_bytes(tokens)` load a rank table.
+`BpeTokenizer(ranks_file)` and `from_token_bytes(tokens)` load a rank table.
 `BpeTokenizer()` with no vocabulary refuses by name.
 
 ## Verify

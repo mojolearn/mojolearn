@@ -48,6 +48,7 @@ classdef GradientBoostingClassifier < mojolearn.Model
 %     monotone_penalty: As in GradientBoosting (float, default 0.0).
 %     numeric_mode: Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: decision_function
 %   Fitted attributes (properties): n_features_in_, n_classes_, classes_, feature_importances_, best_iteration_, stopped_early_, learning_rate_, loss_curve_, test_loss_curve_, numeric_mode_, fit_loop_, model_
 %

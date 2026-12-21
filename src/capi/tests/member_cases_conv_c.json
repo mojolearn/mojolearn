@@ -8943,11 +8943,11 @@
    ]
   },
   {
-   "name": "fn942_cross_vendor_fold_pair_device_words",
-   "fixture": "test_parity_device_words.py:250-326 (archive) cross_vendor.fold_pair(ones (2,) float32 x2) device words (checks-fn 942, 944)",
+   "name": "fn942_cross_vendor_ordered_fold_device_words",
+   "fixture": "test_parity_device_words.py:250-326 (archive) cross_vendor.ordered_fold([ones (2,) float32] x2) device words (was fold_pair, deleted by lane w520-d1) (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -8957,7 +8957,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -8968,7 +8968,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -8984,7 +8984,7 @@
      }
     },
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -8994,7 +8994,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9005,7 +9005,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9021,7 +9021,7 @@
      }
     },
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -9031,7 +9031,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9042,7 +9042,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9058,7 +9058,7 @@
      }
     },
     {
-     "function": "cross_vendor.fold_pair",
+     "function": "cross_vendor.ordered_fold",
      "values": [
       {
        "key": "device",
@@ -9068,7 +9068,7 @@
      ],
      "arrays": [
       {
-       "key": "total",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9079,7 +9079,7 @@
        ]
       },
       {
-       "key": "shard",
+       "key": "gradients",
        "dtype": "F32",
        "shape": [
         2
@@ -9106,21 +9106,8 @@
   },
   {
    "name": "fn943_cross_vendor_digests_take_no_device",
-   "fixture": "test_parity_device_words.py:306-308 (archive) test_cross_vendor_digests_take_no_device: cross_vendor.state_hash and trainer_state_hash have no device keyword, so a device word given to them is refused (the C form of 'not in the signature') (checks-fn 943)",
+   "fixture": "test_parity_device_words.py:306-308 (archive) test_cross_vendor_digests_take_no_device: cross_vendor.state_hash has no device keyword (trainer_state_hash, its trainer form, was deleted by lane w520-d1), so a device word given to them is refused (the C form of 'not in the signature') (checks-fn 943)",
    "calls": [
-    {
-     "function": "cross_vendor.trainer_state_hash",
-     "values": [
-      {
-       "key": "device",
-       "kind": "str",
-       "text": "cpu"
-      }
-     ],
-     "refusal": {
-      "any": true
-     }
-    },
     {
      "function": "cross_vendor.state_hash",
      "values": [
@@ -12382,7 +12369,7 @@
      "as": "$r"
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -12431,7 +12418,7 @@
      }
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -12480,7 +12467,7 @@
      }
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -13893,7 +13880,7 @@
      "as": "$r"
     },
     {
-     "function": "cross_val_score",
+     "function": "model_selection.cross_val_score",
      "values": [
       {
        "key": "estimator",
@@ -13945,7 +13932,7 @@
   },
   {
    "name": "fn972_bpe_unknown_device_in_the_shared_words",
-   "fixture": "test_parity_device_words.py:509-545 (archive) test_bpe_unknown_device_is_refused_in_the_shared_words (identical libraries): BpeTokenizer(MISSING_FILE), BpeTokenizer.from_ranks_file(MISSING_FILE), BpeTokenizer.from_files(MISSING_FILE, MISSING_FILE) and BpeVocabularyTrainer(vocab_size=300) with device 'tpu' / 0 refused 'device must be ..., got ' (the from_token_bytes and trained.tokenizer arms pass a list of 256 byte strings: FORM NEEDED in the lane RESULT) (checks-fn 972)",
+   "fixture": "test_parity_device_words.py:509-545 (archive) test_bpe_unknown_device_is_refused_in_the_shared_words (identical libraries): BpeTokenizer(MISSING_FILE), BpeTokenizer.from_files(MISSING_FILE, MISSING_FILE) and BpeVocabularyTrainer(vocab_size=300) with device 'tpu' / 0 refused 'device must be ..., got ' (the from_token_bytes and trained.tokenizer arms pass a list of 256 byte strings: FORM NEEDED in the lane RESULT) (checks-fn 972)",
    "column": "identical",
    "calls": [
     {
@@ -13986,48 +13973,6 @@
       ]
      },
      "as": "$b",
-     "refusal": {
-      "contains": "device must be 'gpu', 'cpu' or None, got "
-     }
-    },
-    {
-     "make": {
-      "estimator": "BpeTokenizer.from_ranks_file",
-      "construct": [
-       {
-        "param": "path",
-        "kind": "str",
-        "value": "vdf-parallel-no-such-checkpoint.ckpt"
-       },
-       {
-        "param": "device",
-        "kind": "str",
-        "value": "tpu"
-       }
-      ]
-     },
-     "as": "$c",
-     "refusal": {
-      "contains": "device must be 'gpu', 'cpu' or None, got "
-     }
-    },
-    {
-     "make": {
-      "estimator": "BpeTokenizer.from_ranks_file",
-      "construct": [
-       {
-        "param": "path",
-        "kind": "str",
-        "value": "vdf-parallel-no-such-checkpoint.ckpt"
-       },
-       {
-        "param": "device",
-        "kind": "int",
-        "value": 0
-       }
-      ]
-     },
-     "as": "$d",
      "refusal": {
       "contains": "device must be 'gpu', 'cpu' or None, got "
      }
@@ -27700,7 +27645,7 @@
    "fixture": "test_parity_pmx_c6.py:46-60 (archive) test_expm_stack_and_limits: pharmacometrics.expm of a 17 x 17 zero matrix is admitted (the largest size; 18 x 18 is refused 'up to 17') (checks-fn 344; the stack, 18 x 18, square and NaN rows are function_conformance_parity_pmx.json's)",
    "calls": [
     {
-     "function": "pharmacometrics.expm",
+     "function": "linalg.expm",
      "arrays": [
       {
        "key": "A",
@@ -28315,47 +28260,6 @@
      ]
     },
     {
-     "function": "parallel_forecasting.predict_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "start",
-       "kind": "int",
-       "integer": 0
-      },
-      {
-       "key": "end",
-       "kind": "int",
-       "integer": 10
-      }
-     ],
-     "arrays": [
-      {
-       "key": "exog",
-       "dtype": "F32",
-       "shape": [
-        5,
-        10
-       ],
-       "fill": {
-        "rule": "tile",
-        "values": [
-         1
-        ]
-       }
-      }
-     ],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "exogenous"
-      ]
-     }
-    },
-    {
      "make": {
       "estimator": "ExponentialSmoothing",
       "construct": [
@@ -28599,23 +28503,9 @@
      "method": "fit",
      "on": "$h"
     },
-    {
-     "function": "parallel_forecasting.forecast_exponential_smoothing",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$h"
-      },
-      {
-       "key": "index",
-       "kind": "int",
-       "integer": 5
-      }
-     ],
-     "refusal": {
-      "prefix": "IndexError"
-     }
-    }
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}], "on": "$h", "note": "lane w520-d2: was forecast_exponential_smoothing(index=5): the estimator's own forecast with devices refuses an index past the batch in its words"},
+    {"method": "fit", "on": "$h"},
+    {"method": "forecast", "on": "$h", "values": [{"key": "h", "kind": "int", "integer": 1}, {"key": "index", "kind": "int", "integer": 5}], "refusal": {"prefix": "IndexError"}}
    ]
   },
   {
@@ -28659,106 +28549,10 @@
       }
      ]
     },
-    {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 0
-      }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "positive integer"
-      ]
-     }
-    },
-    {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": -1
-      }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "positive integer"
-      ]
-     }
-    },
-    {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "bool",
-       "integer": 1
-      }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "positive integer"
-      ]
-     }
-    },
-    {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "float",
-       "number": 1.5
-      }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "positive integer"
-      ]
-     }
-    }
+    {"make": {"estimator": "ARIMA", "construct": [{"param": "order", "kind": "numbers", "value": [1, 0, 0]}, {"param": "devices", "kind": "integers", "value": [0]}, {"param": "series_per_shard", "kind": "int", "value": 0}]}, "as": "$w0", "refusal": {"contains": ["ValueError", "positive integer"]}, "note": "lane w520-d2: series_per_shard is a constructor parameter beside devices (was forecast_arima's)"},
+    {"make": {"estimator": "ARIMA", "construct": [{"param": "order", "kind": "numbers", "value": [1, 0, 0]}, {"param": "devices", "kind": "integers", "value": [0]}, {"param": "series_per_shard", "kind": "int", "value": -1}]}, "as": "$w1", "refusal": {"contains": ["ValueError", "positive integer"]}, "note": "lane w520-d2: series_per_shard is a constructor parameter beside devices (was forecast_arima's)"},
+    {"make": {"estimator": "ARIMA", "construct": [{"param": "order", "kind": "numbers", "value": [1, 0, 0]}, {"param": "devices", "kind": "integers", "value": [0]}, {"param": "series_per_shard", "kind": "bool", "value": true}]}, "as": "$w2", "refusal": {"contains": ["ValueError", "positive integer"]}, "note": "lane w520-d2: series_per_shard is a constructor parameter beside devices (was forecast_arima's)"},
+    {"make": {"estimator": "ARIMA", "construct": [{"param": "order", "kind": "numbers", "value": [1, 0, 0]}, {"param": "devices", "kind": "integers", "value": [0]}, {"param": "series_per_shard", "kind": "float", "value": 1.5}]}, "as": "$w3", "refusal": {"contains": ["ValueError", "positive integer"]}, "note": "lane w520-d2: series_per_shard is a constructor parameter beside devices (was forecast_arima's)"}
    ]
   },
   {
@@ -28902,26 +28696,10 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 2}], "on": "$par", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$par"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$par",
      "arrays": [
       {
        "key": "X",
@@ -29169,26 +28947,10 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 2}], "on": "$par", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$par"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$par",
      "arrays": [
       {
        "key": "X",
@@ -29436,26 +29198,10 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 2}], "on": "$par", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$par"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$par",
      "arrays": [
       {
        "key": "X",
@@ -29703,26 +29449,10 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 2}], "on": "$par", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$par"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$par",
      "arrays": [
       {
        "key": "X",
@@ -30030,26 +29760,10 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 2}], "on": "$par", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$par"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$par",
      "arrays": [
       {
        "key": "X",
@@ -30427,26 +30141,10 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 2}], "on": "$par", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$par"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$par",
      "arrays": [
       {
        "key": "X",
@@ -30650,26 +30348,10 @@
      },
      "as": "$first"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 1}], "on": "$first", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$first"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "fit",
+     "on": "$first",
      "arrays": [
       {
        "key": "X",
@@ -30729,26 +30411,10 @@
      },
      "as": "$second"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "trees_per_shard", "kind": "int", "integer": 1}], "on": "$second", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_ensemble.fit_forest",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$second"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "trees_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "fit",
+     "on": "$second",
      "arrays": [
       {
        "key": "X",
@@ -31009,7 +30675,7 @@
    "calls": [
     {
      "make": {
-      "estimator": "RadiusNeighbors",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
         "param": "radius",
@@ -31391,19 +31057,10 @@
      },
      "as": "$m"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 2}], "on": "$m", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_classical.fit_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$m"
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$m",
      "arrays": [
       {
        "key": "y",
@@ -31615,19 +31272,10 @@
      },
      "as": "$m"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 2}], "on": "$m", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_classical.fit_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$m"
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$m",
      "arrays": [
       {
        "key": "y",
@@ -31841,19 +31489,10 @@
      },
      "as": "$m"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 2}], "on": "$m", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_classical.fit_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$m"
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$m",
      "arrays": [
       {
        "key": "y",
@@ -32087,19 +31726,10 @@
      },
      "as": "$m"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 2}], "on": "$m", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_classical.fit_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$m"
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$m",
      "arrays": [
       {
        "key": "y",
@@ -32324,212 +31954,96 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 1}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.predict_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "start",
-       "kind": "int",
-       "integer": 40
-      },
-      {
-       "key": "end",
-       "kind": "int",
-       "integer": 52
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "predict",
+     "on": "$a",
+     "values": [{"key": "start", "kind": "int", "integer": 40}, {"key": "end", "kind": "int", "integer": 52}],
      "expect": [
       {
        "same_as": "$p"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 2}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.predict_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "start",
-       "kind": "int",
-       "integer": 40
-      },
-      {
-       "key": "end",
-       "kind": "int",
-       "integer": 52
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "predict",
+     "on": "$a",
+     "values": [{"key": "start", "kind": "int", "integer": 40}, {"key": "end", "kind": "int", "integer": 52}],
      "expect": [
       {
        "same_as": "$p"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 3}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.predict_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "start",
-       "kind": "int",
-       "integer": 40
-      },
-      {
-       "key": "end",
-       "kind": "int",
-       "integer": 52
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 3
-      }
-     ],
+     "method": "predict",
+     "on": "$a",
+     "values": [{"key": "start", "kind": "int", "integer": 40}, {"key": "end", "kind": "int", "integer": 52}],
      "expect": [
       {
        "same_as": "$p"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 9}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.predict_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "start",
-       "kind": "int",
-       "integer": 40
-      },
-      {
-       "key": "end",
-       "kind": "int",
-       "integer": 52
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 9
-      }
-     ],
+     "method": "predict",
+     "on": "$a",
+     "values": [{"key": "start", "kind": "int", "integer": 40}, {"key": "end", "kind": "int", "integer": 52}],
      "expect": [
       {
        "same_as": "$p"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 1}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 4
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "forecast",
+     "on": "$a",
+     "values": [{"key": "steps", "kind": "int", "integer": 4}],
      "expect": [
       {
        "same_as": "$f"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 2}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 4
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "forecast",
+     "on": "$a",
+     "values": [{"key": "steps", "kind": "int", "integer": 4}],
      "expect": [
       {
        "same_as": "$f"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 3}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 4
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 3
-      }
-     ],
+     "method": "forecast",
+     "on": "$a",
+     "values": [{"key": "steps", "kind": "int", "integer": 4}],
      "expect": [
       {
        "same_as": "$f"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 9}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [5, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 4
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 9
-      }
-     ],
+     "method": "forecast",
+     "on": "$a",
+     "values": [{"key": "steps", "kind": "int", "integer": 4}],
      "expect": [
       {
        "same_as": "$f"
@@ -32608,53 +32122,24 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 1}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.predict_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "start",
-       "kind": "int",
-       "integer": 40
-      },
-      {
-       "key": "end",
-       "kind": "int",
-       "integer": 52
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "predict",
+     "on": "$a",
+     "values": [{"key": "start", "kind": "int", "integer": 40}, {"key": "end", "kind": "int", "integer": 52}],
      "expect": [
       {
        "same_as": "$p"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 1}], "on": "$a", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$a", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 48], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_forecasting.forecast_arima",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$a"
-      },
-      {
-       "key": "steps",
-       "kind": "int",
-       "integer": 4
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "forecast",
+     "on": "$a",
+     "values": [{"key": "steps", "kind": "int", "integer": 4}],
      "expect": [
       {
        "same_as": "$f"
@@ -32923,96 +32408,48 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 1}], "on": "$h", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$h"},
     {
-     "function": "parallel_forecasting.forecast_exponential_smoothing",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$h"
-      },
-      {
-       "key": "h",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "forecast",
+     "on": "$h",
+     "values": [{"key": "h", "kind": "int", "integer": 3}],
      "expect": [
       {
        "same_as": "$f"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 2}], "on": "$h", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$h"},
     {
-     "function": "parallel_forecasting.forecast_exponential_smoothing",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$h"
-      },
-      {
-       "key": "h",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "forecast",
+     "on": "$h",
+     "values": [{"key": "h", "kind": "int", "integer": 3}],
      "expect": [
       {
        "same_as": "$f"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 3}], "on": "$h", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$h"},
     {
-     "function": "parallel_forecasting.forecast_exponential_smoothing",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$h"
-      },
-      {
-       "key": "h",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 3
-      }
-     ],
+     "method": "forecast",
+     "on": "$h",
+     "values": [{"key": "h", "kind": "int", "integer": 3}],
      "expect": [
       {
        "same_as": "$f"
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 9}], "on": "$h", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$h"},
     {
-     "function": "parallel_forecasting.forecast_exponential_smoothing",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$h"
-      },
-      {
-       "key": "h",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 9
-      }
-     ],
+     "method": "forecast",
+     "on": "$h",
+     "values": [{"key": "h", "kind": "int", "integer": 3}],
      "expect": [
       {
        "same_as": "$f"
@@ -33113,24 +32550,12 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "series_per_shard", "kind": "int", "integer": 1}], "on": "$h", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's); the refit runs with it"},
+    {"method": "fit", "on": "$h"},
     {
-     "function": "parallel_forecasting.forecast_exponential_smoothing",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$h"
-      },
-      {
-       "key": "h",
-       "kind": "int",
-       "integer": 3
-      },
-      {
-       "key": "series_per_shard",
-       "kind": "int",
-       "integer": 1
-      }
-     ],
+     "method": "forecast",
+     "on": "$h",
+     "values": [{"key": "h", "kind": "int", "integer": 3}],
      "expect": [
       {
        "same_as": "$f"
@@ -33221,26 +32646,10 @@
      },
      "as": "$s2"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "columns_per_shard", "kind": "int", "integer": 2}], "on": "$s2", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_preprocessing.fit_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s2"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$s2",
      "arrays": [
       {
        "key": "X",
@@ -33277,25 +32686,8 @@
      ]
     },
     {
-     "function": "parallel_preprocessing.transform_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s2"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "transform",
+     "on": "$s2",
      "arrays": [
       {
        "key": "X",
@@ -33314,7 +32706,6 @@
      ],
      "expect": [
       {
-       "of": "value",
        "same_as": "$ot"
       }
      ]
@@ -33342,26 +32733,10 @@
      },
      "as": "$s3"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "columns_per_shard", "kind": "int", "integer": 3}], "on": "$s3", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_preprocessing.fit_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s3"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 3
-      }
-     ],
+     "method": "fit",
+     "on": "$s3",
      "arrays": [
       {
        "key": "X",
@@ -33398,25 +32773,8 @@
      ]
     },
     {
-     "function": "parallel_preprocessing.transform_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s3"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 3
-      }
-     ],
+     "method": "transform",
+     "on": "$s3",
      "arrays": [
       {
        "key": "X",
@@ -33435,7 +32793,6 @@
      ],
      "expect": [
       {
-       "of": "value",
        "same_as": "$ot"
       }
      ]
@@ -33534,26 +32891,10 @@
      },
      "as": "$s2"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "columns_per_shard", "kind": "int", "integer": 2}], "on": "$s2", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_preprocessing.fit_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s2"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$s2",
      "arrays": [
       {
        "key": "X",
@@ -33590,25 +32931,8 @@
      ]
     },
     {
-     "function": "parallel_preprocessing.transform_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s2"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "transform",
+     "on": "$s2",
      "arrays": [
       {
        "key": "X",
@@ -33627,7 +32951,6 @@
      ],
      "expect": [
       {
-       "of": "value",
        "same_as": "$ot"
       }
      ]
@@ -33655,26 +32978,10 @@
      },
      "as": "$s3"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "columns_per_shard", "kind": "int", "integer": 3}], "on": "$s3", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_preprocessing.fit_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s3"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 3
-      }
-     ],
+     "method": "fit",
+     "on": "$s3",
      "arrays": [
       {
        "key": "X",
@@ -33711,25 +33018,8 @@
      ]
     },
     {
-     "function": "parallel_preprocessing.transform_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s3"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 3
-      }
-     ],
+     "method": "transform",
+     "on": "$s3",
      "arrays": [
       {
        "key": "X",
@@ -33748,7 +33038,6 @@
      ],
      "expect": [
       {
-       "of": "value",
        "same_as": "$ot"
       }
      ]
@@ -33806,26 +33095,10 @@
      },
      "as": "$s"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "columns_per_shard", "kind": "int", "integer": 2}], "on": "$s", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_preprocessing.fit_scaler",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$s"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      },
-      {
-       "key": "columns_per_shard",
-       "kind": "int",
-       "integer": 2
-      }
-     ],
+     "method": "fit",
+     "on": "$s",
      "arrays": [
       {
        "key": "X",
@@ -33931,21 +33204,11 @@
       }
      ]
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}], "on": "$k", "note": "lane w520-d2: devices is the estimator's parameter (was apply_kernel_method's); the refit runs with it"},
+    {"method": "fit", "on": "$k", "arrays": [{"key": "X", "dtype": "F32", "shape": [256, 6], "fill": {"rule": "lcg", "seed": 2, "lo": -2, "hi": 2}}, {"key": "y", "dtype": "F32", "shape": [256], "fill": {"rule": "lcg", "seed": 4, "lo": -2, "hi": 2}}]},
     {
-     "function": "parallel_classical.apply_kernel_method",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$k"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      }
-     ],
+     "method": "predict",
+     "on": "$k",
      "arrays": [
       {
        "key": "X",
@@ -33964,11 +33227,9 @@
      ],
      "expect": [
       {
-       "of": "result",
        "dtype": "F32"
       },
       {
-       "of": "result",
        "same_as": "$p"
       }
      ]
@@ -33993,21 +33254,10 @@
      },
      "as": "$par"
     },
+    {"set_params": [{"key": "devices", "kind": "integers", "integers": [0]}], "on": "$par", "note": "lane w520-d2: devices is the estimator's parameter (was the parallel function's)"},
     {
-     "function": "parallel_classical.fit_gram_estimator",
-     "values": [
-      {
-       "key": "estimator",
-       "ref": "$par"
-      },
-      {
-       "key": "devices",
-       "kind": "integers",
-       "integers": [
-        0
-       ]
-      }
-     ],
+     "method": "fit",
+     "on": "$par",
      "arrays": [
       {
        "key": "X",
@@ -44896,7 +44146,7 @@
    "calls": [
     {
      "make": {
-      "estimator": "RadiusNeighbors",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
         "param": "radius",
@@ -45010,7 +44260,7 @@
     },
     {
      "make": {
-      "estimator": "RadiusNeighbors",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
         "param": "radius",
@@ -46668,11 +45918,11 @@
   },
   {
    "name": "py153_language_model_refusals_without_parameters",
-   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(ByteLanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError (lane fix-convc: in C the vector travels by load_registry, the construction's second call, its DICT naming 'parameters': the schema's delivered form; the array at the make is refused by design); with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
+   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(LanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError (lane fix-convc: in C the vector travels by load_registry, the construction's second call, its DICT naming 'parameters': the schema's delivered form; the array at the make is refused by design); with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
    "calls": [
     {
      "make": {
-      "estimator": "ByteLanguageModelConfig",
+      "estimator": "LanguageModelConfig",
       "construct": [
        {
         "param": "batch",

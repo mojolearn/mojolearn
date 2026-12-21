@@ -139,6 +139,7 @@ from core.msel_split_words import msel_spec_stratified, MSEL_SPEC_STRATIFIED_SHU
 from core.meta_words import meta_admit_search_serves, meta_search_renews  # lane split-seams-a (moved unchanged)
 from ensemble.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
+    META_BLOCK_REFIT_TIME,  # lane w520-s5a: refit_time_
     META_SEARCH_HEAD, META_BLOCK_NESTED, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     meta_plan_split, meta_plan_metric, meta_plan_metric_kernels, meta_plan_search_labels, meta_plan_refuse,
     meta_state_plans, meta_state_split_spec,
@@ -3137,6 +3138,21 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
     if name == "multimetric_":
         out.append(_i64_array(String("multimetric_"), [1 if many else 0], 0))
         return out^
+    if name == "refit_time_":
+        # lane w520-s5a: scikit-learn's refit_time_, the seconds the refit of the best took (the member's
+        # META_BLOCK_REFIT_TIME word, timed by the RUN around the refit's one fit wave); refit=False has none
+        # (scikit-learn's search then has no such attribute). A timing, not bits: no verify digest reads it.
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        call.block = META_BLOCK_REFIT_TIME
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+        if call.dst.rows * call.dst.cols != 1:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute 'refit_time_'")
+        var seconds = ResultArray(String("refit_time_"), MEMBER_F64, 0, 1, 0, List[UInt8]())
+        var bits = bitcast[DType.uint64](_F64P(unsafe_from_address=call.dst.data)[0])
+        for b in range(8):  # small-loop(one float64's bytes)
+            seconds.data.append(UInt8((bits >> UInt64(8 * b)) & 255))
+        out.append(seconds^)
+        return out^
     if name == "best_estimator_":
         return _best_estimator(entry, e, fitted)
     if name == "scorer_":
@@ -3172,7 +3188,7 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
                 + "n_possible_iterations_, n_required_iterations_, n_iterations_")
         raise Error("AttributeError: mojolearn core C API: " + e.name + " has no result attribute "
             + schema_repr_text(name) + " (cv_results_, best_params_, best_index_, best_score_, best_estimator_, "
-            + "n_splits_, multimetric_, scorer_" + halving_names + ")")
+            + "n_splits_, multimetric_, refit_time_, scorer_" + halving_names + ")")
     var candidates = _drawn(entry, e, fitted)
     var m = fitted.m()
     var folds = fitted.folds()

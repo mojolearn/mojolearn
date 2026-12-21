@@ -4,7 +4,6 @@ function c = ml_generated()
 % Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang matlab.
 %
 % NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-%   SmallByteLanguageModelTrainer.for_inference_from_checkpoint: MATLAB: its schema file name ml_schema_SmallByteLanguageModelTrainer__for_inference_from_checkpoint is not a MATLAB name of at most 63 characters (Model.m finds it by the core's name); make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.for_inference_from_checkpoint', ...)
 %   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 %   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 %   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
@@ -33,12 +32,8 @@ function c = ml_generated()
 %   linalg_fast.matmul_bf16.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg_fast.matmul_bf16.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg_fast.matmul_bf16.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
-%   matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
-%   matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
 %   lowbit.pack.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
 %   lowbit.unpack.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
-%   lowbit.materialize.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
 %   lowbit.format_of.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
 %   lowbit.is_packed.value: BF16: MATLAB has no bfloat16 type; the other dtypes of value are passed
 %   lowbit.pack_one.value: BF16: MATLAB has no bfloat16 type; the other dtypes of value are passed
@@ -54,7 +49,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '1066316515275757985';
+c.schema_hash = '738100804776405596';
 c.abi_version = 15;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072);

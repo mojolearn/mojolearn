@@ -10,11 +10,12 @@
       "kind": 0,
       "role": "clusterer",
       "doc": "Hierarchical density-based clustering (HDBSCAN).",
-      "signature": ["min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "metric_params", "alpha", "algorithm", "leaf_size", "n_jobs", "cluster_selection_method", "allow_single_cluster", "store_centers", "copy", "*", "prediction_data", "numeric_mode", "device"],
+      "signature": ["min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "metric_params", "alpha", "algorithm", "leaf_size", "n_jobs", "cluster_selection_method", "allow_single_cluster", "store_centers", "copy", "*", "prediction_data", "numeric_mode", "device", "devices"],
       "words": 12,
       "fixed": {"0": 0.0},
       "derived_words": {"10": {"any_not_none": ["device"]}},
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "min_cluster_size",
           "type": "number",

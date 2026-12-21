@@ -302,8 +302,8 @@ has `allocate_state`, `forward(ids, state)` and `step` for this part (a
 composition of the blocks' own decode entries and the training primitives,
 no arithmetic of its own); its trainer is `forward(ids)`, the `_forward` its
 loss and gradients run. The byte LM has no decode state API, so its sampler
-recomputes the prefix through `SmallByteLanguageModelTrainer.logits`, and a
-second sampler is `SmallByteLanguageModelTrainer.for_inference(device="cpu")` on the trainer's
+recomputes the prefix through `LanguageModelTrainer.logits`, and a
+second sampler is `LanguageModelTrainer.for_inference(device="cpu")` on the trainer's
 parameters where the host binding is built (sample on the CPU, train on the
 GPU, in one process); the trainer is `trainer.logits`, the device forward its
 loss uses. On byte-lm-host-infer the CPU training step exposes no logits, so

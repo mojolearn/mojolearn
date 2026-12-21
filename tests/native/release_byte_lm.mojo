@@ -2,7 +2,7 @@
 """THE 128-STEP BYTE LANGUAGE MODEL RUN THROUGH THE C FUNCTIONS (2026-12-15; suite module, no `main`: the release check
 tests/native/release_byte_lm_check.mojo runs it). It replaces the byte-LM evidence tool (tools/ops/byte_lm_evidence.py
 `run` and `compare`, deleted with this change) and asserts what it asserted, on the linked column's library, through
-SmallByteLanguageModelTrainer made by name (mojo_api):
+LanguageModelTrainer made by name (mojo_api):
 
   INPUTS (the old tool's `inputs`): the pinned corpus src/training/corpus/tinyshakespeare/input.txt, its SHA-256 the
     manifest's and the manifest's planned_steps 128; step s (zero-based) trains on rows b = 0, 1 reading 33 bytes at
@@ -30,7 +30,7 @@ from native.parity_a_public import made, one_key, one_value
 from native.parity_a_files import scratch_dir, drop_dir, read_bytes
 from native.release_common import read_text, require_file, digest_bytes, Digests, compare_with_reference
 from mojo_api.member import Member, NamedOutputs, named_text, named_array
-from mojo_api.estimators_generated import SmallByteLanguageModelTrainer
+from mojo_api.estimators_generated import LanguageModelTrainer
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_I32, MEMBER_OP_TRANSFORM
 
@@ -42,7 +42,7 @@ comptime LM_SIZE = 34944
 comptime LM_BATCH = 2
 comptime LM_CONTEXT = 32
 comptime LM_VOCAB = 256
-#: the trainer's queries (core/schema/lm_byte.json SmallByteLanguageModelTrainer): train_step, logits
+#: the trainer's queries (core/schema/lm_byte.json LanguageModelTrainer): train_step, logits
 comptime LM_Q_TRAIN_STEP = 1
 comptime LM_Q_LOGITS = 4
 comptime LM_FIELDS = 6
@@ -162,16 +162,16 @@ def _f64_digest(value: Float64, what: String) raises -> String:
     return digest_bytes(b)
 
 
-def _trainer(inputs: LmInputs) raises -> SmallByteLanguageModelTrainer:
+def _trainer(inputs: LmInputs) raises -> LanguageModelTrainer:
     var k: List[String] = ["parameters", "data_schedule", "step_result"]
     var v = List[SchemaValue]()
     v.append(named_array(_initial_parameters(), 0))
     v.append(named_text(inputs.schedule()))
     v.append(named_text("full"))
-    return SmallByteLanguageModelTrainer(wrapped=made(String("SmallByteLanguageModelTrainer"), k, v))
+    return LanguageModelTrainer(wrapped=made(String("LanguageModelTrainer"), k, v))
 
 
-def _trajectory(mut t: SmallByteLanguageModelTrainer, inputs: LmInputs, first: Int, file_prefix: String,
+def _trajectory(mut t: LanguageModelTrainer, inputs: LmInputs, first: Int, file_prefix: String,
                 mut rows: Digests) raises:
     """Steps first + 1 .. 128 (module note THE TRAJECTORY), each step's six digests into `rows` named
     `step<N>.<field>`, the checkpoint digests `step64.checkpoint` / `step128.checkpoint` (the files written at
@@ -235,7 +235,7 @@ def check_byte_lm() raises:
         require(len(rows.names) == LM_STEPS * LM_FIELDS + 2, "the trajectory holds " + String(len(rows.names))
                 + " digests, not " + String(LM_STEPS * LM_FIELDS + 2))
         # THE CONTINUATION: from the step-64 file, steps 65 .. 128 again (its files named resume-step<N>.bin)
-        var back = SmallByteLanguageModelTrainer.from_checkpoint_binary(
+        var back = LanguageModelTrainer.from_checkpoint_binary(
             one_key(String("path")), one_value(named_text(directory + "/step" + String(LM_HANDOFF) + ".bin")))
         require(back.step_() == LM_HANDOFF, "the step-64 checkpoint restored at step " + String(back.step_()))
         var resumed = Digests()

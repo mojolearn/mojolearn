@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F3a FN-LINALG (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the two
-typed function tables of `mojolearn.linalg`, `mojolearn.matmul`, `mojolearn.linalg_fast` and `mojolearn.lowbit`.
+typed function tables of `mojolearn.linalg`, `mojolearn.linalg_fast` and `mojolearn.lowbit`.
 
   mojolearn.linalg.functions.v1       gemm/linalg_fn_entry.mojo `linalg_fn_entry_v1`: ONE entry for every column. It
                                       sequences the column's own kernel tables, which this row names by address:

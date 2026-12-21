@@ -354,25 +354,15 @@ def test_estimator_fields_after_22():
     assert "    e.classes_option = 0" in lines and "    e.unlabeled = True" in lines
 
 
-def test_an_alias_fixes_nothing_and_is_public():
-    # w470 (Andrew, 2026-12-17: one name per feature): an alias is the parent under a second PUBLIC name; an alias that
-    # fixes a param (the deleted HostStandardScaler's device='cpu') or a private twin is refused
+def test_an_alias_row_is_refused():
+    # lane w520-d1 (plan NO_DUPLICATES T5 / T6; AGENTS.md "No duplicates"): one public name per class; an "alias_of" row
+    # (a second public name for a class) is refused and dropped, the class itself kept
     dev = param("device", type="device", default=None, value="str|None", stage="construct")
     parent = full_est([param(), dev], name="P")
-
-    def resolved(**alias):
-        del gen._PROBLEMS[:]
-        entry = {"name": "Q", "alias_of": "P", "doc": "Q.", "_file": "t.json"}
-        entry.update(alias)
-        return gen.resolve_aliases([parent, entry])
-
-    out = resolved(fixed_params={}, public_alias=True)
-    assert not gen._PROBLEMS and out[1]["name"] == "Q" and out[1]["signature"] == parent["signature"]
-    assert out[1]["_alias"] == {"of": "P", "public": True}
-    resolved(fixed_params={"device": "cpu"}, public_alias=True)
-    assert any("fixed_params {}" in x for x in gen._PROBLEMS)
-    resolved(fixed_params={})
-    assert any("public_alias takes true" in x for x in gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    out = gen.resolve_aliases([parent, {"name": "Q", "alias_of": "P", "doc": "Q.", "_file": "t.json"}])
+    assert [e["name"] for e in out] == ["P"]
+    assert any("alias_of: a second public name" in x for x in gen._PROBLEMS)
     del gen._PROBLEMS[:]
 
 
@@ -387,16 +377,6 @@ def test_json_duplicate_key_and_syntax_named(tmp_path):
     del gen._PROBLEMS[:]
     assert gen.parse_json(bad) is None
     assert any("bad.json" in x and "not valid JSON" in x for x in gen._PROBLEMS)
-
-
-def test_offer_judges_an_alias_as_its_target():
-    fit = manifest_method("fit", ["X:F32[n,d]"])
-    # (w470, 2026-12-17: the private-twin reason is gone with HostStandardScaler / HostMinMaxScaler)
-    assert "alias of" not in str(offer.estimator_reason({"name": "H", "routed": True, "alias_of": "StandardScaler",
-                                                         "methods": [fit]}))
-    # (lane parity29, W-NN15 in every language: a PUBLIC alias is judged as any estimator, so it is laid out)
-    public = {"name": "P", "routed": True, "alias_of": "StandardScaler", "public_alias": True, "methods": [fit]}
-    assert offer.estimator_reason(public) == offer.estimator_reason(dict(public, alias_of=None, public_alias=None))
 
 
 def test_r_constructor_names_avoid_base_r():

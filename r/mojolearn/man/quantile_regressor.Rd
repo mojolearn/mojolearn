@@ -12,10 +12,10 @@ quantile_regressor(..., quantile = 0.5, alpha = 1.0, fit_intercept = TRUE,
 \item{quantile}{The quantile to predict, strictly between 0 and 1 (default 0.5).}
 \item{alpha}{The l1 penalty strength, >= 0 (default 1.0).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
-\item{solver}{Accepted for scikit-learn compatibility; one solver is implemented (default "highs").}
-\item{solver_options}{Accepted for scikit-learn compatibility; ignored (default NULL).}
-\item{max_iter}{Maximum number of solver iterations (default 5000).}
-\item{tol}{The stopping tolerance (default 0.0001).}
+\item{solver}{'highs' (the default) runs this library's one solver: ADMM on the quantile loss, stopped by max_iter and tol, which reaches scikit-learn's linear-programming solution to tol rather than exactly. scikit-learn's other solver names raise NotImplementedError (default "highs").}
+\item{solver_options}{Only None (or an empty dict) is supported: scikit-learn hands it to scipy's linprog; the ADMM solver takes max_iter and tol (default NULL).}
+\item{max_iter}{A Mojolearn parameter scikit-learn does not have (its linprog solvers take solver_options): the most ADMM iterations (default 5000).}
+\item{tol}{A Mojolearn parameter scikit-learn does not have: the ADMM stopping tolerance on the primal and dual residuals (default 0.0001).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

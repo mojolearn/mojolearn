@@ -16,7 +16,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
     3  oR188 test_parity_geostat `test_vario_estimate_directional_shape`: two directions, one bin: gamma is (2, 1)
     4  oR211 test_parity_host_models `test_a_file_of_another_format_refuses_by_its_tag`: a model file whose format is
        'mojolearn-kmeans-0' is refused naming that tag (the file written by the core's archive writer)
-    5  oR213 `test_saved_radius_sorted_ties_and_empty_rows`: RadiusNeighbors(radius=1.5) under euclidean, manhattan,
+    5  oR213 `test_saved_radius_sorted_ties_and_empty_rows`: NearestNeighbors(radius=1.5) (RadiusNeighbors until its
+       merge, w520-s2) under euclidean, manhattan,
        chebyshev and minkowski p=3, saved and loaded: radius_neighbors(sort_results=True) of the loaded model has the
        fitted model's bytes; the far query's row is empty; the first query's first three indices are 0, 1, 2 (ties
        sorted by index)
@@ -62,7 +63,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        the predictor holds its own copy of the forest (n_estimators_ 3 after the forest is set to 5) and predicts the
        forest's bytes. (close / close twice / predict after close: the language's release of the handle, C.)
    23  oR535 test_parity_msel `test_a_multi_gpu_driver_takes_the_default_and_the_gpu_member` (GPU library):
-       fit_gram_estimator of Ridge(device=None) and Ridge(device='gpu') on devices (0,) fits coef_ to Ridge.fit's bits
+       Ridge(device=None, devices=(0,)) and Ridge(device='gpu', devices=(0,)) (the Gram driver of the estimator's own fit;
+       was the function fit_gram_estimator, lane w520-d2) fit coef_ to Ridge.fit's bits
        (identical mode) and keeps the member's device
    24  oR199 test_parity_fingerprint `test_svm_fingerprint_kernel_refusals`: SVC(kernel='tanimoto') on packed bytes:
        float rows refused naming packbits, a narrower query refused naming packed bytes, save refused naming
@@ -121,7 +123,7 @@ from mojo_api.member import (
 )
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
-    GradientBoosting, RadiusNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
+    GradientBoosting, NearestNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
     LinearRegression, Cholesky, ConstantLR, MLPClassifier, CNNClassifier,
 )
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -278,15 +280,16 @@ def _other_format() raises:
     _refused(problem, "mojolearn-kmeans-0", "a KMeans file of format mojolearn-kmeans-0")
 
 
-# ---- 5 RadiusNeighbors saved: sorted ties and empty rows
+# ---- 5 NearestNeighbors(radius=) saved: sorted ties and empty rows
 
 
 def _radius_one(metric: String, p: Float64) raises:
     var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 2.0, 1.0, 1.0]
     var q: List[Float32] = [0.0, 0.0, 10.0, 10.0, 1.0, 0.0]
-    var model = RadiusNeighbors(1.5, metric=metric, p=p)
+    # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10; its radius rides in the knn-1 file)
+    var model = NearestNeighbors(radius=1.5, metric=metric, p=p)
     model.fit(x, 5, 2)
-    var back = RadiusNeighbors.load(model.save())
+    var back = NearestNeighbors.load(model.save())
     var want = model.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     var got = back.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     require(same_byte_lists(fields_bytes(got), fields_bytes(want)), metric + ": the loaded model's rows differ")
@@ -1113,29 +1116,31 @@ def _forest_snapshot() raises:
     require(same_f64(predict64(pool, x, 12, 2), expected), "the predictor predicts other bits than the forest")
 
 
-# ---- 23 fit_gram_estimator (GPU library)
+# ---- 23 Ridge(devices=(0,)).fit, the Gram driver (GPU library)
 
 
 def _fit_gram() raises:
+    # lane w520-d2 (NO_DUPLICATES P1): was parallel_classical.fit_gram_estimator(member, X, y, devices=(0,)); `devices`
+    # is the estimator's parameter now and its own fit reaches the Gram driver (core/member_devices.mojo). The CPU
+    # library does not read devices, and a member of device 'gpu' is a GPU library's: the GPU library only, as before
     if linked_cpu():
-        return  # a multi-GPU driver (core/schema/functions/parallel_classical.json devices ["gpu"])
+        return
     var x = pseudo(8 * 3, 111)
     var y = pseudo(8, 112)
+    var y64 = List[Float64](capacity=8)
+    for k in range(8):  # small-loop(fixture values)
+        y64.append(Float64(y[k]))
     var own = Ridge()
     own.fit(x, y, 8, 3)
     var devices: List[Optional[String]] = [Optional[String](None), Optional[String](String("gpu"))]
     for i in range(2):  # small-loop(the two member devices)
-        var member = made(String("Ridge"), one_key("device"),
-                          one_value(named_text(devices[i].value()) if devices[i] else named_none()))
-        var arrays = List[FunctionArray]()
-        arrays.append(FunctionArray.f32(x.copy(), 8, 3))
-        arrays.append(FunctionArray.f32(y.copy(), 8, 0))
-        _ = call(String("parallel_classical.fit_gram_estimator"), _keys(String("estimator"), String("devices")),
-                 _vals(member.estimator_value(), Value.integers([Int64(0)]).named()), _keys(String("X"), String("y")),
-                 arrays)
+        var member = made(String("Ridge"), _keys(String("device"), String("devices")),
+                          _vals(named_text(devices[i].value()) if devices[i] else named_none(),
+                                Value.integers([Int64(0)]).named()))
+        fit_y(member, x, 8, 3, y64, 8, 1)
         if own.runtime_numeric_mode() == "identical":
             require(same_f32(member.attribute_f32(String("coef_")), own.coef_()),
-                    "fit_gram_estimator's coef_ differs from Ridge.fit's bits")
+                    "Ridge(devices=(0,)).fit's coef_ differs from Ridge.fit's bits")
         var device = member.get_param(String("device"))
         if devices[i]:
             require(device.text == devices[i].value(), "the member's device is not kept")

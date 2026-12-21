@@ -8,6 +8,9 @@ function varargout = cross_val_predict(varargin)
 %     estimator: An unfitted estimator providing the requested method, by its state handle (estimator, required).
 %     cv: None (five folds), an int, or a splitter that holds out every row once (int|estimator|None, default null).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
+%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
+%     pre_dispatch: Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (str|int, default "2*n_jobs").
 %     method: The prediction method called on each fold's held-out rows (str, default "predict").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: predictions

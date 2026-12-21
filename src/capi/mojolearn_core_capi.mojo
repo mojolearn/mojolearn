@@ -361,6 +361,9 @@ from core.member_schema_run import schema_attribute_given_text  # lane core10 (m
 from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 from core.function_route_rows import function_rows_route as _check_route_of
 from core.entry_table import entry_ref_call as _check_entry_call
+# lane w520-d2 (NO_DUPLICATES P1-P3): the estimator's `devices`, read once per call; the drivers' entry by its table
+from core.member_devices import member_devices_call, MEMBER_DEVICES_TABLE, MEMBER_DEVICES_LATE_KEY
+from core.member_late_entry import member_late_publish as _devices_late_publish
 from core.member_result import member_result_text_value as _thin7_text_value
 from core.member_state_table import member_state_find_held  # lane core8 (mojo-audit FOR capi-root2 3)
 from core.member_state_table import member_state_locks_add  # lane core-audit2: a multi-state call's state locks
@@ -2713,7 +2716,10 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     op.devices = call.devices
     op.device_count = call.device_count
     var first = len(kept)
-    member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept)
+    # lane w520-d2a: the operation of a state with `devices` runs over them too, as its fit just did (`member_state_fit`
+    # routed it); one length compare otherwise
+    member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept, True,
+                            Int(entry) if len(entry[].record.devices) > 0 else 0)
     if len(kept) > first:
         kept[first].name = name^  # the fit method's output name (fit_transform's), not the operation's
 
@@ -3010,6 +3016,10 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         # the caller gives it back; lane core10 (item 5): a STATE_LOCKED kind's call takes its state's lock, or the
         # process lock and every named state's lock when its values name other states (`_call_locks`)
         _call_locks(entry, state, n_keywords, kinds, integers, handles, lock)
+        if len(entry[].record.devices) > 0 or entry[].record.pending != 0:
+            # lane w520-d2a: a state with `devices` (or a set_params waiting for the next fit, which may give them):
+            # the drivers' entry published for the core's routing below (`_devices_publish`). Two compares otherwise
+            _devices_publish()
         if fitting and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
                 y_cols < 1 or (y_cols != 1 and not entry[].record.y_raw)):
             # lane behind-c-a (E1): a fit's TEXT y as mojolearn_member_fit checks it (its words): y_rows labels x 1
@@ -3394,6 +3404,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # label sets' counts: lane core8) has the shape the core gave it, not the caller's NULL X's 0 x 0
             var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets
             _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
+            # (lane w520-d2a: a state with `devices` is routed to the multi-device drivers inside `member_state_fit`,
+            # for this plain fit and for every other fit form of this entry alike: core/member_devices.mojo)
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
@@ -3533,7 +3545,14 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
-            member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept)
+            # lane w520-d2 (NO_DUPLICATES P1; resolved once by lane w520-d2a): a state with `devices`: the core sizes the
+            # outputs as for every call, then the drivers run this call into them (core/member_devices.mojo). One
+            # length compare otherwise
+            if len(entry[].record.devices) > 0:
+                member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept, True,
+                                        Int(entry))
+            else:
+                member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept)
         elif op == SCHEMA_OP_NAMES and seam_meta_names_serves(plan):
             # lane w28-compose: get_feature_names_out of a Pipeline / FeatureUnion / ColumnTransformer: each entry's
             # names asked of the entry (core/seam_meta.mojo -> ensemble/meta_names_run.mojo). Two compares for every
@@ -3565,7 +3584,13 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                     # described X (Xdawn.transform's csp_space width was refused)
                     _ = _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, call.x.steps, call,
                                             n_keywords > 0)
-                member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
+                # lane w520-d2 (NO_DUPLICATES P1; resolved once by lane w520-d2a): a state with `devices`: the drivers
+                # run this call into the caller's dsts (core/member_devices.mojo). One length compare otherwise
+                if len(entry[].record.devices) > 0:
+                    member_devices_call(entry, op, call, named.keys, named.values, second, Int(MutPointer(to=kept)),
+                                        x_inout, False)
+                else:
+                    member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -4550,6 +4575,7 @@ def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, stat
             var handle = _mint(made^)
             _put(family, made_family)
             _put(state, handle)
+            _devices_publish_for(handle)  # lane w520-d2a (one length compare for a load without devices)
         return CAPI_OK
     except error:
         var text = String(error)
@@ -4654,6 +4680,7 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
             var handle = _mint(made^)
             _put(family, made_family)
             _put(state, handle)
+            _devices_publish_for(handle)  # lane w520-d2a (one length compare for a load without devices)
         return CAPI_OK
     except error:
         var text = String(error)
@@ -4714,6 +4741,7 @@ def mojolearn_model_load_as(bytes: Int, length: Int, device: Int, expected: Int,
             var handle = _mint(made^)
             _put(family, made_family)
             _put(state, handle)
+            _devices_publish_for(handle)  # lane w520-d2a (one length compare for a load without devices)
         return CAPI_OK
     except error:
         var text = String(error)
@@ -4956,6 +4984,33 @@ def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: In
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _devices_publish() raises:
+    """lane w520-d2a: the multi-device drivers' entry (MEMBER_DEVICES_TABLE on this column: its route row; a split
+    library's asks the meta unit) published into the late-bound slot (core/member_late_entry.mojo,
+    MEMBER_DEVICES_LATE_KEY), where the core's routing reads it (core/member_devices.mojo `member_devices_entry`: a fit
+    routed by core/member_state_ops.mojo `member_state_fit`, a method by this front). Taken here, at the front, which no
+    driver reaches, so no module or call cycle closes through the drivers. Once per call of a state with devices (or a
+    waiting set_params): one route lookup and one lock; a repeat publication is a no-op. A library without the table
+    refuses in its route's words."""
+    var route = _check_route_of(String(MEMBER_DEVICES_TABLE))
+    if not route.served:
+        raise Error(route.refusal)
+    _devices_late_publish(MEMBER_DEVICES_LATE_KEY, route.entry.call)
+
+
+def _devices_publish_for(handle: Int):
+    """lane w520-d2a: after a construction, set_params, clone or load at the front, the drivers' entry published when
+    the state's `devices` were resolved to a list (its own, or its nested estimators'), so a FUNCTION that fits a copy of
+    it (cross_val_score's carrier, a search's candidates, resample's estimator) finds the entry before any named call of
+    the state ran. Never raises: a failed publication leaves the core's routing to refuse in its words at the call.
+    One length compare per construction otherwise."""
+    try:
+        if len(member_state_find(handle)[].record.devices) > 0:
+            _devices_publish()
+    except:
+        pass
 
 
 struct _Named(Movable):
@@ -6181,7 +6236,7 @@ def _remade_in(library: Int, handle: Int, mut temps: List[Int], mut temp_familie
     var device = DEVICE_CPU if library == COLUMN_FORWARD_CPU_LIBRARY else MEMBER_ROUTE_DEVICE_DEFAULT
     if device == DEVICE_CPU and entry[].record.named():
         # lane w90-column-forward (L40S run 4: MCMC(device='cpu') holding a NUTS, LanguageModelInference /
-        # LanguageModelTrainer holding a ByteLanguageModelConfig): a nested class with no `device` parameter (a sampler,
+        # LanguageModelTrainer holding a LanguageModelConfig): a nested class with no `device` parameter (a sampler,
         # a model, a config: core/schema/bayes.json, lm_byte.json) is restored with the target library's DEFAULT
         # device, which in the CPU column's library IS the CPU; DEVICE_CPU made its load put device='cpu' into its
         # construction ("TypeError: NUTS.__init__() got an unexpected keyword argument 'device'"). A scan of the
@@ -6415,6 +6470,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # old core verify read the state's own family for the same reason). One table read per construction
         _put(family, member_state_find(handle)[].family)
         _put(state, handle)
+        _devices_publish_for(handle)
         return CAPI_OK
     except error:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -7898,6 +7954,7 @@ def _estimator_clone_locked(state: Int, family: Int, clone: Int, mut lock: Proce
         var handle = member_state_clone(entry, made_family)
         _put(family, made_family)
         _put(clone, handle)
+        _devices_publish_for(handle)  # lane w520-d2a (one length compare for a clone without devices)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -8193,6 +8250,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         # lane wire6: a conformal class / explainer holds the caller's estimators its new values name (two compares
         # for every other family)
         member_state_hold_callers(entry)
+        _devices_publish_for(state)  # lane w520-d2a (one length compare for a set_params without devices)
     except error:
         _free_made_all(given)  # (lane wiring-core) a refused set_params: nothing names its folds splitter
         var text = String(error)

@@ -18,8 +18,8 @@ given (exogenous regressors are not implemented, as the estimator's own
 fit refuses them). PREDICT with `x` not given writes `dst` = horizon x
 series float32: `dst.rows` is the horizon h.
 
-KINDS: 0 theta (AutoTheta and its four fixed-model classes); 1 ETS (ETS,
-DampedETS).
+KINDS: 0 theta (AutoTheta and its four fixed-model classes); 1 ETS (ETS; DampedETS, ETS(A,Ad,N), is
+ETS(model="AAN", damped=True) since lane w520-d1).
 
 ROUTE SLOTS (filled by providers/python/member_forecast_seq_boundary_door.mojo):
   * `entry`: the glue entry of the route's sequence image (`xseq_route`'s
@@ -97,7 +97,7 @@ seasonal_states_ in predict): EXPORT refuses them before, in words, and
 refuses the seasonal states of a fit that kept no season (the Python class
 never sets them then). The words are Python's (lane AUDIT-P3-M-FCST):
 "'<Class>' object has no attribute ...", and an unfitted predict's
-NotFittedError, whose class (Theta, DampedETS ...) this member does not know:
+NotFittedError, whose class (Theta, ETS ...) this member does not know:
 it writes `{estimator}`, which the C library fills with the class the caller
 made on the raise edge (core/member_host_door.mojo `_apply`,
 core/member_schema_run.mojo `schema_attribute_read`). Python's predict
@@ -280,7 +280,7 @@ def _series_addr(slot: _SlotP) -> Int:
 def _name(slot: _SlotP) -> String:
     """The class the caller made, which this member does not know (its kind is theta or ETS for seven classes):
     `{estimator}`, filled by the C library on the raise edge (core/member_host_door.mojo `_apply`). Every refusal of
-    this member names it, never a shared or defining class ("Theta", "AutoTheta", "ETS" for a DampedETS)."""
+    this member names it, never a shared or defining class ("Theta" for a fixed-model AutoTheta class)."""
     return String("{estimator}")
 
 
@@ -295,7 +295,7 @@ def _option_count(call: _CallP) -> Int:
 def _no_attribute(name: String) -> String:
     """Python's refusal of an attribute the class has not set (info_, model_, seasonal_states_ before a predict, or
     seasonal_states_ of a fit that kept no season): "'<Class>' object has no attribute '<name>'", with the class the
-    caller made (Theta, DampedETS ...), which this member does not know: `{estimator}`, filled by the C library's
+    caller made (Theta, ETS ...), which this member does not know: `{estimator}`, filled by the C library's
     reader on the raise edge (lane AUDIT-P3-M-FCST SHARED NEED A, core/member_schema_run.mojo
     `schema_attribute_read`). Only the C library reads these blocks by name (the Python door writes them through
     `call.y` / `call.weights`)."""
@@ -698,7 +698,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         # a season (bindings/xseq_forecast_native_door.mojo `_ets_predict`:
         # `if s != "N"`), so a fit that kept none has no such attribute
         # (lane P3-M-FCST: was a series x 1 view; refused in Python's words
-        # above, with the caller's class: DampedETS keeps no season).
+        # above, with the caller's class: ETS(A,Ad,N) keeps no season).
         var m = Int(slot[].words[1])
         call[].dst = MemberMatrix(Int(slot[].states.unsafe_ptr()), slot[].batch, m)
     elif block == _BLOCK_CODES and slot[].kind == _KIND_THETA:

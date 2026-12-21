@@ -82,7 +82,7 @@ iteration's."""
 comptime ST_FREEZE = 13
 """One thread, after ST_COMMIT: while the freeze pair p1 is open, the
 iteration `aux` into p1[1] and, when the workspace's converged or error
-flag is set, p1[0] = 1 (the loop's stop word)."""
+flag is set, p1[0] = 1 (the loop's stop word); p2 the per-iteration bounds (w520-s2-audit)."""
 
 comptime BGMM_CHOL_ERROR = "Fitting the mixture model failed because some components have ill-defined empirical covariance (for instance caused by singleton or collapsed samples). Try to decrease the number of components, increase reg_covar, or scale the input data."
 
@@ -679,11 +679,16 @@ def _w_cell(w: FPtr, kc: Int, d: Int, cfg: Int):
 
 
 @always_inline
-def _freeze_cell(w: FPtr, p1: FPtr, aux: Int):
-    """ST_FREEZE: the EM loop's stop word from the workspace's flags."""
+def _freeze_cell(w: FPtr, p1: FPtr, p2: FPtr, aux: Int):
+    """ST_FREEZE: the EM loop's stop word from the workspace's flags. p2
+    (w520-s2-audit, scikit-learn's `lower_bounds_`): the bound ST_D left in
+    the scalar block, as its (hi, lo) pair, into pair `aux - 1` (iteration
+    `aux` is 1-based; 2 * max_iter words): two stores per iteration."""
     if p1[0] != Float32(0):
         return
     p1[1] = Float32(aux)
+    p2[2 * (aux - 1)] = w[2 * SC_LB]
+    p2[2 * (aux - 1) + 1] = w[2 * SC_LB + 1]
     if w[2 * SC_CONV] != Float32(0) or w[2 * SC_ERR] != Float32(0):
         p1[0] = Float32(1)
 
@@ -715,7 +720,7 @@ def bgmm_cell(step: Int, w: FPtr, p1: FPtr, p2: FPtr, p3: FPtr, kc: Int, d: Int,
         if p2[0] == Float32(0):
             p1[t] = w[t]
     elif step == ST_FREEZE:
-        _freeze_cell(w, p1, aux)
+        _freeze_cell(w, p1, p2, aux)
     elif step == ST_W:
         _w_cell(w, kc, d, cfg)
 

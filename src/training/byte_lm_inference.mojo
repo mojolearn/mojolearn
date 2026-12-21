@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE INFERENCE MODEL'S PARAMETERS, KEPT ON THE GPU (2026-12-17; AGENTS.md "The GPU path" and Care: "Hoist whatever
 does not change across iterations (rounded weights, tables, plans, uploaded parameters) so it is computed once and
-kept"). A SmallByteLanguageModelTrainer made by for_inference holds parameters and no optimizer state. On a GPU column
+kept"). A LanguageModelTrainer made by for_inference holds parameters and no optimizer state. On a GPU column
 its parameters are uploaded ONCE per model, at its first call after construction or load_parameters, into one
 `ByteInferenceSession`, which keeps them on the device with a view of every tensor and the rope table, as predict
 keeps a fitted model's arrays; every later call of the model runs on them:

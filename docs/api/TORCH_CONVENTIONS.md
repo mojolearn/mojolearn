@@ -72,7 +72,7 @@ The neural models run float32 only, in both modes; `identical` defines its bits 
 | `state_dict()`, `load_state_dict()` | yes | existing: `nn.LSTM`/`nn.GRU`/`nn.RNN` names, `head.weight`, `head.bias` |
 | `train()`, `eval()` | no | scikit-learn estimators: `fit` trains, `predict` infers |
 
-### Trainers: `SmallMLPTrainer`, `LanguageModelTrainer` (`SmallByteLanguageModelTrainer`), `SambaStack`
+### Trainers: `SmallMLPTrainer`, `LanguageModelTrainer`, `SambaStack`
 
 | PyTorch | Mojolearn | Note |
 |---|---|---|

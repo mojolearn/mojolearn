@@ -5,7 +5,7 @@
  * called as `smoke_p3lm2();` from main (the wiring lane adds both lines: WIRING of lm2-RESULT.md). Every state is made
  * with the library's default device, so the smoke linked against a GPU library trains on that GPU.
  *
- * A LIGHT MODEL (no byte-LM fixture exists under checks/oracle_fixtures): ByteLanguageModelConfig(batch=1, length=4,
+ * A LIGHT MODEL (no byte-LM fixture exists under checks/oracle_fixtures): LanguageModelConfig(batch=1, length=4,
  * d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4, n_layers=1, vocab_size=8): 11 tensors, 168 parameters,
  * initialized with the 8-value cycle below (exact float32 values), data_schedule {"corpus": "mojolearn-smoke"}.
  *   1. the config: n_total 168, n_tensors 11, its registry (offsets 0, 32, 36, ...), one refusal (d_model 5).
@@ -17,7 +17,7 @@
  *   4. export_state's parameters equal parameters_; mojolearn_model_save -> mojolearn_model_load gives a trainer with
  *      the same digest_ and training_digest_, and one more train_step on both gives the same digests again (the
  *      deciding property: a checkpoint loads and continues to the same digest).
- *   5. SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, CPU only) from export_state's
+ *   5. LanguageModelTrainer.for_inference (was LanguageModelInference, CPU only) from export_state's
  *      parameters answers logits with the trainer's bits and the trainer's digest_, on every column.
  *   6. refusals in the door's words: float32 ids, an id outside the vocabulary, step_result='lean' with
  *      resident=False.
@@ -54,7 +54,7 @@ static int64_t lm2_config(int64_t d_model, int64_t *family, int64_t *state) {
         kinds[i] = MOJOLEARN_VALUE_INT;
         numbers[i] = (double)integers[i];
     }
-    return mojolearn_estimator_new_named("ByteLanguageModelConfig", 9, keys, kinds, numbers, integers, NULL, NULL,
+    return mojolearn_estimator_new_named("LanguageModelConfig", 9, keys, kinds, numbers, integers, NULL, NULL,
                                          family, state);
 }
 
@@ -69,7 +69,7 @@ static int64_t lm2_trainer(int64_t shape, int extra, int64_t *family, int64_t *s
     int64_t integers[5] = {LM2_N, 0, shape, 0, 0};
     const char *texts[5] = {NULL, "{\"corpus\": \"mojolearn-smoke\"}", NULL, NULL, "lean"};
     const double *tuples[5] = {params, NULL, NULL, NULL, NULL};
-    return mojolearn_estimator_new_with_handles("SmallByteLanguageModelTrainer", extra ? 5 : 3, keys, kinds, numbers,
+    return mojolearn_estimator_new_with_handles("LanguageModelTrainer", extra ? 5 : 3, keys, kinds, numbers,
                                                 integers, texts, tuples, NULL, family, state);
 }
 
@@ -104,7 +104,7 @@ static void lm2_step(int64_t family, int64_t state, int step, float *loss) {
     int32_t ids[LM2_B * (LM2_L + 1)];
     lm2_ids(step, ids, LM2_L + 1);
     int64_t result = 0;
-    OK(lm2_call(family, state, MOJOLEARN_OP_TRANSFORM, lm2_query("SmallByteLanguageModelTrainer", "train_step"), ids,
+    OK(lm2_call(family, state, MOJOLEARN_OP_TRANSFORM, lm2_query("LanguageModelTrainer", "train_step"), ids,
                 LM2_B, LM2_L + 1, MOJOLEARN_DTYPE_I32, NULL, &result));
     if (result == 0) return;
     *loss = (float)lm2_result_f64(result, "loss");
@@ -135,13 +135,13 @@ static int64_t lm2b_load(int64_t family, int64_t state, const char *est, int64_t
     return mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
                                        MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
                                        NULL, NULL, n, keys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL,
-                                       lm2_query("SmallByteLanguageModelTrainer", "load_parameters") + 1, NULL, &result);
+                                       lm2_query("LanguageModelTrainer", "load_parameters") + 1, NULL, &result);
 }
 
 /* a state of `est` made with parameters = a DICT of the tensors' names, each its element count (leftovers3: the C form
    of Python's dict of named tensors; the tensors follow by load_parameters). The trainer with the smoke's schedule */
 static int64_t lm2b_awaiting(const char *est, int64_t shape, int64_t *family, int64_t *state) {
-    int trainer = strcmp(est, "SmallByteLanguageModelTrainer") == 0;
+    int trainer = strcmp(est, "LanguageModelTrainer") == 0;
     static char joined[512];
     static double sizes[LM2_T];
     joined[0] = '\0';
@@ -162,7 +162,7 @@ static int64_t lm2b_awaiting(const char *est, int64_t shape, int64_t *family, in
 
 /* leftovers3: parameters=None is refused at construction in the door's words, as Python refuses it */
 static void lm2b_none_refused(const char *est, int64_t shape) {
-    int trainer = strcmp(est, "SmallByteLanguageModelTrainer") == 0;
+    int trainer = strcmp(est, "LanguageModelTrainer") == 0;
     const char *keys[3] = {"parameters", "shape", "data_schedule"};
     int64_t kinds[3] = {MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_TEXT};
     double numbers[3] = {0, 0, 0};
@@ -190,7 +190,7 @@ static int64_t lm2b_text(int64_t result, const char *name, char *buf, int64_t ca
 }
 
 static void smoke_p3lm2b(int64_t cf, int64_t cs) {
-    const char *est = "SmallByteLanguageModelTrainer";
+    const char *est = "LanguageModelTrainer";
     float flat[LM2_N];
     for (int i = 0; i < LM2_N; i++) flat[i] = lm2_cycle[i % 8];
     char dflat[65], tflat[65];
@@ -202,7 +202,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
     /* a. the registry function (Python's static parameter_registry(shape)) */
     {
         int64_t id = -1;
-        OK(mojolearn_function_find("SmallByteLanguageModelTrainer.parameter_registry", &id));
+        OK(mojolearn_function_find("LanguageModelTrainer.parameter_registry", &id));
         const char *keys[1] = {"shape"};
         int64_t kinds[1] = {MOJOLEARN_VALUE_ESTIMATOR};
         double numbers[1] = {0};
@@ -237,7 +237,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
     dtypes[2] = MOJOLEARN_DTYPE_F32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     int64_t nf = -1, ns = 0, res = 0;
     lm2b_none_refused(est, cs);
-    lm2b_none_refused("SmallByteLanguageModelTrainer.for_inference", cs);
+    lm2b_none_refused("LanguageModelTrainer.for_inference", cs);
     OK(lm2b_awaiting(est, cs, &nf, &ns));
     if (ns != 0) {
         int32_t ids[LM2_B * (LM2_L + 1)];
@@ -261,7 +261,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
         OK(mojolearn_member_free(nf, ns));
     }
 
-    /* c. SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, the CPU library only) from packed
+    /* c. LanguageModelTrainer.for_inference (was LanguageModelInference, the CPU library only) from packed
        tensors, on every column: bfloat16 bits and int8 codes * 2**-5 hold the cycle's values exactly, so the model's
        digest_ is the flat trainer's */
     {
@@ -305,9 +305,9 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
                 }
             }
             int64_t inf = -1, ins = 0;
-            OK(lm2b_awaiting("SmallByteLanguageModelTrainer.for_inference", cs, &inf, &ins));
+            OK(lm2b_awaiting("LanguageModelTrainer.for_inference", cs, &inf, &ins));
             if (ins == 0) continue;
-            OK(lm2b_load(inf, ins, "SmallByteLanguageModelTrainer.for_inference", n, keys, parts, ranks, dims, types));
+            OK(lm2b_load(inf, ins, "LanguageModelTrainer.for_inference", n, keys, parts, ranks, dims, types));
             char di[65];
             int64_t length = 0;
             OK(mojolearn_member_digest(inf, ins, di, 65, &length));
@@ -317,7 +317,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
         }
         /* one bfloat16 and one int8 tensor: the door's mixed-format words */
         int64_t inf = -1, ins = 0;
-        OK(lm2b_awaiting("SmallByteLanguageModelTrainer.for_inference", cs, &inf, &ins));
+        OK(lm2b_awaiting("LanguageModelTrainer.for_inference", cs, &inf, &ins));
         if (ins != 0) {
             const char *keys[LM2_T + 1];
             const void *parts[LM2_T + 1];
@@ -344,7 +344,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
                     types[n++] = MOJOLEARN_DTYPE_I32;
                 }
             }
-            CHECK(lm2b_load(inf, ins, "SmallByteLanguageModelTrainer.for_inference", n, keys, parts, ranks, dims, types) != 0,
+            CHECK(lm2b_load(inf, ins, "LanguageModelTrainer.for_inference", n, keys, parts, ranks, dims, types) != 0,
                   "for_inference: mixed packed formats were not refused");
             CHECK(strcmp(last_error(), "ValueError: mojolearn.lowbit: weights mix formats ['bfloat16', 'int8']; store a "
                                        "model one way") == 0, "for_inference refusal text: %s", last_error());
@@ -372,7 +372,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
         int64_t integers[2] = {0, 5};
         const char *texts[2] = {"/nonexistent/mojolearn-lm2b-smoke.json", NULL};
         int64_t rf = -1, rs = 0;
-        CHECK(mojolearn_estimator_new_named("SmallByteLanguageModelTrainer.from_checkpoint", 2, keys, kinds, numbers,
+        CHECK(mojolearn_estimator_new_named("LanguageModelTrainer.from_checkpoint", 2, keys, kinds, numbers,
                                             integers, texts, NULL, &rf, &rs) != 0, "from_checkpoint of a missing file");
         CHECK(strstr(last_error(), "resident") == NULL, "from_checkpoint refused resident before reading the file: %s",
               last_error());
@@ -394,7 +394,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
 }
 
 static void smoke_p3lm2(void) {
-    const char *est = "SmallByteLanguageModelTrainer";
+    const char *est = "LanguageModelTrainer";
     int64_t cf = -1, cs = 0;
     /* 1. the config */
     OK(lm2_config(4, &cf, &cs));
@@ -507,7 +507,7 @@ static void smoke_p3lm2(void) {
         }
     }
 
-    /* 5. SmallByteLanguageModelTrainer.for_inference (was LanguageModelInference, the CPU library only), every column */
+    /* 5. LanguageModelTrainer.for_inference (was LanguageModelInference, the CPU library only), every column */
     {
         const char *keys[2] = {"parameters", "shape"};
         int64_t kinds[2] = {MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_ESTIMATOR};
@@ -517,13 +517,13 @@ static void smoke_p3lm2(void) {
         for (int i = 0; i < LM2_N; i++) p64[i] = (double)exported[i];
         const double *tuples[2] = {p64, NULL};
         int64_t inf = -1, ins = 0;
-        int64_t rc = mojolearn_estimator_new_with_handles("SmallByteLanguageModelTrainer.for_inference", 2, keys, kinds,
+        int64_t rc = mojolearn_estimator_new_with_handles("LanguageModelTrainer.for_inference", 2, keys, kinds,
                                                           numbers, integers, NULL, tuples, NULL, &inf, &ins);
         {
             OK(rc);
             if (ins != 0) {
                 float host[LM2_B * LM2_L * LM2_V];
-                OK(lm2_call(inf, ins, MOJOLEARN_OP_TRANSFORM, lm2_query("SmallByteLanguageModelTrainer", "logits"), prompt,
+                OK(lm2_call(inf, ins, MOJOLEARN_OP_TRANSFORM, lm2_query("LanguageModelTrainer", "logits"), prompt,
                             LM2_B, LM2_L, MOJOLEARN_DTYPE_I32, NULL, &res));
                 if (res) {
                     OK(mojolearn_result_get(res, "logits", host, sizeof host, MOJOLEARN_DTYPE_F32, &r, &c, &t));

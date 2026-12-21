@@ -6,7 +6,7 @@ python_capi/tests/test_parity_*.py; the row each case covers is named (oR<n>: th
 Inputs are small fixed values or `pseudo` draws; the reference of each is stated beside it.
 
     0  oR35 / oR133 / oR396 / oR412 (the repeat rows, on a subset of each family's entries: the forests, a booster,
-       a tree, bagging, AdaBoost; KNeighbors / NearestNeighbors / RadiusNeighbors; IVFIndex fit / search / extend;
+       a tree, bagging, AdaBoost; KNeighbors / NearestNeighbors (RadiusNeighbors merged into it, w520-s2); IVFIndex fit / search / extend;
        Ridge, Lasso, LogisticRegression, LinearSVC): every entry called twice in one process gives the same bits
     1  oR63 MeanShift: a seeds array of 3 columns on 2-feature X is refused before the bad bandwidth, and no fitted
        attribute exists after it; oR64 AffinityPropagation(affinity='precomputed') on a non-square X is refused before
@@ -1044,7 +1044,7 @@ def _unfitted_and_selectors() raises:
     var arrays = List[FunctionArray]()
     arrays.append(FunctionArray.f32(neg^, 10, 2))
     arrays.append(FunctionArray.f64(labels^, 10, 0))
-    var problem = call_refusal(String("chi2"), List[String](), List[SchemaValue](), ak, arrays)
+    var problem = call_refusal(String("feature_selection.chi2"), List[String](), List[SchemaValue](), ak, arrays)
     expect_words(problem, "ValueError", "chi2 of a negative X")
     _ = ridge.handle
 

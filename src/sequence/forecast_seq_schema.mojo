@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FORECAST-SEQ SCHEMA'S PARAMETER HOOK (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16,
-FILE FIX "ets_spec"): ETS `model` and DampedETS `error`, checked by the rule already in core
+FILE FIX "ets_spec"): ETS `model`, checked by the rule already in core
 (sequence/forecast_seq_admit.mojo `ets_spec_check`: three letters, the damped and season rules, in the door's order
 and words) and packed as the member's three letter codes (error, trend, season) from the param's pack word
 (forecast_seq.json "letters": 2).
 
   ETS        model = the three letters; damped = the `damped` parameter's truthiness; season_length its int
-  DampedETS  error = one letter; the model is error + "AN", damped True; season_length its int
+  (DampedETS(error=E) was ETS(model=E + "AN", damped=True); the class was deleted by lane w520-d1)
 
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
 pack only, never raise). Python-free; once per construction. Serial by nature.
@@ -34,19 +34,20 @@ def _truthy(value: SchemaValue) -> Bool:
 
 def ets_spec_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                   validate: Bool) raises:
-    """ETS model / DampedETS error (module note)."""
+    """ETS model (module note)."""
     ref p = e.params[at]
     var value = finals[at].copy()
     if value.kind != SCHEMA_VALUE_TEXT:
         _ = schema_hook_refuse(validate, schema_text_format(p.kind_texts[value.kind], value, e.name))
         return
     var spec = value.text.copy()
-    var damped = True
-    if p.name == "error":
-        spec = spec + "AN"
-    else:
-        var d = schema_param_index(e, "damped")
-        damped = _truthy(finals[d]) if d >= 0 and d < len(finals) else True
+    # (DampedETS's `error` branch, its spec error + "AN" with damped True, went with the class: lane w520-d1, plan
+    # NO_DUPLICATES T19; ETS(model=error + "AN", damped=True) packs the same words through this one path)
+    # TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+    # 064887f131: DampedETS and the hook's error branch.
+    # Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
+    var d = schema_param_index(e, "damped")
+    var damped = _truthy(finals[d]) if d >= 0 and d < len(finals) else True
     var s = schema_param_index(e, "season_length")
     var period = Int(schema_number_of(finals[s], 1.0)) if s >= 0 and s < len(finals) else 1
     var codes = List[Int]()

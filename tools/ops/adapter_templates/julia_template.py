@@ -31,7 +31,7 @@ THE NAME RULE (one rule, collisions refused in words):
   - a parameter keeps its Python name as a keyword (a Julia reserved word is written var"name");
   - EVERY generated name goes through ONE function, names.ident("julia", name, kind) (adapter_templates/names.py;
     lane adapter-names, 2026-12-09): a dotted core name (a class-scoped function `Class.method`) joins its parts with
-    "_" (`SmallByteLanguageModelTrainer_parameter_registry`: Julia exported the dotted name as written and the package
+    "_" (`LanguageModelTrainer_parameter_registry`: Julia exported the dotted name as written and the package
     did not parse); a reserved word is written var"name" where it is a keyword argument or a NamedTuple key, and
     takes "_" after it anywhere else (Session's methods `where` and `outer`: `where_`, `outer_`); the generated docs
     of a renamed definition give its core name;
@@ -534,8 +534,8 @@ def rich_literal(m, keyword_arrays=False):
 
 
 def julia_estimator_reason(e):
-    """Why the estimator plan is not offered in Julia, or None: the shared estimator rules (c_pending, an alias, no
-    route; lane parity29: a PUBLIC alias is judged as its target is), a specification / splitter offered without a fit,
+    """Why the estimator plan is not offered in Julia, or None: the shared estimator rules (c_pending, no
+    route), a specification / splitter offered without a fit,
     a class offered without a fit by JULIA_RULES, any other estimator only with a fit Julia offers."""
     return plan.estimator_left_reason(e, JULIA_RULES, julia_method_reason)
 
@@ -559,8 +559,8 @@ def julia_offered(plans):
         jname = identifier(e["name"], "estimator")
         named = e["constructs"]
         if named:
-            # lane wire-gen (C56): a named constructor ("BpeTokenizer.from_ranks_file") is no type of its own: the
-            # generic `from_ranks_file(::Type{BpeTokenizer}; ...)` (`named_constructor`); its Julia name by the name
+            # lane wire-gen (C56): a named constructor ("BpeTokenizer.from_files") is no type of its own: the
+            # generic `from_files(::Type{BpeTokenizer}; ...)` (`named_constructor`); its Julia name by the name
             # rule (named_core: the core's)
             ctor = identifier(named[1], "method")
             try:
@@ -1206,7 +1206,7 @@ def constructor(e, rows=None, kw_docs=None):
 
 def named_constructor(e):
     """lane wire-gen (C56): `<method>(::Type{Estimator{:<Class>}}; params...)`: the state made by the ENTRY's name
-    ("BpeTokenizer.from_ranks_file") from these values, a model of <Class> (src/runtime.jl `_construct`'s `entry`)."""
+    ("BpeTokenizer.from_files") from these values, a model of <Class> (src/runtime.jl `_construct`'s `entry`)."""
     cls, ctor = e["named_ctor"]
     T = "Estimator{:%s}" % cls
     kws = unset_kws(e["params"])
@@ -1637,7 +1637,7 @@ def function_slot(f):
 
 def function_doc(f):
     """A function's docstring paragraph, with its core name where the name rule renamed it (the seed:
-    `SmallByteLanguageModelTrainer_parameter_registry`: "Its core name is `SmallByteLanguageModelTrainer.
+    `LanguageModelTrainer_parameter_registry`: "Its core name is `LanguageModelTrainer.
     parameter_registry`.")."""
     return " ".join([doc_line(f["doc"])] + renamed_doc(f["name"], "function"))
 

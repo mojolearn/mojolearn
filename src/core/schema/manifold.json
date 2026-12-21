@@ -13,7 +13,7 @@
       "kind": 0,
       "role": "transformer",
       "doc": "Uniform Manifold Approximation and Projection (UMAP) embedding.",
-      "signature": ["n_neighbors", "n_components", "*", "min_dist", "spread", "n_epochs", "random_state", "set_op_mix_ratio", "local_connectivity", "metric", "init", "learning_rate", "repulsion_strength", "negative_sample_rate", "a", "b", "metric_kwds", "target_n_neighbors", "target_metric", "target_weight", "densmap", "output_metric", "neighbors", "numeric_mode", "device"],
+      "signature": ["n_neighbors", "n_components", "*", "min_dist", "spread", "n_epochs", "random_state", "set_op_mix_ratio", "local_connectivity", "metric", "init", "learning_rate", "repulsion_strength", "negative_sample_rate", "a", "b", "metric_kwds", "target_n_neighbors", "target_metric", "target_weight", "densmap", "output_metric", "neighbors", "numeric_mode", "device", "devices"],
       "words": 33,
       "fixed": {"0": 0.0, "16": 0.0, "17": 0.0, "18": 0.5},
       "mode_word": {"word": 19, "identical": 1.0, "fast": 0.0},
@@ -23,6 +23,7 @@
       "unlabeled": true,
       "note": "pass 3, lane M-MANI: fit_flag MANIFOLD_FIT_C_PATH is the public door's MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP (THE GRAPH RECORD, so graph_ is served); y_by_param (C41) + unlabeled (C43): with target_metric='categorical' the core encodes y as labels (numbers or TEXT), the label -1 is no class and its rows keep -1, the Python door's `_umap_target` coding (old door mani_umap_native_door :244-321: labels other than -1 numbered 0.. in ascending order); the member reads the int32 codes (umap/manifold_member.mojo `_c_coded`). l2 / euclidean: float32 targets, as before.",
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",

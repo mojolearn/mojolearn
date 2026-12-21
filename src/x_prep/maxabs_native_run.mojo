@@ -24,6 +24,9 @@ from x_prep.preprocessing_program import prep_program_stage as _stage
 from preprocessing.scaler_fit_impl import scaler_refuse_infinite
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+#: x_prep op ids (x_prep/units.mojo): affine, and affine held to [-1, 1] (clip; one op per stage, chosen once)
+comptime _OP_AFFINE = 3
+comptime _OP_AFFINE_CLIP = 92
 
 #: Rows per column-maximum block: a fixed fold width (a block of rows per task), independent of any dataset shape.
 comptime MAXABS_BLOCK_ROWS = 2048
@@ -79,9 +82,9 @@ def maxabs_fit_plan(n: Int, d: Int, work: Bool, project: Bool, route_scratch: Bo
                          fused, sc, part, ma, dest)
 
 
-def maxabs_fit_program(mut program: List[Int32], plan: MaxAbsFitPlan):
+def maxabs_fit_program(mut program: List[Int32], plan: MaxAbsFitPlan, clip: Bool = False):
     """The column maxima of |X| in MAXABS_BLOCK_ROWS-row blocks, the scale and, with `plan.fused` (fit_transform),
-    the affine stage into `plan.dest`."""
+    the affine stage into `plan.dest` (op 92, held to [-1, 1], with `clip`: MaxAbsScaler(clip=True), lane w520-s5)."""
     # TOMBSTONE: the unblocked order (one thread per column, stages 1 + 4; kept only for the native checks after
     # MOJOLEARN_XPREP_BLOCKED went) deleted 2026-12-02 by lane/dead-ops; recoverable at 784e476c5c.
     var n = plan.n
@@ -89,7 +92,7 @@ def maxabs_fit_program(mut program: List[Int32], plan: MaxAbsFitPlan):
     _stage(program, 124, plan.blocks * d, 0, n, d, plan.part, plan.blocks)
     _stage(program, 128, d, plan.part, plan.blocks, d, plan.ma, plan.sc)
     if plan.fused:
-        _stage(program, 3, n * d, 0, n * d, d, -1, plan.sc, plan.dest)
+        _stage(program, _OP_AFFINE_CLIP if clip else _OP_AFFINE, n * d, 0, n * d, d, -1, plan.sc, plan.dest)
 
 
 def maxabs_fit_refuse(maximum: _F32P, d: Int) raises:
@@ -135,7 +138,7 @@ def maxabs_apply_plan(n: Int, d: Int, has_scale: Bool, route_out: Bool) raises -
     return MaxAbsApplyPlan(n, d, has_scale, dest, dest + (0 if dev_out else n * d), dev_out)
 
 
-def maxabs_apply_program(mut program: List[Int32], plan: MaxAbsApplyPlan):
-    """The one affine stage: X times the reciprocal of scale_ (at n*d) into `plan.dest`."""
+def maxabs_apply_program(mut program: List[Int32], plan: MaxAbsApplyPlan, clip: Bool = False):
+    """The one affine stage: X times the reciprocal of scale_ (at n*d) into `plan.dest`, held to [-1, 1] with `clip`."""
     var nd = plan.n * plan.d
-    _stage(program, 3, nd, 0, nd, plan.d, -1, nd if plan.has_scale else -1, plan.dest)
+    _stage(program, _OP_AFFINE_CLIP if clip else _OP_AFFINE, nd, 0, nd, plan.d, -1, nd if plan.has_scale else -1, plan.dest)

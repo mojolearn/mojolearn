@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route row of lane lm2b (2026-12-07; core/function_route.mojo THE ROUTE ROWS): the entry table
-`mojolearn.byte_lm.functions.v1`, which answers `SmallByteLanguageModelTrainer.parameter_registry` and its alias
-`LanguageModelTrainer.parameter_registry` (core/schema/functions/lm_byte.json). One entry on every column
+`mojolearn.byte_lm.functions.v1`, which answers `LanguageModelTrainer.parameter_registry`
+(core/schema/functions/lm_byte.json). One entry on every column
 (training/byte_lm_fn_entry.mojo `byte_lm_fn_v1`: a walk over the model's structure, no device work). No companion
 entry. The wiring lane adds the import and the dispatch lines to core/function_route.mojo `_rows_route` (lm2b RESULT
 "WIRING"). No state (a plan holds the row it returns)."""

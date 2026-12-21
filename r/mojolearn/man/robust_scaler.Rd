@@ -21,6 +21,7 @@ robust_scaler(..., with_centering = TRUE, with_scaling = TRUE,
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{inverse_transform()}}{Scale X back to the original representation: X * scale_ + center_ (center_ and scale_ skipped where they are None), float32. Within about one float32 unit in the last place of scikit-learn's product and sum.}
 \item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
 }
 }

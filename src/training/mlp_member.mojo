@@ -158,6 +158,16 @@ from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_che
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
+# w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): the schema's query MLP_QUERY_LOG_PROBA on PREDICT_PROBA
+from std.memory import bitcast
+from core.member_abi import MEMBER_FAMILY_QUERY
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.rows_log_word import log_or_inf
+
+#: The schema query of MLPClassifier.predict_log_proba (core/schema/mlp.json "query": 1): PREDICT_PROBA with
+#: MEMBER_FAMILY_QUERY and call.block 1 writes log(predict_proba) (`_log_in_place`).
+comptime MLP_QUERY_LOG_PROBA = 1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -393,7 +403,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0:
-        raise Error("TypeError: an " + estimator + " member fits without sample weights")
+        # w520-s2: scikit-learn's fit(X, y, sample_weight=None) takes the keyword (core/schema/mlp.json); the training
+        # kernels weigh every row alike, so a given weight vector is refused by name, never ignored
+        raise Error("NotImplementedError: mojolearn " + estimator + ": sample_weight is not implemented: the "
+            + "training weighs every row alike; fit without it (repeat a row to give it more weight)")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = seq_rows_count(call)
     var d = call[].x.cols
@@ -672,6 +685,34 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     # A one-output net writes the two-column probability [1 - p, p].
     var outputs = Int(slot[].scalars[5])
     _forward(slot, call, outputs == 1, classes, call[].dst.data, estimator)
+    var is_query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+    if is_query and call[].block == MLP_QUERY_LOG_PROBA:
+        _log_in_place(call[].dst.data, call[].dst.rows * classes)
+
+
+def _log_in_place(address: Int, count: Int) raises:
+    """predict_log_proba (w520-s2): each float32 probability p replaced by log(p), -inf for 0, computed in binary64
+    by the core's one soft-float log (core/rows_log_word.mojo `log_or_inf`, the word the logistic family's log rows
+    use, so every column computes the same bits) and rounded to float32. One parallel pass over the n x k words of the
+    answer the forward wrote, once per call; nothing is added to predict_proba."""
+    if count <= 0:
+        return
+    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _log(t: Int) {imm words, imm count, imm chunk}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        for i in range(lo, hi):  # member query: this task's probabilities
+            var p = Float64(words.unsafe_load(i))
+            var logged = bitcast[DType.float64](log_or_inf(bitcast[DType.uint64](p)))
+            words.unsafe_store(i, Float32(logged))
+
+    if tasks <= 1:
+        _log(0)
+    else:
+        host_parallelize(_log, tasks)
 
 
 def _score(slot: _SlotP, call: _CallP) raises:

@@ -234,6 +234,72 @@ def _prefetch_row(x: FP, off: Int, d: Int):
         j += 16
 
 
+# THE WARM START (lane w520-s1, scikit-learn's partial_fit, warm_start and
+# fit(coef_init=, intercept_init=, offset_init=)): the fit request's int
+# words 14..16 (SGD_IP_WARM, SGD_IP_T0, SGD_IP_EPOCH_BASE) and, when warm,
+# the start words behind the targets and weights in the target block:
+# [coef (P x d) | intercept (P)], SGDOneClassSVM's intercept word its
+# offset_ (the start intercept is 1 - offset_, `oc_offset`'s inverse). As in
+# scikit-learn's `_plain_sgd`, a call starts from the weights and the
+# intercept and continues t; its own state (wscale 1, q and u zero, the
+# adaptive eta at eta0, the stopping words) starts fresh. The epoch base
+# offsets the shuffle's epoch key, so a later partial_fit call draws a new
+# order (scikit-learn's random state moves on between calls). Cold (word 14
+# zero, or a request of 14 words): zero weights, the kind's start intercept,
+# t = 1 and base 0, the words every fit had. Read once per problem, outside
+# every loop.
+comptime SGD_IP_WARM = 14
+comptime SGD_IP_T0 = 15
+comptime SGD_IP_EPOCH_BASE = 16
+comptime SGD_IP_WORDS = 17
+
+
+@fieldwise_init
+struct SgdStart(Copyable, Movable):
+    """One problem's start (module note THE WARM START): `init` the address
+    of its d start weights (0: cold), `intercept` its start intercept word
+    (SGDOneClassSVM: its offset_), `t0` the first t, `epoch_base` the
+    shuffle's first epoch key."""
+    var init: Int
+    var intercept: Float32
+    var t0: Int
+    var epoch_base: Int
+
+
+def sgd_start_cold() -> SgdStart:
+    """The cold start: zero weights, the kind's start intercept, t = 1."""
+    return SgdStart(0, Float32(0), 1, 0)
+
+
+def sgd_start_of(warm: Bool, block: Int, problems: Int, d: Int, c: Int, t0: Int, epoch_base: Int) -> SgdStart:
+    """Problem c's start from the request's words: `block` the address of
+    the start words [coef (P x d) | intercept (P)] (read only when warm)."""
+    if not warm or block == 0:
+        return sgd_start_cold()
+    var words = FP(unsafe_from_address=block)
+    return SgdStart(block + 4 * c * d, ld(words, problems * d + c), max(t0, 1), max(epoch_base, 0))
+
+
+@always_inline
+def sgd_start_weights(w: FP, woff: Int, d: Int, start: SgdStart):
+    """The problem's d weights at its start: zeros, or the start words."""
+    if start.init == 0:
+        fill(w, woff, d, Float32(0))
+        return
+    var src = FP(unsafe_from_address=start.init)
+    for j in range(d):
+        st(w, woff + j, ld(src, j))
+
+
+@always_inline
+def sgd_start_intercept(start: SgdStart, one_class: Bool) -> Float32:
+    """The problem's start intercept: the kind's (1 for SGDOneClassSVM, else
+    0), or the start word (SGDOneClassSVM's offset_ o gives 1 - o)."""
+    if start.init == 0:
+        return Float32(1) if one_class else Float32(0)
+    return fs(Float32(1), start.intercept) if one_class else start.intercept
+
+
 def sgd_one(
     x: FP, ys: FP, n: Int, d: Int,
     loss: Int, penalty: Int, alpha: Float32, l1_ratio_in: Float32,
@@ -242,17 +308,20 @@ def sgd_one(
     do_shuffle: Bool, seed: UInt64, one_class: Bool,
     w: FP, woff: Int, b: FP, boff: Int, q: FP, idx: IP,
     swp: FP, has_sw: Bool, wpos: Float32, wneg: Float32, has_cw: Bool,
+    start: SgdStart,
 ) -> Int:
     """One binary/regression problem on targets `ys`. Returns epochs run,
-    or -1 on a non-finite weight (their ValueError)."""
+    or -1 on a non-finite weight (their ValueError). `start` (lane
+    w520-s1): a warm start (partial_fit, warm_start, coef_init) begins from
+    its words, at its t and epoch base; `sgd_start_cold()` the cold start."""
     var l1_ratio = l1_ratio_in
     if penalty == P_L2:
         l1_ratio = Float32(0)
     elif penalty == P_L1:
         l1_ratio = Float32(1)
-    fill(w, woff, d, Float32(0))
+    sgd_start_weights(w, woff, d, start)
     fill(q, 0, d, Float32(0))
-    var intercept = Float32(1) if one_class else Float32(0)
+    var intercept = sgd_start_intercept(start, one_class)
     var il = Float32(0)  # one-class: the intercept's low word
     # the shuffled rows miss the caches: the host fetches ~2 KB of rows ahead
     var pf_ahead = max(1, min(16, 2048 // (4 * d + 1)))
@@ -267,7 +336,7 @@ def sgd_one(
         var initial_eta0 = fd(typw, fmax(Float32(1), g0))
         optimal_init = fd(Float32(1), fm(initial_eta0, alpha))
     var u = Float32(0)
-    var t = 1
+    var t = start.t0
     var best = Float32(3.0e38)
     var no_improve = 0
     var decay_factor = fm(fs(Float32(1), l1_ratio), alpha)
@@ -279,7 +348,7 @@ def sgd_one(
         epochs = epoch + 1
         var objective = Float32(0)
         if do_shuffle:
-            perm_fill(idx, n, perm_key(seed, epoch))
+            perm_fill(idx, n, perm_key(seed, start.epoch_base + epoch))
         for r in range(n):
             var i = ldi(idx, r)
             var y = ld(ys, i)
@@ -1215,10 +1284,12 @@ def sgd_mb_one(
     lr: Int, eta0: Float32, power_t: Float32, eps: Float32, fit_intercept: Bool, max_iter: Int, tol: Float32,
     nic: Int, do_shuffle: Bool, seed: UInt64, w: FP, woff: Int, b: FP, boff: Int, idx: IP,
     swp: FP, has_sw: Bool, wpos: Float32, wneg: Float32, has_cw: Bool, batch: Int, scratch: FP,
-    one_class: Bool = False, bsum: Bool = False,
+    begin: SgdStart, one_class: Bool = False, bsum: Bool = False,
 ) -> Int:
     """One problem on the host (the CPU binding's form of the device's batches).
-    scratch: dl batch | loss batch | partials (d + 2) * subs.
+    scratch: dl batch | loss batch | partials (d + 2) * subs. `begin`: the
+    warm or cold start (THE WARM START above; not named `start`, the batch
+    loop's row cursor below).
     Returns epochs, -1 on a non-finite weight."""
     # lane sgd-quality (2026-10-17): the penalty's l1_ratio as the device
     # drivers take it (x_linear/device.mojo `_sgd_mb_grid`: 0 for 'l2', 1 for
@@ -1235,8 +1306,9 @@ def sgd_mb_one(
     var sub = mb_sub_size(batch)
     var dblk = mb_dblk(batch)
     var nsub = mb_subs(batch, sub)
-    fill(w, woff, d, Float32(0))
-    var bias = Float32(1) if one_class else Float32(0)
+    sgd_start_weights(w, woff, d, begin)
+    var bias = sgd_start_intercept(begin, one_class)
+    var epoch_base = begin.epoch_base
     var bl = Float32(0)  # one-class (SGD_OC_MB_IMPLICIT): the intercept's low word
     var ocm = mb_oc_mode(one_class, fit_intercept, has_sw)
     for i in range(n):
@@ -1244,7 +1316,7 @@ def sgd_mb_one(
     var rng = seed
     var eta = eta0
     var opt_init = mb_optimal_init(loss, alpha, eps) if lr == LR_OPTIMAL else Float32(0)
-    var t = 1
+    var t = begin.t0
     var best = Float32(3.0e38)
     var no_improve = 0
     var need_obj = tol > Float32(-3.0e38)
@@ -1252,7 +1324,7 @@ def sgd_mb_one(
     for epoch in range(max_iter):
         epochs = epoch + 1
         if do_shuffle:
-            perm_fill(idx, n, perm_key(seed, epoch))
+            perm_fill(idx, n, perm_key(seed, epoch_base + epoch))
         var objective = Float32(0)
         var start = 0
         while start < n:

@@ -4,10 +4,11 @@
 \title{Scale each feature by its maximum absolute value}
 \description{Scale each feature by its maximum absolute value. The estimator MaxAbsScaler of the mojolearn core.}
 \usage{
-max_abs_scaler(..., copy = TRUE, numeric_mode = NULL, device = NULL)
+max_abs_scaler(..., copy = TRUE, clip = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{copy}{Accepted for scikit-learn compatibility; transform always returns a new array (default TRUE).}
+\item{clip}{Hold the transformed values of held-out data to [-1, 1]; inverse_transform then cannot recover the clipped values (default FALSE).}
 \item{numeric_mode}{Numeric mode; None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
@@ -15,6 +16,8 @@ max_abs_scaler(..., copy = TRUE, numeric_mode = NULL, device = NULL)
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{inverse_transform()}}{Scale X back to the original representation: X * scale_, float32. Within about one float32 unit in the last place of scikit-learn's product.}
+\item{\code{partial_fit()}}{Fit on one more batch of rows: max_abs_ becomes the larger of its value and the batch's column maxima, scale_ follows it and n_samples_seen_ counts the rows seen. A first call is fit. y is ignored. Returns the scaler.}
 \item{\code{get_feature_names_out()}}{The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit. Arguments: \code{input_features}: Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1,  (default NULL).}
 }
 }

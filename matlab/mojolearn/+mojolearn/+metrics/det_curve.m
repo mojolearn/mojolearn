@@ -1,6 +1,6 @@
 function varargout = det_curve(varargin)
 %DET_CURVE  Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
-%   [fpr, fnr, thresholds] = mojolearn.metrics.det_curve(y_true, y_score, Name, Value, ...)
+%   [fpr, fnr, thresholds] = mojolearn.metrics.det_curve(y_true, y_score, pos_label, sample_weight, drop_intermediate, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels).
 %     y_score: an array (F32).

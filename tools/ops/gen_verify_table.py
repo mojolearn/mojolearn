@@ -163,12 +163,15 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 #: lane for them (every other function of core/schema/functions/runtime.json, check_verdict, computes on its inputs)
 #: (lane wire-gen, misc-b W6: digest computes the same bits on every column from its input array, so it has a lane;
 #: check and recipe are process_state and get none, the reason recorded)
-RUNTIME_COMPUTES = {"check_verdict", "digest"}
+#: (lane w520-d1a, plan NO_DUPLICATES T7: numeric_mode has the lane linalg.numeric_mode had, its second name, deleted:
+#: an identical library answers 'identical' on every column, so its bits are the same on every device; vendor, gpu_arch
+#: and the rest still describe the column and get none)
+RUNTIME_COMPUTES = {"check_verdict", "digest", "numeric_mode"}
 #: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
 #: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
 #: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_bf16 answers whether this
-#: column carries the fast BF16 GEMM. linalg.numeric_mode keeps its lane: an identical library answers 'identical' on
-#: every column.
+#: column carries the fast BF16 GEMM. (linalg.numeric_mode had a lane: an identical library answers 'identical' on
+#: every column; it was deleted by lane w520-d1 and the lane is numeric_mode's, RUNTIME_COMPUTES above.)
 LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_bf16"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
@@ -525,10 +528,6 @@ def verify_lane_lines(v, name):
             lines.append("    lane.fit_dst_dtype = %d" % DTYPE_CODES[fo["dst"]["dtype"]])
             lines.append("    lane.fit_dst_shape = _shape([%s])" % ", ".join(
                 "Int64(%d)" % int(e) for e in fo["dst"]["shape"]))
-    if v.get("needs_float64"):
-        # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
-        # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
-        lines.append("    lane.needs_float64 = True")
     if not v.get("expect_refusal") and (v.get("roundtrip") or (
             ROUNDTRIP_GENERIC and not v.get("calls") and not v.get("fit_output") and v.get("fit_method") == "fit"
             and not v.get("makes") and not v.get("make"))):
@@ -881,7 +880,32 @@ def check_riders(lanes):
         if owner["kind"] != lane["kind"]:
             raise TableError("%s names a lane of the other kind" % where)
         mine, theirs = lane.get("src") or {}, owner.get("src") or {}
-        if lane["kind"] == 0:
+        if lane["kind"] == 0 and theirs.get("calls"):
+            # lane w520-d2a: a MULTI-CALL owner (its sized or generated arrays are in its calls: the plain-fit rule
+            # below exists only because a plain rider's call runs on the owner's FIXTURE fit, which a multi-call owner
+            # does not make). Its rider is the owner's run with ONE OTHER call digested: the same calls on the same
+            # arrays in the same order (so the same fit, and the same tamper), only the "digest" marks differ, and the
+            # rider marks exactly one call, which is not the owner's digested call (core/verify_run.mojo
+            # `_calls_digest` takes the rider's digest from that call of the owner's one run)
+            for word in ("call", "fit_output", "resident", "expect_refusal", "same_as", "params", "cpu_rerun", "peer"):
+                if mine.get(word) or (word in ("fit_output", "resident", "expect_refusal", "params", "peer") and
+                                      theirs.get(word)):
+                    raise TableError("%s: a multi-call rider or its owner carries %r (the rider digests one call of "
+                                     "the owner's run)" % (where, word))
+            mc, tc = mine.get("calls") or [], theirs["calls"]
+
+            def unmarked(calls):
+                return [{k: x for k, x in c.items() if k != "digest"} if isinstance(c, dict) else c for c in calls]
+            if unmarked(mc) != unmarked(tc):
+                raise TableError("%s: the rider's calls differ from its owner's (only the digest marks may)" % where)
+            marked = [i for i, c in enumerate(mc) if isinstance(c, dict) and c.get("digest")]
+            owner_marked = [i for i, c in enumerate(tc) if isinstance(c, dict) and c.get("digest")]
+            if len(marked) != 1 or marked[0] in owner_marked:
+                raise TableError("%s: a multi-call rider digests exactly one call, not the owner's digested call (it "
+                                 "marks %s, the owner %s)" % (where, marked, owner_marked))
+            mine = {k: x for k, x in mine.items() if k != "calls"}
+            theirs = {k: x for k, x in theirs.items() if k != "calls"}
+        elif lane["kind"] == 0:
             # (a round trip is the owner's and the rider's alike: compared below; a get_params read joins the
             # owner's digest, so a lane with one has no riders: a ridden call would not carry it)
             for word in ("calls", "fit_output", "resident", "expect_refusal", "same_as", "params", "cpu_rerun"):
@@ -3019,7 +3043,7 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
               # 2026-12-14: the old oracle is the one expectation of the leading form (`oracle_lines`; 2026-12-15: by
               # its form, since a joined member case's expectation of "" names the call's one output too)
               ("    lane.expect_forms.append(%d)" % EXPECT_LEADING, "oracle"),
-              ("lane.needs_float64 = True", "float64"), ("lane.expect_refusal = ", "refusal"))
+              ("lane.expect_refusal = ", "refusal"))
 _CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?:call|after)_\d+ = VerifyCall\(String\("([^"]+)"\)\)')
 
 
@@ -3844,13 +3868,36 @@ def packed_table_lines(function, groups, word, what, count_name):
     return out
 
 
+_FUNCTION_RUNS = {}
+
+
+def function_runs():
+    """{function path: the schema estimators its entry makes by name} from core/schema/functions/*.json "runs" (lane
+    w520-s5a; tools/ops/gen_function_schema.py checks the names), read once per process. A path is the file's module
+    then the function's name, as the manifest's."""
+    if not _FUNCTION_RUNS:
+        _FUNCTION_RUNS[""] = ()
+        for path in sorted(RUNTIME_FUNCTIONS.parent.glob("*.json")):
+            doc = json.loads(path.read_text())
+            prefix = doc["module"] + "." if doc.get("module") else ""
+            for f in doc.get("functions", []):
+                if isinstance(f, dict) and f.get("runs"):
+                    _FUNCTION_RUNS[prefix + f["name"]] = tuple(f["runs"])
+    return _FUNCTION_RUNS
+
+
 def unit_table_text(unit, lanes, packing):
     """core/verify_table_<unit>.mojo: the lanes of one unit as PACKED ROWS, numbered 0 .. n - 1 in the order of the
     whole table, and the unit's answer to the front's ask (core/verify_ask.mojo THE REQUEST). A lane's reference is
     the front's (its index): the table writes none, so recording references never rebuilds a unit."""
     word = unit_word(unit)
-    reach = sorted({name for k, lane in enumerate(lanes)
-                    for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))})
+    reach = {name for k, lane in enumerate(lanes)
+             for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))}
+    # lane w520-s5a: a function lane also reaches the classes its function's entry makes by name ("runs":
+    # preprocessing.scale runs StandardScaler), which no statement of the lane names
+    runs = function_runs()
+    reach |= {c for lane in lanes for c in runs.get(lane.get("function") or "", ())}
+    reach = sorted(reach)
     groups = packing.groups(lanes, word)
     out = GENERATED_HEAD + [
         '"""THE CORE VERIFY\'S LANES OF THE `%s` UNIT (sub-lane split-verify), PACKED (lane w55-fn-verify-tables,' % word,

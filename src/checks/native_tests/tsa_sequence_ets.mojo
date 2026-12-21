@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""DampedETS, ETS(A, Ad, N): the damped forecast flattens and a batch fit
+"""ETS() (its defaults model AAN, damped: ETS(A, Ad, N), the former DampedETS): the damped forecast flattens and a
+batch fit
 equals the single-series fits (ported from
 python/mojolearn/tests/test_x_sequence_ets.py
 `test_damped_flattens_and_batch`).
@@ -10,7 +11,7 @@ The original two 80-point series (`np.random.default_rng(0)`, a trend plus
 noise and a level plus noise) are NumPy PCG64 draws, stored as raw float32
 words in `fixtures/tsa/ets-y.f32` by `tools/tsa_metrics_native_fixtures.py`.
 The fit and forecast are the x_sequence glue's ETS operation with the
-words `DampedETS()` sends (`sequence/xseq_forecast_run.mojo`
+words `ETS()` sends (`sequence/xseq_forecast_run.mojo`
 `forecast_run_ets_words`: error A, trend A, damped, nothing fixed, no
 season, period 1; no fixed alpha, beta, phi or gamma), horizon 60:
 
@@ -26,8 +27,8 @@ stored as binary64 words in `fixtures/tsa_ets_statsforecast/` by
 `tools/py2mojo_native_fixtures_b8.py` (statsforecast 2.1.1), to rtol 5e-3
 (assert_allclose's default atol 0).
 """
-# Oracle row (lane oracle-G6): DampedETS by its invariants above (the damped forecast flattens; batch equals single).
-# oracle-invariant: mojolearn.DampedETS
+# Oracle row (lane oracle-G6): ETS(A,Ad,N) by its invariants above (the damped forecast flattens; batch equals single).
+# oracle-invariant: mojolearn.ETS
 
 from std.math import isnan
 from checks.native_tests.tsa_metrics_fixture_words import TSA_FIXTURE_DIR
@@ -106,7 +107,7 @@ def check_forecasts(forecasts: List[Float32]) raises:
 
 
 # ---- The host column (was tsa_sequence_ets_cpu_suite.mojo) ----
-# DampedETS forecast shape and batch composition on the host column
+# ETS(A,Ad,N) forecast shape and batch composition on the host column
 # (`sequence/xseq_glue.mojo` on `HostExec`, as the host image runs it).
 #
 # The three fits (the batch, then each series alone) are independent units
@@ -120,7 +121,7 @@ struct HostEts(EtsRun):
 
 
 # ---- The device column (was tsa_sequence_ets_gpu_suite.mojo) ----
-# DampedETS forecast shape and batch composition on the device column
+# ETS(A,Ad,N) forecast shape and batch composition on the device column
 # (`sequence/xseq_glue_device.mojo`: the ETS team where it applies, as the
 # device image runs it).
 #
@@ -143,7 +144,7 @@ def _run_gpu() raises:
             ets_unit[DeviceEts](unit, y_address, f_address)
         check_forecasts(forecasts)
         _ = y^
-        print("PASS tsa_sequence_ets_gpu:", ETS_UNITS, "DampedETS fits")
+        print("PASS tsa_sequence_ets_gpu:", ETS_UNITS, "ETS(A,Ad,N) fits")
 
 
 def _run_cpu() raises:
@@ -163,7 +164,7 @@ comptime ETS_SF_DIR = "src/checks/native_tests/fixtures/tsa_ets_statsforecast/"
 
 
 def ets_statsforecast[R: EtsRun]() raises:
-    """`DampedETS().fit(Y).predict(8)`: both series in one fit, horizon 8, against the stored AutoETS means."""
+    """`ETS().fit(Y).predict(8)`: both series in one fit, horizon 8, against the stored AutoETS means."""
     var y = ets_series()
     var forecasts = List[Float32](length=ETS_B * ETS_SF_H, fill=Float32(0))
     var info = List[Float32](length=ETS_B * 10, fill=Float32(0))

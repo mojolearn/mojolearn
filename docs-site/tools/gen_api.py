@@ -83,23 +83,24 @@ FAMILIES = [
     ("language_models", "Language models and tokenizers", "Language-model training and inference, checkpoints, tokenizers and corpora.",
      ("tokenizer", "language_model", "lm_corpus", "models"), ("LM_BYTE", "LM_CAUSAL", "LM_TOKENIZER"),
      {"tokenizer", "language_model", "lm_corpus", "models", "LanguageModel"}),
+    # (the estimators' own `devices` parameter, and `devices=` of the resample functions and cross_val_score, are
+    # documented on those names' pages; the deleted parallel_classical, parallel_forecasting,
+    # parallel_gaussian_process, parallel_graph, parallel_model_selection and parallel_preprocessing modules are gone:
+    # docs/TOMBSTONES.md)
     ("multi_gpu", "Multi-GPU and cross-vendor training", "Ordered multi-GPU training, model pools, offloading and partitioned workloads.",
-     ("parallel_classical", "parallel_ensemble", "parallel_forecasting", "parallel_gaussian_process", "parallel_graph",
-      "parallel_ivf", "parallel_model_selection", "parallel_neighbors", "parallel_neighbors_reference",
-      "parallel_preprocessing", "parallel_training", "cross_vendor"), ("PARALLEL", "CROSS_VENDOR"),
-     {"parallel_classical", "parallel_ensemble", "parallel_forecasting", "parallel_gaussian_process",
-      "parallel_graph", "parallel_ivf", "parallel_model_selection", "parallel_neighbors",
-      "parallel_neighbors_reference", "parallel_preprocessing", "DistributedIVFIndex"}),
+     ("parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference", "parallel_training",
+      "cross_vendor"), ("PARALLEL", "CROSS_VENDOR"),
+     {"parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference",
+      "DistributedIVFIndex", "device_plan_log"}),
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
      ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
-     {"metrics", "model_selection", "resample", "cross_val_score"}),
+     {"metrics", "model_selection", "resample"}),
     ("statistics", "Statistical tests",
      "Rank, signed-rank and t tests, the two-sample Kolmogorov-Smirnov test, logistic-regression inference, "
      "multiple-testing corrections and the resampling methods of the tests.",
      (), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
               "rank_genes_groups", "mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
-              "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d",
-              "f_classif", "chi2", "f_regression", "r_regression", "mutual_info_classif", "mutual_info_regression"}),
+              "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d"}),
     ("survival", "Survival analysis",
      "Kaplan-Meier estimates, log-rank tests, Cox proportional hazards regression, accelerated failure time models, "
      "competing risks, random survival forests and survival metrics.",

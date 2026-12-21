@@ -16,7 +16,7 @@ The rule and its words: core/device_route.mojo (the device words) and core/membe
 
     0  an unknown device value is refused at construction in the core's words, for every class tested by the old
        tests (LogisticRegression, LinearRegression, Ridge, RandomForestClassifier, Session,
-       SmallByteLanguageModelTrainer, GridSearchCV, GaussianProcessRegressor, PCA; Embedding's constructor needs
+       LanguageModelTrainer, GridSearchCV, GaussianProcessRegressor, PCA; Embedding's constructor needs
        its sizes first, owed) and the values
        'tpu', 'GPU', ' cpu', '', 'None', 'CPU', 'cuda' (repr quoted), 0 and True / False (their repr)
     1  device defaults to None (get_params) on the same classes, and stays None after a fit
@@ -66,7 +66,7 @@ from mojo_api.estimators_generated import (
 from mojo_api.values import SchemaValue, member_used_vendor_name
 
 comptime PARITY_DEVICE_CASES = 13
-#: SmallByteLanguageModelTrainer's default model's flat parameter count (parity_a_lm_check_suite.mojo N_DEFAULT)
+#: LanguageModelTrainer's default model's flat parameter count (parity_a_lm_check_suite.mojo N_DEFAULT)
 comptime _BYTE_LM_PARAMETERS = 34944
 
 #: The stable words of core/device_route.mojo DEVICE_GPU_ABSENT_TEXT (the CPU column's refusal of device='gpu'):
@@ -84,7 +84,7 @@ def _gpu_absent_words() -> List[String]:
 def _classes() -> List[String]:
     var names: List[String] = [
         "LogisticRegression", "LinearRegression", "Ridge", "RandomForestClassifier", "Session",
-        "SmallByteLanguageModelTrainer", "GridSearchCV", "GaussianProcessRegressor", "PCA",
+        "LanguageModelTrainer", "GridSearchCV", "GaussianProcessRegressor", "PCA",
     ]
     return names^
 
@@ -95,13 +95,13 @@ def _byte_lm_schedule() -> SchemaValue:
 
 
 def _required(cls: String, mut keys: List[String], mut values: List[SchemaValue], held: Member):
-    """The keywords `cls` requires before any other: SmallByteLanguageModelTrainer's constructor requires `parameters`
+    """The keywords `cls` requires before any other: LanguageModelTrainer's constructor requires `parameters`
     and `data_schedule` (Python binds them before its body reads device, and the old test passed them);
     GridSearchCV requires `estimator` and `param_grid` (scikit-learn's two positional arguments: the schema's
     required, ensemble_search.json; `held` is the estimator, kept alive by the caller past the construction); every
     other class none. (Was nothing for every class: that trainer was refused for its missing `parameters` before its
     device was read, box run 0083; GridSearchCV for its missing `estimator`, box run 0098, parity_a device rows 0-2.)"""
-    if cls == "SmallByteLanguageModelTrainer":
+    if cls == "LanguageModelTrainer":
         keys.append(String("parameters"))
         values.append(named_array(List[Float64](length=_BYTE_LM_PARAMETERS, fill=0.0), 0))
         keys.append(String("data_schedule"))

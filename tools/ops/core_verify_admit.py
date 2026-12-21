@@ -8,8 +8,8 @@ is not used", "Identity and bits", "The CPU column is required").
 
 Each PATH is the core verify's evidence document of one column (format mojolearn.core-verify-evidence.v1: what
 `python -m mojolearn verify --json-out PATH`, or tools/ops/core_verify_column.sh's core-verify.json, writes: provenance,
-one cell per lane with its outcome, digest, reference and wall time ns). Columns: cpu, metal, cuda (sm_89), ptx
-(sm_80), hip (gfx942). The tool runs nothing; the core produced every digest and verdict. It ADMITS when:
+one cell per lane with its outcome, digest, reference and wall time ns). Columns: cpu and ONE per vendor, metal, cuda
+and hip (the library tools/ops/release_targets.py VERIFY names for each). The tool runs nothing; the core produced every digest and verdict. It ADMITS when:
 
   - the CPU column is given (it is recorded first; every GPU column is checked against it)
   - every document is the core's evidence format, of an `identical` library, of version V, of one schema, untampered
@@ -37,7 +37,12 @@ from pathlib import Path
 
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
-COLUMNS = ("cpu", "metal", "cuda", "ptx", "hip")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: `cpu` and ONE column per vendor)
+
+#: ONE VERIFICATION PER VENDOR (AGENTS.md, Andrew 2026-12-20): `cpu` and each vendor's word, however many targets a
+#: vendor has (tools/ops/release_targets.py VERIFY names the one library a vendor's column runs)
+COLUMNS = tuple(release_targets.verify_columns())
 RAN = {"MATCHED", "DIFFERS", "OWED", "UNSTABLE"}
 
 

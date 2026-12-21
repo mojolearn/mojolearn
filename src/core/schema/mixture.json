@@ -9,11 +9,12 @@
       "kind": 0,
       "role": "clusterer",
       "doc": "Gaussian mixture model fitted by expectation-maximization.",
-      "signature": ["n_components", "covariance_type", "tol", "reg_covar", "max_iter", "init_params", "random_state", "n_init", "warm_start", "means_init", "weights_init", "precisions_init", "*", "numeric_mode", "device"],
+      "signature": ["n_components", "*", "covariance_type", "tol", "reg_covar", "max_iter", "n_init", "init_params", "weights_init", "means_init", "precisions_init", "random_state", "warm_start", "verbose", "verbose_interval", "numeric_mode", "device", "devices"],
       "words": 18,
       "fixed": {},
       "note": "ONE ESTIMATOR, TWO ROUTES IN ONE MEMBER (lane P3-M-MIX, 2026-12-06): the NEW words are the mixture member's SCHEMA FORM (mixture/mixture_member.mojo module docstring: [0] n_components, [1] max_iter, [2] tol, [3] reg_covar, [4] random_state bits (None -1), [5] init_params code, [6] covariance_type code, [7] n_init, [8] warm_start, [9]-[17] the three starts' matrix headers, then their float32 values). The member chooses the route ONCE at NEW by the Python door's rule (`_gmm_needs_ext`): the default fit, or THE OPTION ROUTE on the x_cluster member's kind 5 in plain mode (the Python door's `gmm_ext_public_fit` body: one body). The starts are matrix_words (not aux): the member's refusals quote each start's own shape against k and d (`gmm_ext_fit_stage`), which an aux view (one 1 x total lending, C_LIBRARY_PASS3_SPEC.md 2.5) does not carry. Was: route_rule / route_words (C20) with the option route refused on the C path.",
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "n_init",
           "type": "number",
@@ -187,6 +188,8 @@
           "value": "array|None",
           "doc": "Initial precisions, shaped by `covariance_type`."
         },
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "note": "w520-s2 (scikit-learn alignment): as BayesianGaussianMixture's (xcluster.json)", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "verbose_interval", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "note": "w520-s2 (scikit-learn alignment): as BayesianGaussianMixture's (xcluster.json)", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {
           "name": "numeric_mode",
           "type": "mode",
@@ -224,11 +227,13 @@
         {"name": "means_", "block": "FAMILY+1", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
         {"name": "covariances_", "block": "FAMILY+2", "shape": "[k,d,d]", "shape_by_word": {"at": 6, "shapes": ["[k,d,d]", "[d,d]", "[k,d]", "[k]"]}, "dtype": "F32", "doc": "Covariance of each component, shaped by `covariance_type`.", "note": "audit-p3-m-mix S1 (applied by lane W1C-GEN): the rank by NEW word 6 (covariance_type full / tied / diag / spherical), read through mojolearn_estimator_attribute_shape"},
         {"name": "precisions_cholesky_", "block": "FAMILY+3", "shape": "[k,d,d]", "shape_by_word": {"at": 6, "shapes": ["[k,d,d]", "[d,d]", "[k,d]", "[k]"]}, "dtype": "F32", "doc": "Cholesky factors of the precision matrices.", "note": "audit-p3-m-mix S1 (applied by lane W1C-GEN): as covariances_"},
+        {"name": "precisions_", "block": "FAMILY+9", "shape": "[k,d,d]", "shape_by_word": {"at": 6, "shapes": ["[k,d,d]", "[d,d]", "[k,d]", "[k]"]}, "dtype": "F32", "note": "w520-s2 (scikit-learn alignment): mixture/mixture_member.mojo MIXTURE_PRECISIONS (by name): the precision matrices made from precisions_cholesky_ per covariance_type at each read (core/mixture_precisions.mojo)", "doc": "Precision matrix of each component (the inverse of its covariance), shaped by `covariance_type`."},
         {"name": "log_det_chol_", "block": "FAMILY+4", "shape": "[k]", "dtype": "F32", "doc": "Log-determinant of each precision Cholesky factor."},
         {"name": "log_constants_", "block": "FAMILY+5", "shape": "[k]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): mixture/mixture_member.mojo `_ext_export` FAMILY+5 (by name): the option route's (n_init != 1, ...) kind-5 log constants f[8] its queries read, made by fit arithmetic; AttributeError on the default route (its queries read log_det_chol_); hashed by digest_", "doc": "Each component's log-probability constant (the option route only)."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of EM iterations run."},
         {"name": "converged_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "False when the fit stopped at `max_iter` before reaching `tol`."},
         {"name": "lower_bound_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lower bound on the log likelihood at the end of the fit."},
+        {"name": "lower_bounds_", "container": "list", "item_types": ["float"], "block": "FAMILY+10", "shape": "[i]", "dtype": "F64", "note": "w520-s2-audit (scikit-learn alignment): mixture/mixture_member.mojo MIXTURE_LOWER_BOUNDS (by name): each EM iteration's bound as the loop computed it, kept on the device and downloaded once with lower_bound_ (GmmFitRequest.bounds; the option route reads its x_cluster kind-5 state's FAMILY+66); a state restored from a save holds none (AttributeError)", "doc": "The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }
