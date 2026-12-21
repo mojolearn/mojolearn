@@ -1,6 +1,8 @@
+diff --git a/x_decomp/graph_host.mojo b/x_decomp/graph_host.mojo
+index b5eea60556..cab187dcb2 100644
 --- a/x_decomp/graph_host.mojo
 +++ b/x_decomp/graph_host.mojo
-@@ -3,6 +3,7 @@
+@@ -4,6 +4,7 @@
  """HOST ONLY (the CPU binding): the graph cells of x_decomp/graph_cells.mojo
  run row by row on the host, under the address contract of the other
  x_decomp host entries (lane hr2-graph-embed, 2026-10-02)."""
@@ -8,8 +10,8 @@
  from x_decomp.cells import F32Ptr, I32Ptr
  from x_decomp.host import HostExec
  from x_decomp.graph_cells import (
-@@ -18,6 +19,22 @@
- )
+@@ -21,6 +22,23 @@ from x_decomp.host import xd_parallel
+ from x_neighbors.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node  # lane w530-t7: the one components body
  
  
 +def cov_sab_flip(p: F32Ptr, count: Int, nz_only: Bool):
@@ -28,10 +30,11 @@
 +        p.unsafe_store(t, bitcast[DType.float32](b))
 +
 +
++
  def host_components(W: F32Ptr, n: Int, comp: F32Ptr) -> Int:
-     """The min-label fixed point by union-find (each root is the lowest node
-     of its set: the larger root links under the smaller), then the
-@@ -79,6 +96,7 @@
+     """The connected components of the dense graph W (W[u, v] nonzero either way: weak) on the CPU column through the
+     one min-label body of every components routine (x_neighbors/cc_label_bodies.mojo `cc_hook_edge` /
+@@ -88,6 +106,7 @@ def graph_knn_run(pd: F32Ptr, pi: F32Ptr, po: F32Ptr, n: Int, m: Int, nn: Int, e
      var psi = F32Ptr(unsafe_from_address=Int(si.unsafe_ptr()))
      for i in range(n):
          knn_select_row(pd, i, m, take, excl, nn, psv, psi, pi, po)
@@ -39,7 +42,7 @@
      _ = sv^
      _ = si^
  
-@@ -89,6 +107,7 @@
+@@ -98,6 +117,7 @@ def graph_knn_dense_run(pi: F32Ptr, pw: F32Ptr, po: F32Ptr, n: Int, nn: Int) rai
          po.unsafe_store(t, Float32(0))
      for i in range(n):
          knn_dense_row(i, pi, pw, n, nn, po)
@@ -47,7 +50,7 @@
  
  
  def graph_radius_run(pd: F32Ptr, po: F32Ptr, n: Int, r: Float64) raises:
-@@ -96,6 +115,7 @@
+@@ -105,6 +125,7 @@ def graph_radius_run(pd: F32Ptr, po: F32Ptr, n: Int, r: Float64) raises:
      var rr = Float32(r)
      for t in range(n * n):
          radius_cell(t, pd, n, rr, po)
@@ -55,7 +58,7 @@
  
  
  def graph_radius_geo_run(pq: F32Ptr, pd: F32Ptr, pg: F32Ptr, nq: Int, n: Int, r: Float64) raises:
-@@ -111,6 +131,7 @@
+@@ -120,6 +141,7 @@ def graph_lle_iw_run(pi: F32Ptr, pw: F32Ptr, po: F32Ptr, n: Int, nn: Int) raises
          po.unsafe_store(t, Float32(0))
      for i in range(n):
          lle_iw_row(i, pi, pw, n, nn, po)
@@ -63,7 +66,7 @@
  
  
  def graph_join_run(pw: F32Ptr, pd: F32Ptr, pc: F32Ptr, n: Int, C: Int) raises:
-@@ -140,6 +161,7 @@
+@@ -149,6 +171,7 @@ def graph_join_run(pw: F32Ptr, pd: F32Ptr, pc: F32Ptr, n: Int, C: Int) raises:
      for a in range(C):
          for b in range(a + 1, C):
              join_pair(a, b, n, C, pst, pm, prv, prj, pw)
