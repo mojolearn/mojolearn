@@ -29,6 +29,12 @@ Python pass switches the doors to them (p3-f7-RESULT.md "PYTHON PASS SWITCHES").
   14  neighbors_graph                       neighbors_ann_native_door.mojo `_neighbors_graph`   umap ops UMAP_OP_GRAPH
   15  neighbors.kneighbors_graph            (w520-s2; scikit-learn's function)                  NearestNeighbors member
   16  neighbors.radius_neighbors_graph      (w520-s2; scikit-learn's function)                  NearestNeighbors member
+  17  sparse.csgraph.laplacian              (w530-t7; SciPy's function)                        x_neighbors/csgraph_run.mojo
+  18  sparse.csgraph.shortest_path          (the same)                                        csg_shortest_path
+  19  sparse.csgraph.dijkstra               (the same)                                        csg_shortest_path
+  20  sparse.csgraph.minimum_spanning_tree  (the same)                                        csg_minimum_spanning_tree
+  21  utils.graph.single_source_shortest_path_length (scikit-learn's)                      csg_shortest_path
+  (op 0, connected_components, is sparse.csgraph.connected_components since w530-t7: the same op, its module moved)
 
 THE REQUEST (one layout for every op; all words borrowed until return; core/schema/functions/graph.json and ann.json
 pack each function's values into it):
@@ -62,7 +68,12 @@ same copies into Python arrays). No serial loop over rows or elements is added: 
 below is split over the host's workers. State: none (the entry keeps nothing between calls; two libraries in one
 process share nothing of it).
 """
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
+from core.host_column import host_items
+from x_neighbors.csgraph_run import (
+    CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
+    CSG_SOURCES_MIN_ONLY,
+)
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
@@ -143,12 +154,19 @@ comptime GRAPH_FN_NEIGHBORS_GRAPH = 14
 # NB_QUERY_KNEIGHBORS_GRAPH / NB_QUERY_RADIUS_GRAPH), so the graph is the estimator's.
 comptime GRAPH_FN_KNEIGHBORS_GRAPH = 15
 comptime GRAPH_FN_RADIUS_NEIGHBORS_GRAPH = 16
-comptime GRAPH_FN_OPERATION_COUNT = 17
+# lane w530-t7 (w522 task T7): the sparse.csgraph functions and scikit-learn's utils.graph one, on
+# x_neighbors/csgraph_run.mojo (the one body of each: the spectral Laplacian, Isomap's Dijkstra row, THE MST order)
+comptime GRAPH_FN_LAPLACIAN = 17
+comptime GRAPH_FN_SHORTEST_PATH = 18
+comptime GRAPH_FN_DIJKSTRA = 19
+comptime GRAPH_FN_MST = 20
+comptime GRAPH_FN_SSSPL = 21
+comptime GRAPH_FN_OPERATION_COUNT = 22
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -1228,6 +1246,185 @@ def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     _ = len(held)
 
 
+# ---- 17 .. 21 the `sparse.csgraph` and `utils.graph` functions (lane w530-t7, w522 task T7): each admits the graph in
+#      the one form every graph function admits (`_graph_of`: a CSR descriptor, or a dense matrix's nonzeros), reads
+#      its parameters once, and runs x_neighbors/csgraph_run.mojo on this column (the one body of each operation;
+#      that file's module note). Every refusal names the function, in SciPy's (or scikit-learn's) words where it has
+#      them.
+
+
+def _word_int(q: _IP, slot: Int) -> Int:
+    """An int slot a union form wrote (x_fft/fn_entry.mojo `_word_int`: the plain float64 of the value, or its
+    Int64's bits): an Int64 of magnitude below 2**52 is the integer itself, anything else a float64's bits."""
+    var raw = q[slot]
+    if raw > -4503599627370496 and raw < 4503599627370496:
+        return raw
+    return Int(bitcast[DType.float64](Int64(raw)))
+
+
+def _csg_graph(a: _IP, q: _IP, square_text: String, who: String, mut held: _Graph) raises -> CsgGraph:
+    """The graph (address 0, dtype int 0, rows int 1, columns int 2) as the csgraph runs read it; `held` keeps what
+    the admission converted alive for the call."""
+    if q[1] != q[2]:
+        raise Error(square_text)
+    held = _graph_of(a[0], q[0], q[1], q[2], who)
+    return CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data)
+
+
+def _csg_sources(a: _IP, q: _IP, form_slot: Int, value_slot: Int, count_slot: Int, n: Int,
+                 mut sources: List[Int32]) raises -> Int:
+    """SciPy's `indices` (the union's form word: 0 None, 1 a sequence lent as float64 at address GRAPH_FN_LENT0, 2 one
+    int): the source nodes, each a whole number in [0, n) (SciPy: "indices out of range 0...N"). Returns the form."""
+    var form = _word_int(q, form_slot)
+    sources = List[Int32]()
+    if form == 2:
+        sources.append(Int32(_word_int(q, value_slot)))
+    elif form == 1:
+        var count = q[count_slot]
+        var lent = a[GRAPH_FN_LENT0]
+        for i in range(count):  # driver-loop: over the caller's source list (validated once)
+            var v = _F64P(unsafe_from_address=lent)[i]
+            if v != v or Float64(Int(v)) != v:
+                raise Error("TypeError: indices must be integers")
+            sources.append(Int32(Int(v)))
+    for i in range(len(sources)):  # driver-loop: over the source list (one compare each)
+        if Int(sources[i]) < 0 or Int(sources[i]) >= n:
+            raise Error("ValueError: indices out of range 0..." + String(n))
+    return form
+
+
+def _keep_dense_f32(a: _IP, var name: String, src: List[Float32], rows: Int, n: Int, one_row: Bool) raises:
+    """A paths field: (rows, n), or one row as an n-vector (SciPy's shape for one source or min_only)."""
+    _keep(a, name^, MEMBER_F32, 1 if one_row else 2, n if one_row else rows, 0 if one_row else n,
+          _copied(Int(src.unsafe_ptr()), rows * n, 4))
+
+
+def _keep_dense_i32(a: _IP, var name: String, src: List[Int32], rows: Int, n: Int, one_row: Bool) raises:
+    _keep(a, name^, MEMBER_I32, 1 if one_row else 2, n if one_row else rows, 0 if one_row else n,
+          _copied(Int(src.unsafe_ptr()), rows * n, 4))
+
+
+def _keep_csr32(a: _IP, name: String, res: CsgCsr, n: Int) raises:
+    """A csgraph CSR result (int32 offsets) as the four sparse fields."""
+    var nnz = Int(res.indptr[n]) if n > 0 else 0
+    _keep_csr(a, name, Int(res.indptr.unsafe_ptr()), n, n, Int(res.indices.unsafe_ptr()), Int(res.data.unsafe_ptr()),
+              nnz)
+
+
+# 17 laplacian (ints 0 csgraph's dtype, 1 n, 2 m, 3 normed, 4 return_diag, 5 use_out_degree, 6 copy, 7 form, 8 dtype,
+#    9 symmetrized; sink: lap (CSR), diag)
+def _laplacian(a: _IP, q: _IP) raises:
+    comptime who = "laplacian"
+    if q[7] == 1 or q[7] == 2:
+        raise Error("ValueError: laplacian: form='" + (String("function") if q[7] == 1 else String("lo"))
+            + "' (a matrix-free operator) is not available; form='array' returns the Laplacian itself")
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: csgraph must be a square matrix or array", who, held)
+    var res = csg_laplacian(g, q[3] != 0, q[5] != 0, q[9] != 0)
+    _keep_csr32(a, String("lap"), res, g.n)
+    if q[4] != 0:
+        _keep_f32(a, String("diag"), Int(res.diag.unsafe_ptr()), g.n, 0)
+    _ = held^
+
+
+# 18 shortest_path (ints 0 dtype, 1 n, 2 m, 3 method, 4 directed, 5 return_predecessors, 6 unweighted, 7 overwrite,
+#    8 indices' form, 9 its one int, 10 its count; address GRAPH_FN_LENT0 its sequence; sink: dist_matrix,
+#    predecessors)
+def _shortest_path(a: _IP, q: _IP) raises:
+    comptime who = "shortest_path"
+    # method (int 3): 'auto' and 'D' are Dijkstra; 'FW', 'BF' and 'J' give the same distances on the non-negative
+    # weights Dijkstra admits, so they run it too; a negative weight is refused by the run in words naming them
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
+    var sources = List[Int32]()
+    var form = _csg_sources(a, q, 8, 9, 10, g.n, sources)
+    var paths = csg_shortest_path(g, q[4] != 0, q[6] != 0, CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS,
+                                  sources, q[5] != 0, False, Float32(0), who)
+    var one = form == 2
+    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, one)
+    if q[5] != 0:
+        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, one)
+    _ = held^
+
+
+# 19 dijkstra (ints 0 dtype, 1 n, 2 m, 3 directed, 4 indices' form, 5 its one int, 6 its count, 7 return_predecessors,
+#    8 unweighted, 9 min_only; floats 0 limit; sink: dist_matrix, predecessors, sources)
+def _dijkstra(a: _IP, q: _IP, ff: Int) raises:
+    comptime who = "dijkstra"
+    var limit = _f(ff, 0)
+    if limit != limit or limit < 0.0:
+        raise Error("ValueError: limit must be >= 0")
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
+    var sources = List[Int32]()
+    var form = _csg_sources(a, q, 4, 5, 6, g.n, sources)
+    var min_only = q[9] != 0
+    var want_pred = q[7] != 0
+    if min_only and form == 0:
+        # SciPy: every node a source, so every distance 0
+        for v in range(g.n):  # driver-loop: over the nodes (the all-sources list, once)
+            sources.append(Int32(v))
+    var source_form = CSG_SOURCES_MIN_ONLY if min_only else (CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS)
+    var has_limit = limit < Float64(Float32.MAX)
+    var paths = csg_shortest_path(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred, has_limit,
+                                  Float32(limit) if has_limit else Float32(0), who)
+    var one = min_only or form == 2
+    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, one)
+    if want_pred:
+        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, one)
+        if min_only:
+            _keep_dense_i32(a, String("sources"), paths.origin, paths.rows, g.n, True)
+    _ = held^
+
+
+# 20 minimum_spanning_tree (ints 0 dtype, 1 n, 2 m, 3 overwrite; sink: span_tree (CSR))
+def _minimum_spanning_tree(a: _IP, q: _IP) raises:
+    comptime who = "minimum_spanning_tree"
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
+    var res = csg_minimum_spanning_tree(g)
+    _keep_csr32(a, String("span_tree"), res, g.n)
+    _ = held^
+
+
+# 21 utils.graph.single_source_shortest_path_length (ints 0 dtype, 1 n, 2 m, 3 source, 4 cutoff's form (0 None, 1 an
+#    int), 5 its value; sink: paths)
+def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
+    comptime who = "single_source_shortest_path_length"
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: single_source_shortest_path_length: graph must be a square matrix", who,
+                       held)
+    var source = q[3]
+    if source < 0:
+        raise Error("ValueError: The 'source' parameter of single_source_shortest_path_length must be an int in the "
+            + "range [0, inf). Got " + String(source) + " instead.")
+    if source >= g.n:
+        raise Error("IndexError: single_source_shortest_path_length: source " + String(source)
+            + " is not a node of a graph of " + String(g.n) + " nodes")
+    var has_cutoff = _word_int(q, 4) != 0
+    var cutoff = _word_int(q, 5) if has_cutoff else 0
+    if has_cutoff and cutoff < 0:
+        raise Error("ValueError: The 'cutoff' parameter of single_source_shortest_path_length must be an int in the "
+            + "range [0, inf) or None. Got " + String(cutoff) + " instead.")
+    var sources = List[Int32]()
+    sources.append(Int32(source))
+    # scikit-learn's breadth-first levels are the unweighted directed distances; cutoff is their limit
+    var paths = csg_shortest_path(g, True, True, CSG_SOURCES_ROWS, sources, False, has_cutoff, Float32(cutoff), who)
+    var lengths = _bytes(g.n, 8)
+    var out = _I64P(unsafe_from_address=Int(lengths.unsafe_ptr()))
+    var dist = _F32P(unsafe_from_address=Int(paths.dist.unsafe_ptr()))
+
+    def level(v: Int) {imm out, imm dist}:
+        # the result's packing: a level is an exact whole float32, its integer; an unreached node -1
+        var d = dist[v]
+        out[v] = Int64(-1) if d > Float32(3.0e38) else Int64(Int(d))
+
+    host_items(level, g.n, g.n)
+    _ = len(paths.dist)  # read through `dist` above
+    _keep(a, String("paths"), MEMBER_I64, 1, g.n, 0, lengths^)
+    _ = held^
+
+
 # ---- THE ENTRY
 
 
@@ -1272,6 +1469,16 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _knn_graph(a, q)
         elif operation == GRAPH_FN_KNEIGHBORS_GRAPH:
             _kneighbors_graph_fn(a, q, ff)
+        elif operation == GRAPH_FN_LAPLACIAN:
+            _laplacian(a, q)
+        elif operation == GRAPH_FN_SHORTEST_PATH:
+            _shortest_path(a, q)
+        elif operation == GRAPH_FN_DIJKSTRA:
+            _dijkstra(a, q, ff)
+        elif operation == GRAPH_FN_MST:
+            _minimum_spanning_tree(a, q)
+        elif operation == GRAPH_FN_SSSPL:
+            _single_source_shortest_path_length(a, q)
         elif operation == GRAPH_FN_RADIUS_NEIGHBORS_GRAPH:
             _radius_neighbors_graph_fn(a, q, ff)
         else:
