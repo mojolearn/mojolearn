@@ -83,6 +83,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   now one computation for both, reading the matrix from arrays (the tapers keep their values). Each eigenvector's
   sign is fixed (its largest entry positive); `lapack_driver` 'stemr', 'sterf', 'stev' and 'stevd' are refused
   for n > 1 (a 1 x 1 matrix answers with any driver, as SciPy's quick exit does).
+- **`linalg.eigh` takes SciPy's parameters, and `linalg.eigvalsh` is added.** `eigh(a, b=None, *, lower=True,
+  eigvals_only=False, overwrite_a=False, overwrite_b=False, type=1, check_finite=True, subset_by_index=None,
+  subset_by_value=None, driver=None)` as `scipy.linalg.eigh`, with stacks of matrices; numpy's `UPLO` keyword is
+  gone (`UPLO='U'` is `lower=False`). `eigvalsh` returns the eigenvalues alone. Both run the same Jacobi as before
+  (the default call gives the same values); the generalized problem (`b`) and the named LAPACK drivers are refused
+  in words, after SciPy's own checks of them.
 
 ## 0.9.1
 
