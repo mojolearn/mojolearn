@@ -1393,6 +1393,30 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.patch	# c
 # coverage-c-scorer-names-unsorted: model_selection/msel_scorer_spec.mojo:188 the names left in the table's order (every column);
 # model_selection.get_scorer_names (its lane digests the list in order)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	# column: cpu
+# ---- lane w520-s3a (2026-12-20): the clustering / decomposition / covariance fits' steps as scikit-learn's functions,
+# each caught by its own core verify lane (test_cluster_decomposition_step_functions); references OWED until the
+# release's record.
+# coverage-c-kmeans-plusplus-extra-center: x_cluster/entries.mojo kmeans_plusplus_entry one center too many (every
+# column); cluster.kmeans_plusplus (lane: one center of three equal rows -> two)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_kmeans_plusplus_extra_center.patch	# column: cpu
+# coverage-c-estimate-bandwidth-next-neighbor: x_cluster/meanshift.mojo:49 estimate_bandwidth_ops one neighbor further
+# (every column; MeanShift with bandwidth=None moves too); cluster.estimate_bandwidth
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_estimate_bandwidth_next_neighbor.patch	# column: cpu
+# coverage-c-bin-seeds-double-step: x_cluster/entries.mojo bin_seeds_entry the grid step doubled (every column);
+# cluster.get_bin_seeds (lane: three seeds -> fewer, other points)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_bin_seeds_double_step.patch	# column: cpu
+# coverage-c-optics-dbscan-half-eps: x_cluster/entries.mojo optics_dbscan_entry eps halved (every column);
+# cluster.cluster_optics_dbscan (lane: eps 4.5 -> 2.25, row 5 becomes noise)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_optics_dbscan_half_eps.patch	# column: cpu
+# coverage-c-optics-xi-min-cluster-size: x_cluster/entries.mojo optics_xi_entry min_cluster_size + 2 (every column);
+# cluster.cluster_optics_xi (lane: the two three-row clusters fall below four rows)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_optics_xi_min_cluster_size.patch	# column: cpu
+# coverage-c-fastica-unmixing-is-components: x_decomp/ica_owner.mojo the kept W is components_ (every column);
+# decomposition.fastica (lane: W [[1]] -> [[0.894]])
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_fastica_unmixing_is_components.patch	# column: cpu
+# coverage-c-fast-mcd-raw-dist-doubled: x_decomp/mcd_run.mojo:268 the kept raw distances doubled (every column);
+# covariance.fast_mcd (lane: dist doubles)
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_fast_mcd_raw_dist_doubled.patch	# column: cpu
 # ---- coverage-c2 (lane coverage round 3, 2026-12-08): arms for the lanes added in round 2 / 3 and parity-large-b / -c
 # (the verify-lane driver needs each lane's CPU or GPU reference recorded first: they are OWED until the release's
 # record; the prover runs after it).

@@ -1,0 +1,13 @@
+diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
+index 29794e9979..872eb01f6b 100644
+--- a/x_cluster/entries.mojo
++++ b/x_cluster/entries.mojo
+@@ -715,7 +715,7 @@ def bin_seeds_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int],
+         return out^
+     var xs = ops.put(x)
+     var bs = ops.alloc(max(n * d, 1))
+-    var ns = ops.bin_seeds(xs, n, d, bin_size, ip[2], bs)
++    var ns = ops.bin_seeds(xs, n, d, bin_size * Float32(2), ip[2], bs)  # SABOTAGE coverage-c-bin-seeds-double-step (lane w520-s3a, 2026-12-20)
+     if ns == n:
+         out.f.append(x.copy())
+     else:

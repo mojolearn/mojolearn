@@ -1,0 +1,13 @@
+diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
+index 29794e9979..49e33f5c42 100644
+--- a/x_cluster/entries.mojo
++++ b/x_cluster/entries.mojo
+@@ -683,7 +683,7 @@ def kmeans_plusplus_entry[O: ClusterOps](
+     `_kmeans_plusplus` with 2 + int(log(n_clusters)) local trials)."""
+     var n = ip[0]
+     var d = ip[1]
+-    var k = ip[2]
++    var k = ip[2] + 1  # SABOTAGE coverage-c-kmeans-plusplus-extra-center (lane w520-s3a, 2026-12-20)
+     if k < 1 or k > n:
+         raise Error("ValueError: n_samples=" + String(n) + " should be >= n_clusters=" + String(k) + ".")
+     var rng = SplitMix64(UInt64(ip[3]))

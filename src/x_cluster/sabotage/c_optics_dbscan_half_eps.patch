@@ -1,0 +1,13 @@
+diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
+index 29794e9979..3e69a6ef69 100644
+--- a/x_cluster/entries.mojo
++++ b/x_cluster/entries.mojo
+@@ -733,7 +733,7 @@ def optics_dbscan_entry[O: ClusterOps](
+     for q in range(n):  # small-loop(the ordering's n indices, once per call)
+         ordering.append(ip[1 + q])
+     var out = ClusterOut()
+-    out.i.append(optics_dbscan_ops(ops, ordering, reach, core, Float32(fp[0])))
++    out.i.append(optics_dbscan_ops(ops, ordering, reach, core, Float32(fp[0] * 0.5)))  # SABOTAGE coverage-c-optics-dbscan-half-eps (lane w520-s3a, 2026-12-20)
+     return out^
+ 
+ 

@@ -1,0 +1,13 @@
+diff --git a/x_decomp/ica_owner.mojo b/x_decomp/ica_owner.mojo
+index b233b7ff86..58d42bd765 100644
+--- a/x_decomp/ica_owner.mojo
++++ b/x_decomp/ica_owner.mojo
+@@ -110,7 +110,7 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
+         if unmixing_word != 0:
+             # lane w520-s3a: W itself (scikit-learn's `_unmixing`), the nc x nc matrix `comp` is W K of (W without
+             # whitening), copied once
+-            kit.copy_out(w, F32Ptr(unsafe_from_address=unmixing_word), nc * nc)
++            kit.copy_out(comp, F32Ptr(unsafe_from_address=unmixing_word), nc * nc)  # SABOTAGE coverage-c-fastica-unmixing-is-components (lane w520-s3a, 2026-12-20)
+         var mixing = kit_pinv_rows[E, D, RES, X](kit, comp)
+         var mixing_count = kit.r(mixing) * kit.c(mixing)
+         kit.copy_out(mixing, mixing_out, mixing_count)
