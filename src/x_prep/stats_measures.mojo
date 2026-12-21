@@ -139,24 +139,26 @@ def _view_base(c: Int, n: Int, inner: Int) -> Int:
 
 
 def sm_gather_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, n, d, inner, DST, ld, coff]; t = i*d + c. DST[i*ld + coff + c] = SRC's sample i of feature c in the
-    (outer, n, inner) view, the raw word (NaN payloads and signed zeros kept)."""
+    """q = [SRC, n, d, inner, DST, ld, coff, cstride]; t = i*d + c. DST[i*ld + coff + c*cstride] = SRC's sample i of
+    feature c in the (outer, n, inner) view, the raw word (NaN payloads and signed zeros kept): the column matrix Z
+    (ld its width, cstride 1) or the feature-major lines (ld 1, cstride n)."""
     var d = p(q, 2)
     var i = t // d
     var c = t - i * d
     var inner = p(q, 3)
     var src = p(q, 0) + _view_base(c, p(q, 1), inner) + i * inner
-    f.unsafe_store(p(q, 4) + i * p(q, 5) + p(q, 6) + c, raw(f, src))
+    f.unsafe_store(p(q, 4) + i * p(q, 5) + p(q, 6) + c * p(q, 7), raw(f, src))
 
 
 def sm_scatter_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, n, d, inner, DST, ld, coff]; t = i*d + c: SM_GATHER's inverse, DST in the (outer, n, inner) view."""
+    """q = [SRC, n, d, inner, DST, ld, coff, cstride]; t = i*d + c: SM_GATHER's inverse, DST in the (outer, n, inner)
+    view."""
     var d = p(q, 2)
     var i = t // d
     var c = t - i * d
     var inner = p(q, 3)
     var dst = p(q, 4) + _view_base(c, p(q, 1), inner) + i * inner
-    f.unsafe_store(dst, raw(f, p(q, 0) + i * p(q, 5) + p(q, 6) + c))
+    f.unsafe_store(dst, raw(f, p(q, 0) + i * p(q, 5) + p(q, 6) + c * p(q, 7)))
 
 
 def sm_pairmask_unit(t: Int, f: FP, q: IP):
@@ -365,19 +367,20 @@ def sm_m34_fin_unit(t: Int, f: FP, q: IP):
 
 
 def sm_zscale_unit(t: Int, f: FP, q: IP):
-    """q = [CS, d, n, ddof, omit, S, BAD]; t = column. The standard deviation with ddof, sqrt(var n / (n - ddof)) (SciPy's
-    `_var` spelling: the population variance times n / (n - ddof)), into S[c]; BAD[c] = 1 (an int word: every z of the
-    column is NaN) where the column holds a NaN and omit is 0, where n - ddof is not positive, or where the deviation is
-    at most |eps mean| (SciPy's zscore `zero` test, eps of float32)."""
+    """q = [CS, d, n, DDOF, omit, S, BAD]; t = column. The standard deviation with ddof (the float word DDOF),
+    sqrt(var n / (n - ddof)) (SciPy's `_var` spelling: the population variance times n / (n - ddof)), into S[c]; BAD[c]
+    = 1 (an int word: every z of the column is NaN) where the column holds a NaN and omit is 0, where n - ddof is not
+    positive, or where the deviation is at most |eps mean| (SciPy's zscore `zero` test, eps of float32)."""
     var d = p(q, 1)
     var cs = p(q, 0)
     var cnt = Int(ld(f, cs + t))
-    var ddof = p(q, 3)
-    var bad = (p(q, 4) == 0 and cnt < p(q, 2)) or cnt - ddof <= 0
+    var nf = Float32(cnt)
+    var room = sub(nf, ld(f, p(q, 3)))
+    var bad = (p(q, 4) == 0 and cnt < p(q, 2)) or not (room > Float32(0))
     var sd = Float32(1)
     if not bad:
         var v = ld(f, cs + SM_CS_VAR * d + t)
-        sd = sqrtf(mul(v, div(Float32(cnt), Float32(cnt - ddof))))
+        sd = sqrtf(mul(v, div(nf, room)))
         if not (sd > abs(mul(F32_EPS, ld(f, cs + SM_CS_MEAN * d + t)))):
             bad = True
     st(f, p(q, 5) + t, sd)
