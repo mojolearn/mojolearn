@@ -102,6 +102,39 @@
      {"attribute": "trace_", "refusal": {"contains": "trace=True"}}
    ]},
 
+  {"name": "t17_particle_filter_ancestors_never_resampled",
+   "fixture": "ParticleFilter(model a LinearGauss(), N 4, ESSrmin 0 (never resample), random_state 3, store_history True) filtering five observations: no step resamples (rs_flags_ all 0), so by the filter's definition every particle's ancestor is itself: A_ (5 x 4) and B_ (5 x 4) are rows 0, 1, 2, 3, worked by hand; a filter without store_history has neither (refused naming store_history=True), and its logLt_ is the same bits (the history changes nothing the filter computes)",
+   "calls": [
+     {"make": {"estimator": "LinearGauss", "construct": []}, "as": "$model"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 4}, {"param": "ESSrmin", "kind": "float", "value": 0.0}, {"param": "random_state", "kind": "int", "value": 3}, {"param": "store_history", "kind": "bool", "value": true}]}, "as": "$pf"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 4}, {"param": "ESSrmin", "kind": "float", "value": 0.0}, {"param": "random_state", "kind": "int", "value": 3}]}, "as": "$plain"},
+     {"method": "filter", "on": "$pf", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.1, -0.3, 0.2, 0.05, -0.1]}]},
+     {"method": "filter", "on": "$plain", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.1, -0.3, 0.2, 0.05, -0.1]}]},
+     {"attribute": "rs_flags_", "on": "$pf", "expect": [{"values": [0, 0, 0, 0, 0]}]},
+     {"attribute": "A_", "on": "$pf", "expect": [{"shape": [5, 4]}, {"values": [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]}]},
+     {"attribute": "B_", "on": "$pf", "expect": [{"shape": [5, 4]}, {"values": [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]}]},
+     {"attribute": "logLt_", "on": "$plain", "as": "$lt"},
+     {"attribute": "logLt_", "on": "$pf", "expect": [{"same_as": "$lt.logLt_"}]},
+     {"attribute": "A_", "on": "$plain", "refusal": {"contains": "store_history=True"}},
+     {"attribute": "B_", "on": "$plain", "refusal": {"contains": "store_history=True"}}
+   ]},
+
+  {"name": "t17_particle_filter_ancestors_every_step",
+   "fixture": "ParticleFilter(model a LinearGauss(), N 8, ESSrmin 1 (resample at every step after the first), random_state 5, store_history True) filtering six observations: step 0 never resamples, so A_'s first row is 0 .. 7; every later step resamples (rs_flags_ 0, 1, 1, 1, 1, 1) by the systematic scheme, whose targets (j + U) / N rise with j, so each row of A_ is sorted and lies in [0, 7] (worked from the scheme's definition); B_'s last row is 0 .. 7 and every word lies in [0, 7]; the filter's logLt_ is the same bits as without store_history",
+   "calls": [
+     {"make": {"estimator": "LinearGauss", "construct": []}, "as": "$model"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 8}, {"param": "ESSrmin", "kind": "float", "value": 1.0}, {"param": "random_state", "kind": "int", "value": 5}, {"param": "store_history", "kind": "bool", "value": true}]}, "as": "$pf"},
+     {"make": {"estimator": "ParticleFilter", "construct": [{"param": "model", "ref": "$model"}, {"param": "N", "kind": "int", "value": 8}, {"param": "ESSrmin", "kind": "float", "value": 1.0}, {"param": "random_state", "kind": "int", "value": 5}]}, "as": "$plain"},
+     {"method": "filter", "on": "$pf", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.4, -0.9, 1.3, 0.2, -0.5, 0.8]}]},
+     {"method": "filter", "on": "$plain", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.4, -0.9, 1.3, 0.2, -0.5, 0.8]}]},
+     {"attribute": "rs_flags_", "on": "$pf", "expect": [{"values": [0, 1, 1, 1, 1, 1]}]},
+     {"attribute": "A_", "on": "$pf", "as": "$a", "expect": [{"shape": [6, 8]}, {"row": 0, "values": [0, 1, 2, 3, 4, 5, 6, 7]}, {"range": [0, 7]}]},
+     {"attribute": "A_", "on": "$pf", "expect": [{"apply": "sort_rows", "same_as": "$a.A_"}]},
+     {"attribute": "B_", "on": "$pf", "expect": [{"shape": [6, 8]}, {"row": 5, "values": [0, 1, 2, 3, 4, 5, 6, 7]}, {"range": [0, 7]}]},
+     {"attribute": "logLt_", "on": "$plain", "as": "$lt"},
+     {"attribute": "logLt_", "on": "$pf", "expect": [{"same_as": "$lt.logLt_"}]}
+   ]},
+
   {"name": "t17_arima_fittedvalues_resid",
    "fixture": "ARIMA(order=(1, 0, 0), trend='c', maxiter=32) fitted on two series of 12 observations (series-major, one row each): fittedvalues_ is predict(start=0) (end None: the 12 in-sample steps of both series, series x steps), the same words; resid_ is y_ - fittedvalues_ within float32 rounding of the difference; both refused before a fit; a refit on other series makes them again",
    "estimator": "ARIMA",
