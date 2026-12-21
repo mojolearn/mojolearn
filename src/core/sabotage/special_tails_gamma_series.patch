@@ -1,0 +1,12 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -195,7 +195,7 @@
+     var ap = a
+     for _ in range(_TERMS):  # small-loop(series terms of one scalar)
+         ap = dadd(ap, D64_ONE)
+-        term = dmul(term, ddiv(x, ap))
++        term = dmul(term, ddiv(x, dadd(ap, D64_ONE)))  # SABOTAGE special-tails-gamma-series (lane w530-t2): each series term divided by a + n + 1, both columns
+         total = dadd(total, term)
+         if dlt(dabs(term), dmul(dabs(total), _EPS)):
+             break

@@ -1,0 +1,12 @@
+diff --git a/core/special_tails_eval.mojo b/core/special_tails_eval.mojo
+--- a/core/special_tails_eval.mojo
++++ b/core/special_tails_eval.mojo
+@@ -338,7 +338,7 @@
+         for back in range(rank):  # small-loop(the result's axes, at most eight, last first)
+             var d = rank - 1 - back
+             var e = Int(plan[TP_EXT + d])
+-            off += (rem % e) * Int(plan[base + TP_STRIDES + d])
++            off += (rem % e) * Int(plan[base + TP_STRIDES + back])  # SABOTAGE special-tails-broadcast (lane w530-t2): a broadcast operand's strides read in the reverse axis order, both columns
+             rem = rem // e
+     if Int(plan[base + TP_DTYPE]) == TD_F32:
+         return f32_to_f64_bits(UInt64(src.bitcast[UInt32]()[off]))

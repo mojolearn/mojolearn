@@ -1,0 +1,11 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -353,6 +353,6 @@
+     for m in range(1, _TERMS + 1):  # small-loop(continued-fraction terms of one scalar)
+         var fm = dfrom_int(m)
+         var m2 = dmul(D64_TWO, fm)
+-        var aa = ddiv(dmul(dmul(fm, dsub(b, fm)), x), dmul(dadd(qam, m2), dadd(a, m2)))
++        var aa = ddiv(dmul(dmul(fm, dadd(b, fm)), x), dmul(dadd(qam, m2), dadd(a, m2)))  # SABOTAGE special-tails-betacf (lane w530-t2): the even term's b - m read as b + m, both columns
+         d = _clamp_tiny(dadd(D64_ONE, dmul(aa, d)))
+         c = _clamp_tiny(dadd(D64_ONE, ddiv(aa, c)))

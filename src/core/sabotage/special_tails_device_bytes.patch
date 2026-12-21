@@ -1,0 +1,10 @@
+diff --git a/core/special_tails_device.mojo b/core/special_tails_device.mojo
+--- a/core/special_tails_device.mojo
++++ b/core/special_tails_device.mojo
+@@ -78,5 +78,5 @@
+     var b3 = _bytes_up(ctx, a[4], _operand_bytes(plan_host, a, 3))
+     var b4 = _bytes_up(ctx, a[5], _operand_bytes(plan_host, a, 4))
+-    var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
++    var out_bytes = n * 4  # SABOTAGE special-tails-device-bytes (lane w530-t2): a float64 result downloads half its bytes, the GPU column only
+     var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
+     var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))

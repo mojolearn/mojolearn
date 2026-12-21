@@ -1,10 +1,11 @@
-diff --git a/core/tails64.mojo b/core/tails64.mojo
---- a/core/tails64.mojo
-+++ b/core/tails64.mojo
-@@ -351,5 +351,5 @@
-     var upper = q > 0.5
-     var tail = 2.0 * (1.0 - q) if upper else 2.0 * q
-     var x = _inv_betainc(tail, 0.5 * dof, 0.5)
--    var t = sqrt(_mul(dof, 1.0 - x) / x)
-+    var t = sqrt(_mul(dof + 1.0, 1.0 - x) / x)  # SABOTAGE faults-stats-t-ppf-dof (lane faults, 2026-12-06): the Student quantile scales by dof + 1 (ttest_confidence_interval's bounds move), both columns (host tail of either column's t-test)
-     return t if upper else -t
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -679,5 +679,5 @@
+     else:
+         x = _d_beta_inv(a, D64_HALF, u, dsub(D64_ONE, u), False)
+         y = dsub(D64_ONE, x)
+-    var t = dsqrt(ddiv(dmul(df, y), x))
++    var t = dsqrt(ddiv(dmul(dadd(df, D64_ONE), y), x))  # SABOTAGE faults-stats-t-ppf-dof (lane faults, 2026-12-06; re-cut onto the one tail body, lane w530-t2): the Student quantile scales by dof + 1 (ttest_confidence_interval's bounds and special.stdtrit move), both columns
+     return t if upper else dneg(t)
+ 
