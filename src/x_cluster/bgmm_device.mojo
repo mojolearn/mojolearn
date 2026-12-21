@@ -29,6 +29,8 @@ from std.memory import bitcast
 from x_cluster.bodies import FPtr
 from x_decomp.ff import FF, ff_add, ff_add_f, ff_div, ff_f32, ff_mul, ff_mul_f, ff_neg, ff_sqrt, ff_sub
 from x_decomp.ops import fm
+from core.d64_words import D64, dadd, dsub, dfrom_f32, dto_f32
+from core.special_d64 import sd_digamma, sd_gammaln  # lane w530-t1: the one float64 digamma and log-gamma
 
 # ------------------------------------------------------------ the scalar block
 comptime SC_WCP = 0
@@ -146,14 +148,6 @@ comptime _ONE = FF(Float32(1), Float32(0))
 comptime _LN2 = FF(Float32(0.6931471824645996), Float32(-1.9046542121259336e-09))
 comptime _LOG_2PI = FF(Float32(1.8378770351409912), Float32(3.126835323996602e-08))
 comptime _SQRT2_HI = Float32(1.4142135381698608)
-comptime _C12 = FF(Float32(0.0833333358168602), Float32(-2.4835269396561444e-09))
-comptime _C120 = FF(Float32(0.008333333767950535), Float32(-4.34617203337595e-10))
-comptime _C252 = FF(Float32(0.003968254197388887), Float32(-2.291349193717096e-10))
-comptime _C240 = FF(Float32(0.004166666883975267), Float32(-2.173086016687975e-10))
-comptime _C132 = FF(Float32(0.007575757801532745), Float32(-2.2577517633237676e-10))
-comptime _C360 = FF(Float32(0.0027777778450399637), Float32(-6.726218887420643e-11))
-comptime _C1260 = FF(Float32(0.0007936508045531809), Float32(-1.0902387499733823e-11))
-comptime _C1680 = FF(Float32(0.0005952381179668009), Float32(-2.2728706070007654e-11))
 
 
 @always_inline
@@ -191,46 +185,37 @@ def ff_log(x: FF) -> FF:
     return ff_add(ff_mul_f(_LN2, Float32(e)), r)
 
 
+# Lane w530-t1 (2026-12-20): digamma and log-gamma are the product's ONE float64 bodies (core/special_d64.mojo
+# `sd_digamma`, `sd_gammaln`: the public `special.digamma` / `special.gammaln`), not this file's float-float copies
+# (the recurrence to 6 and the asymptotic series; the shift to 7 and Stirling), deleted with their constants. A
+# float-float word hi + lo widens to binary64 (one rounding when the pair holds more than 53 bits), the body runs over
+# binary64 words (the double unit on the host, NVIDIA and AMD; soft_f64 on Apple: the IEEE word either way), and the
+# result splits back to a pair (hi the nearest float32, lo the nearest float32 of the remainder). About 48 bits in, 53
+# computed, 48 out: no digit the float-float copies had is lost. Bits change for BayesianGaussianMixture on every
+# column together. Called per component (and per feature in the Wishart terms), never per row.
+
+
+@always_inline
+def _ff_d64(x: FF) -> D64:
+    """The float-float word as binary64: hi + lo, one IEEE add of the exact widenings."""
+    return dadd(dfrom_f32(x.hi), dfrom_f32(x.lo))
+
+
+@always_inline
+def _d64_ff(w: D64) -> FF:
+    """A binary64 word as a float-float pair: hi the nearest float32, lo the nearest float32 of w - hi (exact)."""
+    var hi = dto_f32(w)
+    return FF(hi, dto_f32(dsub(w, dfrom_f32(hi))))
+
+
 def digamma_ff(x_in: FF) -> FF:
-    """psi(x), x > 0: the recurrence up to x >= 6, then the asymptotic series
-    (the float64 `digamma64` it replaces, term for term)."""
-    var x = x_in
-    var acc = _ZERO
-    var steps = 0
-    while x.hi < Float32(6) and steps < 64:
-        acc = ff_sub(acc, ff_div(_ONE, x))
-        x = ff_add_f(x, Float32(1))
-        steps += 1
-    var inv = ff_div(_ONE, x)
-    var inv2 = ff_mul(inv, inv)
-    var t = ff_sub(_C240, ff_mul(inv2, _C132))
-    t = ff_sub(_C252, ff_mul(inv2, t))
-    t = ff_sub(_C120, ff_mul(inv2, t))
-    t = ff_sub(_C12, ff_mul(inv2, t))
-    var series = ff_mul(inv2, t)
-    return ff_sub(ff_sub(ff_add(acc, ff_log(x)), ff_half(inv)), series)
+    """psi(x), x > 0: core/special_d64.mojo `sd_digamma` on the pair's binary64 word."""
+    return _d64_ff(sd_digamma(_ff_d64(x_in)))
 
 
 def lgamma_ff(x_in: FF) -> FF:
-    """log Gamma(x), x > 0: shift to x >= 7 (one product, one log), then
-    Stirling (the float64 `lgamma64` it replaces, term for term)."""
-    var x = x_in
-    var prod = _ONE
-    var steps = 0
-    while x.hi < Float32(7) and steps < 64:
-        prod = ff_mul(prod, x)
-        x = ff_add_f(x, Float32(1))
-        steps += 1
-    var inv = ff_div(_ONE, x)
-    var inv2 = ff_mul(inv, inv)
-    var t = ff_sub(_C1260, ff_mul(inv2, _C1680))
-    t = ff_sub(_C360, ff_mul(inv2, t))
-    t = ff_sub(_C12, ff_mul(inv2, t))
-    var series = ff_mul(inv, t)
-    var r = ff_sub(ff_mul(ff_add_f(x, Float32(-0.5)), ff_log(x)), x)
-    r = ff_add(r, ff_half(_LOG_2PI))
-    r = ff_add(r, series)
-    return ff_sub(r, ff_log(prod))
+    """log Gamma(x), x > 0: core/special_d64.mojo `sd_gammaln` on the pair's binary64 word."""
+    return _d64_ff(sd_gammaln(_ff_d64(x_in)))
 
 
 @always_inline

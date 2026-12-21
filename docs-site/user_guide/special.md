@@ -1,0 +1,55 @@
+# Special functions
+
+`mojolearn.special` has the special functions of `scipy.special` under SciPy's names, as ufuncs: each takes
+arrays of any rank (or numbers), broadcasts them by NumPy's rules and returns the function of every element.
+They are the functions Mojolearn's own algorithms use, so `special.gammaln` is the log-gamma of the count
+likelihoods and the Dirichlet bounds, and `special.ndtri` the normal quantile of the rank normalizations.
+
+| Use | Names |
+|---|---|
+| Error function and the normal distribution | `erf`, `erfc`, `ndtr`, `ndtri` |
+| Gamma family | `gammaln`, `digamma` (also `psi`) |
+| Logistic and log-sum functions | `expit`, `logit`, `log_expit`, `softplus` |
+| Accurate logarithms and exponentials | `log1p`, `expm1`, `xlogy`, `xlog1py` |
+| Entropy terms | `entr`, `rel_entr` |
+| Bessel | `i0` |
+
+```python
+import numpy as np
+from mojolearn import special
+
+x = np.linspace(-3, 3, 7)
+special.erf(x)                                # float64 in, float64 out
+special.ndtri([0.025, 0.5, 0.975])            # the normal quantiles
+special.gammaln(np.float32([0.5, 1, 10]))     # float32 in, float32 out
+special.xlogy(2.0, np.array([1.0, 4.0, 0.5])) # x broadcast against y
+
+out = np.empty(7)
+special.expit(x, out=out)                     # written into out, which is returned
+```
+
+## Dtypes
+
+A float32 array gives a float32 result and a float64 array a float64 result; an integer array is taken as
+float64, as SciPy takes it. The dtypes of one call combine as NumPy 2 combines them: when the array arguments mix
+float32 and float64, the float32 ones are widened exactly and the result is float64; a Python number does not widen a
+float32 array (`special.xlogy(2.0, np.float32([0.5]))` is float32: the number is cast to float32 first). A NumPy
+zero-dimensional array is taken as a number here, where NumPy would let a float64 one widen the result.
+
+For a float32 array, `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`, `expit`, `log1p` and `softplus` use the
+float32 functions Mojolearn's float32 algorithms use: they agree with SciPy to float32 accuracy (a few units in the
+last place; `ndtri` to about seven significant digits, `gammaln` and `digamma` to a few millionths absolute below 6).
+Every other function computes a float32 call in float64 and rounds the result once, as SciPy's float32 loops do.
+
+The domains and limits are SciPy's: `gammaln` is +inf at its poles, `digamma` is -inf at +0 and NaN at the
+negative integers, `ndtri` is -inf at 0 and +inf at 1, `xlogy(0, 0)` is 0, and so on. NaN gives NaN.
+
+`out=` takes an array of the result's dtype and shape. NumPy's ufunc keywords `where` and `casting` are
+accepted by name and refused unless they hold their defaults (`where=True`, `casting='same_kind'`).
+
+## Devices and reproducibility
+
+The functions run on the CPU and on every GPU (`device=` names where; None is the installed library's device). In `identical` mode Mojolearn returns the same bits on Apple
+M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs, for float64 as well as float32 (the float64 functions are
+written over the binary64 operations every device rounds the same way, in software on the Apple GPU, which has no
+float64). SciPy's results for the same input can differ between platforms in the last bits; Mojolearn's do not.

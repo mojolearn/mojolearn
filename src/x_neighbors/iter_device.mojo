@@ -63,6 +63,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import ftz, identical_mul_add
+from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # the one distance body (audit w530-t3a)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
@@ -946,10 +947,10 @@ def _knn_in(v: Float32) -> Float32:
 def _knn_step(xv: Float32, yv: Float32, acc: Float32) -> Float32:
     """One feature of `knn_sq_item`'s chain; xv and yv are `_knn_in` values."""
     comptime if XN_KNN_LEAN:
-        var dl = xv - yv
-        return ftz(identical_mul_add(dl, dl, acc))
-    var df = _sub(xv, yv)
-    return ftz(identical_mul_add(df, df, acc))
+        # the fold of a difference left unflushed: a subnormal difference squares below every acc word, so its flush
+        # cannot change the word (the lean form); the one distance body (audit w530-t3a)
+        return l2_sq_fold(acc, xv - yv)
+    return l2_unexp_core(acc, ftz(xv), ftz(yv))  # the one distance body (audit w530-t3a)
 
 
 def knn_sq_tiled_kernel(
@@ -1255,8 +1256,7 @@ def knn_impute_tiled_kernel(
                     if a != a or b != b:
                         continue
                     present += 1
-                    var df = _sub(a, b)
-                    acc = ftz(identical_mul_add(df, df, acc))
+                    acc = l2_unexp_core(acc, ftz(a), ftz(b))  # the one distance body (audit w530-t3a)
                 if present == 0:
                     continue
                 var sq = ftz(identical_mul(ftz(identical_div(acc, Float32(present))), Float32(d)))
@@ -1421,8 +1421,7 @@ def knn_impute_tie_mean_kernel(
                     if a != a or b != b:
                         continue
                     present += 1
-                    var df = _sub(a, b)
-                    acc = ftz(identical_mul_add(df, df, acc))
+                    acc = l2_unexp_core(acc, ftz(a), ftz(b))  # the one distance body (audit w530-t3a)
                 if present == 0:
                     continue
                 var sq = ftz(identical_mul(ftz(identical_div(acc, Float32(present))), Float32(d)))
@@ -1509,8 +1508,7 @@ def knn_impute_split_kernel(
                         if a != a or b != b:
                             continue
                         present += 1
-                        var df = _sub(a, b)
-                        acc = ftz(identical_mul_add(df, df, acc))
+                        acc = l2_unexp_core(acc, ftz(a), ftz(b))  # the one distance body (audit w530-t3a)
                     if present != 0:
                         var sq = ftz(identical_mul(ftz(identical_div(acc, Float32(present))), Float32(d)))
                         var dist = ftz(identical_sqrt(sq))
@@ -1712,8 +1710,7 @@ def knn_impute_rows_kernel(
                         # knn_impute_item: a NaN on either side skips the feature
                         if a == a and b == b:
                             pres[i * IMR_R + jj] += 1
-                            var df = _sub(a, b)
-                            acc[i * IMR_R + jj] = ftz(identical_mul_add(df, df, acc[i * IMR_R + jj]))
+                            acc[i * IMR_R + jj] = l2_unexp_core(acc[i * IMR_R + jj], ftz(a), ftz(b))  # the one distance body (audit w530-t3a)
             barrier()
             f0 += IMR_FC
         comptime for i in range(IMR_R):
@@ -2148,8 +2145,7 @@ def svgp_rbf_tile_kernel(q: FP, z: FP, dst: FP, rows_: Int64, m_: Int64, d_: Int
             comptime for u in range(4):
                 var xv = xs[ff * TP + ty + 16 * u]
                 comptime for v in range(4):
-                    var df = _sub(xv, zs[ff * TP + tx + 16 * v])
-                    acc[u * 4 + v] = ftz(identical_mul_add(df, df, acc[u * 4 + v]))
+                    acc[u * 4 + v] = l2_unexp_core(acc[u * 4 + v], ftz(xv), ftz(zs[ff * TP + tx + 16 * v]))  # the one distance body (audit w530-t3a)
         barrier()
         f0 += FK
     comptime for u in range(4):
@@ -3058,12 +3054,10 @@ def nc_std_kernel(x: FP, lab: IP, cent: FP, std: FP, n_: Int64, d_: Int64, nc_: 
                     bv[u] = xs[(r + u) * NCS_TC + tid]
                     bc[u] = cent.unsafe_load(Int(ls[r + u]) * d + f)
                 comptime for u in range(NCS_RU):
-                    var df = _sub(bv[u], bc[u])
-                    ss = ftz(identical_mul_add(df, df, ss))
+                    ss = l2_unexp_core(ss, ftz(bv[u]), ftz(bc[u]))  # the one distance body (audit w530-t3a)
                 r += NCS_RU
             while r < rows:
-                var df = _sub(xs[r * NCS_TC + tid], cent.unsafe_load(Int(ls[r]) * d + f))
-                ss = ftz(identical_mul_add(df, df, ss))
+                ss = l2_unexp_core(ss, ftz(xs[r * NCS_TC + tid]), ftz(cent.unsafe_load(Int(ls[r]) * d + f)))  # the one distance body (audit w530-t3a)
                 r += 1
         r0 += NCS_TR
     if live:
@@ -3206,8 +3200,7 @@ def nc_std_part_kernel(x: FP, lab: IP, cent: FP, pss: FP, n_: Int64, d_: Int64, 
             var rows = min(NCS_TR, hi - r0)
             comptime if XN_NC_IDN_CHUNKED:
                 for r in range(rows):
-                    var df = _sub(xs[r * NCS_TC + tid], cent.unsafe_load(Int(ls[r]) * d + f))
-                    ss = ftz(identical_mul_add(df, df, ss))
+                    ss = l2_unexp_core(ss, ftz(xs[r * NCS_TC + tid]), ftz(cent.unsafe_load(Int(ls[r]) * d + f)))  # the one distance body (audit w530-t3a)
             else:
                 for r in range(rows):
                     var df = xs[r * NCS_TC + tid] - cent.unsafe_load(Int(ls[r]) * d + f)

@@ -43,8 +43,9 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from x_prep.common import FP, IP, p, ld, st, key
 from x_prep.prims import add, sub
+from core.special_scalar import special_digamma_pos  # lane w530-t1a: the one float32 digamma (digammaf deleted)
 from x_prep.mutual_info import (
-    MAX_K, digammaf, _sec, _dsec, _less, _within, mi_cc_unit, mi_cd_unit, mi_dc_unit,
+    MAX_K, _sec, _dsec, _less, _within, mi_cc_unit, mi_cd_unit, mi_dc_unit,
 )
 
 comptime BIG = Float32(3.4028235e38)
@@ -259,7 +260,8 @@ def _cd_column(f: FP, n: Int, zb: Int, zs: Int, sb: Int, lb: Int, ls: Int, cb: I
         var rs = bs[kl - 1]
         var mall = _count_within(all_, 0, na, xi, si, rp, rs)
         st(f, obase + i * ostride,
-           sub(sub(digammaf(Float32(kl)), digammaf(Float32(cnt))), digammaf(Float32(mall))))
+           sub(sub(special_digamma_pos(Float32(kl)), special_digamma_pos(Float32(cnt))),
+               special_digamma_pos(Float32(mall))))
 
     _run_split(point, n)
     return True
@@ -362,7 +364,7 @@ def _cc_column(f: FP, q: IP, c: Int, ys: _Sorted, ysx: List[Float32], yss: List[
         var rs = bs[k - 1]
         var nx = _count_within(ax, 0, n, xi, sxi, rp, rs)
         var ny = _count_within(ys, 0, n, yi, syi, rp, rs)
-        st(f, term + i * d + c, add(digammaf(Float32(nx)), digammaf(Float32(ny))))
+        st(f, term + i * d + c, add(special_digamma_pos(Float32(nx)), special_digamma_pos(Float32(ny))))
 
     _run_split(point, n)
     return True

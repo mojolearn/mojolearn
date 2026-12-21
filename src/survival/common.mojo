@@ -27,7 +27,6 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_sort64 import host_sort_ids64
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
-from core.tails64 import chi2_sf as _chi2_sf64, normal_sf2
 from core.normal_dist_helpers_run import normal_inv_cdf64
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -162,14 +161,8 @@ def first_at_or_below(values: F64P, count: Int, q: Float64) -> Int:
     return lo
 
 
-def chi2_sf(stat: Float64, dof: Int) -> Float64:
-    """P(chi2_dof > stat), float64 (core/tails64.mojo)."""
-    return _chi2_sf64(stat, dof)
-
-
-def normal_two_sided(z: Float64) -> Float64:
-    """P(|N(0, 1)| > |z|), float64 (core/tails64.mojo)."""
-    return normal_sf2(z)
+# (lane w530-t2a, 2026-12-20: `chi2_sf` and `normal_two_sided`, this file's aliases of core/tails64.mojo `chi2_sf` /
+# `normal_sf2`, are removed: their callers import the one tail body's float64 forms directly.)
 
 
 def normal_quantile(p: Float64) -> Float64:

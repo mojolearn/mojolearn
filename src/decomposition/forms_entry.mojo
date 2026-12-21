@@ -55,14 +55,13 @@ State: none kept between calls.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_OP_TRANSFORM
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_NONE
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_ARRAY,
 )
-from core.fn_entry_kit import fn_given, fn_word_int
+from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm
-from core.answer_fields import answer_none
 from core.result_store import ResultArray, result_mint
 
 comptime FORMS_ABI = "mojolearn.estimator_forms.v1"
@@ -91,6 +90,13 @@ comptime FORMS_OPERATIONS = "0 k_means KMeans;1 dbscan DBSCAN;2 affinity_propaga
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def _none(var name: String) -> ResultArray:
+    """Python's None as a returned field (MOJOLEARN_DTYPE_NONE: no element; core/answer_fields.mojo `answer_none`'s form,
+    written here so this entry does not compile the attribute reader's closure into its unit)."""
+    return ResultArray(name^, MEMBER_NONE, 0, 0, 0, List[UInt8]())
+
 
 # the shape words (ints 0 .. 7) and the first parameter word
 comptime _N = 0
@@ -388,7 +394,7 @@ def _op_tree(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray]) 
     form.attribute(String("children_"), String("children"), fields)
     form.attribute(String("n_connected_components_"), String("n_connected_components"), fields)
     form.attribute(String("n_leaves_"), String("n_leaves"), fields)
-    fields.append(answer_none(String("parents")))
+    fields.append(_none(String("parents")))
     if distances:
         form.attribute(String("distances_"), String("distances"), fields)
 
@@ -602,7 +608,7 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
         if whiten != 0:
             form.attribute(String("whitening_"), String("K"), fields)
         else:
-            fields.append(answer_none(String("K")))
+            fields.append(_none(String("K")))
         form.attribute(String("_unmixing"), String("W"), fields)
         fields.append(_float32_field(String("S"), sources^, n, nc))
     else:
@@ -610,14 +616,14 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
         if whiten != 0:
             form.attribute(String("whitening_"), String("K"), fields)
         else:
-            fields.append(answer_none(String("K")))
+            fields.append(_none(String("K")))
         form.attribute(String("_unmixing"), String("W"), fields)
-        fields.append(answer_none(String("S")))
+        fields.append(_none(String("S")))
     if q[_I + 8] != 0:
         if whiten != 0:
             form.attribute(String("mean_"), String("X_mean"), fields)
         else:
-            fields.append(answer_none(String("X_mean")))
+            fields.append(_none(String("X_mean")))
     if q[_I + 10] != 0:
         form.attribute(String("n_iter_"), String("n_iter"), fields)
 

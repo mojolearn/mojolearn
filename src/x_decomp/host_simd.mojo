@@ -34,6 +34,7 @@ from std.sys.info import simd_width_of
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.cells import F32Ptr, FOLD_BLOCK, add, div0, fold_cell, rowsum_cell
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # lane w530-t3: the one distance body
 
 comptime W = simd_width_of[DType.float32]()
 comptime V = SIMD[DType.float32, W]
@@ -300,8 +301,8 @@ def sqdist_task(t: Int, a: F32Ptr, bt: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d:
                 # a padding row (i0 + r >= na) reads row na - 1 again; it is never stored
                 var x = V(_ftz1(a.unsafe_load(min(i0 + r, na - 1) * d + p)))
                 comptime for v in range(NV):
-                    var tv = ftz_v[W](x - y[v])
-                    acc[r * NV + v] = ftz_v[W](mul_add_v[W](tv, tv, acc[r * NV + v]))
+                    # distance_cells.mojo `l2_unexp_core_v`: the one body's step lane by lane (lane w530-t3)
+                    acc[r * NV + v] = l2_unexp_core_v[W](acc[r * NV + v], x, y[v])
         if rows == MR and cols == NR:
             comptime for r in range(MR):
                 comptime for v in range(NV):

@@ -68,7 +68,7 @@ from core.member_schema_types import (
 )
 from core.last_error import last_error_get
 from core.column_forward import (
-    column_call2, column_call5, column_call6, column_call9, column_call10, column_call11, column_call23,
+    column_call2, column_call3, column_call5, column_call6, column_call9, column_call10, column_call11, column_call23,
     column_call27, column_call36,
 )
 
@@ -78,6 +78,7 @@ comptime _WORDS = "mojolearn core verify: "
 
 comptime VerifyC1 = def(Int) thin abi("C") -> Int
 comptime VerifyC2 = def(Int, Int) thin abi("C") -> Int
+comptime VerifyC3 = def(Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC5 = def(Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC6 = def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
@@ -119,7 +120,10 @@ comptime VERIFY_C_STATE_SAVE = 18  # mojolearn_state_save (VerifyC5)
 comptime VERIFY_C_STATE_LOAD = 19  # mojolearn_state_load (VerifyC6)
 # (2026-12-15) a fit-only lane's fitted attributes, their descriptor only (core/verify_run.mojo `_attributes_judge`)
 comptime VERIFY_C_ATTRIBUTE_SHAPE = 20  # mojolearn_estimator_attribute_shape_n (VerifyC6)
-comptime VERIFY_C_ENTRIES = 21
+# lane w520-s3a (2026-12-20): an attribute as presented, as a RESULT (core/estimator_form.mojo, the estimators' function
+# forms, reads their fitted answers through it from inside a unit)
+comptime VERIFY_C_PRESENT = 21  # mojolearn_estimator_present (VerifyC3)
+comptime VERIFY_C_ENTRIES = 22
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -996,3 +1000,22 @@ def verify_c_attribute_text(class_name: String, state: Int, attribute: String) r
         kept.append(bytes[i])
     _ = len(bytes)  # written through its address above
     return String(StringSlice(unsafe_from_utf8=Span(kept)))
+
+
+# ---- an attribute as presented (lane w520-s3a)
+
+
+def verify_c_present(state: Int, name: String) raises -> Int:
+    """Fitted attribute `name` of C state `state` through mojolearn_estimator_present, as a caller reads it: the handle
+    of the RESULT holding its presented value (one field named `name`, or a list's items under it). The caller frees
+    it (`verify_c_result_free`). Refused in the caller's words. Once per read."""
+    var text = _c_text(name)
+    var out = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call3(_entry(VERIFY_C_PRESENT), state, Int(text.unsafe_ptr()), Int(out.unsafe_ptr()))
+    _ = len(text)  # read through its address during the call (AGENTS.md part 6)
+    var handle = Int(out[0])
+    _ = len(out)  # written through its address above
+    if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
+        verify_c_result_free(handle)
+        raise Error(verify_c_refusal())
+    return handle

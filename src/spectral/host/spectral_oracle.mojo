@@ -76,6 +76,7 @@ from spectral.host.spectral_predict_host import (
 )
 from spectral.impl.sparse.coo import CooGraph
 from spectral.spmv_order import IDN_LAP_DEGREE_LANES, IDN_SPMV_LANES, SPMV_LANES, degree_strided_sum
+from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_recip
 from spectral.impl.sparse.op.coo_ops import (
     coo_remove_diagonal,
     coo_remove_scalar,
@@ -233,63 +234,61 @@ def host_laplacian[dt: DType](g: CooGraph, norm_laplacian: Bool) raises -> HostL
     var nnz = sorted_g.nnz()
     for i in range(nnz):
         out.vals.append(Scalar[dt](sorted_g.vals[i]))
-    # degrees: per row, flushed, seeded +0.0; under IDN_LAP_DEGREE_LANES the
-    # lane order of `spectral/spmv_order.mojo` (the device lanes kernel),
-    # otherwise the ascending chain; both through `degree_strided_sum`, the
-    # device kernels' one body
-    var degrees = List[Scalar[dt]]()
+    # degrees, D - A and the normalization through the Laplacian's one body (spectral/lap_cells.mojo, lane w530-t7):
+    # the degree in THE degree order (the device lanes kernel's adds), the diagonal's flushed subtraction, sqrt with
+    # zero to one, RAFT's symmetric scale; the same cells the device kernels call. Each pass is one item per row or
+    # per entry, independent, over the host's workers (lane w530-t7 audit: these were serial loops)
+    var degrees = List[Scalar[dt]](length=max(n, 1), fill=Scalar[dt](0))
     var vp = MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(out.vals.unsafe_ptr()))
-    comptime if IDN_LAP_DEGREE_LANES:
-        for r in range(n):
-            var lo = Int(out.indptr[r])
-            var hi = Int(out.indptr[r + 1])
-            var part = List[Scalar[dt]](length=SPMV_LANES, fill=Scalar[dt](0))
-            for l in range(SPMV_LANES):
-                part[l] = degree_strided_sum[dt](vp, lo + l, hi, SPMV_LANES)
-            var w = SPMV_LANES // 2
-            while w >= 1:
-                for l in range(w):
-                    part[l] = hflush[dt](part[l] + part[l + w])
-                w = w // 2
-            degrees.append(part[0])
-    else:
-        for r in range(n):
-            degrees.append(degree_strided_sum[dt](vp, Int(out.indptr[r]), Int(out.indptr[r + 1]), 1))
-    # D - A
-    for i in range(nnz):
-        var r = out.rows[i]
-        var v = out.vals[i]
-        if r == out.cols[i]:
-            out.vals[i] = hflush[dt](degrees[Int(r)] - v)
+    var dgp = MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(degrees.unsafe_ptr()))
+    var ipp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(out.indptr.unsafe_ptr()))
+    var rwp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(out.rows.unsafe_ptr()))
+    var clp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(out.cols.unsafe_ptr()))
+
+    def degree_row(r: Int) {imm vp, imm dgp, imm ipp}:
+        var lo = Int(ipp[r])
+        dgp[r] = lap_degree[dt](vp, lo, Int(ipp[r + 1]) - lo, 1)
+
+    host_parallelize(degree_row, n, nnz + n)
+
+    def d_minus_a(i: Int) {imm vp, imm dgp, imm rwp, imm clp}:
+        var r = rwp[i]
+        if r == clp[i]:
+            vp[i] = lap_diag_value[dt](dgp[Int(r)], vp[i])
         else:
-            out.vals[i] = -v
+            vp[i] = -vp[i]
+
+    host_parallelize(d_minus_a, nnz, nnz)
     if norm_laplacian:
-        for _ in range(n):
-            out.diag.append(Scalar[dt](0))
-        for i in range(nnz):
-            if out.rows[i] == out.cols[i]:
-                out.diag[Int(out.rows[i])] = out.vals[i]
-        for r in range(n):
-            var s = hflush[dt](hsqrt[dt](out.diag[r]))
-            if s == Scalar[dt](0):
-                s = Scalar[dt](1)
-            out.diag[r] = s
-        for i in range(nnz):
-            var dr = out.diag[Int(out.rows[i])]
-            var dc = out.diag[Int(out.cols[i])]
-            var row_scale = Scalar[dt](0)
-            if dr != Scalar[dt](0):
-                row_scale = hflush[dt](Scalar[dt](1) / dr)
-            var col_scale = Scalar[dt](0)
-            if dc != Scalar[dt](0):
-                col_scale = hflush[dt](Scalar[dt](1) / dc)
-            var t = hflush[dt](row_scale * out.vals[i])
-            out.vals[i] = hflush[dt](t * col_scale)
-        for i in range(nnz):
-            if out.rows[i] == out.cols[i]:
-                out.vals[i] = Scalar[dt](1)
-    for i in range(nnz):
-        out.vals[i] = -out.vals[i]
+        out.diag = List[Scalar[dt]](length=max(n, 1), fill=Scalar[dt](0))
+        var sp = MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(out.diag.unsafe_ptr()))
+
+        def take_diag(i: Int) {imm vp, imm sp, imm rwp, imm clp}:
+            if rwp[i] == clp[i]:
+                sp[Int(rwp[i])] = vp[i]  # one diagonal entry per row (refuse_repeated_keys)
+
+        host_parallelize(take_diag, nnz, nnz)
+
+        def sqrt_row(r: Int) {imm sp}:
+            sp[r] = lap_sqrt_one[dt](sp[r])
+
+        host_parallelize(sqrt_row, n, n)
+
+        def scale(i: Int) {imm vp, imm sp, imm rwp, imm clp}:
+            if rwp[i] == clp[i]:
+                vp[i] = Scalar[dt](1)
+            else:
+                vp[i] = lap_scale_recip[dt](vp[i], sp[Int(rwp[i])], sp[Int(clp[i])])
+
+        host_parallelize(scale, nnz, nnz)
+        if n == 0:
+            out.diag = List[Scalar[dt]]()
+
+    def negate(i: Int) {imm vp}:
+        vp[i] = -vp[i]
+
+    host_parallelize(negate, nnz, nnz)
+    _ = len(degrees)
     return out^
 
 

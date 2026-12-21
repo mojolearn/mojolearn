@@ -24,6 +24,7 @@ from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st
 from x_prep.prims import add, sub, mul, div, logf, sqrtf
 from covariance.body import cov_row_fourth, lw_lambda, oas_lambda, shrunk_value
+from neighbors.impl.distance.detail.distance_cells import mahalanobis_sq_rows  # lane w530-t3: the one distance body
 from covariance.words import (
     COV_ROWS_FOURTH, COV_ROWS_MAHALANOBIS, COV_KIND_SHRUNK, COV_KIND_LEDOIT_WOLF, COV_KIND_OAS,
     COV_NORM_SPECTRAL, COV_LOG_2PI,
@@ -42,15 +43,12 @@ def _neg_inf() -> Float32:
 @always_inline
 def cov_mahalanobis_row(f: FP, row: Int, d: Int, mean: Int, prec: Int) -> Float32:
     """One row's squared Mahalanobis distance (x - m)' P (x - m), scikit-learn's
-    `sum(dot(X - location_, precision) * (X - location_), 1)`: for each column a (ascending) the inner product of
-    the centred row with column a of P (b ascending), times the centred x_a, summed a ascending."""
-    var s = Float32(0)
-    for a in range(d):
-        var inner = Float32(0)
-        for b in range(d):
-            inner = add(inner, mul(sub(ld(f, row + b), ld(f, mean + b)), ld(f, prec + b * d + a)))
-        s = add(s, mul(inner, sub(ld(f, row + a), ld(f, mean + a))))
-    return s
+    `sum(dot(X - location_, precision) * (X - location_), 1)`: the one pairwise distance body
+    (neighbors/impl/distance/detail/distance_cells.mojo `mahalanobis_sq_rows`, lane w530-t3; the public
+    `spatial.distance.cdist(metric='mahalanobis')` runs it too), whose statements are the ones this unit spelled:
+    for each column a (ascending) the inner product of the centred row with column a of P (b ascending), times
+    the centred x_a, summed a ascending, every product pinned and rounded before its add."""
+    return mahalanobis_sq_rows(f, row, f, mean, d, f, prec)
 
 
 def cov_rows_unit(t: Int, f: FP, q: IP):

@@ -38,6 +38,52 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
   `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
 
+### Distances
+
+- **Pairwise distances as functions.** `spatial.distance.cdist`, `pdist` and `squareform` with SciPy's names, metrics,
+  aliases and arguments (`p`, `w`, `V`, `VI`, `out`), and scikit-learn's `metrics.pairwise_distances`,
+  `euclidean_distances`, `nan_euclidean_distances`, `pairwise_distances_argmin`, `pairwise_distances_argmin_min`,
+  `pairwise_distances_chunked` and `metrics.pairwise.manhattan_distances`, `cosine_distances` and
+  `haversine_distances`, on the CPU and every GPU, with the same bits on each
+  ([Distances](docs-site/user_guide/distances.md)). `pairwise_distances_chunked` returns its blocks together,
+  so a matrix larger than `working_memory` is refused; `pairwise_distances_argmin(_min)` take the metric's arrays
+  `w`, `V` and `VI` as keyword arguments.
+- **One distance computation everywhere.** These functions, the neighbors searches, KDE, OPTICS, MeanShift, Affinity
+  Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics, the covariance Mahalanobis distances, the
+  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, KDE, the Gaussian mixture E-step and the
+  silhouette and trustworthiness scores
+  compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
+  with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
+### Special functions
+
+- **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
+  (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
+  and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
+  and every GPU, the same bits on each. They are the functions the library's own algorithms compute, and those
+  algorithms now share them: the t, F and chi-square tails, bioequivalence, npde's tests, the scorecard,
+  Gaussian-process classification, BayesianGaussianMixture, KernelDensity's normalization, PCA's
+  `n_components='mle'`, the Poisson GLMM's log-likelihood, QuantileTransformer's normal output, RobustScaler's
+  `unit_variance`, the convergence diagnostics' rank normalization, Platt scaling, the survival models and the float64
+  Sequential models' erfc, expm1 and log1p each ran their own copy of one of these functions before. Their results
+  change in the last bits, on every device together; npde's t and chi-square tests no longer switch to a normal
+  approximation above 100 degrees of freedom, and `gammaln` and `digamma` of a negative non-integer give SciPy's
+  values where the float32 log-gamma gave NaN.
+- **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
+  `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
+  `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
+  `ppf`, `isf`, `pdf` and `logpdf` of `stats.norm`, `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and
+  `stats.gamma` with SciPy's arguments in SciPy's order, `loc` and `scale`
+  ([Distribution functions](docs-site/user_guide/distributions.md)). They are the same code as every p-value the
+  statistical tests, feature selection, the scorecard and the survival models report, so a test's p-value and the
+  tail of its statistic agree to the last bit. The incomplete gamma uses Temme's uniform asymptotic expansion near
+  its mean for shapes above 20, as SciPy does, so chi-square and gamma tails keep their digits at any number of
+  degrees of freedom (`gammaincc(1e10, 1e10)` is right to the last digit); complements and upper inverses are computed
+  directly instead of as one minus the other: p-values change in their last bits, on every device together, and
+  small ones by more. A float32 call computes in float64 and rounds once.
+- **One dtype rule and one `device` keyword for `special`.** Every `special` function combines dtypes as NumPy 2
+  does: a Python number does not widen a float32 array (`special.stdtr(10, t32)` is float32). Every `special`
+  function takes `device=`, as `linalg` and `fft` functions do.
+
 ### Linear algebra
 
 - **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
@@ -86,6 +132,24 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the CPU and every GPU: the same computation as the Session's `cumsum` and `cumprod`, in one fixed order on every
   device (the running sum adds blocks of 64 values left to right, then the earlier blocks' total; up to 64 values that
   is numpy's left-to-right order).
+
+### Hierarchical clustering
+
+- **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
+  methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),
+  `cophenet`, `leaves_list` and `inconsistent`, on the CPU and every GPU, with the same bits everywhere. `linkage`
+  runs the merge loop `AgglomerativeClustering` runs.
+- **`AgglomerativeClustering.linkage_matrix_`** (added by Mojolearn; scikit-learn has no such attribute): the fit's merges as SciPy's linkage matrix (with
+  `compute_distances=True` or a `distance_threshold`), ready for a dendrogram; built when read, never at fit.
+- **Graph algorithms with SciPy's names.** `sparse.csgraph.laplacian`, `shortest_path`, `dijkstra` and
+  `minimum_spanning_tree` are new, and `connected_components` moved from the top level to
+  `sparse.csgraph.connected_components` (the top-level name is gone); scikit-learn's
+  `utils.graph.single_source_shortest_path_length` is new beside them. They run on the CPU and every GPU with the
+  same bits, ties fixed (the lower node wins a shortest-path tie; a spanning tree's ties go by weight, then the nodes).
+  `laplacian` returns the form it was given, as SciPy does (a dense array for a dense graph, CSR for a sparse one);
+  an unweighted single-source search runs breadth first, in parallel on every device. SpectralClustering,
+  LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
+  and FlowSOM results change where weights tie or round differently.
 
 ## 0.9.1
 

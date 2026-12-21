@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 334142095815704768;
+pub const SCHEMA_HASH: i64 = 842344588809537486;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -7491,7 +7491,7 @@ impl HDBSCAN {
 
     crate::runtime::estimator_members!("HDBSCAN", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-hdbscan-2");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-hdbscan-3");
     crate::runtime::model_file_members!("HDBSCAN", c"HDBSCAN");
 }
 
@@ -7536,6 +7536,7 @@ impl AgglomerativeClustering {
         #[doc = " The merges, one per row (`[m,2]`, I32)."] ro children_() -> Matrix<i32> = attribute_matrix(c"children_");
         #[doc = " The reference rows predict compares against (empty when none are kept) (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
         #[doc = " Merge distances (with `distance_threshold` or `compute_distances`) (`[m]`, F32)."] ro distances_() -> Matrix<f32> = attribute_matrix(c"distances_");
+        #[doc = " Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster (`[m,4]`, F64)."] ro linkage_matrix_() -> Matrix<f64> = attribute_matrix(c"linkage_matrix_");
         #[doc = " Number of clusters found (`scalar`, I64)."] ro n_clusters_() -> i64 = attribute_i64(c"n_clusters_");
         #[doc = " Number of Boruvka rounds of the minimum spanning tree (`scalar`, I64)."] ro n_boruvka_rounds_() -> i64 = attribute_i64(c"n_boruvka_rounds_");
         #[doc = " Connected components of the connectivity graph (`scalar`, I64)."] ro n_connected_components_() -> i64 = attribute_i64(c"n_connected_components_");

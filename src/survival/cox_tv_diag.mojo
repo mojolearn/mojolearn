@@ -43,7 +43,8 @@ fold's words). The path is O(rows of the path x baseline times) per subject. No 
 from std.math import nan
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids, segments, chi2_sf
+from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids, segments
+from core.tails64 import chi2_sf  # the one tail body (survival/common.mojo's alias removed)
 from survival.scan import I8P, flag_starts32, fixed_column_sums, seg_scan_mul
 from survival.cox import (
     CoxData, HostCoxSteps, cox_prepare, cox_m, cox_width, COX_EFRON,
