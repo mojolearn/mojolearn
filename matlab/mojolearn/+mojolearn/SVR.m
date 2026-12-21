@@ -34,7 +34,7 @@ classdef SVR < mojolearn.Model
         n_support_  % Number of support vectors.
         n_iter_  % Inner SMO iterations.
         n_gamma  % The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). Its core name is `_gamma`.
-        fit_status_  % 0 when the fit succeeded (a failed fit raises).
+        fit_status_  % 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
         shape_fit_  % The shape (n_samples, n_features) of the training X.
         n_features_in_  % Number of features seen during fit.
     end

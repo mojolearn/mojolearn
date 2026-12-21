@@ -1,0 +1,521 @@
+diff --git a/autograd/checks/gemm_cases.mojo b/autograd/checks/gemm_cases.mojo
+index 1ebc13a59f..b54def02ad 100644
+--- a/autograd/checks/gemm_cases.mojo
++++ b/autograd/checks/gemm_cases.mojo
+@@ -45,6 +45,7 @@ from sequence.exec_device import DeviceExec
+ from sequence.exec import HostExec
+ from autograd.ops import OP_AGK_GEMM_EPI
+ from sequence.gemm_packed_route import SEQ_GEMM_PACKED, SP_NONE, seq_gemm_packed_on
++from sequence.gemm_packed_route import SEQ_GEMM_PACKED_EPI, seq_gemm_packed_epi_kind
+ 
+ # GR_CELL, GR_TILE (the tiled family as the dispatch resolves it), GR_THIN_N,
+ # GR_THIN_M, GR_MICRO and GR_TILE16 forced, then the dispatch's own
+@@ -111,12 +112,16 @@ struct GemmTally(Movable):
+     var packed_routed: Int
+     var packed_host_diffs: Int
+     var packed_digest: UInt64
++    #: lane fx-leftovers-product: packed-rule epilogue cases whose follower
++    #: ran in the packed store (the GEMM store-epilogue arm with the packed arm)
++    var packed_fused: Int
+ 
+     def __init__(out self):
+         self.packed_cases = 0
+         self.packed_routed = 0
+         self.packed_host_diffs = 0
+         self.packed_digest = UInt64(1469598103934665603)
++        self.packed_fused = 0
+         self.cases = 0
+         self.launches = 0
+         self.host_diffs = 0
+@@ -473,6 +478,13 @@ def _run_packed[OP: Int](
+     if gemm_split_on[OP](a):
+         raise Error(name + ": a packed-rule case must not be a split-K shape")
+     var routed = seq_gemm_packed_on[OP](a) != SP_NONE
++    # lane fx-leftovers-product: a routed epilogue the packed store fuses
++    # (-D MOJOLEARN_GEMM_FAST_EPI=1 with the packed arm). The dispatch run
++    # below is then ONE launch (product and follower in the store), compared
++    # word for word with one thread a cell and the 16 x 16 tile.
++    comptime if OP != OP_GEMM:
++        if routed and seq_gemm_packed_epi_kind(a.i9, a.i10) != 0:
++            tally.packed_fused += 1
+     var cell = List[Float32]()
+     for run in range(3):  # driver-loop: over one thread a cell, the 16 x 16 tile, the dispatch
+         # C starts as other words every run, so a run that stored nothing fails
+@@ -575,18 +587,22 @@ def run_packed_cases(mut dev: DeviceExec, mut host: HostExec, mut tally: GemmTal
+     _run_packed[OP_GEMM](dev, host, tally, 3100, 530, 81, True, 0, True)
+     _run_packed[OP_GEMM_EPI](dev, host, tally, 4096, 256, 220, False, 2, True)
+     _run_packed[OP_AGK_GEMM_EPI](dev, host, tally, 4000, 300, 67, False, 6, True)
+-    # lane fx-leftovers-product: every follower kind of a packed-route product,
++    # lane fx-leftovers-product: every follower the packed store can fuse,
+     # at a wide-tile shape, a stepped-down shape and a ragged neighbour, in
+     # both layouts and on the flush seams: bias alone (1), bias + ReLU /
+     # logistic / tanh (2, 3, 4), bias with the softmax code (10: the word is
+     # left), act' of ReLU / logistic / tanh (6, 7, 8). Kind 5 (the L2
+-    # gradient) likewise. Each runs the product and the follower launch.
++    # gradient) is routed and keeps its follower launch. On a build without
++    # the store-epilogue arm these run the product and the follower launch:
++    # the same comparison, so the words are pinned on both arms.
+     for which in [1, 2, 3, 4, 10, 6, 7, 8, 5]:  # driver-loop: over the follower kinds
+         _run_packed[OP_GEMM_EPI](dev, host, tally, 3072, 512, 100, False, which, False)
+         _run_packed[OP_AGK_GEMM_EPI](dev, host, tally, 4096, 256, 128, True, which, False)
+         _run_packed[OP_GEMM_EPI](dev, host, tally, 3100, 530, 81, False, which, True)
+-    # TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the PACKED EPI clause (the count of epilogue cases fused into the packed store) deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+-    # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
++    print("PACKED EPI arm", 1 if SEQ_GEMM_PACKED_EPI else 0, "fused", tally.packed_fused)
++    comptime if SEQ_GEMM_PACKED_EPI:
++        if tally.packed_fused == 0:
++            raise Error("gemm_cases: the fused packed store is on and no epilogue case took it")
+     print(
+         "PACKED arm", 1 if SEQ_GEMM_PACKED else 0, "cases", tally.packed_cases,
+         "routed", tally.packed_routed, "host_diffs", tally.packed_host_diffs,
+diff --git a/gemm/checks/gemm_identical.mojo b/gemm/checks/gemm_identical.mojo
+index f7727388ab..b551ca014e 100644
+--- a/gemm/checks/gemm_identical.mojo
++++ b/gemm/checks/gemm_identical.mojo
+@@ -130,8 +130,11 @@ from core.step_phase import (
+ )
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+-# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the import of sequence.act_values act_value / act_bwd_value for the store epilogue kinds deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+-# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
++# lane fx-leftovers-product (2026-11-19): the activation followers' value
++# bodies, for the store epilogue kinds GEMM_EPI_BIAS_ACT and GEMM_EPI_ACT_BWD.
++# sequence/act_values.mojo imports sequence/ops.mojo and checks/numerics.mojo
++# only (no gemm import: no cycle).
++from sequence.act_values import act_value, act_bwd_value
+ from std.sys import llvm_intrinsic
+ from std.sys.compile import is_defined
+ # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
+@@ -8796,10 +8799,50 @@ def _kpack_gather[
+ # code recoverable at 8f3f639b13.
+ # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_LOADAHEAD.patch; record in docs/TOMBSTONES.md.
+ 
++# THE STORE EPILOGUE (`-D MOJOLEARN_GEMM_FAST_EPI=1`, default OFF, A/B owed: row gemm-seq-packed-epi-mlp). A
++# product whose output is only ever read by a follower launch over the same cells stores the follower's result,
++# so the follower launch is not issued. The kinds below are the followers' expressions, with `cell` the product's
++# stored cell (`ftz(root)`, contract 5g).
++# SAME BITS, by construction: the follower read the product back from memory
++# (the stored `ftz(root)` word) and flushed it again; here the same word is
++# flushed in a register (`ftz` is idempotent). One IEEE add, round to nearest
++# even, on the same two words in the same operand order, then the same flush.
++# NO CONTRACTION IS POSSIBLE on any column: both addends are results of `ftz`
++# (`checks/numerics.mojo`: NVIDIA `llvm.nvvm.fma.rn.ftz.f(x, 1.0, -0.0)` and a
++# NaN select, AMD a class test and a select, Apple a compare and a select, the
++# host the integer spelling), never of a bare product, so neither LLVM's
++# fp-contract nor ptxas has a multiply to fuse into this add.
+ # TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI, its transformer-backward use (NOISE, A/B round 1 NVIDIA L40S, job nvc-ab-20261119T125554Z-6f7afc: lm-train-step 0.98 = the row's other bases, samba-train-step 1.05) kinds 1 and 2 (GEMM_EPI_C_PLUS_CELL, GEMM_EPI_CELL_PLUS_C: the join to the destination word) and gemm_epi_cell; the numbers 1 and 2 are not reused deleted 2026-11-19 by lane/fx-arm-cleanup; code recoverable at a7c89e7558. The define stays for the packed sequence route's fused follower store (owed row gemm-seq-packed-epi-mlp).
+ # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI-transformer-backward.patch
+-# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the store epilogue kinds GEMM_EPI_NONE / PLUS_BIAS / BIAS_ACT / ACT_BWD and the EPI parameter, epi_p / epi_i operands and store branch of _kpack_kernel_body deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+-# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
++comptime GEMM_EPI_NONE = 0
++# lane/fx-gemm-worklist (2026-11-19, coordinator follow-up): kinds that read a SECOND buffer. They are served by
++# `identical_gemm_kpack_epi_ptr_kernel` only (below `_kpack_launch`), whose argument block carries the pointer
++# `epi_p` and one Int32 `epi_i`; the single-product kernel keeps its arguments and passes the
++# body a dead `dst` / 0. `-D MOJOLEARN_GEMM_FAST_EPI=1` territory. Launcher: gemm/neural_dispatch.mojo
++# `identical_gemm_leaf_ptr_epi_into`; entry and rule: sequence/gemm_packed_route.mojo `seq_gemm_packed_epi_kind` /
++# `seq_gemm_packed_epi_launch`; call site: sequence/exec_device.mojo; check: autograd/checks/gemm_cases.mojo.
++#   GEMM_EPI_PLUS_BIAS    ftz(ftz(cell) + ftz(epi_p[j]))   `add_bias_kernel`
++#                         (transformer/impl/llama/modeling_llama.mojo): `ftz(ftz(y) + ftz(bias[col]))`, y the
++#                         stored product word, col = the cell's column; same operand order, same flushes.
++comptime GEMM_EPI_PTR_FIRST = 3
++comptime GEMM_EPI_PLUS_BIAS = 3
++# lane fx-leftovers-product (2026-11-19): the sequence followers of a product (sequence/mlp.mojo `gemm_epi_tail`),
++# each kind the follower's own function called on the cell (sequence/act_values.mojo), so there is ONE spelling:
++#   GEMM_EPI_BIAS_ACT     ftz(act_value(ftz(ftz(cell) + ftz(epi_p[j])), epi_i))
++#                         `op_bias` then `op_act`: `st(C, add(ld(C), ld(b[j])))` stores ftz(ftz(c) + ftz(b[j])) (the
++#                         outer `st` flush is idempotent on `add`'s result); `op_act` reloads that word (`ld` flushes
++#                         a flushed word), applies `act_value`'s branch for the activation code `epi_i` and stores it
++#                         through `st`'s flush. Same operands, same order, same flushes. An activation code with no
++#                         branch (identity, softmax) leaves the word, as `op_act` does.
++#   GEMM_EPI_ACT_BWD      ftz(act_bwd_value(ftz(cell), ftz(epi_p[i n + j]), epi_i))
++#                         `op_act_bwd`: d = ld(C[t]), z = ld(p1[t]) (the forward activation, dense, row stride n),
++#                         `act_bwd_value`'s branch, `st`. `mul` and `sub` are sequence/ops.mojo's (the follower's).
++# SAME BITS as the follower launch by the argument above: the follower read the stored `ftz(root)`
++# word back and flushed it; here the same word is flushed in a register. PLUS_BIAS is `op_bias` alone as well
++# (`add(ld(C), ld(b[j]))` is `ftz(ftz(c) + ftz(b[j]))`, the expression above), so a sequence bias with no activation
++# takes kind 3.
++comptime GEMM_EPI_BIAS_ACT = 4
++comptime GEMM_EPI_ACT_BWD = 5
+ 
+ 
+ @always_inline
+@@ -8816,9 +8859,11 @@ def _kpack_step[DIAG: Int](a: Float32, b: Float32, acc: Float32) -> Float32:
+ 
+ # TOMBSTONE: MOJOLEARN_IDN_GEMM_NV_MICROTILE (loser: neural:gemm NV 1.15x slower, NVIDIA-only) deleted 2026-10-11 by c38d7bc89; code recoverable at c38d7bc89^.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_GEMM_NV_MICROTILE.patch
+-# The body of `identical_gemm_kpack_kernel` as an inlined helper (it was shared with the second-buffer epilogue
+-# kernel until that kernel's deletion, tombstone below `identical_gemm_kpack_kernel`). Its last two arguments:
+-# `raw_in` is the tile block index (`block_idx.x`) and `q_in` the leaf group (`block_idx.y` in group mode).
++# The body of `identical_gemm_kpack_kernel`, unchanged, as an inlined helper so the single-product kernel and the
++# second-buffer epilogue kernel (`identical_gemm_kpack_epi_ptr_kernel`, below `_kpack_launch`) run ONE body
++# (AGENTS.md part 6: a launched kernel is never called from another kernel). The only two edits to the body are
++# its last two arguments: `raw_in` is the tile block index (`block_idx.x` of a single-product launch) and `q_in`
++# the leaf group (`block_idx.y` there); the single-product kernel passes exactly those.
+ @always_inline
+ def _kpack_kernel_body[
+     RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int, GROUP: Bool, SAB: Bool,
+@@ -8827,6 +8872,7 @@ def _kpack_kernel_body[
+     DIAG: Int = 0,
+     HWFOLD: Bool = False,
+     GATHER: Bool = False,
++    EPI: Int = 0,
+ ](
+     dst: MutPointer[Float32, MutAnyOrigin],
+     a: MutPointer[Float32, MutAnyOrigin],
+@@ -8844,6 +8890,8 @@ def _kpack_kernel_body[
+     groups_in: Int32,
+     raw_in: Int32,
+     q_in: Int32,
++    epi_p: MutPointer[Float32, MutAnyOrigin],
++    epi_i: Int32,
+ ):
+     """DEVIATION 2599: the shipped per-window body over a PACKED page.
+ 
+@@ -9335,6 +9383,12 @@ def _kpack_kernel_body[
+     var outv = _fold_drain_local[NCELL, FS, HWFOLD](fl, occ)
+     comptime if DIAG == 4 or DIAG == 5:
+         outv = acc
++    # `EPI != 0` (all-leaves mode only) stores the follower's result, ONE store per cell: the detect seam's exact
++    # cell (FASTK) is chosen BEFORE the epilogue is applied, not written over the store afterwards.
++    comptime assert EPI == GEMM_EPI_NONE or (not GROUP and not SAB and DIAG == 0), (
++        "identical_gemm_kpack_kernel: the store epilogue is the all-leaves"
++        " store of the clean body (no group nodes, no sabotage, no DIAG)"
++    )
+     comptime for u4 in range(NR):
+         comptime for v7 in range(NCOL):
+             var gi = i0 + accrow + u4 * TR
+@@ -9355,8 +9409,21 @@ def _kpack_kernel_body[
+                         comptime if u4 == 0 and v7 == 0:
+                             if tid == 0:
+                                 cell = _gemm_step_arm_sabotage(cell)
++                    comptime if EPI != GEMM_EPI_NONE:
++                        comptime if FASTK:
++                            if _detect_recompute(sub_seen):
++                                cell = _rtf_cell(a, b, gi, gj, p_count, leaf, k, a_si, a_sp, b_sp, b_sj)
++                        comptime if EPI == GEMM_EPI_PLUS_BIAS:
++                            # `add_bias_kernel`'s expression on the stored word (lane/fx-gemm-worklist).
++                            cell = ftz(ftz(cell) + ftz(epi_p.unsafe_load(gj)))
++                        elif EPI == GEMM_EPI_BIAS_ACT:
++                            # `op_bias` then `op_act` on the stored word (lane fx-leftovers-product).
++                            cell = ftz(act_value(ftz(ftz(cell) + ftz(epi_p.unsafe_load(gj))), Int(epi_i)))
++                        elif EPI == GEMM_EPI_ACT_BWD:
++                            # `op_act_bwd` on the stored word and the forward activation of the same cell.
++                            cell = ftz(act_bwd_value(ftz(cell), ftz(epi_p.unsafe_load(gi * n + gj)), Int(epi_i)))
+                     dst.unsafe_store(gi * n + gj, cell)
+-    comptime if FASTK:
++    comptime if FASTK and EPI == GEMM_EPI_NONE:
+         # lane/amd-step-time: a step result of my cells was subnormal; every
+         # cell (or group node) this thread owns is recomputed exactly.
+         if _detect_recompute(sub_seen):
+@@ -9475,18 +9542,60 @@ def identical_gemm_kpack_kernel[
+     group mode `block_idx.y` is the leaf group. Same name, same arguments
+     and same launches as before the body moved into the helper.
+ 
+-    The comptime list is the body's."""
++    The comptime list is the body's without its last parameter (the store
++    epilogue kind, 0 here): every positional instantiation written against
++    the kernel before the split (13 parameters) names the same kernel. An
++    epilogue kind needs `identical_gemm_kpack_epi_ptr_kernel`."""
+     var q_in = Int32(0)
+     comptime if GROUP:
+         q_in = Int32(Int(block_idx.y))
+-    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, GROUP, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER](
++    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, GROUP, SAB, PAD, ALIGN, DIAG, HWFOLD, GATHER, GEMM_EPI_NONE](
+         dst, a, b, m_in, n_in, k_in, leaf_in, p_in, a_si_in, a_sp_in, b_sp_in, b_sj_in,
+-        gleaves_in, groups_in, Int32(Int(block_idx.x)), q_in,
++        gleaves_in, groups_in, Int32(Int(block_idx.x)), q_in, dst, Int32(0),
+     )
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the second-buffer epilogue kernel identical_gemm_kpack_epi_ptr_kernel (the fused store of a sequence follower in the packed body) deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+-# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
++@__llvm_metadata(MAX_THREADS_PER_BLOCK_METADATA=StaticTuple[Int32, 1](Int32(GEMM_KPACK_LAUNCH_BOUND)))
++def identical_gemm_kpack_epi_ptr_kernel[
++    RPT: Int, CPT: Int, TC: Int, KS: Int, FS: Int, PAGES: Int,
++    PAD: Int = 0,
++    ALIGN: Int = 4,
++    HWFOLD: Bool = False,
++    GATHER: Bool = False,
++    EPI: Int = 0,
++](
++    dst: MutPointer[Float32, MutAnyOrigin],
++    a: MutPointer[Float32, MutAnyOrigin],
++    b: MutPointer[Float32, MutAnyOrigin],
++    m_in: Int32,
++    n_in: Int32,
++    k_in: Int32,
++    leaf_in: Int32,
++    p_in: Int32,
++    a_si_in: Int32,
++    a_sp_in: Int32,
++    b_sp_in: Int32,
++    b_sj_in: Int32,
++    epi_p: MutPointer[Float32, MutAnyOrigin],
++    epi_i: Int32,
++):
++    """lane/fx-gemm-worklist (coordinator follow-up for lane fx-gemm-epi):
++    the all-leaves packed product whose store epilogue reads a SECOND
++    buffer. The single-product kernel's argument block without the two group
++    arguments, plus `epi_p` (the epilogue's operand: the bias row for
++    `GEMM_EPI_PLUS_BIAS` and `GEMM_EPI_BIAS_ACT`, the forward activations
++    for `GEMM_EPI_ACT_BWD`) and `epi_i` (the activation code of the two
++    activation kinds; unused by the bias alone). A kernel of its own so that
++    no existing launch gains an argument. Arm only
++    (`-D MOJOLEARN_GEMM_FAST_EPI=1`); launched by
++    `gemm/neural_dispatch.mojo` `identical_gemm_leaf_ptr_epi_into`."""
++    comptime assert EPI >= GEMM_EPI_PTR_FIRST, (
++        "identical_gemm_kpack_epi_ptr_kernel: for the epilogue kinds that read a second buffer"
++    )
++    _kpack_kernel_body[RPT, CPT, TC, KS, FS, PAGES, False, False, PAD, ALIGN, 0, HWFOLD, GATHER, EPI](
++        dst, a, b, m_in, n_in, k_in, leaf_in, p_in, a_si_in, a_sp_in, b_sp_in, b_sj_in,
++        Int32(0), Int32(0), Int32(Int(block_idx.x)), Int32(0), epi_p, epi_i,
++    )
+ 
+ 
+ # TOMBSTONE: MOJOLEARN_GEMM_FAST_WORKLIST (NOISE, A/B round 1 NVIDIA L40S, job nvc-ab-20261119T125554Z-6f7afc: lm-train-step 1.00, transformer-decode 1.00, lm-forward 0.93 once = another base run of the row) the work list: GEMM_FAST_WORKLIST, the GEMM_WORKLIST_* constants, gemm_worklist_mode, identical_gemm_kpack_list_kernel, _kpack_list_launch, _kpack_list_fold_launch, _worklist_spans_overlap and GemmWorklist deleted 2026-11-19 by lane/fx-arm-cleanup; code recoverable at a7c89e7558.
+diff --git a/gemm/neural_dispatch.mojo b/gemm/neural_dispatch.mojo
+index fdaee0da89..1680c8b61d 100644
+--- a/gemm/neural_dispatch.mojo
++++ b/gemm/neural_dispatch.mojo
+@@ -43,6 +43,11 @@ from gemm.checks.gemm_identical import (
+     GEMM_KPACK_RPT,GEMM_KPACK_CPT,GEMM_KPACK_KS,GEMM_KPACK_FS,GEMM_KPACK_PAD,GEMM_KPACK_ALIGN,
+     GEMM_KPACK_PAGE_GUARD_BYTES,GEMM_TILE_MIN_BLOCKS_DEFAULT,
+ )
++# lane fx-leftovers-product (2026-11-19): the store epilogue kinds that read a second buffer, and their kernel
++# (`identical_gemm_leaf_ptr_epi_into` below). The kinds are re-exported: sequence/gemm_packed_route.mojo imports them here.
++from gemm.checks.gemm_identical import (
++    identical_gemm_kpack_epi_ptr_kernel,GEMM_EPI_PLUS_BIAS,GEMM_EPI_BIAS_ACT,GEMM_EPI_ACT_BWD,
++)
+ # (Sweep 2026-11-15: with MOJOLEARN_IDN_NEURAL_GEMM_SCHEDULE (lane/expdel2-25-neural) and the NN07/NN12/NN16 arms deleted,
+ # NN01, NN02, NN07, NN09, NN10, NN11, NN12, NN15 and NN16 were all False. Removed with them: gemm/experiments/
+ # neural_streaming.mojo, neural_tiled.mojo, neural_plans.mojo, neural_grouped.mojo; here NEURAL_PAIR_ENABLED,
+@@ -315,8 +320,81 @@ def identical_gemm_leaf_ptr_into[RPT: Int,FS: Int](
+     )
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) GEMM_LEAF_PTR_EPI and identical_gemm_leaf_ptr_epi_into (the launcher of the fused packed store) deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+-# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
++#: lane fx-leftovers-product (2026-11-19; `-D MOJOLEARN_GEMM_FAST_EPI=1`, default OFF, A/B owed): whether this build
++#: fuses a sequence follower (bias, bias + activation, the activation derivative) into the packed store of
++#: `identical_gemm_leaf_ptr_epi_into`. The packed body's columns, as `GEMM_LEAF_PTR_COLUMN`; a GEMM sabotage build keeps
++#: the product and its follower launch (the epilogue is the clean body's store).
++comptime GEMM_LEAF_PTR_EPI = GEMM_LEAF_PTR_COLUMN and is_defined["MOJOLEARN_GEMM_FAST_EPI"]() and not ANY_SABOTAGE
++
++
++def identical_gemm_leaf_ptr_epi_into[RPT: Int,FS: Int,EPI: Int](
++    ctx: DeviceContext,
++    c: MutPointer[Float32,MutAnyOrigin],
++    a: MutPointer[Float32,MutAnyOrigin],
++    b: MutPointer[Float32,MutAnyOrigin],
++    m: Int,n: Int,k: Int,leaf: Int,p_count: Int,
++    a_si: Int,a_sp: Int,b_sp: Int,b_sj: Int,
++    epi_p: MutPointer[Float32,MutAnyOrigin],
++    epi_i: Int,
++) raises:
++    """`identical_gemm_leaf_ptr_into` with the follower in the product's store: ONE asynchronous all-leaves launch of
++    `identical_gemm_kpack_epi_ptr_kernel[..., EPI]` where the plain route issues the product and then a follower
++    launch over the same m n cells. `EPI` is `GEMM_EPI_PLUS_BIAS` (`epi_p` = the bias row, n words),
++    `GEMM_EPI_BIAS_ACT` (the bias row; `epi_i` = the activation code) or `GEMM_EPI_ACT_BWD` (`epi_p` = the forward
++    activations, m n words dense; `epi_i` = the activation code). The product's leaves, chain and fold are
++    `identical_gemm_leaf_ptr_into`'s; the kinds and the unchanged-bits argument are beside `GEMM_EPI_BIAS_ACT` in
++    gemm_identical.mojo. The same refusals; `epi_p` must not overlap `c` (a block stores C cells another block's
++    thread could otherwise read as the operand). The page, the grid and the first twelve arguments MIRROR
++    `identical_gemm_leaf_ptr_into` (and so `_kpack_launch`): a change there is made here too. Arm only: a build
++    without `GEMM_LEAF_PTR_EPI` raises before any launch (the caller's rule answers 0 there and never calls)."""
++    comptime assert RPT == GEMM_KPACK_RPT or RPT == TUNED_RPT, "identical_gemm_leaf_ptr_epi_into: the wide or the stepped-down packed tile"
++    comptime assert EPI == GEMM_EPI_PLUS_BIAS or EPI == GEMM_EPI_BIAS_ACT or EPI == GEMM_EPI_ACT_BWD, (
++        "identical_gemm_leaf_ptr_epi_into: a store epilogue kind that reads a second buffer"
++    )
++    comptime if not GEMM_LEAF_PTR_EPI:
++        raise Error("identical_gemm_leaf_ptr_epi_into: this build has no fused packed store (GEMM_LEAF_PTR_EPI is False)")
++    else:
++        if m<=0 or n<=0:
++            return
++        if k<=0 or leaf<=0 or p_count<=0 or (p_count-1)*leaf>=k or p_count*leaf<k:
++            raise Error("identical_gemm_leaf_ptr_epi_into: (leaf, p_count) does not partition k")
++        if p_count>(1<<(FS-1)):
++            raise Error("identical_gemm_leaf_ptr_epi_into: more leaves than this kernel's fold stack covers")
++        comptime NTH = TUNED_TPB
++        comptime TR = NTH // TUNED_TC
++        comptime BM = RPT * TR
++        comptime BN = GEMM_KPACK_CPT * TUNED_TC
++        comptime PAGE_BYTES = (BM * GEMM_KPACK_KS + TR * GEMM_KPACK_PAD + BN * GEMM_KPACK_KS + TUNED_TC * GEMM_KPACK_PAD) * 4
++        comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
++            TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
++        ]()
++        comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (
++            "identical_gemm_leaf_ptr_epi_into: one packed page of this geometry exceeds the column's shared limit"
++        )
++        # The epi-ptr kernel's comptime list: the single-product kernel's without GROUP, SAB and DIAG.
++        comptime kern = identical_gemm_kpack_epi_ptr_kernel[
++            RPT, GEMM_KPACK_CPT, TUNED_TC, GEMM_KPACK_KS, FS, PAGES,
++            GEMM_KPACK_PAD, GEMM_KPACK_ALIGN, True, True, EPI
++        ]
++        var g = _tile_grid(m,n,BM,BN,False)
++        ctx.enqueue_function[kern](
++            c,
++            a,
++            b,
++            Int32(m),
++            Int32(n),
++            Int32(k),
++            Int32(leaf),
++            Int32(p_count),
++            Int32(a_si),
++            Int32(a_sp),
++            Int32(b_sp),
++            Int32(b_sj),
++            epi_p,
++            Int32(epi_i),
++            grid_dim=(g[0], 1, 1),
++            block_dim=(NTH, 1, 1),
++        )
+ 
+ 
+ def identical_gemm[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
+diff --git a/sequence/exec_device.mojo b/sequence/exec_device.mojo
+index 895ee1be57..32af411d95 100644
+--- a/sequence/exec_device.mojo
++++ b/sequence/exec_device.mojo
+@@ -65,6 +65,7 @@ from sequence.gemm_tiled import (
+ from sequence.gemm_split import GEMM_SPLITK, OP_GK_SPLIT, gemm_split_args, gemm_split_on
+ # lane fx-gemm-seq-packed: the large products on the neural packed body (default since 2026-11-19, confirmed 2026-11-20)
+ from sequence.gemm_packed_route import SEQ_GEMM_PACKED, SP_NONE, GR_PROF_PACKED, seq_gemm_packed_on, seq_gemm_packed_launch
++from sequence.gemm_packed_route import SEQ_GEMM_PACKED_EPI, seq_gemm_packed_epi_kind, seq_gemm_packed_epi_launch
+ # The matrix-units route of a `fast` build on NVIDIA and AMD (default there since 2026-11-20, A/B abf2).
+ from sequence.gemm_matrix_units_route import (
+     SEQ_GEMM_MATRIX_UNITS, SMU_NONE, seq_gemm_matrix_units_on, seq_gemm_matrix_units_launch,
+@@ -1427,8 +1428,15 @@ struct DeviceExec(Exec, Movable):
+                 OP == OP_GEMM or OP == OP_AGK_GEMM_EPI or OP == OP_GEMM_EPI):
+             var packed_geom = seq_gemm_packed_on[OP](a)
+             if packed_geom != SP_NONE:
+-                # TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) the fused-store branch ahead of the product and follower launch pair deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+-                # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
++                # lane fx-leftovers-product (with -D MOJOLEARN_GEMM_FAST_EPI=1, default OFF, A/B owed): a bias,
++                # bias + activation or activation-derivative follower runs in the packed store, so the pair
++                # below is one launch. Per call under both arms: two integer tests more, one launch fewer.
++                comptime if SEQ_GEMM_PACKED_EPI and OP != OP_GEMM:
++                    var fused_kind = seq_gemm_packed_epi_kind(a.i9, a.i10)
++                    if fused_kind != 0:
++                        seq_gemm_packed_epi_launch(self.ctx, a, packed_geom, fused_kind)
++                        self.execution_profile.kernel()
++                        return
+                 seq_gemm_packed_launch(self.ctx, a, packed_geom)
+                 self.execution_profile.kernel()
+                 comptime if OP != OP_GEMM:
+diff --git a/sequence/gemm_packed_route.mojo b/sequence/gemm_packed_route.mojo
+index 5ef406bff0..8f1a3c2269 100644
+--- a/sequence/gemm_packed_route.mojo
++++ b/sequence/gemm_packed_route.mojo
+@@ -71,6 +71,16 @@ reloads `ld(C) = ftz(ftz(acc)) = acc`, so its operands and operations are the
+ tile's in-register epilogue's (sequence/mlp.mojo, "the tape's in-register
+ epilogue").
+ 
++THE FUSED STORE (lane fx-leftovers-product, 2026-11-19; this route together
++with `-D MOJOLEARN_GEMM_FAST_EPI=1`, default OFF, A/B owed). A follower that
++is a bias, a bias and an activation, or the activation derivative runs in the
++packed body's own store (`seq_gemm_packed_epi_kind`,
++`seq_gemm_packed_epi_launch`): ONE launch where the pair above is two, and
++one pass over C where the follower made a second. The kinds are the
++follower's functions called on the cell (gemm_identical.mojo, beside
++`GEMM_EPI_BIAS_ACT`): the same words. EPI_L2GRAD (two float operands) keeps
++its follower launch.
++
+ NOT ROUTED (today's route kept): the accumulate form (i7 != 0: the chain's
+ seed is C, the packed body's is +0.0), a C that is not dense (i8 != N), the
+ column-sum launches (i11 != 0), every product the split-K rule or the coop
+@@ -117,6 +127,14 @@ from gemm.neural_dispatch import (
+     GEMM_LEAF_PTR_KS, GEMM_LEAF_PTR_MIN_BLOCKS,
+     identical_gemm_leaf_ptr_into,
+ )
++# lane fx-leftovers-product (2026-11-19): the fused store of a follower (`-D MOJOLEARN_GEMM_FAST_EPI=1` on this route).
++from gemm.neural_dispatch import (
++    GEMM_LEAF_PTR_EPI, GEMM_EPI_PLUS_BIAS, GEMM_EPI_BIAS_ACT, GEMM_EPI_ACT_BWD,
++    identical_gemm_leaf_ptr_epi_into,
++)
++from sequence.act_values import ACT_IDENTITY
++# `op_gemm_epi`'s codes for i9 (sequence/mlp.mojo; sequence/gemm_tiled.mojo imports them the same way).
++from sequence.mlp import EPI_BIAS_ACT, EPI_ACT_BWD
+ 
+ #: The route switch. IDENTICAL on the NVIDIA and AMD columns (`GEMM_LEAF_PTR_COLUMN`);
+ #: never Apple, whose sequence GEMM is not tiled (SEQ_GEMM_TILED).
+@@ -214,8 +232,7 @@ def seq_gemm_packed_launch(ctx: DeviceContext, a: Args, geom: Int) raises:
+         )
+ 
+ 
+-# The fused store of a follower (this route with `-D MOJOLEARN_GEMM_FAST_EPI=1`: a bias, a bias and an activation, or
+-# the activation derivative computed in the packed body's own store, one launch for two) was measured and deleted:
++#: The fused store of a follower: this route (default) with the GEMM store-epilogue arm (default off).
+ # A/B round 3, 2026-11-20 (lane fx-verdicts5; NVIDIA L40S host 2ef132a6de04, wheel 28a780604c and its B set, base and
+ # arm back to back in one pod job, tag nvc-ab-20261120T063324Z-c630ad, workers on the GPU's NUMA node 0; digests and
+ # quality equal on all 8 cells). Follower launch (default) -> fused store ms: fit mlp-clf istella 862.9 -> 850.5
+@@ -224,6 +241,66 @@ def seq_gemm_packed_launch(ctx: DeviceContext, a: Args, geom: Int) raises:
+ # 15.83 -> 16.59 (1.048), one call each, and their warm-up calls say the same (29.0 -> 33.2, 17.0 -> 17.8).
+ # NOT PROMOTED: MIXED. The fits gain 1.3 to 1.6 % (the fit rows' bases agree to 0.6 % in this job) and the predict of
+ # the wide input loses 5 to 22 %; the arm's rule wants every fit and infer faster. The neighbouring and non-board
+-# shapes of its row were not timed. The follower launch (OP_GEMM_EPI_TAIL) is the one form.
+-# TOMBSTONE: MOJOLEARN_GEMM_FAST_EPI (MIXED, not promoted: A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, digests equal on 8 cells: mlp fits 0.984-0.987, infer taxi 0.971 / 0.975, infer istella 1.218 / 1.048) SEQ_GEMM_PACKED_EPI, seq_gemm_packed_epi_kind, _seq_gemm_packed_epi_go and seq_gemm_packed_epi_launch deleted 2026-11-22 by lane/verdicts-apply; code recoverable at 5dfd4a2e67.
+-# Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_EPI.patch; record in docs/TOMBSTONES.md.
++# shapes of its row were not timed. Default stays the follower launch. OWED DELETION (not done by lane fx-verdicts5:
++# the kernel family is in gemm/checks/gemm_identical.mojo and was already cut once without a compile): this
++# constant, seq_gemm_packed_epi_kind / _go / _launch below and the branch in sequence/exec_device.mojo _launch;
++# gemm/neural_dispatch.mojo GEMM_LEAF_PTR_EPI, GEMM_EPI_* and identical_gemm_leaf_ptr_epi_into;
++# identical_gemm_kpack_epi_ptr_kernel; the PACKED EPI clause of autograd/checks/gemm_cases.mojo;
++# checks/native_tests/transformer_backward_packed.mojo's epi build and its pixi task; then the refusal of
++# MOJOLEARN_GEMM_FAST_EPI.
++comptime SEQ_GEMM_PACKED_EPI = SEQ_GEMM_PACKED and GEMM_LEAF_PTR_EPI
++
++
++@always_inline
++def seq_gemm_packed_epi_kind(epi: Int, act: Int) -> Int:
++    """The GEMM_EPI_* kind the packed store fuses for `op_gemm_epi`'s
++    (i9, i10), 0 when the follower keeps its own launch (no follower, the
++    L2 gradient, an unknown code, or a build without the fused store).
++    A bias with activation 0 or ACT_IDENTITY is the bias alone, as
++    `gemm_epi_tail` runs no `op_act` for 0 and `op_act` leaves identity."""
++    comptime if not SEQ_GEMM_PACKED_EPI:
++        return 0
++    if epi == EPI_BIAS_ACT:
++        if act == 0 or act == ACT_IDENTITY:
++            return GEMM_EPI_PLUS_BIAS
++        return GEMM_EPI_BIAS_ACT
++    if epi == EPI_ACT_BWD:
++        return GEMM_EPI_ACT_BWD
++    return 0
++
++
++def _seq_gemm_packed_epi_go[EPI: Int](ctx: DeviceContext, a: Args, geom: Int) raises:
++    """One fused launch of kind `EPI` at geometry `geom`: the operands of
++    `seq_gemm_packed_launch`, plus p3 (the bias row or the forward
++    activations) and i10 (the activation code)."""
++    comptime if SEQ_GEMM_PACKED_EPI:
++        var pc = a.p2.unsafe_origin_cast[MutAnyOrigin]()
++        var pa = a.p0.unsafe_origin_cast[MutAnyOrigin]()
++        var pb = a.p1.unsafe_origin_cast[MutAnyOrigin]()
++        var pe = a.p3.unsafe_origin_cast[MutAnyOrigin]()
++        comptime if GEMM_LEAF_PTR_SMALL_ON:
++            if geom == SP_SMALL:
++                identical_gemm_leaf_ptr_epi_into[GEMM_LEAF_PTR_RPT_SMALL, GEMM_LEAF_PTR_FS_SMALL, EPI](
++                    ctx, pc, pa, pb, a.i0, a.i1, a.i2, a.i2, 1, a.i3, a.i4, a.i5, a.i6, pe, a.i10
++                )
++                return
++        identical_gemm_leaf_ptr_epi_into[GEMM_LEAF_PTR_RPT_WIDE, GEMM_LEAF_PTR_FS_WIDE, EPI](
++            ctx, pc, pa, pb, a.i0, a.i1, a.i2, a.i2, 1, a.i3, a.i4, a.i5, a.i6, pe, a.i10
++        )
++
++
++def seq_gemm_packed_epi_launch(ctx: DeviceContext, a: Args, geom: Int, kind: Int) raises:
++    """The product AND its follower of an epilogue launch
++    `seq_gemm_packed_on` selected, in one launch: `kind` is
++    `seq_gemm_packed_epi_kind(a.i9, a.i10)`, not 0. Asynchronous, no
++    workspace, no wait; nothing is looked up or allocated. The caller issues
++    no OP_GEMM_EPI_TAIL after it."""
++    comptime if SEQ_GEMM_PACKED_EPI:
++        if kind == GEMM_EPI_PLUS_BIAS:
++            _seq_gemm_packed_epi_go[GEMM_EPI_PLUS_BIAS](ctx, a, geom)
++        elif kind == GEMM_EPI_BIAS_ACT:
++            _seq_gemm_packed_epi_go[GEMM_EPI_BIAS_ACT](ctx, a, geom)
++        elif kind == GEMM_EPI_ACT_BWD:
++            _seq_gemm_packed_epi_go[GEMM_EPI_ACT_BWD](ctx, a, geom)
++        else:
++            raise Error("seq_gemm_packed_epi_launch: not a fused store kind")

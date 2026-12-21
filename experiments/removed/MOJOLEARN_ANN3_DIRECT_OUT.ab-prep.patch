@@ -1,0 +1,125 @@
+diff --git a/bindings/_mojolearn_x_ann.mojo b/bindings/_mojolearn_x_ann.mojo
+index 93ada72851..dc14547c12 100644
+--- a/bindings/_mojolearn_x_ann.mojo
++++ b/bindings/_mojolearn_x_ann.mojo
+@@ -47,7 +47,10 @@ def ivf_pq_build_binding(addrs: PythonObject, params: PythonObject) raises -> Py
+     # (IVF_PQ_ONE_UPLOAD with IVF_BUILD_FROM_POINTER) the n x dim copy is gone
+     # The codes go from the device straight into the caller's array (lane
+     # fx-ann-fit-nocopy, 2026-11-20: the default; before, a result list the
+-    # size of the codes and a copy out of it), through the pooled pinned stages.
++    # size of the codes and a copy out of it). The opt-in `ANN3_DIRECT_OUT`
++    # (lane ann-apple3) now only chooses the copy inside the build
++    # (x_ann/ivf_pq_device.mojo): one raw copy into the pageable array
++    # in place of the pooled pinned stages.
+     # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (unmeasured opt-in arm: codes written by the device into the caller's array) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 418bb3c6c3.
+     # Restore: git apply experiments/removed/MOJOLEARN_ANN3_DIRECT_OUT.expdel2-01-base.patch
+     # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+diff --git a/core/experiment_guards_cluster.mojo b/core/experiment_guards_cluster.mojo
+index 69ee9c7148..aea32906b9 100644
+--- a/core/experiment_guards_cluster.mojo
++++ b/core/experiment_guards_cluster.mojo
+@@ -627,9 +627,6 @@ def _check_configuration() -> Bool:
+     # TOMBSTONE: MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+     comptime assert not is_defined["MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: the label columns copy the same int32 words on both arms; the B arm only added the int64 widening, two device min/max reductions and the narrowing back; ab3 2026-11-18 had left it undecided, geomean 0.947); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_KNN_I32_LABEL_RANGE_OLD.ab-prep.patch"
+-    # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch; record in docs/TOMBSTONES.md.
+-    comptime assert not is_defined["MOJOLEARN_ANN3_DIRECT_OUT"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: the IVF-PQ / IVF-SQ codes reach the caller's array by a plain copy on both arms, the same bytes; the arm only chose a raw pageable copy over the pooled pinned stages); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch"
+     # ---- end lane ab-prep-classical
+     return True
+ 
+diff --git a/x_ann/ivf_pq_device.mojo b/x_ann/ivf_pq_device.mojo
+index 88b0b044f7..d4d2559897 100644
+--- a/x_ann/ivf_pq_device.mojo
++++ b/x_ann/ivf_pq_device.mojo
+@@ -12,7 +12,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
+ from x_ann.device_ctx import x_ann_ctx
+ from x_ann.stage_timer import AnnStages
+ from x_ann.switches import (
+-    ANN3_HOST_PASSES, ANN3_PQ_SEED, ANN3_ROW_THREADS, IDN_PQ_DEVICE_CODEBOOKS,
++    ANN3_DIRECT_OUT, ANN3_HOST_PASSES, ANN3_PQ_SEED, ANN3_ROW_THREADS, IDN_PQ_DEVICE_CODEBOOKS,
+     IDN_PQ_TRAINSET_STRIDED, IDN_PQ_TRAIN_ROWS_PER_CODE,
+     IVF_PQ_ONE_UPLOAD,
+ )
+@@ -423,7 +423,8 @@ def ivf_pq_build_device(
+     """`codes_addr`: the address of the caller's n x pq_dim int32 array; the
+     codes are downloaded straight into it and the returned index's `codes`
+     is EMPTY (lane fx-ann-fit-nocopy, 2026-11-20: through the pooled pinned
+-    stages, `download_i32_into`). 0: the codes come
++    stages, `download_i32_into`; under the opt-in `ANN3_DIRECT_OUT`, lane
++    ann-apple3, one raw copy into the pageable array). 0: the codes come
+     back in the index (the checks). `x_addr` (lane fg-ivf A3): the
+     caller's n x dim float32 rows, read in place by the coarse build when `x`
+     is empty (`IVF_PQ_ONE_UPLOAD` with `IVF_BUILD_FROM_POINTER`)."""
+@@ -558,8 +559,11 @@ def _ivf_pq_build_impl[resident: Bool](
+         if codes_addr != 0:
+             # lane fx-ann-fit-nocopy (2026-11-20): into the caller's array.
+             # Gone: a result list the size of the codes and the copy out of it.
+-            # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-            download_i32_into(ctx, dcodes, n * pq_dim, HI32(unsafe_from_address=codes_addr))
++            comptime if ANN3_DIRECT_OUT:
++                ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=codes_addr), src_buf=dcodes)
++                ctx.synchronize()
++            else:
++                download_i32_into(ctx, dcodes, n * pq_dim, HI32(unsafe_from_address=codes_addr))
+         else:
+             codes = download_i32(ctx, dcodes, n * pq_dim)
+         st.host("encode")
+@@ -869,9 +873,14 @@ def ivf_sq_build_device_ptr(
+     download_f32_into(ctx, dvmin, dim, vmin_p)
+     download_f32_into(ctx, ddelta, dim, delta_p)
+     # The codes go into the caller's array through the pooled pinned stages
+-    # (`download_i32_into`).
+-    # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    download_i32_into(ctx, dcodes, n * dim, codes_p)
++    # (`download_i32_into`). The opt-in `ANN3_DIRECT_OUT` (lane ann-apple3,
++    # Apple FAST, paused and unmeasured) keeps its one raw copy into the
++    # pageable array as the arm.
++    comptime if ANN3_DIRECT_OUT:
++        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(codes_p)), src_buf=dcodes)
++        ctx.synchronize()
++    else:
++        download_i32_into(ctx, dcodes, n * dim, codes_p)
+     st.host("encode")
+     # the rows are named here, after the drains above
+     _ = len(x)
+diff --git a/x_ann/ops_entry_device_fit.mojo b/x_ann/ops_entry_device_fit.mojo
+index 4069809e2a..b158193872 100644
+--- a/x_ann/ops_entry_device_fit.mojo
++++ b/x_ann/ops_entry_device_fit.mojo
+@@ -47,7 +47,8 @@ def ann_ivf_pq_build_device_run(a: List[Int], p: List[Int]) raises -> Int:
+     """`x_ann_ivf_pq_build`: a x, centers, offsets, list_indices, codebooks,
+     codes; p n, dim, n_lists, kmeans_n_iters, seed, pq_dim, pq_bits,
+     pq_kmeans_n_iters. Returns n. The codes go from the device straight
+-    into the caller's array (lane fx-ann-fit-nocopy)."""
++    into the caller's array (lane fx-ann-fit-nocopy; the opt-in
++    `ANN3_DIRECT_OUT` chooses the copy inside the build)."""
+     if len(a) != 6 or len(p) != 8:
+         raise Error("x_ann_ivf_pq_build: need 6 addresses and 8 parameters")
+     var n = p[0]
+diff --git a/x_ann/switches.mojo b/x_ann/switches.mojo
+index a063cbbfce..434dc09720 100644
+--- a/x_ann/switches.mojo
++++ b/x_ann/switches.mojo
+@@ -70,15 +70,16 @@ comptime ANN3_TSNE_RB64 = is_defined["MOJOLEARN_ANN3_TSNE_RB64"]()
+ # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ 
+ #: The IVF-PQ (non-resident) and IVF-SQ builds bring their code arrays
+-#: (n x pq_dim and n x dim int32) into the caller's arrays through the pooled
+-#: pinned stages (`download_i32_into`); the opt-in raw pageable copy is gone.
++#: (n x pq_dim and n x dim int32) into the caller's arrays with one raw
++#: device copy into the pageable array, in place of the pooled pinned
++#: stages (`download_i32_into`). Since lane fx-ann-fit-nocopy (2026-11-20)
++#: the codes go into the caller's arrays by default (no result list, no
++#: copy out); the switch only chooses the copy. Plain copies: no bit moves.
++comptime ANN3_DIRECT_OUT = is_defined["MOJOLEARN_ANN3_DIRECT_OUT"]()
+ # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 09d08d6e01.
+ # Restore: git apply experiments/removed/MOJOLEARN_ANN3_DIRECT_OUT.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+ # (Sweep 2026-11-15: comptime ANN3_DIRECT_OUT removed; its two readers in x_ann/ivf_pq_device.mojo folded.)
+-# (2026-11-23: the restore above had re-added the comptime and both readers; they are gone again, now for good.)
+-# TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch; record in docs/TOMBSTONES.md.
+ 
+ #: The coarse quantizer's FAST training sample is gathered row by row with
+ #: memcpy into a list made by length (one append per float otherwise).

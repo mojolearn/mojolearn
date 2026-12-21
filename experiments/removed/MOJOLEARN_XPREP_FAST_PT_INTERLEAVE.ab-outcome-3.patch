@@ -1,0 +1,228 @@
+diff --git b/x_prep/prep_stateless_native_run.mojo a/x_prep/prep_stateless_native_run.mojo
+index 12b36fe29d..86ed502b06 100644
+--- b/x_prep/prep_stateless_native_run.mojo
++++ a/x_prep/prep_stateless_native_run.mojo
+@@ -7,7 +7,7 @@ Mojo. Imports no Python. The binding keeps UNPACK (fields, the tier, the
+ entry words `_fam`/`_pt_flags`, the work switch) and PACK (fitted arrays), and
+ runs each program through the shared transport as before."""
+ from std.os import getenv
+-from std.sys.compile import get_defined_int
++from std.sys.compile import is_defined, get_defined_int
+ from core.preprocessing_program import prep_program_stage as _stage
+ 
+ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+@@ -250,8 +250,10 @@ def _power_program(mut program: List[Int32], mut layout: PrepLayout, fam: Int, f
+         var spec = _pt_spec_depth(n, d) if identical else 0
+         if spec:
+             var mmax = max((1 << spec) - 1, 2)
+-            # TOMBSTONE: MOJOLEARN_XPREP_FAST_PT_INTERLEAVE (NOISE/LOSER: NV L40S 4 cells, median 1.02, 1.01..1.03) deleted 2026-11-24 by lane/o3-prep (lane ab-outcome-3); code recoverable at c23cb55fda.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_PT_INTERLEAVE.ab-outcome-3.patch
++            var il = 0
++            # lane fx-env-dead (2026-11-18): was the run-time env read MOJOLEARN_XPREP_PT_INTERLEAVE=1; default off
++            if not tiled and is_defined["MOJOLEARN_XPREP_FAST_PT_INTERLEAVE"]():
++                il = 1
+             var state = layout.alloc(PT_STATE * d)
+             var leval = layout.alloc(d)
+             var spl = layout.alloc(d * mmax)
+@@ -279,15 +281,15 @@ def _power_program(mut program: List[Int32], mut layout: PrepLayout, fam: Int, f
+                 var steps = 2 if k0 == 0 else min(spec, PT_EVALS - 1 - k0)
+                 var m = 2 if k0 == 0 else (1 << steps) - 1
+                 _stage(program, OP_PT_SPTS, d, state, leval, spl, m, k0)
+-                _stage(program, OP_PT_SMAP, m * n * d, xo, n, d, method, spl, m, tv, lg)
++                _stage(program, OP_PT_SMAP, m * n * d, xo, n, d, method, spl, m, tv, lg, il)
+                 if fam_pt:
+                     var first = 1 if k0 == 0 else 0
+-                    _stage(program, OP_PTB_PART1, nb * d * m, xo, n, d, method, tv, m, state, bps, bpc, bpj, nb, first)
++                    _stage(program, OP_PTB_PART1, nb * d * m, xo, n, d, method, tv, m, state, bps, bpc, bpj, nb, first, il)
+                     _stage(program, OP_PTB_MEAN, d * m, bps, bpc, bpj, nb, d, m, state, bmean, bcnt, first)
+-                    _stage(program, OP_PTB_PART2, nb * d * m, tv, n, d, m, state, bmean, bcnt, bss, nb)
++                    _stage(program, OP_PTB_PART2, nb * d * m, tv, n, d, m, state, bmean, bcnt, bss, nb, il)
+                     _stage(program, OP_PTB_FIN, d * m, bss, nb, d, m, state, spl, vals, bcnt)
+                 else:
+-                    _stage(program, OP_PT_SFOLD, d * m, xo, n, d, method, tv, m, state, spl, vals, 1 if k0 == 0 else 0)
++                    _stage(program, OP_PT_SFOLD, d * m, xo, n, d, method, tv, m, state, spl, vals, 1 if k0 == 0 else 0, il)
+                 _stage(program, OP_PT_SRES, d, state, leval, m, vals, k0, steps, lam)
+                 k0 += steps
+         else:
+@@ -318,9 +320,9 @@ def _power_program(mut program: List[Int32], mut layout: PrepLayout, fam: Int, f
+                 _stage(program, OP_PT_MAP, n * d, xo, n, d, method, leval, tv, 0 if tiled else lg + 1)
+                 if fam_pt:
+                     var first = 1 if k == 0 else 0
+-                    _stage(program, OP_PTB_PART1, nb * d, xo, n, d, method, tv, 1, state, bps, bpc, bpj, nb, first)
++                    _stage(program, OP_PTB_PART1, nb * d, xo, n, d, method, tv, 1, state, bps, bpc, bpj, nb, first, 0)
+                     _stage(program, OP_PTB_MEAN, d, bps, bpc, bpj, nb, d, 1, state, bmean, bcnt, first)
+-                    _stage(program, OP_PTB_PART2, nb * d, tv, n, d, 1, state, bmean, bcnt, bss, nb)
++                    _stage(program, OP_PTB_PART2, nb * d, tv, n, d, 1, state, bmean, bcnt, bss, nb, 0)
+                     _stage(program, OP_PTB_STEP, d, xo, n, d, method, tv, k, state, leval, lam, bss, nb, bcnt)
+                 else:
+                     _stage(program, OP_PT_FOLD, d, xo, n, d, method, tv, k, state, leval, lam)
+diff --git b/x_prep/pt_blocked.mojo a/x_prep/pt_blocked.mojo
+index 2bb46b7520..dfa8011a64 100644
+--- b/x_prep/pt_blocked.mojo
++++ a/x_prep/pt_blocked.mojo
+@@ -50,17 +50,24 @@ from x_prep.blocked import _span
+ comptime IDN_PT_BLOCKED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_XPREP_FAST_PT_INTERLEAVE (NOISE/LOSER: NV L40S 4 cells, median 1.02, 1.01..1.03) deleted 2026-11-24 by lane/o3-prep (lane ab-outcome-3); code recoverable at c23cb55fda.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_PT_INTERLEAVE.ab-outcome-3.patch
+ @always_inline
+-def _t_base(T: Int, n: Int, M: Int, c: Int, j: Int) -> Int:
++def _t_base(T: Int, n: Int, M: Int, c: Int, j: Int, il: Int) -> Int:
+     """Candidate j of column c: the offset of its row 0 transform
+-    (`pt_smap_unit`'s layout; row i is the next word)."""
++    (`pt_smap_unit`'s layouts; row i is `_t_stride` words further each)."""
++    if il != 0:
++        return T + c * n * M + j
+     return T + (c * M + j) * n
+ 
+ 
++@always_inline
++def _t_stride(M: Int, il: Int) -> Int:
++    if il != 0:
++        return M
++    return 1
++
++
+ def ptb_part1_unit(t: Int, f: FP, q: IP):
+-    """q = [X, n, d, METHOD, T, M, STATE, PS, PC, PJ, nb, FIRST];
++    """q = [X, n, d, METHOD, T, M, STATE, PS, PC, PJ, nb, FIRST, IL];
+     t = (b*d + c)*M + j. Over the block's rows ascending from zero, as
+     `pt_fold_unit`'s first pass takes a row: PS[t] = the sum of candidate
+     j's transforms and PC[t] = the rows taken (FIRST != 0: the rows whose X
+@@ -82,7 +89,9 @@ def ptb_part1_unit(t: Int, f: FP, q: IP):
+     if raw(f, S + 7) != Float32(0):
+         return
+     var first = p(q, 11) != 0
+-    var Tc = _t_base(p(q, 4), n, M, c, j)
++    var il = p(q, 12)
++    var Tc = _t_base(p(q, 4), n, M, c, j, il)
++    var ts = _t_stride(M, il)
+     var r = _span(b, n)
+     var cnt = 0
+     var sm = Float32(0)
+@@ -93,7 +102,7 @@ def ptb_part1_unit(t: Int, f: FP, q: IP):
+             var x = ld(f, X + i * d + c)
+             if is_nan(x):
+                 continue
+-            sm = add(sm, raw(f, Tc + i))
++            sm = add(sm, raw(f, Tc + i * ts))
+             if want_j:
+                 if method == 1:
+                     sj = add(sj, logf(x))
+@@ -108,7 +117,7 @@ def ptb_part1_unit(t: Int, f: FP, q: IP):
+         # the starting round counted n rows (STATE[9]): no NaN row, every word is added untested
+         var no_nan = ldi(f, S + 9) == n
+         for i in range(r[0], r[1]):
+-            var tv = raw(f, Tc + i)
++            var tv = raw(f, Tc + i * ts)
+             if not no_nan and is_nan(tv):
+                 continue
+             sm = add(sm, tv)
+@@ -151,7 +160,7 @@ def ptb_mean_unit(t: Int, f: FP, q: IP):
+ 
+ 
+ def ptb_part2_unit(t: Int, f: FP, q: IP):
+-    """q = [T, n, d, M, STATE, MEAN, CNT, PSS, nb]; t = (b*d + c)*M + j.
++    """q = [T, n, d, M, STATE, MEAN, CNT, PSS, nb, IL]; t = (b*d + c)*M + j.
+     Over the block's rows ascending from zero, as `pt_fold_unit`'s second
+     pass takes a row (every row when CNT == n, else the rows whose transform
+     is not NaN): PSS[t] = the sum of (T - MEAN)^2; zero when CNT == 0."""
+@@ -166,18 +175,20 @@ def ptb_part2_unit(t: Int, f: FP, q: IP):
+     var S = p(q, 4) + c * PT_STATE
+     if raw(f, S + 7) != Float32(0):
+         return
+-    var Tc = _t_base(p(q, 0), n, M, c, j)
++    var il = p(q, 9)
++    var Tc = _t_base(p(q, 0), n, M, c, j, il)
++    var ts = _t_stride(M, il)
+     var cnt = ldi(f, p(q, 6) + u)
+     var mean = raw(f, p(q, 5) + u)
+     var r = _span(b, n)
+     var ss = Float32(0)
+     if cnt == n and n > 0:
+         for i in range(r[0], r[1]):
+-            var e = sub(raw(f, Tc + i), mean)
++            var e = sub(raw(f, Tc + i * ts), mean)
+             ss = add(ss, mul(e, e))
+     elif cnt > 0:
+         for i in range(r[0], r[1]):
+-            var tv = raw(f, Tc + i)
++            var tv = raw(f, Tc + i * ts)
+             if is_nan(tv):
+                 continue
+             var e = sub(tv, mean)
+diff --git b/x_prep/transform.mojo a/x_prep/transform.mojo
+index 3cc3247106..7b3c2112e7 100644
+--- b/x_prep/transform.mojo
++++ a/x_prep/transform.mojo
+@@ -648,19 +648,30 @@ def pt_spts_unit(t: Int, f: FP, q: IP):
+ 
+ 
+ def pt_smap_unit(t: Int, f: FP, q: IP):
+-    """q = [X, n, d, METHOD, SPL, M, T, LG]; `pt_map_unit`'s word at
+-    candidate j's point for row i of column c, each candidate's column
+-    contiguous: T[(c*M + j)*n + i], t = (c*M + j)*n + i."""
+-    # TOMBSTONE: MOJOLEARN_XPREP_FAST_PT_INTERLEAVE (NOISE/LOSER: NV L40S 4 cells, median 1.02, 1.01..1.03) deleted 2026-11-24 by lane/o3-prep (lane ab-outcome-3); code recoverable at c23cb55fda.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_PT_INTERLEAVE.ab-outcome-3.patch
++    """q = [X, n, d, METHOD, SPL, M, T, LG, IL]; `pt_map_unit`'s word at
++    candidate j's point for row i of column c. IL = 0: each candidate's
++    column contiguous, T[(c*M + j)*n + i], t = (c*M + j)*n + i; IL = 1: one
++    row's candidates side by side, T[(c*n + i)*M + j], t = (i*d + c)*M + j
++    (MOJOLEARN_XPREP_PT_INTERLEAVE; the same words either way)."""
+     var n = p(q, 1)
+     var d = p(q, 2)
+     var M = p(q, 5)
+-    var i = t % n
+-    var cj = t // n
+-    var j = cj % M
+-    var c = cj // M
+-    var o = p(q, 6) + t
++    var i: Int
++    var c: Int
++    var j: Int
++    var o: Int
++    if p(q, 8) != 0:
++        j = t % M
++        var r = t // M
++        c = r % d
++        i = r // d
++        o = p(q, 6) + (c * n + i) * M + j
++    else:
++        i = t % n
++        var cj = t // n
++        j = cj % M
++        c = cj // M
++        o = p(q, 6) + t
+     var x = ld(f, p(q, 0) + i * d + c)
+     if is_nan(x):
+         f.unsafe_store(o, canonical_nan())
+@@ -671,8 +682,8 @@ def pt_smap_unit(t: Int, f: FP, q: IP):
+ 
+ 
+ def pt_sfold_unit(t: Int, f: FP, q: IP):
+-    """q = [X, n, d, METHOD, T, M, STATE, SPL, VALS, FIRST]; t = c*M + j
+-    (`pt_smap_unit`'s layout of T: candidate j's transforms contiguous).
++    """q = [X, n, d, METHOD, T, M, STATE, SPL, VALS, FIRST, IL]; t = c*M + j
++    (IL: `pt_smap_unit`'s layout of T).
+     VALS[t] = the negative log-likelihood at candidate j's point, folded as
+     `pt_fold_unit` folds it and finished as `pt_finish` computes it. FIRST
+     (the starting round) also folds sum J and the non-NaN count from X, which
+@@ -693,11 +704,12 @@ def pt_sfold_unit(t: Int, f: FP, q: IP):
+     var sj = Float32(0)
+     if not first:
+         sj = raw(f, S + 8)
+-    # TOMBSTONE: MOJOLEARN_XPREP_FAST_PT_INTERLEAVE (NOISE/LOSER: NV L40S 4 cells, median 1.02, 1.01..1.03) deleted 2026-11-24 by lane/o3-prep (lane ab-outcome-3); code recoverable at c23cb55fda.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_PT_INTERLEAVE.ab-outcome-3.patch
+-    # candidate j's transforms: contiguous
+-    var Tc = p(q, 4) + t * n
+-    var ts = 1
++    # candidate j's transforms: stride M (IL) or contiguous
++    var Tc = p(q, 4) + c * n * M + j
++    var ts = M
++    if p(q, 10) == 0:
++        Tc = p(q, 4) + t * n
++        ts = 1
+     var full = n - n % RUN
+     if first:
+         for i0 in range(0, full, RUN):

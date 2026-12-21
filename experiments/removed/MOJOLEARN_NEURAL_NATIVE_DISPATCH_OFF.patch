@@ -1,0 +1,395 @@
+diff --git a/bindings/causal_lm_construct_door.mojo b/bindings/causal_lm_construct_door.mojo
+index 26000704d1..c3d1164d7f 100644
+--- a/bindings/causal_lm_construct_door.mojo
++++ b/bindings/causal_lm_construct_door.mojo
+@@ -25,7 +25,7 @@ from bindings.neural_block_admission_door import admit_block_f32, BLOCK_OPERATIO
+ from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+ from core.native_descriptor_abi import MAMBA_STATE_ABI_NAME
+ from core.device_route import DEVICE_INSTALL, device_code, device_name, device_installed
+-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_cached
++from providers.python.neural_descriptor_pyapi_door import neural_descriptor_cached, NEURAL_NATIVE_DISPATCH
+ from core.hostptr import f32_ptr
+ from transformer.causal_lm_construct_impl import causal_lm_gather_f32, causal_lm_check_finite
+ from std.python._cpython import GILReleased
+@@ -613,14 +613,14 @@ def _model_block(mut mods: NativeModules, weights: PythonObject, input_plan: Pyt
+         py_setitem(fields, nk[].k__opts_tail, py_ints(words.tail))
+         py_setitem(fields, nk[].k__extended, PythonObject(words.extended))
+         py_setitem(fields, nk[].k__gated, PythonObject(gated))
+-        if String(py_item(fields, nk[].k_numeric_mode)) == "identical":
++        if String(py_item(fields, nk[].k_numeric_mode)) == "identical" and NEURAL_NATIVE_DISPATCH:
+             py_setitem(fields, nk[].k__runtime_lock, operation_lock_create())
+             mods.released()
+         else:
+             py_setitem(fields, nk[].k__runtime_lock, py_item(context, nk[].k_rlock)())
+             mods.released()
+         var session = PythonObject(None)
+-        if String(route) == "gpu" and String(py_item(fields, nk[].k_numeric_mode)) == "identical":
++        if String(route) == "gpu" and String(py_item(fields, nk[].k_numeric_mode)) == "identical" and NEURAL_NATIVE_DISPATCH:
+             # The block's session: a native registry handle of its GPU
+             # Transformer image, created through the block entry of the neural
+             # table (core/transformer_block_session.mojo; lane
+@@ -683,7 +683,7 @@ def _model_block(mut mods: NativeModules, weights: PythonObject, input_plan: Pyt
+             _ = py_call(planes.append, PythonObject(None) if base[i] is None else _model_quantize15(mods, base[i], quantize_key))
+         py_setitem(fields, nk[].k__int15, planes)
+     if kind == "mamba3":
+-        if String(route) == "gpu" and String(py_item(fields, nk[].k_numeric_mode)) == "identical":
++        if String(route) == "gpu" and String(py_item(fields, nk[].k_numeric_mode)) == "identical" and NEURAL_NATIVE_DISPATCH:
+             # The block's prefill session: a native registry handle of its
+             # GPU Mamba image (core/mamba3_prefill_session.mojo, lane
+             # mamba3-prefill-handle; the former Python entry
+diff --git a/bindings/causal_lm_public_door.mojo b/bindings/causal_lm_public_door.mojo
+index be39444aa4..7264d2a926 100644
+--- a/bindings/causal_lm_public_door.mojo
++++ b/bindings/causal_lm_public_door.mojo
+@@ -26,7 +26,7 @@ from bindings.native_prepared_owner_unpack import prepared_namespace_admitted, p
+ from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_item, py_setattr, py_setitem, py_type
+ from checks.numerics import NUMERIC_IDENTICAL
+ from core.native_descriptor_abi import TRANSFORMER_BLOCK_ABI_NAME, PRIMITIVE_ABI_NAME, MAMBA_STATE_ABI_NAME
+-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse
++from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, NEURAL_NATIVE_DISPATCH
+ from providers.python.transformer_block_session_pyapi_door import (
+     transformer_block_session_open, transformer_block_session_entry, transformer_block_session_handle,
+     transformer_block_session_run_words,
+@@ -436,15 +436,15 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
+         causal_sessions_tables_admit(key, program_family)
+         py_setitem(entries, CAUSAL_ENTRY_PROGRAM_READ, PythonObject(program_family))
+     # Native ownership migration: resolve descriptor tables at admission, so
+-    # supported local operations enter the native execution engine (the
+-    # per-admission getenv, then its build constant NEURAL_NATIVE_DISPATCH, are
+-    # deleted: native dispatch is the one form).
++    # supported local operations enter the native execution engine. The build
++    # constant NEURAL_NATIVE_DISPATCH (B arm -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF)
++    # replaced the per-admission getenv (lane flag-native-dispatch-gate).
+     # Lane transformer-session-native (2026-11-12): the generation session
+     # provider (`native_session_provider`, `_native_session_provider_cache`,
+     # MOJOLEARN_GENERATION_NATIVE_SESSION) is deleted: a layer's session
+     # forward is the block table's op 11 on the session handle, the same
+     # transformer_session_forward_native body with the same words.
+-    if mode == NUMERIC_IDENTICAL:
++    if mode == NUMERIC_IDENTICAL and NEURAL_NATIVE_DISPATCH:
+         var owner_fields = neural_block_fields(mods, admission.first_block, admission.context)
+         var primitive_provider = neural_descriptor_reuse(py_get(owner_fields, "_native_primitives_provider_cache"),
+             _native_function(mods, primitives, "neural_primitives_api_v1"), String(PRIMITIVE_ABI_NAME), 29)
+@@ -1887,8 +1887,10 @@ def _use_native_generation_engine(mut mods: NativeModules, words: CausalModelWor
+         return True
+     comptime if GENERATION_NATIVE_ENGINE_OFF:
+         return False
+-    # TOMBSTONE: MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF (removed without measurement: plumbing, rule 2026-11-22; the by-name CPython entry calls ran the same compiled entries with the same words) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch; record in docs/TOMBSTONES.md.
++    # A build without native dispatch keeps automatic selection on its
++    # compatibility route. A forced engine still reports admission failures.
++    if not NEURAL_NATIVE_DISPATCH:
++        return False
+     comptime if TRANSFORMER_LEGACY_SETUP:
+         return False
+     # The model half is typed (`causal_engine_candidate`: a local fp32 model
+diff --git a/bindings/mamba_public_native_door.mojo b/bindings/mamba_public_native_door.mojo
+index d232547633..17ec03d538 100644
+--- a/bindings/mamba_public_native_door.mojo
++++ b/bindings/mamba_public_native_door.mojo
+@@ -37,7 +37,7 @@ from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_ex
+ from bindings.neural_prefill_native_door import _prefill_mamba3_reports, _m3_output_array
+ from providers.python.neural_descriptor_pyapi_door import (
+     neural_descriptor_handle, neural_descriptor_reserved_execute,
+-    neural_descriptor_execute, neural_descriptor_reuse,
++    neural_descriptor_execute, neural_descriptor_reuse, NEURAL_NATIVE_DISPATCH,
+ )
+ from bindings.samba_inference_native_door import _m3_state_call
+ from training.samba_inference_run import _m3_shapes, _m3_names
+@@ -505,7 +505,7 @@ def mamba3_setstate(mut mods: NativeModules, block: PythonObject, state: PythonO
+     py_setitem(fields, "_prefill_session", PythonObject(None))
+     py_setitem(fields, "_owned_generation", PythonObject(None))
+     py_setitem(fields, "_native_mamba_block_provider_cache", PythonObject(None))
+-    if String(fields["_native_route"]) == "gpu" and word_runs_identical(String(fields["numeric_mode"]), MODE_FAMILY_NEURAL):  # lane fx-fast-mask
++    if String(fields["_native_route"]) == "gpu" and word_runs_identical(String(fields["numeric_mode"]), MODE_FAMILY_NEURAL) and NEURAL_NATIVE_DISPATCH:  # lane fx-fast-mask
+         # A native registry handle of the block's training image (the former
+         # Python entry mamba3_prefill_session_create and its binding field).
+         var route = Mamba3StateRoute(1, 0, False)
+@@ -660,11 +660,11 @@ def mamba_session_init(mut mods: NativeModules, session: PythonObject, block: Py
+     var binding = _model_bindings(mods, fields["_native_route"], kind_name, context, py_get(fields, "numeric_mode"))[kind_name]
+     var device_arm = _native_has_entry(mods, binding, kind_name + "_session_create")
+     # The host arm steps through the binding's `mamba_state_api_v1` descriptor
+-    # (_session_step_call; native dispatch is the one form since 2026-11-23),
+-    # else through the per-call `<kind>_decode_step` entry. 5ef9975258 deleted the CPU
++    # when NEURAL_NATIVE_DISPATCH is on (_session_step_call), else through the
++    # per-call `<kind>_decode_step` entry. 5ef9975258 deleted the CPU
+     # binding's Python `mamba3_decode_step` (the descriptor serves it), so
+     # requiring that entry refused every host Mamba-3 session.
+-    var host_arm = _native_has_entry(mods, binding, "mamba_state_api_v1") or _native_has_entry(mods, binding, kind_name + "_decode_step")
++    var host_arm = (NEURAL_NATIVE_DISPATCH and _native_has_entry(mods, binding, "mamba_state_api_v1")) or _native_has_entry(mods, binding, kind_name + "_decode_step")
+     if not device_arm and not host_arm:
+         raise Error("NotImplementedError: " + what + ": the loaded binding exports neither a resident decode session nor the per-call " + kind_name + "_decode_step entry")
+     if state is None:
+@@ -718,7 +718,7 @@ def mamba_session_init(mut mods: NativeModules, session: PythonObject, block: Py
+             _ = py_call(params.append, 1 if handle.plan.pending else 0)
+         handle.device = _native_function(mods, binding, kind_name + "_session_create")()
+         mods.released()
+-        if word_runs_identical(String(fields["numeric_mode"]), MODE_FAMILY_NEURAL):  # lane fx-fast-mask
++        if NEURAL_NATIVE_DISPATCH and word_runs_identical(String(fields["numeric_mode"]), MODE_FAMILY_NEURAL):  # lane fx-fast-mask
+             handle.provider = neural_descriptor_reuse(py_get(fields, "_native_mamba_block_provider_cache"),
+                 _native_function(mods, binding, "mamba_block_api_v1"), String(MAMBA_BLOCK_ABI_NAME), 44)
+             mods.released()
+@@ -744,9 +744,10 @@ def mamba_session_init(mut mods: NativeModules, session: PythonObject, block: Py
+             _ = py_call(_native_function(mods, binding, kind_name + "_session_open"), handle.device, addresses, params)
+             mods.released()
+     else:
+-        handle.provider = neural_descriptor_reuse(py_get(fields, "_native_mamba_state"),
+-            _native_function(mods, binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
+-        mods.released()
++        if NEURAL_NATIVE_DISPATCH:
++            handle.provider = neural_descriptor_reuse(py_get(fields, "_native_mamba_state"),
++                _native_function(mods, binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
++            mods.released()
+         # The host arm owns typed copies, the device arm's upload on the host.
+         for i in range(len(weights)):  # driver-loop: over block weight slots
+             handle.plan.weights.append(mamba_host_copy(generation_weight_address(weights[i], keep), Int(py=weights[i].size)))
+diff --git a/bindings/neural_block_public_door.mojo b/bindings/neural_block_public_door.mojo
+index eb12bd9715..e40368c9f2 100644
+--- a/bindings/neural_block_public_door.mojo
++++ b/bindings/neural_block_public_door.mojo
+@@ -33,7 +33,7 @@ from providers.python.operation_lock_pyapi_door import OperationLockLease, opera
+ from bindings.py_model_records import bump_model_generation
+ from bindings.torch_to_unpack import torch_to_device
+ from providers.python.neural_descriptor_pyapi_door import (
+-    neural_descriptor_reuse,
++    neural_descriptor_reuse, NEURAL_NATIVE_DISPATCH,
+ )
+ from providers.python.transformer_block_session_pyapi_door import (
+     transformer_block_session_open, transformer_block_session_handle, transformer_block_session_serves,
+@@ -353,8 +353,9 @@ def _neural_owner_runtime_names() -> List[String]:
+ 
+ # `_neural_owner_env` (one getenv of MOJOLEARN_NEURAL_NATIVE_DISPATCH per
+ # standalone block call, twice on a miss) and the owner record's env word are
+-# gone, and so is the build constant NEURAL_NATIVE_DISPATCH that replaced it
+-# (deleted 2026-11-23, lane/ab-prep-neural: native dispatch is the one form). Record: [key, plan, derived, has_profile,
++# gone: the dispatch is the build constant NEURAL_NATIVE_DISPATCH
++# (providers/python/neural_descriptor_pyapi_door.mojo; lane
++# flag-native-dispatch-gate). Record: [key, plan, derived, has_profile,
+ # next_profile, changed, binding_key, uses_default].
+ 
+ 
+@@ -1381,14 +1382,14 @@ def neural_training_selection(mut mods: NativeModules, fields: PythonObject, con
+     # and bindings/mamba_public_native.mojo.
+     if family == "transformer":
+         var native = PythonObject(None)
+-        if code == 1:
++        if code == 1 and NEURAL_NATIVE_DISPATCH:
+             native = neural_descriptor_reuse(py_get(fields, "_native_block_provider_cache"),
+                 _native_function(mods, entries, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+             mods.released()
+         py_setitem(fields, "_native_block_provider_cache", native)
+     else:
+         var native = PythonObject(None)
+-        if code == 1:
++        if code == 1 and NEURAL_NATIVE_DISPATCH:
+             native = neural_descriptor_reuse(py_get(fields, "_native_mamba_block_provider_cache"),
+                 _native_function(mods, entries, "mamba_block_api_v1"), String(MAMBA_BLOCK_ABI_NAME), 44)
+             mods.released()
+@@ -1836,14 +1837,14 @@ def neural_block_setstate_binding(mut mods: NativeModules, block: PythonObject,
+     if mode is None:
+         mode = _native_entry_fields(mods, context["backend"])["_DEFAULT_MODE"]
+     var runs_identical = word_runs_identical(String(mode), MODE_FAMILY_NEURAL)  # lane fx-fast-mask: an answered `fast` restores the identical route
+-    if runs_identical:
++    if runs_identical and NEURAL_NATIVE_DISPATCH:
+         py_setitem(fields, "_runtime_lock", operation_lock_create())
+         mods.released()
+     else:
+         py_setitem(fields, "_runtime_lock", context["rlock"]())
+         mods.released()
+     var session = PythonObject(None)
+-    if String(fields["_native_route"]) == "gpu" and runs_identical:
++    if String(fields["_native_route"]) == "gpu" and runs_identical and NEURAL_NATIVE_DISPATCH:
+         # A native registry handle of the block's GPU image (lane
+         # transformer-session-native; the former `transformer_session_create`).
+         var bindings = _model_bindings(mods, fields["_native_route"], "transformer", context, mode)
+diff --git a/core/experiment_guards_neural.mojo b/core/experiment_guards_neural.mojo
+index 6e47461793..3de3b134d4 100644
+--- a/core/experiment_guards_neural.mojo
++++ b/core/experiment_guards_neural.mojo
+@@ -658,9 +658,6 @@ def _check_configuration() -> Bool:
+     # Restore: git apply experiments/removed/MOJOLEARN_NN40_WS_HEADROOM.patch
+     comptime assert not is_defined["MOJOLEARN_NN40_WS_HEADROOM"](), "removed 2026-11-15 (lane/expdel2-27-neural): NN40_WS_HEADROOM (unmeasured opt-in arm: GEMM workspace grow-ahead headroom) is gone; the default stays; code recoverable at 340d379a3c; restore: experiments/removed/MOJOLEARN_NN40_WS_HEADROOM.patch"
+     # Lane expdel2-28-neural (2026-11-15): unmeasured arms and superseded old paths deleted, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) (docs/TOMBSTONES.md).
+-    # TOMBSTONE: MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch; record in docs/TOMBSTONES.md.
+-    comptime assert not is_defined["MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF"](), "removed 2026-11-23 (lane/ab-prep-neural, removed without measurement: plumbing, rule 2026-11-22: the B arm called the same compiled neural entries with the same words by name through CPython instead of through the native descriptor tables; experiments/neural_native_dispatch_20261027/README.md in git history); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch"
+     # MOJOLEARN_CNN_PREDICT_PROGRAM_COPY: refusal removed 2026-11-15 (restored; owed B arm, see docs/TOMBSTONES.md Restored table)
+     # TOMBSTONE: MOJOLEARN_CNN_PREDICT_PROGRAM_COPY (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_PREDICT_PROGRAM_COPY.ab-prep.patch; record in docs/TOMBSTONES.md.
+diff --git a/experiments/neural_native_dispatch_20261027/public_runtime_probe.py b/experiments/neural_native_dispatch_20261027/public_runtime_probe.py
+index 4e72d5e677..88aadbc215 100644
+--- a/experiments/neural_native_dispatch_20261027/public_runtime_probe.py
++++ b/experiments/neural_native_dispatch_20261027/public_runtime_probe.py
+@@ -30,8 +30,8 @@ def qualify():
+             _write_checkpoint(folder, cfg, tensors)
+             # Native dispatch is the build default (lane flag-native-dispatch-gate,
+             # 2026-11-15: the MOJOLEARN_NEURAL_NATIVE_DISPATCH environment arm is
+-            # gone; its by-name CPython arm, -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF,
+-            # was deleted 2026-11-23). Two independently loaded default models: every output,
++            # gone; its by-name CPython arm is the -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF
++            # build). Two independently loaded default models: every output,
+             # state counter and generated token must agree bit for bit, and
+             # both must hold the native tables.
+             models = [CausalLM.load(folder, device='gpu', numeric_profile='fp32_v1') for _ in range(2)]
+@@ -82,8 +82,8 @@ def qualify():
+             for model in models:
+                 model._native_entries['embedding_forward'] = poison
+             # The default build never reaches the by-name entry: neither model
+-            # may call the poisoned legacy primitive (the B arm that was its
+-            # positive control, -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF, is deleted).
++            # may call the poisoned legacy primitive (the B arm's positive
++            # control needs its own -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF build).
+             for model in models:
+                 model.forward(ids, model.allocate_state(1, 12))
+             assert not calls, 'default build called the by-name legacy primitive entry'
+diff --git a/providers/python/neural_descriptor_pyapi_door.mojo b/providers/python/neural_descriptor_pyapi_door.mojo
+index 39d8006a28..2df45220b8 100644
+--- a/providers/python/neural_descriptor_pyapi_door.mojo
++++ b/providers/python/neural_descriptor_pyapi_door.mojo
+@@ -7,6 +7,7 @@
+ # provider id word (`neural_descriptor_provider_id`).
+ from std.ffi import c_int
+ from std.collections import Dict
++from std.sys import is_defined
+ from std.python import Python, PythonObject
+ from bindings.native_owner_registry_pack import borrowed_native_owner
+ from std.python._cpython import GILReleased, PyObjectPtr
+@@ -36,11 +37,10 @@ from core.neural_descriptor_run import (
+ # (and Samba's resident forward found no primitive provider: 280f95c150). Both
+ # arms run the same numerical functions with the same words
+ # (experiments/neural_native_dispatch_20261027/README.md): no bit change.
+-# The B arm (the by-name CPython entry calls) and the build constant
+-# NEURAL_NATIVE_DISPATCH that selected it are deleted: native dispatch is the
+-# one form.
+-# TOMBSTONE: MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF (removed without measurement: plumbing, rule 2026-11-22; the by-name CPython entry calls ran the same compiled entries with the same words) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch; record in docs/TOMBSTONES.md.
++# B arm `-D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF`: the by-name CPython entry
++# calls (RUN OWED, bench/results/paper_compare/owed-pre0867.json
++# "neural-native-dispatch-off"; docs/apple-fast/EXPERIMENTS.md).
++comptime NEURAL_NATIVE_DISPATCH = not is_defined["MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF"]()
+ 
+ struct NeuralDescriptorProvider(Movable, Writable):
+     # Door-side pins only: the compiled module, its capsule (which borrows the
+@@ -472,9 +472,9 @@ def neural_descriptor_cached(
+     if py_contains(fields, slot) and py_get(fields, binding_key) is canonical:
+         return fields[slot]
+     # The `<slot>_enabled` field that captured MOJOLEARN_NEURAL_NATIVE_DISPATCH
+-    # per owner is gone, and so is the build switch that replaced it.
++    # per owner is gone: the dispatch is the build's (NEURAL_NATIVE_DISPATCH).
+     var result = PythonObject(None)
+-    if eligible:
++    if NEURAL_NATIVE_DISPATCH and eligible:
+         var mode_name = "training_numeric_mode" if factory == "neural_primitives_api_v1" else "mamba_numeric_mode"
+         var mode_entry = py_get(entry_fields, mode_name)
+         if py_type(mode_entry) is not py_type(bi.len):
+diff --git a/providers/python/samba_resident_pyapi_door.mojo b/providers/python/samba_resident_pyapi_door.mojo
+index 39afa2fecc..8d2a71f4cc 100644
+--- a/providers/python/samba_resident_pyapi_door.mojo
++++ b/providers/python/samba_resident_pyapi_door.mojo
+@@ -85,9 +85,10 @@ def samba_resident_native_forward(fields: PythonObject, config: PythonObject, en
+     if provider is None:
+         # lane flag-native-dispatch-gate (2026-11-15): `_native_primitives` is
+         # now connected at construction in the default build (the build
+-        # constant NEURAL_NATIVE_DISPATCH, neural_descriptor_cached; that
+-        # constant and its B arm were deleted 2026-11-23); it is None here
+-        # only for a non-identical image.
++        # constant NEURAL_NATIVE_DISPATCH, neural_descriptor_cached); it is
++        # None here only for a non-identical image or the B arm
++        # -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF, which keeps this fallback so
++        # the resident forward stays that build's default too.
+         # lane flag-neural-small-rows (2026-11-15): `_native_primitives` was
+         # connected only under MOJOLEARN_NEURAL_NATIVE_DISPATCH=1
+         # (neural_descriptor_cached, c295db1c56, default "0"), so on every
+diff --git a/providers/python/transformer_decode_pyapi_door.mojo b/providers/python/transformer_decode_pyapi_door.mojo
+index 65ae00f246..fa24494a2f 100644
+--- a/providers/python/transformer_decode_pyapi_door.mojo
++++ b/providers/python/transformer_decode_pyapi_door.mojo
+@@ -20,7 +20,7 @@ from bindings.neural_block_admission_door import neural_record_fields, neural_bl
+ from bindings.transformer_public_native_door import _transformer_fields, _transformer_state_words, _transformer_configuration, _transformer_same_words
+ from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
+ from providers.python.generation_metadata_pyapi_door import GenerationLayerSnapshot
+-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_execute, neural_descriptor_module_fields
++from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse, neural_descriptor_execute, neural_descriptor_module_fields, NEURAL_NATIVE_DISPATCH
+ from core.native_descriptor_abi import TRANSFORMER_BLOCK_ABI_NAME
+ from core.hostptr import f32_ptr
+ from transformer.block_options import BlockOptions
+@@ -870,8 +870,9 @@ def transformer_decode_init(session: PythonObject, block: PythonObject, state: P
+             # None` selects the device route below): the handle word.
+             handle.device = PythonObject(handle.word)
+     else:
+-        handle.provider = neural_descriptor_reuse(py_get(fields, "_native_block_provider_cache"),
+-            _transformer_decode_entry(binding, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
++        if NEURAL_NATIVE_DISPATCH:
++            handle.provider = neural_descriptor_reuse(py_get(fields, "_native_block_provider_cache"),
++                _transformer_decode_entry(binding, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+         var weights = fields["_w"]
+         var optional = fields["_wopt"]
+         for i in range(len(weights)):  # driver-loop: native session-owned weight copies
+diff --git a/python/mojolearn/tests/test_generation_engine_admission.py b/python/mojolearn/tests/test_generation_engine_admission.py
+index b0d8f5ca19..cf67dec5a1 100644
+--- a/python/mojolearn/tests/test_generation_engine_admission.py
++++ b/python/mojolearn/tests/test_generation_engine_admission.py
+@@ -48,6 +48,6 @@ def test_default_dispatch_constructs_native_engine_owners(tmp_path):
+ # test_explicit_dispatch_opt_out_keeps_auto_legacy_route and
+ # test_forced_engine_does_not_swallow_explicit_opt_out set
+ # MOJOLEARN_NEURAL_NATIVE_DISPATCH=0 at run time. Native dispatch is now a build
+-# constant (lane flag-native-dispatch-gate, 2026-11-15) and, since 2026-11-23,
+-# the one form: the -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF opt-out arm is
+-# deleted, so no build can reach it.
++# constant (lane flag-native-dispatch-gate, 2026-11-15): their opt-out arm is
++# the -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF build, an A/B arm, not a runtime
++# route, so no process of the default build can reach it.
+diff --git a/tools/bench_board_neural.py b/tools/bench_board_neural.py
+index 895488ddcd..2106346450 100644
+--- a/tools/bench_board_neural.py
++++ b/tools/bench_board_neural.py
+@@ -2271,9 +2271,9 @@ def _neural_ab_receipt(runner, config, executed=False):
+ 
+ #: lane flag-native-dispatch-gate (2026-11-15): the fields a neural model or
+ #: block holds that name the route its scored call took. Native descriptor
+-#: dispatch is the one form (its B arm -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF
+-#: was deleted 2026-11-23): a connected provider field proves the native route,
+-#: None the non-identical by-name route.
++#: dispatch is a build constant (providers/python/neural_descriptor_pyapi_door.mojo
++#: NEURAL_NATIVE_DISPATCH; B arm -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF): a
++#: connected provider field proves the native arm, None proves the by-name arm.
+ _NEURAL_ROUTE_FIELDS = ("_samba_forward_route", "_samba_resident_uploads")
+ _NEURAL_ROUTE_PRESENT = ("_native_primitives", "_resident_handle", "_native_block_provider_cache",
+                          "_native_mamba_block_provider_cache", "_native_mamba_state", "_native_session",
+diff --git a/tools/test_transformer_block_native_dispatch.py b/tools/test_transformer_block_native_dispatch.py
+index 5d1310973e..67ca2ef712 100644
+--- a/tools/test_transformer_block_native_dispatch.py
++++ b/tools/test_transformer_block_native_dispatch.py
+@@ -72,12 +72,12 @@ def test_connection_carries_named_factory_and_checked_session_admission():
+     causal = (ROOT / 'bindings/causal_lm_public_door.mojo').read_text()
+     assert 'py_setitem(entries, "native_block_operations", block_provider)' in causal
+     # The provider connects in identical mode on every vendor, CPU included since b1c97898f5.
+-    # Native dispatch is the one form (lane ab-prep-neural, 2026-11-23): the build constant
+-    # NEURAL_NATIVE_DISPATCH and its by-name B arm -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF are
+-    # deleted, and the define is refused at build time; no neural door reads it from the environment.
+-    assert PUBLIC.count('if code == 1:') == 2
+-    guards = (ROOT / 'core/experiment_guards_neural.mojo').read_text()
+-    assert 'comptime assert not is_defined["MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF"]()' in guards
++    # Native dispatch is the build constant NEURAL_NATIVE_DISPATCH (lane
++    # flag-native-dispatch-gate, 2026-11-15); no neural door reads it from the
++    # environment, and its by-name arm is the -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF build.
++    assert PUBLIC.count('if code == 1 and NEURAL_NATIVE_DISPATCH:') == 2
++    descriptor = (ROOT / 'providers/python/neural_descriptor_pyapi_door.mojo').read_text()
++    assert 'comptime NEURAL_NATIVE_DISPATCH = not is_defined["MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF"]()' in descriptor
+     for door in ('bindings/neural_block_public_door.mojo', 'bindings/mamba_public_native_door.mojo',
+                  'bindings/causal_lm_public_door.mojo', 'bindings/causal_lm_construct_door.mojo',
+                  'providers/python/transformer_decode_pyapi_door.mojo',
+diff --git a/tools/verify_neural_provider.py b/tools/verify_neural_provider.py
+index decc0201bf..d0b1c9b89b 100644
+--- a/tools/verify_neural_provider.py
++++ b/tools/verify_neural_provider.py
+@@ -337,7 +337,8 @@ def verify(args):
+             # MOJOLEARN_NEURAL_NATIVE_DISPATCH=1 here (and =0 for the probes)
+             # chose a route the product no longer reads from the environment,
+             # so every check runs the shipped default. The by-name CPython arm
+-            # (-D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF) was deleted 2026-11-23.
++            # is the -D MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF build; verify it by
++            # pointing --package/--binary-root at that build.
+             # MOJOLEARN_GENERATION_NATIVE_SESSION was deleted 2026-11-12.
+             for retired in ('MOJOLEARN_NEURAL_NATIVE_DISPATCH', 'MOJOLEARN_GENERATION_NATIVE_SESSION'):
+                 env.pop(retired, None)

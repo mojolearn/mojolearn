@@ -7,7 +7,7 @@
 mini_batch_k_means(n_clusters = 8, ..., init = "k-means++", max_iter = 100,
     batch_size = 1024, verbose = 0, compute_labels = TRUE, random_state = NULL, tol = 0.0,
     max_no_improvement = 10, init_size = NULL, n_init = "auto", reassignment_ratio = 0.01,
-    numeric_mode = NULL, device = NULL)
+    store_history = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters; between 1 and the number of samples (default 8).}
@@ -22,6 +22,7 @@ mini_batch_k_means(n_clusters = 8, ..., init = "k-means++", max_iter = 100,
 \item{init_size}{Number of rows used for initialization; None uses scikit-learn's rule (default NULL).}
 \item{n_init}{Number of initializations; 'auto' means 3 for init='random' and 1 otherwise (default "auto").}
 \item{reassignment_ratio}{Controls how often low-count centers are reassigned (default 0.01).}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps the values its early-stopping test compares at every mini-batch step in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

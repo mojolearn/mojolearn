@@ -122,6 +122,9 @@ def main : IO UInt32 := do
   case "survival.cox_elastic_net_path" do
     let _ ← Mojolearn.Survival.coxElasticNetPath (X := (typedArray 2 0)) (durations := (typedArray 1 10)) (eventObserved := (Option.some (typedArray 1 20))) (nAlphas := Arg.given (.int 2)) (alphaMinRatio := Arg.given (.float 0.5)) (normalize := Arg.given (.bool true)) (ties := Arg.given (.text "efron"))
     return checkRecord (← lastRecord) [("function survival.cox_elastic_net_path", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array durations", ["rank=1", "shape=3", "sum=36"]), ("array event_observed", ["rank=1", "shape=3", "sum=66"]), ("value n_alphas", ["kind=INT", "integer=2"]), ("value alpha_min_ratio", ["kind=FLOAT", "number=0.5"]), ("value normalize", ["kind=BOOL", "number=1"]), ("value ties", ["kind=TEXT", "text=efron"])]
+  case "calibration.calibration_curve" do
+    let _ ← Mojolearn.Calibration.calibrationCurve (yTrue := (typedArray 1 0)) (yProb := (typedArray 1 10)) (nBins := Arg.given (.int 2)) (strategy := Arg.given (.text "quantile"))
+    return checkRecord (← lastRecord) [("function calibration.calibration_curve", []), ("array y_true", ["rank=1", "shape=3", "sum=6"]), ("array y_prob", ["rank=1", "shape=3", "sum=36"]), ("value n_bins", ["kind=INT", "integer=2"]), ("value strategy", ["kind=TEXT", "text=quantile"])]
   case "causal.trim_propensity" do
     let _ ← Mojolearn.Causal.trimPropensity (propensity := (typedArray 1 0)) (method := Arg.given (.text "bounds"))
     return checkRecord (← lastRecord) [("function causal.trim_propensity", []), ("array propensity", ["rank=1", "shape=3", "sum=6"]), ("value method", ["kind=TEXT", "text=bounds"])]
@@ -236,9 +239,6 @@ def main : IO UInt32 := do
   case "ensemble.catboost_auto_learning_rate" do
     let _ ← Mojolearn.Ensemble.catboostAutoLearningRate (loss := Arg.given (.text "a")) (nRows := Arg.given (.float 0.5)) (iterations := Arg.given (.float 0.5)) (useBestModel := Arg.given (.bool true)) (boostFromAverage := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function ensemble.catboost_auto_learning_rate", []), ("value loss", ["kind=TEXT", "text=a"]), ("value n_rows", ["kind=FLOAT", "number=0.5"]), ("value iterations", ["kind=FLOAT", "number=0.5"]), ("value use_best_model", ["kind=BOOL", "number=1"]), ("value boost_from_average", ["kind=BOOL", "number=1"])]
-  case "feature_selection.mutual_info_classif" do
-    let _ ← Mojolearn.FeatureSelection.mutualInfoClassif (X := (typedArray 2 0)) (y := (typedArray 1 10)) (copy := Arg.given (.bool false)) (nJobs := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function feature_selection.mutual_info_classif", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array y", ["rank=1", "shape=3", "sum=36"]), ("value copy", ["kind=BOOL", "number=0"]), ("value n_jobs", ["kind=INT", "integer=2"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

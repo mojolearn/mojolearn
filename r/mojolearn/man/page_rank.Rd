@@ -5,7 +5,8 @@
 \description{PageRank scores of a directed graph by power iteration. The estimator PageRank of the mojolearn core.}
 \usage{
 page_rank(alpha = 0.85, ..., personalization = NULL, max_iter = 100, tol = 1e-06,
-    nstart = NULL, weight = TRUE, dangling = NULL, numeric_mode = NULL, device = NULL)
+    nstart = NULL, weight = TRUE, dangling = NULL, store_history = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Damping factor (default 0.85).}
@@ -15,6 +16,7 @@ page_rank(alpha = 0.85, ..., personalization = NULL, max_iter = 100, tol = 1e-06
 \item{nstart}{Starting vector, normalized to sum to one; None is uniform (default NULL).}
 \item{weight}{Use the edge weights. False or None treats every edge as weight 1 (default TRUE).}
 \item{dangling}{Where the mass of nodes without out-edges goes, normalized to sum to one; None uses the personalization (default NULL).}
+\item{store_history}{A Mojolearn parameter networkx does not have: when True, fit keeps each power iteration's change in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

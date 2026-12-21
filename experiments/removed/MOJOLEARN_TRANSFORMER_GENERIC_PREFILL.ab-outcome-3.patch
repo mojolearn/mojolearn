@@ -1,0 +1,103 @@
+diff --git b/autograd/block_step_ops.mojo a/autograd/block_step_ops.mojo
+index 82eb36898a..b5eea708eb 100644
+--- b/autograd/block_step_ops.mojo
++++ a/autograd/block_step_ops.mojo
+@@ -2137,12 +2137,17 @@ def attn_step_run_kept_host(
+ #: (`_transformer_run_session[discard_cache=True]`, restored from git at
+ #: 616dbdf75f^ / v0.8.66 transformer/transformer_binding_impl.mojo; the path
+ #: `TransformerBlock.forward` with no state took on every GPU binding before
+-#: lanes x4 / x4b), the only stateless prefill of `AttnStepArm.block_forward`.
++#: lanes x4 / x4b). `-D MOJOLEARN_TRANSFORMER_GENERIC_PREFILL` is lane x4b's
++#: generic op run (`AttnStepArm.block_forward`: x up into the arm's resident
++#: buffer, `attn_step_run_kept`, the two device copies x -> stages input and
++#: residual2 -> y, y down), kept for the boxes' A/B. Both arms run the same
++#: `llama_decoder_layer_forward` (forward_only) on the same zero cache, so
++#: the bits are the same; the restore is a measured-winner rule (AGENTS.md
++#: 2026-11-09: no measurement showed the generic run at least as fast).
+ # TOMBSTONE: MOJOLEARN_TRANSFORMER_GENERIC_PREFILL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 29b23a6003.
+ # Restore: git apply experiments/removed/MOJOLEARN_TRANSFORMER_GENERIC_PREFILL.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_GENERIC_PREFILL (LOSER: NV L40S transformer-forward 2.20 -> 2.97 ms, 1.35; the generic op run for a stateless forward: x up into the resident buffer, attn_step_run_kept, two device copies, y down) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at c23cb55fda.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_GENERIC_PREFILL.ab-outcome-3.patch
++comptime TRANSFORMER_GENERIC_PREFILL = is_defined["MOJOLEARN_TRANSFORMER_GENERIC_PREFILL"]()
+ 
+ 
+ def attn_step_fresh_prefill(
+diff --git b/transformer/attn_step_session.mojo a/transformer/attn_step_session.mojo
+index 99bb749cfe..7526c8cf75 100644
+--- b/transformer/attn_step_session.mojo
++++ a/transformer/attn_step_session.mojo
+@@ -43,6 +43,7 @@ from autograd.block_step_ops import (
+     OPS_ATTN_STEP,
+     AttnPrefill,
+     BlockStepScratch,
++    TRANSFORMER_GENERIC_PREFILL,
+     attn_step_fresh_prefill,
+     attn_step_adopt,
+     attn_step_entry,
+@@ -547,28 +548,35 @@ struct AttnStepArm(Movable):
+         self._shape(ints)
+         self.refresh_weights(a)
+         var n = self.b * l * self.dm
+-        # Lane r1-restore-measured-winners (2026-11-09): the stateless
+-        # prefill is the op's fresh prefill arm (0.8.66's block session
+-        # prefill, autograd/block_step_ops.mojo attn_step_fresh_prefill):
+-        # x straight into the L-shaped stages, y straight down, no
+-        # resident x / y hop.
+-        # TOMBSTONE: MOJOLEARN_TRANSFORMER_GENERIC_PREFILL (LOSER: NV L40S transformer-forward 2.20 -> 2.97 ms, 1.35) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at c23cb55fda.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_GENERIC_PREFILL.ab-outcome-3.patch
+-        # (the generic op run's stateless branch: zero caches in, attn_step_restart at 0, the resident x / y hop.)
++        comptime if not TRANSFORMER_GENERIC_PREFILL:
++            # Lane r1-restore-measured-winners (2026-11-09): the stateless
++            # prefill is the op's fresh prefill arm (0.8.66's block session
++            # prefill, autograd/block_step_ops.mojo attn_step_fresh_prefill):
++            # x straight into the L-shaped stages, y straight down, no
++            # resident x / y hop. -D MOJOLEARN_TRANSFORMER_GENERIC_PREFILL
++            # runs the generic op run below instead (the boxes' A/B).
++            if stateless:
++                if s0 != 0:
++                    raise Error("transformer: a discarded cache starts at cached_tokens 0")
++                self.cached = attn_step_fresh_prefill(self.ex, self.sc, self._operands(self.xio), self._counts(n),
++                                                      self.ints, a[0], a[12], l, self.pre)
++                return self.cached
++        self._io(n)
++        var ctx = self.ex.ctx.copy()
+         if stateless:
+             if s0 != 0:
+                 raise Error("transformer: a discarded cache starts at cached_tokens 0")
+-            self.cached = attn_step_fresh_prefill(self.ex, self.sc, self._operands(self.xio), self._counts(n),
+-                                                  self.ints, a[0], a[12], l, self.pre)
+-            return self.cached
+-        self._io(n)
+-        var ctx = self.ex.ctx.copy()
+-        self._load(a[10], a[11], s0)
++            self._caches_in(0, 0)
++            attn_step_restart(self.ex, self.sc, self._operands(self.w), self._counts(1), self.ints, 0, False)
++            self.cached = 0
++        else:
++            self._load(a[10], a[11], s0)
+         ctx.enqueue_copy(dst_buf=self._view(self.xio, n), src_ptr=f32_ptr(a[0]))
+-        # forward-only: no backward reads a forward call's stages
++        # forward-only either way: no backward reads a forward call's stages
+         self._run(l, True)
+         ctx.enqueue_copy(dst_ptr=f32_ptr(a[12]), src_buf=self._view(self.yio, n))
+-        self._caches_out(a[10], a[11])
++        if not stateless:
++            self._caches_out(a[10], a[11])
+         self.ex.sync()
+         return self.cached
+ 
+diff --git b/transformer/transformer_binding_impl.mojo a/transformer/transformer_binding_impl.mojo
+index b9be39063d..56c4faae38 100644
+--- b/transformer/transformer_binding_impl.mojo
++++ a/transformer/transformer_binding_impl.mojo
+@@ -482,8 +482,7 @@ def _transformer_run_session[discard_cache: Bool = False](
+     op (`_transformer_run_session_op`, lane x4b)."""
+     # restored 2026-11-09 by lane r1-restore-measured-winners as the op's fresh prefill arm: the discard_cache body
+     # this function ran in 0.8.66 (v0.8.66 / 616dbdf75f^) is autograd/block_step_ops.mojo attn_step_fresh_prefill,
+-    # which AttnStepArm.block_forward takes for every stateless forward (the generic op run arm,
+-    # MOJOLEARN_TRANSFORMER_GENERIC_PREFILL, deleted 2026-11-24 by lane/ab-outcome-3: L40S transformer-forward 1.35 slower).
++    # which AttnStepArm.block_forward takes by default (-D MOJOLEARN_TRANSFORMER_GENERIC_PREFILL: the generic op run).
+     # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
+     # Restore: git apply experiments/removed/TRANSFORMER_FORWARD_TAPE_API.patch
+     # (the `retain_tape` parameter and its workspace body, the forward tape's

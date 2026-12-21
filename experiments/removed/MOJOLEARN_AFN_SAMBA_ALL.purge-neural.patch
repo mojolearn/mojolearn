@@ -1,0 +1,2091 @@
+diff --git a/autograd/kernels/mamba3.mojo b/autograd/kernels/mamba3.mojo
+index 71717f7130..2e90c23f53 100644
+--- a/autograd/kernels/mamba3.mojo
++++ b/autograd/kernels/mamba3.mojo
+@@ -9,7 +9,8 @@ from std.memory import stack_allocation
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+ from std.time import perf_counter_ns
+-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+ from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits_for
+ 
+ from checks.numerics import ftz, identical_div, identical_exp, identical_mul_add, identical_rsqrt, identical_sigmoid, identical_silu, identical_tanh, portable_cosf, portable_sinf, identical_mul
+@@ -1193,9 +1194,12 @@ def mamba3_backward_join_current_into(
+ # TOMBSTONE: MOJOLEARN_IDN_M3_ANGLE_DT_SUFFIX_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 0b1aca903d.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_ANGLE_DT_SUFFIX_OFF.patch; record in docs/TOMBSTONES.md.
+ # The old angle path (mamba3_theta_reverse_kernel, the d_dt shared-column
+-# kernel and its M3_ANGLE_DT_SHARED gate) went with it.
++# kernel and its M3_ANGLE_DT_SHARED gate) went with it; M3_ANGLE_DT_MAXL and
++# M3_ANGLE_DT_TPB stay for the Apple FAST chunk arm below.
+ # TOMBSTONE: MOJOLEARN_MAMBA3_ANGLE_DT_NAIVE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at c48e90d779.
+ # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_ANGLE_DT_NAIVE.patch; record in docs/TOMBSTONES.md.
++comptime M3_ANGLE_DT_MAXL = 4096
++comptime M3_ANGLE_DT_TPB = 256
+ 
+ 
+ def mamba3_angle_reduce_kernel(
+@@ -1395,8 +1399,236 @@ def mamba3_backward_angle_into(
+     ctx.enqueue_function[mamba3_angle_reduce_kernel](d_angle.unsafe_ptr(),d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),Int32(0),grid_dim=(_grid(m*M3_NUM_ROPE_ANGLES),1,1),block_dim=(M3_BWD_TPB,1,1))
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_CHUNK, MOJOLEARN_AFN_SAMBA_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with the chunked angle kernels; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
++# ===========================================================================
++# lane afn-samba (2026-10-03): MOJOLEARN_AFN_MAMBA3_BWD_CHUNK, Apple FAST only.
++# The angle stage's two reverse-time chains, chunk-parallel with a free fold
++# order (f32 throughout, no approximation):
++#   * `mamba3_theta_reverse_kernel` walks each (batch, head, angle) chain's
++#     whole sequence in one thread (768 chains of L dependent load-add-store
++#     steps at the board shape). Here two launches over (chain, chunk of
++#     AFN_M3_SCAN_CHUNK tokens): the chunk sums, then each chunk's own
++#     reverse walk seeded with the sum of the later chunks (at most
++#     L / chunk adds).
++#   * `mamba3_angle_dt_shared_kernel` folds, for every token and angle, the
++#     suffix of the staged column from its own index (L^2 / 2 dependent
++#     shared-memory adds per angle per block). Here each thread owns a
++#     contiguous token segment, scans it in place, publishes the segment
++#     total, and every token's suffix is its in-segment suffix plus the
++#     later segments' totals: O(L) per angle per block, two barriers.
++# Every line is inside the AFN_M3_BWD_CHUNK guard; IDENTICAL and the other
++# vendors compile the kernels above unchanged.
++# ===========================================================================
++# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 4f8466c7ca.
++# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_BWD_CHUNK.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL (MERGED-UNMEASURED opt-in umbrella) read deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 4f8466c7ca.
++# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++comptime AFN_M3_APPLE_FAST = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_COLUMN_CPU"]()
++)
++comptime AFN_M3_BWD_CHUNK = AFN_M3_APPLE_FAST and (
++    is_defined["MOJOLEARN_AFN_MAMBA3_BWD_CHUNK"]()
++    or is_defined["MOJOLEARN_AFN_SAMBA_ALL"]()
++)
++comptime AFN_M3_SCAN_CHUNK = 64
++
++
++def afn_m3_theta_chunks(l: Int) -> Int:
++    return (l + AFN_M3_SCAN_CHUNK - 1) // AFN_M3_SCAN_CHUNK
++
++
++def afn_m3_theta_chunk_sum_kernel(
++    sums: MutPointer[Float32, MutAnyOrigin],
++    d_theta: MutPointer[Float32, MutAnyOrigin],
++    b_in: Int32,
++    l_in: Int32,
++    nh_in: Int32,
++):
++    """`sums[chain, c]`: the sum of `d_theta` over chunk `c` of chain
++    (batch, head, angle); one thread per (chain, chunk)."""
++    var l = Int(l_in)
++    var nh = Int(nh_in)
++    var nchunks = afn_m3_theta_chunks(l)
++    var chains = Int(b_in) * nh * M3_NUM_ROPE_ANGLES
++    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if cell >= chains * nchunks:
++        return
++    var c = cell % nchunks
++    var chain = cell // nchunks
++    var r = chain % M3_NUM_ROPE_ANGLES
++    var bh = chain // M3_NUM_ROPE_ANGLES
++    var h = bh % nh
++    var bb = bh // nh
++    var t0 = c * AFN_M3_SCAN_CHUNK
++    var t1 = t0 + AFN_M3_SCAN_CHUNK
++    if t1 > l:
++        t1 = l
++    var s = Float32(0.0)
++    for t in range(t0, t1):
++        s += d_theta.unsafe_load(((bb * l + t) * nh + h) * M3_NUM_ROPE_ANGLES + r)
++    sums.unsafe_store(cell, s)
++
++
++def afn_m3_theta_chunk_apply_kernel(
++    d_rate: MutPointer[Float32, MutAnyOrigin],
++    d_theta: MutPointer[Float32, MutAnyOrigin],
++    dt: MutPointer[Float32, MutAnyOrigin],
++    sums: MutPointer[Float32, MutAnyOrigin],
++    b_in: Int32,
++    l_in: Int32,
++    nh_in: Int32,
++):
++    """Chunk `c`'s reverse walk of its chain, seeded with the later chunks'
++    sums: `d_rate[t] = (sum_{u >= t} d_theta[u]) * dt[t]`."""
++    var l = Int(l_in)
++    var nh = Int(nh_in)
++    var nchunks = afn_m3_theta_chunks(l)
++    var chains = Int(b_in) * nh * M3_NUM_ROPE_ANGLES
++    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if cell >= chains * nchunks:
++        return
++    var c = cell % nchunks
++    var chain = cell // nchunks
++    var r = chain % M3_NUM_ROPE_ANGLES
++    var bh = chain // M3_NUM_ROPE_ANGLES
++    var h = bh % nh
++    var bb = bh // nh
++    var carry = Float32(0.0)
++    for cc in range(c + 1, nchunks):
++        carry += sums.unsafe_load(chain * nchunks + cc)
++    var t0 = c * AFN_M3_SCAN_CHUNK
++    var t = t0 + AFN_M3_SCAN_CHUNK - 1
++    if t > l - 1:
++        t = l - 1
++    while t >= t0:
++        var rowh = (bb * l + t) * nh + h
++        var at = rowh * M3_NUM_ROPE_ANGLES + r
++        carry += d_theta.unsafe_load(at)
++        d_rate.unsafe_store(at, carry * dt.unsafe_load(rowh))
++        t -= 1
++
++
++comptime AFN_M3_ANGLE_SEG = M3_ANGLE_DT_MAXL // M3_ANGLE_DT_TPB  # 16 tokens a thread
++
++
++def afn_m3_angle_dt_scan_kernel(
++    d_dt: MutPointer[Float32, MutAnyOrigin],
++    d_theta: MutPointer[Float32, MutAnyOrigin],
++    angle_raw: MutPointer[Float32, MutAnyOrigin],
++    b_in: Int32,
++    l_in: Int32,
++    nh_in: Int32,
++    dip_in: Int32,
++    col_angle_in: Int32,
++):
++    """`mamba3_angle_dt_shared_kernel`'s result by a segment scan: block
++    (batch, head); thread `tid` owns tokens `[tid * seglen, (tid + 1) *
++    seglen)`; per angle the column is staged, each thread scans its segment
++    in place (reverse), publishes its total, and token `t`'s suffix is its
++    in-segment suffix plus the totals of the later segments. `l` is at most
++    M3_ANGLE_DT_MAXL (the launcher's gate)."""
++    var b = Int(b_in)
++    var l = Int(l_in)
++    var nh = Int(nh_in)
++    var dip = Int(dip_in)
++    var ca = Int(col_angle_in)
++    var col = stack_allocation[
++        M3_ANGLE_DT_MAXL, Scalar[DType.float32], address_space=AddressSpace.SHARED
++    ]()
++    var segt = stack_allocation[
++        M3_ANGLE_DT_TPB, Scalar[DType.float32], address_space=AddressSpace.SHARED
++    ]()
++    var blk = Int(block_idx.x)
++    var tid = Int(thread_idx.x)
++    if blk >= b * nh:
++        return
++    var h = blk % nh
++    var bb = blk // nh
++    var seglen = (l + M3_ANGLE_DT_TPB - 1) // M3_ANGLE_DT_TPB
++    var s0 = tid * seglen
++    var s1 = s0 + seglen
++    if s1 > l:
++        s1 = l
++    var acc = stack_allocation[AFN_M3_ANGLE_SEG, Scalar[DType.float32]]()
++    for i in range(AFN_M3_ANGLE_SEG):
++        acc[i] = Float32(0.0)
++    for r in range(M3_NUM_ROPE_ANGLES):
++        var u = tid
++        while u < l:
++            col[u] = d_theta.unsafe_load(((bb * l + u) * nh + h) * M3_NUM_ROPE_ANGLES + r)
++            u += M3_ANGLE_DT_TPB
++        barrier()
++        var carry = Float32(0.0)
++        var i = s1 - 1
++        while i >= s0:
++            carry += col[i]
++            col[i] = carry
++            i -= 1
++        segt[tid] = carry
++        barrier()
++        var cin = Float32(0.0)
++        for j in range(tid + 1, M3_ANGLE_DT_TPB):
++            cin += segt[j]
++        for t in range(s0, s1):
++            var token = bb * l + t
++            var raw = angle_raw.unsafe_load(token * dip + ca + r)
++            var rate = identical_tanh(raw) * M3_PI
++            acc[t - s0] += (col[t] + cin) * rate
++        barrier()
++    for t in range(s0, s1):
++        d_dt.unsafe_store((bb * l + t) * nh + h, acc[t - s0])
++
++
++def mamba3_afn_backward_angle_into(
++    ctx: DeviceContext,
++    mut d_rate: DeviceBuffer[DType.float32],
++    mut d_angle: DeviceBuffer[DType.float32],
++    mut d_dt: DeviceBuffer[DType.float32],
++    mut d_theta: DeviceBuffer[DType.float32],
++    mut dt: DeviceBuffer[DType.float32],
++    mut in_proj: DeviceBuffer[DType.float32],
++    mut sums: DeviceBuffer[DType.float32],
++    b: Int,
++    l: Int,
++    dims: Mamba3Dims,
++) raises:
++    """`mamba3_backward_angle_into` with the chunked chains. `sums` holds
++    `b * nheads * M3_NUM_ROPE_ANGLES * afn_m3_theta_chunks(l)` floats and
++    is the caller's (alive past its wait)."""
++    var chains = b * dims.nheads * M3_NUM_ROPE_ANGLES
++    var cells1 = chains * afn_m3_theta_chunks(l)
++    ctx.enqueue_function[afn_m3_theta_chunk_sum_kernel](
++        sums.unsafe_ptr(), d_theta.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads),
++        grid_dim=(_grid(cells1), 1, 1),
++        block_dim=(M3_BWD_TPB, 1, 1),
++    )
++    ctx.enqueue_function[afn_m3_theta_chunk_apply_kernel](
++        d_rate.unsafe_ptr(), d_theta.unsafe_ptr(), dt.unsafe_ptr(), sums.unsafe_ptr(),
++        Int32(b), Int32(l), Int32(dims.nheads),
++        grid_dim=(_grid(cells1), 1, 1),
++        block_dim=(M3_BWD_TPB, 1, 1),
++    )
++    var m = b * l
++    var cells = m * M3_NUM_ROPE_ANGLES
++    if m * dims.nheads > cells:
++        cells = m * dims.nheads
++    var dt_scan = l <= M3_ANGLE_DT_MAXL
++    ctx.enqueue_function[mamba3_angle_reduce_kernel](
++        d_angle.unsafe_ptr(), d_dt.unsafe_ptr(), d_rate.unsafe_ptr(), d_theta.unsafe_ptr(),
++        in_proj.unsafe_ptr(), dt.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads),
++        Int32(dims.d_in_proj()), Int32(dims.col_angle()), Int32(0 if dt_scan else 1),
++        grid_dim=(_grid(cells), 1, 1),
++        block_dim=(M3_BWD_TPB, 1, 1),
++    )
++    if dt_scan:
++        ctx.enqueue_function[afn_m3_angle_dt_scan_kernel](
++            d_dt.unsafe_ptr(), d_theta.unsafe_ptr(), in_proj.unsafe_ptr(),
++            Int32(b), Int32(l), Int32(dims.nheads), Int32(dims.d_in_proj()),
++            Int32(dims.col_angle()),
++            grid_dim=(b * dims.nheads, 1, 1),
++            block_dim=(M3_ANGLE_DT_TPB, 1, 1),
++        )
+ 
+ 
+ def mamba3_dt_softplus_partial_kernel(
+diff --git a/autograd/kernels/mamba3_prefill.mojo b/autograd/kernels/mamba3_prefill.mojo
+index 4baa46df60..61f710ced8 100644
+--- a/autograd/kernels/mamba3_prefill.mojo
++++ b/autograd/kernels/mamba3_prefill.mojo
+@@ -9,11 +9,29 @@ from std.time import perf_counter_ns
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ 
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+-
+-# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA, MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks; the scratch handle keeps only its keep-alive list) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
++from mamba.impl.modeling.modeling_mamba import mamba_zeros
++
++# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
++# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_BWD_ARENA.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL (MERGED-UNMEASURED opt-in umbrella) read deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
++# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# lane afn-samba (2026-10-03), Apple FAST only:
++#   MOJOLEARN_AFN_MAMBA3_BWD_ARENA: the VJP's ~70 scratch buffers are views
++#     of the pass's own device arena (core/device_arena.mojo), taken at the
++#     pass's start and released after its wait, instead of ~70 fresh Metal
++#     buffers per backward (each live buffer taxes every launch).
++#   MOJOLEARN_AFN_MAMBA3_BWD_CHUNK: the angle stage's chunked chains
++#     (mamba3_backward.mojo) with their chunk-sum scratch.
++# `_m3_scratch`'s other arm is exactly the `mamba_zeros[False]` call it
++# replaces; the ten gradient outputs stay real buffers.
++from std.sys.compile import is_defined
+ # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner expdel2-37-series); code recoverable at 62f98b1ca0.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import NUMERIC_FAST
++from core.device_arena import DeviceArena
+ 
+ #: lane nr-mamba (2026-10-04) IDN_M3_BWD_SKIP_DEAD (IDENTICAL): the Mamba-3
+ #: prefill backward ran its angle stage twice,
+@@ -24,14 +42,68 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_BWD_SKIP_DEAD_OFF.patch; record in docs/TOMBSTONES.md.
+ from core.neural_fast_nvamd import NF_M3_BWD_SKIP_DEAD  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+ comptime IDN_M3_BWD_SKIP_DEAD = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M3_BWD_SKIP_DEAD)
+-struct M3KeepAlive(Movable):
+-    """Scratch a pass enqueues work on, kept alive past the pass's wait (Mojo
+-    frees a local at its last named use)."""
+-
++comptime AFN_M3_BWD_ARENA = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_COLUMN_CPU"]()
++) and (
++    is_defined["MOJOLEARN_AFN_MAMBA3_BWD_ARENA"]()
++    or is_defined["MOJOLEARN_AFN_SAMBA_ALL"]()
++)
++
++
++struct _AfnM3Arena(Movable):
++    """The pass's handle to its OWNER's arena under
++    MOJOLEARN_AFN_MAMBA3_BWD_ARENA (a `DeviceArena` of core/device_arena.mojo
++    that the Samba session keeps for its Mamba-3 layers): `close` after the
++    pass's wait REWINDS it, so the next layer and the next step carve the
++    same chunks again with no pool lock. Without an owner (a caller with no
++    session), or in every other build, it is None and every scratch is a
++    fresh buffer. Lane arena-session (2026-11-23): was a bracket on the one
++    process-wide active arena, left open from the scratch's construction to
++    the walk's end, so any other thread's allocations in between took views
++    of it."""
++
++    var arena: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]]
++    #: scratch the AFN arms enqueue work on, kept alive past the pass's wait
+     var keep: List[DeviceBuffer[DType.float32]]
+ 
+-    def __init__(out self):
++    def __init__(out self, owner: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]]) raises:
++        self.arena = None
+         self.keep = List[DeviceBuffer[DType.float32]]()
++        comptime if AFN_M3_BWD_ARENA:
++            self.arena = owner
++
++    def own(self) -> Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]]:
++        """The handle `_m3_scratch` takes: None unless the define is on and
++        the pass has an owner's arena."""
++        return self.arena
++
++    def close(mut self) raises:
++        """After the pass's wait: every view is done, the owner's arena
++        rewinds (no lock, no chunk changes hands)."""
++        comptime if AFN_M3_BWD_ARENA:
++            if self.arena:
++                self.keep = List[DeviceBuffer[DType.float32]]()
++                var p = self.arena.value()
++                p[].rewind()
++
++
++@always_inline
++def _m3_scratch(
++    own: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]], ctx: DeviceContext, n: Int
++) raises -> DeviceBuffer[DType.float32]:
++    """A zero-filled scratch of `n` floats: a view of this pass's own arena
++    under MOJOLEARN_AFN_MAMBA3_BWD_ARENA (`own`, from `_AfnM3Arena.own`),
++    else `mamba_zeros[False]`."""
++    comptime if AFN_M3_BWD_ARENA:
++        if own:
++            var want = n
++            if want < 1:
++                want = 1
++            var p = own.value()
++            var view = p[].take(ctx, want)
++            view.enqueue_fill(Float32(0.0))
++            return view^
++    return mamba_zeros[False](ctx, n)
+ 
+ 
+ struct Mamba3PrefillGradients(Movable):
+diff --git a/autograd/rules_mamba3.mojo b/autograd/rules_mamba3.mojo
+index 4a19aae453..aa2e279ab6 100644
+--- a/autograd/rules_mamba3.mojo
++++ b/autograd/rules_mamba3.mojo
+@@ -101,6 +101,9 @@ from mamba.impl.modules.mamba3 import (
+     mamba3_block_forward,
+ )
+ from autograd.kernels.mamba3 import (
++    AFN_M3_BWD_CHUNK,
++    afn_m3_theta_chunks,
++    mamba3_afn_backward_angle_into,
+     mamba3_backward_gate_skip_into,
+     mamba3_backward_qkdot_into,
+     mamba3_backward_s16_s15_into,
+@@ -124,11 +127,13 @@ from autograd.kernels.mamba3 import (
+     mamba3_backward_block_norm_into,
+ )
+ from mamba.impl.modeling.modeling_mamba import mamba_download, mamba_upload, mamba_zeros
++from core.device_arena import DeviceArena
+ from autograd.kernels.mamba3_prefill import (
+     IDN_M3_BWD_SKIP_DEAD,
+     Mamba3DeviceGradients,
+     Mamba3PrefillGradients,
+-    M3KeepAlive,
++    _AfnM3Arena,
++    _m3_scratch,
+     _mtick,
+ )
+ # `-D MOJOLEARN_MAMBA_TIMING`: the Mamba timing ticks (DIAGNOSTIC). Was an
+@@ -213,8 +218,9 @@ struct Mamba3TapeScratch(Movable):
+     """Every intermediate the hand walk allocates for one block backward
+     (other than the four node gradients of Mamba3TapeBlock and the ten
+     gradients the tape hands over), allocated as the walk allocates them:
+-    zeroed. Field names are the walk's locals."""
+-    var arena: M3KeepAlive
++    zeroed, views of the pass's own arena under
++    MOJOLEARN_AFN_MAMBA3_BWD_ARENA. Field names are the walk's locals."""
++    var arena: _AfnM3Arena
+     var workspace: DeviceBuffer[DType.float32]
+     var ones: DeviceBuffer[DType.float32]
+     # D2
+@@ -304,8 +310,10 @@ struct Mamba3TapeScratch(Movable):
+ 
+     def __init__(
+         out self, ctx: DeviceContext, b: Int, l: Int, dims: Mamba3Dims, nc: Int,
++        owner: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]] = None,
+     ) raises:
+-        var arena = M3KeepAlive()
++        var arena = _AfnM3Arena(owner)
++        var own = arena.own()
+         var m = b * l
+         var nh = dims.nheads
+         var tail_cells = m * dims.d_inner
+@@ -316,90 +324,90 @@ struct Mamba3TapeScratch(Movable):
+         var chunk_state_cells = b * nc * nh * M3_HEADDIM * M3_D_STATE
+         var initial_state_cells = b * nh * M3_HEADDIM * M3_D_STATE
+         self.workspace = mamba_zeros(ctx, mamba3_backward_workspace_max_floats(dims, m))
+-        var ones = mamba_zeros[False](ctx, mamba3_backward_ones_floats(m))
++        var ones = _m3_scratch(own, ctx, mamba3_backward_ones_floats(m))
+         ones.enqueue_fill(Float32(1.0))
+         self.ones = ones^
+-        self.d_z = mamba_zeros[False](ctx, tail_cells)
+-        self.d_v = mamba_zeros[False](ctx, tail_cells)
+-        self.d_qkdot = mamba_zeros[False](ctx, head_cells)
+-        self.d_d_product = mamba_zeros[False](ctx, head_cells)
+-        self.d_b_qk = mamba_zeros[False](ctx, state_cells)
+-        self.d_c_qk = mamba_zeros[False](ctx, state_cells)
+-        self.d_b_bias_qk = mamba_zeros[False](ctx, state_cells)
+-        self.d_c_bias_qk = mamba_zeros[False](ctx, state_cells)
+-        self.d_gamma_qk = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_qk = mamba_zeros[False](ctx, head_cells)
+-        self.d_trap_qk = mamba_zeros[False](ctx, head_cells)
+-        self.d_q_s16 = mamba_zeros[False](ctx, state_cells)
+-        self.d_ks_s16 = mamba_zeros[False](ctx, state_cells)
+-        self.d_v_s16 = mamba_zeros[False](ctx, tail_cells)
+-        self.d_krot_s15 = mamba_zeros[False](ctx, state_cells)
+-        self.d_scale_s15 = mamba_zeros[False](ctx, head_cells)
+-        self.d_value_total = mamba_zeros[False](ctx, tail_cells)
+-        self.d_gamma_scale = mamba_zeros[False](ctx, head_cells)
+-        self.d_beta_scale = mamba_zeros[False](ctx, head_cells)
+-        self.d_qraw_rot = mamba_zeros[False](ctx, state_cells)
+-        self.d_kraw_rot = mamba_zeros[False](ctx, state_cells)
+-        self.d_theta_rot = mamba_zeros[False](ctx, theta_cells)
+-        self.d_b_total = mamba_zeros[False](ctx, state_cells)
+-        self.d_c_total = mamba_zeros[False](ctx, state_cells)
+-        self.d_gamma_total = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_total = mamba_zeros[False](ctx, head_cells)
+-        self.d_trap_total = mamba_zeros[False](ctx, head_cells)
+-        self.d_angle_rate = mamba_zeros[False](ctx, theta_cells)
+-        self.d_angle_raw = mamba_zeros[False](ctx, m * M3_NUM_ROPE_ANGLES)
+-        self.d_dt_angle = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_available = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_raw = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_bias_rows = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_bias = mamba_zeros[False](ctx, nh)
+-        self.d_seg = mamba_zeros[False](ctx, seg_cells)
+-        self.d_adt_seg = mamba_zeros[False](ctx, head_cells)
+-        self.d_a_seg = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_seg = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_with_seg = mamba_zeros[False](ctx, head_cells)
+-        self.d_state_direct = mamba_zeros[False](ctx, chunk_state_cells)
+-        self.d_state_total = mamba_zeros[False](ctx, chunk_state_cells)
+-        self.d_initial_state = mamba_zeros[False](ctx, initial_state_cells)
+-        self.d_q17 = mamba_zeros[False](ctx, state_cells)
+-        self.d_dacs_read17 = mamba_zeros[False](ctx, head_cells)
+-        self.d_k17 = mamba_zeros[False](ctx, state_cells)
+-        self.d_v17 = mamba_zeros[False](ctx, tail_cells)
+-        self.d_dacs_rec17 = mamba_zeros[False](ctx, head_cells)
+-        self.d_q_join = mamba_zeros[False](ctx, state_cells)
+-        self.d_k_join = mamba_zeros[False](ctx, state_cells)
+-        self.d_v_join = mamba_zeros[False](ctx, tail_cells)
+-        self.d_dacs_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_krot_join = mamba_zeros[False](ctx, state_cells)
+-        self.d_scale_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_qraw_join = mamba_zeros[False](ctx, state_cells)
+-        self.d_kraw_join = mamba_zeros[False](ctx, state_cells)
+-        self.d_theta_join = mamba_zeros[False](ctx, theta_cells)
+-        self.d_adt_from_dacs = mamba_zeros[False](ctx, head_cells)
+-        self.d_adt_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_a_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_join_adt = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_join_scratch = mamba_zeros[False](ctx, head_cells)
+-        self.zero_dt = mamba_zeros[False](ctx, head_cells)
+-        self.d_a_raw_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_b_join = mamba_zeros[False](ctx, state_cells)
+-        self.d_c_join = mamba_zeros[False](ctx, state_cells)
+-        self.d_gamma_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_join_current = mamba_zeros[False](ctx, head_cells)
+-        self.d_trap_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_beta_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_angle_rate_join = mamba_zeros[False](ctx, theta_cells)
+-        self.d_angle_raw_join = mamba_zeros[False](ctx, m * M3_NUM_ROPE_ANGLES)
+-        self.d_dt_angle_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_join_base = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_join_available = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_raw_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_dt_bias_rows_join = mamba_zeros[False](ctx, head_cells)
+-        self.d_b_raw = mamba_zeros[False](ctx, m * M3_D_STATE)
+-        self.d_c_raw = mamba_zeros[False](ctx, m * M3_D_STATE)
+-        self.d_bw_rows = mamba_zeros[False](ctx, m * M3_D_STATE)
+-        self.d_cw_rows = mamba_zeros[False](ctx, m * M3_D_STATE)
+-        self.d_norm_w_rows = mamba_zeros[False](ctx, m * dims.d_model)
++        self.d_z = _m3_scratch(own, ctx, tail_cells)
++        self.d_v = _m3_scratch(own, ctx, tail_cells)
++        self.d_qkdot = _m3_scratch(own, ctx, head_cells)
++        self.d_d_product = _m3_scratch(own, ctx, head_cells)
++        self.d_b_qk = _m3_scratch(own, ctx, state_cells)
++        self.d_c_qk = _m3_scratch(own, ctx, state_cells)
++        self.d_b_bias_qk = _m3_scratch(own, ctx, state_cells)
++        self.d_c_bias_qk = _m3_scratch(own, ctx, state_cells)
++        self.d_gamma_qk = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_qk = _m3_scratch(own, ctx, head_cells)
++        self.d_trap_qk = _m3_scratch(own, ctx, head_cells)
++        self.d_q_s16 = _m3_scratch(own, ctx, state_cells)
++        self.d_ks_s16 = _m3_scratch(own, ctx, state_cells)
++        self.d_v_s16 = _m3_scratch(own, ctx, tail_cells)
++        self.d_krot_s15 = _m3_scratch(own, ctx, state_cells)
++        self.d_scale_s15 = _m3_scratch(own, ctx, head_cells)
++        self.d_value_total = _m3_scratch(own, ctx, tail_cells)
++        self.d_gamma_scale = _m3_scratch(own, ctx, head_cells)
++        self.d_beta_scale = _m3_scratch(own, ctx, head_cells)
++        self.d_qraw_rot = _m3_scratch(own, ctx, state_cells)
++        self.d_kraw_rot = _m3_scratch(own, ctx, state_cells)
++        self.d_theta_rot = _m3_scratch(own, ctx, theta_cells)
++        self.d_b_total = _m3_scratch(own, ctx, state_cells)
++        self.d_c_total = _m3_scratch(own, ctx, state_cells)
++        self.d_gamma_total = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_total = _m3_scratch(own, ctx, head_cells)
++        self.d_trap_total = _m3_scratch(own, ctx, head_cells)
++        self.d_angle_rate = _m3_scratch(own, ctx, theta_cells)
++        self.d_angle_raw = _m3_scratch(own, ctx, m * M3_NUM_ROPE_ANGLES)
++        self.d_dt_angle = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_available = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_raw = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_bias_rows = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_bias = _m3_scratch(own, ctx, nh)
++        self.d_seg = _m3_scratch(own, ctx, seg_cells)
++        self.d_adt_seg = _m3_scratch(own, ctx, head_cells)
++        self.d_a_seg = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_seg = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_with_seg = _m3_scratch(own, ctx, head_cells)
++        self.d_state_direct = _m3_scratch(own, ctx, chunk_state_cells)
++        self.d_state_total = _m3_scratch(own, ctx, chunk_state_cells)
++        self.d_initial_state = _m3_scratch(own, ctx, initial_state_cells)
++        self.d_q17 = _m3_scratch(own, ctx, state_cells)
++        self.d_dacs_read17 = _m3_scratch(own, ctx, head_cells)
++        self.d_k17 = _m3_scratch(own, ctx, state_cells)
++        self.d_v17 = _m3_scratch(own, ctx, tail_cells)
++        self.d_dacs_rec17 = _m3_scratch(own, ctx, head_cells)
++        self.d_q_join = _m3_scratch(own, ctx, state_cells)
++        self.d_k_join = _m3_scratch(own, ctx, state_cells)
++        self.d_v_join = _m3_scratch(own, ctx, tail_cells)
++        self.d_dacs_join = _m3_scratch(own, ctx, head_cells)
++        self.d_krot_join = _m3_scratch(own, ctx, state_cells)
++        self.d_scale_join = _m3_scratch(own, ctx, head_cells)
++        self.d_qraw_join = _m3_scratch(own, ctx, state_cells)
++        self.d_kraw_join = _m3_scratch(own, ctx, state_cells)
++        self.d_theta_join = _m3_scratch(own, ctx, theta_cells)
++        self.d_adt_from_dacs = _m3_scratch(own, ctx, head_cells)
++        self.d_adt_join = _m3_scratch(own, ctx, head_cells)
++        self.d_a_join = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_join_adt = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_join_scratch = _m3_scratch(own, ctx, head_cells)
++        self.zero_dt = _m3_scratch(own, ctx, head_cells)
++        self.d_a_raw_join = _m3_scratch(own, ctx, head_cells)
++        self.d_b_join = _m3_scratch(own, ctx, state_cells)
++        self.d_c_join = _m3_scratch(own, ctx, state_cells)
++        self.d_gamma_join = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_join_current = _m3_scratch(own, ctx, head_cells)
++        self.d_trap_join = _m3_scratch(own, ctx, head_cells)
++        self.d_beta_join = _m3_scratch(own, ctx, head_cells)
++        self.d_angle_rate_join = _m3_scratch(own, ctx, theta_cells)
++        self.d_angle_raw_join = _m3_scratch(own, ctx, m * M3_NUM_ROPE_ANGLES)
++        self.d_dt_angle_join = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_join_base = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_join_available = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_raw_join = _m3_scratch(own, ctx, head_cells)
++        self.d_dt_bias_rows_join = _m3_scratch(own, ctx, head_cells)
++        self.d_b_raw = _m3_scratch(own, ctx, m * M3_D_STATE)
++        self.d_c_raw = _m3_scratch(own, ctx, m * M3_D_STATE)
++        self.d_bw_rows = _m3_scratch(own, ctx, m * M3_D_STATE)
++        self.d_cw_rows = _m3_scratch(own, ctx, m * M3_D_STATE)
++        self.d_norm_w_rows = _m3_scratch(own, ctx, m * dims.d_model)
+         self.arena = arena^
+ 
+ 
+@@ -415,9 +423,13 @@ struct Mamba3TapeBlock(Movable):
+     var d_gate: DeviceBuffer[DType.float32]
+     var scratch: Optional[Mamba3TapeScratch]
+     var tk: Int
++    #: the owner's arena for the scratch (the Samba session's `m3_arena`,
++    #: resolved once where the session builds its blocks; None without one)
++    var arena: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]]
+ 
+     def __init__(
+         out self, ctx: DeviceContext, b: Int, l: Int, dims: Mamba3Dims,
++        arena: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]] = None,
+     ) raises:
+         var m = b * l
+         self.d_norm = mamba_zeros[False](ctx, m * dims.d_model)
+@@ -426,6 +438,7 @@ struct Mamba3TapeBlock(Movable):
+         self.d_gate = mamba_zeros[False](ctx, m * dims.d_inner)
+         self.scratch = None
+         self.tk = 0
++        self.arena = arena
+ 
+ 
+ comptime M3WeightsRef = MutPointer[Mamba3DeviceWeights, MutUntrackedOrigin]
+@@ -563,7 +576,7 @@ struct Mamba3Rules(BackwardRules):
+         if blk.scratch:
+             raise Error("mamba3 backward (autograd): the block's scratch is still held")
+         blk.tk = Int(perf_counter_ns())
+-        blk.scratch = Mamba3TapeScratch(ctx, self.b, self.l, dims, st.nc)
++        blk.scratch = Mamba3TapeScratch(ctx, self.b, self.l, dims, st.nc, blk.arena)
+         ref S = blk.scratch.value()
+         var d_output = _m3_view(ctx, upstream, m * dims.d_model)
+         var d_weight = _m3_view(ctx, gradients[1], rows[1] * cols[1])
+@@ -613,6 +626,7 @@ struct Mamba3Rules(BackwardRules):
+         _m3_same(upstream, blk.d_skip, "the skip output gradient")
+         _m3_same(gradients[0], blk.d_in_proj, "the in_proj output gradient")
+         ref S = blk.scratch.value()
++        var own = S.arena.own()
+         var d_dt_bias_join = _m3_view(ctx, gradients[1], rows[1] * cols[1])
+         var d_bw = _m3_view(ctx, gradients[2], rows[2] * cols[2])
+         var d_cw = _m3_view(ctx, gradients[3], rows[3] * cols[3])
+@@ -650,12 +664,20 @@ struct Mamba3Rules(BackwardRules):
+                 S.d_dt_qk, S.d_trap_qk, S.d_beta_scale, st.dt_work, st.sig_work, b, l, dims,
+             )
+             _mtick(ctx, self.ton, blk.tk, "join_current")
+-            var sums_rot = mamba_zeros[False](ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
+-            mamba3_backward_angle_into(
+-                ctx, S.d_angle_rate, S.d_angle_raw, S.d_dt_angle, S.d_theta_rot,
+-                st.dt_work, st.in_proj, b, l, dims, sums_rot,
+-            )
+-            S.arena.keep.append(sums_rot^)
++            comptime if AFN_M3_BWD_CHUNK:
++                var afn_sums = _m3_scratch(own, ctx, b * nh * M3_NUM_ROPE_ANGLES * afn_m3_theta_chunks(l))
++                mamba3_afn_backward_angle_into(
++                    ctx, S.d_angle_rate, S.d_angle_raw, S.d_dt_angle, S.d_theta_rot,
++                    st.dt_work, st.in_proj, afn_sums, b, l, dims,
++                )
++                S.arena.keep.append(afn_sums^)
++            else:
++                var sums_rot = _m3_scratch(own, ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
++                mamba3_backward_angle_into(
++                    ctx, S.d_angle_rate, S.d_angle_raw, S.d_dt_angle, S.d_theta_rot,
++                    st.dt_work, st.in_proj, b, l, dims, sums_rot,
++                )
++                S.arena.keep.append(sums_rot^)
+             _mtick(ctx, self.ton, blk.tk, "angle")
+             mamba3_backward_dt_partial_into(
+                 ctx, S.d_dt_available, S.d_dt_raw, S.d_dt_bias_rows, S.d_dt_total, S.d_dt_angle,
+@@ -720,12 +742,20 @@ struct Mamba3Rules(BackwardRules):
+             S.d_dt_qk, S.d_trap_qk, S.d_beta_join, st.dt_work, st.sig_work, b, l, dims,
+         )
+         _mtick(ctx, self.ton, blk.tk, "join_current")
+-        var sums_join = mamba_zeros[False](ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
+-        mamba3_backward_angle_into(
+-            ctx, S.d_angle_rate_join, S.d_angle_raw_join, S.d_dt_angle_join, S.d_theta_join,
+-            st.dt_work, st.in_proj, b, l, dims, sums_join,
+-        )
+-        S.arena.keep.append(sums_join^)
++        comptime if AFN_M3_BWD_CHUNK:
++            var afn_sums = _m3_scratch(own, ctx, b * nh * M3_NUM_ROPE_ANGLES * afn_m3_theta_chunks(l))
++            mamba3_afn_backward_angle_into(
++                ctx, S.d_angle_rate_join, S.d_angle_raw_join, S.d_dt_angle_join, S.d_theta_join,
++                st.dt_work, st.in_proj, afn_sums, b, l, dims,
++            )
++            S.arena.keep.append(afn_sums^)
++        else:
++            var sums_join = _m3_scratch(own, ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
++            mamba3_backward_angle_into(
++                ctx, S.d_angle_rate_join, S.d_angle_raw_join, S.d_dt_angle_join, S.d_theta_join,
++                st.dt_work, st.in_proj, b, l, dims, sums_join,
++            )
++            S.arena.keep.append(sums_join^)
+         _mtick(ctx, self.ton, blk.tk, "angle")
+         mamba3_backward_join_two_into(ctx, S.d_dt_join_base, S.d_dt_join_current, S.d_dt_join_adt, head_cells)
+         _mtick(ctx, self.ton, blk.tk, "join_two")
+@@ -800,6 +830,7 @@ struct Mamba3Rules(BackwardRules):
+         _mtick(ctx, self.ton, blk.tk, "reduce")
+         # the walk's closing synchronize: every launch above read the scratch
+         ctx.synchronize()
++        S.arena.close()
+         blk.scratch = None
+ 
+ 
+diff --git a/bindings/_mojolearn_training.mojo b/bindings/_mojolearn_training.mojo
+index faadd819b2..007a220e13 100644
+--- a/bindings/_mojolearn_training.mojo
++++ b/bindings/_mojolearn_training.mojo
+@@ -125,12 +125,13 @@ from training.samba_ops import (
+ # SambaStack and left with it (below).
+ # TOMBSTONE: MOJOLEARN_AFN_SAMBA_FUSE (record read: EXP:2363 DELETED, superseded) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 3b87ca11bd.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_FUSE.expdel2-01-base.patch
+-# TOMBSTONE: MOJOLEARN_AFN_SAMBA_FUSE (restored 2026-11-15, never measured) deleted again 2026-12-03 by lane/purge-neural with training/samba_afn.mojo; code recoverable at c5085ac112.
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
+ # TOMBSTONE: SAMBA (removed by Andrew's direction, 2026-12-01: its blocks are public layer kinds of Sequential; not maintained as a model) deleted 2026-12-01 by bfa2349717; code recoverable at bfa2349717^.
+ # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA.patch
+ # (the fused Samba stack entries samba_afn_tail_train / samba_afn_embedding_backward_tied,
+ # providers/python/training_samba_afn_pyapi_*, training/training_samba_afn_run.mojo; the
+-# `samba_resident_enabled` entry; the Samba stack program table publication.)
++# `samba_resident_enabled` entry; the Samba stack program table publication. The fused
++# bodies stay in training/samba_afn.mojo.)
+ from core.philox_neural import neural_rng_host
+ from training.causal_entry_device import publish_causal_training_device
+ 
+diff --git a/mamba/host/mamba3_prefill_chain.mojo b/mamba/host/mamba3_prefill_chain.mojo
+index b04a367245..5bb4bee87e 100644
+--- a/mamba/host/mamba3_prefill_chain.mojo
++++ b/mamba/host/mamba3_prefill_chain.mojo
+@@ -80,13 +80,17 @@ from mamba.impl.modeling.modeling_mamba import (
+ from mamba.checks.mamba3_fixture import Mamba3Weights, Mamba3Dims
+ 
+ from autograd.kernels.mamba3 import (
++    AFN_M3_BWD_CHUNK,
++    afn_m3_theta_chunks,
++    mamba3_afn_backward_angle_into,
+ )
+ # the result types and the scratch helpers stay with the device tree
+ from autograd.kernels.mamba3_prefill import (
+     IDN_M3_BWD_SKIP_DEAD,
+     Mamba3DeviceGradients,
+     Mamba3PrefillGradients,
+-    M3KeepAlive,
++    _AfnM3Arena,
++    _m3_scratch,
+     _mtick,
+ )
+ # `-D MOJOLEARN_MAMBA_TIMING`: the Mamba timing ticks (DIAGNOSTIC). Was an
+@@ -195,11 +199,12 @@ def mamba3_prefill_backward_on(
+     var m = b * l
+     # lane afn-samba: the arena bracket and the angle chains' chunk sums,
+     # declared here and initialized only under their defines.
+-    var afn_arena = M3KeepAlive()
++    var afn_arena = _AfnM3Arena(None)  # no session owner on this host walk (nn-integrate: arena-session made the owner required)
++    var afn_own = afn_arena.own()
+     # lane/neural-apple2: every scratch below is filled and used on the one
+     # in-order `ctx` and kept alive to the final synchronize (the explicit
+     # last uses at the end), so its allocation needs no wait of its own.
+-    var d_gate = mamba_zeros[False](ctx, m * dims.d_inner)
++    var d_gate = _m3_scratch(afn_own, ctx, m * dims.d_inner)
+     var d_weight = mamba_zeros[False](ctx, dims.d_model * dims.d_inner)
+     var workspace = mamba_zeros(
+         ctx, mamba3_backward_workspace_max_floats(dims, m)
+@@ -216,13 +221,13 @@ def mamba3_prefill_backward_on(
+     _mtick(ctx, ton, tk, "proj_b")
+     var tail_cells = m * dims.d_inner
+     var head_cells = m * dims.nheads
+-    var d_skip = mamba_zeros[False](ctx, tail_cells)
+-    var d_z = mamba_zeros[False](ctx, tail_cells)
+-    var d_v = mamba_zeros[False](ctx, tail_cells)
+-    var d_qkdot = mamba_zeros[False](ctx, head_cells)
+-    var d_d_product = mamba_zeros[False](ctx, head_cells)
++    var d_skip = _m3_scratch(afn_own, ctx, tail_cells)
++    var d_z = _m3_scratch(afn_own, ctx, tail_cells)
++    var d_v = _m3_scratch(afn_own, ctx, tail_cells)
++    var d_qkdot = _m3_scratch(afn_own, ctx, head_cells)
++    var d_d_product = _m3_scratch(afn_own, ctx, head_cells)
+     var d_d = mamba_zeros[False](ctx, dims.nheads)
+-    var ones = mamba_zeros[False](ctx, mamba3_backward_ones_floats(m))
++    var ones = _m3_scratch(afn_own, ctx, mamba3_backward_ones_floats(m))
+     ones.enqueue_fill(Float32(1.0))
+     mamba3_backward_gate_skip_into(
+         ctx, d_skip, d_z, d_v, d_qkdot, d_d_product, d_gate,
+@@ -235,13 +240,13 @@ def mamba3_prefill_backward_on(
+     )
+     _mtick(ctx, ton, tk, "reduce")
+     var qk_cells = m * dims.nheads * M3_D_STATE
+-    var d_b_qk = mamba_zeros[False](ctx, qk_cells)
+-    var d_c_qk = mamba_zeros[False](ctx, qk_cells)
+-    var d_b_bias_qk = mamba_zeros[False](ctx, qk_cells)
+-    var d_c_bias_qk = mamba_zeros[False](ctx, qk_cells)
+-    var d_gamma_qk = mamba_zeros[False](ctx, head_cells)
+-    var d_dt_qk = mamba_zeros[False](ctx, head_cells)
+-    var d_trap_qk = mamba_zeros[False](ctx, head_cells)
++    var d_b_qk = _m3_scratch(afn_own, ctx, qk_cells)
++    var d_c_qk = _m3_scratch(afn_own, ctx, qk_cells)
++    var d_b_bias_qk = _m3_scratch(afn_own, ctx, qk_cells)
++    var d_c_bias_qk = _m3_scratch(afn_own, ctx, qk_cells)
++    var d_gamma_qk = _m3_scratch(afn_own, ctx, head_cells)
++    var d_dt_qk = _m3_scratch(afn_own, ctx, head_cells)
++    var d_trap_qk = _m3_scratch(afn_own, ctx, head_cells)
+     mamba3_backward_qkdot_into(
+         ctx, d_b_qk, d_c_qk, d_b_bias_qk, d_c_bias_qk, d_gamma_qk,
+         d_dt_qk, d_trap_qk,
+@@ -251,11 +256,11 @@ def mamba3_prefill_backward_on(
+     )
+     _mtick(ctx, ton, tk, "qkdot")
+     var state_cells = m * dims.nheads * M3_D_STATE
+-    var d_q_s16 = mamba_zeros[False](ctx, state_cells)
+-    var d_ks_s16 = mamba_zeros[False](ctx, state_cells)
+-    var d_v_s16 = mamba_zeros[False](ctx, tail_cells)
+-    var d_krot_s15 = mamba_zeros[False](ctx, state_cells)
+-    var d_scale_s15 = mamba_zeros[False](ctx, head_cells)
++    var d_q_s16 = _m3_scratch(afn_own, ctx, state_cells)
++    var d_ks_s16 = _m3_scratch(afn_own, ctx, state_cells)
++    var d_v_s16 = _m3_scratch(afn_own, ctx, tail_cells)
++    var d_krot_s15 = _m3_scratch(afn_own, ctx, state_cells)
++    var d_scale_s15 = _m3_scratch(afn_own, ctx, head_cells)
+     mamba3_backward_s16_s15_into(
+         ctx, d_q_s16, d_ks_s16, d_v_s16, d_krot_s15, d_scale_s15,
+         d_skip, stages.rotq_work, stages.kscale_work, stages.v_work,
+@@ -263,12 +268,12 @@ def mamba3_prefill_backward_on(
+         b, l, dims, M3_CHUNK_SIZE,
+     )
+     _mtick(ctx, ton, tk, "s16_s15")
+-    var d_value_total = mamba_zeros[False](ctx, tail_cells)
+-    var d_gamma_scale = mamba_zeros[False](ctx, head_cells)
+-    var d_beta_scale = mamba_zeros[False](ctx, head_cells)
+-    var d_qraw_rot = mamba_zeros[False](ctx, state_cells)
+-    var d_kraw_rot = mamba_zeros[False](ctx, state_cells)
+-    var d_theta_rot = mamba_zeros[False](ctx, m * dims.nheads * M3_NUM_ROPE_ANGLES)
++    var d_value_total = _m3_scratch(afn_own, ctx, tail_cells)
++    var d_gamma_scale = _m3_scratch(afn_own, ctx, head_cells)
++    var d_beta_scale = _m3_scratch(afn_own, ctx, head_cells)
++    var d_qraw_rot = _m3_scratch(afn_own, ctx, state_cells)
++    var d_kraw_rot = _m3_scratch(afn_own, ctx, state_cells)
++    var d_theta_rot = _m3_scratch(afn_own, ctx, m * dims.nheads * M3_NUM_ROPE_ANGLES)
+     mamba3_backward_join_rotary_into(
+         ctx, d_value_total, d_gamma_scale, d_beta_scale, d_qraw_rot,
+         d_kraw_rot, d_theta_rot, d_v, d_v_s16, d_scale_s15,
+@@ -277,8 +282,8 @@ def mamba3_prefill_backward_on(
+         m, dims,
+     )
+     _mtick(ctx, ton, tk, "join_rotary")
+-    var d_b_total=mamba_zeros[False](ctx,state_cells);var d_c_total=mamba_zeros[False](ctx,state_cells)
+-    var d_gamma_total=mamba_zeros[False](ctx,head_cells);var d_dt_total=mamba_zeros[False](ctx,head_cells);var d_trap_total=mamba_zeros[False](ctx,head_cells)
++    var d_b_total=_m3_scratch(afn_own, ctx,state_cells);var d_c_total=_m3_scratch(afn_own, ctx,state_cells)
++    var d_gamma_total=_m3_scratch(afn_own, ctx,head_cells);var d_dt_total=_m3_scratch(afn_own, ctx,head_cells);var d_trap_total=_m3_scratch(afn_own, ctx,head_cells)
+     # lane nr-mamba IDN_M3_BWD_SKIP_DEAD: the pre-join pass below (join
+     # current, angle, dt partial, dt_bias reduce, and the adt product after
+     # seg_adt) feeds no returned gradient: the join pass recomputes each from
+@@ -287,73 +292,83 @@ def mamba3_prefill_backward_on(
+     comptime if not IDN_M3_BWD_SKIP_DEAD:
+         mamba3_backward_join_current_into(ctx,d_b_total,d_c_total,d_gamma_total,d_dt_total,d_trap_total,d_b_qk,d_c_qk,d_kraw_rot,d_qraw_rot,d_gamma_qk,d_gamma_scale,d_dt_qk,d_trap_qk,d_beta_scale,stages.dt_work,stages.sig_work,b,l,dims)
+         _mtick(ctx, ton, tk, "join_current")
+-    var d_angle_rate=mamba_zeros[False](ctx,m*dims.nheads*M3_NUM_ROPE_ANGLES)
+-    var d_angle_raw=mamba_zeros[False](ctx,m*M3_NUM_ROPE_ANGLES)
+-    var d_dt_angle=mamba_zeros[False](ctx,head_cells)
++    var d_angle_rate=_m3_scratch(afn_own, ctx,m*dims.nheads*M3_NUM_ROPE_ANGLES)
++    var d_angle_raw=_m3_scratch(afn_own, ctx,m*M3_NUM_ROPE_ANGLES)
++    var d_dt_angle=_m3_scratch(afn_own, ctx,head_cells)
+     comptime if not IDN_M3_BWD_SKIP_DEAD:
+-        var sums_rot=mamba_zeros[False](ctx,mamba3_angle_suffix_sums_cells(b,l,dims.nheads))
+-        mamba3_backward_angle_into(ctx,d_angle_rate,d_angle_raw,d_dt_angle,d_theta_rot,stages.dt_work,stages.in_proj,b,l,dims,sums_rot)
+-        afn_arena.keep.append(sums_rot^)
++        comptime if AFN_M3_BWD_CHUNK:
++            var afn_sums = _m3_scratch(afn_own, ctx, b * dims.nheads * M3_NUM_ROPE_ANGLES * afn_m3_theta_chunks(l))
++            mamba3_afn_backward_angle_into(ctx,d_angle_rate,d_angle_raw,d_dt_angle,d_theta_rot,stages.dt_work,stages.in_proj,afn_sums,b,l,dims)
++            afn_arena.keep.append(afn_sums^)
++        else:
++            var sums_rot=_m3_scratch(afn_own, ctx,mamba3_angle_suffix_sums_cells(b,l,dims.nheads))
++            mamba3_backward_angle_into(ctx,d_angle_rate,d_angle_raw,d_dt_angle,d_theta_rot,stages.dt_work,stages.in_proj,b,l,dims,sums_rot)
++            afn_arena.keep.append(sums_rot^)
+         _mtick(ctx, ton, tk, "angle")
+-    var d_dt_available=mamba_zeros[False](ctx,head_cells);var d_dt_raw=mamba_zeros[False](ctx,head_cells);var d_dt_bias_rows=mamba_zeros[False](ctx,head_cells);var d_dt_bias=mamba_zeros[False](ctx,dims.nheads)
++    var d_dt_available=_m3_scratch(afn_own, ctx,head_cells);var d_dt_raw=_m3_scratch(afn_own, ctx,head_cells);var d_dt_bias_rows=_m3_scratch(afn_own, ctx,head_cells);var d_dt_bias=_m3_scratch(afn_own, ctx,dims.nheads)
+     comptime if not IDN_M3_BWD_SKIP_DEAD:
+         mamba3_backward_dt_partial_into(ctx,d_dt_available,d_dt_raw,d_dt_bias_rows,d_dt_total,d_dt_angle,stages.in_proj,device_weights.dt_bias,m,dims)
+         _mtick(ctx, ton, tk, "dt_partial")
+         mamba3_backward_reduce_into(ctx,d_dt_bias,d_dt_bias_rows,ones,workspace,RED3_DT_BIAS,dims,m)
+         _mtick(ctx, ton, tk, "reduce")
+     var seg_cells=b*stages.nc*dims.nheads*M3_CHUNK_SIZE*M3_CHUNK_SIZE
+-    var d_seg=mamba_zeros[False](ctx,seg_cells);var d_adt_seg=mamba_zeros[False](ctx,head_cells)
++    var d_seg=_m3_scratch(afn_own, ctx,seg_cells);var d_adt_seg=_m3_scratch(afn_own, ctx,head_cells)
+     mamba3_backward_seg_adt_into(ctx,d_seg,d_adt_seg,d_skip,stages.rotq_work,stages.kscale_work,stages.v_work,stages.seg_l,b,l,dims,M3_CHUNK_SIZE)
+     _mtick(ctx, ton, tk, "seg_adt")
+-    var d_a_seg=mamba_zeros[False](ctx,head_cells);var d_dt_seg=mamba_zeros[False](ctx,head_cells);var d_dt_with_seg=mamba_zeros[False](ctx,head_cells)
++    var d_a_seg=_m3_scratch(afn_own, ctx,head_cells);var d_dt_seg=_m3_scratch(afn_own, ctx,head_cells);var d_dt_with_seg=_m3_scratch(afn_own, ctx,head_cells)
+     comptime if not IDN_M3_BWD_SKIP_DEAD:
+         mamba3_backward_adt_product_into(ctx,d_a_seg,d_dt_seg,d_dt_with_seg,d_adt_seg,stages.a_out,stages.dt_out,d_dt_available,head_cells)
+         _mtick(ctx, ton, tk, "adt_product")
+     var chunk_state_cells=b*stages.nc*dims.nheads*M3_HEADDIM*M3_D_STATE
+     var initial_state_cells=b*dims.nheads*M3_HEADDIM*M3_D_STATE
+-    var d_state_direct=mamba_zeros[False](ctx,chunk_state_cells);var d_state_total=mamba_zeros[False](ctx,chunk_state_cells);var d_initial_state=mamba_zeros[False](ctx,initial_state_cells)
++    var d_state_direct=_m3_scratch(afn_own, ctx,chunk_state_cells);var d_state_total=_m3_scratch(afn_own, ctx,chunk_state_cells);var d_initial_state=_m3_scratch(afn_own, ctx,initial_state_cells)
+     mamba3_backward_s17_state_into(ctx,d_state_direct,d_state_total,d_initial_state,d_skip,stages.rotq_work,stages.dacs,b,l,dims,M3_CHUNK_SIZE)
+     _mtick(ctx, ton, tk, "s17_state")
+-    var d_q17=mamba_zeros[False](ctx,state_cells);var d_dacs_read17=mamba_zeros[False](ctx,head_cells);var d_k17=mamba_zeros[False](ctx,state_cells);var d_v17=mamba_zeros[False](ctx,tail_cells);var d_dacs_rec17=mamba_zeros[False](ctx,head_cells)
++    var d_q17=_m3_scratch(afn_own, ctx,state_cells);var d_dacs_read17=_m3_scratch(afn_own, ctx,head_cells);var d_k17=_m3_scratch(afn_own, ctx,state_cells);var d_v17=_m3_scratch(afn_own, ctx,tail_cells);var d_dacs_rec17=_m3_scratch(afn_own, ctx,head_cells)
+     mamba3_backward_s17_operands_into(ctx,d_q17,d_dacs_read17,d_k17,d_v17,d_dacs_rec17,d_skip,stages.rotq_work,stages.kscale_work,stages.v_work,stages.dacs,stages.pass_states,d_state_total,b,l,dims,M3_CHUNK_SIZE)
+     _mtick(ctx, ton, tk, "s17_operands")
+-    var d_q_join=mamba_zeros[False](ctx,state_cells);var d_k_join=mamba_zeros[False](ctx,state_cells);var d_v_join=mamba_zeros[False](ctx,tail_cells);var d_dacs_join=mamba_zeros[False](ctx,head_cells)
++    var d_q_join=_m3_scratch(afn_own, ctx,state_cells);var d_k_join=_m3_scratch(afn_own, ctx,state_cells);var d_v_join=_m3_scratch(afn_own, ctx,tail_cells);var d_dacs_join=_m3_scratch(afn_own, ctx,head_cells)
+     mamba3_backward_join_s16_s17_into(ctx,d_q_join,d_k_join,d_v_join,d_dacs_join,d_q_s16,d_q17,d_ks_s16,d_k17,d_value_total,d_v17,d_dacs_read17,d_dacs_rec17,state_cells,tail_cells,head_cells)
+     _mtick(ctx, ton, tk, "join_s16_s17")
+-    var d_krot_join=mamba_zeros[False](ctx,state_cells);var d_scale_join=mamba_zeros[False](ctx,head_cells)
++    var d_krot_join=_m3_scratch(afn_own, ctx,state_cells);var d_scale_join=_m3_scratch(afn_own, ctx,head_cells)
+     mamba3_backward_s15_only_into(ctx,d_krot_join,d_scale_join,d_k_join,stages.rotk_work,stages.scale_work,head_cells)
+     _mtick(ctx, ton, tk, "s15_only")
+-    var d_qraw_join=mamba_zeros[False](ctx,state_cells);var d_kraw_join=mamba_zeros[False](ctx,state_cells);var d_theta_join=mamba_zeros[False](ctx,m*dims.nheads*M3_NUM_ROPE_ANGLES)
++    var d_qraw_join=_m3_scratch(afn_own, ctx,state_cells);var d_kraw_join=_m3_scratch(afn_own, ctx,state_cells);var d_theta_join=_m3_scratch(afn_own, ctx,m*dims.nheads*M3_NUM_ROPE_ANGLES)
+     mamba3_backward_rotary_only_into(ctx,d_qraw_join,d_kraw_join,d_theta_join,d_q_join,d_krot_join,stages.bcnorm_b,stages.bcnorm_c,device_weights.b_bias,device_weights.c_bias,stages.theta_out,m*dims.nheads*(M3_D_STATE//2),dims.nheads)
+     _mtick(ctx, ton, tk, "rotary_only")
+-    var d_adt_from_dacs=mamba_zeros[False](ctx,head_cells);var d_adt_join=mamba_zeros[False](ctx,head_cells)
++    var d_adt_from_dacs=_m3_scratch(afn_own, ctx,head_cells);var d_adt_join=_m3_scratch(afn_own, ctx,head_cells)
+     mamba3_backward_dacs_to_adt_into(ctx,d_adt_from_dacs,d_dacs_join,b,l,dims.nheads,M3_CHUNK_SIZE)
+     _mtick(ctx, ton, tk, "dacs_to_adt")
+     mamba3_backward_join_two_into(ctx,d_adt_join,d_adt_seg,d_adt_from_dacs,head_cells)
+     _mtick(ctx, ton, tk, "join_two")
+-    var d_a_join=mamba_zeros[False](ctx,head_cells);var d_dt_join_adt=mamba_zeros[False](ctx,head_cells);var d_dt_join_scratch=mamba_zeros[False](ctx,head_cells);var zero_dt=mamba_zeros[False](ctx,head_cells)
++    var d_a_join=_m3_scratch(afn_own, ctx,head_cells);var d_dt_join_adt=_m3_scratch(afn_own, ctx,head_cells);var d_dt_join_scratch=_m3_scratch(afn_own, ctx,head_cells);var zero_dt=_m3_scratch(afn_own, ctx,head_cells)
+     mamba3_backward_adt_product_into(ctx,d_a_join,d_dt_join_adt,d_dt_join_scratch,d_adt_join,stages.a_out,stages.dt_out,zero_dt,head_cells)
+     _mtick(ctx, ton, tk, "adt_product")
+-    var d_a_raw_join=mamba_zeros[False](ctx,head_cells)
++    var d_a_raw_join=_m3_scratch(afn_own, ctx,head_cells)
+     mamba3_backward_a_heavy_tail_into(ctx,d_a_raw_join,d_a_join,stages.in_proj,m,dims)
+     _mtick(ctx, ton, tk, "a_heavy_tail")
+-    var d_b_join=mamba_zeros[False](ctx,state_cells);var d_c_join=mamba_zeros[False](ctx,state_cells);var d_gamma_join=mamba_zeros[False](ctx,head_cells);var d_dt_join_current=mamba_zeros[False](ctx,head_cells);var d_trap_join=mamba_zeros[False](ctx,head_cells);var d_beta_join=mamba_zeros[False](ctx,head_cells)
++    var d_b_join=_m3_scratch(afn_own, ctx,state_cells);var d_c_join=_m3_scratch(afn_own, ctx,state_cells);var d_gamma_join=_m3_scratch(afn_own, ctx,head_cells);var d_dt_join_current=_m3_scratch(afn_own, ctx,head_cells);var d_trap_join=_m3_scratch(afn_own, ctx,head_cells);var d_beta_join=_m3_scratch(afn_own, ctx,head_cells)
+     ctx.enqueue_copy(dst_buf=d_beta_join, src_buf=d_scale_join)
+     mamba3_backward_join_current_into(ctx,d_b_join,d_c_join,d_gamma_join,d_dt_join_current,d_trap_join,d_b_qk,d_c_qk,d_kraw_join,d_qraw_join,d_gamma_qk,d_scale_join,d_dt_qk,d_trap_qk,d_beta_join,stages.dt_work,stages.sig_work,b,l,dims)
+     _mtick(ctx, ton, tk, "join_current")
+-    var d_angle_rate_join=mamba_zeros[False](ctx,m*dims.nheads*M3_NUM_ROPE_ANGLES);var d_angle_raw_join=mamba_zeros[False](ctx,m*M3_NUM_ROPE_ANGLES);var d_dt_angle_join=mamba_zeros[False](ctx,head_cells)
+-    var sums_join=mamba_zeros[False](ctx,mamba3_angle_suffix_sums_cells(b,l,dims.nheads))
+-    mamba3_backward_angle_into(ctx,d_angle_rate_join,d_angle_raw_join,d_dt_angle_join,d_theta_join,stages.dt_work,stages.in_proj,b,l,dims,sums_join)
+-    afn_arena.keep.append(sums_join^)
++    var d_angle_rate_join=_m3_scratch(afn_own, ctx,m*dims.nheads*M3_NUM_ROPE_ANGLES);var d_angle_raw_join=_m3_scratch(afn_own, ctx,m*M3_NUM_ROPE_ANGLES);var d_dt_angle_join=_m3_scratch(afn_own, ctx,head_cells)
++    comptime if AFN_M3_BWD_CHUNK:
++        var afn_sums = _m3_scratch(afn_own, ctx, b * dims.nheads * M3_NUM_ROPE_ANGLES * afn_m3_theta_chunks(l))
++        mamba3_afn_backward_angle_into(ctx,d_angle_rate_join,d_angle_raw_join,d_dt_angle_join,d_theta_join,stages.dt_work,stages.in_proj,afn_sums,b,l,dims)
++        afn_arena.keep.append(afn_sums^)
++    else:
++        var sums_join=_m3_scratch(afn_own, ctx,mamba3_angle_suffix_sums_cells(b,l,dims.nheads))
++        mamba3_backward_angle_into(ctx,d_angle_rate_join,d_angle_raw_join,d_dt_angle_join,d_theta_join,stages.dt_work,stages.in_proj,b,l,dims,sums_join)
++        afn_arena.keep.append(sums_join^)
+     _mtick(ctx, ton, tk, "angle")
+-    var d_dt_join_base=mamba_zeros[False](ctx,head_cells);mamba3_backward_join_two_into(ctx,d_dt_join_base,d_dt_join_current,d_dt_join_adt,head_cells)
++    var d_dt_join_base=_m3_scratch(afn_own, ctx,head_cells);mamba3_backward_join_two_into(ctx,d_dt_join_base,d_dt_join_current,d_dt_join_adt,head_cells)
+     _mtick(ctx, ton, tk, "join_two")
+-    var d_dt_join_available=mamba_zeros[False](ctx,head_cells);var d_dt_raw_join=mamba_zeros[False](ctx,head_cells);var d_dt_bias_rows_join=mamba_zeros[False](ctx,head_cells);var d_dt_bias_join=mamba_zeros[False](ctx,dims.nheads)
++    var d_dt_join_available=_m3_scratch(afn_own, ctx,head_cells);var d_dt_raw_join=_m3_scratch(afn_own, ctx,head_cells);var d_dt_bias_rows_join=_m3_scratch(afn_own, ctx,head_cells);var d_dt_bias_join=mamba_zeros[False](ctx,dims.nheads)
+     mamba3_backward_dt_partial_into(ctx,d_dt_join_available,d_dt_raw_join,d_dt_bias_rows_join,d_dt_join_base,d_dt_angle_join,stages.in_proj,device_weights.dt_bias,m,dims)
+     _mtick(ctx, ton, tk, "dt_partial")
+     mamba3_backward_reduce_into(ctx,d_dt_bias_join,d_dt_bias_rows_join,ones,workspace,RED3_DT_BIAS,dims,m)
+     _mtick(ctx, ton, tk, "reduce")
+-    var d_b_raw=mamba_zeros[False](ctx,m*M3_D_STATE);var d_c_raw=mamba_zeros[False](ctx,m*M3_D_STATE);var d_bw_rows=mamba_zeros[False](ctx,m*M3_D_STATE);var d_cw_rows=mamba_zeros[False](ctx,m*M3_D_STATE)
++    var d_b_raw=_m3_scratch(afn_own, ctx,m*M3_D_STATE);var d_c_raw=_m3_scratch(afn_own, ctx,m*M3_D_STATE);var d_bw_rows=_m3_scratch(afn_own, ctx,m*M3_D_STATE);var d_cw_rows=_m3_scratch(afn_own, ctx,m*M3_D_STATE)
+     mamba3_backward_bcnorm_into(ctx,d_b_raw,d_bw_rows,d_b_join,stages.in_proj,device_weights.bnorm_w,m,dims,dims.col_b())
+     _mtick(ctx, ton, tk, "bcnorm")
+     mamba3_backward_bcnorm_into(ctx,d_c_raw,d_cw_rows,d_c_join,stages.in_proj,device_weights.cnorm_w,m,dims,dims.col_c())
+@@ -363,14 +378,14 @@ def mamba3_prefill_backward_on(
+     _mtick(ctx, ton, tk, "reduce")
+     mamba3_backward_reduce_into(ctx,d_bb,d_b_join,ones,workspace,RED3_B_BIAS,dims,m);mamba3_backward_reduce_into(ctx,d_cb,d_c_join,ones,workspace,RED3_C_BIAS,dims,m)
+     _mtick(ctx, ton, tk, "reduce")
+-    var d_in_proj=mamba_zeros[False](ctx,m*dims.d_in_proj());var d_norm=mamba_zeros[False](ctx,m*dims.d_model);var d_w_in=mamba_zeros[False](ctx,dims.d_in_proj()*dims.d_model)
++    var d_in_proj=_m3_scratch(afn_own, ctx,m*dims.d_in_proj());var d_norm=_m3_scratch(afn_own, ctx,m*dims.d_model);var d_w_in=mamba_zeros[False](ctx,dims.d_in_proj()*dims.d_model)
+     mamba3_backward_pack_in_proj_into(ctx,d_in_proj,d_z,d_v_join,d_b_raw,d_c_raw,d_dt_raw_join,d_a_raw_join,d_trap_join,d_angle_raw_join,m,dims)
+     _mtick(ctx, ton, tk, "pack_in_proj")
+     mamba3_backward_proj_a_into(ctx,d_norm,d_in_proj,device_weights.w_in,workspace,PROJ3_IN,dims,m)
+     _mtick(ctx, ton, tk, "proj_a")
+     mamba3_backward_proj_b_into(ctx,d_w_in,d_in_proj,stages.norm_out,workspace,PROJ3_IN,dims,m)
+     _mtick(ctx, ton, tk, "proj_b")
+-    var d_x=mamba_zeros[False](ctx,m*dims.d_model);var d_norm_w_rows=mamba_zeros[False](ctx,m*dims.d_model);var d_norm_w=mamba_zeros[False](ctx,dims.d_model)
++    var d_x=mamba_zeros[False](ctx,m*dims.d_model);var d_norm_w_rows=_m3_scratch(afn_own, ctx,m*dims.d_model);var d_norm_w=mamba_zeros[False](ctx,dims.d_model)
+     mamba3_backward_block_norm_into(ctx,d_x,d_norm_w_rows,d_norm,d_output,x,stages.norm_sumsq,device_weights.norm_w,m,dims)
+     _mtick(ctx, ton, tk, "block_norm")
+     mamba3_backward_reduce_into(ctx,d_norm_w,d_norm_w_rows,ones,workspace,RED3_NORM_W,dims,m)
+@@ -468,4 +483,5 @@ def mamba3_prefill_backward_on(
+     _ = d_skip^
+     _ = workspace^
+     _ = d_gate^
++    afn_arena.close()
+     return gradients^
+diff --git a/training/samba_afn.mojo b/training/samba_afn.mojo
+new file mode 100644
+index 0000000000..a447f7a8c5
+--- /dev/null
++++ b/training/samba_afn.mojo
+@@ -0,0 +1,1035 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
++"""Apple FAST candidates for the Samba stack's training-binding ops (lane
++afn-samba, 2026-10-03).
++
++Everything in this file is reachable ONLY when
++`GLOBAL_NUMERIC_MODE == NUMERIC_FAST and has_apple_gpu_accelerator()` AND
++one of the lane's build defines is set; `training/samba_ops.mojo` routes
++its ops here through one guarded early return per op and keeps its own
++bodies byte for byte main's for IDENTICAL and for every other vendor.
++
++The defines (each read once, at compile time; default OFF):
++
++  MOJOLEARN_AFN_SAMBA_FUSE          three fused binding entries: the final
++                                    norm + head in one call (the forward),
++                                    the final norm + head + loss + head
++                                    backward + norm backward in one call
++                                    (the train step's tail), and the
++                                    embedding backward + tied pair add in
++                                    one call. Same kernels, same operands,
++                                    same order; `hn`, `dhn`, the logits'
++                                    gradient and the tied pair never cross
++                                    the bus, and the per-op waits between
++                                    them go.
++  MOJOLEARN_AFN_SAMBA_ARENA         every float scratch of an op is a view
++                                    of one device arena chunk
++                                    (core/device_arena.mojo) instead of a
++                                    fresh Metal buffer; the arena is opened
++                                    at the op's start and released after its
++                                    wait.
++  MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT  the non-finite refusal of inputs,
++                                    weights and logits runs as one flag
++                                    kernel per operand on the device and is
++                                    read back with the op's one wait; the
++                                    logits never come down for the host
++                                    scan. The refusal still fires by name.
++  MOJOLEARN_AFN_SAMBA_EMB_ATOMIC    the embedding backward is one f32
++                                    atomic scatter over (position, column)
++                                    in free order, after a zero fill, in
++                                    place of the run-sorted fold (counts,
++                                    run begins, permutation, fold; the id
++                                    refusal's download and two waits).
++  MOJOLEARN_AFN_SAMBA_ALL           all of the above.
++  MOJOLEARN_AFN_SAMBA_HEAD_GEMM     (wave 2, lane w2-epi; also on under
++                                    MOJOLEARN_AFN_EPI_ALL, NOT under
++                                    _SAMBA_ALL) the tied head GEMM and its
++                                    two backward GEMMs in the fused entries
++                                    and the resident head loss run on the
++                                    gemm lane's FAST matrix-unit kernel
++                                    (gemm/afn_apple_fast.mojo) instead of
++                                    `identical_gemm_into` (no workspaces);
++                                    a product whose tiles cover fewer than
++                                    2 x AFN_GEMM_CORES blocks (the head's
++                                    dW at the board shape: 24 tiles, k =
++                                    1024 tokens) splits k over grid.y into
++                                    a zeroed output with f32 atomic adds.
++                                    Reached only through the entries above,
++                                    so an A/B pairs it with _SAMBA_FUSE.
++
++FAST promises quality, never bits: the fold orders that change here are the
++embedding scatter (free order) and the tied pair add's placement; every
++accumulate stays f32.
++"""
++
++# TOMBSTONE: MOJOLEARN_AFN_SAMBA_FUSE (record read: EXP:2363 DELETED, superseded), MOJOLEARN_AFN_SAMBA_ARENA, MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT, MOJOLEARN_AFN_SAMBA_EMB_ATOMIC, MOJOLEARN_AFN_SAMBA_HEAD_GEMM (MERGED-UNMEASURED opt-in arms, EXP:653-657) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f6652fc1ac.
++# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_FUSE.patch (one patch: the arms, the arena, the device admission, the atomic embedding scatter, the head GEMMs and the standalone op bodies).
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL and MOJOLEARN_AFN_EPI_ALL (umbrella reads, owner another lane) deleted here 2026-11-15 by lane/expdel2-32-neural; code recoverable at f6652fc1ac.
++# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.expdel2-32-neural.patch
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++from std.atomic import Atomic
++from max.gpu import block_dim, block_idx, thread_idx
++from std.math import isfinite
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from max.gpu.host import DeviceBuffer, DeviceContext
++
++from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
++from core.device_arena import DEVICE_ARENA_ON, ArenaPtr, DeviceArena, arena_ptr
++from core.neural_context import neural_ctx
++from embedding.checks.embedding_identical import identical_embedding_forward_into
++from autograd.kernels.embedding import identical_embedding_backward_into
++from embedding.checks.embedding_oracle import EmbConfig
++#: lane w2-epi (MOJOLEARN_AFN_SAMBA_HEAD_GEMM): the FAST matrix-unit kernel's
++#: launcher and policies, instantiated only under that switch.
++from gemm.afn_apple_fast import (
++    AFN_EPI_NONE,
++    AFN_GEMM_CORES,
++    AFN_GEMM_KB,
++    AFN_GEMM_SPLIT_MAX,
++    AFN_GEMM_SPLIT_MIN_STEPS,
++    AFN_ZERO_TPB,
++    _afn_launch_tile,
++    _afn_strides,
++    afn_gemm_tile,
++    afn_gemm_tile_count,
++    afn_zero_kernel,
++)
++from gemm.neural_backward import (
++    BWD_DC_LEFT,
++    gemm_backward_a_call,
++    gemm_backward_b_call,
++    identical_gemm_backward_a_into,
++    identical_gemm_backward_a_workspace_max_floats,
++    identical_gemm_backward_b_into,
++    identical_gemm_backward_b_workspace_max_floats,
++)
++from gemm.neural_dispatch import (
++    identical_gemm_into,
++    identical_gemm_workspace_max_floats,
++)
++from gemm.contract import OP_NN, OP_NT, OP_TN
++from training.checks.loss_contract import (
++    CeConfig,
++    ce_count,
++    ce_refuse_inputs,
++    ce_refuse_shape,
++    ce_refuse_targets,
++)
++from training.estimator import identical_ce_admit_call, identical_ce_loss_resident
++from autograd.kernels.transformer import bwd_rms_norm
++from transformer.impl.llama.modeling_llama import llama_rms_norm
++
++
++# ===========================================================================
++# THE GUARD AND THE DEFINES
++# ===========================================================================
++
++comptime AFN_SAMBA_APPLE_FAST = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_COLUMN_CPU"]()
++)
++comptime AFN_SAMBA_ALL = AFN_SAMBA_APPLE_FAST and is_defined["MOJOLEARN_AFN_SAMBA_ALL"]()
++comptime AFN_SAMBA_FUSE = AFN_SAMBA_ALL or (
++    AFN_SAMBA_APPLE_FAST and is_defined["MOJOLEARN_AFN_SAMBA_FUSE"]()
++)
++comptime AFN_SAMBA_ARENA = AFN_SAMBA_ALL or (
++    AFN_SAMBA_APPLE_FAST and is_defined["MOJOLEARN_AFN_SAMBA_ARENA"]()
++)
++comptime AFN_SAMBA_DEVICE_ADMIT = AFN_SAMBA_ALL or (
++    AFN_SAMBA_APPLE_FAST and is_defined["MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT"]()
++)
++comptime AFN_SAMBA_EMB_ATOMIC = AFN_SAMBA_ALL or (
++    AFN_SAMBA_APPLE_FAST and is_defined["MOJOLEARN_AFN_SAMBA_EMB_ATOMIC"]()
++)
++#: lane w2-epi (wave 2): the head GEMMs on the FAST matrix-unit kernel. The
++#: gemm kernel's own guard adds the Apple column (never the CPU column).
++comptime AFN_SAMBA_HEAD_GEMM = (
++    AFN_SAMBA_APPLE_FAST
++    and TARGET_COLUMN == COLUMN_APPLE
++    and (
++        is_defined["MOJOLEARN_AFN_SAMBA_HEAD_GEMM"]()
++        or is_defined["MOJOLEARN_AFN_EPI_ALL"]()
++    )
++)
++#: the standalone ops of samba_ops.mojo route here when any of these is on
++comptime AFN_SAMBA_OPS = (
++    AFN_SAMBA_ARENA or AFN_SAMBA_DEVICE_ADMIT or AFN_SAMBA_EMB_ATOMIC
++)
++#: whether an op carries a device flag buffer (admit scans or the id check)
++comptime AFN_SAMBA_FLAGS = AFN_SAMBA_DEVICE_ADMIT or AFN_SAMBA_EMB_ATOMIC
++
++comptime AFN_TPB = 256
++comptime AFN_FLAG_SLOTS = 8
++
++
++def _grid(n: Int) -> Int:
++    var g = (n + AFN_TPB - 1) // AFN_TPB
++    if g < 1:
++        return 1
++    return g
++
++
++def _refuse_nonfinite_host(
++    name: String, ptr: MutPointer[Float32, MutUntrackedOrigin], n: Int
++) raises:
++    """samba_ops.mojo's host scan, for the arms that keep it."""
++    for i in range(n):
++        if not isfinite(ptr.unsafe_load(i)):
++            raise Error(
++                "mojolearn samba ops: non-finite " + name + " at flat index "
++                + String(i)
++            )
++
++
++# ===========================================================================
++# ARENA SCRATCH (MOJOLEARN_AFN_SAMBA_ARENA)
++# ===========================================================================
++
++
++struct AfnArena(Movable):
++    """One op's own arena (core/device_arena.mojo): taken at the op's start,
++    its chunks returned to the pool by `close` after the op's wait, or by
++    the destructor when the op raises. With the define off (or arenas off)
++    `own` is None and every scratch is a fresh buffer, as in samba_ops.mojo.
++    Lane arena-session (2026-11-23): was a bracket on the one process-wide
++    active arena, which another thread's allocations could take views of.
++    These seven ops are free functions reached only from the per-op doors
++    (training/native_primitive_dispatch.mojo, providers/python/
++    training_samba_afn_pyapi_pack.mojo) with no stateful caller, so under
++    this define ONLY an op takes a pool chunk and returns it at `close`: an
++    uncontended pool lock twice per op, on this opt-in arm alone. Without
++    the define the arena is off, holds nothing and is never locked."""
++
++    var arena: DeviceArena
++
++    def __init__(out self) raises:
++        self.arena = DeviceArena(on=AFN_SAMBA_ARENA and DEVICE_ARENA_ON)
++
++    def own(mut self) -> Optional[ArenaPtr]:
++        """The handle the op's scratch helpers take (None when off). The op
++        keeps this struct in place and calls `close` after its last take."""
++        return arena_ptr(self.arena)
++
++    def close(mut self) raises:
++        self.arena.release()
++
++
++def afn_scratch_f32(
++    own: Optional[ArenaPtr], ctx: DeviceContext, n: Int
++) raises -> DeviceBuffer[DType.float32]:
++    """A scratch of `n` floats: a view of the op's own arena when `own` is
++    given (`AfnArena.own`), else a fresh buffer."""
++    if own:
++        var p = own.value()
++        return p[].take(ctx, n)
++    return ctx.enqueue_create_buffer[DType.float32](n)
++
++
++def afn_upload_f32(
++    own: Optional[ArenaPtr],
++    ctx: DeviceContext, ptr: MutPointer[Float32, MutUntrackedOrigin], n: Int
++) raises -> DeviceBuffer[DType.float32]:
++    var buf = afn_scratch_f32(own, ctx, n)
++    ctx.enqueue_copy(dst_buf=buf, src_ptr=ptr)
++    return buf^
++
++
++def afn_upload_i32(
++    ctx: DeviceContext, ptr: MutPointer[Int32, MutUntrackedOrigin], n: Int
++) raises -> DeviceBuffer[DType.int32]:
++    var buf = ctx.enqueue_create_buffer[DType.int32](n)
++    ctx.enqueue_copy(dst_buf=buf, src_ptr=ptr)
++    return buf^
++
++
++# ===========================================================================
++# DEVICE ADMISSION (MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT) AND THE FLAG BUFFER
++# ===========================================================================
++
++
++def afn_nonfinite_flag_kernel(
++    flag: MutPointer[Int32, MutAnyOrigin],
++    src: MutPointer[Float32, MutAnyOrigin],
++    n_in: Int32,
++    slot_in: Int32,
++):
++    """`flag[slot] = 1` when any `src[i]` is a NaN or an infinity; one thread
++    per cell, a benign race of equal stores."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_in):
++        return
++    if not isfinite(src.unsafe_load(i)):
++        flag.unsafe_store(Int(slot_in), Int32(1))
++
++
++struct AfnAdmit(Movable):
++    """An op's device refusals: up to AFN_FLAG_SLOTS named flags in one
++    int32 buffer, zeroed at construction, read back with the op's wait
++    (`finish` before the wait, `check` after it). Every method is a no-op
++    unless a define that needs flags is on."""
++
++    var flags: List[DeviceBuffer[DType.int32]]
++    var names: List[String]
++    var host: List[Int32]
++
++    def __init__(out self, ctx: DeviceContext) raises:
++        self.flags = List[DeviceBuffer[DType.int32]]()
++        self.names = List[String]()
++        self.host = List[Int32](length=AFN_FLAG_SLOTS, fill=Int32(0))
++        comptime if AFN_SAMBA_FLAGS:
++            var f = ctx.enqueue_create_buffer[DType.int32](AFN_FLAG_SLOTS)
++            f.enqueue_fill(Int32(0))
++            self.flags.append(f^)
++
++    def slot(mut self, name: String) raises -> Int:
++        """Reserve the next flag for `name` (its refusal message)."""
++        if len(self.names) >= AFN_FLAG_SLOTS:
++            raise Error("mojolearn samba afn: more admit flags than slots")
++        self.names.append(name)
++        return len(self.names) - 1
++
++    def scan(
++        mut self,
++        ctx: DeviceContext,
++        mut buf: DeviceBuffer[DType.float32],
++        n: Int,
++        name: String,
++    ) raises:
++        """The non-finite scan of `buf[0:n]` on the device, under the admit
++        define; nothing otherwise (the caller then kept the host scan)."""
++        comptime if AFN_SAMBA_DEVICE_ADMIT:
++            var s = self.slot("non-finite " + name)
++            ctx.enqueue_function[afn_nonfinite_flag_kernel](
++                self.flags[0].unsafe_ptr(), buf.unsafe_ptr(), Int32(n), Int32(s),
++                grid_dim=(_grid(n), 1, 1),
++                block_dim=(AFN_TPB, 1, 1),
++            )
++
++    def finish(mut self, ctx: DeviceContext) raises:
++        """Enqueue the flags' readback; the caller's wait follows."""
++        comptime if AFN_SAMBA_FLAGS:
++            if len(self.flags) > 0:
++                ctx.enqueue_copy(dst_ptr=self.host.unsafe_ptr(), src_buf=self.flags[0])
++
++    def check(self) raises:
++        """After the wait: the first raised flag, by name."""
++        comptime if AFN_SAMBA_FLAGS:
++            for i in range(len(self.names)):  # small-loop(names: admission flags of one op, a handful): first raised flag by name
++                if self.host[i] != Int32(0):
++                    raise Error("mojolearn samba ops: " + self.names[i] + " (device admit)")
++
++
++# ===========================================================================
++# THE EMBEDDING BACKWARD (MOJOLEARN_AFN_SAMBA_EMB_ATOMIC) AND THE PAIR ADD
++# ===========================================================================
++
++
++def afn_emb_scatter_kernel(
++    dw: MutPointer[Float32, MutAnyOrigin],
++    dy: MutPointer[Float32, MutAnyOrigin],
++    ids: MutPointer[Int32, MutAnyOrigin],
++    flag: MutPointer[Int32, MutAnyOrigin],
++    n_in: Int32,
++    vocab_in: Int32,
++    width_in: Int32,
++    slot_in: Int32,
++):
++    """`dw[ids[t], e] += dy[t, e]` by f32 atomic add, one thread per
++    (position, column), free order. An id outside [0, vocab) raises the
++    flag and contributes nothing (contract 8: never clamped)."""
++    var width = Int(width_in)
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_in) * width:
++        return
++    var t = i // width
++    var e = i - t * width
++    var v = Int(ids.unsafe_load(t))
++    if v < 0 or v >= Int(vocab_in):
++        flag.unsafe_store(Int(slot_in), Int32(1))
++        return
++    _ = Atomic.fetch_add(dw.unsafe_offset(v * width + e), dy.unsafe_load(i))
++
++
++def afn_pair_add_kernel(
++    dst: MutPointer[Float32, MutAnyOrigin],
++    b: MutPointer[Float32, MutAnyOrigin],
++    n_in: Int32,
++):
++    """`dst[i] = dst[i] + b[i]`: the tied pair add in place (embedding
++    gradient first, head gradient second), one thread per cell."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_in):
++        return
++    dst.unsafe_store(i, dst.unsafe_load(i) + b.unsafe_load(i))
++
++
++def afn_embedding_backward_into(
++    ctx: DeviceContext,
++    mut dw: DeviceBuffer[DType.float32],
++    mut dy: DeviceBuffer[DType.float32],
++    mut ids: DeviceBuffer[DType.int32],
++    mut admit: AfnAdmit,
++    mut ints: List[DeviceBuffer[DType.int32]],
++    n_positions: Int,
++    vocab: Int,
++    width: Int,
++    seed: Bool,
++) raises:
++    """The embedding gradient into `dw`: the atomic scatter under
++    MOJOLEARN_AFN_SAMBA_EMB_ATOMIC (`seed` zero-fills `dw` first; False
++    accumulates onto what `dw` holds), else the identical run-sorted fold
++    whose int32 scratch is appended to `ints` (the caller keeps it alive
++    past its wait)."""
++    var cfg = EmbConfig.llama(vocab, width)
++    comptime if AFN_SAMBA_EMB_ATOMIC:
++        if seed:
++            dw.enqueue_fill(Float32(0.0))
++        var s = admit.slot(
++            "embedding id outside [0, " + String(vocab) + ") REFUSED (contract 8; never clamped)"
++        )
++        var cells = n_positions * width
++        ctx.enqueue_function[afn_emb_scatter_kernel](
++            dw.unsafe_ptr(), dy.unsafe_ptr(), ids.unsafe_ptr(),
++            admit.flags[0].unsafe_ptr(),
++            Int32(n_positions), Int32(vocab), Int32(width), Int32(s),
++            grid_dim=(_grid(cells), 1, 1),
++            block_dim=(AFN_TPB, 1, 1),
++        )
++    else:
++        var i0 = ctx.enqueue_create_buffer[DType.int32](vocab)
++        var i1 = ctx.enqueue_create_buffer[DType.int32](vocab + 1)
++        var i2 = ctx.enqueue_create_buffer[DType.int32](n_positions)
++        identical_embedding_backward_into(
++            ctx, dw, dy, ids, i0, i1, i2, n_positions, cfg
++        )
++        ints.append(i0^)
++        ints.append(i1^)
++        ints.append(i2^)
++
++
++# ===========================================================================
++# THE STANDALONE OPS (samba_ops.mojo routes here under AFN_SAMBA_OPS)
++# ===========================================================================
++
++
++def afn_embedding_forward_host(
++    ctx: DeviceContext,
++    y_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    w_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    ids_ptr: MutPointer[Int32, MutUntrackedOrigin],
++    n_positions: Int,
++    vocab: Int,
++    width: Int,
++) raises -> Int:
++    if n_positions < 1 or vocab < 1 or width < 1:
++        raise Error("mojolearn samba ops: embedding shape must be positive")
++    comptime if not AFN_SAMBA_DEVICE_ADMIT:
++        _refuse_nonfinite_host("embedding weight", w_ptr, vocab * width)
++    var arena = AfnArena()
++    var own = arena.own()
++    var admit = AfnAdmit(ctx)
++    var cells = n_positions * width
++    var w = afn_upload_f32(own, ctx, w_ptr, vocab * width)
++    admit.scan(ctx, w, vocab * width, "embedding weight")
++    var ids = afn_upload_i32(ctx, ids_ptr, n_positions)
++    var y = afn_scratch_f32(own, ctx, cells)
++    var cfg = EmbConfig.llama(vocab, width)
++    identical_embedding_forward_into(ctx, y, w, ids, n_positions, cfg)
++    ctx.enqueue_copy(dst_ptr=y_ptr, src_buf=y)
++    admit.finish(ctx)
++    ctx.synchronize()
++    arena.close()
++    admit.check()
++    _ = w^
++    _ = ids^
++    _ = y^
++    _ = admit^
++    return cells
++
++
++def afn_embedding_backward_host(
++    ctx: DeviceContext,
++    dw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dy_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    ids_ptr: MutPointer[Int32, MutUntrackedOrigin],
++    n_positions: Int,
++    vocab: Int,
++    width: Int,
++) raises -> Int:
++    if n_positions < 1 or vocab < 1 or width < 1:
++        raise Error("mojolearn samba ops: embedding shape must be positive")
++    comptime if not AFN_SAMBA_DEVICE_ADMIT:
++        _refuse_nonfinite_host("embedding upstream gradient", dy_ptr, n_positions * width)
++    var arena = AfnArena()
++    var own = arena.own()
++    var admit = AfnAdmit(ctx)
++    var cells = vocab * width
++    var dy = afn_upload_f32(own, ctx, dy_ptr, n_positions * width)
++    admit.scan(ctx, dy, n_positions * width, "embedding upstream gradient")
++    var ids = afn_upload_i32(ctx, ids_ptr, n_positions)
++    var dw = afn_scratch_f32(own, ctx, cells)
++    var ints = List[DeviceBuffer[DType.int32]]()
++    afn_embedding_backward_into(
++        ctx, dw, dy, ids, admit, ints, n_positions, vocab, width, True
++    )
++    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
++    admit.finish(ctx)
++    ctx.synchronize()
++    arena.close()
++    admit.check()
++    _ = dy^
++    _ = ids^
++    _ = dw^
++    _ = ints^
++    _ = admit^
++    return cells
++
++
++def _refuse_norm_shape(m: Int, dm: Int, eps: Float32) raises:
++    if m < 1 or dm < 1:
++        raise Error("mojolearn samba ops: rms_norm shape must be positive")
++    if not isfinite(eps) or eps < Float32(0.0):
++        raise Error("mojolearn samba ops: rms_norm eps must be finite and >= 0")
++
++
++def afn_rms_norm_forward_host(
++    ctx: DeviceContext,
++    y_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    x_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    w_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    m: Int,
++    dm: Int,
++    eps: Float32,
++) raises -> Int:
++    _refuse_norm_shape(m, dm, eps)
++    var cells = m * dm
++    comptime if not AFN_SAMBA_DEVICE_ADMIT:
++        _refuse_nonfinite_host("rms_norm input", x_ptr, cells)
++        _refuse_nonfinite_host("rms_norm weight", w_ptr, dm)
++    var arena = AfnArena()
++    var own = arena.own()
++    var admit = AfnAdmit(ctx)
++    var x = afn_upload_f32(own, ctx, x_ptr, cells)
++    var w = afn_upload_f32(own, ctx, w_ptr, dm)
++    admit.scan(ctx, x, cells, "rms_norm input")
++    admit.scan(ctx, w, dm, "rms_norm weight")
++    var y = afn_scratch_f32(own, ctx, cells)
++    var sumsq = afn_scratch_f32(own, ctx, m)
++    llama_rms_norm(ctx, sumsq, y, x, w, m, dm, eps)
++    ctx.enqueue_copy(dst_ptr=y_ptr, src_buf=y)
++    admit.finish(ctx)
++    ctx.synchronize()
++    arena.close()
++    admit.check()
++    _ = x^
++    _ = w^
++    _ = y^
++    _ = sumsq^
++    _ = admit^
++    return cells
++
++
++def _rms_norm_backward_resident(
++    own: Optional[ArenaPtr],
++    ctx: DeviceContext,
++    mut dx: DeviceBuffer[DType.float32],
++    mut dw: DeviceBuffer[DType.float32],
++    mut dy: DeviceBuffer[DType.float32],
++    mut x: DeviceBuffer[DType.float32],
++    mut w: DeviceBuffer[DType.float32],
++    mut sumsq: DeviceBuffer[DType.float32],
++    mut keep: List[DeviceBuffer[DType.float32]],
++    m: Int,
++    dm: Int,
++    eps: Float32,
++) raises:
++    """`bwd_rms_norm[0]` on device-resident operands with `sumsq` already
++    the forward's; its scratch is appended to `keep` (alive past the
++    caller's wait). The ones vector is a device fill, not a host loop."""
++    var cells = m * dm
++    var dot_out = afn_scratch_f32(own, ctx, m)
++    var dh = afn_scratch_f32(own, ctx, cells)
++    var dprod = afn_scratch_f32(own, ctx, cells)
++    var rstd = afn_scratch_f32(own, ctx, m)
++    var dvcoef = afn_scratch_f32(own, ctx, m)
++    var ones = afn_scratch_f32(own, ctx, m)
++    ones.enqueue_fill(Float32(1.0))
++    bwd_rms_norm[0](
++        ctx, dot_out, dx, dw, dh, dprod, rstd, dvcoef, ones, dy, x, w, sumsq,
++        dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
++        dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, m, dm, eps,
++    )
++    keep.append(dot_out^)
++    keep.append(dh^)
++    keep.append(dprod^)
++    keep.append(rstd^)
++    keep.append(dvcoef^)
++    keep.append(ones^)
++
++
++def afn_rms_norm_backward_host(
++    ctx: DeviceContext,
++    dx_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dy_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    x_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    w_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    m: Int,
++    dm: Int,
++    eps: Float32,
++) raises -> Int:
++    _refuse_norm_shape(m, dm, eps)
++    var cells = m * dm
++    comptime if not AFN_SAMBA_DEVICE_ADMIT:
++        _refuse_nonfinite_host("rms_norm input", x_ptr, cells)
++        _refuse_nonfinite_host("rms_norm weight", w_ptr, dm)
++        _refuse_nonfinite_host("rms_norm upstream gradient", dy_ptr, cells)
++    var arena = AfnArena()
++    var own = arena.own()
++    var admit = AfnAdmit(ctx)
++    var x = afn_upload_f32(own, ctx, x_ptr, cells)
++    var w = afn_upload_f32(own, ctx, w_ptr, dm)
++    var dy = afn_upload_f32(own, ctx, dy_ptr, cells)
++    admit.scan(ctx, x, cells, "rms_norm input")
++    admit.scan(ctx, w, dm, "rms_norm weight")
++    admit.scan(ctx, dy, cells, "rms_norm upstream gradient")
++    var y = afn_scratch_f32(own, ctx, cells)
++    var sumsq = afn_scratch_f32(own, ctx, m)
++    var dx = afn_scratch_f32(own, ctx, cells)
++    var dw = afn_scratch_f32(own, ctx, dm)
++    var keep = List[DeviceBuffer[DType.float32]]()
++    llama_rms_norm(ctx, sumsq, y, x, w, m, dm, eps)
++    _rms_norm_backward_resident(own, ctx, dx, dw, dy, x, w, sumsq, keep, m, dm, eps)
++    ctx.enqueue_copy(dst_ptr=dx_ptr, src_buf=dx)
++    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
++    admit.finish(ctx)
++    ctx.synchronize()
++    arena.close()
++    admit.check()
++    _ = x^
++    _ = w^
++    _ = dy^
++    _ = y^
++    _ = sumsq^
++    _ = dx^
++    _ = dw^
++    _ = keep^
++    _ = admit^
++    return cells
++
++
++# ===========================================================================
++# THE HEAD GEMMS ON THE MATRIX UNIT (MOJOLEARN_AFN_SAMBA_HEAD_GEMM, lane w2-epi)
++# ===========================================================================
++
++
++def _afn_head_k_split(tiles: Int, k: Int) -> Int:
++    """Steps per split, or 0: the gemm lane's `afn_gemm_k_split` rule, owned
++    here so it follows MOJOLEARN_AFN_SAMBA_HEAD_GEMM rather than
++    MOJOLEARN_AFN_GEMM_SPLITK. Whole windows per split."""
++    var target = 2 * AFN_GEMM_CORES
++    if tiles >= target or k < 2 * AFN_GEMM_SPLIT_MIN_STEPS:
++        return 0
++    var s = (target + tiles - 1) // tiles
++    s = min(s, k // AFN_GEMM_SPLIT_MIN_STEPS)
++    s = min(s, AFN_GEMM_SPLIT_MAX)
++    if s <= 1:
++        return 0
++    var per = (k + s - 1) // s
++    per = ((per + AFN_GEMM_KB - 1) // AFN_GEMM_KB) * AFN_GEMM_KB
++    if (k + per - 1) // per <= 1:
++        return 0
++    return per
++
++
++def afn_head_gemm_into(
++    ctx: DeviceContext,
++    mut c: DeviceBuffer[DType.float32],
++    mut a: DeviceBuffer[DType.float32],
++    mut b: DeviceBuffer[DType.float32],
++    m: Int,
++    n: Int,
++    k: Int,
++    op: Int,
++) raises -> Bool:
++    """`C[m x n] = op(A) . op(B)` on the FAST matrix-unit kernel: one launch,
++    or (a short grid with a long `k`) one zero launch of the `m n` cells and
++    one split launch adding every split into them. Asynchronous; every
++    buffer is the caller's. True when served; False (nothing enqueued) when
++    the switch is off or the shape/op is not served, and the caller runs its
++    `identical_gemm_*` call."""
++    comptime if not AFN_SAMBA_HEAD_GEMM:
++        return False
++    else:
++        if m <= 0 or n <= 0 or k <= 0:
++            return False
++        if op != OP_NN and op != OP_NT and op != OP_TN:
++            return False
++        var st = _afn_strides(op, m, n, k)
++        var tile = afn_gemm_tile(m, n)
++        var cp = c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
++        var ap = a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
++        var bp = b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
++        var k_split = _afn_head_k_split(afn_gemm_tile_count(tile, m, n), k)
++        if k_split > 0:
++            var splits = (k + k_split - 1) // k_split
++            ctx.enqueue_function[afn_zero_kernel](
++                cp,
++                Int32(m * n),
++                grid_dim=((m * n + 4 * AFN_ZERO_TPB - 1) // (4 * AFN_ZERO_TPB), 1, 1),
++                block_dim=(AFN_ZERO_TPB, 1, 1),
++            )
++            _afn_launch_tile[DType.float32, DType.float32, True, AFN_EPI_NONE](
++                ctx, tile, cp, ap, bp, cp, cp, m, n, k, st, splits, k_split
++            )
++        else:
++            _afn_launch_tile[DType.float32, DType.float32, False, AFN_EPI_NONE](
++                ctx, tile, cp, ap, bp, cp, cp, m, n, k, st, 1, k
++            )
++        return True
++
++
++def _afn_head_backward_a_into(
++    ctx: DeviceContext,
++    mut da: DeviceBuffer[DType.float32],
++    mut dc: DeviceBuffer[DType.float32],
++    mut b: DeviceBuffer[DType.float32],
++    m: Int,
++    n: Int,
++    k: Int,
++    op: Int,
++) raises -> Bool:
++    """`identical_gemm_backward_a_into`'s operand table
++    (`gemm_backward_a_call`) on the matrix-unit kernel."""
++    var call = gemm_backward_a_call(op, m, n, k)
++    if call[4] == BWD_DC_LEFT:
++        return afn_head_gemm_into(ctx, da, dc, b, call[1], call[2], call[3], call[0])
++    return afn_head_gemm_into(ctx, da, b, dc, call[1], call[2], call[3], call[0])
++
++
++def _afn_head_backward_b_into(
++    ctx: DeviceContext,
++    mut db: DeviceBuffer[DType.float32],
++    mut dc: DeviceBuffer[DType.float32],
++    mut a: DeviceBuffer[DType.float32],
++    m: Int,
++    n: Int,
++    k: Int,
++    op: Int,
++) raises -> Bool:
++    """`identical_gemm_backward_b_into`'s operand table
++    (`gemm_backward_b_call`) on the matrix-unit kernel."""
++    var call = gemm_backward_b_call(op, m, n, k)
++    if call[4] == BWD_DC_LEFT:
++        return afn_head_gemm_into(ctx, db, dc, a, call[1], call[2], call[3], call[0])
++    return afn_head_gemm_into(ctx, db, a, dc, call[1], call[2], call[3], call[0])
++
++
++def _head_loss_resident(
++    own: Optional[ArenaPtr],
++    ctx: DeviceContext,
++    loss_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    row_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    mut da: DeviceBuffer[DType.float32],
++    mut dw: DeviceBuffer[DType.float32],
++    mut a: DeviceBuffer[DType.float32],
++    mut w: DeviceBuffer[DType.float32],
++    targets_ptr: MutPointer[Int32, MutUntrackedOrigin],
++    mut admit: AfnAdmit,
++    mut keep: List[DeviceBuffer[DType.float32]],
++    mut ints: List[DeviceBuffer[DType.int32]],
++    m: Int,
++    n: Int,
++    k: Int,
++    ignore_index: Int,
++    reduction: Int,
++    num_items: Int,
++    label_smoothing: Float32,
++) raises -> Int:
++    """samba_head_loss_host's device half on resident `a` (the head input)
++    and `w`: the head GEMM, the loss refusals, the loss with its gradient,
++    then both head backward GEMMs into `da` and `dw`. The logits come down
++    for the host scan only without the admit define. Returns `count`."""
++    var cells = m * n
++    var c = afn_scratch_f32(own, ctx, cells)
++    # lane w2-epi (MOJOLEARN_AFN_SAMBA_HEAD_GEMM): the matrix-unit kernel,
++    # no workspace; afn-samba's spelling if it declines or the switch is off.
++    comptime if AFN_SAMBA_HEAD_GEMM:
++        if not afn_head_gemm_into(ctx, c, a, w, m, n, k, OP_NT):
++            var ws = afn_scratch_f32(own, ctx, identical_gemm_workspace_max_floats(m, n, k))
++            identical_gemm_into(ctx, c, a, w, ws, m, n, k, OP_NT)
++            keep.append(ws^)
++    else:
++        var ws = afn_scratch_f32(own, ctx, identical_gemm_workspace_max_floats(m, n, k))
++        identical_gemm_into(ctx, c, a, w, ws, m, n, k, OP_NT)
++        keep.append(ws^)
++
++    identical_ce_admit_call(reduction, 1, m)
++    var cfg = CeConfig(n, ignore_index, reduction, label_smoothing, num_items)
++    var h_targets = List[Int32](capacity=m)
++    for i in range(m):
++        h_targets.append(targets_ptr.unsafe_load(i))
++    comptime if AFN_SAMBA_DEVICE_ADMIT:
++        ce_refuse_shape(m, cells, cfg)
++        admit.scan(ctx, c, cells, "logits")
++        ce_refuse_targets(h_targets, cfg)
++    else:
++        var h_c = ctx.enqueue_create_host_buffer[DType.float32](cells)
++        ctx.enqueue_copy(dst_ptr=h_c.unsafe_ptr(), src_buf=c)
++        ctx.synchronize()
++        var h_logits = List[Float32](capacity=cells)
++        var hp = h_c.unsafe_ptr()
++        for i in range(cells):
++            h_logits.append(hp.unsafe_load(i))
++        _ = ce_refuse_inputs(h_logits, h_targets, cfg)
++        _ = h_logits^
++        _ = h_c^
++    var count = ce_count(h_targets, ignore_index)
++    _ = h_targets^
++
++    ints.append(afn_upload_i32(ctx, targets_ptr, m))
++    var dc = afn_scratch_f32(own, ctx, cells)
++    identical_ce_loss_resident(
++        ctx, loss_ptr, row_ptr, dc, c, ints[len(ints) - 1], m, count, reduction, 1, cfg,
++    )
++    # lane w2-epi (MOJOLEARN_AFN_SAMBA_HEAD_GEMM): dA and dW on the
++    # matrix-unit kernel (dW, k = m tokens, splits when its grid is short).
++    comptime if AFN_SAMBA_HEAD_GEMM:
++        if not _afn_head_backward_a_into(ctx, da, dc, w, m, n, k, OP_NT):
++            var ws_a = afn_scratch_f32(
++                own, ctx, identical_gemm_backward_a_workspace_max_floats(OP_NT, m, n, k)
++            )
++            identical_gemm_backward_a_into(ctx, da, dc, w, ws_a, m, n, k, OP_NT)
++            keep.append(ws_a^)
++        if not _afn_head_backward_b_into(ctx, dw, dc, a, m, n, k, OP_NT):
++            var ws_b = afn_scratch_f32(
++                own, ctx, identical_gemm_backward_b_workspace_max_floats(OP_NT, m, n, k)
++            )
++            identical_gemm_backward_b_into(ctx, dw, dc, a, ws_b, m, n, k, OP_NT)
++            keep.append(ws_b^)
++    else:
++        var ws_a = afn_scratch_f32(
++            own, ctx, identical_gemm_backward_a_workspace_max_floats(OP_NT, m, n, k)
++        )
++        var ws_b = afn_scratch_f32(
++            own, ctx, identical_gemm_backward_b_workspace_max_floats(OP_NT, m, n, k)
++        )
++        identical_gemm_backward_a_into(ctx, da, dc, w, ws_a, m, n, k, OP_NT)
++        identical_gemm_backward_b_into(ctx, dw, dc, a, ws_b, m, n, k, OP_NT)
++        keep.append(ws_a^)
++        keep.append(ws_b^)
++    keep.append(c^)
++    keep.append(dc^)
++    return count
++
++
++def afn_head_loss_host(
++    ctx: DeviceContext,
++    loss_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    row_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    da_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    a_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    w_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    targets_ptr: MutPointer[Int32, MutUntrackedOrigin],
++    m: Int,
++    n: Int,
++    k: Int,
++    ignore_index: Int,
++    reduction: Int,
++    num_items: Int,
++    label_smoothing: Float32,
++) raises -> Int:
++    if m < 1 or n < 1 or k < 1:
++        raise Error("mojolearn samba ops: linear shape must be positive")
++    comptime if not AFN_SAMBA_DEVICE_ADMIT:
++        _refuse_nonfinite_host("linear input", a_ptr, m * k)
++        _refuse_nonfinite_host("linear weight", w_ptr, n * k)
++    var arena = AfnArena()
++    var own = arena.own()
++    var admit = AfnAdmit(ctx)
++    var a = afn_upload_f32(own, ctx, a_ptr, m * k)
++    var w = afn_upload_f32(own, ctx, w_ptr, n * k)
++    admit.scan(ctx, a, m * k, "linear input")
++    admit.scan(ctx, w, n * k, "linear weight")
++    var da = afn_scratch_f32(own, ctx, m * k)
++    var dw = afn_scratch_f32(own, ctx, n * k)
++    var keep = List[DeviceBuffer[DType.float32]]()
++    var ints = List[DeviceBuffer[DType.int32]]()
++    var count = _head_loss_resident(
++        own, ctx, loss_ptr, row_ptr, da, dw, a, w, targets_ptr, admit, keep, ints,
++        m, n, k, ignore_index, reduction, num_items, label_smoothing,
++    )
++    ctx.enqueue_copy(dst_ptr=da_ptr, src_buf=da)
++    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
++    admit.finish(ctx)
++    ctx.synchronize()
++    arena.close()
++    admit.check()
++    _ = a^
++    _ = w^
++    _ = da^
++    _ = dw^
++    _ = keep^
++    _ = ints^
++    _ = admit^
++    return count
++
++
++# ===========================================================================
++# THE FUSED ENTRIES (MOJOLEARN_AFN_SAMBA_FUSE)
++# ===========================================================================
++
++
++# TOMBSTONE: SAMBA_THREE_TIER_FORWARD afn_norm_head_forward_host (the AFN_SAMBA_FUSE fused forward tail; SambaStack.forward runs SambaStackProgram on every device build) deleted 2026-11-09 by lane/x6-samba-on-executor; code recoverable at 5b5490960d.
++# Restore: git apply experiments/removed/SAMBA_THREE_TIER_FORWARD.patch
++
++
++def afn_tail_train_host(
++    ctx: DeviceContext,
++    loss_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    row_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dh_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dnw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dhw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    x_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    nw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    hw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    targets_ptr: MutPointer[Int32, MutUntrackedOrigin],
++    m: Int,
++    n: Int,
++    k: Int,
++    eps: Float32,
++    ignore_index: Int,
++    reduction: Int,
++    num_items: Int,
++    label_smoothing: Float32,
++) raises -> Int:
++    """The train step's tail in one call: final RMSNorm forward, head GEMM,
++    the loss with its gradient, both head backward GEMMs and the norm
++    backward, on the device throughout. In: `x[m, k]` (the last block's
++    output), `nw[k]`, `hw[n, k]`, `targets[m]`. Out: `loss[1]`, `row[m]`,
++    `dh[m, k]` (the gradient at the last block's output), `dnw[k]`,
++    `dhw[n, k]`. The norm backward reuses the forward's row sums instead of
++    recomputing them (same kernel, same inputs, same bits). Returns
++    `count`."""
++    comptime if not AFN_SAMBA_FUSE:
++        raise Error("mojolearn samba afn: fused entries are not in this build")
++    else:
++        _refuse_norm_shape(m, k, eps)
++        if n < 1:
++            raise Error("mojolearn samba ops: linear shape must be positive")
++        var cells = m * k
++        comptime if not AFN_SAMBA_DEVICE_ADMIT:
++            _refuse_nonfinite_host("rms_norm input", x_ptr, cells)
++            _refuse_nonfinite_host("rms_norm weight", nw_ptr, k)
++            _refuse_nonfinite_host("linear weight", hw_ptr, n * k)
++        var arena = AfnArena()
++        var own = arena.own()
++        var admit = AfnAdmit(ctx)
++        var x = afn_upload_f32(own, ctx, x_ptr, cells)
++        var nw = afn_upload_f32(own, ctx, nw_ptr, k)
++        var hw = afn_upload_f32(own, ctx, hw_ptr, n * k)
++        admit.scan(ctx, x, cells, "rms_norm input")
++        admit.scan(ctx, nw, k, "rms_norm weight")
++        admit.scan(ctx, hw, n * k, "linear weight")
++        var hn = afn_scratch_f32(own, ctx, cells)
++        var sumsq = afn_scratch_f32(own, ctx, m)
++        llama_rms_norm(ctx, sumsq, hn, x, nw, m, k, eps)
++        var dhn = afn_scratch_f32(own, ctx, cells)
++        var dhw = afn_scratch_f32(own, ctx, n * k)
++        var keep = List[DeviceBuffer[DType.float32]]()
++        var ints = List[DeviceBuffer[DType.int32]]()
++        var count = _head_loss_resident(
++            own, ctx, loss_ptr, row_ptr, dhn, dhw, hn, hw, targets_ptr, admit, keep, ints,
++            m, n, k, ignore_index, reduction, num_items, label_smoothing,
++        )
++        var dx = afn_scratch_f32(own, ctx, cells)
++        var dnw = afn_scratch_f32(own, ctx, k)
++        _rms_norm_backward_resident(own, ctx, dx, dnw, dhn, x, nw, sumsq, keep, m, k, eps)
++        ctx.enqueue_copy(dst_ptr=dh_ptr, src_buf=dx)
++        ctx.enqueue_copy(dst_ptr=dnw_ptr, src_buf=dnw)
++        ctx.enqueue_copy(dst_ptr=dhw_ptr, src_buf=dhw)
++        admit.finish(ctx)
++        ctx.synchronize()
++        arena.close()
++        admit.check()
++        _ = x^
++        _ = nw^
++        _ = hw^
++        _ = hn^
++        _ = sumsq^
++        _ = dhn^
++        _ = dhw^
++        _ = dx^
++        _ = dnw^
++        _ = keep^
++        _ = ints^
++        _ = admit^
++        return count
++
++
++def afn_embedding_backward_tied_host(
++    ctx: DeviceContext,
++    dw_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    dy_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    ids_ptr: MutPointer[Int32, MutUntrackedOrigin],
++    pair_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    n_positions: Int,
++    vocab: Int,
++    width: Int,
++) raises -> Int:
++    """The tied embedding gradient in one call: `dw = emb_backward(dy, ids)
++    + pair` with `pair[vocab, width]` the head's weight gradient. Under
++    MOJOLEARN_AFN_SAMBA_EMB_ATOMIC the pair is uploaded straight into `dw`
++    and the scatter accumulates onto it (no seed, no pair-add launch);
++    otherwise the identical fold runs into a scratch and one pair-add
++    launch forms `dw` (embedding first, head second, as the tree did).
++    Returns `vocab * width`."""
++    comptime if not AFN_SAMBA_FUSE:
++        raise Error("mojolearn samba afn: fused entries are not in this build")
++    else:
++        if n_positions < 1 or vocab < 1 or width < 1:
++            raise Error("mojolearn samba ops: embedding shape must be positive")
++        var cells = vocab * width
++        comptime if not AFN_SAMBA_DEVICE_ADMIT:
++            _refuse_nonfinite_host("embedding upstream gradient", dy_ptr, n_positions * width)
++            _refuse_nonfinite_host("accumulate parts", pair_ptr, cells)
++        var arena = AfnArena()
++        var own = arena.own()
++        var admit = AfnAdmit(ctx)
++        var dy = afn_upload_f32(own, ctx, dy_ptr, n_positions * width)
++        admit.scan(ctx, dy, n_positions * width, "embedding upstream gradient")
++        var ids = afn_upload_i32(ctx, ids_ptr, n_positions)
++        var pair = afn_upload_f32(own, ctx, pair_ptr, cells)
++        admit.scan(ctx, pair, cells, "accumulate parts")
++        var dw = afn_scratch_f32(own, ctx, cells)
++        var ints = List[DeviceBuffer[DType.int32]]()
++        comptime if AFN_SAMBA_EMB_ATOMIC:
++            afn_embedding_backward_into(
++                ctx, pair, dy, ids, admit, ints, n_positions, vocab, width, False
++            )
++            ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=pair)
++        else:
++            afn_embedding_backward_into(
++                ctx, dw, dy, ids, admit, ints, n_positions, vocab, width, True
++            )
++            ctx.enqueue_function[afn_pair_add_kernel](
++                dw.unsafe_ptr(), pair.unsafe_ptr(), Int32(cells),
++                grid_dim=(_grid(cells), 1, 1),
++                block_dim=(AFN_TPB, 1, 1),
++            )
++            ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
++        admit.finish(ctx)
++        ctx.synchronize()
++        arena.close()
++        admit.check()
++        _ = dy^
++        _ = ids^
++        _ = pair^
++        _ = dw^
++        _ = ints^
++        _ = admit^
++        return cells
+diff --git a/training/samba_ops.mojo b/training/samba_ops.mojo
+index ce45e357b3..26572ad664 100644
+--- a/training/samba_ops.mojo
++++ b/training/samba_ops.mojo
+@@ -42,8 +42,18 @@ from transformer.impl.llama.modeling_llama import (
+ )
+ # TOMBSTONE: MOJOLEARN_AFN_SAMBA_ARENA, MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT, MOJOLEARN_AFN_SAMBA_EMB_ATOMIC (the AFN_SAMBA_OPS early returns into training/samba_afn.mojo; MERGED-UNMEASURED opt-in arms) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f6652fc1ac.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_FUSE.patch
+-# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL, MOJOLEARN_AFN_SAMBA_FUSE, MOJOLEARN_AFN_SAMBA_ARENA, MOJOLEARN_AFN_SAMBA_DEVICE_ADMIT, MOJOLEARN_AFN_SAMBA_EMB_ATOMIC, MOJOLEARN_AFN_SAMBA_HEAD_GEMM, MOJOLEARN_AFN_EPI_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with training/samba_afn.mojo; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# lane afn-samba (2026-10-03): the Apple FAST candidates. AFN_SAMBA_OPS is
++# true only under FAST + Apple + one of the lane's defines; each op below
++# then returns its training/samba_afn.mojo body first, and every other
++# build compiles the bodies here unchanged.
++from training.samba_afn import (
++    AFN_SAMBA_OPS,
++    afn_embedding_backward_host,
++    afn_embedding_forward_host,
++    afn_rms_norm_backward_host,
++    afn_rms_norm_forward_host,
++)
+ 
+ 
+ comptime SAMBA_TPB = 256
+@@ -145,6 +155,10 @@ def samba_embedding_forward_host(
+     width: Int,
+ ) raises -> Int:
+     """`y[n_positions, width] = w[ids]`. Returns `n_positions * width`."""
++    comptime if AFN_SAMBA_OPS:
++        return afn_embedding_forward_host(
++            ctx, y_ptr, w_ptr, ids_ptr, n_positions, vocab, width
++        )
+     if n_positions < 1 or vocab < 1 or width < 1:
+         raise Error("mojolearn samba ops: embedding shape must be positive")
+     _refuse_host("embedding weight", w_ptr, vocab * width)
+@@ -172,6 +186,10 @@ def samba_embedding_backward_host(
+ ) raises -> Int:
+     """`dw[vocab, width]`, a FRESH gradient (no accumulate, no padding row).
+     Returns `vocab * width`."""
++    comptime if AFN_SAMBA_OPS:
++        return afn_embedding_backward_host(
++            ctx, dw_ptr, dy_ptr, ids_ptr, n_positions, vocab, width
++        )
+     if n_positions < 1 or vocab < 1 or width < 1:
+         raise Error("mojolearn samba ops: embedding shape must be positive")
+     _refuse_host("embedding upstream gradient", dy_ptr, n_positions * width)
+@@ -279,6 +297,8 @@ def samba_rms_norm_forward_host(
+     eps: Float32,
+ ) raises -> Int:
+     """`y = w * x * rsqrt(mean(x^2) + eps)` over `m` rows. Returns `m * dm`."""
++    comptime if AFN_SAMBA_OPS:
++        return afn_rms_norm_forward_host(ctx, y_ptr, x_ptr, w_ptr, m, dm, eps)
+     if m < 1 or dm < 1:
+         raise Error("mojolearn samba ops: rms_norm shape must be positive")
+     if not isfinite(eps) or eps < Float32(0.0):
+@@ -312,6 +332,10 @@ def samba_rms_norm_backward_host(
+     """`dx[m, dm]` and `dw[dm]` for the forward above. The forward's row
+     sum of squares is RECOMPUTED here by the same kernel, so the backward
+     needs nothing cached. Returns `m * dm`."""
++    comptime if AFN_SAMBA_OPS:
++        return afn_rms_norm_backward_host(
++            ctx, dx_ptr, dw_ptr, dy_ptr, x_ptr, w_ptr, m, dm, eps
++        )
+     if m < 1 or dm < 1:
+         raise Error("mojolearn samba ops: rms_norm shape must be positive")
+     if not isfinite(eps) or eps < Float32(0.0):

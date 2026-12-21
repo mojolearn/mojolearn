@@ -1,0 +1,182 @@
+diff --git a/bindings/msel_cv_door.mojo b/bindings/msel_cv_door.mojo
+index 6bb65c1be4..7b26e03df8 100644
+--- a/bindings/msel_cv_door.mojo
++++ b/bindings/msel_cv_door.mojo
+@@ -354,10 +354,12 @@ def _msel_hold_rows_of(x: PythonObject, rows: PythonObject) raises:
+ comptime MSEL_LC_TEST_REUSE = not is_defined["MOJOLEARN_MSEL_FAST_LC_TEST_REUSE_OFF"]()
+ 
+ #: Units over native members (bindings/msel_member_units_door.mojo; lane ma-core, 2026-11-21, the member ABI
+-#: rollout of the boundary wave): a member whose family published its member entry always takes them; the
+-#: Python units below serve every other member.
+-# TOMBSTONE: MOJOLEARN_MSEL_MEMBER_UNITS_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MSEL_MEMBER_UNITS_OFF.patch; record in docs/TOMBSTONES.md.
++#: rollout of the boundary wave): DEFAULT ON for a member whose family published its member entry.
++#: `-D MOJOLEARN_MSEL_MEMBER_UNITS_OFF` runs every member through the Python units again: the B arm of the owed
++#: same-pod A/B (cross_validate / GridSearchCV of Ridge and LinearRegression, a neighbouring shape and one
++#: non-board dataset). NOT MEASURED YET: the Python units stay until that A/B is recorded, then they are deleted
++#: for published families with the four tombstone parts.
++comptime MSEL_MEMBER_UNITS = not is_defined["MOJOLEARN_MSEL_MEMBER_UNITS_OFF"]()
+ 
+ 
+ struct MselFoldRows(Movable):
+@@ -1205,12 +1207,12 @@ def msel_cv_units(base: PythonObject, candidates: PythonObject, y: PythonObject,
+     threads."""
+     var run = MselUnitRun(base, candidates, y, rows, scoring, return_train, return_estimator, error_score, method, context)
+     var workers = msel_unit_workers(jobs, run.n_units, context)
+-    # A member whose family published its member entry (core/member_abi.mojo)
+-    # runs its units without a Python estimator (`_msel_member_route`).
+-    # Any other member, and any other request, keeps the units below.
+-    # TOMBSTONE: MOJOLEARN_MSEL_MEMBER_UNITS_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    if _msel_member_route(run, rows, y, workers, context):
+-        return run^
++    comptime if MSEL_MEMBER_UNITS:
++        # A member whose family published its member entry (core/member_abi.mojo)
++        # runs its units without a Python estimator (`_msel_member_route`).
++        # Any other member, and any other request, keeps the units below.
++        if _msel_member_route(run, rows, y, workers, context):
++            return run^
+     # A MEMBER-ONLY plan (python/mojolearn/_native_msel_more.py connect_members:
+     # a marked class registered from its mark, without method recipes) that
+     # its member did not serve is refused HERE, once per operation, in the
+diff --git a/bindings/msel_search_door.mojo b/bindings/msel_search_door.mojo
+index 81051504c6..bdbd2c67b6 100644
+--- a/bindings/msel_search_door.mojo
++++ b/bindings/msel_search_door.mojo
+@@ -65,6 +65,7 @@ from bindings.msel_cv_door import (
+     msel_device_rows_ok,
+     msel_unit_jobs,
+     msel_cv_units,
++    MSEL_MEMBER_UNITS,
+     msel_scorers,
+     MselFoldRows,
+     MselScores,
+@@ -364,9 +365,9 @@ def msel_search_fit(model: PythonObject, args: PythonObject, context: PythonObje
+         # member, data or failing fit takes the estimator's own fit door below,
+         # as before (the fallback rule; a failing fit raises its own words).
+         var best = PythonObject(None)
+-        # TOMBSTONE: MOJOLEARN_MSEL_MEMBER_UNITS_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-        if best_params is not None and yf is not None:
+-            best = msel_member_refit(estimator, best_params, yf, xa, context, b)
++        comptime if MSEL_MEMBER_UNITS:
++            if best_params is not None and yf is not None:
++                best = msel_member_refit(estimator, best_params, yf, xa, context, b)
+         if best is None:
+             best = msel_clone(estimator, False, context)
+             _set_params(best, best_params, context)
+diff --git a/core/experiment_guards_base.mojo b/core/experiment_guards_base.mojo
+index 5b4d19c3e7..55377eb4c7 100644
+--- a/core/experiment_guards_base.mojo
++++ b/core/experiment_guards_base.mojo
+@@ -220,9 +220,6 @@ def _check_configuration() -> Bool:
+     # TOMBSTONE: MOJOLEARN_MEMBER_SET_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MEMBER_SET_OFF.patch; record in docs/TOMBSTONES.md.
+     comptime assert not is_defined["MOJOLEARN_MEMBER_SET_OFF"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: the member set calls the same family member entries the per-member fit doors reach; only the per-member door, its re-admission and Python publication went); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MEMBER_SET_OFF.patch"
+-    # TOMBSTONE: MOJOLEARN_MSEL_MEMBER_UNITS_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MSEL_MEMBER_UNITS_OFF.patch; record in docs/TOMBSTONES.md.
+-    comptime assert not is_defined["MOJOLEARN_MSEL_MEMBER_UNITS_OFF"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: the member units and refit call the same family member entries the Python units reach through each clone's fit door; only the per-unit Python clone, fit door and publication went); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MSEL_MEMBER_UNITS_OFF.patch"
+     # ---- end lane ab-prep-classical
+     return True
+ 
+diff --git a/tests/proving/_arm_cases.py b/tests/proving/_arm_cases.py
+index d494cf350d..bbbab41ef2 100644
+--- a/tests/proving/_arm_cases.py
++++ b/tests/proving/_arm_cases.py
+@@ -3,8 +3,9 @@
+ 
+ `python _arm_cases.py OUTDIR CASE [CASE ...]` runs each named case against the Mojolearn installed in THIS
+ interpreter and writes OUTDIR/<case>.npz (plain arrays, no pickle; an exception is stored as `__error__`, its type
+-and message). test_proving_model_selection.py runs it with the default wheel (its two `_OFF` build arms were
+-removed 2026-11-23 as plumbing; restore patches in ~/mojolearn-evidence/experiments-removed/). MOJOLEARN_PROVING_DEVICE selects the route: "cpu" (device="cpu", default) or "gpu"
++and message). test_proving_model_selection.py runs it with the default wheel and with every `_OFF` arm wheel named
++by MOJOLEARN_PROVING_ARM_<DEFINE> (the path of a Python interpreter whose environment has that arm installed), and
++compares the files bit for bit. MOJOLEARN_PROVING_DEVICE selects the route: "cpu" (device="cpu", default) or "gpu"
+ (the default device). Small data, seconds per case. Test tooling only.
+ """
+ import inspect
+diff --git a/tests/proving/test_proving_model_selection.py b/tests/proving/test_proving_model_selection.py
+index 8f704cb7ae..5db232b1f9 100644
+--- a/tests/proving/test_proving_model_selection.py
++++ b/tests/proving/test_proving_model_selection.py
+@@ -1,11 +1,16 @@
+ # SPDX-License-Identifier: Apache-2.0
+-"""Model selection and meta-estimators over members (lanes ma-core, ma-callers).
++"""Model selection and meta-estimators over members, against their `_OFF` build arms (lanes ma-core, ma-callers).
+ 
+ Every case of _arm_cases.py (cross_val_score / cross_validate / cross_val_predict / GridSearchCV values, named
+ scorers, error_score, Bagging / Voting / Stacking / MultiOutput / OneVsRest / Calibrated / RFE / explainers over
+-members, the NaN refusal words) runs in subprocesses with this interpreter's wheel and its results are checked.
+-The cases are split across every core (one subprocess per shard; MOJOLEARN_PROVING_WORKERS caps it); under
+-pytest-xdist the workers share one run through a lock file.
++members, the NaN refusal words) runs in subprocesses, once with this interpreter's wheel and once with each arm
++wheel named by an environment variable:
++
++    MOJOLEARN_PROVING_ARM_MSEL_MEMBER_UNITS_OFF=/path/to/python   (wheel built with -D MOJOLEARN_MSEL_MEMBER_UNITS_OFF)
++
++The default arm's results are checked on their own always; an arm comparison skips when its variable is unset.
++The cases are split across every core (one subprocess per shard, all arms at once; MOJOLEARN_PROVING_WORKERS caps
++it); under pytest-xdist the workers share one run through a lock file.
+ """
+ import fcntl
+ import os
+@@ -20,11 +25,16 @@ from _proving import DEVICES, HERE, assert_same, cls, make, member, workers_for
+ import _arm_cases
+ 
+ CASES = sorted(_arm_cases.CASES)
+-# TOMBSTONE: MOJOLEARN_MSEL_MEMBER_UNITS_OFF and MOJOLEARN_MEMBER_SET_OFF (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MSEL_MEMBER_UNITS_OFF.patch (and MOJOLEARN_MEMBER_SET_OFF.patch).
++# TOMBSTONE: MOJOLEARN_MEMBER_SET_OFF (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
++ARM_DEFINES = ["MSEL_MEMBER_UNITS_OFF"]
++ARMS = [pytest.param(define, id=define) for define in ARM_DEFINES]
+ SCRIPT = os.path.join(HERE, "_arm_cases.py")
+ 
+ 
++def _arm_python(label):
++    return sys.executable if label == "default" else os.environ.get(f"MOJOLEARN_PROVING_ARM_{label}")
++
++
+ @pytest.fixture(scope="session")
+ def arm_root(tmp_path_factory):
+     base = tmp_path_factory.getbasetemp()
+@@ -34,11 +44,11 @@ def arm_root(tmp_path_factory):
+ 
+ 
+ def _run_arms(root, device):
+-    """Run every case for `device` once per pytest run; returns {"default": outdir}."""
++    """Run every case on every configured arm for `device` once per pytest run; returns {label: outdir}."""
+     done = root / f"{device}.done"
+     with open(root / f"{device}.lock", "w") as lock:
+         fcntl.flock(lock, fcntl.LOCK_EX)
+-        labels = ["default"]
++        labels = ["default"] + [d for d in ARM_DEFINES if _arm_python(d)]
+         outs = {label: root / device / label for label in labels}
+         if not done.exists():
+             shards = max(1, workers_for(len(CASES) * len(labels)) // len(labels))
+@@ -51,7 +61,7 @@ def _run_arms(root, device):
+                     if chunk:
+                         log = open(outs[label] / f"shard{shard}.log", "w")
+                         running.append((label, log, subprocess.Popen(
+-                            [sys.executable, SCRIPT, str(outs[label]), *chunk], env=env, cwd=str(outs[label]),
++                            [_arm_python(label), SCRIPT, str(outs[label]), *chunk], env=env, cwd=str(outs[label]),
+                             stdout=log, stderr=subprocess.STDOUT)))
+             for label, log, process in running:
+                 process.wait(timeout=3600)
+@@ -94,6 +104,19 @@ def test_case_runs_on_the_default_arm(arm_root, device, name):
+         assert float(result["ridge_alpha"]) in (0.1, 1.0)
+ 
+ 
++@pytest.mark.parametrize("device", DEVICES)
++@pytest.mark.parametrize("arm", ARMS)
++@pytest.mark.parametrize("name", CASES)
++def test_case_equals_the_off_arm(arm_root, device, arm, name):
++    if not _arm_python(arm):
++        pytest.skip(f"MOJOLEARN_PROVING_ARM_{arm} is not set (no {arm} arm wheel)")
++    outs = _run_arms(arm_root, device)
++    default, off = _load(outs["default"], name), _load(outs[arm], name)
++    assert sorted(default) == sorted(off), f"{name}: keys differ"
++    for key in default:
++        assert_same(off[key], default[key], f"{name}.{key} ({arm} arm vs default)")
++
++
+ @pytest.mark.parametrize("device", DEVICES)
+ @pytest.mark.parametrize("build", [
+     lambda d: cls("VotingClassifier")([("a", make("LogisticRegression", d))], n_jobs=0),

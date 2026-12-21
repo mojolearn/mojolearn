@@ -1,0 +1,986 @@
+diff --git a/bindings/arena_prog_native_door.mojo b/bindings/arena_prog_native_door.mojo
+index 791532df94..9b64ca0319 100644
+--- a/bindings/arena_prog_native_door.mojo
++++ b/bindings/arena_prog_native_door.mojo
+@@ -39,7 +39,7 @@ from bindings.native_loaded_module_door import native_loaded_module, native_name
+ from bindings.py_cpython_table import cpython_table
+ from bindings.p3_array_arena_records_unpack import P3_DICT_NATIVE_STRING_KEYS, p3_dict_admitted, p3_dict_admit
+ from bindings.arena_prog_run import (
+-    _add_input, _merge_pairs, _pad, MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run,
++    _add_input, _merge_pairs, _whole_arena_spans, _pad, MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run,
+     metric_input_temp, metric_input_source,
+ )
+ from bindings.x_metrics_resident_door import (
+@@ -50,7 +50,7 @@ from core.native_descriptor_call import native_descriptor_call
+ from std.python._cpython import GILReleased
+ from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
+ from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT, MP_CAPABILITIES, MP_HAS_STORE
+-from core.env_switches import xprep_profile_on
++from core.env_switches import arena_ranges_on, xprep_profile_on
+ 
+ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+ comptime INT32_MAX = 2147483647
+@@ -272,12 +272,14 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
+     var arena = _store(host_words, "f", True, context)
+     var base = Int(py=arena[1])
+     var t_alloc = Int(perf_counter_ns()) if profile else 0
+-    # `range_entry`: the image has the range runner, the only entry that reads a store slot; it runs every
+-    # program it can take (`ranges`).
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
++    # `range_entry`: the image has the range runner, the only entry that reads a store slot. The switch
++    # (`ranges`) is a measurement A/B arm: with it off, a device-resident input (a slot the scope keeps, the
++    # fold rows gathered on the device) is still read from its slot, through the range runner's whole-arena
++    # form below, so the arms differ only in what the switch decides (lane vdf-tail-b, as vdf-xm-wire4 did for
++    # x_metrics; was: the off arm copied resident inputs from the host and gathered DeviceRows on the host).
+     var range_entry = (dev_scratch or sc == 0) and py_get(entries, "x_prep_run_ranges") is not None
+-    var ranges = range_entry
++    var ranges = range_entry and arena_ranges_on()
++    var any_slot = False
+     # TOMBSTONE: MOJOLEARN_XPREP_FAST_DIRECT_OFF (B arm loses: host-arena staging of large inputs; A/B abn9 NVIDIA L40S, 48 cells 0.96-17.38 arm/base, median 1.75, 34 slower) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
+     # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_DIRECT_OFF.patch; record in docs/TOMBSTONES.md.
+     var direct_ok = py_get(entries, "x_prep_dev_put") is not None and py_get(entries, "x_prep_dev_free") is not None
+@@ -347,6 +349,8 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
+                 # the copy reads `value` by address (a converted DeviceRows' host values have no other owner):
+                 # named again so it outlives the copy (lane lastuse-addr-arg)
+                 _ = value
++            if src >= 0:
++                any_slot = True
+             _add_input(ins, off, off + size, src)
+             if not is_inout:
+                 _ = py_call(in_spans.append, Python.tuple(off, off + size))
+@@ -365,24 +369,33 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
+         py_setitem(fields, "_out", PythonObject(None))
+         py_setitem(fields, "_out_at", obase)
+         t_in = Int(perf_counter_ns()) if profile else 0
+-        if ranges:
++        # The off arm with a slot input (`any_slot` without `ranges`): the range runner's whole-arena form, every
++        # host word of the arena up (as the off arm's entries upload it) except the slot spans, which are copied
++        # device to device, and the whole arena back (the off arm's download).
++        var whole_slots = any_slot and not ranges
++        if ranges or whole_slots:
+             # the shared ranges runner (x_prep/arena_io.mojo): the inputs go up,
+             # the rest of the host arena starts zero on the device, and
+             # everything but the inputs (and the in-out inputs) comes back
+-            var pairs = List[Int]()
+-            var at = 0
+-            for i in range(len(ins) // 3):  # driver-loop: complement of the input ranges over the host arena
+-                var lo = Int(ins[3 * i])
+-                if lo > at:
++            var outs: List[Int32]
++            if whole_slots:
++                ins = _whole_arena_spans(ins, ha)
++                outs = [Int32(0), Int32(ha), Int32(-1), Int32(1)]
++            else:
++                var pairs = List[Int]()
++                var at = 0
++                for i in range(len(ins) // 3):  # driver-loop: complement of the input ranges over the host arena
++                    var lo = Int(ins[3 * i])
++                    if lo > at:
++                        pairs.append(at)
++                        pairs.append(lo)
++                    at = max(at, Int(ins[3 * i + 1]))
++                if at < ha:
+                     pairs.append(at)
+-                    pairs.append(lo)
+-                at = max(at, Int(ins[3 * i + 1]))
+-            if at < ha:
+-                pairs.append(at)
+-                pairs.append(ha)
+-            for j in range(len(inout_pairs)):  # driver-loop: the in-out input ranges come back too
+-                pairs.append(inout_pairs[j])
+-            var outs = _merge_pairs(pairs^)
++                    pairs.append(ha)
++                for j in range(len(inout_pairs)):  # driver-loop: the in-out input ranges come back too
++                    pairs.append(inout_pairs[j])
++                outs = _merge_pairs(pairs^)
+             var n_in = len(ins) // 3
+             var n_out = len(outs) // 4
+             var ia = _pad(ins.copy(), [Int32(0), Int32(0), Int32(-1)])
+@@ -505,7 +518,8 @@ def metrics_run_plan_slots(plan: MetricProgramPlan, inputs: List[PythonObject],
+     DeviceRows input is gathered on the device out of
+     its once-put base, and a host input the active `resident()` scope keeps
+     is read from its device copy; both reach the program as store slots,
+-    copied device to device (lane vdf-xm-wire4). Elsewhere (host column, CPU-only install) a DeviceRows
++    copied device to device, on either arm of `MOJOLEARN_ARENA_RANGES` (lane
++    vdf-xm-wire4). Elsewhere (host column, CPU-only install) a DeviceRows
+     input is its host base's rows, as before. The slots this run put or gathered are freed after it, newest
+     first, even on error.
+ 
+@@ -630,17 +644,19 @@ struct MetricRoutePin(Movable):
+ def metric_route_of(entries: PythonObject) raises -> MetricRoutePin:
+     """UNPACK of the program runner of one connected x_metrics image
+     (`entries`): its program entry (connected once per factory) and the two
+-    range routes. The one place they are read for every runner."""
++    range switches. The one place they are read for every runner."""
+     var provider = neural_descriptor_connect_factory_once(entries["metrics_program_native_api_v1"],
+         String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
+     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    var ranges = py_get(entries, "x_metrics_run_ranges") is not None
++    var has_ranges = py_get(entries, "x_metrics_run_ranges") is not None
++    var ranges = arena_ranges_on() and has_ranges
+     var output_ranges = py_get(entries, "x_metrics_run_out") is not None
+     # The image's resident input store (lane vdf-xm-transport): read once
+-    # here, never per input.
+-    var store = ranges and (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_STORE) != 0
++    # here, never per input. Lane vdf-xm-wire4: on either arm of the range
++    # switch (the off arm reads a slot through the whole-arena slot form,
++    # bindings/arena_prog_run.mojo `metrics_plan_execute`); it was gated on
++    # the switch, which refused resident inputs inside resident() on the off arm.
++    var store = has_ranges and (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_STORE) != 0
+     return MetricRoutePin(MetricRoute(entry, ranges, output_ranges, store), provider, entries)
+ 
+ 
+diff --git a/bindings/arena_prog_run.mojo b/bindings/arena_prog_run.mojo
+index de80385f7a..5c8999bbf8 100644
+--- a/bindings/arena_prog_run.mojo
++++ b/bindings/arena_prog_run.mojo
+@@ -60,6 +60,27 @@ def _merge_pairs(var pairs: List[Int]) -> List[Int32]:
+     return out^
+ 
+ 
++def _whole_arena_spans(ins: List[Int32], size: Int) raises -> List[Int32]:
++    # The whole-arena slot form's input spans (lane vdf-xm-wire4): the store
++    # slot spans of `ins` kept, every other word of the `size`-word arena one
++    # host span between them (what `MP_RUN` uploads, the slots excepted).
++    var whole = List[Int32]()
++    var at = 0
++    for i in range(len(ins) // 3):  # driver-loop: over the program's input spans
++        var lo = Int(ins[3 * i])
++        var hi = Int(ins[3 * i + 1])
++        var src = Int(ins[3 * i + 2])
++        if src < 0:
++            continue
++        if lo > at:
++            _add_input(whole, at, lo, -1)
++        _add_input(whole, lo, hi, src)
++        at = hi
++    if at < size:
++        _add_input(whole, at, size, -1)
++    return whole^
++
++
+ def _pad(var words: List[Int32], fill: List[Int32]) -> List[Int32]:
+     # A packed descriptor list is never empty (the entry reads a pointer).
+     if len(words) == 0:
+@@ -201,12 +222,21 @@ struct MetricArenaOwner(Copyable, Movable):
+ def metrics_plan_execute(entry: NativeDescriptorCall, plan: MetricProgramPlan, inputs: List[MetricProgramInput],
+                          ranges_on: Bool, output_ranges: Bool) raises -> MetricArenaOwner:
+     """RUN: copy the inputs into a fresh arena and run the plan's stages.
+-    `ranges_on`: the image has the range route (device images;
+-    MP_CAPABILITIES is read here as well); `output_ranges`: the image has the
+-    output-range route. An input with a store `slot` is not copied: its range
+-    names the slot, and the range route copies it device to device (it never
+-    reaches the host arena); only the range route reads a slot. No Python
+-    object is read."""
++    `ranges_on`: MOJOLEARN_ARENA_RANGES and the image has the range route
++    (device images; MP_CAPABILITIES is read here as well); `output_ranges`:
++    the image has the output-range route. An input with a store `slot` is
++    not copied: its range names the slot, and the range route copies it
++    device to device (it never reaches the host arena). No Python object is
++    read.
++
++    `MOJOLEARN_ARENA_RANGES=0` (the whole-arena A/B arm) with a store slot
++    (lane vdf-xm-wire4): the whole-arena slot form. Every host word of the
++    arena goes up (the whole arena but the slot spans, as `MP_RUN` uploads
++    it), the slot spans are copied device to device, and the download is the
++    whole-arena arm's (the declared outputs with the output-range route, else
++    the whole arena). A resident input is never refused or read on the host
++    by one arm and not the other: both arms read it in place, and only the
++    host transfers differ, which is what the switch measures."""
+     var ranges = ranges_on and (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_RANGES) != 0
+     var arena = MetricArenaOwner(plan.size)
+     var base = arena.base()
+@@ -217,7 +247,7 @@ def metrics_plan_execute(entry: NativeDescriptorCall, plan: MetricProgramPlan, i
+         if record.words == 0:
+             continue
+         if record.slot >= 0:
+-            # a resident input: the range entry reads a store slot
++            # a resident input: the range entry reads a store slot (on either arm of the switch)
+             any_slot = True
+             _add_input(ins, record.offset, record.offset + record.words, record.slot)
+             continue
+@@ -229,15 +259,17 @@ def metrics_plan_execute(entry: NativeDescriptorCall, plan: MetricProgramPlan, i
+     var nst = len(plan.stages) // _STAGE_WORDS
+     var pa = Int(plan.stages.unsafe_ptr())
+     var size = plan.size
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    # (the whole-arena slot form, which served only the switch's off arm, went with it)
+-    if any_slot and not ranges:
+-        raise Error("RuntimeError: x_metrics: a device-resident input needs the image's range route")
+-    if ranges:
++    var whole_slots = any_slot and not ranges
++    if whole_slots:
++        # the whole-arena slot form (see above): only the range entry reads a slot
++        if (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_RANGES) == 0:
++            raise Error("RuntimeError: x_metrics: a device-resident input needs the image's range route")
++        ins = _whole_arena_spans(ins, size)
++    if ranges or whole_slots:
+         # the shared ranges runner (x_prep/arena_io.mojo): only the inputs go
+-        # up, only the outputs come back
+-        var outs = merged.copy() if known else [Int32(0), Int32(size), Int32(-1), Int32(1)]
++        # up, only the outputs come back (ranges on); the whole arena's host
++        # words up and the whole-arena arm's download (the slot form)
++        var outs = merged.copy() if known and (ranges or output_ranges) else [Int32(0), Int32(size), Int32(-1), Int32(1)]
+         var n_in = len(ins) // 3
+         var n_out = len(outs) // 4
+         var ia = _pad(ins.copy(), [Int32(0), Int32(0), Int32(-1)])
+@@ -268,7 +300,11 @@ struct MetricRoute(ImplicitlyCopyable, Movable):
+     `store` (lane vdf-xm-transport, 2026-11-24): the image has the range
+     entry and a resident input store (`MP_HAS_STORE`), so a program input may
+     be a store slot (`metric_slots_run`). False for the host column, a
+-    CPU-only install and every route built with the three-word form."""
++    CPU-only install and every route built with the three-word form. Lane
++    vdf-xm-wire4: independent of `MOJOLEARN_ARENA_RANGES` (`ranges`), whose
++    off arm reads a slot through the whole-arena slot form
++    (`metrics_plan_execute`); it was `store and ranges`, which refused
++    resident inputs on the off arm and made the A/B unlike for like."""
+ 
+     var program: NativeDescriptorCall
+     var ranges: Bool
+diff --git a/bindings/gp_score_boundary_door.mojo b/bindings/gp_score_boundary_door.mojo
+index eb242ab226..8f5db57049 100644
+--- a/bindings/gp_score_boundary_door.mojo
++++ b/bindings/gp_score_boundary_door.mojo
+@@ -10,6 +10,7 @@ from bindings.family_common_pack import family_array
+ from bindings.classical_arrays_door import classical_address
+ from bindings.gp_keys_unpack import gp_keys
+ from bindings.py_balanced import py_item
++from core.env_switches import arena_ranges_on
+ 
+ 
+ struct GPRPredictionRoom(Movable):
+@@ -60,13 +61,12 @@ def gpr_score_result(values: GPRScoreValues, target: PythonObject, cpu_metrics:
+         factory = py_item(entries, nk[].k_metrics_program_native_api_v1)
+     var provider = neural_descriptor_connect_factory_once(factory, String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
+     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
++    var ranges = arena_ranges_on()
+     var result = Float64(0.0)
+     var py = Python()
+     try:
+         with GILReleased(py):
+-            result = gp_r2_value(program.run(entry, True))
++            result = gp_r2_value(program.run(entry, ranges))
+     finally:
+         _ = provider
+         _ = entries
+diff --git a/bindings/gp_score_labels_boundary_door.mojo b/bindings/gp_score_labels_boundary_door.mojo
+index a02dec6c66..5125f8bb2d 100644
+--- a/bindings/gp_score_labels_boundary_door.mojo
++++ b/bindings/gp_score_labels_boundary_door.mojo
+@@ -24,6 +24,7 @@ from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvid
+ from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
+ from bindings.gp_keys_unpack import gp_keys
+ from bindings.py_balanced import py_item
++from core.env_switches import arena_ranges_on
+ 
+ 
+ @fieldwise_init
+@@ -181,13 +182,12 @@ def gpc_score_result(truth: PythonObject, prediction: GPDecodedScoreLabels, cpu_
+         factory = py_item(entries, nk[].k_metrics_program_native_api_v1)
+     var provider = neural_descriptor_connect_factory_once(factory, String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
+     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
++    var ranges = arena_ranges_on()
+     var result = Float64(0.0)
+     var py = Python()
+     try:
+         with GILReleased(py):
+-            result = program.run(entry, True)
++            result = program.run(entry, ranges)
+     finally:
+         _ = provider
+         _ = entries
+diff --git a/bindings/metric_resident_labels_door.mojo b/bindings/metric_resident_labels_door.mojo
+index 0cd3207ff6..dbc7b5b4a0 100644
+--- a/bindings/metric_resident_labels_door.mojo
++++ b/bindings/metric_resident_labels_door.mojo
+@@ -56,7 +56,8 @@ from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
+ 
+ def metric_program_reads_slots(binding: PythonObject, mode: PythonObject, context: PythonObject) raises -> Bool:
+     """Whether the x_metrics program image `mode` names reads the metrics
+-    image's store in place: it has the store and is of the same
++    image's store in place: it has the store (on either arm of
++    `MOJOLEARN_ARENA_RANGES`, lane vdf-xm-wire4) and is of the same
+     tier and vendor as the metrics image (`metrics_cluster_key`). Asked
+     inside `resident()` only (lane vdf-xm-wire2; shared here by lane
+     vdf-xm-wire3)."""
+diff --git a/bindings/msel_split_plan_run.mojo b/bindings/msel_split_plan_run.mojo
+index 20103614b9..daedb7fd71 100644
+--- a/bindings/msel_split_plan_run.mojo
++++ b/bindings/msel_split_plan_run.mojo
+@@ -134,9 +134,10 @@ struct MselSplitRoute(ImplicitlyCopyable, Movable):
+ 
+     `store` (lane vdf-scope-split2, 2026-11-24): the program image has a
+     resident input store on its range route (bindings/arena_prog_run.mojo
+-    `MetricRoute.store`, read once by UNPACK), so a program input may be a
+-    slot of that store (`MselProgSlot`). False for the host column, a
+-    CPU-only install and the four-word form.
++    `MetricRoute.store`, read once by UNPACK with the range switch), so a
++    program input may be a slot of that store (`MselProgSlot`). False for
++    the host column, a CPU-only install, `MOJOLEARN_ARENA_RANGES=0` and the
++    four-word form.
+ 
+     REMOVED (lane vdf-scope-split2, 2026-11-24): the base helper table entry
+     `base`. Its last splitter calls were StratifiedKFold's past-bounds
+diff --git a/bindings/prep_classify_prog_run.mojo b/bindings/prep_classify_prog_run.mojo
+index f85632164f..9d11c6e76a 100644
+--- a/bindings/prep_classify_prog_run.mojo
++++ b/bindings/prep_classify_prog_run.mojo
+@@ -27,6 +27,7 @@ from x_prep.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANG
+ from bindings.arena_prog_run import _add_input, _merge_pairs, _pad
+ from core.entry_table import entry_ref_unresolved
+ from core.arena_state import ARENA_CACHES, ARENA_HANDLE_NONE, DeviceCacheState, arena_handle
++from core.env_switches import arena_ranges_on
+ from bindings.arena_cache_run import (
+     ArenaCachePut, arena_cache_upload, arena_cache_drop, arena_scope_cache, arena_scope_cache_found,
+     arena_scope_floor,
+@@ -296,8 +297,8 @@ comptime CLS_INPUT_DIRECT = 2    # put from its own buffer into a slot this run
+ @fieldwise_init
+ struct ClsRunPlan(ImplicitlyCopyable, Movable):
+     """The selected image as one run reads it: its x_prep transport entry and
+-    its capabilities (`has_ranges` is the `x_prep_run_ranges` entry).
+-    `dev_store`:
++    its capabilities (`has_ranges` is the `x_prep_run_ranges` entry alone; the
++    MOJOLEARN_ARENA_RANGES switch is read by `cls_run_route`). `dev_store`:
+     both `x_prep_dev_put` and `x_prep_dev_free`. `take_rows`: those two and
+     `x_prep_dev_take_rows`."""
+     var key: EntryRef
+@@ -316,9 +317,7 @@ def cls_run_route(plan: ClsRunPlan, program: ClsProgram) raises -> ClsRoute:
+     var dev_scratch = sc > 0 and (plan.has_out or has_scratch_entry)
+     if program.size + sc > CLS_INT32_MAX:
+         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    var ranges = (dev_scratch or sc == 0) and plan.has_ranges
++    var ranges = (dev_scratch or sc == 0) and plan.has_ranges and arena_ranges_on()
+     return ClsRoute(dev_scratch, plan.has_out, ranges)
+ 
+ 
+diff --git a/bindings/prep_select_run.mojo b/bindings/prep_select_run.mojo
+index 9c3df0c110..91cd9470ea 100644
+--- a/bindings/prep_select_run.mojo
++++ b/bindings/prep_select_run.mojo
+@@ -68,6 +68,7 @@ from core.member_families import (
+ from core.member_notices import member_notices_take
+ from x_linear.door_run import xl_bayes_sigma_run
+ from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
++from core.env_switches import arena_ranges_on
+ 
+ comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
+ comptime SEL_I32P = MutPointer[Int32, MutUntrackedOrigin]
+@@ -947,9 +948,8 @@ def rfe_rows_gather(run: ClsRunPlan) -> Bool:
+     ROUTE, lane mf-rfe6): the take-rows entries, the ranges entry and switch, and a device scratch for any
+     scratch the program has (`cls_run_route`'s `ranges`, true for every program size). False: the caller
+     hands the fold's host rows (the door's programs then copied them, `_values(..., True)`)."""
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    return run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
++    return (run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
++            and arena_ranges_on())
+ 
+ 
+ struct RfeFitResult(Movable):
+diff --git a/bindings/svc_score_boundary_door.mojo b/bindings/svc_score_boundary_door.mojo
+index 97ed22226e..2791c0c61a 100644
+--- a/bindings/svc_score_boundary_door.mojo
++++ b/bindings/svc_score_boundary_door.mojo
+@@ -40,6 +40,7 @@ from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvid
+ from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
+ from bindings.svm_keys_unpack import svm_keys
+ from bindings.py_balanced import py_item
++from core.env_switches import arena_ranges_on
+ 
+ 
+ struct SvcScoreLabels(Movable):
+@@ -293,9 +294,7 @@ def svc_accuracy_native(model: PythonObject, truth: PythonObject, prediction: Sv
+         Int(true_codes.unsafe_ptr()), Int(pred_codes.unsafe_ptr()))
+     _ = true_codes
+     _ = pred_codes
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    var ranges = py_get(entries, nk[].k_x_metrics_run_ranges) is not None
++    var ranges = arena_ranges_on() and py_get(entries, nk[].k_x_metrics_run_ranges) is not None
+     var output_ranges = py_get(entries, nk[].k_x_metrics_run_out) is not None
+     var result = Float64(0)
+     try:
+diff --git a/bindings/x_metrics_resident_door.mojo b/bindings/x_metrics_resident_door.mojo
+index b31f8c019f..ebd4e8aa19 100644
+--- a/bindings/x_metrics_resident_door.mojo
++++ b/bindings/x_metrics_resident_door.mojo
+@@ -34,8 +34,10 @@ The slot reaches the program through the range route's input triple
+ The host column and a CPU-only install have no store (`MetricRoute.store`
+ false, the store is never asked for): their routes read host words exactly as
+ before (a DeviceRows is its host base's rows, the parent decision on addendum
+-3 item 4). Only the range route reads a slot (bindings/arena_prog_run.mojo
+-`metrics_plan_execute`).
++3 item 4). `MOJOLEARN_ARENA_RANGES=0` keeps the store (lane vdf-xm-wire4): its
++whole-arena run reads a slot device to device (bindings/arena_prog_run.mojo
++`metrics_plan_execute`, the whole-arena slot form), so both arms of the A/B
++read resident inputs in place.
+ 
+ Where a word travels moves no bit: a slot holds exactly the host words the
+ host path would have copied into the arena (the same float32 rows in index
+diff --git a/bindings/x_prep_native_inputs_door.mojo b/bindings/x_prep_native_inputs_door.mojo
+index b27f9f2f5c..07f434e70c 100644
+--- a/bindings/x_prep_native_inputs_door.mojo
++++ b/bindings/x_prep_native_inputs_door.mojo
+@@ -374,7 +374,7 @@ def _values(source: PythonObject, context: PythonObject, force_host_rows: Bool =
+         # caller's own ranges path, bindings/x_prep_native_owner_door.mojo
+         # `xprep_values`). The process question this function used to ask for
+         # a caller that did not (the context's vendor word, the run-time
+-        # switch MOJOLEARN_ARENA_RANGES, deleted 2026-12-02) and the unretained host gather it
++        # switch MOJOLEARN_ARENA_RANGES) and the unretained host gather it
+         # selected had no caller left and are removed (lane dw-prep, round 3):
+         # a row selection here is the host snapshot, on every device.
+         if fold.dtype == "":
+diff --git a/bindings/x_prep_native_owner_door.mojo b/bindings/x_prep_native_owner_door.mojo
+index 909a9d79f3..fb65d0d99d 100644
+--- a/bindings/x_prep_native_owner_door.mojo
++++ b/bindings/x_prep_native_owner_door.mojo
+@@ -21,7 +21,7 @@ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
+ from core.entry_table import EntryRef, entry_ref_unresolved
+ from core.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
+ from x_prep.transport_abi import xp_vendor_word
+-from core.env_switches import xprep_profile_on
++from core.env_switches import arena_ranges_on, xprep_profile_on
+ 
+ 
+ def xprep_key(entries: PythonObject) raises -> EntryRef:
+@@ -108,9 +108,7 @@ def xprep_take(storage: PythonObject, offset: Int, rows: Int, cols: Int, context
+ 
+ def xprep_ranges(entries: PythonObject, scratch: Int) raises -> Bool:
+     var device_scratch = scratch == 0 or py_get(entries,"x_prep_run_out") is not None or py_get(entries,"x_prep_run_scratch") is not None
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    return device_scratch and py_get(entries,"x_prep_run_ranges") is not None
++    return device_scratch and arena_ranges_on() and py_get(entries,"x_prep_run_ranges") is not None
+ 
+ 
+ def xprep_values(source: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
+@@ -299,12 +297,12 @@ def xprep_run_records(storage: PythonObject, host: Int, scratch: Int, output: Py
+     var op = 0 if out_words == 0 else Int(py=output[1])
+     # The image's capabilities and its transport entry: resolved once per
+     # estimator by the caller's device route, or once per run by `xprep_caps`
+-    # (the same reads this function made by name).
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
++    # (the same reads this function made by name). The run-time switch
++    # MOJOLEARN_ARENA_RANGES is still read here, per run.
+     var has_out = caps.has_out
+     var device_scratch = scratch > 0 and (has_out or caps.has_scratch)
+-    var ranges = (scratch == 0 or has_out or caps.has_scratch) and caps.has_ranges
++    var ranges = ((scratch == 0 or has_out or caps.has_scratch)
++                  and arena_ranges_on() and caps.has_ranges)
+     var key = caps.key
+     # Each input can own at most a direct base and a gathered selection.
+     # Reserve before acquisition so recording a successful put/take cannot
+diff --git a/checks/native_tests/metric_resident_labels_programs.mojo b/checks/native_tests/metric_resident_labels_programs.mojo
+index 789a24ecc0..e4fe5ad7c3 100644
+--- a/checks/native_tests/metric_resident_labels_programs.mojo
++++ b/checks/native_tests/metric_resident_labels_programs.mojo
+@@ -26,14 +26,15 @@ over the same host codes.
+   4 roc ovr micro    `roc_ovr_micro_run_slot` on the codes slot vs
+                      `roc_ovr_micro_run` on host codes, both columns
+   5 roc ovo          `roc_ovo_run_slot` vs `roc_ovo_run`
+-  6 (deleted 2026-12-02 with MOJOLEARN_ARENA_RANGES: the whole-arena form)
++  6 whole-arena form case 1 with MOJOLEARN_ARENA_RANGES off (route `ranges`
++                     False, `store` True): equal to the CPU column
+   7 int64 labels     the same values as 8-byte labels: same k, same mapped codes
+   8 miss row         a table marking a class -1 answers the first row of that
+                      class, as the host gather; every slot freed (`XP_DEV_LIVE`)
+ 
+ What a sabotage changes here: a gather that writes the table index instead of
+ the table word, an encode that does not sort, a slot read as the label words
+-instead of the mapped codes.
++instead of the mapped codes, the whole-arena form uploading over a slot span.
+ 
+ Importable; `main()` only runs the suite. GPU only: a host-column build never
+ instantiates the device cases.
+@@ -224,6 +225,7 @@ def _device_cases() raises:
+         var cpu = _host_route(metrics_program_host_v1, False)
+         var gpu = _host_route(metrics_program_device_v1, True)
+         var slot_route = MetricRoute(metrics_program_device_v1, True, True, True)
++        var whole_route = MetricRoute(metrics_program_device_v1, False, True, True)
+         var codes = _codes_host()
+         var y = _labels32(codes)
+         var w = _weights()
+@@ -243,7 +245,8 @@ def _device_cases() raises:
+         var ll_cpu = _log_loss(cpu, proba, at, -1, w, False)
+         _same(_log_loss(gpu, proba, at, -1, w, False), ll_cpu, "case 1: GPU host input vs CPU column")
+         _same(_log_loss(slot_route, proba, 0, mapped[0], w, False), ll_cpu, "case 1: GPU code slot vs CPU column")
+-        # case 6 (the whole-arena slot form of MOJOLEARN_ARENA_RANGES=0) deleted 2026-12-02 by lane/owed-deletions
++        # case 6: the whole-arena slot form
++        _same(_log_loss(whole_route, proba, 0, mapped[0], w, False), ll_cpu, "case 6: ranges off, code slot")
+         # case 2: log_loss binary, the positive flags (class 2 positive)
+         var eq: List[Int32] = [0, 0, 1, 0]
+         var flags = _gather(enc[0], eq, taken)
+diff --git a/checks/native_tests/x_metrics_resident_transport.mojo b/checks/native_tests/x_metrics_resident_transport.mojo
+index 2cd179d6d4..f7d07c054a 100644
+--- a/checks/native_tests/x_metrics_resident_transport.mojo
++++ b/checks/native_tests/x_metrics_resident_transport.mojo
+@@ -26,8 +26,11 @@ k = 3 labels) runs four ways; the wanted output words must be bitwise equal:
+             slot equals the same entry on host words: the program metric and
+             the kernel metric read one resident buffer, no copy; every slot
+             freed (`XP_DEV_LIVE` back to its start)
+-    case 6  deleted 2026-12-02 with MOJOLEARN_ARENA_RANGES (the whole-arena
+-            slot form)
++    case 6  the whole-arena slot form (lane vdf-xm-wire4): the case 2 and
++            case 3 slots read with `MOJOLEARN_ARENA_RANGES` off (route
++            `ranges` False, `store` True), with and without the output-range
++            download, equal the CPU column: the off arm of the A/B reads a
++            resident input in place too
+ 
+ Importable; `main()` only runs the suite. GPU only: a host-column build never
+ instantiates the device cases.
+@@ -123,11 +126,15 @@ def _host_run(entry: NativeDescriptorCall, ranges: Bool, x: List[Float32], lab:
+ 
+ 
+ def _slot_run(x_slot: Int, lab: List[Int32]) raises -> List[Int32]:
++    return _slot_run_route(x_slot, lab, True, True)
++
++
++def _slot_run_route(x_slot: Int, lab: List[Int32], ranges: Bool, output_ranges: Bool) raises -> List[Int32]:
+     var p = _Prog()
+     var addresses: List[Int] = [0, Int(lab.unsafe_ptr())]
+     var sizes: List[Int] = [_N * _D, _N]
+     var slots: List[Int] = [x_slot, -1]
+-    var route = MetricRoute(metrics_program_device_v1, True, True, True)
++    var route = MetricRoute(metrics_program_device_v1, ranges, output_ranges, True)
+     var arena = metric_slots_run(route, p.plan, addresses, sizes, slots)
+     _ = lab
+     return _words(arena, p.out, p.words)
+@@ -152,7 +159,10 @@ def _device_cases() raises:
+         var base_slot = native_descriptor_call(store, XP_DEV_PUT, [Int(base.unsafe_ptr())], [_BASE_ROWS * _D], [])
+         var rows = native_descriptor_call(store, XP_DEV_TAKE_ROWS, [Int(idx.unsafe_ptr())], [base_slot, _D, _N], [])
+         _same(_slot_run(rows, lab), cpu, "case 3: GPU gathered rows vs CPU column")  # case 3
+-        # case 6 (the whole-arena slot form of MOJOLEARN_ARENA_RANGES=0) deleted 2026-12-02 by lane/owed-deletions
++        # case 6: the whole-arena slot form (ranges off), both downloads
++        _same(_slot_run_route(put, lab, False, True), cpu, "case 6: ranges off, slot input, output ranges")
++        _same(_slot_run_route(put, lab, False, False), cpu, "case 6: ranges off, slot input, whole download")
++        _same(_slot_run_route(rows, lab, False, False), cpu, "case 6: ranges off, gathered rows, whole download")
+         # case 4: the slot scans
+         require(native_descriptor_call(entry, MP_DEV_FIRST_NONFINITE, [], [rows, _N * _D], []) == -1,
+                 "case 4: no NaN in the fixture")
+diff --git a/core/env_switches.mojo b/core/env_switches.mojo
+index 98cca63366..c9319bb961 100644
+--- a/core/env_switches.mojo
++++ b/core/env_switches.mojo
+@@ -13,6 +13,10 @@ process it starts (python/mojolearn/tests/_fresh_env.py).
+ from core.env_int_once import env_int_once, env_is_once, env_text_once
+ 
+ 
++def arena_ranges_on() -> Bool:
++    """MOJOLEARN_ARENA_RANGES: unset or anything but "0" (stripped): the ranges runner."""
++    return not env_is_once["MojolearnEnvArenaRangesOffV1"]("MOJOLEARN_ARENA_RANGES", "0", True)
++
+ 
+ def xprep_blocked_on() -> Bool:
+     """MOJOLEARN_XPREP_BLOCKED: unset or anything but "0" (stripped): the blocked folds."""
+diff --git a/core/linear_score_run.mojo b/core/linear_score_run.mojo
+index 7447419702..92bede5bff 100644
+--- a/core/linear_score_run.mojo
++++ b/core/linear_score_run.mojo
+@@ -9,6 +9,7 @@ from core.linear_model_state import LinearModelState, linear_state_predict_reque
+ from core.linear_score_program import LinearR2Layout
+ from core.native_descriptor_abi import NativeDescriptorCall
+ from core.native_descriptor_call import native_descriptor_call
++from core.env_switches import arena_ranges_on
+ from x_metrics.descriptor_schema import (
+     MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_HAS_RANGES, MP_HAS_STORE, MP_RUN_OUT, MP_RUN_RANGES,
+     MP_DEV_FIRST_NONFINITE,
+@@ -71,9 +72,8 @@ def linear_r2_sums(entry: NativeDescriptorCall, layout: LinearR2Layout, address:
+         raise Error("RuntimeError: score mode differs from process default")
+     unsafe_memcpy(dest=f32_ptr(address) + layout.y, src=f32_ptr(target), count=rows)
+     var inputs: List[Int32] = [0, Int32(2 * rows + 1), -1]
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    return linear_r2_execute(entry, layout, address, inputs, True)
++    var ranges = arena_ranges_on()
++    return linear_r2_execute(entry, layout, address, inputs, ranges)
+ 
+ 
+ def linear_r2_finish(entry: NativeDescriptorCall, layout: LinearR2Layout, address: Int,
+diff --git a/core/prep_member.mojo b/core/prep_member.mojo
+index 2257ed98fa..f718fea0d1 100644
+--- a/core/prep_member.mojo
++++ b/core/prep_member.mojo
+@@ -44,9 +44,9 @@ same transport, inout ranges and output region.
+ 
+ Route slots read: `second` the x_prep transport entry; `flags`
+ PREP_ROUTE_OUT (x_prep_run_out), PREP_ROUTE_SCRATCH (x_prep_run_scratch),
+-PREP_ROUTE_RANGES (x_prep_run_ranges),
++PREP_ROUTE_RANGES (x_prep_run_ranges and MOJOLEARN_ARENA_RANGES not 0),
+ PREP_ROUTE_DEV_PUT (x_prep_dev_put and x_prep_dev_free). The switches the
+-door reads per call (MOJOLEARN_XPREP_BLOCKED, the R3
++door reads per call (MOJOLEARN_ARENA_RANGES, MOJOLEARN_XPREP_BLOCKED, the R3
+ `work` choice) are read once at the caller's UNPACK.
+ 
+ MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
+diff --git a/providers/python/member_naive_bayes_boundary_door.mojo b/providers/python/member_naive_bayes_boundary_door.mojo
+index fe37442c87..b9e4905464 100644
+--- a/providers/python/member_naive_bayes_boundary_door.mojo
++++ b/providers/python/member_naive_bayes_boundary_door.mojo
+@@ -16,8 +16,8 @@ published (admit answers False and the caller keeps its door).
+     route's held selection, else resolved and kept), that image's transport
+     entry in the route's entry slot, its capabilities and mode bits in
+     `route.flags`, and the parameter words of core/naive_bayes_member.mojo.
+-    The switches the door reads per fit (MOJOLEARN_XPREP_BLOCKED, the R3
+-    `work` choice) are read once here.
++    The switches the door reads per fit (MOJOLEARN_ARENA_RANGES,
++    MOJOLEARN_XPREP_BLOCKED, the R3 `work` choice) are read once here.
+   * `naive_bayes_member_pack` (PACK): the fitted attributes the estimator's
+     own fit writes (bindings/prep_classify_native_door.mojo `_gnb_publish`,
+     `_params`),
+@@ -47,6 +47,7 @@ from bindings.x_prep_native_owner_run import xprep_r3
+ from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+ from core.entry_table import entry_ref_mode, entry_ref_vendor
+ from core.hostptr import f32_ptr
++from core.env_switches import arena_ranges_on
+ from core.naive_bayes_member import (
+     NB_KIND_GAUSSIAN, NB_KIND_MULTINOMIAL, NB_KIND_BERNOULLI, NB_KIND_COMPLEMENT, NB_KIND_CATEGORICAL,
+     NB_BLOCK_CATEGORIES, NB_GAUSSIAN_PARAM_HEAD,
+@@ -73,9 +74,7 @@ def _route(model: PythonObject, mode: PythonObject, is_blocked: Bool, context: P
+         flags |= NB_ROUTE_OUT
+     if image.has_scratch:
+         flags |= NB_ROUTE_SCRATCH
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    if image.has_ranges:
++    if image.has_ranges and arena_ranges_on():
+         flags |= NB_ROUTE_RANGES
+     if image.dev_store:
+         flags |= NB_ROUTE_DEV_STORE
+diff --git a/providers/python/member_prep_boundary_door.mojo b/providers/python/member_prep_boundary_door.mojo
+index 2dfcde84bd..c240465807 100644
+--- a/providers/python/member_prep_boundary_door.mojo
++++ b/providers/python/member_prep_boundary_door.mojo
+@@ -81,7 +81,7 @@ from bindings.robust_native_unpack import _truth as robust_truth
+ from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+ from core.entry_table import entry_ref_mode, entry_ref_vendor
+ from core.hostptr import f32_ptr
+-from core.env_switches import xprep_blocked_on
++from core.env_switches import arena_ranges_on, xprep_blocked_on
+ from core.prep_member import (
+     PREP_KIND_ROBUST, PREP_ROBUST_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE,
+     PREP_KIND_MAXABS, PREP_MAXABS_PARAM_COUNT, PREP_BLOCK_MAX_ABS,
+@@ -145,7 +145,8 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
+ def _route_admit(model: PythonObject, entries: PythonObject, context: PythonObject, mut owner: MemberOwner,
+     held_caps: XprepCaps, scaler_route: Bool) raises:
+     # The x_prep transport entry and its capability bits (the route's held
+-    # selection, else read by name) and the preprocessing image's words.
++    # selection, else read by name), the switch MOJOLEARN_ARENA_RANGES (read
++    # once here; the doors per run) and the preprocessing image's words.
+     # `scaler_route`: the estimator holds a scaler device route (the scalers);
+     # the stateless classes read the table from their entries.
+     var caps = held_caps
+@@ -156,9 +157,7 @@ def _route_admit(model: PythonObject, entries: PythonObject, context: PythonObje
+         flags |= PREP_ROUTE_OUT
+     if caps.has_scratch:
+         flags |= PREP_ROUTE_SCRATCH
+-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+-    if caps.has_ranges:
++    if caps.has_ranges and arena_ranges_on():
+         flags |= PREP_ROUTE_RANGES
+     if caps.dev_put:
+         flags |= PREP_ROUTE_DEV_PUT
+diff --git a/python/mojolearn/_arena_io.py b/python/mojolearn/_arena_io.py
+index 584c354b2a..5abd291e9d 100644
+--- a/python/mojolearn/_arena_io.py
++++ b/python/mojolearn/_arena_io.py
+@@ -9,7 +9,8 @@ Three pieces every arena family shares:
+    (`upload_ranges`, `download_ranges`) moves only those: the other words
+    are zeroed on the device (as the host arena's words arrive zeroed) and
+    never come back. x_metrics (`x_metrics_run_ranges`) and x_prep
+-   (`x_prep_run_ranges`) run on it wherever the image has them. The range descriptors are
++   (`x_prep_run_ranges`) run on it; `MOJOLEARN_ARENA_RANGES=0` sends both
++   back to the whole-arena entries (the A/B arm). The range descriptors are
+    laid out by the native program runner, `bindings/arena_prog_native_door.mojo`
+    (lane migrate-prog-staging), which every `_Prog.run` calls once.
+ 
+diff --git a/python/mojolearn/tests/_fresh_env.py b/python/mojolearn/tests/_fresh_env.py
+index 0207cca485..00e7ea0228 100644
+--- a/python/mojolearn/tests/_fresh_env.py
++++ b/python/mojolearn/tests/_fresh_env.py
+@@ -24,6 +24,7 @@ import pytest
+ 
+ #: What an unset switch means to the product (the readers' defaults).
+ _DEFAULTS = {
++    "MOJOLEARN_ARENA_RANGES": "1",
+     "MOJOLEARN_XPREP_BLOCKED": "1",
+     "MOJOLEARN_XPREP_R3_OFF": "",
+     "MOJOLEARN_XPREP_PROFILE": "0",
+diff --git a/python/mojolearn/tests/test_arena_ranges.py b/python/mojolearn/tests/test_arena_ranges.py
+index 74deedc21c..1257a15297 100644
+--- a/python/mojolearn/tests/test_arena_ranges.py
++++ b/python/mojolearn/tests/test_arena_ranges.py
+@@ -6,10 +6,11 @@ move no bit.
+ `x_prep/arena_io.mojo` uploads only an arena program's input words (the rest
+ is zeroed on the device) and downloads only its outputs; `DeviceCache` /
+ `resident()` keep a big input on the device between programs. Every x_prep
+-and x_metrics program below runs two ways on the GPU binding: the
+-ranges entries and the ranges entries inside `resident()` (every x_prep input resident, the battery
++and x_metrics program below runs three ways on the GPU binding: the
++whole-arena entries (`MOJOLEARN_ARENA_RANGES=0`), the ranges entries, and
++the ranges entries inside `resident()` (every x_prep input resident, the battery
+ run twice so the second pass re-uses the device copies; x_metrics programs
+-have no resident store and copy their inputs). Both must return the
++have no resident store and copy their inputs). All three must return the
+ same bytes, and the store must hold nothing after the block.
+ 
+     .pixi/envs/test/bin/python -m pytest python/mojolearn/tests/test_arena_ranges.py -q
+@@ -22,6 +23,7 @@ import pytest
+ from mojolearn import _arena_io
+ from mojolearn import _backend
+ from mojolearn import _expansion_prep as XP
++from mojolearn.tests._fresh_env import fresh_value
+ 
+ 
+ def _digest(v):
+@@ -97,7 +99,8 @@ def _gpu_ranges():
+ 
+ 
+ def _arms():
+-    """The battery outside any scope, then twice inside `resident()`, with the scope's counters and live slots.
++    """One process's arms under its MOJOLEARN_ARENA_RANGES (read once per process): the battery
++    outside any scope, then twice inside `resident()`, with the scope's counters and live slots.
+     None on a process without the GPU ranges entries."""
+     b = _gpu_ranges()
+     if b is None:
+@@ -115,11 +118,12 @@ def _arms():
+ 
+ 
+ def test_ranges_and_resident_move_no_bit():
+-    on = _arms()
+-    if on is None:
++    off = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "0"})
++    if off is None:
+         pytest.skip("no GPU binding with the ranges entries in this process")
+-    whole = on["plain"]
+-    for arm, got in (("resident", on["res1"]), ("resident second pass", on["res2"])):
++    on = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "1"})
++    whole = off["plain"]
++    for arm, got in (("ranges", on["plain"]), ("resident", on["res1"]), ("resident second pass", on["res2"])):
+         assert got == whole, (arm, [n for (n, a), (_, c) in zip(whole, got) if a != c])
+     stats = on["stats"]
+     assert stats and all(u > 0 for u, _ in stats), stats
+@@ -128,6 +132,22 @@ def test_ranges_and_resident_move_no_bit():
+     assert on["live_after"] == 0, on["live_after"]
+ 
+ 
++def test_ranges_off_reads_resident_slots():
++    # The switch is an A/B arm (lane vdf-tail-b): with it off, inside resident(), the x_prep runner reads
++    # the inputs the scope keeps from their slots (the range runner's whole-arena form) instead of copying
++    # them from the host; same bytes as the whole-arena run outside the scope, every slot freed.
++    off = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "0"})
++    if off is None:
++        pytest.skip("no GPU binding with the ranges entries in this process")
++    whole = off["plain"]
++    for arm, got in (("ranges off, resident", off["res1"]), ("ranges off, resident second pass", off["res2"])):
++        assert got == whole, (arm, [n for (n, a), (_, c) in zip(whole, got) if a != c])
++    stats = off["stats"]
++    assert stats and any(h > 0 for _, h in stats), stats
++    assert off["live_inside"] > 0, off["live_inside"]
++    assert off["live_after"] == 0, off["live_after"]
++
++
+ def test_device_cache_frees_deterministically():
+     b = _gpu_ranges()
+     if b is None:
+diff --git a/python/mojolearn/tests/test_cache_release_native.py b/python/mojolearn/tests/test_cache_release_native.py
+index 28d6b1d9db..e79956a0f3 100644
+--- a/python/mojolearn/tests/test_cache_release_native.py
++++ b/python/mojolearn/tests/test_cache_release_native.py
+@@ -183,6 +183,8 @@ def test_arrow_hidden_python_owner_is_refused_before_finalizer():
+ 
+ @pytest.mark.parametrize('prefix', ['x_prep'])
+ def test_resident_scope_exit_frees_scope_caches(prefix, request):
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
++        return
+     binding = _real()
+     base = int(binding.x_prep_dev_live())
+     x = Array.from_list([[1., 2.], [3., 4.], [5., 6.]], '<f4')
+diff --git a/python/mojolearn/tests/test_classical_metadata_native_owner.py b/python/mojolearn/tests/test_classical_metadata_native_owner.py
+index 24e1fb3899..f2b60998e4 100644
+--- a/python/mojolearn/tests/test_classical_metadata_native_owner.py
++++ b/python/mojolearn/tests/test_classical_metadata_native_owner.py
+@@ -108,7 +108,10 @@ def test_native_metadata_refuses_python_parameter_protocol_before_hook():
+ 
+ @pytest.mark.parametrize("cls", [Ridge, LinearRegression])
+ @pytest.mark.parametrize("case", ["ordinary", "constant", "single_row", "strided", "float64"])
+-def test_native_score_preserves_existing_grouped_program_and_independent_value(monkeypatch, request, cls, case):
++@pytest.mark.parametrize("ranges", ["0", "1"])
++def test_native_score_preserves_existing_grouped_program_and_independent_value(monkeypatch, request, cls, case, ranges):
++    if not fresh_node(request, {"MOJOLEARN_ARENA_RANGES": ranges}):
++        return
+     rng = np.random.default_rng(319)
+     x = rng.normal(size=(35, 3)).astype("f4")
+     y = (x @ np.array([0.25, -0.75, 0.5], dtype="f4") + 1.0).astype("f4")
+diff --git a/python/mojolearn/tests/test_linear_svc_score_native_boundary.py b/python/mojolearn/tests/test_linear_svc_score_native_boundary.py
+index 0589830f12..921d7e29fc 100644
+--- a/python/mojolearn/tests/test_linear_svc_score_native_boundary.py
++++ b/python/mojolearn/tests/test_linear_svc_score_native_boundary.py
+@@ -89,16 +89,14 @@ def test_svc_score_native_metrics_factory_refuses_python_callback(fitted, monkey
+     assert calls == []
+ 
+ 
+-@pytest.mark.parametrize("ranges_entry,out_entry", [(True, True), (False, True), (False, False)])
+-def test_svc_score_preserves_count_transfer_routes(fitted, monkeypatch, ranges_entry, out_entry):
+-    # The image's routes decide the transfer (MOJOLEARN_ARENA_RANGES deleted 2026-12-02): an image
+-    # without the range entry, then without the output-range entry too.
++@pytest.mark.parametrize("ranges,out_entry", [("1", True), ("0", True), ("0", False)])
++def test_svc_score_preserves_count_transfer_switches(fitted, monkeypatch, request, ranges, out_entry):
+     from mojolearn import _expansion_metrics
+ 
+-    context = _expansion_metrics._PROG_CONTEXT
+-    entries = context["prog_bindings"][context["backend_fields"]["_DEFAULT_MODE"]]
+-    if not ranges_entry:
+-        monkeypatch.setitem(entries, "x_metrics_run_ranges", None)
++    if not fresh_node(request, {"MOJOLEARN_ARENA_RANGES": ranges}):
++        return
+     if not out_entry:
++        context = _expansion_metrics._PROG_CONTEXT
++        entries = context["prog_bindings"][context["backend_fields"]["_DEFAULT_MODE"]]
+         monkeypatch.setitem(entries, "x_metrics_run_out", None)
+     assert fitted.score(_query(), [-5, 999]) == 0.5
+diff --git a/python/mojolearn/tests/test_maxabs_scaler_native_transport.py b/python/mojolearn/tests/test_maxabs_scaler_native_transport.py
+index b4b602f9cb..796e7964cd 100644
+--- a/python/mojolearn/tests/test_maxabs_scaler_native_transport.py
++++ b/python/mojolearn/tests/test_maxabs_scaler_native_transport.py
+@@ -24,10 +24,14 @@ def _ranges():
+ 
+ 
+ @pytest.mark.parametrize('off', ['', 'work', 'mapped', 'view', 'all'])
+-def test_transport_switches_preserve_full_public_result(off):
+-    # The switch is read once per process: each arm runs in a process that has it.
+-    expected = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': 'all'}, False)
+-    actual = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': off}, True)
++@pytest.mark.parametrize('ranges', ['0', '1'])
++@pytest.mark.parametrize('blocked', ['0', '1'])
++def test_transport_switches_preserve_full_public_result(off, ranges, blocked):
++    # The switches are read once per process: each arm runs in a process that has them.
++    expected = fresh_value(__name__, '_transport_bytes', {
++        'MOJOLEARN_XPREP_BLOCKED': blocked, 'MOJOLEARN_XPREP_R3_OFF': 'all', 'MOJOLEARN_ARENA_RANGES': '0'}, False)
++    actual = fresh_value(__name__, '_transport_bytes', {
++        'MOJOLEARN_XPREP_BLOCKED': blocked, 'MOJOLEARN_XPREP_R3_OFF': off, 'MOJOLEARN_ARENA_RANGES': ranges}, True)
+     assert actual == expected
+ 
+ 
+@@ -41,7 +45,7 @@ def _transport_bytes(audited):
+ 
+ @pytest.mark.parametrize('rows', [False, True])
+ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkeypatch, request):
+-    if not fresh_node(request, {'MOJOLEARN_XPREP_R3_OFF': None}):
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1', 'MOJOLEARN_XPREP_R3_OFF': None}):
+         return
+     binding = _ranges()
+     base = Array.from_list([[1.,2.],[3.,4.],[5.,6.]], '<f4')
+@@ -75,6 +79,8 @@ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkey
+ 
+ @pytest.mark.parametrize('resident', [False, True])
+ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(resident, monkeypatch, request):
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
++        return
+     binding = _ranges()
+     base = Array.from_list([[1.,2.],[3.,4.]], '<f4')
+     source = _arena_io.DeviceRows(base, Array.from_list([99], '<i8'), None)
+@@ -98,6 +104,8 @@ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(res
+ 
+ @pytest.mark.parametrize('primary_failure', [False, True])
+ def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_failure, monkeypatch, request):
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
++        return
+     binding = _ranges()
+     from mojolearn import _expansion_prep
+     entries = _expansion_prep._MAXABS_CONTEXT['scaler_bindings'][_backend._DEFAULT_MODE]
+@@ -169,6 +177,8 @@ def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypa
+     # for them): a hook on the public class is never reached. The old cache
+     # class context key and its foreign-class cases are gone (2026-11-21,
+     # arena unit E).
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
++        return
+     binding = _ranges()
+     calls = []
+     def forbidden(*args):
+diff --git a/python/mojolearn/tests/test_robust_scaler_native_transport.py b/python/mojolearn/tests/test_robust_scaler_native_transport.py
+index 96fb849767..647b0c6f37 100644
+--- a/python/mojolearn/tests/test_robust_scaler_native_transport.py
++++ b/python/mojolearn/tests/test_robust_scaler_native_transport.py
+@@ -24,10 +24,13 @@ def _ranges():
+ 
+ 
+ @pytest.mark.parametrize('off', ['', 'work', 'mapped', 'view', 'all'])
+-def test_transport_switches_preserve_full_public_result(off):
+-    # The switch is read once per process: each arm runs in a process that has it.
+-    expected = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': 'all'}, False)
+-    actual = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': off}, True)
++@pytest.mark.parametrize('ranges', ['0', '1'])
++def test_transport_switches_preserve_full_public_result(off, ranges):
++    # The switches are read once per process: each arm runs in a process that has them.
++    expected = fresh_value(__name__, '_transport_bytes', {
++        'MOJOLEARN_XPREP_R3_OFF': 'all', 'MOJOLEARN_ARENA_RANGES': '0'}, False)
++    actual = fresh_value(__name__, '_transport_bytes', {
++        'MOJOLEARN_XPREP_R3_OFF': off, 'MOJOLEARN_ARENA_RANGES': ranges}, True)
+     assert actual == expected
+ 
+ 
+@@ -41,7 +44,7 @@ def _transport_bytes(audited):
+ 
+ @pytest.mark.parametrize('rows', [False, True])
+ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkeypatch, request):
+-    if not fresh_node(request, {'MOJOLEARN_XPREP_R3_OFF': None}):
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1', 'MOJOLEARN_XPREP_R3_OFF': None}):
+         return
+     binding = _ranges()
+     base = Array.from_list([[1.,2.],[3.,4.],[5.,6.]], '<f4')
+@@ -75,6 +78,8 @@ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkey
+ 
+ @pytest.mark.parametrize('resident', [False, True])
+ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(resident, monkeypatch, request):
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
++        return
+     binding = _ranges()
+     base = Array.from_list([[1.,2.],[3.,4.]], '<f4')
+     source = _arena_io.DeviceRows(base, Array.from_list([99], '<i8'), None)
+@@ -97,6 +102,8 @@ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(res
+ 
+ @pytest.mark.parametrize('primary_failure', [False, True])
+ def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_failure, monkeypatch, request):
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
++        return
+     binding = _ranges()
+     from mojolearn import _expansion_prep
+     entries = _expansion_prep._ROBUST_CONTEXT['scaler_bindings'][_backend._DEFAULT_MODE]
+@@ -167,6 +174,8 @@ def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypa
+     # for them): a hook on the public class is never reached. The old cache
+     # class context key and its foreign-class cases are gone (2026-11-21,
+     # arena unit E).
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
++        return
+     binding = _ranges()
+     calls = []
+     def forbidden(*args):
+diff --git a/python/mojolearn/tests/test_scaler_rows_snapshot_native.py b/python/mojolearn/tests/test_scaler_rows_snapshot_native.py
+index 4072621d96..b578997150 100644
+--- a/python/mojolearn/tests/test_scaler_rows_snapshot_native.py
++++ b/python/mojolearn/tests/test_scaler_rows_snapshot_native.py
+@@ -62,8 +62,10 @@ def test_row_class_layout_is_refused_before_dictionary_or_lifecycle_hooks(estima
+ @pytest.mark.parametrize('estimator', ['MaxAbsScaler', 'RobustScaler'])
+ @pytest.mark.parametrize('preexisting', [False, True])
+ def test_host_rows_snapshot_survives_base_and_index_mutation(estimator, preexisting, monkeypatch, request):
+-    # The image's route (the host column materializes, a GPU image gathers on
+-    # the device; MOJOLEARN_ARENA_RANGES=0 deleted 2026-12-02).
++    # This explicitly selects the established host-materialization path on
++    # every vendor; GPU range gather has its own resident-base contract.
++    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '0'}):
++        return
+     calls = []
+     def forbidden(*args):
+         calls.append(True)

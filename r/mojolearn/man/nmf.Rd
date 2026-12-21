@@ -6,7 +6,8 @@
 \usage{
 nmf(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobenius",
     tol = 0.0001, max_iter = 200, random_state = NULL, alpha_W = 0.0, alpha_H = "same",
-    l1_ratio = 0.0, verbose = 0, shuffle = FALSE, numeric_mode = NULL, device = NULL)
+    l1_ratio = 0.0, verbose = 0, shuffle = FALSE, store_history = FALSE,
+    numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`) (default "auto").}
@@ -21,6 +22,7 @@ nmf(n_components = "auto", ..., init = NULL, solver = "cd", beta_loss = "frobeni
 \item{l1_ratio}{The L1 share of the regularization (default 0.0).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{shuffle}{Randomize the coordinate order of the 'cd' solver (default FALSE).}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps the value each convergence test compared in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

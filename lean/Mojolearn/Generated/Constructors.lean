@@ -14,6 +14,7 @@ import Mojolearn.Generated.Estimators.Part06
 import Mojolearn.Generated.Estimators.Part07
 import Mojolearn.Generated.Estimators.Part08
 import Mojolearn.Generated.Estimators.Part09
+import Mojolearn.Generated.Estimators.Part10
 
 namespace Mojolearn
 
