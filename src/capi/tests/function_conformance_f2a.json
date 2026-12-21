@@ -2,7 +2,7 @@
   "source": "lane P3-F2a FN-STATS (2026-12-06): one inline case per function of core/schema/functions/stats.json and prep.json (16). The oracle fixtures of the names that have one (checks/oracle_fixtures/stats and prep: SciPy's and scikit-learn's float64 words, checked by checks/native_tests/oracle_stats.mojo and oracle_prep.mojo) are larger than a case carries, so every expectation is the reference's own docstring example (SciPy, statsmodels, the Python docstrings of bindings/mojolearn/_stats.py and _prep_encode.py) or the definition on exact inputs computed by hand (the arithmetic is in each case's note); refusals are the door's text with file:line. Tolerances: 0 for exact integers and dyadic values; the float32 statistics at 1e-5 or 1e-6.",
   "cases": [
     {
-      "function": "mannwhitneyu",
+      "function": "stats.mannwhitneyu",
       "fixture": "SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)",
       "values": [],
       "arrays": [
@@ -16,7 +16,7 @@
       "note": "ranks of x in the pooled sample: 5, 7, 3, 9, 8 (sum 32); U = 32 - 5 * 6 / 2 = 17"
     },
     {
-      "function": "ranksums",
+      "function": "stats.ranksums",
       "fixture": "the definition (scipy.stats.ranksums: z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12)) on exact inputs; bindings/mojolearn/_stats.py:368-371 (statistic < 0)",
       "values": [{"key": "alternative", "kind": "str", "text": "less"}],
       "arrays": [
@@ -29,7 +29,7 @@
       "note": "R1 = 6, n1 (N + 1) / 2 = 10.5, sqrt(3 * 3 * 7 / 12) = 2.29128784747792; z = -4.5 / 2.29128784747792 (the statistic is a float32 word widened)"
     },
     {
-      "function": "wilcoxon",
+      "function": "stats.wilcoxon",
       "fixture": "SciPy's wilcoxon docstring example: statistic 24.0, p-value 0.041259765625 (exact, two-sided: 15 differences, no zero, no tie); bindings/mojolearn/_stats.py:426-428 (statistic 24.0)",
       "values": [],
       "arrays": [
@@ -42,7 +42,7 @@
       "note": "the negative differences rank 10 (|-48|) and 14 (|-67|): 24, the smaller rank sum"
     },
     {
-      "function": "ttest_ind",
+      "function": "stats.ttest_ind",
       "fixture": "bindings/mojolearn/_stats.py:474-477 (df 7.0) and the definition: Student's test, df = 4 + 5 - 2, estimate = mean(a) - mean(b) = 15 - 22",
       "values": [{"key": "alternative", "kind": "str", "text": "less"}],
       "arrays": [
@@ -55,7 +55,7 @@
       ]
     },
     {
-      "function": "ttest_ind",
+      "function": "stats.ttest_ind",
       "fixture": "audit-p3-f2a: Welch's test (equal_var=False) by the definition (scipy.stats.ttest_ind `_unequal_var_ttest_denom`) on SciPy's docstring samples: var(a) = 54 / 3 = 18, var(b) = 98 / 4 = 24.5, se^2 = 18 / 4 + 24.5 / 5 = 9.4, df = 9.4^2 / ((18/4)^2 / 3 + (24.5/5)^2 / 4) = 88.36 / 12.7525, t = -7 / sqrt(9.4)",
       "values": [{"key": "equal_var", "kind": "bool", "integer": 0}],
       "arrays": [
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "function": "ttest_rel",
+      "function": "stats.ttest_rel",
       "fixture": "bindings/mojolearn/_stats.py:512-515 (df 3.0) and the definition: the differences 1, -0.5, 2, 2 have mean 1.125",
       "values": [],
       "arrays": [
@@ -96,7 +96,7 @@
       ]
     },
     {
-      "function": "ttest_1samp",
+      "function": "stats.ttest_1samp",
       "fixture": "bindings/mojolearn/_stats.py:551-554 (df 4.0); popmean 5.0 given as a one-element vector",
       "values": [],
       "arrays": [
@@ -108,7 +108,7 @@
       ]
     },
     {
-      "function": "false_discovery_control",
+      "function": "stats.false_discovery_control",
       "fixture": "the definition (Benjamini-Hochberg, scipy.stats.false_discovery_control): sorted 0.01, 0.03, 0.04, 0.5 times m / i = 0.04, 0.06, 0.0533..., 0.5, the running minimum from the top; bindings/mojolearn/_stats.py:593-595 (shape (4,))",
       "values": [],
       "arrays": [
@@ -119,7 +119,7 @@
       ]
     },
     {
-      "function": "multipletests",
+      "function": "stats.multipletests",
       "fixture": "bindings/mojolearn/_stats.py:643-646 (alphacBonf 0.016666666666666666) and the definition of statsmodels' holm: sorted p times (m - i) = 0.03, 0.04, 0.3 (running maximum), reject where p <= alpha / (m - i); alphacSidak = 1 - 0.95 ** (1 / 3)",
       "values": [{"key": "method", "kind": "str", "text": "holm"}],
       "arrays": [
@@ -204,7 +204,7 @@
       "refusal": "ValueError: mojolearn: Invalid string value for discrete_features."
     },
     {
-      "function": "rankdata",
+      "function": "stats.rankdata",
       "fixture": "bindings/mojolearn/_prep_encode.py:1400-1402 (SciPy's rankdata docstring: [0, 2, 3, 2] -> [1, 2.5, 4, 2.5]); the C output is a's C order, 4 x 1",
       "values": [],
       "arrays": [
