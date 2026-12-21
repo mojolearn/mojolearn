@@ -22,7 +22,7 @@
    "note": "SGDRegressor on the per-sample route (batch_size=0: host sgd_one, device sgd_ps_end_kernel's HIST variant)",
    "estimator": "SGDRegressor", "construct": {"store_history": true, "max_iter": 8, "batch_size": 0, "random_state": 0}},
   {"lane": "identity.history.KMeans", "old_case": "lane w530-t11: KMeans(n_init=3, store_history=True)", "profile": "identity",
-   "note": "KMeans with three restarts and store_history: one row [final inertia, Lloyd iterations] per restart (cluster/impl/detail/kmeans.mojo, cluster/host/kmeans_oracle.mojo)",
+   "note": "KMeans with three restarts and store_history: one row [centre shift, restart, the restart's final inertia] per Lloyd iteration of every restart (lane w530-t11b; device LloydStep[True] and kmeans_shift_hist_kernel in cluster/impl/detail/kmeans.mojo, host cluster/host/kmeans_oracle.mojo); fault arms c_history_kmeans_iterations (cpu) and c_history_kmeans_shift_gpu",
    "estimator": "KMeans", "construct": {"store_history": true, "n_clusters": 3, "n_init": 3, "random_state": 0}},
   {"lane": "identity.history.TSNE", "old_case": "lane w530-t11: TSNE(max_iter=250, store_history=True)", "profile": "identity",
    "note": "TSNE with store_history: the embedding's KL every 50 steps (x_ann/tsne_device.mojo, x_ann/host/tsne_host.mojo), five rows, the last the fit's kl_divergence_",
