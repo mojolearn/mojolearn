@@ -15,6 +15,11 @@
 #                                              its last job; the Mac watcher deletes it when the pod stops answering.
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
+#   tools/cpu_central.sh check <sha> compile   THE COMPILE TIER (lane w590): the library units only (host identical; the
+#                                              fast GPU libraries once it is green, as `main` builds them), every unit's
+#                                              compiler log kept (lib/<target>-<mode>/<unit>.log), then stop: no check
+#                                              program, no adapter, no verify smoke. What a red integration branch gets;
+#                                              its summary lists every failed unit with its first error
 #   tools/cpu_central.sh check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]
 #                                              (--record-references: ORCHESTRATOR ONLY, with `native --filter`: the
 #                                              release checks' CPU-column recording run, MOJOLEARN_RELEASE_RECORD=1;
@@ -88,12 +93,18 @@
 #                                              then ONE line a lane decides on:
 #                                                RESULT <id> <sha> <suite>: green | red: ... | pending (<status>)
 #                                              exit 0 only when green (every check ran and passed), 1 red, 2 pending or
-#                                              no summary
+#                                              no summary. The job's own end decides (lane w590): its wrapper's
+#                                              recorded exit (persist.log EXIT rc) or R2's final manifest, not only the
+#                                              queue's word (which waits for every process the job started)
+#   tools/cpu_central.sh wait <id> [--max-minutes M]
+#                                              the orchestrator's one watcher: `summary` once a minute (CPC_WAIT_SECONDS)
+#                                              until it is not pending, then its output once and its exit code
 #   tools/cpu_central.sh cancel <id>           cancel a queued or running check
 #   tools/cpu_central.sh sh <command>          a command on the box (keeps the lease busy while it runs)
 #   tools/cpu_central.sh tools <sha>           ORCHESTRATOR ONLY: move the box's tools tree to <sha>
 #   tools/cpu_central.sh restore [--dry-run]   ORCHESTRATOR ONLY (up does it): the evidence table, the last release record
-#                                              and the measured peaks from the newest persisted jobs (R2) onto the box
+#                                              the measured peaks and the library units' compile history (their measured
+#                                              peaks, lane w590) from the newest persisted jobs (R2) onto the box
 #   tools/cpu_central.sh down [--force]        ORCHESTRATOR ONLY: archive the box home and to R2, then delete it
 #                                              (refuses while checks are queued or running unless --force)
 #
@@ -180,6 +191,24 @@ refuse_apple "${MOJOLEARN_CPC_FLAVORS:-}" "${MOJOLEARN_DEVPOD_CPU_IMAGE:-}" "${C
 # starting and running jobs); each submitted job's record is <persist home>/<tag>/job.txt (bp_note_job). lost_box
 # prints them; with a job: the job's state at the last answer (a job submitted after it was queued), its R2 tag, and a
 # RESULT line: exit 1 when the job was queued, starting or running (lost), 2 otherwise (its results are in R2).
+job_tag() {  # <job n>: the R2 tag of $CPC_KEY-<n> (the newest persisted job record naming it), or nothing
+    local hits
+    hits=$(grep -lF "$CPC_KEY-$1	$CPC_LANE	" "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
+    # shellcheck disable=SC2086
+    [ -z "$hits" ] || basename "$(dirname "$(ls -t $hits | sed -n 1p)")"
+}
+# THE JOB'S OWN END DECIDES (lane w590, 2026-12-21). R2's FINAL manifest of a job is written by the job's own wrapper
+# (tools/box_persist_run.sh) after its command ended: its exit is the job's. r2_final <job n> <tag> <why>: when that
+# manifest exists, prints the job's RESULT line and exits (0 green, 1 red); else returns 1 and prints nothing.
+r2_final() {
+    local man ex
+    [ -n "$2" ] || return 1
+    man=$(python3 "$ROOT/tools/box_persist.py" fetch --tag "$2" --list 2> /dev/null | sed -n 's/^MANIFEST //p' | sed -n 1p) || man=''
+    grep -q 'state=final' <<< "$man" || return 1
+    ex=$(sed -n 's/.*exit=\([0-9]*\).*/\1/p' <<< "$man")
+    if [ "$ex" = 0 ]; then echo "RESULT $CPC_KEY-$1 ?: green (job done; from R2's final manifest of $2, $3)"; exit 0; fi
+    echo "RESULT $CPC_KEY-$1 ?: red (job exit ${ex:-?}; from R2's final manifest of $2, $3)"; exit 1
+}
 utc_of() { date -u -r "$1" +%FT%TZ 2> /dev/null || date -u -d "@$1" +%FT%TZ 2> /dev/null || echo "@$1"; }
 lost_box() {  # [<job n>]: only when $CPC_KEY has no live state and a retired one exists; exits
     local d gone ll at dl jobs st hits tag sub man ex
@@ -217,14 +246,7 @@ lost_box() {  # [<job n>]: only when $CPC_KEY has no live state and a retired on
     # at "0003:running"; the job ended green five minutes later, its final upload landed in R2, the box deleted
     # itself on its lease, and summary said "lost", so `evidence` refused a green run). R2's manifest decides: a
     # final upload is the job's own end and its exit is the job's (0 only when every check passed).
-    if [ -n "$tag" ]; then
-        man=$(python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --list 2> /dev/null | sed -n 's/^MANIFEST //p' | sed -n 1p) || man=''
-        if grep -q 'state=final' <<< "$man"; then
-            ex=$(sed -n 's/.*exit=\([0-9]*\).*/\1/p' <<< "$man")
-            if [ "$ex" = 0 ]; then echo "RESULT $CPC_KEY-$1 ?: green (job done; from R2's final manifest of $tag, the box is deleted)"; exit 0; fi
-            echo "RESULT $CPC_KEY-$1 ?: red (job exit ${ex:-?}; from R2's final manifest of $tag, the box is deleted)"; exit 1
-        fi
-    fi
+    r2_final "$1" "$tag" "the box is deleted" || true
     case "$st" in
         queued*|starting*|running*)
             echo "RESULT $CPC_KEY-$1 ?: lost: box $CPC_KEY deleted ${gone%% *} while job $CPC_KEY-$1 was $st"; exit 1 ;;
@@ -289,7 +311,7 @@ pick_instance() {  # -> PICK_FLAVORS PICK_VCPU, from the catalog (GraphQL cpuFla
 # new box carries rows by key instead of re-running them and starts from measured peaks. A restored table is safe: a
 # row is carried only while its key is unchanged (tools/ops/verdict_table.py).
 restore_pick() {  # prints "<what> <path>" for table, release and peaks (each the newest found); fetches what it lacks
-    local ph=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist} j tag d p tbl='' rel='' pk=''
+    local ph=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist} j tag d p tbl='' rel='' pk='' hist=''
     mkdir -p "$NVC_HOME/restore"
     for j in $(ls -t "$ph"/nvc-"$CPC_LANE"-*/job.txt 2> /dev/null | sed -n "1,${CPC_RESTORE_JOBS:-12}p"); do
         tag=$(basename "$(dirname "$j")"); d=$NVC_HOME/restore/$tag
@@ -301,9 +323,12 @@ restore_pick() {  # prints "<what> <path>" for table, release and peaks (each th
         if [ -z "$tbl" ]; then p=$(ls -d "$d"/*/verdict-table/table 2> /dev/null | sed -n 1p) || p=''; [ ! -f "$p/verdicts.tsv" ] || tbl=$p; fi
         if [ -z "$rel" ]; then p=$(ls "$d"/*/tiers/last-release.json 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || rel=$p; fi
         if [ -z "$pk" ]; then p=$(ls "$d"/*/peaks.tsv 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || pk=$p; fi
-        [ -z "$tbl" ] || [ -z "$rel" ] || [ -z "$pk" ] || break
+        # the library units' compile history (lane w590: their measured peaks and seconds, tools/ops/compile_sched.py;
+        # tools/ops/cpu_box_checks_job.sh MOJOLEARN_COMPILE_HISTORY)
+        if [ -z "$hist" ]; then p=$(ls "$d"/*/compile_history.tsv 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || hist=$p; fi
+        [ -z "$tbl" ] || [ -z "$rel" ] || [ -z "$pk" ] || [ -z "$hist" ] || break
     done
-    echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"
+    echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"; echo "history ${hist:--}"
 }
 restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HOME_BOX; one line of what came back
     local what p got=''
@@ -315,6 +340,8 @@ restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HO
             release) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX/tiers && cat > $CPC_HOME_BOX/tiers/last-release.json" < "$p" \
                        && got="$got last release record ($p)," ;;
             peaks) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/peaks.tsv" < "$p" && got="$got unit peaks ($p)," ;;
+            history) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/compile_history.tsv" < "$p" \
+                         && got="$got library compile history ($p)," ;;
         esac
     done < <(restore_pick)
     say "restored from R2:${got:- nothing (no persisted job of lane $CPC_LANE carried them)}; cold: the library store (every unit rebuilt by the first job), the pixi environments, the tools seed; per job from R2: the compiled check programs (NC_TS_URLS)"
@@ -327,6 +354,19 @@ summary_verdict() {  # <id> <summary output>: prints the RESULT line; exit 0 gre
     st=$(sed -n 's/^JOBSTATUS //p' "$f" | tail -n 1)
     head=$(sed -n 's/^# CPU box checks \([0-9a-f]*\) suite \([a-z]*\).*/\1 \2/p' "$f" | sed -n 1p)
     res=$(sed -n 's/^result: //p' "$f" | sed -n 1p)
+    # THE JOB'S OWN END DECIDES (lane w590; r2_final): the queue marks a job ended only when every process of it has
+    # exited (tools/gpu_queue_box.sh runner), while the job's wrapper records its command's exit at once
+    # (<results>/persist.log `EXIT rc=N`, sent here as JOBEND). A summary written and an EXIT recorded is the job's
+    # end whatever the queue's word: done when it exited 0, else failed. (cpc1-0001, 2026-12-21: `summary` said
+    # pending (running) for two hours after the job's end.)
+    local endrc
+    endrc=$(sed -n 's/^JOBEND \([0-9][0-9]*\)$/\1/p' "$f" | tail -n 1)
+    case "${st:-unknown}" in
+        queued|starting|running|unknown|'')
+            if [ -n "$endrc" ] && [ -n "$res" ]; then
+                if [ "$endrc" = 0 ]; then st=done; else st=failed; fi
+            fi ;;
+    esac
     case "${st:-unknown}" in
         queued|starting|running|unknown|'') echo "RESULT $id ${head:-?}: pending (${st:-no answer from the box})"; exit 2 ;;
     esac
@@ -409,6 +449,8 @@ check)
     case "${1:-}" in
         native|tools|all) suite=$1; tier=suite; shift ;;
         affected|main|release) tier=$1; shift ;;
+        # THE STAGE ORDER (tools/ops/cpu_box_checks_job.sh, lane w590): the library units only, then stop
+        compile) tier=compile; shift ;;
     esac
     [ "$tier" != release ] || [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] \
         || die "check <sha> release is the release's one strict run: MOJOLEARN_ORCHESTRATOR=1 (AGENTS.md RELEASE-ONLY WORK)"
@@ -439,7 +481,7 @@ check)
             --fast-pass)
                 # THE PRE-FREEZE GPU PASS's inputs (lane w503; tools/ops/cpu_box_checks_job.sh THE FAST CHECKS'
                 # PROGRAMS): the fast programs compiled whatever the change, the fast and CPU libraries packed
-                [ "$tier" != suite ] || die "--fast-pass is for a tier (affected, main or release)"
+                [ "$tier" != suite ] && [ "$tier" != compile ] || die "--fast-pass is for a tier (affected, main or release)"
                 jenv+=(--env "CPU_CHECK_FAST_PASS=1"); shift ;;
             *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]: unexpected '$1'" ;;
         esac
@@ -449,6 +491,7 @@ check)
     [ "$recording" = 0 ] || { [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] && [ "$tier" = suite ] && [ "$suite" = native ] \
         && [ "$filtered" = 1 ]; } \
         || die "--record-references: MOJOLEARN_ORCHESTRATOR=1 check <sha> native --filter <release checks> --record-references"
+    [ "$tier" != compile ] || [ "$filtered" = 0 ] || die "--filter is for checks; the compile tier compiles the library units only"
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
     choose_box
     need_box
@@ -611,10 +654,36 @@ st=$(cat "$j/status" 2> /dev/null)
 if [ -n "$d" ] && [ -f "$d/SUMMARY.md" ]; then cat "$d/SUMMARY.md"
 else echo "no SUMMARY.md yet in ${d:-?} (job ${st:-?})"; tail -n 5 "$j/log"; fi
 echo "JOBSTATUS ${st:-unknown}"
+[ -z "$d" ] || { e=$(sed -n 's/.* EXIT rc=\([0-9][0-9]*\)$/\1/p' "$d/persist.log" 2> /dev/null | tail -n 1); [ -z "$e" ] || echo "JOBEND $e"; }
 SUMMARY_EOF
     box "bash -s -- $(sq "$QD") $(sq "$JOB_N")" < "$TMPD/summary.sh" > "$TMPD/summary.out" 2>&1 || true
-    grep -v '^JOBSTATUS ' "$TMPD/summary.out" || true
+    grep -v -E '^JOB(STATUS|END) ' "$TMPD/summary.out" || true
+    # no end seen on the box (no answer, or the queue and the wrapper both still say running): R2's final manifest,
+    # the job's own end, decides when it is there (r2_final); otherwise summary_verdict says pending
+    st_now=$(sed -n 's/^JOBSTATUS //p' "$TMPD/summary.out" | tail -n 1)
+    if ! grep -q '^JOBEND ' "$TMPD/summary.out"; then
+        case "${st_now:-unknown}" in
+            queued|starting|running|unknown) r2_final "$JOB_N" "$(job_tag "$JOB_N")" "the box's queue says ${st_now:-nothing}" || true ;;
+        esac
+    fi
     summary_verdict "$CPC_KEY-$JOB_N" "$TMPD/summary.out"
+    ;;
+wait)
+    # THE ORCHESTRATOR'S ONE WATCHER (lane w590, 2026-12-21): blocks until the job's verdict is final (summary's exit 0
+    # or 1: the box's queue marked it ended, its wrapper recorded its exit, or R2 holds its final manifest), with one
+    # cheap check a minute (CPC_WAIT_SECONDS), then prints summary's whole output once and exits with summary's code.
+    # `--max-minutes M` (default 720, the queue's plan_max_cap) ends it with exit 2 and the last pending line.
+    job_id "${1:?wait <id> [--max-minutes M]}"; shift
+    maxm=720
+    case "${1:-}" in --max-minutes) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--max-minutes M"; maxm=$2 ;; '') ;; *) die "wait <id> [--max-minutes M]" ;; esac
+    every=${CPC_WAIT_SECONDS:-60}; t0=$(date +%s)
+    while :; do
+        rc=0; bash "$0" summary "$CPC_KEY-$JOB_N" > "$TMPD/wait.out" 2>&1 || rc=$?
+        if [ "$rc" != 2 ] || [ $(( $(date +%s) - t0 )) -ge $(( maxm * 60 )) ]; then
+            cat "$TMPD/wait.out"; exit "$rc"
+        fi
+        sleep "$every"
+    done
     ;;
 cancel)
     job_id "${1:?cancel <id>}"; need_box --lost "$JOB_N"; box "$NVQ cancel $(sq "$CPC_LANE") $(sq "$JOB_N")" < /dev/null
@@ -647,5 +716,5 @@ down)
     MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down "$CPC_KEY"
     rm -f "$NVC_HOME/lanes/$CPC_LANE/pod"
     ;;
-*) sed -n 2,80p "$0"; exit 2 ;;
+*) sed -n 2,126p "$0"; exit 2 ;;
 esac

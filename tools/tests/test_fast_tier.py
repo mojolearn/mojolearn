@@ -207,7 +207,10 @@ def _text(rel):
 def test_the_main_tier_builds_the_changed_units_of_both_fast_libraries():
     job = _text("tools/ops/cpu_box_checks_job.sh")
     # (lane w503: any tier with CPU_CHECK_FAST_PASS=1 too, for the pre-freeze GPU pass)
-    assert 'if { [ "$TIER" = main ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then' in job
+    # (lane w590: the compile tier builds them too, once the host library is green: AFTER_LIB)
+    assert ('if { [ "$TIER" = main ] || [ "$TIER" = compile ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } '
+            '&& [ -n "$MOJOLEARN_UNIT_STORE" ]; then') in job
+    assert 'case "$line" in fastlib-*|fastchecks-*) AFTER_LIB+=("$line")' in job
     assert "    FAST_LIBS=(%s)" % " ".join(CT.FAST_TARGETS) in job
     unit = job[job.index("\n        fastlib-*)\n"):job.index("\n        fastchecks-*)\n")]
     assert 'unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate' in unit

@@ -561,6 +561,88 @@ def test_summary_prints_compile_and_tools_verdicts_apart(tmp_path):
     assert any(l.startswith("COMPILE cpc1-0009 abcdef0123 all: not in this summary") for l in got.stdout.splitlines())
 
 
+def test_the_jobs_own_end_decides_while_the_queue_still_says_running(tmp_path):
+    # lane w590 (cpc1-0001, 2026-12-21: `summary` said pending (running) for two hours after the job's end): the box
+    # sends the wrapper's recorded exit (JOBEND, persist.log `EXIT rc=N`) beside the queue's status; a summary written
+    # and an exit recorded is the job's end
+    text = ("# CPU box checks abcdef0123 suite all tier main\n\nchecks: 3  passed: 1  failed: 2  not run: 0\n"
+            "result: red: 2 failed, 0 not run\nverdict compile: red: 2 of 3 failed, 0 not run\n\nJOBSTATUS running\n")
+    got = _summary_verdict(tmp_path, text + "JOBEND 1\n")
+    assert got.returncode == 1 and got.stdout.splitlines()[-1] == (
+        "RESULT cpc1-0009 abcdef0123 all: red: 2 failed, 0 not run (job failed)"), got.stdout
+    green = text.replace("passed: 1  failed: 2", "passed: 3  failed: 0").replace("result: red: 2 failed, 0 not run",
+                                                                                 "result: green")
+    got = _summary_verdict(tmp_path, green + "JOBEND 0\n")
+    assert got.returncode == 0 and got.stdout.splitlines()[-1].endswith(": green (job done)"), got.stdout
+    # no recorded exit: still pending, as before
+    got = _summary_verdict(tmp_path, text)
+    assert got.returncode == 2 and "pending (running)" in got.stdout
+    src = CPC.read_text()
+    box_side = src[src.index("cat > \"$TMPD/summary.sh\" <<'SUMMARY_EOF'"):src.index("\nSUMMARY_EOF\n")]
+    assert 'EXIT rc=' in box_side and 'echo "JOBEND $e"' in box_side
+    # with no end seen on the box, R2's final manifest decides (r2_final), and `wait` is the one watcher
+    assert 'r2_final "$JOB_N" "$(job_tag "$JOB_N")"' in src and "\nwait)\n" in src
+    w = src[src.index("\nwait)\n"):]
+    w = w[:w.index("\n    ;;\n")]
+    assert 'bash "$0" summary' in w and "CPC_WAIT_SECONDS:-60" in w and '[ "$rc" != 2 ]' in w
+
+
+def test_the_compile_tier_is_the_library_units_only(tmp_path):
+    # lane w590: `check <sha> compile` is the library units and then stop; it takes no check option
+    src = CPC.read_text()
+    assert "compile) tier=compile; shift ;;" in src
+    got = run(tmp_path, "check", "HEAD", "compile", "--fast-pass")
+    assert got.returncode != 0 and "--fast-pass is for a tier" in got.stderr and no_box_rented(tmp_path)
+    got = run(tmp_path, "check", "HEAD", "compile", "--filter", "x_*")
+    assert got.returncode != 0 and "the compile tier compiles the library units only" in got.stderr
+    job = JOB.read_text()
+    assert job.startswith("#!/bin/bash\n")
+    assert "compile) SUITE=native ;;" in job and '[ "$TIER" != compile ] || { DO_NATIVE=0;' in job
+    assert 'if [ "$TIER" = compile ]; then' in job and "THE STAGE ORDER" in job
+    # the fast units wait for a green host library; the unit logs and the compile history leave the box
+    assert "AFTER_LIB+=(\"$line\")" in job and 'QUEUE+=("${AFTER_LIB[@]}")' in job
+    assert "'lib/*/*.log' 'compile_history.tsv'" in job and 'export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"' in job
+    assert 'NC_TS_LIB_RED="$([ "$LIB_QUEUED" = 1 ] && echo "$LIB_RED_FILE")"' in job
+    for args in (["0" * 40, "native", "compile"],):
+        got = run(tmp_path, *args, script=JOB)
+        assert "usage" not in got.stderr
+
+
+def test_keep_unit_logs_bounds_a_long_log_and_lists_every_failed_unit(tmp_path):
+    # lane w590: every unit's compiler log into the results (bounded), and every failed unit with its first error
+    job = JOB.read_text()
+    fns = ""
+    for name in ("keep_unit_logs() {", "failed_unit_lines() {"):
+        start = job.index(name)
+        fns += job[start:job.index("\n}\n", start) + 3]
+    src, dst = tmp_path / "logs", tmp_path / "out"
+    src.mkdir()
+    (src / "front.log").write_text("".join(f"line {i}\n" for i in range(5000)))
+    (src / "trees.log").write_text("err\n")
+    (src / "old.log").write_text("an earlier job's\n")
+    build = tmp_path / "lib-cpu.log"
+    build.write_text("capi_split: front          rc=1    37s\n"
+                     "capi_split: front did not compile: /x/logs/front.log\n"
+                     "capi_split:   core/member_state_ops.mojo:93:37: error: import of 'member_host_adopt' is ambiguous\n"
+                     "capi_split:   mojo: error: failed to parse the provided Mojo source module\n"
+                     "capi_split: trees did not compile: /x/logs/trees.log\n"
+                     "capi_split:   methods/doc_parallel_boosting.mojo:6254:93: error: invalid call\n"
+                     "capi_split: meta did not compile: /x/logs/meta.log\n"
+                     "capi_split: REFUSING: unit prep was built from code shared with the front\n")
+    got = subprocess.run(["bash", "-c", fns + f'keep_unit_logs "{src}" "{dst}" front trees\n'
+                          f'failed_unit_lines "{build}" host-identical'], capture_output=True, text=True, timeout=60)
+    assert got.returncode == 0, got.stderr
+    assert sorted(p.name for p in dst.iterdir()) == ["front.log", "trees.log"]
+    kept = (dst / "front.log").read_text().splitlines()
+    assert kept[0].startswith("# front.log: 5000 lines; kept the first 2000 and the last 2000")
+    assert kept[1] == "line 0" and kept[-1] == "line 4999" and len(kept) == 4002
+    assert got.stdout.splitlines() == [
+        "  - unit front: core/member_state_ops.mojo:93:37: error: import of 'member_host_adopt' is ambiguous "
+        "(lib/host-identical/front.log)",
+        "  - unit trees: methods/doc_parallel_boosting.mojo:6254:93: error: invalid call (lib/host-identical/trees.log)",
+        "  - unit meta: no error line in its log (lib/host-identical/meta.log)"]
+
+
 def _lost_box(tmp_path, gone=True, answer=True):
     """cpc1 as the Mac keeps it after the 2026-12-13 loss: the retired state dir with the watcher's GONE and last lease
     answer (job 0105 running, 0106 not yet submitted), and the submit records of jobs 0104, 0105 and 0106."""
@@ -644,10 +726,13 @@ def test_restore_picks_the_newest_persisted_table_release_record_and_peaks(tmp_p
     (oldest / "tiers" / "last-release.json").write_text('{"sha": "db8f6e070a"}')
     (oldest / "peaks.tsv").write_text("older\t1\n")
     (other_lane / "peaks.tsv").write_text("cpc2's\t1\n")   # another box's lane is never taken
+    # lane w590: the library units' compile history (their measured peaks) comes back too, the newest that has one
+    (newest / "compile_history.tsv").write_text("target\tmode\tunit\n")
+    (other_lane / "compile_history.tsv").write_text("cpc2's\n")
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
     assert got.returncode == 0, got.stderr
     assert got.stdout.splitlines() == [f"table {middle}/verdict-table/table", f"release {oldest}/tiers/last-release.json",
-                                       f"peaks {middle}/peaks.tsv"], got.stdout
+                                       f"peaks {middle}/peaks.tsv", f"history {newest}/compile_history.tsv"], got.stdout
     # nothing persisted: every part says so
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_PERSIST_HOME=str(tmp_path / "none"))
-    assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -"], got.stdout
+    assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -", "history -"], got.stdout

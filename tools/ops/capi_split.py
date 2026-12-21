@@ -84,6 +84,23 @@ rebuilt front), and re-runs the export checks over the WHOLE library in the out 
 functions, every unit's entry and no mojolearn_* symbol, every kept unit's bytes still its row's sha256), so a
 one-unit rebuild leaves a directory that is checked as a whole.
 """
+# THE LAPTOP'S PART (lane w590, 2026-12-21; AGENTS.md "Local -O0 compile check before the GitHub build"). Written as
+# comments, never in the docstring: this file is in KEY_BUILD and its keys cut comments only, so a docstring edit
+# would rebuild every library unit and rerun every verify row. A box is rented only for what the laptop cannot see:
+# the ORCHESTRATOR (never a lane) compiles the units a change reaches on the laptop first, one compiler at a time:
+#   1. the units whose staged closure holds a file changed since the last green commit (front included; every unit
+#      when a build step, the unit map or the toolchain pin changed), compiling nothing:
+#          python3 tools/ops/check_tiers.py units --since <green sha>        -> e.g. `front,linear,trees`
+#   2. those units at -O0, each through the slot semaphore (tools/compile_slot.sh), one worker, into a directory of
+#      their own (never the store, never a directory that ships: an -O0 library is a compile check only, never run):
+#          python3 tools/ops/capi_split.py build --target host --mode identical --units front,<units of step 1> \
+#              --slot --workers 1 --out-dir build/capi_split/o0-check \
+#              --flags "$(bash tools/ops/capi_build.sh --target host --mode identical --print-flags) -O0"
+#      (--flags replaces the column's flags, so the column's own are passed with -O0 added; the known -O0-only Mojo
+#      failures in AGENTS.md count as checked only with exactly that first error). Read each failed unit's first
+#      error from the `capi_split:   <file>:<line>` lines or its log, build/capi_split/o0-check/logs/<unit>.log.
+#   3. green on the laptop: the box's `tools/cpu_central.sh check <sha> compile` (the optimized library units only,
+#      tools/ops/cpu_box_checks_job.sh THE STAGE ORDER), then the tiers. The GPU targets' code is compiled first there.
 import argparse
 import concurrent.futures
 import contextlib
