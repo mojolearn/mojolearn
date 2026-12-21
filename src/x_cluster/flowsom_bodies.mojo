@@ -410,7 +410,7 @@ def fs_cc_dist_cell(c: FPtr, d: Int, idx: IPtr, ms: Int, squared: Bool, dm: FPtr
 
 
 @always_inline
-def fs_cc_merge_rep(dm: FPtr, ms: Int, k: Int, linkage: Int, lab: IPtr, size: FPtr, h: Int):
+def fs_cc_merge_rep[LINK: Int](dm: FPtr, ms: Int, k: Int, lab: IPtr, size: FPtr, h: Int):
     """Repetition h's agglomerative clustering into k clusters on its ms x ms dissimilarities (overwritten): the
     first ms - k merges of x_cluster/agglo.mojo `agglo_tree`'s order (the live pair i < j at the lowest value, the
     lowest i then the lowest j on a tie; the merged cluster keeps slot i; its row by `lance_williams`), so lab[h, a]
@@ -434,7 +434,7 @@ def fs_cc_merge_rep(dm: FPtr, ms: Int, k: Int, linkage: Int, lab: IPtr, size: FP
         var na = size[lb + bi]
         var nb = size[lb + bj]
         for q in range(ms):
-            fs_cc_merge_update(dm, ms, linkage, size, lb, base, bi, bj, na, nb, q)
+            fs_cc_merge_update[LINK](dm, ms, size, lb, base, bi, bj, na, nb, q)
         fs_cc_merge_sizes(size, lb, bi, bj, na, nb)
         for q in range(ms):
             fs_cc_merge_relabel(lab, lb, bi, bj, q)
@@ -470,13 +470,16 @@ def fs_cc_row_key(dm: FPtr, ms: Int, size: FPtr, lb: Int, base: Int, i: Int) -> 
 
 
 @always_inline
-def fs_cc_merge_update(dm: FPtr, ms: Int, linkage: Int, size: FPtr, lb: Int, base: Int, bi: Int, bj: Int,
-                       na: Float32, nb: Float32, q: Int):
-    """Merging bj into bi: live slot q's dissimilarity to the merged cluster (`lance_williams`), both halves."""
+def fs_cc_merge_update[LINK: Int](dm: FPtr, ms: Int, size: FPtr, lb: Int, base: Int, bi: Int, bj: Int,
+                                  na: Float32, nb: Float32, q: Int):
+    """Merging bj into bi: live slot q's dissimilarity to the merged cluster (`lance_williams[LINK]`), both halves.
+    LINK is a compile-time parameter (AGENTS.md part 6: a kernel does not choose among float formulas by a run-time
+    code); HostOps / DeviceOps `fs_consensus` pick the variant from the fit's linkage once per call (ward, complete,
+    single, any other code average, as the run-time choice it replaces did)."""
     if size[lb + q] == Float32(0) or q == bi or q == bj:
         return
-    var v = lance_williams(linkage, dm[base + bi * ms + q], dm[base + bj * ms + q], dm[base + bi * ms + bj], na,
-                           nb, size[lb + q], True, True)
+    var v = lance_williams[LINK](dm[base + bi * ms + q], dm[base + bj * ms + q], dm[base + bi * ms + bj], na, nb,
+                                 size[lb + q], True, True)
     dm[base + bi * ms + q] = v
     dm[base + q * ms + bi] = v
 

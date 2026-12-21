@@ -202,6 +202,17 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t9 (2026-12-20): SciPy's scipy.cluster.hierarchy on the agglomerative body
+    ("mojolearn.cluster.hierarchy.linkage", "SciPy's linkage: AgglomerativeClustering's merge loop (one body, "
+     "x_cluster/agglo.mojo agglo_tree), timed by the agglomerative lanes"),
+    ("mojolearn.cluster.hierarchy.fcluster", "flat clusters of a given linkage matrix: n - 1 rows, a walk per leaf; "
+     "no board dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.cophenet", "the cophenetic distances of a given linkage matrix (one write per pair); "
+     "no board dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.leaves_list", "the leaf order of a given linkage matrix (a walk per leaf); no board "
+     "dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.inconsistent", "the inconsistency statistics of a given linkage matrix (a bounded "
+     "walk per merge); no board dataset holds a linkage matrix"),
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),

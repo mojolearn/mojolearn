@@ -77,6 +77,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
   sum, and softmax / log_softmax refuse an empty reduction as numpy does.
 
+### Hierarchical clustering
+
+- **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
+  methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),
+  `cophenet`, `leaves_list` and `inconsistent`, on the CPU and every GPU, with the same bits everywhere. `linkage`
+  runs the merge loop `AgglomerativeClustering` runs.
+- **`AgglomerativeClustering.linkage_matrix_`** (added by Mojolearn; scikit-learn has no such attribute): the fit's merges as SciPy's linkage matrix (with
+  `compute_distances=True` or a `distance_threshold`), ready for a dendrogram; built when read, never at fit.
+
 ## 0.9.1
 
 ### Every language, one library
