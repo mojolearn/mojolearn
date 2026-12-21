@@ -64,12 +64,15 @@ from autograd.ops import div
 from checks.numerics import (
     ftz, identical_log, identical_softplus, identical_sigmoid, identical_exp, identical_sqrt, identical_cos,
 )
-from std.math import floor
 from std.memory import bitcast
 from core.special_scalar import (
     special_lgamma, special_digamma, special_trigamma, special_nan, special_finite, special_lgamma_pos,
 )
-from core.philox_neural import neural_block, neural_unit, neural_unit_open, neural_normal_words
+from core.philox_neural import neural_block, neural_unit
+# lane w530-t18: the count samplers' one bodies (header at "the count samplers")
+from randstreams.stream import (
+    rs_stream_words, rs_gamma_consts, rs_gamma_at, rs_poisson_consts, rs_poisson_at, RS_COUNT_MAX,
+)
 
 # Kinds of the unary special functions (Args.i1 of OP_SPF_UNARY / OP_SPF_UNARY_VJP).
 comptime SPF_LGAMMA = 1
@@ -201,37 +204,24 @@ def spf_count_grad(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float
 # `stream` (no other element and no launch geometry enters), so the host column and every GPU write the same
 # words. The arithmetic is the flushed one of this file; no raw std.math call but floor (exact).
 #
-# GAMMA(alpha, rate), alpha > 0, rate > 0: Marsaglia and Tsang (2000), the method torch and numpy use. With
-# a = alpha (alpha >= 1) or alpha + 1 (alpha < 1, the boost), d = a - 1/3, c = 1 / sqrt(9 d), attempt k: x the
-# stream normal of words 0, 1 (neural_normal_words), v = (1 + c x)^3 (v <= 0 rejects), u = unit_open(word 2);
-# accept d v when u < 1 - 0.0331 x^4 or log u < x^2 / 2 + d (1 - v + log v). The boost multiplies by
-# u_b^(1/alpha), u_b = unit_open(word 3 of attempt 0). The result is divided by the rate. EXACTNESS: the method is
-# exact in real arithmetic (no approximation of the density); here its uniforms are 24-bit and its operations are
-# float32, so the draw is the exact method up to float32 rounding. An attempt accepts with probability >= 0.951
-# for every a >= 1, so all 64 attempts reject with probability < 1e-83; then the draw is d / rate (stated, never
-# reached in practice). alpha or rate not positive, or NaN: NaN.
-#
-# POISSON(lam), lam >= 0 (clamped to 1e8, as scvi-tools clamps the gamma draw): lam = 0 gives 0. lam < 10: the
-# inversion of the CDF by sequential search with ONE uniform u = unit(word 0 of attempt 0): k = the least count
-# with u <= F(k), F accumulated as p_k = p_{k-1} lam / k from p_0 = exp(-lam) (at most 1024 terms: F(1024) is 1
-# to float32 for lam < 10). lam >= 10: PTRS, Hormann (1993) "The transformed rejection method for generating
-# Poisson random variables" (numpy's random_poisson_ptrs, the same constants and tests): attempt k reads
-# U = unit(word 0) - 1/2, V = unit(word 1). EXACTNESS: inversion is exact up to the float32 rounding of F; PTRS is
-# an exact rejection method (its squeeze and its acceptance test are exact bounds of the Poisson mass, which uses
-# lgamma: core/special_scalar.mojo), up to float32 rounding. Counts are float32 integers, exact below 2^24.
-# PTRS accepts with probability > 0.87 an attempt, so 64 rejections have probability < 1e-56; then floor(lam).
+# GAMMA(alpha, rate) and POISSON(lam) are randstreams/stream.mojo's ONE samplers (lane w530-t18, task T18: the two
+# private copies that stood here, a Marsaglia-Tsang loop with a squeeze over blocks t * 64 + k and a PTRS loop
+# whose acceptance test took float32 lgamma of large counts, are folded onto `rs_gamma_at` and `rs_poisson_at`, the
+# bodies RandomStream.gamma / poisson run; their copies are recoverable at the lane's base, lane/w506). Element t is
+# draw t of the stream (seed_lo, seed_hi, stream, 0), which is this file's former block layout `neural_block`'s
+# stream (randstreams/INTERFACE.md: with stream_hi = 0 a block is neural_block's): the gamma reads blocks t * 256 + a,
+# the Poisson t * 64 + a. The callers give each kind its own stream (autograd/scvi_model.mojo: counter, counter + 1,
+# counter + 2), so no two kinds read one block. GAMMA: alpha or rate not positive, or NaN: NaN; else the draw of
+# shape alpha, divided by the rate. POISSON: lam NaN or negative: NaN; lam = 0 gives 0; lam is clamped to 2^24
+# (randstreams' RS_COUNT_MAX, below which every count is an exact float32 integer; scvi-tools clamps at 1e8, which no
+# float32 count resolves); the count as a float32 integer. Bits change against the copies (another block layout,
+# PTRS's mass from Loader's form), on every column together.
 #
 # ZERO INFLATION (ZINB): element t is set to 0 when unit(word 2 of attempt 0) <= sigmoid(logit) (scvi-tools:
 # rand_like(sample) <= zi_probs). Use a different stream from the Poisson draw's.
 
-#: rejection attempts an element may take (header); the block of attempt k is t * SPF_DRAW_TRIES + k
+#: the zero inflation's block of element t is t * SPF_DRAW_TRIES (attempt 0 of the former layout, kept)
 comptime SPF_DRAW_TRIES = 64
-#: below this rate the Poisson draw inverts the CDF; at and above it, PTRS
-comptime SPF_POISSON_SMALL = Float32(10.0)
-#: the inversion's term bound
-comptime SPF_POISSON_SEARCH = 1024
-#: scvi-tools' clamp of the rate (torch.clamp(p_means, max=1e8))
-comptime SPF_RATE_MAX = Float32(1.0e8)
 
 
 @always_inline
@@ -243,85 +233,28 @@ def spf_draw_cell(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, k: I
 @always_inline
 def spf_gamma_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, alpha_in: Float32,
                    rate_in: Float32) -> Float32:
-    """A Gamma(alpha, rate) draw for element t (header: Marsaglia and Tsang with the boost below 1)."""
+    """A Gamma(alpha, rate) draw for element t: randstreams' gamma draw t of shape alpha (`rs_gamma_at`, the one
+    sampler; header), divided by the rate."""
     var alpha = ftz(alpha_in)
     var rate = ftz(rate_in)
     if not (alpha > Float32(0)) or not (rate > Float32(0)) or not special_finite(alpha):
         return special_nan()
-    var boost = alpha < Float32(1)
-    var a = add(alpha, Float32(1)) if boost else alpha
-    var d = sub(a, Float32(0.3333333333333333))
-    var c = div(Float32(1), ftz(identical_sqrt(mul(Float32(9), d))))
-    var g = d
-    var ub = Float32(1)
-    for k in range(SPF_DRAW_TRIES):  # small-loop(64 attempts, a fixed bound): one element's rejection attempts
-        var w = spf_draw_cell(seed_lo, seed_hi, stream, t, k)
-        if k == 0:
-            ub = neural_unit_open(w[3])
-        var x = neural_normal_words(w[0], w[1])
-        var v = add(Float32(1), mul(c, x))
-        if not (v > Float32(0)):
-            continue
-        v = mul(mul(v, v), v)
-        var u = neural_unit_open(w[2])
-        var x2 = mul(x, x)
-        if u < sub(Float32(1), mul(Float32(0.0331), mul(x2, x2))):
-            g = mul(d, v)
-            break
-        var rhs = add(mul(Float32(0.5), x2), mul(d, add(sub(Float32(1), v), ftz(identical_log(v)))))
-        if ftz(identical_log(u)) < rhs:
-            g = mul(d, v)
-            break
-    if boost:
-        g = mul(g, ftz(identical_exp(div(ftz(identical_log(ub)), alpha))))
-    return div(g, rate)
+    var dc = rs_gamma_consts(alpha)
+    var s = rs_stream_words(seed_lo, seed_hi, stream, UInt32(0))
+    return div(rs_gamma_at(s, UInt64(t), alpha, Float32(1), dc[0], dc[1]), rate)
 
 
 @always_inline
 def spf_poisson_draw(seed_lo: UInt32, seed_hi: UInt32, stream: UInt32, t: Int, lam_in: Float32) -> Float32:
-    """A Poisson(lam) count for element t as a float32 integer (header: inversion below 10, PTRS above)."""
+    """A Poisson(lam) count for element t as a float32 integer: randstreams' Poisson draw t (`rs_poisson_at`, the one
+    sampler; header), lam clamped to 2^24."""
     var lam = ftz(lam_in)
     if lam != lam or lam < Float32(0):
         return special_nan()
-    if lam == Float32(0):
-        return Float32(0)
-    if lam > SPF_RATE_MAX:
-        lam = SPF_RATE_MAX
-    if lam < SPF_POISSON_SMALL:
-        var w0 = spf_draw_cell(seed_lo, seed_hi, stream, t, 0)
-        var u = neural_unit(w0[0])
-        var p = ftz(identical_exp(-lam))
-        var f = p
-        var k = 0
-        while u > f and k < SPF_POISSON_SEARCH:  # small-loop(at most 1024 terms of one element's CDF)
-            k += 1
-            p = div(mul(p, lam), Float32(k))
-            f = add(f, p)
-        return Float32(k)
-    var slam = ftz(identical_sqrt(lam))
-    var loglam = ftz(identical_log(lam))
-    var b = add(Float32(0.931), mul(Float32(2.53), slam))
-    var a = add(Float32(-0.059), mul(Float32(0.02483), b))
-    var invalpha = add(Float32(1.1239), div(Float32(1.1328), sub(b, Float32(3.4))))
-    var vr = sub(Float32(0.9277), div(Float32(3.6224), sub(b, Float32(2))))
-    var log_ia = ftz(identical_log(invalpha))
-    for k in range(SPF_DRAW_TRIES):  # small-loop(64 attempts, a fixed bound): one element's rejection attempts
-        var w = spf_draw_cell(seed_lo, seed_hi, stream, t, k)
-        var uu = sub(neural_unit(w[0]), Float32(0.5))
-        var vv = neural_unit(w[1])
-        var us = sub(Float32(0.5), abs(uu))
-        if not (us > Float32(0)):
-            continue
-        var kk = floor(add(add(mul(add(div(mul(Float32(2), a), us), b), uu), lam), Float32(0.43)))
-        if us >= Float32(0.07) and vv <= vr:
-            return kk
-        if kk < Float32(0) or (us < Float32(0.013) and vv > us):
-            continue
-        var lhs = sub(add(ftz(identical_log(vv)), log_ia), ftz(identical_log(add(div(a, mul(us, us)), b))))
-        var rhs = sub(add(-lam, mul(kk, loglam)), special_lgamma_pos(add(kk, Float32(1))))
-        if lhs <= rhs:
-            return kk
-    return floor(lam)
+    if lam > Float32(RS_COUNT_MAX):
+        lam = Float32(RS_COUNT_MAX)
+    var s = rs_stream_words(seed_lo, seed_hi, stream, UInt32(0))
+    return Float32(Int(rs_poisson_at(s, UInt64(t), lam, rs_poisson_consts(lam))))
 
 
 @always_inline
