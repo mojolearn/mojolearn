@@ -82,6 +82,7 @@ from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, RFE_COMPUTED_ONES, rfe_blo
 from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
 # lane w550-a2: SelectFromModel on RFE's body (RFE_MODE_FROM_MODEL) and its one selection rule
 from x_prep.rfe_fit_words import RFE_MODE_FROM_MODEL
+from x_prep.rfe_fit_words import RfeStepScore  # lane w550-a2a: RFECV's step score, called by each round
 from x_prep.select_rule import select_importance_norm, select_threshold, select_model_support
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -667,37 +668,24 @@ def _rfe_run_settled(plan: RfeFitPlan, program: ClsProgram, sources: List[ClsBor
 def _rfe_round_fit(plan: RfeFitPlan, member: MemberPlan, block: Int, nsup: Int, mut notices: List[Float64],
                    mut rows: Int, columns: Int, feat: List[Int32], mut result: RfeFitResult) raises -> List[Float32]:
     """One elimination round's fit of a new member state of `member` (the plan, or the round's own seeded copy,
-    `RfeFitPlan.seeded`) on the (n, nsup) block: its importances; the state freed. With `keep_rounds` (RFECV, lane
-    w550-a2) the state is kept instead: made to own its rows (the round's block goes with the next round, THE
-    LIFETIME RULE) and handed to the result with its plan and the round's column ids `feat` (nsup words); the caller
-    scores and frees it. One compare per round otherwise."""
+    `RfeFitPlan.seeded`) on the (n, nsup) block: its importances; the state freed. With a step score (RFECV, lane
+    w550-a2a: `RfeFitPlan.step_score_at`, scikit-learn's `step_score(estimator, features)` inside `RFE._fit`) the
+    fitted state is scored first, while its block is alive, and the score and the round's column ids `feat` (nsup
+    words) go to the result; the state is freed as before, so nothing is kept per round but its score and its ids.
+    One compare per round otherwise."""
     var call = member_new(member)
     var words = List[Float32]()
     try:
         words = rfe_member_importances(member, call, block, plan.n, nsup, plan.y, plan.y_dtype, plan.block,
                                        plan.squared, notices, rows, plan.extras, columns, plan.hops)
-        if plan.keep_rounds:
-            member_own(member, call.state)
-    except error:
-        member_free(member, call)
-        raise error^
-    if plan.keep_rounds:
-        result.round_states.append(call.state)
-        result.round_plans.append(member.copy())
-        result.round_columns.append(feat.copy())
-    else:
+        if plan.step_score_at != 0:
+            var score = MutPointer[RfeStepScore, MutUntrackedOrigin](unsafe_from_address=plan.step_score_at)[]
+            result.step_scores.append(score(plan.step_context, Int(UnsafePointer(to=member)), call.state,
+                                            Int(feat.unsafe_ptr()), nsup))
+            result.step_columns.append(feat.copy())
+    finally:
         member_free(member, call)
     return words^
-
-
-def _free_rounds(mut result: RfeFitResult):
-    """The kept round states of a fit that raises (RFECV's `keep_rounds`), freed with their plans."""
-    for r in range(len(result.round_states)):  # driver-loop: over the kept rounds (model structure)
-        var call = MemberCall(result.round_plans[r].route, result.round_states[r])
-        member_free(result.round_plans[r], call)
-    result.round_states = List[Int]()
-    result.round_plans = List[MemberPlan]()
-    result.round_columns = List[List[Int32]]()
 
 
 def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
@@ -755,16 +743,11 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
 
 def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     """RFE.fit over a native member (`_rfe_fit_body`), or SelectFromModel's one fit on RFE's body (`_from_model_run`,
-    RFE_MODE_FROM_MODEL; lane w550-a2). With `keep_rounds` (RFECV) a raise frees every round state kept so far. One
-    compare per fit."""
+    RFE_MODE_FROM_MODEL; lane w550-a2). One compare per fit."""
     if plan.mode == RFE_MODE_FROM_MODEL:
         return _from_model_run(plan)
     var result = RfeFitResult()
-    try:
-        _rfe_fit_body(plan, result)
-    except error:
-        _free_rounds(result)
-        raise error^
+    _rfe_fit_body(plan, result)
     return result^
 
 
