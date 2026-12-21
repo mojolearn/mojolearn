@@ -264,6 +264,7 @@ from core.verify_c import (
     verify_c_function_call, verify_c_result_free, verify_c_grid, verify_c_set_params, verify_c_saved_bytes,
     verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
     verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
+    verify_c_attribute_values,
     VERIFY_C_DEVICE_CPU, VERIFY_C_DEVICE_DEFAULT,
 )
 from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
@@ -2843,18 +2844,40 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
     walk already read, no download of its own) and judged as a field of that rank and those extents holding no bytes
     (`_answer_check`: its rank and extents only; the schema's dtype and finiteness need the elements, which only the
     digest's own walk reads, core/member_digest.mojo `_attributes`, and it hands none back). One shape read per such
-    entry, after the fit and its digest. Never raises: an attribute the state does not hold is a WRONG answer in the refusal's words."""
+    entry, after the fit and its digest. Never raises: an attribute the state does not hold is a WRONG answer in the refusal's words.
+
+    THE ATTRIBUTES' VALUES (audit w530-t16a): an attribute whose values (or dtype) the lane states (a verify lane's
+    "expect_attributes", hand-worked answers on a fixture: tools/ops/gen_verify_table.py `_attribute_expects`) is read
+    whole through mojolearn_estimator_attribute (core/verify_c.mojo `verify_c_attribute_values`: its bytes and dtype),
+    and its field then holds them, so `_answer_check` judges every stated element by the C runner's rule. One field per
+    attribute name (the schema's shape entry and the lane's values entry of the same attribute read the same field);
+    one copy per such attribute, never on a fit or a call."""
     try:
         var cls = member_state_find(handle)[].record.name.copy()
         var fields = List[ResultArray]()
         for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: the class's few attributes)
             if _entry_call(lane, e) != VERIFY_CALL_ATTRIBUTES:
                 continue
+            var seen = False
+            for q in range(len(fields)):  # small-loop(the fields read so far: a few attributes)
+                if fields[q].name == lane.expect_names[e]:
+                    seen = True
+            if seen:
+                continue
+            var elements = False
+            for k in range(e, len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
+                if (_entry_call(lane, k) == VERIFY_CALL_ATTRIBUTES and lane.expect_names[k] == lane.expect_names[e]
+                        and (lane.expect_forms[k] & (VERIFY_EXPECT_VALUES | VERIFY_EXPECT_DTYPE)) != 0):
+                    elements = True
             var shape = verify_c_attribute_shape(cls, handle, lane.expect_names[e])
             var extents = List[Int](capacity=max(len(shape) - 1, 1))
             for a in range(1, len(shape)):  # small-loop(the attribute's axes: at most 8)
                 extents.append(shape[a])
-            fields.append(result_shaped(lane.expect_names[e].copy(), -1, extents, List[UInt8]()))
+            var dtype = -1
+            var data = List[UInt8]()
+            if elements:
+                dtype = verify_c_attribute_values(cls, handle, lane.expect_names[e], data)
+            fields.append(result_shaped(lane.expect_names[e].copy(), dtype, extents, data^))
         _judge(lane, List[ResultArray](), fields, judged, VERIFY_CALL_ATTRIBUTES)
     except error:
         judged.wrong(String("ValueError: ") + _WORDS + lane.name + ": its fitted attributes: " + String(error))
