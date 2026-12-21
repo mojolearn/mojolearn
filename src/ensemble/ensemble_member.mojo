@@ -2832,7 +2832,8 @@ def _new(call: _CallPtr) raises:
             # lane w550-a2: a selector on this kind carries its tail after the eleven words, and RFECV /
             # SequentialFeatureSelector a second plan once their fit admitted it (the cross-validation carrier)
             var mode = _rfe_mode(slot[].words)
-            var tailed = len(slot[].words) > META_RFE_WORDS and mode >= RFE_MODE_FROM_MODEL and mode <= RFE_MODE_SEQUENTIAL
+            var tailed = (len(slot[].words) > META_RFE_WORDS and mode >= RFE_MODE_FROM_MODEL
+                          and mode <= RFE_MODE_SEQUENTIAL)
             var plans = len(slot[].plans)
             var plans_ok = plans == 1 or (plans == 2 and (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL))
             if (not plans_ok or len(slot[].masks) != plans
@@ -7430,7 +7431,8 @@ def _carrier_tables_end(w: List[Float64]) -> Int:
     return META_SEARCH_HEAD + Int(w[6]) * per
 
 
-def _gather_block(slot: _SlotPtr, x: Int, n_src: Int, d: Int, rows: List[Int32], cols: List[Int32]) raises -> List[Float32]:
+def _gather_block(slot: _SlotPtr, x: Int, n_src: Int, d: Int, rows: List[Int32],
+                  cols: List[Int32]) raises -> List[Float32]:
     """The rows `rows` and columns `cols` of the n_src x d float32 rows at `x`, gathered into a new block (the RFE
     transform's gather, `xt_gather_f32`: bit for bit, on this image's glue)."""
     var r = len(rows)
@@ -7520,12 +7522,15 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
                     fold_scores.append(_search_state_score(cslot, res.round_plans[r], slot[].base_masks[0],
                                                            res.round_states[r], Int(block.unsafe_ptr()), n_te,
                                                            len(res.round_columns[r]), 0, Int(y_te.unsafe_ptr()), k, 1))
+                    _ = len(block)  # read by the score through its address
                     if f == 0:
                         counts.append(len(res.round_columns[r]))
                 var last = _gather_block(slot, Int(x_te.unsafe_ptr()), n_te, d, _iota32(n_te), res.columns)
                 fold_scores.append(_search_state_score(cslot, res.final_plan, slot[].base_masks[0], res.final_state,
                                                        Int(last.unsafe_ptr()), n_te, len(res.columns), 0,
                                                        Int(y_te.unsafe_ptr()), k, 1))
+                _ = len(last)  # read by the score through its address
+                _ = len(x_te)  # read by the gathers through its address
                 if f == 0:
                     counts.append(len(res.columns))
             finally:
@@ -7541,6 +7546,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
             if len(fold_scores) != len(counts):
                 raise Error("RuntimeError: mojolearn core: RFECV's folds ran paths of different lengths")
             scores.append(fold_scores^)
+        _ = len(all_cols)  # read by every fold's gathers
     finally:
         _carrier_free(slot, carrier)
     # scikit-learn: n_features_to_select = step_n_features_rev[argmax(sum(scores, axis=0)[::-1])]
@@ -7889,8 +7895,8 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
     if asked == MEMBER_OP_TRANSFORM:
         if _rfe_mode(words) != RFE_MODE_RFE:
             # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation)
-            raise Error("NotFittedError: a " + _rfe_class(words) + " member's output width (its kept columns) is chosen "
-                        + "by its fit")
+            raise Error("NotFittedError: a " + _rfe_class(words) + " member's output width (its kept columns) is "
+                        + "chosen by its fit")
         call[].out_cols = _rfe_selected(words, max(call[].x.cols, 1))
         call[].out_dtype = MEMBER_F32
         call[].classes = classes

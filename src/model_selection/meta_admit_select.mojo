@@ -654,9 +654,9 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         var order = _number(no, 0.0)
         var integral = no.kind == SCHEMA_VALUE_INT or no.kind == SCHEMA_VALUE_BOOL
         if not ((integral and (order <= -1.0 or order >= 1.0)) or (no.kind == SCHEMA_VALUE_FLOAT and isinf(order))):
-            raise Error("ValueError: The 'norm_order' parameter of SelectFromModel must be an int in the range (-inf, -1], "
-                        + "an int in the range [1, inf) or a float among {inf, -inf}. Got " + schema_repr(no)
-                        + " instead.")
+            raise Error("ValueError: The 'norm_order' parameter of SelectFromModel must be an int in the range "
+                        + "(-inf, -1], an int in the range [1, inf) or a float among {inf, -inf}. Got "
+                        + schema_repr(no) + " instead.")
         tail.append(order)
         var m = _given(e, keys, values, String("max_features"))
         if m.kind == SCHEMA_VALUE_NONE:

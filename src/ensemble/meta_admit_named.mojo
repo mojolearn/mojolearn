@@ -390,9 +390,9 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var keys = List[String]()
     var values = List[SchemaValue]()
     for i in range(len(record.keys)):  # small-loop(the selector's named values: its estimator, cv, scoring, n_jobs)
-        var key = record.keys[i]
+        ref key = record.keys[i]
         if key == "estimator" or key == "cv" or key == "scoring" or key == "n_jobs":
-            keys.append(key)
+            keys.append(key.copy())
             values.append(record.values[i].copy())
     keys.append(String("refit"))
     values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
