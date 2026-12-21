@@ -1,0 +1,12 @@
+diff --git a/x_decomp/mds.mojo b/x_decomp/mds.mojo
+--- a/x_decomp/mds.mojo
++++ b/x_decomp/mds.mojo
+@@ -158,7 +158,7 @@ def mds_single[E: Exec, HIST: Bool = False](k: Kit[E], Dis: Mat, var Y: Mat, a:
+         stress32 = mds_half_f32(Float32(k.word(k.total(k.ew2(OP_SQDIFF, d, disp)))))
+         comptime if HIST:
+             # the device criterion kernel stores the same float32 word (x_decomp/mds_dev.mojo)
+-            history_at(a.history)[].add(Float64(stress32))
++            history_at(a.history)[].add(Float64(stress32) * 2.0)  # SABOTAGE coverage-c-history-mds-stress (lane w530-t11b, 2026-12-20)
+         if have_old:
+             var ssd = Float32(k.word(k.total(k.ew1(OP_SQ, d, 0.0))))
+             if mds_stop_f32(old, stress32, ssd, eps32):

@@ -17,11 +17,11 @@
      {"attribute": "history_", "expect": [{"shape": [0, 1]}]}
    ]},
   {"name": "kmeans_history_one_restart",
-   "fixture": "worked by hand: KMeans(n_clusters=2, init=[[0], [10]], store_history=True) on [[0], [1], [10], [11]] (an explicit init collapses n_init to one restart). Lloyd iteration 1 assigns {0, 1} and {10, 11} and moves the centres to 0.5 and 10.5 (shift 0.5, above tol 1e-4 scaled by the mean variance 25.25); iteration 2 moves nothing (shift 0) and stops, so the restart ran 2 iterations; its final inertia is 4 x 0.25 = 1 (every expanded distance exact in float32). One row [1, 2]",
+   "fixture": "worked by hand: KMeans(n_clusters=2, init=[[0], [10]], store_history=True) on [[0], [1], [10], [11]] (an explicit init collapses n_init to one restart). Lloyd iteration 1 assigns {0, 1} and {10, 11} and moves the centres to 0.5 and 10.5 (shift 0.5, above tol 1e-4 scaled by the mean variance 25.25); iteration 2 moves nothing (shift 0) and stops, so the restart ran 2 iterations; its final inertia is 4 x 0.25 = 1 (every expanded distance exact in float32). Lane w530-t11b: one row per Lloyd iteration [centre shift, restart, the restart's final inertia]; the shift is the summed squared change of the centres, 0.5^2 + 0.5^2 = 0.5 at iteration 1 and 0 at iteration 2, so the rows are [0.5, 0, 1] and [0, 0, 1]",
    "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "cols": 1, "value": [[0.0], [10.0]]}, {"param": "store_history", "kind": "bool", "value": true}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}]},
-     {"attribute": "history_", "expect": [{"shape": [1, 2]}, {"values": [1.0, 2.0], "tolerance": 0, "dtype": "F64"}]},
+     {"attribute": "history_", "expect": [{"shape": [2, 3]}, {"values": [0.5, 0.0, 1.0, 0.0, 0.0, 1.0], "tolerance": 0, "dtype": "F64"}]},
      {"attribute": "inertia_", "expect": [{"values": [1.0], "tolerance": 0}]}
    ]},
   {"name": "sgdregressor_history_constant_rate",

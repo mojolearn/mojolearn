@@ -1,0 +1,12 @@
+diff --git a/x_cluster/minibatch.mojo b/x_cluster/minibatch.mojo
+--- a/x_cluster/minibatch.mojo
++++ b/x_cluster/minibatch.mojo
+@@ -496,7 +496,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
+                         alpha = 1
+                     ewa = identical_mul64(ewa, 1 - alpha) + identical_mul64(bi, alpha)
+                 comptime if HIST:
+-                    history_at(p.history)[].add(ewa, bi, diff if track else 0.0)
++                    history_at(p.history)[].add(bi, ewa, diff if track else 0.0)  # SABOTAGE coverage-c-history-minibatch-ewa (lane w530-t11b, 2026-12-20)
+                 if track and diff <= p.tol:
+                     stop = True
+                 else:

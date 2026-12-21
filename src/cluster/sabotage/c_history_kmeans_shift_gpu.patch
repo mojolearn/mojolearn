@@ -1,0 +1,12 @@
+diff --git a/cluster/impl/detail/kmeans.mojo b/cluster/impl/detail/kmeans.mojo
+--- a/cluster/impl/detail/kmeans.mojo
++++ b/cluster/impl/detail/kmeans.mojo
+@@ -1136,7 +1136,7 @@ def kmeans_shift_hist_kernel(words: MutPointer[Int32, MutAnyOrigin], shift: MutP
+         return
+     if words[STEP_DONE] != Int32(0):
+         return
+-    hist[Int(it) - 1] = shift[0]
++    hist[Int(it) - 1] = shift[0] + Float32(1)  # SABOTAGE coverage-c-history-kmeans-shift-gpu (lane w530-t11b, 2026-12-20)
+
+
+ struct LloydStep[HIST: Bool](LoopStep, Movable):

@@ -1,13 +1,12 @@
 diff --git a/cluster/host/kmeans_oracle.mojo b/cluster/host/kmeans_oracle.mojo
-index 1c745fccc0..8652c2cbbe 100644
 --- a/cluster/host/kmeans_oracle.mojo
 +++ b/cluster/host/kmeans_oracle.mojo
-@@ -1321,7 +1321,7 @@ def host_fit_main_ptr[with_init: Bool = True](
-         var iter_cost = Float64(cost32)
-         if history != 0:
-             # store_history (lane w530-t11): this restart's row, as the device column's; once per restart
--            history_at(history)[].add(iter_cost, Float64(min(n_current_iter, max_iter)))
-+            history_at(history)[].add(iter_cost, Float64(min(n_current_iter, max_iter) + 1))  # SABOTAGE coverage-c-history-kmeans-iterations (lane w530-t11, 2026-12-20)
-         trace.record_u32(restart_tag + "final.labels", labels)
-         trace.record_f32(restart_tag + "final.centroids", cur)
-         trace.record_scalar_f32(restart_tag + "final.inertia", cost32)
+@@ -1310,7 +1310,7 @@ def host_fit_main_ptr[with_init: Bool = True](
+             for j in range(cd):
+                 cur[j] = new_c[j]
+             if keep:
+-                shifts.append(Float64(shift))  # the float32 word the device's d_hist holds, widened exactly
++                shifts.append(Float64(shift) + 1.0)  # SABOTAGE coverage-c-history-kmeans-iterations (lane w530-t11b, 2026-12-20)
+             trace.record_scalar_f32(it_tag + "shift", shift)
+             # check_convergence with inertia_check off: the shift alone.
+             if Float64(shift) < tol:
