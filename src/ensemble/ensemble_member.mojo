@@ -12888,7 +12888,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV23) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
+# (MojolearnEnsembleMemberStoreV24) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV11) here, the member state
 # table (MojolearnMemberStateTableV24), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
