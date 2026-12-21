@@ -275,12 +275,17 @@ def lse_line_sum[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
 ) -> Float32:
     """sum_k (b_k) exp(x_k - m) over the line, in the fold32 order (slot j adds the terms of elements j, j + 32, ...
     ascending from +0.0, then the tree). The line is read in element order, 32 at a time, each element into its slot,
-    so each slot adds exactly `lse_slot_sum`'s terms in its order; only the live slots are set (`lse_tree`)."""
+    so each slot adds exactly `lse_slot_sum`'s terms in its order. A slot's first term is stored as it is: +0.0 + t is
+    t for every term but -0.0 (an unweighted term is never negative; a weighted one only moves the sign of a zero
+    total, `lse_tree`), so the line pays n - 1 adds in all, as a serial sum, and fills nothing."""
     var s = Array[Float32, LSE_SLOTS](uninitialized=True)
     var live = min(LSE_SLOTS, n)
-    for j in range(live):  # small-loop(the line's live slots: at most 32)
-        s[j] = Float32(0.0)
-    var k0 = 0
+    for j in range(live):  # small-loop(the line's first 32 elements: each slot's first term)
+        if lse_has_term[WEIGHTED](b, base, stride, j):
+            s[j] = lse_term[WEIGHTED](x, b, base, stride, j, m)
+        else:
+            s[j] = Float32(0.0)
+    var k0 = LSE_SLOTS
     while k0 < n:
         for j in range(min(LSE_SLOTS, n - k0)):
             var k = k0 + j
@@ -298,9 +303,11 @@ def lse_line_park_sum[xo: MutOrigin, yo: MutOrigin, //](
     exponential once). y may be x (element k is read before it is written); otherwise the lines must not overlap."""
     var s = Array[Float32, LSE_SLOTS](uninitialized=True)
     var live = min(LSE_SLOTS, n)
-    for j in range(live):  # small-loop(the line's live slots: at most 32)
-        s[j] = Float32(0.0)
-    var k0 = 0
+    for j in range(live):  # small-loop(the line's first 32 elements: each slot's first term)
+        var e = lse_exp(lse_load(x, base, stride, j), m)
+        s[j] = e
+        y.unsafe_store(base + j * stride, e)
+    var k0 = LSE_SLOTS
     while k0 < n:
         for j in range(min(LSE_SLOTS, n - k0)):
             var k = k0 + j
