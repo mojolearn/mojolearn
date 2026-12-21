@@ -116,10 +116,16 @@ def verify_devices_rewrite(mut lane: VerifyLane, before: List[Int], after: List[
 #                                          neighbor search runs and there are no query rows to split.
 #                                      A lane of these estimators outside its fact (twelve features, linkage 'single',
 #                                      new rows) is rerun, and the spread rule still judges it.
+#   5    every column                  A LAYER PLACEMENT IS NOT RANKS (lane w540-p4, NO_DUPLICATES P4). CausalLM's
+#                                      `devices` (and CausalLM.load's) name ONE DEVICE PER LAYER of its model
+#                                      (transformer/causal_member.mojo `_parallel_place`; was ParallelCausalLM's
+#                                      `layer_devices`, which the check never rewrote): the list's length is the model's
+#                                      layer count, so the check cannot give it two ranks without changing the model.
 #
 # NOT IN THE TABLE, because they do run N ranks on one device: every plan-door driver (the estimators' `devices` fits
-# and methods, resample's and cross_val_score's `devices`, ParallelQueries, ReferenceShardedNeighbors, the
-# distributed IVF index), on CUDA, HIP and Metal. Metal has one GPU, so its doors admit only device 0; on the check's
+# and methods, the neighbors' query row blocks and reference blocks, the forests' groves predict, IVFIndex's parts
+# (lane w540-p4: were ParallelQueries, ReferenceShardedNeighbors, ParallelForestPredictor and DistributedIVFIndex),
+# resample's and cross_val_score's `devices`), on CUDA, HIP and Metal. Metal has one GPU, so its doors admit only device 0; on the check's
 # thread they admit device 0 repeated (parallel/parallel_plan_run.mojo plan_vendor_admit and its two siblings), and
 # each rank opens its own context on that device (core/driver_device_ctx.mojo).
 
@@ -235,6 +241,9 @@ def multi_driver_fact(lane: VerifyLane, ranks: Int, host: Bool) -> String:
     (`host`: the CPU column), else the row and the fact by which the driver has no such form. Reads the lane's few
     names and values, once per lane run."""
     var owner = lane.estimator.copy() if lane.estimator.byte_length() > 0 else lane.name.copy()
+    if (owner == "CausalLM" or owner == "CausalLM.load") and _names_devices(lane.keys):
+        # row 5 (lane w540-p4): the model's layers placed one device each, not ranks
+        return String("row 5: CausalLM's devices name one device per layer of its model, a placement and not ranks")
     # the byte LM schedule word, wherever the lane names it (its own construction or a make's)
     var schedule = _named_text(lane.keys, lane.values, String("schedule"))
     for k in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
