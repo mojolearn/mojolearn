@@ -32,6 +32,26 @@
      {"method": "named_parameters", "values": [{"key": "prefix", "kind": "str", "text": "net"}],
       "expect": [{"of": "net.0.weight", "values": [0.75, 0.5, 1.5]}, {"of": "net.0.bias", "values": [-1.0, 0.25, -0.125]}]}
    ]},
+  {"name": "w605_groups_over_one_model",
+   "fixture": "Lane w605 (the parity gap w600a left), every language: parameter groups over a model given as ParamGroup specifications (`groups=`, the form of the languages without dictionaries; Python's list of dicts as params makes the same groups), and ONE model given where the list is taken (module=model). SGD(lr=0.5, module=model, groups=[ParamGroup(params=1), ParamGroup(params=1, lr=0.25)]) over the layer_norm of width 3: the weight in the first group at the optimizer's lr 0.5, the bias in the second at 0.25 (torch's param_groups, per-group lr). One step with G: weight 1 - 0.5 [0.25, 0.5, -0.5] = [0.875, 0.75, 1.25], bias -0.25 [1.0, -0.25, 0.125] = [-0.25, 0.0625, -0.03125] (exact).",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "layer_norm", "values": []},
+     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
+     {"make": {"estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}]}, "as": "$g0"},
+     {"make": {"estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}, {"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$g1"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}, {"param": "groups", "refs": ["$g0", "$g1"]}]}, "as": "$o"},
+     {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+     {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.875, 0.75, 1.25]}, {"of": "0.bias", "values": [-0.25, 0.0625, -0.03125]}]}
+   ]},
+  {"name": "w605_groups_without_module_refused",
+   "fixture": "Lane w605: groups= names the tensors of the models given as module=; an optimizer over arrays is refused in the core's words naming torch's form (params as a list of group dicts).",
+   "estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}],
+   "calls": [
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "groups", "refs": ["$self"]}]}, "as": "$o",
+      "refusal": {"contains": "groups= names the tensors"}}
+   ]},
   {"name": "w605_param_device_refused",
    "fixture": "Lane w605: an optimizer constructed over a model holds no copy of its parameters (it steps them where they live), so param_device is refused in the core's words naming the model's own reads (parameters(), named_parameters(), state_dict()).",
    "estimator": "Sequential", "construct": [],

@@ -129,6 +129,7 @@ struct ModuleLive(Movable, Defaultable):
     var g_mu: List[Float32]
     var g_pwt: List[Int]
     var acc: List[List[Float32]]  # step_accumulated's accumulated gradient, one vector a model (kept)
+    var group_handles: List[Int]  # the construction's `groups` (ParamGroup states, held), read at the bind
     var n_ranges: Int             # sections appended to `req` so far (module_live_add_*)
     var n_tensors: Int
     var n_states: Int
@@ -178,6 +179,7 @@ struct ModuleLive(Movable, Defaultable):
         self.g_mu = List[Float32]()
         self.g_pwt = List[Int]()
         self.acc = List[List[Float32]]()
+        self.group_handles = List[Int]()
         self.n_ranges = 0
         self.n_tensors = 0
         self.n_states = 0

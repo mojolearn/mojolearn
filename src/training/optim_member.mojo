@@ -889,6 +889,27 @@ def _new_module(mut slot: OptimSlot, w: _Words):
     module_live_bind(slot.live, handles)
 
 
+comptime _GROUPS_WORD = 256  # lane w605: the NEW word of `groups` (nn_optim.json, clear of the module list's words)
+
+
+def _new_groups(mut slot: OptimSlot, w: _Words) raises:
+    """The construction's `groups` (lane w605; the torch trio): ParamGroup specifications over the models of `module`,
+    kept for the bind (`_bind` reads them when its own call names none). The list's words as `_new_module`'s. Refused
+    in words without `module` (an optimizer over arrays takes torch's list of group dicts as `params`). Once per
+    construction."""
+    var n = w.int_word(_GROUPS_WORD, 0)
+    if n < 1:
+        return
+    if slot.live.handle == 0:
+        raise Error("TypeError: mojolearn." + optim_kind_name(slot.kind) + ": groups= names the tensors of the models "
+            + "given as module=; an optimizer over arrays takes its parameter groups as params, a list of dicts with "
+            + "'params' and per-group options, as torch.optim takes them")
+    slot.live.group_handles = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the groups given: a few)
+        slot.live.group_handles.append(w.int_word(_GROUPS_WORD + 1 + 2 * i, 0)
+                                       + (w.int_word(_GROUPS_WORD + 2 + 2 * i, 0) << 32))
+
+
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: an NN_OPTIM member takes its NEW words")
@@ -957,6 +978,7 @@ def _new(call: _CallPtr) raises:
         slot.base = g.hyper
         slot.groups.append(g^)
         _new_module(slot, w)
+        _new_groups(slot, w)  # lane w605: parameter groups over the models (every language)
         call[].state = _STORE.mint(slot^)
         return
     # the sequence optimizers (bindings/sequence_optimizer_native_door.mojo `seq_construct`, its checks in order)
@@ -1051,6 +1073,10 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: mojolearn." + name + ": params is empty; there is nothing to do and an "
                 + "empty parameter registry is refused rather than answered; pass at least one parameter")
         var group_handles = v.handles(0)
+        if len(group_handles) == 0 and slot[].live.handle != 0:
+            # lane w605: the construction's `groups` over its models (every language's form; Python's dicts come here
+            # as the bind call's own)
+            group_handles = slot[].live.group_handles.copy()
         var base = slot[].base
         var groups = List[TorchGroup]()
         if len(group_handles) == 0:
@@ -3805,7 +3831,7 @@ def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
             + "not both")
     if not _live_bind(slot, call):
         var v = _Vals(call[].values, call[].value_count)
-        if _torch(slot[].kind) and len(v.handles(0)) > 0:
+        if _torch(slot[].kind) and (len(v.handles(0)) > 0 or len(slot[].live.group_handles) > 0):
             raise Error("ValueError: " + name + ": parameter groups over a model name its tensors, and the model "
                 + "has none yet; fit it or call load_state_dict before making the optimizer")
 
