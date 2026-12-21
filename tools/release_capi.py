@@ -380,9 +380,14 @@ PARALLEL PLAN (the order the steps now run, lane w505):
     freeze (preflight, [fast-pass on both GPUs], the release run)
       -> [build-linux on the CPU box | build-macos: the Apple build in the background on this Mac]
       -> stage-linux -> [gate-nvidia | gate-amd]   (the Apple build still running: three machines at once)
-      -> audit -> candidate -> [toolbox on GitHub's runners | cpu-runners: the Arm CPU column on a GitHub macOS
-                                runner | smoke-macos on this Mac]
+      -> audit -> candidate -> [cpu-runners: the Arm CPU column on GitHub's free macOS runner | toolbox on GitHub's
+                                runners | smoke-macos on this Mac]   (the gates still running on their boxes)
       -> admit -> publish -> published -> crates -> record (main moves here) -> the channels by hand.
+THE ARM CPU COLUMN'S TRUE ORDER (audit w525a): it runs the SEALED macOS package, which exists only once candidate has
+sealed it on the gate-inputs tag (candidate needs the audit: both platforms' wheels and the verify smoke). So it starts
+right after candidate and cannot overlap the x86 column, which build-linux runs before any seal; it overlaps everything
+after: the GPU gates (submitted at stage-linux, still on their boxes), toolbox and this Mac's Apple column. Nothing waits
+on it but admit, which admits every column together, and so publish.
 build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac), the toolbox (GitHub) and the two gates (their
 boxes) are independent once their inputs exist: the gates need only stage-linux, so one run submits build-linux, then
 (on its rerun, green) both gate jobs and the Apple build, and goes on while they work; a run never waits on a box job, a

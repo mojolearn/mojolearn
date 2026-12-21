@@ -6,7 +6,7 @@
 # C library and writes its evidence. Nothing of the old Python package or its harness runs here.
 #
 #   tools/ops/core_verify_column.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
-#                                   [--lib-dir DIR] [--slow MS] [--allow-owed]
+#                                   [--lib-dir DIR] [--models-dir DIR] [--slow MS] [--allow-owed]
 #                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR]... [--workers N]
 #                                   [--version-probe] [--installed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
 # --installed (lane w520-c1, 2026-12-20: C1 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md): THE PUBLIC COMMAND IN
@@ -108,8 +108,10 @@ reuse_priors=()     # --reuse-unchanged PRIOR (repeatable): take a unit UNCHANGE
 workers_asked=""    # --workers N: units at once (default: from the cores and the measured memory per unit)
 version_probe=0     # --version-probe: THE VERSION PROBE after the units (below; the CPU column of a release)
 installed=0         # --installed: the units and the tamper test run the INSTALLED package's public command (header)
+models_dir=""       # --models-dir DIR: the package's models directory (THE PACKAGED MODELS below; default the checkout's)
 while [ $# -gt 0 ]; do
     case "$1" in
+        --models-dir) models_dir=${2:?--models-dir needs the package's models directory}; shift 2 ;;
         --version-probe) version_probe=1; shift ;;
         --installed) installed=1; shift ;;
         --units) units_asked=${2:?--units needs a comma list of units}; shift 2 ;;
@@ -133,7 +135,7 @@ done
 # unit started at once) or divide the threads by zero: refused
 [[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
 [ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
-[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--installed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--models-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--installed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do
     [ -d "$p" ] || [ -f "$p" ] || { echo "core_verify_column: --reuse-unchanged $p is neither a run's OUT directory nor a record file" >&2; exit 2; }
 done
@@ -159,8 +161,25 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
     return $rc
 }
 # THE PACKAGED MODELS (lane w526): the checkout's copy for a library of this tree (core/verify_scratch.mojo
-# `verify_models_path`); an installed package reads its own (MOJOLEARN_MODELS_DIR unset below)
-MODELS_DIR="$ROOT/python_capi/mojolearn_capi/models"
+# `verify_models_path`); an installed package reads its own (MOJOLEARN_MODELS_DIR unset below).
+# --models-dir DIR (audit w525a): the models directory of the PACKAGE the library under test came from (the release's
+# x86 CPU column: the core wheel's mojolearn/models, unpacked beside its lib/; the Arm CPU column: the installed
+# package's models), so the three pretrained-network tests run on the shipped files on both CPU columns. EVERY file a
+# verify test names as "{models_dir}/<file>" (src/core/schema/verify_lanes.d/*.json) must be in it, or the column FAILS
+# here, before any unit runs (exit 2, naming the missing files): a missing models directory is never a skip.
+MODELS_DIR=${models_dir:-"$ROOT/python_capi/mojolearn_capi/models"}
+models_missing=""
+for f in $(grep -ohE '\{models_dir\}/[A-Za-z0-9_.+-]+' "$SRC"/core/schema/verify_lanes.d/*.json 2>/dev/null \
+           | sed 's|^{models_dir}/||' | sort -u); do
+    [ -s "$MODELS_DIR/$f" ] || models_missing="$models_missing $f"
+done
+if [ -n "$models_missing" ]; then
+    echo "core_verify_column: the models directory $MODELS_DIR lacks the packaged model file(s) the verify tests read:$models_missing (--models-dir: the package's own models directory; a missing file is a failure, never a skip)" >&2
+    echo "models rc=2 missing:$models_missing in $MODELS_DIR" >> "$out/SUMMARY.txt"
+    echo "column rc=2" >> "$out/SUMMARY.txt"
+    exit 2
+fi
+echo "models: $MODELS_DIR" >> "$out/SUMMARY.txt"
 # THE VERIFY RUNNER (--installed, header): the environment and the command every unit and the tamper test run with.
 # This tree's adapter over --lib-dir, or the installed package's public command with nothing from the environment.
 if [ "$installed" = 1 ]; then
@@ -231,6 +250,10 @@ else
     cores=$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 1)
     mem_kb=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 4294967296) / 1024 / 2 ))  # macOS: half the memory
 fi
+# (audit w525a) a machine that runs nothing else (the Arm CPU column's GitHub runner, .github/workflows/cpu-column.yml)
+# states the memory the column may use, read from its own memory (sysctl hw.memsize less 1 GiB for the system), in
+# place of the laptop's half: MOJOLEARN_COLUMN_MEM_KB
+[[ "${MOJOLEARN_COLUMN_MEM_KB:-}" =~ ^[1-9][0-9]*$ ]] && mem_kb=$MOJOLEARN_COLUMN_MEM_KB
 [[ "${mem_kb:-}" =~ ^[0-9]+$ ]] || mem_kb=$UNMEASURED_KB
 n_units=$(echo "$units_merged" | wc -w | tr -d ' ')
 max_kb=0; unmeasured=""
