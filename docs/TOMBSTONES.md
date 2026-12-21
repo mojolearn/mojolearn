@@ -27450,7 +27450,11 @@ each marker now live. Nothing here was deleted or rewritten.
   `_devices_of`), the forms test, docs, the MATLAB and R generated files of the five classes.
 - Bits: the answers are the estimators' own (the same bodies, partitions and merges); the moved verify tests' digests
   are keyed by their new lanes and forms, so their references are recorded again at the release (RECORD OWED).
-- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4). No patch: not an experiment.
+- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4); the deletion is lane/w540-p4@2e19b39666. Restore patch
+  (audit w540-p4a; the code files only, the reverse of the lane's change, `git apply --check` clean onto
+  lane/w540-p4@2e19b39666; the orchestrator moves it to the patch store):
+  ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch. Inline markers: parallel/parallel_devices_kept.mojo,
+  training/cross_vendor_trainer_member.mojo, transformer/causal_member.mojo.
 
 ## `ParallelByteLanguageModelTrainer` deleted: it is `LanguageModelTrainer(devices=...)` (2026-12-20, lane w540-p4)
 
@@ -27526,7 +27530,11 @@ each marker now live. Nothing here was deleted or rewritten.
   are now rank-2 X and their outputs the base's (train_step's one loss; state_dict as before), so their references are
   recorded again at the release (RECORD OWED). Digests judged: 12 before (11 tests and the class's conformance test),
   13 after (the same 12 moved, plus the two-shard loss test).
-- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4). No patch: not an experiment.
+- Recoverable at: `d0395fab68` (the branch base of lane/w540-p4); the deletion is lane/w540-p4@2e19b39666. Restore patch
+  (audit w540-p4a; the code files only, the reverse of the lane's change, `git apply --check` clean onto
+  lane/w540-p4@2e19b39666; the orchestrator moves it to the patch store):
+  ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch. Inline markers: parallel/parallel_devices_kept.mojo,
+  training/cross_vendor_trainer_member.mojo, transformer/causal_member.mojo.
 
 ## PUBLIC PATH moved to SciPy's module: connected_components (2026-12-20, lane w530-t7)
 

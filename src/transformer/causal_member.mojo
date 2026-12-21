@@ -143,6 +143,8 @@ comptime LM_CAUSAL_KIND_HFCONFIG = 6
 comptime LM_CAUSAL_KIND_PLAN = 7
 comptime LM_CAUSAL_KIND_TENSOR_INFO = 8
 # 9 is retired (lane w540-p4, NO_DUPLICATES P4): it was ParallelCausalLM, now CausalLM's `devices` (kind 0)
+# TOMBSTONE: ParallelCausalLM (NO_DUPLICATES P4: merged into CausalLM(devices=)) deleted 2026-12-20 by lane/w540-p4@2e19b39666; code recoverable at d0395fab68.
+# Restore: git apply ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch onto lane/w540-p4@2e19b39666 (the orchestrator moves it to the patch store); record in docs/TOMBSTONES.md.
 
 #: the reader methods (Checkpoint and SafetensorsFile: the same queries)
 comptime LM_Q_NAMES = 0

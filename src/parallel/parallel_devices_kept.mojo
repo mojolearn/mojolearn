@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# TOMBSTONE: ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors, DistributedIVFIndex (NO_DUPLICATES P4: merged into the estimators' devices=, their bodies moved here) deleted 2026-12-20 by lane/w540-p4@2e19b39666; code recoverable at d0395fab68.
+# Restore: git apply ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch onto lane/w540-p4@2e19b39666 (the orchestrator moves it to the patch store); record in docs/TOMBSTONES.md.
 """THE ESTIMATOR'S `devices`: THE DRIVERS THAT KEEP STATE BETWEEN CALLS (lane w540-p4, 2026-12-20; Andrew: "I DO NOT
 WANT DUPLICATES." "things that can should be parameters should be parameters."; docs/plans/NO_DUPLICATES_2026-12-20.md
 P4 and section 6: "P4: merged into devices=, keeping reusable state").

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# TOMBSTONE: ParallelByteLanguageModelTrainer (NO_DUPLICATES P4: merged into LanguageModelTrainer(devices=), its cell kept here) deleted 2026-12-20 by lane/w540-p4@2e19b39666; code recoverable at d0395fab68.
+# Restore: git apply ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch onto lane/w540-p4@2e19b39666 (the orchestrator moves it to the patch store); record in docs/TOMBSTONES.md.
 """THE TRAINING CELL OF LanguageModelTrainer(devices=) AND THE CROSS_VENDOR FAMILY'S WORKER (lane P1c2, 2026-12-07;
 p1c-RESULT.md "the follow-up design", taken): the multi-device trainer of bindings/mojolearn/parallel_training.py and
 `cross_vendor.Worker` (kind 3) of bindings/mojolearn/cross_vendor.py as states of the C library, with no Python object
