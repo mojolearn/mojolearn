@@ -169,7 +169,7 @@ struct KMeansMemberSlot(Copyable, Movable, Defaultable):
     var start_rows: Int
     var start_cols: Int
     var start: List[Float32]
-    # store_history (lane w530-t11): one row per n_init restart, MEMBER_BLOCK_HISTORY
+    # store_history (lane w530-t11): one row per Lloyd iteration of every n_init restart, MEMBER_BLOCK_HISTORY
     var history: FitHistory
 
     def __init__(out self):

@@ -1177,7 +1177,8 @@ def host_fit_main_ptr[with_init: Bool = True](
     """`kmeans_fit_main_traced` (module docstring). `centroids` is in-out:
     read as the start on INIT_ARRAY, the best restart on return. `history`
     (lane w530-t11, store_history): the device's KMeansParams.history, one
-    row [inertia, Lloyd iterations] per restart; 0 keeps none.
+    row [centre shift, restart, the restart's final inertia] per Lloyd
+    iteration of every restart (lane w530-t11b); 0 keeps none.
 
     `lazy_shift` is the caller's `KMeansParams.lazy_shift`: under
     `KMEANS_LAZY_SHIFT_IDN` (lane gap-ivf, 2026-10-08) an untraced fit tests

@@ -75,8 +75,8 @@ struct KMeansFitRequest(Copyable, Movable):
     var oversampling: Float64
     var fold: KMeansFoldStore
     # THE FIT HISTORY (lane w530-t11, store_history): the host address of the member state's core FitHistory
-    # (core/member_history.mojo); each restart appends one row [its final inertia, its Lloyd iterations] after its
-    # own inertia readback. 0 (every other caller) keeps none.
+    # (core/member_history.mojo); each restart appends one row per Lloyd iteration [centre shift, restart, its final
+    # inertia] after its own inertia readback (lane w530-t11b). 0 (every other caller) keeps none.
     var history: Int
 
     def __init__(out self, source: Int, centers: Int, labels: Int, weights: Int, distances: Int, rows: Int,
