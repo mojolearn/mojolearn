@@ -1027,13 +1027,15 @@ def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _mint(result, fields)
         return
     # the exact null's workspace: the counts of inversions up to the smaller of con and dis (at most size (size - 1) / 4)
+    # ('auto' takes the recursion only for at most 33 values: at most 265 counts a test, and none when every test has
+    # more than 33 values; one or no discordance from perfect order is a closed form)
     var wlen = 0
     if method == _KT_EXACT:
         wlen = n * (n - 1) // 4 + 1
-    elif method != _KT_ASYMPTOTIC:
+    elif method != _KT_ASYMPTOTIC and (n <= 33 or policy == _NP_OMIT):
         var m33 = min(n, 33)
         wlen = m33 * (m33 - 1) // 4 + 1
-    if 2 * wlen * d > _KT_WS_MAX:
+    if method == _KT_EXACT and 2 * wlen * d > _KT_WS_MAX:
         raise Error("ValueError: kendalltau: method='exact' keeps n (n - 1) / 4 + 1 float64 counts a test ("
             + String(wlen) + " for n = " + String(n) + ", " + String(d) + " tests): more than this library holds; "
             + "use method='asymptotic'")
