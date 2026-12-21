@@ -275,8 +275,9 @@ def test_mds_words_and_mask() raises:
     var refused = MemberCall(DeviceRoute(DEVICE_CPU))
     refused.params = Int(short.unsafe_ptr())
     refused.param_count = len(short)
-    require(_raises(2, MEMBER_OP_NEW, refused, "an MDS member takes fourteen parameters"),
-            "MDS with 13 words was not refused")
+    # lane w530-t11b: word 14 store_history, fifteen words
+    require(_raises(2, MEMBER_OP_NEW, refused, "an MDS member takes fifteen parameters"),
+            "MDS with 14 words was not refused")
     _ = len(short)
     var words = List[Float64](length=XDECOMP_MDS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_MDS)
