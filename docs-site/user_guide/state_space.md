@@ -48,6 +48,23 @@ print(kf.loglikelihood(observations))
 ```
 
 `filter` gives the state at each step from the observations so far; `smooth` uses the whole series.
+
+The filter's intermediate results come back after the means and covariances when you ask for them, under
+the names `statsmodels` gives them, with the same bits on every device:
+
+```python
+result = kf.filter(observations, return_innovations=True, return_gain=True,
+                   return_loglik_terms=True, return_predicted=True)
+# filtered means and covariances, then forecasts_error (6, 2), forecasts_error_cov (6, 2, 2),
+# kalman_gain (6, 4, 2), predicted_state (7, 4), predicted_state_cov (7, 4, 4), llf_obs (6,)
+```
+
+`forecasts_error` is each observation minus its prediction from the steps before, `kalman_gain` the gain
+that carries it into the next predicted state, and `predicted_state` runs from the initial state to the
+prediction one step past the data. `llf_obs` adds up to `loglikelihood`. `UnobservedComponents.fit` takes
+the same keywords and `return_smoothed_disturbance`; the fitted model then has `forecasts_error`, `resid`,
+`forecasts_error_cov`, `kalman_gain`, `predicted_state`, `predicted_state_cov`, `llf_obs` and
+`smoothed_state_disturbance` in `statsmodels`' layout. A call that asks for none of them does no extra work.
 `ExtendedKalmanFilter` and `UnscentedKalmanFilter` take the name of a built-in transition and observation
 model (`transition_model="constant_velocity"`, `observation_model="position"`) in place of the matrices.
 
