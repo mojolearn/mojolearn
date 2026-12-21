@@ -12,6 +12,9 @@ Lane nf-randstreams, 2026-12-01. Plan: `~/CascadeProjects/mlsys/FUTURE_FAMILIES_
 | `.random`, `.uniform`, `.normal`, `.standard_normal`, `.exponential`, `.standard_exponential`, `.gamma`, `.standard_gamma` | the `Generator` methods of the same names | float32 draws | both |
 | `.integers(low, high, size, dtype, endpoint)` | `Generator.integers` | int64, `high - low <= 2**32` | both |
 | `.permutation(n)` | `Generator.permutation` (integer argument) | int64 | both |
+| `.beta`, `.standard_t`, `.lognormal`, `.dirichlet`, `.multivariate_normal` | the `Generator` methods of the same names and signatures (parameters broadcast, at most two dimensions) | float32 draws (lane w530-t18) | both |
+| `.binomial`, `.poisson` | `Generator.binomial`, `Generator.poisson` | int64 counts, n and lam at most 2**24 | both |
+| `.choice(a, size, replace, p, axis, shuffle)` | `Generator.choice` | int64 indices, or an array's entries as float64 | both |
 | `.state_dict()`, `.load_state_dict()` | `mojolearn.Generator` | `{seed, stream, counter}` | host |
 | `Sobol(d, *, scramble, bits, optimization, seed, device)` | `scipy.stats.qmc.Sobol` | d <= 37, `random`, `random_base2`, `reset`, `fast_forward`, `num_generated` | both |
 | `Halton(d, *, scramble, optimization, seed, device)` | `scipy.stats.qmc.Halton` | d <= 10000, `random`, `reset`, `fast_forward` | both |
