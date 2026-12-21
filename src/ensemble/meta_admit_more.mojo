@@ -16,9 +16,11 @@ the plan is the kind's settings words (ensemble/meta_more_run.mojo THE SETTINGS 
 THE CHECKS, in scikit-learn's words, raised by the FIT first (`_refused`, as scikit-learn validates its parameters when
 it fits): a value that is no estimator, a base without the methods scikit-learn's constraint names, then the kind's own
 values (code_size, order, cv, chain_method, threshold, criterion, k_best, max_iter, pos_label, response_method,
-scoring, thresholds). What the core does not serve is refused in words naming what to pass instead: a float cv or
-cv='prefit' of TunedThresholdClassifierCV (an int cv or a splitter), cv='prefit' of a chain, a scorer that does not
-score labels (TunedThresholdClassifierCV scores the labels each threshold gives), a Python callable as scoring.
+scoring, thresholds). What the core does not serve is refused in words naming what to pass instead: an iterable of
+splits as cv (an int or one of this library's splitters), a scorer that does not score labels
+(TunedThresholdClassifierCV scores the labels each threshold gives), a Python callable as scoring, a pairwise base of
+OneVsOneClassifier. A float cv and cv='prefit' of TunedThresholdClassifierCV and cv='prefit' of a chain are served as
+scikit-learn serves them (audit w550-a7a).
 
 THE FIT-TIME ADMISSION (`meta_more_renew`, core/meta_words.mojo `meta_more_renews`): a FixedThresholdClassifier's
 pos_label and a TunedThresholdClassifierCV scorer's positive label 1 name classes by their LABELS, which only the fit
@@ -128,18 +130,31 @@ comptime _CV_FOLDS = 1
 comptime _CV_PREFIT = 2
 
 
-def _cv_words(owner: String, cv: SchemaValue, mut folds: Int, mut spec: MselSplitSpec) raises -> Int:
+#: scikit-learn's constraint words of cv (its parameter validation joins the constraints' words in their declared order:
+#: "cv_object" is one constraint whose own words end "... an iterable or None")
+comptime CHAIN_CV_WORDS = (
+    "an int in the range [2, inf), an object implementing 'split' and 'get_n_splits', an iterable or None or a str "
+    "among {'prefit'}"
+)
+comptime TUNED_CV_WORDS = (
+    "an int in the range [2, inf), an object implementing 'split' and 'get_n_splits', an iterable or None, a str among "
+    "{'prefit'} or a float in the range (0.0, 1.0)"
+)
+
+
+def _cv_words(owner: String, cv: SchemaValue, what: String, mut folds: Int, mut spec: MselSplitSpec) raises -> Int:
     """A chain's or a tuned threshold's cv (both constraints take "cv_object" and StrOptions({'prefit'})): None
     (_CV_NONE), an int >= 2 (its folds: scikit-learn's check_cv makes a StratifiedKFold for a classifier, a KFold
     otherwise) or one of this library's splitters (its spec) (_CV_FOLDS), or 'prefit' (_CV_PREFIT: what each kind does
-    with it is its fit's, as scikit-learn's)."""
+    with it is its fit's, as scikit-learn's). Anything else is refused in scikit-learn's parameter words `what` (audit
+    w550-a7a: an int below 2 included, which scikit-learn's Interval(Integral, 2, None) refuses before any split); an
+    iterable of splits is refused in words naming the splitter to pass."""
     if cv.kind == SCHEMA_VALUE_NONE:
         folds = 5
         return _CV_NONE
     if cv.kind == SCHEMA_VALUE_INT:
         if cv.integer < 2:
-            raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting "
-                        + "n_splits=2 or more, got n_splits=" + String(cv.integer) + ".")
+            raise Error(_param_words(owner, "cv", what, cv))
         folds = Int(cv.integer)
         return _CV_FOLDS
     if cv.kind == SCHEMA_VALUE_ESTIMATOR:
@@ -149,8 +164,11 @@ def _cv_words(owner: String, cv: SchemaValue, mut folds: Int, mut spec: MselSpli
     if cv.kind == SCHEMA_VALUE_TEXT and cv.text == "prefit":
         folds = 0
         return _CV_PREFIT
-    raise Error(_param_words(owner, "cv", "an int in the range [2, inf), an object implementing 'split' and "
-                             + "'get_n_splits', an iterable, a str among {'prefit'} or None", cv))
+    if cv.kind == SCHEMA_VALUE_NUMBERS or cv.kind == SCHEMA_VALUE_ARRAY:
+        raise Error("NotImplementedError: mojolearn: " + owner + " takes cv as None, an int or one of this library's "
+                    + "splitters (model_selection: KFold, StratifiedKFold, PredefinedSplit, ...); an iterable of "
+                    + "splits is not served")
+    raise Error(_param_words(owner, "cv", what, cv))
 
 
 def meta_admit_more(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -263,7 +281,7 @@ def _chain_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
             listed.append(v)
     elif order.kind != SCHEMA_VALUE_NONE:
         raise Error(_param_words(e.name, "order", "an array-like, a str among {'random'} or None", order))
-    var cv = _cv_words(e.name, _final(e, given, "cv"), folds, spec)
+    var cv = _cv_words(e.name, _final(e, given, "cv"), CHAIN_CV_WORDS, folds, spec)
     if cv != _CV_FOLDS:
         folds = 0
     var method = CHAIN_BY_PREDICT
@@ -407,9 +425,7 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
         # test_size=cv, random_state=random_state), made here as the library's splitter spec (its sides are the
         # splitter's own body; random_state None is seed 0, as every unseeded fit: AGENTS.md "Unseeded calls")
         if not (cv.number > 0.0 and cv.number < 1.0):
-            raise Error(_param_words(e.name, "cv", "an int in the range [2, inf), a float in the range (0.0, 1.0), an "
-                                     + "object implementing 'split' and 'get_n_splits', an iterable, a str among "
-                                     + "{'prefit'} or None", cv))
+            raise Error(_param_words(e.name, "cv", TUNED_CV_WORDS, cv))
         spec = MselSplitSpec()
         spec.kind = MSEL_SPEC_STRATIFIED_SHUFFLE
         spec.k = 1
@@ -419,7 +435,7 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
         spec.route = meta_route_entries().split
         folds = 0
         cv_kind = TUN_CV_SPLIT
-    elif _cv_words(e.name, cv, folds, spec) == _CV_PREFIT:
+    elif _cv_words(e.name, cv, TUNED_CV_WORDS, folds, spec) == _CV_PREFIT:
         # cv='prefit': refit must be False and the estimator fitted, both refused by the fit in scikit-learn's words
         # (ensemble/ensemble_member.mojo `_fit_tuned`); the fitted copy is adopted at the construction
         # (core/member_host_params.mojo `member_host_adopt`)
