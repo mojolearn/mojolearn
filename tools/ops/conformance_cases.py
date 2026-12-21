@@ -1211,7 +1211,9 @@ PAIRS = "<pairs>"
 #: the core nests a method's tuple / list answer (core10 K1-K5; the first run's RESULT of Generator.dropout held the
 #: fields 0, 1.seed, 1.stream, ...), which the manifest's flat output names do not spell. The runner finds the field
 #: at run time or fails the case; the validator cannot know the nesting, so it takes the path's form.
-NESTED_RE = re.compile(r"^[0-9]+(\.[A-Za-z0-9_]+)*$")
+# (2026-12-22) a named field may carry a caller's prefix before its index ("net.0.weight": Sequential.named_parameters(
+# prefix="net"), lane w600): one optional leading word; the field is still looked up by its whole name
+NESTED_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*\.)?[0-9]+(\.[A-Za-z0-9_]+)*$")
 
 
 def _has_output(names, name):
