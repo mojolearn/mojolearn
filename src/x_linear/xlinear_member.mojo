@@ -1508,8 +1508,12 @@ def _lars_keep(slot: _SlotP, result: List[Float32], d: Int, cap: Int):
 # the same quantity is formed from the residue sums of the two path steps around each grid alpha (the square of the
 # interpolated residue expanded: (1 - t)^2 S(u, u) + 2 t (1 - t) S(u, v) + t^2 S(v, v)), so no n x grid table is held.
 
-#: path steps one residue-sums call scores (bounds the rows x steps residue table the column holds)
-comptime _RES_STEPS = 16
+#: the residue table's words one residue-sums call may hold (rows x steps; 64 MiB of float32). (audit w550-a3a) The
+#: steps a call scores come from this budget, at least _RES_STEPS_MIN: a path whose table fits is ONE call (X and y
+#: put on the column once per path); the first form took a fixed 16 steps a call, so a 500-step path re-sent X 32
+#: times. Chunking moves no bit: each sum is its own fold over the rows.
+comptime _RES_WORDS = 1 << 24
+comptime _RES_STEPS_MIN = 16
 #: scikit-learn's df threshold `np.finfo(coef.dtype).eps` for float32 coefficients
 comptime _EPS32 = 1.1920928955078125e-07
 
@@ -1557,16 +1561,18 @@ def _residue_sums(call: _CallP, x: Int, rows: Int, d: Int, y: Int, coefs: List[F
                   steps: Int, mut s0: List[Float64], mut s1: List[Float64]) raises:
     """S0[s] = sum_i r_is^2 and S1[s] = sum_i r_is r_i(s+1) over the `rows` rows at X word `x` and targets `y` (host
     words, or fold X words on a GPU column), r_is = x_i . w_s + b_s - y_i: XL_OP_RESIDUE on this column over
-    _RES_STEPS steps a call plus the next step for S1 (x_linear/path_sums.mojo: the residue table and its blocked sums
+    `per_call` steps a call (the _RES_WORDS table budget) plus the next step for S1 (x_linear/path_sums.mojo: the residue table and its blocked sums
     stay on the device; 2k float32 sums come home). Once per path (a split's test rows, or LassoLarsIC's rows); the
     host loops here run over the path's steps (model structure)."""
     s0 = List[Float64](length=max(steps, 1), fill=0.0)
     s1 = List[Float64](length=max(steps, 1), fill=0.0)
     if rows == 0 or steps == 0:
         return
+    # the steps one call scores: the table budget over the rows (once per path), so a path that fits is one call
+    var per_call = max(_RES_STEPS_MIN, _RES_WORDS // rows)
     var start = 0
-    while start < steps:  # driver-loop: over the path's steps, _RES_STEPS a residue-sums call
-        var last = min(steps, start + _RES_STEPS)
+    while start < steps:  # driver-loop: over the path's steps, per_call a residue-sums call (one call when it fits)
+        var last = min(steps, start + per_call)
         var k = min(steps, last + 1) - start
         var block = List[Float32](length=k * (d + 1), fill=0.0)
         for t in range(k):  # small-loop(the call's steps: [coef | intercept] rows)
