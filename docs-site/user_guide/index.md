@@ -45,6 +45,7 @@ verify
 devices
 sparse_input
 saving_models
+iteration_history
 neural_networks
 medical_images
 autograd

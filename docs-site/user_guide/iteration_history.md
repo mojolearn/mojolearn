@@ -1,0 +1,55 @@
+# Iteration histories
+
+An iterative estimator computes a value at every iteration to decide when to stop: a loss, an inertia, a
+divergence. Make the estimator with `store_history=True` and it keeps those values, one row per iteration, in the
+fitted attribute `history_`. With the default, `store_history=False`, nothing is kept and the fit runs exactly as it
+would without the parameter.
+
+```python
+import mojolearn as ml
+
+model = ml.LogisticRegression(store_history=True).fit(X, y)
+model.history_          # array of shape (n_iter_, 4)
+model.history_[:, 0]    # the objective after each iteration
+```
+
+## The layout
+
+Every `history_` has the same form: a float64 array with one row per iteration, in the order the iterations ran,
+and a few columns. The first column is always the value the estimator's own stopping test compares (for example
+the loss); the other columns are that estimator's diagnostics, listed below and in each estimator's reference page.
+The values are the ones the fit computed, not recomputed afterwards, so they are the same bits on the CPU and on
+every GPU. `history_` is saved with the model and comes back when it is loaded. It is `None` when the model was
+made with `store_history=False`.
+
+| Estimator | One row per | Columns |
+|---|---|---|
+| `LogisticRegression`, `QNRegressor`, `LinearSVR` | solver iteration | objective, gradient norm the convergence test compares with `tol`, accepted line-search step, objective evaluations of the line search |
+| `LinearSVC` | solver iteration of each one-vs-rest machine | the four above, then the index in `classes_` of the class the machine separates |
+| `SGDRegressor`, `PassiveAggressiveRegressor`, `SGDOneClassSVM` | epoch | the epoch's mean objective (kept when `tol` is not None) |
+| `SGDClassifier`, `Perceptron`, `PassiveAggressiveClassifier` | epoch of each one-vs-rest problem | the epoch's mean objective, the index in `classes_` of the problem's class |
+| `KMeans` | `n_init` restart | the restart's final inertia, its Lloyd iterations |
+| `TSNE` | 50 optimization steps | the Kullback-Leibler divergence, the steps run |
+
+The gradient norm of the quasi-Newton solvers is the loss's own: half the squared Euclidean norm of the gradient for
+the squared losses, its 1-norm for the absolute-value losses, its largest absolute value otherwise, and that of the
+pseudo-gradient when an l1 penalty is fitted.
+
+## What is not recorded
+
+A history never adds a pause in a GPU loop to read a value back. Where a loop keeps its value on the device, the
+values are kept there and read once at the end of the fit (the SGD family). Where the loop computes no
+per-iteration value at all, nothing is invented:
+
+- `KMeans` computes no inertia inside its Lloyd loop (as scikit-learn's does not), so its rows are per restart.
+- `TSNE` runs a fixed number of steps and checks no error, so with `store_history=True` it forms the divergence
+  every 50 steps, the cadence scikit-learn's optimizer uses; only a fit that asks pays for it.
+- The SGD family computes no per-epoch objective when `tol` is None, and then keeps no rows.
+
+## Convergence attributes that are always there
+
+Where the reference library always exposes a convergence value, so does Mojolearn, with no keyword:
+`GaussianMixture.lower_bounds_` and `BayesianGaussianMixture.lower_bounds_` (the lower bound of each EM iteration),
+`FactorAnalysis.loglike_` (the log-likelihood of each iteration), `Lasso.dual_gap_` and `ElasticNet.dual_gap_`,
+`SVC.fit_status_`, `SVR.fit_status_` and `OneClassSVM.fit_status_` (1 when the solver stopped at `max_iter`), and the
+`nit`, `nfev` and `njev` fields of `optimize.minimize`'s result.
