@@ -1053,11 +1053,11 @@
    "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]}]},
 
   {"lane": "identity.sequence-autoarima", "old_case": "tools/identity_lanes/sequence.py:sequence-autoarima", "profile": "identity",
-   "note": "AutoARIMA of two series (one level, one random walk: KPSS splits d) with search(d, p, q in {0, 1}) by aicc before the fit; the fitted state (d_, order_, ic_).",
+   "note": "AutoARIMA of two series (one level, one random walk: KPSS splits d) with search(d, p, q in {0, 1}, trace=True) by aicc before the fit; the fitted state (d_, order_, ic_, and trace_: every candidate's criterion per series, task T17; the default search without trace is the conformance case's and identity.m-autoarima-predict's).",
    "estimator": "AutoARIMA", "fixture": "series",
    "construct": {"endog": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12], [1, 2, 1.5, 3, 2.5, 4, 3.5, 5, 4.5, 6, 5.5, 7, 6.5, 8, 7.5, 9]]},
    "calls_first": true,
-   "calls": [{"method": "search", "keywords": {"d": [0, 1], "p": [0, 1], "q": [0, 1]}}]},
+   "calls": [{"method": "search", "keywords": {"d": [0, 1], "p": [0, 1], "q": [0, 1], "trace": true}}]},
   {"lane": "identity.sequence-stl", "old_case": "tools/identity_lanes/sequence.py:sequence-stl", "profile": "identity",
    "note": "STL(period=4) of two batched series of 24 observations (a wave plus a trend, a wave plus a sawtooth): the fitted state (seasonal, trend, resid).",
    "estimator": "STL", "fixture": "series",
