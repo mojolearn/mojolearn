@@ -1,0 +1,1057 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE TEXT_FEATURES FAMILY (78) AS A MEMBER (lane w550-a17, 2026-12-20): scikit-learn 1.9.1's
+`feature_extraction.text.CountVectorizer`, `TfidfVectorizer`, `HashingVectorizer`, `TfidfTransformer` and
+`feature_extraction.FeatureHasher`, `DictVectorizer` as states of the C library made by name
+(core/schema/feature_extraction_text.json), over the bodies of tokenizer/text_features.mojo (analysis, vocabulary,
+hashing, records) and x_prep/tfidf_body.mojo (TF-IDF's weights and the row norms: the Normalizer's body).
+
+KINDS (NEW word 0) AND NEW WORDS (the schema's "words"; TF_W_* below):
+  0 CountVectorizer  1 TfidfVectorizer  2 HashingVectorizer   [1] input (0 'content', 1 'filename', 2 'file')
+       [2] decode_error (0 'strict', 1 'replace', 2 'ignore': tokenizer/tokenizer_text.mojo UTF8_*) [3] strip_accents
+       (0 None, 1 'ascii', 2 'unicode') [4] lowercase [7] analyzer (0 'word', 1 'char', 2 'char_wb') [8] [9]
+       ngram_range [10] [11] max_df and its int flag [12] [13] min_df and its flag [14] max_features (-1 None)
+       [15] binary [16] dtype (0 int64, 1 int32, 2 float64, 3 float32) [17] norm (-1 None, 0 'l1', 1 'l2')
+       [18] use_idf [19] smooth_idf [20] sublinear_tf [21] n_features [22] alternate_sign; from word 23 the texts
+       hook's tail (tokenizer/text_features_schema.mojo: encoding, token_pattern, stop_words, vocabulary)
+  3 TfidfTransformer [17] norm [18] use_idf [19] smooth_idf [20] sublinear_tf
+  4 FeatureHasher    [1] input_type (0 'dict', 1 'pair', 2 'string') [16] dtype [21] n_features [22] alternate_sign
+  5 DictVectorizer   [4] sort [15] sparse [16] dtype; from word 23 the tail with the separator in the encoding's place
+preprocessor / tokenizer (any value but None) and a callable analyzer / strip_accents are refused by the schema in
+words (a Python callable is never called); input='file' is refused at fit naming 'content' and 'filename'.
+
+METHODS: op TRANSFORM with a query (`flags` = query + 1), keywords in the option words, outputs a RESULT read right
+after the call (the tokenizer family's form). Documents are X AS GIVEN: their UTF-8 bytes back to back (U8) and y each
+one's length (the tokenizer's encode_batch form). A numeric X (TfidfTransformer, inverse_transform) is X as given,
+float32 / float64 / int32 / int64 dense, or the admitted CSR block (MEMBER_X_CSR). Records (FeatureHasher,
+DictVectorizer) are the option words the records hook packed.
+  q0 fit -> self          q1 transform -> CSR          q2 fit_transform -> CSR       q3 inverse_transform -> lists
+  q4 get_feature_names_out -> texts                    q5 restrict (DictVectorizer) -> self
+  q6 partial_fit (HashingVectorizer) -> self
+A CSR answer is the blocks indptr (I64, rows + 1), indices (I32, each row ascending), data (F64) and shape (I64 [2]);
+DictVectorizer with sparse=False answers the dense block (F64 rows x columns) instead.
+
+ATTRIBUTES: vocabulary_ (texts in column order, FAMILY+7 / +8 lengths: the mapping term -> its position), idf_ (F64,
+FAMILY+9), feature_names_ (DictVectorizer, the same blocks), SCALARS [fitted, n_columns, fixed_vocabulary_,
+n_features_in_].
+
+SAVE / RESTORE: EXPORT by index gives every block; IMPORT takes back the fitted ones (the vocabulary texts and
+lengths, idf_, the scalars) and DONE checks them.
+
+BITS: counts and hashes are exact integers; TF-IDF's weights are float32 words in a fixed order
+(x_prep/tfidf_body.mojo), computed on the device on a GPU column (`tfidf_csr_device`) and on the host column by the
+same row body. SECOND BINARY: compiled into the C library only; the store is one process slot by name,
+`MojolearnTextFeaturesStoreV1`, so a second library in the process has its own handles.
+
+Cost (AGENTS.md "Care"): per call one store lookup, the option words read once, the bodies (parallel over documents
+or rows); output buffers are the state's, replaced per call. Nothing per document here beyond the bodies' loops.
+"""
+from std.memory import unsafe_memcpy
+from std.builtin.sort import sort
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_X_AS_GIVEN,
+    MEMBER_Y_AS_GIVEN, MEMBER_GIL_FREE, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_X_CSR, member_call_from_spans,
+    member_unsupported, member_publish,
+)
+from core.member_families import MEMBER_FAMILY_TEXT_FEATURES
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_store import MemberStore
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.py_str_repr import py_str_repr
+from tokenizer.lm_corpus_files_run import corpus_run_read
+from tokenizer.text_features import (
+    TextAnalyzer, TextVocab, TextCsr, DocTerms, TextRecords, text_analyzer_build, text_doc_terms, text_vocabulary,
+    text_limit_features, text_csr_from_terms, text_csr_transform, text_hash_documents, text_hash_row,
+    text_csr_of_sums, text_records_read, dict_vectorizer_features, TF_SAMPLE_DICT, TF_SAMPLE_LIST, TF_SAMPLE_TEXT,
+    TF_ITEM_ENTRY, TF_ITEM_ELEMENT, TF_VALUE_NUMBER, TF_VALUE_TEXT,
+)
+from tokenizer.text_features_schema import (
+    TF_WORDS, TF_TAIL_ENCODING, TF_TAIL_PATTERN, TF_TAIL_STOP_KIND, TF_TAIL_STOP_COUNT, TF_TAIL_VOCAB_KIND,
+    TF_TAIL_VOCAB_COUNT, TF_TAIL_FIRST,
+)
+from x_prep.tfidf_body import tfidf_idf, tfidf_csr_host, tfidf_csr_device, csr_document_frequency, TFIDF_NORM_NONE
+
+comptime TF_FAMILY = 78
+comptime TF_KIND_COUNT_VECTORIZER = 0
+comptime TF_KIND_TFIDF_VECTORIZER = 1
+comptime TF_KIND_HASHING_VECTORIZER = 2
+comptime TF_KIND_TFIDF_TRANSFORMER = 3
+comptime TF_KIND_FEATURE_HASHER = 4
+comptime TF_KIND_DICT_VECTORIZER = 5
+
+comptime TF_W_INPUT = 1
+comptime TF_W_DECODE = 2
+comptime TF_W_STRIP = 3
+comptime TF_W_LOWER = 4
+comptime TF_W_ANALYZER = 7
+comptime TF_W_NGRAM = 8
+comptime TF_W_MAX_DF = 10
+comptime TF_W_MIN_DF = 12
+comptime TF_W_MAX_FEATURES = 14
+comptime TF_W_BINARY = 15
+comptime TF_W_DTYPE = 16
+comptime TF_W_NORM = 17
+comptime TF_W_USE_IDF = 18
+comptime TF_W_SMOOTH = 19
+comptime TF_W_SUBLINEAR = 20
+comptime TF_W_N_FEATURES = 21
+comptime TF_W_ALTERNATE = 22
+comptime TF_W_SORT = 4      # DictVectorizer
+comptime TF_W_SPARSE = 15   # DictVectorizer
+
+comptime TF_Q_FIT = 0
+comptime TF_Q_TRANSFORM = 1
+comptime TF_Q_FIT_TRANSFORM = 2
+comptime TF_Q_INVERSE = 3
+comptime TF_Q_NAMES = 4
+comptime TF_Q_RESTRICT = 5
+comptime TF_Q_PARTIAL_FIT = 6
+
+comptime TF_B_INDPTR = MEMBER_BLOCK_FAMILY          # I64 rows + 1
+comptime TF_B_INDICES = MEMBER_BLOCK_FAMILY + 1     # I32 nnz
+comptime TF_B_DATA = MEMBER_BLOCK_FAMILY + 2        # F64 nnz
+comptime TF_B_SHAPE = MEMBER_BLOCK_FAMILY + 3       # I64 [rows, columns]
+comptime TF_B_DENSE = MEMBER_BLOCK_FAMILY + 4       # F64 rows x columns (DictVectorizer sparse=False)
+comptime TF_B_NAMES = MEMBER_BLOCK_FAMILY + 5       # U8: texts back to back (feature names, inverse_transform terms)
+comptime TF_B_NAME_LENGTHS = MEMBER_BLOCK_FAMILY + 6  # I64: their byte counts
+comptime TF_B_VOCAB = MEMBER_BLOCK_FAMILY + 7       # U8: the fitted vocabulary in column order
+comptime TF_B_VOCAB_LENGTHS = MEMBER_BLOCK_FAMILY + 8  # I64
+comptime TF_B_IDF = MEMBER_BLOCK_FAMILY + 9         # F64 columns
+comptime TF_B_COUNTS = MEMBER_BLOCK_FAMILY + 10     # I64: per row of inverse_transform, its item count
+comptime TF_B_VALUES = MEMBER_BLOCK_FAMILY + 11     # F64: DictVectorizer.inverse_transform's values
+comptime TF_BLOCK_COUNT = 13                        # 12 family blocks and MEMBER_BLOCK_SCALARS (index 12)
+comptime TF_SCALAR_COUNT = 4
+
+comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_X_AS_GIVEN
+    | MEMBER_Y_AS_GIVEN | MEMBER_GIL_FREE)
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+
+
+struct TfSlot(Copyable, Movable, Defaultable):
+    var kind: Int
+    var words: List[Float64]
+    var fitted: Bool
+    var fixed: Bool
+    var vocab: TextVocab
+    var idf: List[Float32]
+    var n_features_in: Int
+    # the RESULT blocks of the last call (replaced per call)
+    var indptr: List[Int64]
+    var indices: List[Int32]
+    var data: List[Float64]
+    var shape: List[Int64]
+    var dense: List[Float64]
+    var dense_rows: Int
+    var names: List[UInt8]
+    var name_lengths: List[Int64]
+    var counts: List[Int64]
+    var values: List[Float64]
+    # the fitted blocks as exported (built at EXPORT from vocab / idf)
+    var vocab_bytes: List[UInt8]
+    var vocab_lengths: List[Int64]
+    var idf_out: List[Float64]
+    var scalars: List[Float64]
+
+    def __init__(out self):
+        self.kind = 0
+        self.words = List[Float64]()
+        self.fitted = False
+        self.fixed = False
+        self.vocab = TextVocab()
+        self.idf = List[Float32]()
+        self.n_features_in = 0
+        self.indptr = List[Int64]()
+        self.indices = List[Int32]()
+        self.data = List[Float64]()
+        self.shape = List[Int64](length=2, fill=Int64(0))
+        self.dense = List[Float64]()
+        self.dense_rows = 0
+        self.names = List[UInt8]()
+        self.name_lengths = List[Int64]()
+        self.counts = List[Int64]()
+        self.values = List[Float64]()
+        self.vocab_bytes = List[UInt8]()
+        self.vocab_lengths = List[Int64]()
+        self.idf_out = List[Float64]()
+        self.scalars = List[Float64](length=TF_SCALAR_COUNT, fill=0.0)
+
+
+comptime _STORE = MemberStore[TfSlot, "MojolearnTextFeaturesStoreV1", 1, "TEXT_FEATURES", _CHUNK, _INDEX_SPAN]
+comptime _SlotPtr = MutPointer[TfSlot, MutUntrackedOrigin]
+
+
+def tf_kind_name(kind: Int) -> String:
+    if kind == TF_KIND_COUNT_VECTORIZER:
+        return String("CountVectorizer")
+    if kind == TF_KIND_TFIDF_VECTORIZER:
+        return String("TfidfVectorizer")
+    if kind == TF_KIND_HASHING_VECTORIZER:
+        return String("HashingVectorizer")
+    if kind == TF_KIND_TFIDF_TRANSFORMER:
+        return String("TfidfTransformer")
+    if kind == TF_KIND_FEATURE_HASHER:
+        return String("FeatureHasher")
+    return String("DictVectorizer")
+
+
+# ---------------------------------------------------------------- words
+
+
+@always_inline
+def _w(slot: _SlotPtr, k: Int, default: Float64) -> Float64:
+    return slot[].words[k] if k < len(slot[].words) else default
+
+
+def _tail_text(slot: _SlotPtr, mut at: Int, count: Int) raises -> String:
+    """`count` bytes packed eight a word from word `at` of the NEW words (advanced past them)."""
+    if count <= 0:
+        return String("")
+    if at + (count + 7) // 8 > len(slot[].words):
+        raise Error("member ABI: a TEXT_FEATURES state's text words are short")
+    var raw = List[UInt8](length=count, fill=UInt8(0))
+    unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(slot[].words.unsafe_ptr()) + 8 * at),
+                  count=count)
+    at += (count + 7) // 8
+    var t = String(StringSlice(unsafe_from_utf8=Span(raw)))
+    return t^
+
+
+struct _Tail(Movable):
+    """The texts hook's tail, read once per fit or transform."""
+
+    var encoding: String
+    var has_pattern: Bool
+    var pattern: String
+    var stop_kind: Int
+    var stop: List[String]
+    var vocab_kind: Int
+    var terms: List[String]
+    var indices: List[Int]
+
+    def __init__(out self):
+        self.encoding = String("utf-8")
+        self.has_pattern = True
+        self.pattern = String("(?u)\\b\\w\\w+\\b")
+        self.stop_kind = 0
+        self.stop = List[String]()
+        self.vocab_kind = 0
+        self.terms = List[String]()
+        self.indices = List[Int]()
+
+
+def _tail(slot: _SlotPtr) raises -> _Tail:
+    var t = _Tail()
+    if len(slot[].words) < TF_TAIL_FIRST:
+        return t^  # no hook ran: the defaults
+    var enc_len = Int(slot[].words[TF_TAIL_ENCODING])
+    var pat_len = Int(slot[].words[TF_TAIL_PATTERN])
+    t.stop_kind = Int(slot[].words[TF_TAIL_STOP_KIND])
+    var n_stop = Int(slot[].words[TF_TAIL_STOP_COUNT])
+    t.vocab_kind = Int(slot[].words[TF_TAIL_VOCAB_KIND])
+    var n_vocab = Int(slot[].words[TF_TAIL_VOCAB_COUNT])
+    var at = TF_TAIL_FIRST
+    t.encoding = _tail_text(slot, at, enc_len)
+    t.has_pattern = pat_len >= 0
+    t.pattern = _tail_text(slot, at, pat_len) if pat_len >= 0 else String("")
+    for _ in range(n_stop):  # small-loop(the stop list, once per fit)
+        var n = Int(slot[].words[at])
+        at += 1
+        t.stop.append(_tail_text(slot, at, n))
+    for _ in range(n_vocab):  # small-loop(the given vocabulary, once per fit)
+        var n = Int(slot[].words[at])
+        at += 1
+        t.terms.append(_tail_text(slot, at, n))
+        if t.vocab_kind == 2:
+            t.indices.append(Int(slot[].words[at]))
+            at += 1
+    return t^
+
+
+def _options_at(call: _CallPtr) -> Int:
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
+        return 0
+    return call[].params
+
+
+# ---------------------------------------------------------------- X as given
+
+
+def _view_address(view: MemberMatrix, item: Int) -> Int:
+    return view.data + view.offset * view.stride * item
+
+
+def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut lengths: List[Int64], mut owned: List[UInt8]) raises -> Int:
+    """The documents of a call (module note, METHODS): the address of their bytes back to back, their lengths in
+    `lengths`. input='filename': each item is a path, read here (the bytes then held in `owned`); 'file' refused."""
+    var x = call[].x
+    var y = call[].y
+    if not y.given():
+        raise Error("ValueError: Iterable over raw text documents expected, string object received.")
+    if x.given() and (x.dtype & 255) != MEMBER_U8:
+        raise Error("TypeError: " + what + " takes documents (str or bytes): the C library takes their bytes as X "
+            + "(MOJOLEARN_DTYPE_U8) and each one's length as y")
+    var total = x.rows * x.cols if x.given() else 0
+    lengths.clear()
+    var n = y.rows * y.cols
+    var dtype = y.dtype & 255
+    var summed = 0
+    for k in range(n):  # admission: one word per document
+        var v: Int
+        if dtype == MEMBER_I64:
+            v = Int(_I64P(unsafe_from_address=_view_address(y, 8))[k])
+        elif dtype == MEMBER_I32:
+            v = Int(_I32P(unsafe_from_address=_view_address(y, 4))[k])
+        else:
+            raise Error("TypeError: mojolearn core C API: the documents' lengths (y) are int64 or int32")
+        if v < 0:
+            raise Error("ValueError: document " + String(k) + " has a negative length")
+        lengths.append(Int64(v))
+        summed += v
+    if summed != total:
+        raise Error("ValueError: the documents' lengths must sum to X's " + String(total) + " bytes, got "
+            + String(summed))
+    var address = _view_address(x, 1) if x.given() else 0
+    var input = Int(_w(slot, TF_W_INPUT, 0.0))
+    if input == 2:
+        raise Error("ValueError: input='file' passes file objects, which the core cannot read: give input='content' "
+            + "(the documents themselves) or input='filename' (their paths)")
+    if input == 1:
+        owned.clear()
+        var at = 0
+        for k in range(n):  # one file read per document path
+            var raw = List[UInt8](length=Int(lengths[k]), fill=UInt8(0))
+            if lengths[k] > 0:
+                unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=address + at), count=Int(lengths[k]))
+            at += Int(lengths[k])
+            var path = String(StringSlice(unsafe_from_utf8=Span(raw)))
+            var bytes = corpus_run_read(path)
+            lengths[k] = Int64(len(bytes))
+            owned.extend(Span(bytes))
+        return Int(owned.unsafe_ptr())
+    return address
+
+
+def _analyzer(slot: _SlotPtr) raises -> TextAnalyzer:
+    var t = _tail(slot)
+    var enc = t.encoding.lower()
+    if enc != "utf-8" and enc != "utf8" and enc != "utf_8":
+        raise Error("ValueError: encoding " + py_str_repr(t.encoding) + " is not served: bytes documents are decoded "
+            + "as UTF-8 (encoding='utf-8'); give str documents for any other codec")
+    var lo = Int(_w(slot, TF_W_NGRAM, 1.0))
+    var hi = Int(_w(slot, TF_W_NGRAM + 1, 1.0))
+    var analyzer = Int(_w(slot, TF_W_ANALYZER, 0.0))
+    return text_analyzer_build(analyzer, _w(slot, TF_W_LOWER, 1.0) != 0.0, Int(_w(slot, TF_W_STRIP, 0.0)), lo, hi,
+                               Int(_w(slot, TF_W_DECODE, 0.0)), t.pattern, t.has_pattern, t.stop,
+                               t.stop_kind == 1, t.stop_kind != 0 and analyzer == 0)
+
+
+def _fixed_vocabulary(slot: _SlotPtr) raises -> Bool:
+    """`_validate_vocabulary`: a given vocabulary checked in scikit-learn's words and made the state's (True), else
+    False."""
+    var t = _tail(slot)
+    if t.vocab_kind == 0:
+        return False
+    var v = TextVocab()
+    if t.vocab_kind == 1:
+        for i in range(len(t.terms)):  # the given terms, in order
+            if t.terms[i] in v.index:
+                raise Error("ValueError: Duplicate term in vocabulary: " + py_str_repr(t.terms[i]))
+            v.index[t.terms[i].copy()] = len(v.terms)
+            v.terms.append(t.terms[i].copy())
+    else:
+        var n = len(t.terms)
+        var at = List[Int](length=n, fill=-1)
+        for i in range(n):  # the given (term, index) pairs
+            var j = t.indices[i]
+            if j < 0 or j >= n or at[j] >= 0:
+                if j >= 0 and j < n:
+                    raise Error("ValueError: Vocabulary contains repeated indices.")
+                raise Error("ValueError: Vocabulary of size " + String(n) + " doesn't contain index "
+                    + String(_first_missing(t.indices, n)) + ".")
+            at[j] = i
+        for j in range(n):  # the terms in column order
+            v.index[t.terms[at[j]].copy()] = j
+            v.terms.append(t.terms[at[j]].copy())
+    if len(v.terms) == 0:
+        raise Error("ValueError: empty vocabulary passed to fit")
+    slot[].vocab = v^
+    return True
+
+
+def _first_missing(indices: List[Int], n: Int) -> Int:
+    var seen = List[Bool](length=n, fill=False)
+    for i in range(len(indices)):  # small-loop(the given indices)
+        if indices[i] >= 0 and indices[i] < n:
+            seen[indices[i]] = True
+    for j in range(n):  # small-loop(the first index absent)
+        if not seen[j]:
+            return j
+    return n
+
+
+# ---------------------------------------------------------------- the answers
+
+
+def _put_csr(slot: _SlotPtr, var m: TextCsr):
+    slot[].indptr = m.indptr^
+    slot[].indices = m.indices^
+    slot[].data = m.data^
+    slot[].shape[0] = Int64(m.rows)
+    slot[].shape[1] = Int64(m.cols)
+    slot[].dense = List[Float64]()
+    slot[].dense_rows = 0
+
+
+def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) raises:
+    """TF-IDF's weights and norms of the state's CSR answer (x_prep/tfidf_body.mojo), in float32, on this library's
+    column: the device on a GPU column, the host's cores on the CPU column; the same row body."""
+    var nnz = len(slot[].data)
+    var rows = Int(slot[].shape[0])
+    if nnz == 0:
+        return
+    var vals = List[Float32](length=nnz, fill=Float32(0))
+    for k in range(nnz):  # the counts as float32 words (exact below 2**24)
+        vals[k] = Float32(slot[].data[k])
+    var idf = slot[].idf.copy() if use_idf else List[Float32](length=1, fill=Float32(1))
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        tfidf_csr_host(rows, Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
+                       Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), Int(idf.unsafe_ptr()), norm, use_idf, sublinear)
+    else:
+        tfidf_csr_device(rows, len(idf), Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
+                         Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), Int(idf.unsafe_ptr()), norm, use_idf,
+                         sublinear)
+    for k in range(nnz):  # the weights widened to float64 (exact)
+        slot[].data[k] = Float64(vals[k])
+    _ = len(idf)
+
+
+def _fit_idf(slot: _SlotPtr, df: List[Int], n_samples: Int):
+    """TfidfTransformer.fit's idf_ (use_idf), each column by `tfidf_idf`."""
+    var smooth = _w(slot, TF_W_SMOOTH, 1.0) != 0.0
+    slot[].idf = List[Float32](length=len(df), fill=Float32(0))
+    for c in range(len(df)):  # one weight per column (one float32 word each)
+        slot[].idf[c] = tfidf_idf(n_samples, df[c], smooth)
+
+
+def _not_fitted(slot: _SlotPtr, what: String) raises:
+    raise Error("NotFittedError: This " + tf_kind_name(slot[].kind) + " instance is not fitted yet. Call 'fit' with "
+        + "appropriate arguments before using " + what + ".")
+
+
+def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
+    """CountVectorizer / TfidfVectorizer fit and fit_transform (`fit_transform`: the vocabulary, the thresholds, the
+    counts; TfidfVectorizer then idf_ and the weights)."""
+    var lengths = List[Int64]()
+    var owned = List[UInt8]()
+    var docs = _documents(slot, call, "fit", lengths, owned)
+    var a = _analyzer(slot)
+    var fixed = _fixed_vocabulary(slot)
+    var terms = List[DocTerms]()
+    text_doc_terms(a, docs, lengths, terms)
+    if not fixed:
+        var v = text_vocabulary(terms)
+        if len(v.terms) == 0:
+            raise Error("ValueError: empty vocabulary; perhaps the documents only contain stop words")
+        text_limit_features(v, len(lengths), _w(slot, TF_W_MAX_DF, 1.0), _w(slot, TF_W_MAX_DF + 1, 0.0) != 0.0,
+                            _w(slot, TF_W_MIN_DF, 1.0), _w(slot, TF_W_MIN_DF + 1, 1.0) != 0.0,
+                            Int(_w(slot, TF_W_MAX_FEATURES, -1.0)))
+        slot[].vocab = v^
+    slot[].fixed = fixed
+    var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
+    _put_csr(slot, text_csr_from_terms(terms, slot[].vocab, binary))
+    _ = len(owned)
+    if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
+        var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
+        if use_idf:
+            var df = List[Int]()
+            csr_document_frequency(len(lengths), len(slot[].vocab.terms), Int(slot[].indptr.unsafe_ptr()),
+                                   Int(slot[].indices.unsafe_ptr()), df)
+            _fit_idf(slot, df, len(lengths))
+        else:
+            slot[].idf = List[Float32]()
+        if transform:
+            _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+    slot[].fitted = True
+
+
+def _count_transform(slot: _SlotPtr, call: _CallPtr) raises:
+    if not slot[].fitted:
+        # TfidfVectorizer.transform: check_is_fitted(msg="The TF-IDF vectorizer is not fitted") (idf_ needs a fit);
+        # CountVectorizer.transform: `_check_vocabulary` (a given vocabulary serves unfitted)
+        if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
+            raise Error("NotFittedError: The TF-IDF vectorizer is not fitted")
+        if not _fixed_vocabulary(slot):
+            raise Error("NotFittedError: Vocabulary not fitted or provided")
+        slot[].fixed = True
+    var lengths = List[Int64]()
+    var owned = List[UInt8]()
+    var docs = _documents(slot, call, "transform", lengths, owned)
+    var a = _analyzer(slot)
+    _put_csr(slot, text_csr_transform(a, docs, lengths, slot[].vocab, _w(slot, TF_W_BINARY, 0.0) != 0.0))
+    _ = len(owned)
+    if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
+        var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
+        _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+
+
+def _hashing_transform(slot: _SlotPtr, call: _CallPtr) raises:
+    """HashingVectorizer.transform: the hashed counts, then `normalize` (the row body without idf)."""
+    var lengths = List[Int64]()
+    var owned = List[UInt8]()
+    var docs = _documents(slot, call, "transform", lengths, owned)
+    var a = _analyzer(slot)
+    var n_features = Int(_w(slot, TF_W_N_FEATURES, 1048576.0))
+    _put_csr(slot, text_hash_documents(a, docs, lengths, n_features, _w(slot, TF_W_ALTERNATE, 1.0) != 0.0,
+                                       _w(slot, TF_W_BINARY, 0.0) != 0.0))
+    _ = len(owned)
+    var norm = Int(_w(slot, TF_W_NORM, 1.0))
+    if norm != TFIDF_NORM_NONE:
+        _tfidf_values(slot, False, norm, False)
+
+
+def _hashing_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """HashingVectorizer.fit / partial_fit: the parameters checked (`_validate_ngram_range`, the pattern), nothing kept
+    but `fitted`."""
+    if call[].y.given():
+        var lengths = List[Int64]()
+        var owned = List[UInt8]()
+        _ = _documents(slot, call, "fit", lengths, owned)
+    _ = _analyzer(slot)
+    slot[].fitted = True
+
+
+# ---------------------------------------------------------------- numeric X (TfidfTransformer, inverse_transform)
+
+
+struct _Matrix(Movable):
+    """A numeric X as a float32 CSR (rows' columns ascending), from a dense X as given or the admitted CSR block."""
+
+    var rows: Int
+    var cols: Int
+    var indptr: List[Int64]
+    var indices: List[Int32]
+    var data: List[Float32]
+
+    def __init__(out self):
+        self.rows = 0
+        self.cols = 0
+        self.indptr = List[Int64]()
+        self.indices = List[Int32]()
+        self.data = List[Float32]()
+
+
+def _dense_value(x: MemberMatrix, k: Int) raises -> Float64:
+    var d = x.dtype & 255
+    if d == MEMBER_F32:
+        return Float64(_F32P(unsafe_from_address=_view_address(x, 4))[k])
+    if d == MEMBER_F64:
+        return _F64P(unsafe_from_address=_view_address(x, 8))[k]
+    if d == MEMBER_I32:
+        return Float64(_I32P(unsafe_from_address=_view_address(x, 4))[k])
+    if d == MEMBER_I64:
+        return Float64(_I64P(unsafe_from_address=_view_address(x, 8))[k])
+    raise Error("TypeError: X must be a numeric array (float32, float64, int32 or int64) or a sparse matrix")
+
+
+def _matrix(call: _CallPtr) raises -> _Matrix:
+    var m = _Matrix()
+    var x = call[].x
+    m.rows = x.rows
+    m.cols = x.cols
+    m.indptr.append(0)
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=x.data)
+        var ptr = _I32P(unsafe_from_address=block[0])
+        var idx = _I32P(unsafe_from_address=block[1])
+        var val = _F32P(unsafe_from_address=block[2])
+        for r in range(m.rows):  # the admitted CSR's rows (int32 offsets widened once)
+            for k in range(Int(ptr[r]), Int(ptr[r + 1])):  # one row's stored entries (ascending: the admission's)
+                m.indices.append(idx[k])
+                m.data.append(val[k])
+            m.indptr.append(Int64(len(m.indices)))
+        return m^
+    for r in range(m.rows):  # a dense X's rows: its nonzero entries (csr_array(X) drops the zeros)
+        for c in range(m.cols):  # one row's columns, ascending
+            var v = _dense_value(x, r * m.cols + c)
+            if v != 0.0:
+                m.indices.append(Int32(c))
+                m.data.append(Float32(v))
+        m.indptr.append(Int64(len(m.indices)))
+    return m^
+
+
+def _transformer_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """TfidfTransformer.fit: n_features_in_ and (use_idf) idf_ from the columns' document frequencies."""
+    var m = _matrix(call)
+    slot[].n_features_in = m.cols
+    if _w(slot, TF_W_USE_IDF, 1.0) != 0.0:
+        var df = List[Int]()
+        csr_document_frequency(m.rows, m.cols, Int(m.indptr.unsafe_ptr()), Int(m.indices.unsafe_ptr()), df)
+        _fit_idf(slot, df, m.rows)
+    else:
+        slot[].idf = List[Float32]()
+    slot[].fitted = True
+
+
+def _transformer_transform(slot: _SlotPtr, call: _CallPtr) raises:
+    """TfidfTransformer.transform: X's stored values weighted and normed (a CSR answer whatever X's form)."""
+    if not slot[].fitted:
+        _not_fitted(slot, "transform")
+    var m = _matrix(call)
+    if m.cols != slot[].n_features_in:
+        raise Error("ValueError: X has " + String(m.cols) + " features, but TfidfTransformer is expecting "
+            + String(slot[].n_features_in) + " features as input.")
+    var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
+    var c = TextCsr()
+    c.rows = m.rows
+    c.cols = m.cols
+    c.indptr = m.indptr.copy()
+    c.indices = m.indices.copy()
+    c.data = List[Float64](length=len(m.data), fill=0.0)
+    for k in range(len(m.data)):  # the stored values (float32 words, exact in float64)
+        c.data[k] = Float64(m.data[k])
+    _put_csr(slot, c^)
+    _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+
+
+# ---------------------------------------------------------------- texts answers
+
+
+def _put_texts(slot: _SlotPtr, texts: List[String]):
+    slot[].names.clear()
+    slot[].name_lengths.clear()
+    for i in range(len(texts)):  # small-loop(the texts answered)
+        var b = texts[i].as_bytes()
+        for j in range(len(b)):  # small-loop(one text's bytes)
+            slot[].names.append(b[j])
+        slot[].name_lengths.append(Int64(len(b)))
+
+
+def _names(slot: _SlotPtr) raises:
+    """get_feature_names_out: the columns' names (the vocabulary in column order; DictVectorizer's feature_names_)."""
+    if not slot[].fitted:
+        if slot[].kind == TF_KIND_COUNT_VECTORIZER or slot[].kind == TF_KIND_TFIDF_VECTORIZER:
+            if not _fixed_vocabulary(slot):
+                raise Error("NotFittedError: Vocabulary not fitted or provided")
+        else:
+            _not_fitted(slot, "get_feature_names_out")
+    _put_texts(slot, slot[].vocab.terms)
+
+
+def _inverse_counts(slot: _SlotPtr, call: _CallPtr) raises:
+    """CountVectorizer.inverse_transform (and DictVectorizer's): each row's nonzero columns' names (and, for
+    DictVectorizer, the values): names texts, their lengths, each row's count."""
+    if not slot[].fitted and not _fixed_vocabulary(slot):
+        if slot[].kind == TF_KIND_DICT_VECTORIZER:
+            _not_fitted(slot, "inverse_transform")
+        raise Error("NotFittedError: Vocabulary not fitted or provided")
+    var m = _matrix(call)
+    var out = List[String]()
+    slot[].counts.clear()
+    slot[].values.clear()
+    for r in range(m.rows):  # every row, in order
+        var before = len(out)
+        for k in range(Int(m.indptr[r]), Int(m.indptr[r + 1])):  # the row's nonzero columns, ascending
+            var c = Int(m.indices[k])
+            if c >= len(slot[].vocab.terms):
+                raise Error("IndexError: index " + String(c) + " is out of bounds for axis 0 with size "
+                    + String(len(slot[].vocab.terms)))
+            out.append(slot[].vocab.terms[c].copy())
+            slot[].values.append(Float64(m.data[k]))
+        slot[].counts.append(Int64(len(out) - before))
+    _put_texts(slot, out)
+
+
+# ---------------------------------------------------------------- records (FeatureHasher, DictVectorizer)
+
+
+def _records(call: _CallPtr) raises -> TextRecords:
+    var at = _options_at(call)
+    if at == 0:
+        raise Error("ValueError: Sample sequence X is empty.")
+    return text_records_read(at, call[].param_count)
+
+
+def _hasher_transform(slot: _SlotPtr, call: _CallPtr) raises:
+    """FeatureHasher.transform: each sample's (feature, value) entries by input_type, hashed (`text_hash_row`)."""
+    var r = _records(call)
+    var input_type = Int(_w(slot, TF_W_INPUT, 0.0))
+    var n_features = Int(_w(slot, TF_W_N_FEATURES, 1048576.0))
+    var alternate = _w(slot, TF_W_ALTERNATE, 1.0) != 0.0
+    var n = len(r.kinds)
+    if n == 0:
+        raise Error("ValueError: Cannot vectorize empty sequence.")
+    if input_type == 2 and r.kinds[0] == TF_SAMPLE_TEXT:
+        raise Error("ValueError: Samples can not be a single string. The input must be an iterable over iterables "
+            + "of strings.")
+    var row_cols = List[List[Int]]()
+    var row_sums = List[List[Float64]]()
+    for s in range(n):  # the samples, in order (each one's hashing is the row body)
+        var feats = List[String]()
+        var vals = List[Float64]()
+        for i in range(r.starts[s], r.starts[s + 1]):  # the sample's items
+            ref it = r.items[i]
+            if input_type == 2:
+                if it.tag != TF_ITEM_ELEMENT or it.vkind != TF_VALUE_TEXT:
+                    raise Error("TypeError: feature names must be strings")
+                feats.append(it.text.copy())
+                vals.append(1.0)
+            else:
+                if it.tag != TF_ITEM_ENTRY or (input_type == 0 and r.kinds[s] != TF_SAMPLE_DICT):
+                    raise Error("TypeError: FeatureHasher(input_type=" + ("'dict'" if input_type == 0 else "'pair'")
+                        + ") takes " + ("dicts" if input_type == 0 else "(feature, value) pairs") + " as samples")
+                if it.vkind == TF_VALUE_TEXT:
+                    feats.append(it.key + "=" + it.text)
+                    vals.append(1.0)
+                elif it.vkind == TF_VALUE_NUMBER:
+                    feats.append(it.key.copy())
+                    vals.append(it.number)
+                else:
+                    raise Error("TypeError: float() argument must be a string or a real number, not '" + it.text
+                        + "'")
+        var cols = List[Int]()
+        var sums = List[Float64]()
+        text_hash_row(feats, vals, n_features, alternate, cols, sums)
+        row_cols.append(cols^)
+        row_sums.append(sums^)
+    _put_csr(slot, text_csr_of_sums(row_cols, row_sums, n_features, False))
+
+
+def _dict_vocab(slot: _SlotPtr, feats: List[List[String]]):
+    """DictVectorizer.fit's feature_names_ (first-seen order, sorted with sort=True) and vocabulary_."""
+    var v = TextVocab()
+    for s in range(len(feats)):  # the samples, in order
+        for j in range(len(feats[s])):  # the sample's features
+            if feats[s][j] not in v.index:
+                v.index[feats[s][j].copy()] = len(v.terms)
+                v.terms.append(feats[s][j].copy())
+    if _w(slot, TF_W_SORT, 1.0) != 0.0:
+        sort(v.terms)
+        v.index = Dict[String, Int]()
+        for i in range(len(v.terms)):  # the sorted names' positions
+            v.index[v.terms[i].copy()] = i
+    slot[].vocab = v^
+
+
+def _separator(slot: _SlotPtr) raises -> String:
+    var t = _tail(slot)
+    return t.encoding.copy() if len(slot[].words) >= TF_TAIL_FIRST else String("=")
+
+
+def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool) raises:
+    """DictVectorizer.fit / transform / fit_transform: the entries (`dict_vectorizer_features`), the names, the matrix
+    (each row's columns ascending, a repeated feature kept twice as scipy keeps it; sparse=False sums them densely)."""
+    var r = _records(call)
+    if len(r.kinds) == 0:
+        raise Error("ValueError: Sample sequence X is empty.")
+    var feats = List[List[String]]()
+    var values = List[List[Float64]]()
+    dict_vectorizer_features(r, _separator(slot), feats, values, fitting)
+    if fitting:
+        _dict_vocab(slot, feats)
+        slot[].fitted = True
+    elif not slot[].fitted:
+        _not_fitted(slot, "transform")
+    var cols = len(slot[].vocab.terms)
+    var sparse = _w(slot, TF_W_SPARSE, 1.0) != 0.0
+    var c = TextCsr()
+    c.rows = len(feats)
+    c.cols = cols
+    c.indptr.append(0)
+    for s in range(len(feats)):  # the samples, in order
+        var keys = List[Int]()
+        for j in range(len(feats[s])):  # the sample's features with a column (others dropped, as transform drops them)
+            var at = slot[].vocab.index.get(feats[s][j])
+            if at:
+                keys.append(at.value() * (1 << 32) + j)
+        sort(keys)
+        for k in range(len(keys)):  # the row's entries, columns ascending (equal columns in input order)
+            c.indices.append(Int32(keys[k] >> 32))
+            c.data.append(values[s][keys[k] & ((1 << 32) - 1)])
+        c.indptr.append(Int64(len(c.indices)))
+    if sparse:
+        _put_csr(slot, c^)
+        return
+    slot[].dense = List[Float64](length=c.rows * cols, fill=0.0)
+    slot[].dense_rows = c.rows
+    for r2 in range(c.rows):  # the rows, densely (repeated columns summed in input order: toarray())
+        for k in range(Int(c.indptr[r2]), Int(c.indptr[r2 + 1])):  # one row's entries
+            slot[].dense[r2 * cols + Int(c.indices[k])] += c.data[k]
+    slot[].indptr = List[Int64]()
+    slot[].indices = List[Int32]()
+    slot[].data = List[Float64]()
+    slot[].shape[0] = Int64(c.rows)
+    slot[].shape[1] = Int64(cols)
+
+
+def _dict_restrict(slot: _SlotPtr, call: _CallPtr) raises:
+    """DictVectorizer.restrict(support, indices=False): X is the support, a boolean mask (U8 / bool, or an int 0 / 1
+    array without indices) or the kept positions (indices=True: option word 0 is 1); the kept names keep their order."""
+    if not slot[].fitted:
+        _not_fitted(slot, "restrict")
+    var opt = _options_at(call)
+    var by_index = opt != 0 and _F64P(unsafe_from_address=opt)[0] != 0.0
+    var x = call[].x
+    var n = x.rows * x.cols if x.given() else 0
+    var keep = List[Int]()
+    for k in range(n):  # the support's elements
+        var v: Float64
+        if (x.dtype & 255) == MEMBER_U8:
+            v = Float64(_U8P(unsafe_from_address=_view_address(x, 1))[k])
+        else:
+            v = _dense_value(x, k)
+        if by_index:
+            var j = Int(v)
+            if j < 0 or j >= len(slot[].vocab.terms):
+                raise Error("IndexError: index " + String(j) + " is out of bounds for axis 0 with size "
+                    + String(len(slot[].vocab.terms)))
+            keep.append(j)
+        elif v != 0.0:
+            keep.append(k)
+    var v2 = TextVocab()
+    for i in range(len(keep)):  # the kept names, in the support's order
+        var name = slot[].vocab.terms[keep[i]].copy()
+        if name not in v2.index:
+            v2.index[name.copy()] = len(v2.terms)
+            v2.terms.append(name^)
+    slot[].vocab = v2^
+
+
+# ---------------------------------------------------------------- NEW, EXPORT, IMPORT
+
+
+def _new(call: _CallPtr) raises:
+    if call[].param_count < 1 or not call[].params:
+        raise Error("member ABI: a TEXT_FEATURES member takes its kind and its NEW words")
+    var words = _F64P(unsafe_from_address=call[].params)
+    var kind = Int(words[0])
+    if kind < TF_KIND_COUNT_VECTORIZER or kind > TF_KIND_DICT_VECTORIZER:
+        raise Error("member ABI: unknown TEXT_FEATURES member kind " + String(kind))
+    var slot = TfSlot()
+    slot.kind = kind
+    for i in range(call[].param_count):  # small-loop(the NEW words, once per construction)
+        slot.words.append(words[i])
+    call[].state = _STORE.mint(slot^)
+
+
+def _texts_view(mut buffer: List[UInt8]) -> MemberMatrix:
+    return MemberMatrix(Int(buffer.unsafe_ptr()), 1 if len(buffer) > 0 else 0, len(buffer), MEMBER_U8)
+
+
+def _fitted_blocks(slot: _SlotPtr):
+    slot[].vocab_bytes.clear()
+    slot[].vocab_lengths.clear()
+    for i in range(len(slot[].vocab.terms)):  # the vocabulary's texts in column order
+        var b = slot[].vocab.terms[i].as_bytes()
+        for j in range(len(b)):  # small-loop(one term's bytes)
+            slot[].vocab_bytes.append(b[j])
+        slot[].vocab_lengths.append(Int64(len(b)))
+    slot[].idf_out = List[Float64](capacity=len(slot[].idf))
+    for c in range(len(slot[].idf)):  # idf_ widened (exact)
+        slot[].idf_out.append(Float64(slot[].idf[c]))
+    slot[].scalars[0] = 1.0 if slot[].fitted else 0.0
+    slot[].scalars[1] = Float64(len(slot[].vocab.terms))
+    slot[].scalars[2] = 1.0 if slot[].fixed else 0.0
+    slot[].scalars[3] = Float64(slot[].n_features_in)
+
+
+def _export(slot: _SlotPtr, call: _CallPtr) raises:
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= TF_BLOCK_COUNT:
+            raise Error("member ABI: a TEXT_FEATURES member has " + String(TF_BLOCK_COUNT) + " blocks")
+        block = MEMBER_BLOCK_SCALARS if block == TF_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
+    if block == TF_B_INDPTR:
+        call[].dst = MemberMatrix(Int(slot[].indptr.unsafe_ptr()), 1, len(slot[].indptr), MEMBER_I64)
+    elif block == TF_B_INDICES:
+        call[].dst = MemberMatrix(Int(slot[].indices.unsafe_ptr()), 1, len(slot[].indices), MEMBER_I32)
+    elif block == TF_B_DATA:
+        call[].dst = MemberMatrix(Int(slot[].data.unsafe_ptr()), 1, len(slot[].data), MEMBER_F64)
+    elif block == TF_B_SHAPE:
+        call[].dst = MemberMatrix(Int(slot[].shape.unsafe_ptr()), 1, 2, MEMBER_I64)
+    elif block == TF_B_DENSE:
+        var cols = Int(slot[].shape[1])
+        call[].dst = MemberMatrix(Int(slot[].dense.unsafe_ptr()), slot[].dense_rows, cols, MEMBER_F64)
+    elif block == TF_B_NAMES:
+        call[].dst = _texts_view(slot[].names)
+    elif block == TF_B_NAME_LENGTHS:
+        call[].dst = MemberMatrix(Int(slot[].name_lengths.unsafe_ptr()), 1, len(slot[].name_lengths), MEMBER_I64)
+    elif block == TF_B_VOCAB:
+        _fitted_blocks(slot)
+        call[].dst = _texts_view(slot[].vocab_bytes)
+    elif block == TF_B_VOCAB_LENGTHS:
+        _fitted_blocks(slot)
+        call[].dst = MemberMatrix(Int(slot[].vocab_lengths.unsafe_ptr()), 1, len(slot[].vocab_lengths), MEMBER_I64)
+    elif block == TF_B_IDF:
+        if slot[].kind != TF_KIND_TFIDF_VECTORIZER and slot[].kind != TF_KIND_TFIDF_TRANSFORMER:
+            raise Error("AttributeError: '" + tf_kind_name(slot[].kind) + "' object has no attribute 'idf_'")
+        if not slot[].fitted:
+            raise Error("NotFittedError: " + tf_kind_name(slot[].kind) + " is not fitted yet. Call 'fit' with "
+                + "appropriate arguments before using this attribute.")
+        if _w(slot, TF_W_USE_IDF, 1.0) == 0.0:
+            raise Error("AttributeError: '" + tf_kind_name(slot[].kind) + "' object has no attribute 'idf_'")
+        _fitted_blocks(slot)
+        call[].dst = MemberMatrix(Int(slot[].idf_out.unsafe_ptr()), 1, len(slot[].idf_out), MEMBER_F64)
+    elif block == TF_B_COUNTS:
+        call[].dst = MemberMatrix(Int(slot[].counts.unsafe_ptr()), 1, len(slot[].counts), MEMBER_I64)
+    elif block == TF_B_VALUES:
+        call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()), 1, len(slot[].values), MEMBER_F64)
+    elif block == MEMBER_BLOCK_SCALARS:
+        _fitted_blocks(slot)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, TF_SCALAR_COUNT, MEMBER_F64)
+    else:
+        raise Error("member ABI: a TEXT_FEATURES member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = TF_BLOCK_COUNT
+
+
+def _import(slot: _SlotPtr, call: _CallPtr) raises:
+    """RESTORE: the fitted blocks back (the vocabulary's texts and lengths, idf_, the scalars); the answer blocks of a
+    SAVE are passed over; DONE checks the vocabulary's texts against their lengths."""
+    var x = call[].x
+    var block = call[].block
+    var n = x.rows * x.cols if x.given() else 0
+    if block == TF_B_VOCAB:
+        slot[].vocab_bytes = List[UInt8](length=n, fill=UInt8(0))
+        if n > 0:
+            unsafe_memcpy(dest=slot[].vocab_bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=x.data), count=n)
+    elif block == TF_B_VOCAB_LENGTHS:
+        slot[].vocab_lengths.clear()
+        for k in range(n):  # the terms' byte counts
+            slot[].vocab_lengths.append(_I64P(unsafe_from_address=x.data)[k])
+    elif block == TF_B_IDF:
+        slot[].idf.clear()
+        for k in range(n):  # idf_ (float32 words widened by EXPORT: narrowed back exactly)
+            slot[].idf.append(Float32(_F64P(unsafe_from_address=x.data)[k]))
+    elif block == MEMBER_BLOCK_SCALARS:
+        if n != TF_SCALAR_COUNT:
+            raise Error("member ABI: the TEXT_FEATURES scalars block is " + String(TF_SCALAR_COUNT) + " words")
+        var p = _F64P(unsafe_from_address=x.data)
+        slot[].fitted = p[0] != 0.0
+        slot[].fixed = p[2] != 0.0
+        slot[].n_features_in = Int(p[3])
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var v = TextVocab()
+    var at = 0
+    for i in range(len(slot[].vocab_lengths)):  # the terms cut from the texts
+        var m = Int(slot[].vocab_lengths[i])
+        if m < 0 or at + m > len(slot[].vocab_bytes):
+            raise Error("member ABI: a TEXT_FEATURES vocabulary's lengths exceed its texts")
+        var term = String(StringSlice(unsafe_from_utf8=Span(slot[].vocab_bytes)[at : at + m]))
+        v.index[term.copy()] = i
+        v.terms.append(term^)
+        at += m
+    slot[].vocab = v^
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    var kind = slot[].kind
+    if query == TF_Q_NAMES:
+        _names(slot)
+        return
+    if kind == TF_KIND_COUNT_VECTORIZER or kind == TF_KIND_TFIDF_VECTORIZER:
+        if query == TF_Q_FIT:
+            _count_fit(slot, call, False)
+        elif query == TF_Q_FIT_TRANSFORM:
+            _count_fit(slot, call, True)
+        elif query == TF_Q_TRANSFORM:
+            _count_transform(slot, call)
+        elif query == TF_Q_INVERSE:
+            _inverse_counts(slot, call)
+        else:
+            member_unsupported(tf_kind_name(kind), MEMBER_OP_TRANSFORM)
+    elif kind == TF_KIND_HASHING_VECTORIZER:
+        if query == TF_Q_FIT or query == TF_Q_PARTIAL_FIT:
+            _hashing_fit(slot, call)
+        elif query == TF_Q_TRANSFORM or query == TF_Q_FIT_TRANSFORM:
+            if query == TF_Q_FIT_TRANSFORM:
+                _hashing_fit(slot, call)
+            _hashing_transform(slot, call)
+        else:
+            member_unsupported(tf_kind_name(kind), MEMBER_OP_TRANSFORM)
+    elif kind == TF_KIND_TFIDF_TRANSFORMER:
+        if query == TF_Q_FIT:
+            _transformer_fit(slot, call)
+        elif query == TF_Q_FIT_TRANSFORM:
+            _transformer_fit(slot, call)
+            _transformer_transform(slot, call)
+        elif query == TF_Q_TRANSFORM:
+            _transformer_transform(slot, call)
+        else:
+            member_unsupported(tf_kind_name(kind), MEMBER_OP_TRANSFORM)
+    elif kind == TF_KIND_FEATURE_HASHER:
+        if query == TF_Q_FIT:
+            slot[].fitted = True
+        elif query == TF_Q_TRANSFORM or query == TF_Q_FIT_TRANSFORM:
+            _hasher_transform(slot, call)
+        else:
+            member_unsupported(tf_kind_name(kind), MEMBER_OP_TRANSFORM)
+    else:
+        if query == TF_Q_FIT:
+            _dict_transform(slot, call, True)
+        elif query == TF_Q_FIT_TRANSFORM:
+            _dict_transform(slot, call, True)
+        elif query == TF_Q_TRANSFORM:
+            _dict_transform(slot, call, False)
+        elif query == TF_Q_INVERSE:
+            _inverse_counts(slot, call)
+        elif query == TF_Q_RESTRICT:
+            _dict_restrict(slot, call)
+        else:
+            member_unsupported(tf_kind_name(kind), MEMBER_OP_TRANSFORM)
+
+
+def _tf_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return _CAPABILITIES
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _ = _STORE.release(call[].state)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        raise Error("NotImplementedError: mojolearn core: a TEXT_FEATURES member's outputs are data-sized: call the "
+            + "method with mojolearn_member_call_named and read its RESULT")
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+    if operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
+        return 0
+    if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        member_unsupported(tf_kind_name(slot[].kind), operation)
+    _call(slot, call, call[].block)
+    return 0
+
+
+def tf_member_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the TEXT_FEATURES family (schema `MEMBER_ABI`)."""
+    try:
+        var word = _tf_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
