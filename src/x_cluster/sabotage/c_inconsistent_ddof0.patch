@@ -1,0 +1,13 @@
+diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
+index c849191d49..cbac6b1045 100644
+--- a/x_cluster/tree_bodies.mojo
++++ b/x_cluster/tree_bodies.mojo
+@@ -99,7 +99,7 @@ def tree_walk_cell[KIND: Int](
+         var std = Float32(0)
+         if count >= 2:
+             var var_num = ftz(ss - ftz(identical_div(ftz(identical_mul(s, s)), c)))
+-            var variance = ftz(identical_div(var_num, Float32(count - 1)))
++            var variance = ftz(identical_div(var_num, Float32(count)))  # SABOTAGE coverage-c-inconsistent-ddof0 (lane w530-t9, 2026-12-20)
+             if variance > Float32(0):
+                 std = identical_sqrt(variance)
+         var coef = Float32(0)

@@ -1,0 +1,11 @@
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -317,7 +317,7 @@
+                 best = v
+                 bi = j
+                 break
+-            if v < best:
++            if v > best:  # SABOTAGE distance-argmin (lane w530-t3): the farthest row kept, both columns
+                 best = v
+                 bi = j
+     idx.unsafe_store(base + i, Int64(bi))

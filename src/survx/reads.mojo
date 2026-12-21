@@ -39,7 +39,9 @@ from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dexp,
 from survival.common import tasks_for
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.cox import COX_SURVIVAL_FUNCTION, cox_predict_body, cox_predict_at_body
-from survx.dmath import d_log_q, d_softplus, d_aft_expectation
+from survx.dmath import d_aft_expectation
+from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (survx/dmath d_softplus deleted)
+from core.tails_d64 import d_log_ndtr  # lane w530-t2: log Q(w) = log_ndtr(-w), the one tail body (d_log_q deleted)
 
 comptime READ_AFT = 1
 comptime READ_CSH = 2
@@ -139,11 +141,11 @@ def aft_read_body(i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int, 
         if dgt(tc, D64_ZERO):
             var w = dmul(dsub(dlog(tc), eta), inv)
             if kind == _LOGNORMAL:
-                var lq = d_log_q(w)
+                var lq = d_log_ndtr(dneg(w))
                 surv = dexp(lq)
                 cum = dneg(lq)
             elif kind == _LOGLOGISTIC:
-                cum = d_softplus(w)
+                cum = sd_softplus_core(w)
                 surv = dexp(dneg(cum))
             else:
                 cum = dexp(w)

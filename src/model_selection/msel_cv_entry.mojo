@@ -118,8 +118,9 @@ from model_selection.msel_route_entries import meta_route_entries  # lane untang
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.result_store import ResultNesting  # lane w27-core: a multi-output predict_proba's LIST
 from core.fn_entry_kit import (
-    fn_text, fn_numbers, fn_word_int, fn_given, field_bytes, field_vector, field_matrix, field_f64, field_i64, field_text,
+    fn_text, fn_numbers, field_bytes, field_vector, field_matrix, field_f64, field_i64, field_text,
 )
+from core.fn_words import fn_given, fn_word_int
 from core.member_schema_text import schema_float_fixed
 from model_selection.msel_search_run import (
     MSEL_TARGETS_COUNT, MSEL_TARGETS_N, MSEL_TARGETS_SEED, MSEL_TARGETS_ROUTE, MSEL_TARGETS_MEANS,

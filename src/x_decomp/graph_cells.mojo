@@ -192,25 +192,180 @@ def join_pair(a: Int, b: Int, n: Int, C: Int, start: I32Ptr, mem: I32Ptr, rv: F3
     W.unsafe_store(bj * n + bi, e)
 
 
+# ---------------------------------------------------------------- THE SHORTEST-PATH ROW (one body)
+#
+# Lane w530-t7 (2026-12-20; AGENTS.md "One body per operation", "What we compute and is useful, we expose"): ONE
+# Dijkstra row for every shortest path this library computes, on every column: Isomap's geodesic rows (the device
+# kernel `dijkstra_kernel` of x_decomp/device.mojo and the host rows of `HostExec.dijkstra_rows`, which ran a second
+# copy on its own heap in x_decomp/host_graph.mojo, deleted here) and the public `sparse.csgraph.shortest_path`,
+# `sparse.csgraph.dijkstra` and `utils.graph.single_source_shortest_path_length` (x_neighbors/csgraph_run.mojo, both
+# columns). The arcs (compressed rows: node u's arcs rp[u] .. rp[u + 1] - 1, to adj[e] with weight wt[e]) carry
+# their final weights: the undirected rule of DEVIATION 5314 (`undirected_arc_weight`), unweighted's 1 and the
+# admission's refusals are applied once per arc when the arcs are built, never per source.
+#
+# THE TIE RULE (the same on every column, whatever the order of the arcs within a node or of the launch): the node
+# settled next is the unsettled reached node of least distance, ties to the LOWER index (a binary heap on (distance,
+# index), a total order: the pop sequence depends only on the keys); a relaxation writes `add(best, w)` (the cell's
+# flushed add) when the node is unreached or the sum is strictly smaller; a predecessor ties (an equal sum) to the
+# LOWER index. Each distance is the exact minimum of sums formed alike (the visiting order cannot reach it: DEVIATION
+# 5314), each predecessor the lowest-index node achieving it among the nodes settled before it, and each origin
+# (min_only) its predecessor's: none of them depends on the order of the arcs.
+
+
+@always_inline
+def undirected_arc_weight(a: Float32, b: Float32) -> Float32:
+    """DEVIATION 5314 (PIN; row 137): an undirected edge weighs the smaller nonzero of W[u, v] and W[v, u], each read
+    through `ftz` (0: no edge). Isomap's dense graphs; `sparse.csgraph` gets the same minimum by relaxing both arcs."""
+    var x = ftz(a)
+    var y = ftz(b)
+    var w = x
+    if w == Float32(0) or (y != Float32(0) and y < w):
+        w = y
+    return w
+
+
+@always_inline
+def sp_less(dist: F32Ptr, db: Int, a: Int, b: Int) -> Bool:
+    """Heap order: the smaller distance, ties to the LOWER index."""
+    var da = dist.unsafe_load(db + a)
+    var dv = dist.unsafe_load(db + b)
+    return da < dv or (da == dv and a < b)
+
+
+@always_inline
+def sp_up(heap: I32Ptr, pos: I32Ptr, dist: F32Ptr, db: Int, pb: Int, hb: Int, at: Int):
+    var k = at
+    var x = Int(heap.unsafe_load(hb + k))
+    while k > 0:
+        var p = (k - 1) // 2
+        var y = Int(heap.unsafe_load(hb + p))
+        if not sp_less(dist, db, x, y):
+            break
+        heap.unsafe_store(hb + k, Int32(y))
+        pos.unsafe_store(pb + y, Int32(k))
+        k = p
+    heap.unsafe_store(hb + k, Int32(x))
+    pos.unsafe_store(pb + x, Int32(k))
+
+
+@always_inline
+def sp_down(heap: I32Ptr, pos: I32Ptr, dist: F32Ptr, db: Int, pb: Int, hb: Int, size: Int):
+    var k = 0
+    var x = Int(heap.unsafe_load(hb))
+    while True:
+        var c = 2 * k + 1
+        if c >= size:
+            break
+        var cy = Int(heap.unsafe_load(hb + c))
+        if c + 1 < size:
+            var c2 = Int(heap.unsafe_load(hb + c + 1))
+            if sp_less(dist, db, c2, cy):
+                c = c + 1
+                cy = c2
+        if not sp_less(dist, db, cy, x):
+            break
+        heap.unsafe_store(hb + k, Int32(cy))
+        pos.unsafe_store(pb + cy, Int32(k))
+        k = c
+    heap.unsafe_store(hb + k, Int32(x))
+    pos.unsafe_store(pb + x, Int32(k))
+
+
+#: SciPy's "no predecessor" (scipy.sparse.csgraph's NULL_IDX).
+comptime SP_NO_PRED = Int32(-9999)
+
+
+@always_inline
+def sp_row[PRED: Bool, LIMIT: Bool](
+    rp: I32Ptr, adj: I32Ptr, wt: F32Ptr, dist: F32Ptr, pred: I32Ptr, origin: I32Ptr, heap: I32Ptr, pos: I32Ptr,
+    sources: I32Ptr, s0: Int, s_count: Int, db: Int, pb: Int, hb: Int, n: Int, unreached: Float32, limit: Float32,
+) -> Int:
+    """Shortest paths from a set of sources over the arcs (rp, adj, wt) (module note: THE TIE RULE): the sources are
+    sources[s0 .. s0 + s_count - 1], or the one node s0 when s_count is 0 (a repeated source counts once). dist[db ..
+    db + n - 1] receives the distances (`unreached` for a node no path reaches); `PRED`: pred[db ..] each node's
+    predecessor (SP_NO_PRED for a source and an unreached node) and origin[db ..] the source its path starts from
+    (SP_NO_PRED unreached); `LIMIT`: a sum above `limit` relaxes nothing (scipy's `limit`: such a node stays
+    unreached). pos[pb .. pb + n - 1] is int scratch (-1 not queued, -2 finished, else the heap slot) and heap[hb ..
+    hb + n - 1] the heap. A weight is never negative here (the builders refuse it). Returns the nodes reached."""
+    for v in range(n):  # one source set's row (the cell's own row, written once)
+        dist.unsafe_store(db + v, unreached)
+        pos.unsafe_store(pb + v, Int32(-1))
+        comptime if PRED:
+            pred.unsafe_store(db + v, SP_NO_PRED)
+            origin.unsafe_store(db + v, SP_NO_PRED)
+    var size = 0
+    var count = s_count if s_count > 0 else 1
+    for k in range(count):  # the sources
+        var s = s0 if s_count == 0 else Int(sources.unsafe_load(s0 + k))
+        if Int(pos.unsafe_load(pb + s)) != -1:
+            continue
+        dist.unsafe_store(db + s, Float32(0))
+        comptime if PRED:
+            origin.unsafe_store(db + s, Int32(s))
+        heap.unsafe_store(hb + size, Int32(s))
+        pos.unsafe_store(pb + s, Int32(size))
+        size += 1
+        sp_up(heap, pos, dist, db, pb, hb, size - 1)
+    var reached = 0
+    while size > 0:  # Dijkstra's settle steps (each depends on the one before)
+        var u = Int(heap.unsafe_load(hb))
+        size -= 1
+        pos.unsafe_store(pb + u, Int32(-2))
+        if size > 0:
+            heap.unsafe_store(hb, heap.unsafe_load(hb + size))
+            sp_down(heap, pos, dist, db, pb, hb, size)
+        reached += 1
+        var best = dist.unsafe_load(db + u)
+        for e in range(Int(rp.unsafe_load(u)), Int(rp.unsafe_load(u + 1))):  # u's arcs
+            var v = Int(adj.unsafe_load(e))
+            var pv = Int(pos.unsafe_load(pb + v))
+            if pv == -2:
+                continue
+            var nd = add(best, wt.unsafe_load(e))
+            comptime if LIMIT:
+                if not (nd <= limit):
+                    continue
+            if pv == -1 or nd < dist.unsafe_load(db + v):
+                dist.unsafe_store(db + v, nd)
+                comptime if PRED:
+                    pred.unsafe_store(db + v, Int32(u))
+                    origin.unsafe_store(db + v, origin.unsafe_load(db + u))
+                if pv == -1:
+                    heap.unsafe_store(hb + size, Int32(v))
+                    pos.unsafe_store(pb + v, Int32(size))
+                    size += 1
+                    sp_up(heap, pos, dist, db, pb, hb, size - 1)
+                else:
+                    sp_up(heap, pos, dist, db, pb, hb, pv)
+            else:
+                comptime if PRED:
+                    if nd == dist.unsafe_load(db + v) and Int32(u) < pred.unsafe_load(db + v):
+                        pred.unsafe_store(db + v, Int32(u))
+                        origin.unsafe_store(db + v, origin.unsafe_load(db + u))
+    return reached
+
+
 @always_inline
 def arc_count_row(u: Int, W: F32Ptr, n: Int, cnt: I32Ptr):
-    """`dijkstra_arc_count` for one node: v with W[u, v] or W[v, u] nonzero."""
+    """The arcs of node u of Isomap's dense graph W (0 = no edge): v != u whose undirected weight (DEVIATION 5314,
+    `undirected_arc_weight`) is nonzero."""
     var c = 0
     for v in range(n):
-        if W.unsafe_load(u * n + v) != Float32(0) or W.unsafe_load(v * n + u) != Float32(0):
+        if v != u and undirected_arc_weight(W.unsafe_load(u * n + v), W.unsafe_load(v * n + u)) != Float32(0):
             c += 1
     cnt.unsafe_store(u, Int32(c))
 
 
 @always_inline
-def arc_fill_row(u: Int, W: F32Ptr, n: Int, rp: I32Ptr, adj: I32Ptr, wa: F32Ptr, wb: F32Ptr):
-    """`dijkstra_arcs` for one node: its arcs ascending from rp[u]."""
+def arc_fill_row(u: Int, W: F32Ptr, n: Int, rp: I32Ptr, adj: I32Ptr, wt: F32Ptr):
+    """`arc_count_row`'s arcs of node u, ascending from rp[u], each with its undirected weight (the rule applied once
+    per arc here, never per source)."""
     var e = Int(rp.unsafe_load(u))
     for v in range(n):
-        var x = W.unsafe_load(u * n + v)
-        var y = W.unsafe_load(v * n + u)
-        if x != Float32(0) or y != Float32(0):
+        if v == u:
+            continue
+        var w = undirected_arc_weight(W.unsafe_load(u * n + v), W.unsafe_load(v * n + u))
+        if w != Float32(0):
             adj.unsafe_store(e, Int32(v))
-            wa.unsafe_store(e, x)
-            wb.unsafe_store(e, y)
+            wt.unsafe_store(e, w)
             e += 1

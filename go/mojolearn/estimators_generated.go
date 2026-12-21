@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 334142095815704768
+const schemaHash int64 = 842344588809537486
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -13807,7 +13807,7 @@ var phenoGraphInfo = &estimatorInfo{name: "PhenoGraph", params: paramsOf[PhenoGr
 
 // HDBSCAN is Hierarchical density-based clustering (HDBSCAN).
 //
-// Make it with NewHDBSCAN; its parameters are the fields of HDBSCANParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHDBSCAN checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHDBSCAN makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHDBSCAN makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHDBSCANFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-hdbscan-2.
+// Make it with NewHDBSCAN; its parameters are the fields of HDBSCANParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHDBSCAN checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHDBSCAN makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHDBSCAN makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHDBSCANFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-hdbscan-3.
 //
 // The X of Fit, FitPredict, ApproximatePredict, MembershipVector may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HDBSCAN struct {
@@ -14093,6 +14093,11 @@ func (e *AgglomerativeClustering) Distances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "distances_")
 }
 
+// LinkageMatrix returns the fitted attribute linkage_matrix_: Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster.
+func (e *AgglomerativeClustering) LinkageMatrix() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "linkage_matrix_")
+}
+
 // NClusters returns the fitted attribute n_clusters_: Number of clusters found.
 func (e *AgglomerativeClustering) NClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_clusters_")
@@ -14116,7 +14121,7 @@ func (e *AgglomerativeClustering) NLeaves() (int64, error) {
 var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", params: paramsOf[AgglomerativeClusteringParams], wrap: wrapAs[AgglomerativeClustering], fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "_fit_X", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
+var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", params: paramsOf[AgglomerativeClusteringParams], wrap: wrapAs[AgglomerativeClustering], fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "_fit_X", "distances_", "linkage_matrix_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
 
 // IsolationForest is Isolation Forest anomaly detector with scikit-learn's interface.
 //

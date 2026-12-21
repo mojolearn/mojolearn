@@ -1,0 +1,13 @@
+diff --git a/core/special_scalar.mojo b/core/special_scalar.mojo
+index 040c80440d..7c280ebb8f 100644
+--- a/core/special_scalar.mojo
++++ b/core/special_scalar.mojo
+@@ -194,7 +194,7 @@ def special_lgamma(x_in: Float32) -> Float32:
+         return special_inf()
+     var tf = _frac_half(x)
+     var s = abs(ftz(identical_sin(_mul(SPECIAL_PI, tf[0]))))
+-    var r = _sub(SPECIAL_LOG_PI, ftz(identical_log(s)))
++    var r = _sub(SPECIAL_HALF_LOG_2PI, ftz(identical_log(s)))  # SABOTAGE special-f32-reflection: log(2 pi)/2 for log(pi)
+     return _sub(r, special_lgamma_pos(_sub(Float32(1), x)))
+ 
+ 

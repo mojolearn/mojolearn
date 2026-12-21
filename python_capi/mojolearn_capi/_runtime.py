@@ -9032,6 +9032,10 @@ def _sparse_fields(result, name, read=None):
     RESULT's `_result_form` answer: each part copied from the address it lists, no core call (lane fields-form; was
     2 to 3 calls per part)."""
     directory = read[3] if read is not None else None
+    if directory is not None and name in directory and name + ".shape" not in directory:
+        # a "sparse" output whose form follows its input (sparse.csgraph.laplacian, as SciPy: a dense csgraph's
+        # Laplacian is dense): the core wrote the field NAME itself, a dense array, read as any other field
+        return _result_field(result, name, None, directory)
     shape = _result_field(result, name + ".shape", None, directory)
     shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape))
     return SparseOutput(_result_field(result, name + ".data", None, directory),

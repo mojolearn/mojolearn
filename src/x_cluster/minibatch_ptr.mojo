@@ -19,7 +19,7 @@ an upload from a raw host pointer runs at ~2 ms per 64 MB.
 Here X is uploaded from the caller's pointer (`ctx.enqueue_copy(src_ptr=)`,
 no host list), and X is never read on the host: the validation and init
 samples and the picked init centers are gathered from the resident X on
-the device (`_gather_slot`, `_kpp_indices_slot`; lane cpu3-core). Everything
+the device (`_gather_slot` and the one k-means++ body; lane cpu3-core). Everything
 else is `minibatch_fit`'s FAST path word for word (the same seeded draws in
 the same order, `ops.minibatch_fast` for the steps, `nearest_all` for the
 labels), so a fit returns what the copying path returns. Unit weights only
@@ -34,7 +34,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from x_cluster.bodies import SplitMix64
 from core.fold_x_device import fold_x_fill
 from x_cluster.common import nearest_all, sum_f64
-from x_cluster.post_bodies import FM_VAL
+from cluster.plus_plus_cells import FM_VAL
 from x_cluster.device_ops import DeviceOps
 from x_cluster.minibatch import MiniBatchParams, minibatch_fit
 from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
@@ -98,7 +98,7 @@ comptime MBK_DEVSCAN_ANY = MBK_FAST_DEVSCAN or MBK_IDN_RESIDENT
 comptime XPtr = MutPointer[Float32, MutUntrackedOrigin]
 
 
-# `minibatch_entry_ptr` (the FAST zero-copy entry) and its helpers `_gather_slot` and `_kpp_indices_slot`, with the
+# `minibatch_entry_ptr` (the FAST zero-copy entry) and its helper `_gather_slot`, with the
 # TOMBSTONES inside them, live in x_cluster/minibatch_ptr_fast.mojo, a fast-only module:
 # x_cluster/device_execution.mojo imports the entry inside `comptime if MBK_ZEROCOPY`.
 

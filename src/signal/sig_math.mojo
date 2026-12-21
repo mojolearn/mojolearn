@@ -15,8 +15,8 @@ reads; it must be the same words on every host (x86-64 and arm64 libm differ in 
   * add, subtract, divide and `sqrt` are IEEE-754 correctly rounded operations, the same on every host;
   * `exp`, `log` and `pow` are the tree's portable float64 seams (`checks/numerics.mojo` identical_exp64 /
     identical_log64 / identical_pow64);
-  * `sinpi64(x)` = sin(pi x) and `cospi64(x)` = cos(pi x) are defined here. The reduction is exact (module note at
-    `_reduce`), so the argument enters the polynomial with no reduction error; the polynomials are the Taylor series
+  * `sinpi64(x)` = sin(pi x) and `cospi64(x)` = cos(pi x) are core/d64_math.mojo's `dsinpi` / `dcospi`. The reduction is exact (at
+    d64_math's `_reduce`), so the argument enters the polynomial with no reduction error; the polynomials are the Taylor series
     through x^17 / x^18 on [0, pi/4] (truncation below 1e-19), evaluated by Horner in x^2 with the pinned product.
     The FFT family's twiddle rule (x_fft/fft_plan.mojo `fft_cos_sin64`) serves angles 2 pi t / n with integer t, n;
     `sinpi64` / `cospi64` serve any real argument (a cutoff frequency, a Tukey taper). Where a window's angle IS a
@@ -24,27 +24,10 @@ reads; it must be the same words on every host (x86-64 and arm64 libm differ in 
 """
 from std.math import floor, sqrt
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
+from core.d64_words import dw, dv
+from core.d64_math import dsinpi, dcospi
 
 comptime PI64: Float64 = 3.141592653589793
-
-# Taylor coefficients (exact rationals rounded once to float64 at compile time).
-comptime _S1: Float64 = -1.0 / 6.0
-comptime _S2: Float64 = 1.0 / 120.0
-comptime _S3: Float64 = -1.0 / 5040.0
-comptime _S4: Float64 = 1.0 / 362880.0
-comptime _S5: Float64 = -1.0 / 39916800.0
-comptime _S6: Float64 = 1.0 / 6227020800.0
-comptime _S7: Float64 = -1.0 / 1307674368000.0
-comptime _S8: Float64 = 1.0 / 355687428096000.0
-comptime _C1: Float64 = -1.0 / 2.0
-comptime _C2: Float64 = 1.0 / 24.0
-comptime _C3: Float64 = -1.0 / 720.0
-comptime _C4: Float64 = 1.0 / 40320.0
-comptime _C5: Float64 = -1.0 / 3628800.0
-comptime _C6: Float64 = 1.0 / 479001600.0
-comptime _C7: Float64 = -1.0 / 87178291200.0
-comptime _C8: Float64 = 1.0 / 20922789888000.0
-comptime _C9: Float64 = -1.0 / 6402373705728000.0
 
 
 @always_inline
@@ -53,87 +36,22 @@ def m64(a: Float64, b: Float64) -> Float64:
     return identical_mul64(a, b)
 
 
-@always_inline
-def _horner(p: Float64, x2: Float64, c: Float64) -> Float64:
-    return m64(p, x2) + c
-
-
-def _sin_poly(r: Float64) -> Float64:
-    """sin(pi r) for 0 <= r <= 1/4."""
-    var x = m64(r, PI64)
-    var x2 = m64(x, x)
-    var ps = _horner(_S8, x2, _S7)
-    ps = _horner(ps, x2, _S6)
-    ps = _horner(ps, x2, _S5)
-    ps = _horner(ps, x2, _S4)
-    ps = _horner(ps, x2, _S3)
-    ps = _horner(ps, x2, _S2)
-    ps = _horner(ps, x2, _S1)
-    ps = _horner(ps, x2, Float64(1))
-    return m64(x, ps)
-
-
-def _cos_poly(r: Float64) -> Float64:
-    """cos(pi r) for 0 <= r <= 1/4."""
-    var x = m64(r, PI64)
-    var x2 = m64(x, x)
-    var pc = _horner(_C9, x2, _C8)
-    pc = _horner(pc, x2, _C7)
-    pc = _horner(pc, x2, _C6)
-    pc = _horner(pc, x2, _C5)
-    pc = _horner(pc, x2, _C4)
-    pc = _horner(pc, x2, _C3)
-    pc = _horner(pc, x2, _C2)
-    pc = _horner(pc, x2, _C1)
-    return _horner(pc, x2, Float64(1))
-
-
-def _reduce(x: Float64) -> Float64:
-    """|x| mod 2, in [0, 2). EXACT: with a = |x| and f = floor(a / 2) (a / 2 and floor are exact), a - 2 f is a
-    difference of two floats within a factor of two of each other (a >= 2 f >= a - 2 and, for a >= 2, 2 f >= a / 2),
-    so Sterbenz's lemma makes it exact; for a < 2 it is a itself."""
-    var a = abs(x)
-    if a < Float64(2):
-        return a
-    # w95-census-c (2026-12-14): 2 f pinned (exact either way; pinned so no build fuses it: census site _cwt)
-    return a - m64(Float64(2), floor(a * Float64(0.5)))
+# Lane w530-t1 (2026-12-20): sin(pi x), cos(pi x) and I0 are the product's ONE bodies over binary64 words
+# (core/d64_math.mojo `dsinpi`, `dcospi`, `dbessel_i0`: the public `special.sinpi` / `special.cospi` / `special.i0`
+# and the device designs'), which were this file's functions statement for statement; this file's own host copies
+# (the reduction `_reduce`, the polynomials `_sin_poly` / `_cos_poly`, their Taylor coefficients and `bessel_i0_64`)
+# are deleted, and `sinpi64` / `cospi64` call the bodies on the double's word (a bitcast each way). The words are
+# the copies' words: the same IEEE operations in the same order (the reduction's floor is exact either way).
 
 
 def sinpi64(x: Float64) -> Float64:
-    """sin(pi x) for any finite x: sin(pi x) = -sin(-pi x); r = |x| mod 2 (exact); r >= 1 flips the sign (r - 1 exact
-    by Sterbenz); r > 1/2 folds to 1 - r (exact); r <= 1/4 the sine polynomial, else the cosine one at 1/2 - r
-    (exact). Integers give +-0 exactly."""
-    var sign = Float64(-1) if x < Float64(0) else Float64(1)
-    var r = _reduce(x)
-    if r >= Float64(1):
-        sign = -sign
-        r = r - Float64(1)
-    if r > Float64(0.5):
-        r = Float64(1) - r
-    var v: Float64
-    if r <= Float64(0.25):
-        v = _sin_poly(r)
-    else:
-        v = _cos_poly(Float64(0.5) - r)
-    return sign * v
+    """sin(pi x) for any finite x, the exact reduction (core/d64_math.mojo `dsinpi`). Integers give +-0 exactly."""
+    return dv(dsinpi(dw(x)))
 
 
 def cospi64(x: Float64) -> Float64:
-    """cos(pi x) for any finite x: even in x; r = |x| mod 2 (exact); r >= 1 folds to 2 - r (exact); r > 1/2 flips
-    the sign and folds to 1 - r (exact); r <= 1/4 the cosine polynomial, else the sine one at 1/2 - r."""
-    var r = _reduce(x)
-    if r >= Float64(1):
-        r = Float64(2) - r
-    var sign = Float64(1)
-    if r > Float64(0.5):
-        sign = Float64(-1)
-        r = Float64(1) - r
-    var v: Float64
-    if r <= Float64(0.25):
-        v = _cos_poly(r)
-    else:
-        v = _sin_poly(Float64(0.5) - r)
-    return sign * v
+    """cos(pi x) for any finite x, the exact reduction (core/d64_math.mojo `dcospi`)."""
+    return dv(dcospi(dw(x)))
 
 
 def exp64(x: Float64) -> Float64:
@@ -151,22 +69,6 @@ def pow64(x: Float64, p: Float64) -> Float64:
 def sqrt64(x: Float64) -> Float64:
     """IEEE-754 square root (correctly rounded on every host)."""
     return sqrt(x)
-
-
-def bessel_i0_64(x: Float64) -> Float64:
-    """The modified Bessel function I0(x) by its power series sum_k ((x/2)^2k / (k!)^2), terms added in ascending k
-    (all positive: no cancellation). STOPPING RULE (a decision on a float64 word): stop after the first term t with
-    t <= sum * 2^-54 (ties stop), or after 1000 terms. The same words on every host."""
-    var q = m64(Float64(0.25), m64(x, x))  # (x/2)^2
-    var term = Float64(1)
-    var total = Float64(1)
-    for k in range(1, 1001):  # driver-loop: over the series' terms (bounded, stops on the pinned test above)
-        var kk = Float64(k)
-        term = m64(term, q) / m64(kk, kk)
-        total = total + term
-        if term <= m64(total, Float64(5.551115123125783e-17)):
-            break
-    return total
 
 
 # ---------------------------------------------------------------- complex float64 (the IIR designs)

@@ -1,0 +1,12 @@
+{
+ "source": "audit w530-t9a (2026-12-20): AgglomerativeClustering.linkage_matrix_ (Mojolearn's addition, core/schema/hierarchy.json; hierarchy/linkage_matrix.mojo, the body cluster.hierarchy.linkage answers with) judged on the points 0, 1, 3, 7, 15, worked by hand from the ward definition (no two candidate merges tie at any step); never our output",
+ "cases": [
+  {"name": "agglomerative_ward_linkage_matrix",
+   "fixture": "worked by hand: AgglomerativeClustering(n_clusters=2, compute_distances=True) (ward, the full tree: n_clusters below 100) on [[0], [1], [3], [7], [15]]: merges {0,1} at 1, +3 at sqrt(4/3) 2.5 = 2.8867513, +7 at sqrt(3/2) 17/3 = 6.9402209, +15 at sqrt(8/5) 12.25 = 15.4951605; linkage_matrix_ is children_ (lower id first), distances_ and the sizes 2, 3, 4, 5 (the same as cluster.hierarchy.linkage's ward case in function_conformance_w530_t9.json); 1e-5: a few float32 ulps at 16",
+   "estimator": "AgglomerativeClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "compute_distances", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 15.0]}]},
+     {"attribute": "linkage_matrix_", "expect": [{"shape": [4, 4]}, {"values": [0, 1, 1, 2, 2, 5, 2.8867513, 3, 3, 6, 6.9402209, 4, 4, 7, 15.4951605, 5], "tolerance": 1e-5, "dtype": "F64"}]}
+   ]}
+ ]
+}

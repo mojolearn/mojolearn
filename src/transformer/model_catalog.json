@@ -52,20 +52,38 @@
     }
    ],
    "package": {
-    "bytes": null,
-    "export": "",
+    "bytes": 17562134,
+    "export": "torch.onnx.export(<last_hidden_state and pooler_output of transformers.AutoModel.from_pretrained('google/bert_uncased_L-2_H-128_A-2' at revision 30b0a37ccaaa32f332884b96992754e246e48c5f, torch_dtype=float32, attn_implementation='eager')>, (input_ids, attention_mask), input_names=['input_ids', 'attention_mask'], output_names=['last_hidden_state', 'pooler_output'], opset_version=17, dynamo=True, external_data=False), the example inputs those of the verify test identity.models-catalog.bert-tiny-run; tests/custom_models/export_pretrained.py route hf-encoder (onnx 1.23.2, torch 2.14.1, torchvision 0.29.2, transformers 5.27.1)",
     "file": "bert_tiny.onnx",
     "licence": "Apache-2.0",
     "notice": "BERT-NOTICE.txt",
-    "ops": {},
-    "sha256": "",
+    "ops": {
+     "Add": 22,
+     "And": 1,
+     "Cast": 1,
+     "Div": 2,
+     "Erf": 2,
+     "Gather": 4,
+     "GatherElements": 1,
+     "GatherND": 1,
+     "Gemm": 1,
+     "LayerNormalization": 5,
+     "MatMul": 16,
+     "Mul": 6,
+     "Reshape": 8,
+     "Softmax": 2,
+     "Tanh": 1,
+     "Transpose": 8,
+     "Where": 1
+    },
+    "sha256": "9deeaa71418fb6db630fb5b92a13c976f83cd2c054c0c377901ba79ba365d555",
     "store": "models/custom_models/bert_tiny.onnx",
-    "weights_sha256": ""
+    "weights_sha256": "7fb69ad9f6866d8983183c930e33828f326470bf6ad8bbb2ad4ed957a92e9414"
    },
    "source": {
     "repo": "google/bert_uncased_L-2_H-128_A-2",
-    "revision": "",
-    "weights": "pytorch_model.bin"
+    "revision": "30b0a37ccaaa32f332884b96992754e246e48c5f",
+    "weights": "model.safetensors"
    },
    "status": "unverified: not yet run on NVIDIA and AMD",
    "versions": {}
@@ -111,6 +129,14 @@
     "file": "mnist-12-opset13.onnx",
     "licence": "MIT",
     "notice": "MNIST-NOTICE.txt",
+    "ops": {
+     "Add": 3,
+     "Conv": 2,
+     "MatMul": 1,
+     "MaxPool": 2,
+     "Relu": 2,
+     "Reshape": 2
+    },
     "sha256": "d50d717f86c12bcc125c54890e346879ac8b3d40247bc2d60f284834a87ce43e"
    },
    "source": {
