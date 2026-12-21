@@ -1069,3 +1069,7 @@ algos/signal-lombscargle-model/synthetic/rows=full	broad	-	-	-
 algos/signal-lombscargle-false-alarm-probability/synthetic/rows=full	broad	-	-	-
 algos/survival-add-covariate-to-timeline/synthetic/rows=full	broad	-	-	-
 algos/tokenizer-encode/synthetic/rows=full	broad	-	-	-
+algos/ransac/taxi/rows=full	broad	-	-	-
+algos/ransac/istella/rows=full	broad	-	-	-
+algos/theil-sen/taxi/rows=full	broad	-	-	-
+algos/theil-sen/istella/rows=full	broad	-	-	-
