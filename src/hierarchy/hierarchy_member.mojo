@@ -102,6 +102,7 @@ from hierarchy.agglo_native_api import (
     AggloClusterDriver, AggloClusterScratch, AggloZeroRowsDriver, AggloZeroRowsScratch,
 )
 from hierarchy.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts
+from hierarchy.linkage_matrix import linkage_matrix  # lane w530-t9: linkage_matrix_, built at its read
 from core.cluster_member_words import (
     member_words_f32_slots, member_words_byte_slots, member_words_take_f32, member_words_take_text,
 )
@@ -147,6 +148,9 @@ comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_CHILDREN = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_REFS = MEMBER_BLOCK_FAMILY + 2
 comptime _BLOCK_DISTANCES = MEMBER_BLOCK_FAMILY + 3
+# linkage_matrix_ (lane w530-t9): exported by name only, built at its read from children_ and distances_; never saved
+# (the SAVE walk below stays 0 .. 4: it is derived from two saved blocks)
+comptime _BLOCK_LINKAGE = MEMBER_BLOCK_FAMILY + 4
 # The SAVE walk's block count (MEMBER_BLOCK_BY_INDEX 0 .. 4; lane SFIX-RESTORE: was 4, leaving distances_ out)
 comptime _WALK_BLOCKS = 5
 comptime _SCALARS = 3
@@ -208,6 +212,9 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
     var children: List[Int32]
     var distances: List[Float32]
     var scalars: List[Float64]
+    # linkage_matrix_ (lane w530-t9): SciPy's Z of children_ and distances_, built at the attribute's first read and
+    # kept for the view's life (empty until read; a fit, import or free empties it). A fit never pays for it.
+    var linkage_z: List[Float64]
 
     def __init__(out self):
         self.clusters = 0
@@ -240,6 +247,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.children = List[Int32]()
         self.distances = List[Float32]()
         self.scalars = List[Float64]()
+        self.linkage_z = List[Float64]()
 
     def options(self) -> AggloOptions:
         return AggloOptions(self.linkage, self.metric, self.constrained or self.conn_fit, self.has_threshold,
@@ -256,6 +264,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.children = List[Int32]()
         self.distances = List[Float32]()
         self.scalars = List[Float64]()
+        self.linkage_z = List[Float64]()
 
     def reference_address(self) -> Int:
         if self.borrowed != 0:
@@ -263,6 +272,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         return Int(self.refs.unsafe_ptr()) if len(self.refs) > 0 else 0
 
 
+# V5 (lane w530-t9, 2026-12-20): HierarchyMemberSlot gained `linkage_z` (linkage_matrix_); name and version moved together.
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # HierarchyMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's cleared lists are freed after the unlock; THE FIRST-QUERY RACE takes the same word through
@@ -270,7 +280,7 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
 # the store's cell); name and version moved together.
 # V3 (hand-numbers, 2026-12-08): HierarchyMemberSlot gained `conn_fit`, which moved neither (core/shared_slot.mojo
 # THE RULE).
-comptime _STORE = MemberStore[HierarchyMemberSlot, "MojolearnHierarchyMemberStoreV4", 4, "AgglomerativeClustering", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[HierarchyMemberSlot, "MojolearnHierarchyMemberStoreV5", 5, "AgglomerativeClustering", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HierarchyMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -750,6 +760,17 @@ def _export(slot: _Slot, call: _Call) raises:
         var merges = len(slot[].distances)
         call[].dst = MemberMatrix(Int(slot[].distances.unsafe_ptr()) if merges > 0 else 0, 1 if merges > 0 else 0,
             merges)
+    elif block == _BLOCK_LINKAGE:
+        # lane w530-t9: SciPy's linkage matrix of this fit's merges (hierarchy/linkage_fn.mojo linkage_matrix, the
+        # one body cluster.hierarchy.linkage answers with; its rows are children_ as they are, no sort), built at the
+        # first read and kept in the slot for the view's life. Only when the fit kept the merge distances.
+        var merges = len(slot[].children) // 2
+        if merges > 0 and len(slot[].distances) != merges:
+            raise Error("AttributeError: 'AgglomerativeClustering' object has no attribute 'linkage_matrix_' (it "
+                        + "needs the merge distances: fit with compute_distances=True or a distance_threshold)")
+        if len(slot[].linkage_z) != 4 * merges:
+            slot[].linkage_z = linkage_matrix(slot[].children, slot[].distances, slot[].rows, False)
+        call[].dst = MemberMatrix(Int(slot[].linkage_z.unsafe_ptr()) if merges > 0 else 0, merges, 4, MEMBER_F64)
     else:
         raise Error("member ABI: an AgglomerativeClustering member has no fitted block " + String(block))
     call[].block = block
@@ -773,6 +794,7 @@ def _import(slot: _Slot, call: _Call) raises:
         _release_resident(slot, call)
         _drop_rows_slot(slot)
         slot[].fitted = False
+        slot[].linkage_z = List[Float64]()  # lane w530-t9: the next linkage_matrix_ read rebuilds it
     if block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
     elif block == _BLOCK_CHILDREN:
