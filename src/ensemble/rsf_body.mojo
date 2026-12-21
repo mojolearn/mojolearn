@@ -29,14 +29,14 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/survx-rsf.md):
      `Split.update`; an equal range takes the midpoint bin's quantile).
   F4 a leaf's curves: the number at risk folded from the last slot down; then, ascending, h_j = d_j / n_j (0 when
      n_j is not > 0), H_j = H_{j-1} + h_j (Nelson-Aalen) and S_j = S_{j-1} * (1 - h_j) (Kaplan-Meier), H_0 = 0, S_0 = 1.
-  F5 the walk: x flushed (ftz), `x <= threshold` goes left (equality left, NaN right), the forest's predict rule.
-  F6 the ensemble: each slot's average is the sum over the trees in tree order (ascending, from +0.0) times
-     1 / n_trees (one division, then one product per slot); the risk score is the sum of the averaged cumulative
-     hazard over the event times (slots 1 .. T, ascending), sksurv's `predict`.
   F7 one tree's risk at a leaf (the out-of-bag score, task T17): the sum of the leaf's cumulative hazard over the
      event times (slots 1 .. T, ascending, from +0.0); a row's out-of-bag prediction is the binary64 mean of these over
      the trees that left the row out, in tree order (the random forest's out-of-bag walk, ensemble/oob_device.mojo
      `rf_oob_rows_kernel` and ensemble/host/oob.mojo `rf_host_oob_rows`, with one output word per node).
+  F5 the walk: x flushed (ftz), `x <= threshold` goes left (equality left, NaN right), the forest's predict rule.
+  F6 the ensemble: each slot's average is the sum over the trees in tree order (ascending, from +0.0) times
+     1 / n_trees (one division, then one product per slot); the risk score is the sum of the averaged cumulative
+     hazard over the event times (slots 1 .. T, ascending), sksurv's `predict`.
 Every product is `_nd_mul` (never fused), every sum `_nd_add` in the stated order.
 """
 from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div
