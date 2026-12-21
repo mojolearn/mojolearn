@@ -50,8 +50,8 @@ from metrics.metrics_exp_common_run import MX_NONE
 from metrics.metrics_reg_run import reg_check_weights
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input
 from metrics.metrics_fn_labels import (
-    FnClasses, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_pos_label, fn_binary_set,
-    fn_flag_table, fn_list_text,
+    FnClasses, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_curve_pos, fn_flag_table,
+    fn_list_text,
 )
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, FA_TRUE, FA_PRED, FA_WEIGHTS, FA_POS_TEXT, FA_DICT_VALUES, FA_DICT_KEYS, FI_N,
@@ -94,19 +94,8 @@ def _copy_f64(arena: MetricArenaOwner, at: Int, dst: Int, count: Int):
 
 
 def _curve_pos(lab_classes: FnClasses, q: FnWords, a: FnWords) raises -> FnClasses:
-    """`mx_pos_label` as roc_curve's: None takes 1 for the classes [0], [1], [-1], [0, 1] or [-1, 1] (refused in its
-    words otherwise); a given label must be of y_true's kind."""
-    var pos = FnClasses(False)
-    if not fn_given(q, FI_POS_GIVEN):
-        if not fn_binary_set(lab_classes):
-            raise Error("ValueError: y_true takes value in " + fn_list_text(lab_classes) + " and pos_label is not "
-                        + "specified: either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
-        pos.append_int(1)
-    else:
-        pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
-        if pos.text != lab_classes.text:
-            raise Error("ValueError: pos_label must use the same type as y_true")
-    return pos^
+    """THE pos_label rule of the binary curves (metrics/metrics_fn_labels.mojo `fn_curve_pos`, roc_curve's)."""
+    return fn_curve_pos(lab_classes, fn_given(q, FI_POS_GIVEN), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
 
 
 def _counts_stage(mut plan: MetricProgramPlan, n: Int, weighted: Bool, mut S: Int, mut POS: Int,

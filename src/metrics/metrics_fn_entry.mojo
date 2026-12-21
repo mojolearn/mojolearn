@@ -51,7 +51,7 @@ from metrics.metrics_reg_run import reg_check_weights
 from metrics.metrics_fn_labels import (
     FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
-    FN_INT32_MAX,
+    FN_INT32_MAX, fn_curve_pos,
 )
 from metrics.metrics_fn_request import (
     METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, FnWords, FnFloats, fn_route,
@@ -236,17 +236,8 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     var pos_none = not fn_given(q, _FI_POS_GIVEN)
     if lab.classes.count() > 2 and pos_none:
         raise Error("ValueError: multiclass format is not supported")
-    var pos = FnClasses(False)
-    if pos_none:
-        # `mx_pos_label(None, ...)`: the integer classes [0], [1], [-1], [0, 1] or [-1, 1] answer 1
-        if not fn_binary_set(lab.classes):
-            raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
-                        + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
-        pos.append_int(1)
-    else:
-        pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
-        if pos.text != lab.classes.text:
-            raise Error("ValueError: pos_label must use the same type as y_true")
+    # `mx_pos_label`: THE pos_label rule of the binary curves (lane w550-a6: one body, metrics_fn_labels.mojo)
+    var pos = fn_curve_pos(lab.classes, not pos_none, q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
     # `mx_scores(y_score, n, caller, 1)`: its dtype, rows and finiteness by the schema row (one route), its rank here
     if q[FI_COLS] > 1:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
@@ -339,16 +330,7 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
     var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: ranking_report currently requires binary targets")
-    var pos = FnClasses(False)
-    if not fn_given(q, _FI_POS_GIVEN):
-        if not fn_binary_set(lab.classes):
-            raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
-                        + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
-        pos.append_int(1)
-    else:
-        pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
-        if pos.text != lab.classes.text:
-            raise Error("ValueError: pos_label must use the same type as y_true")
+    var pos = fn_curve_pos(lab.classes, fn_given(q, _FI_POS_GIVEN), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     if q[FI_COLS] > 1:
