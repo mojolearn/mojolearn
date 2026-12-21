@@ -160,8 +160,7 @@ from causal.member_route_rows_causal import causal_route_serves, causal_route, c
 from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
 # the second wave (lane integ2; misc-a2 W-ROUTE-2): Conformal (55)
 from conformal.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
-# lane P1b: Parallel (76)
-from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
+# (lane P1b's Parallel family, 76, is gone with its four holder classes: lane w540-p4, NO_DUPLICATES P4)
 # lane P1c: CrossVendor (77)
 from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
 # wave 2 (lane wire-core2): NnSequential (63) and NnLayer (64) by kind (nn-cnn 0-11, nn-graph 12, 13, 15, 16, nn2a
@@ -256,8 +255,6 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return lm3_route_refusal(family, device, mode, vendor)
     if causal_route_serves(family):
         return causal_route_refusal(family, device, mode, vendor)
-    if parallel_route_serves(family):
-        return parallel_route_refusal(family, device, mode, vendor)
     if p1c_route_serves(family):
         return p1c_route_refusal(family, device, mode, vendor)
     if conformal_route_serves(family):
@@ -317,7 +314,7 @@ def _wave1_serves(family: Int) -> Bool:
     """Wave 1 of everything behind the C interface (lane wire-core): one compare each, once per state or question."""
     return (nn1_route_serves(family) or nn3_route_serves(family) or nn2b_route_serves(family)
             or lm1_route_serves(family) or lm2_route_serves(family) or lm3_route_serves(family)
-            or causal_route_serves(family) or explain_route_serves(family) or parallel_route_serves(family)
+            or causal_route_serves(family) or explain_route_serves(family)
             or p1c_route_serves(family) or conformal_route_serves(family))
 
 
@@ -459,8 +456,6 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(explain_route_kind(family, kind, device, mode, vendor), kind)
     if conformal_route_serves(family):
         return _with_kind(conformal_route(family, device, mode, vendor), kind)
-    if parallel_route_serves(family):
-        return _with_kind(parallel_route(family, device, mode, vendor), kind)
     if p1c_route_serves(family):
         return _with_kind(p1c_route(family, device, mode, vendor), kind)
     # wave 2 (lane wire-core2): NN_LAYER by kind (`_nn_layer_rows`), then NN_SEQUENTIAL, NN_SCVI

@@ -1162,11 +1162,12 @@ PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "M
                   # brief lists the lanes: new-biomed, new-csp, new-finance)
                   "BIOMED": 73, "SIGNAL_SPATIAL": 74, "COVARIANCE": 75,
                   # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md A1; C_LIBRARY_NN_SURFACE.md 8): the NN / LM
-                  # surface 62-72 (63, 64, 66, 69 reserved: their lanes land in wave 2), P1b's PARALLEL, P1c's
-                  # CROSS_VENDOR; CAUSAL stays 54 (above)
+                  # surface 62-72 (63, 64, 66, 69 reserved: their lanes land in wave 2), P1c's CROSS_VENDOR; CAUSAL
+                  # stays 54 (above). (P1b's PARALLEL, 76, is retired: lane w540-p4 merged its four holder classes
+                  # into the estimators' devices, NO_DUPLICATES P4.)
                   "NN_SESSION": 62, "NN_SEQUENTIAL": 63, "NN_LAYER": 64, "NN_BLOCK": 65, "NN_OPTIM": 66,
                   "NN_SCHEDULE": 67, "NN_GENERATOR": 68, "NN_SCVI": 69, "LM_TOKENIZER": 70, "LM_BYTE": 71,
-                  "LM_CAUSAL": 72, "PARALLEL": 76, "CROSS_VENDOR": 77}
+                  "LM_CAUSAL": 72, "CROSS_VENDOR": 77}
 
 
 def family_numbers():

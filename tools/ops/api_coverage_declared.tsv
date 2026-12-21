@@ -28,7 +28,6 @@ PermutationExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1417
 PermutationExplainer.shap_values	route_gpu	xtrees/glue_runs.mojo:1431
 ImportedTreeModel.predict	route_gpu	xtrees/glue_runs.mojo:1607
 # ---- one entry on every column by design (the rows files' own notes)
-family:PARALLEL	gpu	The member reads no slot of its route: its work is the wrapped estimator's own member calls, each on its state's own column route (parallel/member_route_rows_parallel.mojo note).
 table:mojolearn.msel.cv.v1	gpu	The cross-validation tools run the search on the estimator's own route, each fit and score on the estimator state's column (model_selection/function_rows_misca.mojo note).
 table:mojolearn.import.formats.v1	gpu	A manifest of what Mojolearn imports: host code with no data to compute on, the same on every column (formats/function_rows_formats.mojo note).
 table:mojolearn.gbdt.autorate.v1	gpu	One scalar formula (catboost_auto_learning_rate) with no data array to compute on: host code, the same on every column (gbdt/function_rows_p3gbdt.mojo note).

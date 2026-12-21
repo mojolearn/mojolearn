@@ -1,14 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE META FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form of
-capi/split/unit_neural.mojo): Ensemble (meta), Split, Conformal and Parallel (late-bound: published at HELLO),
-CrossVendor (p1c; the front clears its device-work address, as the single resolver does), and the parallel and
-cross_vendor function tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them.
+capi/split/unit_neural.mojo): Ensemble (meta), Split, Conformal (late-bound: published at HELLO), CrossVendor (p1c;
+the front clears its device-work address, as the single resolver does), and the parallel and cross_vendor function
+tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them.
 A META member's nested estimators are made through the resolver, which in a split build asks their own units.
+(Lane w540-p4, NO_DUPLICATES P4: the PARALLEL member family, the holders ParallelForestPredictor, ParallelQueries,
+ReferenceShardedNeighbors and DistributedIVFIndex, is gone: the estimators' own `devices` reach the drivers' entry of
+the parallel function table; its route rows, its member entry and its construction hook were deleted with it.)
 Exports `mjunit_meta_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
-from core.member_families import MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL, member_family_name
+from core.member_families import MEMBER_FAMILY_CONFORMAL, member_family_name
 from core.member_late_entry import member_late_publish
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
@@ -30,7 +33,6 @@ from core.split_unit_fn import split_put_function_route
 from ensemble.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
 from model_selection.member_route_rows_split import split_route_serves, split_route, split_route_refusal
 from conformal.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
-from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
 # lane w520-d2: the estimator's devices and the placement record (was the p1a / p1b rows of the parallel_* functions)
 from parallel.function_rows_devices import fn_devices_route_serves, fn_devices_route
@@ -39,7 +41,6 @@ from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
 # unit's causal/function_rows_f6c.mojo)
 from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
 # the late-bound members (core/member_late_entry.mojo)
-from parallel.parallel_member import parallel_member_v1
 from conformal.conformal_member import conformal_member_v1
 # the front's calls into this unit (core/seam_meta.mojo: SPLIT_OP_SEAM, ids core/seam_ids_a.mojo), answered with the
 # direct calls that module makes in the single library (lane split-seams-a)
@@ -52,7 +53,7 @@ from core.seam_ids_a import (
     SEAM_CROSS_VENDOR_PORT_WORD, SEAM_META_ADMIT_NAMED, SEAM_META_ADMIT_RENEW, SEAM_META_ADMIT_RESULT,
     SEAM_META_ADMIT_RELEASE, SEAM_META_CAUSAL_RELEASE, SEAM_META_FITTED_CLONE, SEAM_META_STATE_VIEW,
     SEAM_META_STATE_NESTED_PLAN, SEAM_META_STATE_NESTED_WORDS, SEAM_META_SEARCH_NOTICES_KEEP,
-    SEAM_PARALLEL_MEMBER_ATTACH, SEAM_PAR_TWIN_RELEASE,
+    SEAM_PAR_TWIN_RELEASE,
 )
 from core.member_abi import MemberMatrix
 from core.member_labels_types import MemberLabels
@@ -76,7 +77,6 @@ from ensemble.ensemble_member import meta_plan_foreign  # lane meta-rest (core/s
 from core.seam_ids_foreign import SEAM_META_PLAN_FOREIGN
 from core.seam_ids_a import SEAM_META_NAMES_OUT  # lane w28-compose
 from ensemble.meta_names_run import meta_names_out
-from parallel.parallel_member import parallel_member_attach
 from parallel.parallel_drive import par_twin_release_handle
 # audit verify-parts: core/seam_verify.mojo's socket call (ids core/seam_ids_verify.mojo). Lane seams (2026-12-10): its
 # IterativeImputer calls (SEAM_META_ITERIMP_STEPS, and lane iterimp-save's SEAM_META_ITERIMP_NESTED_PLAN) are the
@@ -157,11 +157,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     elif seam == SEAM_META_STATE_NESTED_WORDS:
         var words = MutPointer[List[List[Float64]], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         meta_state_nested_words(split_int(pp, np, 1), words[])
-    elif seam == SEAM_PARALLEL_MEMBER_ATTACH:
-        var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        var keys = _KeysAt(unsafe_from_address=split_int(aa, na, 1))
-        var values = _ValuesAt(unsafe_from_address=split_int(aa, na, 2))
-        parallel_member_attach(split_int(pp, np, 1), record[], keys[], values[])
     elif seam == SEAM_PAR_TWIN_RELEASE:
         par_twin_release_handle(split_int(pp, np, 1))
     elif seam == SEAM_CROSS_SOCKET_OPEN:
@@ -193,8 +188,6 @@ def _refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
         return meta_route_refusal(family, device, mode, vendor)
     if split_route_serves(family):
         return split_route_refusal(family, device, mode, vendor)
-    if parallel_route_serves(family):
-        return parallel_route_refusal(family, device, mode, vendor)
     if p1c_route_serves(family):
         return p1c_route_refusal(family, device, mode, vendor)
     if conformal_route_serves(family):
@@ -209,8 +202,6 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
         return split_with_kind(split_route(family, device, mode, vendor), kind)
     if conformal_route_serves(family):
         return split_with_kind(conformal_route(family, device, mode, vendor), kind)
-    if parallel_route_serves(family):
-        return split_with_kind(parallel_route(family, device, mode, vendor), kind)
     if p1c_route_serves(family):
         return split_with_kind(p1c_route(family, device, mode, vendor), kind)
     raise split_not_here("meta", "the " + member_family_name(family) + " member family")
@@ -239,7 +230,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_META, aa, na)
-        member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
         # lane w42-compile-fix: THE PER-STEP RENEW's entry, read by the prep unit's IterativeImputer (core/seam_meta_state.mojo
         # `seam_meta_iterimp_publish` is the single library's publisher)
