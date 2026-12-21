@@ -31,13 +31,13 @@ bodies over `W64` (DType.uint64): S = A = the binary64 bit patterns as UInt64 wo
 core/soft_f64.mojo's correctly rounded integer arithmetic (Berkeley SoftFloat's construction). The host, NVIDIA and
 AMD keep S = A = float64 and their hardware operations, unchanged. The seams below are the one place the two word
 types differ: each takes the hardware operation on Float64 and its soft_f64 twin on W64 (sf64_add / sub / mul / div /
-fma / sqrt / exp / log; the transcendental twins sf64_tanh, sf64_log1p, sf64_expm1, sf64_erfc of tails64's and erfc64's
-`identical` forms). IEEE-754 fixes the result of add, sub, mul, div, fma and sqrt in round-to-nearest-even, every
-product is pinned on the hardware columns and every fused step is an explicit fma on both, so each operation gives
-the same word on every column; the bodies never use a raw arithmetic operator, comparison, negation or literal on a
-compute word (each is a seam: `_add`, `_lt_w`, `_neg_w`, `_one_w`, `_k`, `_fi` ...), which is what makes the W64
-instantiation compute binary64 and not integers. Speed on Apple: one soft operation is some tens of integer
-instructions (a multiply about 40, an fma about 80, a division about 200 with its loop): slow is not broken.
+fma / sqrt / exp / log; the transcendental twin sf64_tanh of tails64's `identical` form; log1p, expm1 and erfc are
+ONE body each over both word types, core/special_d64.mojo's, lane w530-t1a). IEEE-754 fixes the result of add, sub,
+mul, div, fma and sqrt in round-to-nearest-even, every product is pinned on the hardware columns and every fused
+step is an explicit fma on both, so each operation gives the same word on every column; the bodies never use a raw
+arithmetic operator, comparison, negation or literal on a compute word (each is a seam: `_add`, `_lt_w`, `_neg_w`,
+`_one_w`, `_k`, `_fi` ...), which is what makes the W64 instantiation compute binary64 and not integers. Speed on
+Apple: one soft operation is some tens of integer instructions (a multiply about 40, an fma about 80, a division about 200 with its loop): slow is not broken.
 
 SCOPE (the layers PyTorch's dense stack is made of; every other layer kind is refused by name in `seq_wide_plan`,
 with the alternative): linear, relu, sigmoid, tanh, softmax (last axis), layer_norm (last axis), dropout, residual,
@@ -72,8 +72,7 @@ from checks.numerics import (
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
 from core.soft_f64 import (
     sf64_to_f32, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_fma, sf64_sqrt, sf64_exp, sf64_log, sf64_lt,
-    sf64_is_nan, sf64_from_f32, sf64_from_i64, sf64_from_u64, sf64_to_int, sf64_tanh, sf64_log1p, sf64_expm1,
-    sf64_erfc, SF64_ONE, SF64_SIGN, SF64_ZERO,
+    sf64_is_nan, sf64_from_f32, sf64_from_i64, sf64_from_u64, sf64_to_int, sf64_tanh, SF64_ONE, SF64_SIGN, SF64_ZERO,
 )
 from core.philox import philox4x32_10
 from core.host_parallel import host_parallelize
@@ -115,6 +114,9 @@ from autograd.nn_optim import (
 )
 from core.normal_dist_helpers_run import erfc64
 from core.tails64 import log1p64, expm1_64, tanh64
+# lane w530-t1a: log1p, expm1 and erfc are ONE body each (core/special_d64.mojo), run on the W64 words of the Apple
+# column too (the soft twins sf64_log1p / sf64_expm1 / sf64_erfc are deleted)
+from core.special_d64 import sd_log1p, sd_expm1, sd_erfc
 # lane mathlint (2026-12-09): the host scalars' float64 sqrt (_att_args, _radam64, _opt_launch) is the owned dsqrt64
 # (IEEE on the host: the same words); `_sqrt` keeps std sqrt on the host and NVIDIA, dsqrt64 on AMD (its note)
 from core.d64_words import dsqrt64
@@ -624,27 +626,28 @@ def _sigmoid[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _erfc[A: DType](x: Scalar[A]) -> Scalar[A]:
-    """erfc in binary64 (a float64 model only: gelu's exact form): core/normal_dist_helpers_run.mojo erfc64, its W64
-    twin sf64_erfc."""
+    """erfc in binary64 (a float64 model only: gelu's exact form): core/special_d64.mojo `sd_erfc`, on
+    the double (normal_dist_helpers_run erfc64) or on the W64 words."""
     comptime assert not (is_apple_gpu() and A == DType.float64), (
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](erfc64(rebind[Float64](x)))
     else:
-        return rebind[Scalar[A]](sf64_erfc(rebind[UInt64](x)))  # W64 (the Apple column)
+        return rebind[Scalar[A]](sd_erfc(rebind[UInt64](x)))  # W64 (the Apple column): the one body on its words
 
 
 @always_inline
 def _expm1[A: DType](x: Scalar[A]) -> Scalar[A]:
-    """exp(x) - 1 in binary64 (a float64 model only: elu): core/tails64.mojo expm1_64, its W64 twin sf64_expm1."""
+    """exp(x) - 1 in binary64 (a float64 model only: elu): core/special_d64.mojo `sd_expm1` (tails64
+    expm1_64 on the double, the body itself on the W64 words)."""
     comptime assert not (is_apple_gpu() and A == DType.float64), (
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](expm1_64(rebind[Float64](x)))
     else:
-        return rebind[Scalar[A]](sf64_expm1(rebind[UInt64](x)))  # W64 (the Apple column)
+        return rebind[Scalar[A]](sd_expm1(rebind[UInt64](x)))  # W64 (the Apple column): the one body on its words
 
 
 # ---------------------------------------------------------------- loads and stores
@@ -1856,7 +1859,7 @@ def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
         "seq_wide: a hardware float64 compute type reached an Apple GPU kernel; the Apple column's float64 is W64"
     )
     comptime if A == W64:
-        return rebind[Scalar[A]](sf64_log1p(rebind[UInt64](x)))
+        return rebind[Scalar[A]](sd_log1p(rebind[UInt64](x)))  # the one body on the W64 words
     elif not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](log1p64(rebind[Float64](x)))
     else:

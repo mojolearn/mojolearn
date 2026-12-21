@@ -7,9 +7,13 @@ HOST: every soft operation against the host's hardware double over random
 bit patterns (all exponents, subnormals, zeros, infinities) plus
 link-range values: add, sub, mul, div, fma, floor, the f32 narrowing, and
 `sf64_exp` / `sf64_log` against `portable_exp64` / `portable_log64`; lane
-w524: `sf64_tanh` / `sf64_log1p` / `sf64_expm1` / `sf64_erfc` against their
-host twins (core/tails64.mojo tanh64 / log1p64 / expm1_64,
-core/normal_dist_helpers_run.mojo erfc64; identical builds) and
+w524: `sf64_tanh` against its host twin (core/tails64.mojo tanh64;
+identical builds); lane w530-t1a: log1p, expm1 and erfc are ONE body each
+(core/special_d64.mojo `sd_log1p` / `sd_expm1` / `sd_erfc` over binary64
+words, the soft twins deleted), so on the host ops 10-12 run that body
+against itself through its float64 callers (tails64 log1p64 / expm1_64,
+normal_dist_helpers_run erfc64) and the DEVICE arm below is their test: the
+GPU column's words (soft binary64 on Apple) against the host's; and
 `sf64_from_i64` / `sf64_from_u64` against the hardware conversions.
 DEVICE: the same operand set through one kernel on the GPU, compared word
 for word with the host soft result (`same bits on every column`).
@@ -29,6 +33,7 @@ from max.gpu.host import DeviceContext
 from checks.numerics import portable_exp64, portable_log64
 from core.tails64 import tanh64, log1p64, expm1_64
 from core.normal_dist_helpers_run import erfc64
+from core.special_d64 import sd_log1p, sd_expm1, sd_erfc  # lane w530-t1a: the one bodies (the soft twins are deleted)
 from checks.mode_policy import ROW_VENDOR_MATH
 from core.soft_f64 import (
     sf64_add,
@@ -41,9 +46,6 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_to_f32,
     sf64_tanh,
-    sf64_log1p,
-    sf64_expm1,
-    sf64_erfc,
     sf64_from_i64,
     sf64_from_u64,
 )
@@ -121,11 +123,11 @@ def _soft(op: Int, a: UInt64, b: UInt64, c: UInt64) -> UInt64:
     if op == 9:
         return sf64_tanh(a)
     if op == 10:
-        return sf64_log1p(a)
+        return sd_log1p(a)
     if op == 11:
-        return sf64_expm1(a)
+        return sd_expm1(a)
     if op == 12:
-        return sf64_erfc(a)
+        return sd_erfc(a)
     if op == 13:
         return sf64_from_i64(Int(bitcast[DType.int64](a)))
     return sf64_from_u64(a)
