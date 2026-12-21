@@ -324,6 +324,9 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than",
             "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift",
             "ref_plus", "ref_minus", "case_dir_expect",
+            # task T17 (2026-12-22): a product or quotient of two outputs on a relation's other side
+            # (member_cases_run.h `mc_other_side`)
+            "ref_times", "ref_over",
             "or_served", "contains_all", "hex",
             # lane core-forms: the core's whole answers (B1 present, B4 get_params, B8b closed, R13 items_refuse, R15
             # state_save / state_load, B6 attribute_cm); member_cases_run.h implements each, every other runner when it
@@ -395,7 +398,8 @@ APPLY_WORDS = ("exp", "log", "sqrt", "neg", "abs", "sum", "sum_rows", "mean", "c
                "sort_rows", "transpose")
 #: the relation checks: each names the other side ("$k.field"), which ref_* keys select and transform
 RELATIONS = ("same_as", "differs_from", "less_than", "at_most", "ratio_to")
-REF_KEYS = ("ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus")
+REF_KEYS = ("ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus",
+            "ref_times", "ref_over")
 #: a state's value kinds a `from` value takes (an earlier output read as a value: a tensor id, a count)
 FROM_KINDS = ("int", "float", "integers", "tensors")
 #: ESTIMATOR_LIST's words for MOJOLEARN_HANDLE_DROP / _PASSTHROUGH
@@ -1322,7 +1326,7 @@ def _expect(case, items, outputs, call, positions=frozenset()):
                         case.fail("an expectation's %s is a number" % k, call)
                     n[k] = x[k]
                     case.words.add(k)
-            for k in ("ref_plus", "ref_minus"):
+            for k in ("ref_plus", "ref_minus", "ref_times", "ref_over"):
                 if k in x:
                     _out_ref(case, x[k], "an expectation's " + k, call)
                     n[k] = x[k]

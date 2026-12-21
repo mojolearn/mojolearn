@@ -1948,6 +1948,25 @@ static int mc_other_side(mc_case *c, int64_t x, const char *ref, const char *wha
         }
         mc_field_free(&h);
     }
+    /* task T17 (2026-12-22): ref_times / ref_over, element by element after ref_plus / ref_minus (a one-element side
+       broadcast): a quotient of two outputs (GARCH's std_resid_ = resid_ / conditional_volatility_) is compared, never
+       computed by the library's side */
+    for (int over = 0; over < 2; over++) {
+        if ((e = cr_get(r, x, over ? "ref_over" : "ref_times")) < 0) continue;
+        mc_field h;
+        if (mc_read_ref(c, cr_str(r, e), &h) != 0) return -1;
+        if (h.count != w->n && h.count != 1) {
+            mc_fail(c, "%s: %s holds %lld elements, the other side %lld", what, cr_str(r, e), (long long)h.count,
+                    (long long)w->n);
+            mc_field_free(&h);
+            return -1;
+        }
+        for (int64_t i = 0; i < w->n; i++) {
+            double d = h.values[h.count == 1 ? 0 : i];
+            w->v[i] = over ? w->v[i] / d : w->v[i] * d;
+        }
+        mc_field_free(&h);
+    }
     return 0;
 }
 
@@ -2618,6 +2637,8 @@ static int mc_word_known(const char *word) {
         "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
         "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
         "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
+        /* task T17: a quotient or product of two outputs on the other side of a relation (mc_other_side) */
+        "ref_times", "ref_over",
         /* lane core-forms: the core's whole answers (B1, B4, B8b, R13, R15) */
         "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit",
         /* generic input and output forms (mc_sparse_of, mc_value_tree, the dsts block of mc_method) */
