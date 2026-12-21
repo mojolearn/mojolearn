@@ -5,7 +5,8 @@
 Verify is started and judged through the exported C functions (`mojolearn_verify_count`, `mojolearn_verify_run` in
 capi/mojolearn_core_capi.mojo); this check enters the reader those functions load the tables with, on small files it
 writes itself in the format of tools/ops/verify_data.py (stated here by its rule: a header line
-`MOJOLEARN-VERIFY-DATA <version> <kind> <name> <schema> <sha256 of the body>`, then entries `<tag> <size>\\n<bytes>\\n`),
+`MOJOLEARN-VERIFY-DATA <version> <kind> <name> <schema> <sha256 of the body>`, then entries
+`<tag> <size>\\n<bytes>\\n`),
 so no packaged table is needed and none is changed.
 
 Each failure is an explicit refusal in words, each with its fault arm (tools/identity_lanes/native_faults.checks):
