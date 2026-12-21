@@ -136,6 +136,14 @@ FIXED in lane w603 (each a source change; the orchestrator regenerates and build
 - P22 the public texts (MAX "without a copy", "a whole PyTorch model", MPS "host staging"): corrected at their
   sources (`docs-site/user_guide/framework_adapters.md`, `adapters/max.py`, `adapters/__init__.py`). The schema's
   run_torch doc (`nn_session.json`) already says what is true and was not touched (lanes w600a / w601a own it).
+- FIXED by its audit lane w603a: R's `.sce_write` made every sparse assay dense (`t(as.matrix(item))`; row P30) and
+  wrote a CSR record answered as the call's result as a bare list (P31); the MPS sentence of
+  `framework_adapters.md` says what the code does (the core refuses a DLPack Metal tensor naming `.cpu()`); the three
+  G23 lanes judge hand-worked answers; fault arms `formats-name-positions-bool-mask` and
+  `formats-autocorr-frame-columns` (`src/formats/sabotage/`). Rows P27-P34 added (the mask conversion reclassified
+  LOGIC; R's codes arithmetic, assay transposes, function suffix search and column stacking; the NUL-in-TEXTS
+  divergence), each with its task. L9 also takes P27 (`src/core/schema/prep.json:1450` highly_variable_ served as
+  bool), P28, P32 and P33; L7 takes P29; L2 takes P34.
 - NOT implemented here, by ownership: the typed output descriptors of item 1. The program's io query is
   `src/core/schema/nn_session.json` (ImportedProgram `io`, query 2020) answered in `src/autograd/session_member.mojo`;
   both are owned by lanes w600a / w601a. L3 starts when they merge.
@@ -158,8 +166,15 @@ What is added, three things, one rule each:
    program object (a program's layout never changes after import). Python's `_program_output_specs`
    (`_runtime.py:4041-4051`) reads it; the `io` JSON method is deleted with its last reader (the Python
    `inputs` / `outputs` attributes are built from the typed fields). Care: once per program, nothing per call.
-2. OUTPUTS BY ONE RULE: the block's count decides. n_in + n_out device arrays: the core writes the caller's outputs
-   (today's form, kept: a caller reusing its own buffers). n_in device arrays only: the core allocates each output
+2. OUTPUTS BY ONE RULE, SAID BY AN EXPLICIT WORD (corrected by the audit lane w603a: the first draft let the block's
+   COUNT of arrays decide, a rule that changes behaviour on an argument count, which a caller's off-by-one turns into
+   the other behaviour without a word). The run takes PyTorch's own `out` argument: the caller's output arrays are
+   given as the named arrays `out.<k>` of the call (keyed as a named array list is today, one per program output, in
+   output order), and a positional block holds the n_in inputs only. Today's C contract
+   (`src/capi/mojolearn_core.h.in:850-873`: "the program's inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT") is the
+   count rule and is replaced by it in the same change (no second form: there are no users to carry); a positional
+   block of any count other than n_in, or an `out` of a count other than n_out, is refused in words naming both counts.
+   With `out`: the core writes the caller's outputs (a caller reusing its own buffers). Without: the core allocates each output
    on the inputs' device (the library's DeviceContext, the same allocator its kernels use) and answers a RESULT whose
    output fields live on that device; `mojolearn_result_dlpack` exports such a field as a kDLCUDA / kDLROCM
    DLManagedTensor (the header's "No public RESULT field lives on a device" is widened for exactly these fields;
@@ -171,18 +186,30 @@ What is added, three things, one rule each:
    synchronize its framework first (Python's whole-device `torch.cuda.synchronize`, `_runtime.py:4082-4084`). The
    core instead makes its queue wait on the caller's stream before reading (an event recorded on the caller's stream,
    waited on by the library's queue) and records an event the caller's stream waits on after writing; stream 0
-   keeps today's meaning. If Mojo's DeviceContext cannot wait on a foreign CUDA / HIP stream, that is an ask for
-   Modular ("Wait for Mojo and Modular"): the adapter keeps synchronizing until Modular supports it, and L6 measures
-   whole-device against stream synchronization at the first GPU run Andrew approves.
+   keeps today's meaning. CHECKED (audit lane w603a): Mojo's DeviceContext gives no event to record or wait on and no
+   way to wrap or wait on a stream it did not create (our own records: `src/xtrees/tree_import_device.mojo:469`
+   "DeviceContext has no create_event", `src/gbdt/gpu_lib/gpu_base.mojo:134` `stream()` raising on Metal; no use of a
+   foreign stream anywhere in `src/`). So the core CANNOT wait on the caller's stream today: the adapter keeps the
+   synchronization it does now (Python's `_torch_synchronize`, MAX's `_max_synchronize`), word 5 stays "0, the caller
+   synchronized", and every other language's wrapper (L4) synchronizes its framework the same way before the call.
+   This is an ask for Modular ("Wait for Mojo and Modular"), written as a local file:
+   `~/mojolearn-evidence/w603/MODULAR_ASK_stream_wait.md` (nothing is sent). L3 implements items 1 and 2 only; item 3
+   waits for Modular's support, and L6 measures whole-device against stream synchronization at the first GPU run
+   Andrew approves (stream synchronization in an adapter, `torch.cuda.current_stream().synchronize()`, needs no
+   Modular support and is what L6 times against `torch.cuda.synchronize`).
 
 Each language's wrapper (generated by L4 from the templates, `tools/ops/adapter_templates/<lang>_template.py`):
 Python `run_torch` / `max.run` = describe each input (already), call with n_in, wrap each output field's DLPack
 export; C++ `Input::dlpack` (exists, `cpp/include/mojolearn/mojolearn.hpp:1547`) plus `Outputs::dlpack(name)` returning
 a `std::unique_ptr<DLManagedTensor, deleter>`; Rust a `DeviceTensor` owning the managed tensor, `Drop` calling
 `mojolearn_dlpack_free`; Go a `DeviceTensor` with `Close()`; Julia a DLPack-wrapped `CuArray` / `ROCArray` with a
-finalizer; R an external pointer with a finalizer; Mojo a struct whose `__del__` frees; Lean an opaque handle; MATLAB
-refuses device tensors in words (MATLAB has no supported way to wrap foreign device memory as a gpuArray: a doubt to
-confirm in L4).
+finalizer; R an external pointer with a finalizer; Mojo a struct whose `__del__` frees; Lean an opaque handle; MATLAB:
+UNKNOWN whether MATLAB's documented GPU C interface (the mxGPUArray functions of the Parallel Computing Toolbox) can
+wrap device memory it did not allocate as a gpuArray; the audit lane w603a found no MATLAB installation or header on
+this machine to read it from, so nothing is claimed. L4 reads the documented mxGPUArray interface first: if it can
+only allocate (MATLAB's own memory), MATLAB's wrapper passes MATLAB-allocated outputs through `out` (rule 2) and wraps
+nothing; if it cannot lend a gpuArray's device pointer either, MATLAB refuses device arrays in words naming
+`gather`.
 
 ### Design 2: native string columns both ways (L2)
 
@@ -206,7 +233,15 @@ intersect_names with an Arrow names argument, beside their texts lanes, same ans
 Where the workflow is interpreted today (row P06): Python `adapters/anndata.py` `_run` 406-434 (plan, reads,
 the ONE call, packs, writes), `_read` 192-232, `_resolve` 235-245, `_input` 248-256, `_pack` 315-370, `_write`
 373-390; R `single_cell.R` `sce_run` 317-341 and `.sce_read` / `.sce_resolve` / `.sce_call` / `.sce_pack` /
-`.sce_write` (a second interpreter of the same plan). `src/formats/single_cell_plan.mojo` already decides every
+`.sce_write` (a second interpreter of the same plan). Re-checked at the audit (w603a), each piece with its line:
+Python `adapters/anndata.py` `_api` 398-403 (the name to call), `_run` 406-434, `_read` 192-232, `_resolve` 235-245,
+`_input` 248-258, `_pack` 315-370, `_write` 373-390, and `adapters/mudata.py` `_on_modality` 64-70 / `intersect_obs`
+108-128; R `r/mojolearn/R/single_cell.R` `sce_run` 322-346, `.sce_read` 132-169, `.sce_resolve` 171-178, `.sce_pack`
+201-248, `.sce_write` 250-288, `.sce_call` 290-320 (its suffix search for a function, :300). The two interpreters
+DIVERGE today (rows P28, P32, P33: a missing category code is -1 in Python and NA in R; the function is found by two
+rules; R stacks a covariate matrix that Python lends column by column), which L9 removes by having one. The core entry
+that replaces them: `adapters.single_cell.run(function, arguments, container)` (below), whose body is
+`formats/single_cell_exec.mojo` over the plan of `single_cell_plan.mojo` `single_cell_plan` (:960). `src/formats/single_cell_plan.mojo` already decides every
 default, inherited parameter, rule, input choice, refusal, output slot, key and uns reset; what it does not do is
 READ the container, CALL the estimator or function, or WRITE the result.
 
@@ -221,8 +256,32 @@ THE CONTAINER (L7): a core member (a handle, one schema family, generated in eve
   through `mojolearn_result_dlpack` / `_arrow` (no copy).
 - C entries: the member's generated methods (no hand-written C): construct; `set` (slot, key, array | sparse | text
   column | categorical); `get` (slot, key) -> RESULT; `keys` (slot); `describe` (the `contents` the plan reads, made
-  by the core: no adapter writes that JSON any more); `read_h5ad` and `write_h5ad`. The one-name question (does
-  `read_h5ad` keep its RESULT form or return the container) is listed for Andrew before L7 merges ("No duplicates").
+  by the core: no adapter writes that JSON any more); `read_h5ad` and `write_h5ad`.
+- WHAT THE READER GIVES TODAY (checked by the audit lane w603a, `src/formats/h5ad_read.mojo` module note): every
+  element of the file, generically, by its path (`keys` None: every root member; or the keys asked): so X, obs, var,
+  obsm, varm, obsp, varp, layers, uns and raw all come today, each as RESULT fields named by its key (dense arrays in
+  their natural word; csr / csc as KEY.data / .indices / .indptr / .shape; categorical as KEY.codes (-1 missing) /
+  .categories / .ordered; nullable kinds as KEY + KEY.mask; a dataframe as KEY.index, KEY.columns and one element per
+  column; dicts by member). Two facts the container must handle: a bool dataset is read as uint8 (the container keeps a
+  bool column bool, so a read-then-write gives the file back with its dtype), and nothing is borrowed (every field is
+  owned by the RESULT, decoded once in parallel). So L7 does not need a second reader: it builds the container from
+  this RESULT (moving the fields, no copy).
+- NO SECOND HDF5 IMPLEMENTATION (checked by w603a: `rg -i hdf5 src`): the only HDF5 code is the reader
+  (`formats/hdf5_file.mojo`, `hdf5_read.mojo`, `hdf5_data.mojo`, `hdf5_heap.mojo`; MINC2 and NetCDF-4 read through
+  it). No writer exists anywhere (`formats/formats_write.mojo` writes NIfTI / Analyze / MGH only), so L8's
+  `hdf5_write.mojo` is the first and shares the reader's datatype / dataspace / message layout codes.
+- THE ONE-NAME QUESTION, FOR ANDREW, before L7 merges ("No duplicates": one public name per operation). Option A:
+  `read_h5ad` keeps its form (a RESULT of fields by element path, as today) and the container gets a constructor from
+  that RESULT (`SingleCellData.from_h5ad(path)` reads through the same body). Consequences: no public change to
+  `read_h5ad` in any language (Python, R, C++, Rust, Go, Julia, MATLAB, Mojo, Lean callers keep their field reads);
+  two names reach one body (the function and the constructor), which the rule allows only with a written reason (a
+  different output form); `write_h5ad` takes a container, so a caller who read with `read_h5ad` must build a container
+  to write. Option B: `read_h5ad` returns the container (its fields read by slot and key, `get` / `keys`) and the
+  RESULT form is removed. Consequences: one name, read and write symmetric (`read_h5ad` -> container ->
+  `write_h5ad`); every language's existing `read_h5ad` callers change from field names ("obsm/X_pca",
+  "X.indptr") to the container's `get(slot, key)` (a MIGRATION_0.9.2 row and a CHANGELOG line; the generated
+  accessors change in all ten languages in the same change); Python's AnnData adapter builds an `anndata.AnnData`
+  from the container instead of from fields. The lane recommends nothing: it is Andrew's API decision.
 - each language's wrapper: generated class (Python, R, Julia, Rust `Drop`, Go `Close`, C++ RAII, MATLAB handle class,
   Mojo struct, Lean opaque); Python's AnnData adapter borrows an `anndata.AnnData`'s arrays into one (no copy of X)
   and packages written fields back into the AnnData slots (CSR -> SciPy, codes -> pandas Categorical); R's does the
