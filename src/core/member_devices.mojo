@@ -26,8 +26,11 @@ ranks, is what runs them against the one-device digest).
 
 WHICH `devices`. Only a class whose `devices` param is an int list that packs nothing (SCHEMA_INT_LIST, SCHEMA_PACK_NONE)
 has the drivers' `devices`. The classes that already had a `devices` of their own read it themselves and are not
-routed: the neural sessions (an ignored param), cross_vendor's trainer (a hook packing word 10), the Parallel* /
-Distributed* holders (a count-tail pack).
+routed: the neural sessions (an ignored param), cross_vendor's trainer (a hook packing word 10), CausalLM (an ignored
+param: one device per LAYER, a placement its member reads at construction; lane w540-p4). (The Parallel* /
+Distributed* holders, a count-tail pack, are gone: lane w540-p4 made them the forests', the neighbors estimators',
+KernelDensity's and IVFIndex's own `devices`, whose drivers keep their per-device state between calls:
+parallel/parallel_devices_kept.mojo.)
 
 NESTED ESTIMATORS (lane w520-d2a, item 2: nothing is silently ignored). A state whose fit runs the estimators nested in
 it (a Pipeline's steps, a search's, a meta-estimator's or a calibrator's base estimator: the record's `nested_index`,
