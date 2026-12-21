@@ -695,6 +695,9 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
     var n = g.n
     var res = CsgCsr()
     var need_t = symmetrized or not out_degree
+    if n == 0:  # an empty graph: an empty Laplacian (no launch of zero blocks)
+        res.indptr = List[Int32](length=1, fill=Int32(0))
+        return res^
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _host_check_columns(g)
         var tptr = List[Int32](length=n + 1, fill=Int32(0))
@@ -857,6 +860,8 @@ def csg_shortest_path(
     res.rows = n if form == CSG_SOURCES_ALL else (1 if form == CSG_SOURCES_MIN_ONLY else k)
     var rows = res.rows
     var lim = limit if has_limit else Float32(0)
+    if n == 0 or rows == 0:  # nothing to compute (no launch of zero blocks)
+        return res^
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _host_check_columns(g)
         var tptr = List[Int32](length=n + 1, fill=Int32(0))
@@ -998,6 +1003,9 @@ def csg_minimum_spanning_tree(g: CsgGraph) raises -> CsgCsr:
     end, higher end), rows and columns ascending; ties by THE MST order (weight, lower end, higher end)."""
     var n = g.n
     var res = CsgCsr()
+    if n == 0:  # an empty graph: an empty tree
+        res.indptr = List[Int32](length=1, fill=Int32(0))
+        return res^
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _host_check_columns(g)
         var ip = _I32P(unsafe_from_address=g.indptr)
