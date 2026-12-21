@@ -39,8 +39,8 @@ BatchFeed	its test runs at the release's GPU check: reached only through Worker'
 # documented on each estimator: on the CPU column its verify tests run the ordinary fit, and the several-device
 # drivers run in the release's multi-driver check on each GPU column.)
 model_selection.cross_val_score:devices	a record only: its several-device folds run in the release's multi-driver check on each GPU column; the CPU column runs the ordinary call
-resample.bootstrap:devices	a record only: as model_selection.cross_val_score:devices
-resample.permutation_test:devices	a record only: as model_selection.cross_val_score:devices
+stats.bootstrap:devices	a record only: as model_selection.cross_val_score:devices
+stats.permutation_test:devices	a record only: as model_selection.cross_val_score:devices
 resample.monte_carlo_integrate:devices	a record only: as model_selection.cross_val_score:devices
 # (the retired forest predictor holder, the retired parallel query holder, the retired reference-sharded k-NN holder, the retired distributed IVF holder and the retired layer-placed causal LM class, with
 # the modules parallel_ensemble, parallel_neighbors, parallel_neighbors_reference, parallel_ivf and

@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE TOP-LEVEL `mojolearn.cross_entropy` ON THE ONE CROSS-ENTROPY BODY (lane w601a, 2026-12-22).
+
+torch.nn.functional.cross_entropy over class indices with torch's weight= (one per class), ignore_index (-100 by
+default), reduction and label_smoothing, and Mojolearn's num_items (Hugging Face's num_items_in_batch: the sum
+divided by it, for 'mean' and 'sum') and return_grad (the logits' gradient of the scalar loss). It runs the SAME
+body as Session.cross_entropy, on this library's executor: Tape.cross_entropy_classes (the fused class-code loss:
+one row launch, the fold, one one-word step forward; one row launch backward), or, for label smoothing or an
+ignore_index that is itself a class, the general class loss (autograd/session_loss_options.mojo
+slo_cross_entropy_classes), exactly as the Session chooses. Was the training primitive table's
+host oracle (training/mojolearn_training_host_impl.mojo ce_loss_host_into), a second body with its own fold order;
+bits change for the top-level function, on every column together.
+
+Work: the logits and the targets cross to the executor once, the int32 targets become float codes in one launch
+(OP_ONE_HOT's value form), the loss and the gradient cross back once with one wait. A target that is neither a class
+nor ignore_index sets the code flag word in the forward's row launch and is refused after that wait (no launch of
+its own). Every row ignored: 'mean' is NaN, as torch. Serial by nature: the call's own admission.
+"""
+from sequence.exec_trait import Exec
+from sequence.ops import FP, Args, OP_ONE_HOT, dummy_ptr
+from autograd.tape import Tape, Tensor
+from autograd.ce_classes_body import slo_cross_entropy_classes
+from checks.numerics import identical_div
+
+#: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE
+comptime _MEAN = 0
+comptime _SUM = 1
+comptime _NONE = 3
+
+
+def ce_classes_call[E: Exec](
+    mut ex: E, logits_at: Int, targets_at: Int, weight_at: Int, rows: Int, classes: Int, ignore_index: Int,
+    reduction: Int, num_items: Int, smoothing: Float32, want_grad: Bool, loss_at: Int, rows_at: Int, grad_at: Int,
+) raises:
+    """The loss of (rows, classes) float32 logits at `logits_at` against `rows` int32 targets at `targets_at` (host
+    memory), with `classes` float32 class weights at `weight_at` (0: none). reduction 0 mean, 1 sum, 3 none.
+    num_items > 0 divides the sum ('mean' and 'sum'). Writes the float32 loss word to `loss_at` ('mean' / 'sum') or
+    the rows losses to `rows_at` ('none'), and with `want_grad` the (rows, classes) gradient to `grad_at`."""
+    if rows < 1 or classes < 1:
+        raise Error("ValueError: cross_entropy logits must be nonempty")
+    if reduction != _MEAN and reduction != _SUM and reduction != _NONE:
+        raise Error("ValueError: cross_entropy reduction must be 'mean', 'sum' or 'none'")
+    var n = rows * classes
+    var X = ex.alloc(n)
+    ex.upload(X, FP(unsafe_from_address=logits_at), n)
+    # the int32 targets cross as their words, then become float class values in one launch (exact below 2^24)
+    var words = ex.alloc(rows)
+    ex.upload(words, FP(unsafe_from_address=targets_at), rows)
+    var codes = ex.alloc(rows)
+    var oh = Args()
+    oh.p0 = words
+    oh.p1 = codes
+    oh.i0 = 1
+    oh.i1 = 1
+    ex.launch[OP_ONE_HOT](oh, rows)
+    var W = dummy_ptr()
+    if weight_at != 0:
+        W = ex.alloc(classes)
+        ex.upload(W, FP(unsafe_from_address=weight_at), classes)
+    var G = dummy_ptr()
+    if want_grad:
+        G = ex.alloc(n)
+    var flag = ex.alloc(1)  # zero-filled (Exec.alloc): the code flag word
+    var tape = Tape()
+    var z: Tensor
+    if want_grad:
+        z = tape.variable_into(ex, X, G, rows, classes)
+    else:
+        z = tape.variable(ex, X, rows, classes, False)
+    var c = tape.variable(ex, codes, rows, 1, False)
+    var divided = num_items > 0 and reduction != _NONE
+    var red = _SUM if divided else reduction
+    var loss: Tensor
+    if smoothing > Float32(0) or (ignore_index >= 0 and ignore_index < classes):
+        var cw: Optional[Tensor] = None
+        if weight_at != 0:
+            cw = Optional[Tensor](tape.variable(ex, W, 1, classes, False))
+        loss = slo_cross_entropy_classes(tape, ex, z, c, False, red, True, ignore_index, cw, None, smoothing, Int(flag))
+    else:
+        loss = tape.cross_entropy_classes(ex, z, c, red, True, ignore_index, weight_at != 0, W, Int(flag))
+    if divided:
+        loss = tape.scale(ex, loss, identical_div(Float32(1), Float32(num_items)))
+    if want_grad:
+        tape.backward(ex, loss)
+    if reduction == _NONE:
+        ex.download_async(FP(unsafe_from_address=rows_at), tape.value_of(ex, loss), rows)
+    else:
+        ex.download_async(FP(unsafe_from_address=loss_at), tape.value_of(ex, loss), 1)
+    if want_grad:
+        ex.download_async(FP(unsafe_from_address=grad_at), G, n)
+    var flag_host = List[Float32](length=1, fill=Float32(0))
+    ex.download_async(FP(unsafe_from_address=Int(flag_host.unsafe_ptr())), flag, 1)
+    ex.sync()
+    var bad = flag_host[0] != Float32(0)
+    tape.release(ex)
+    ex.free(X)
+    ex.free(words)
+    ex.free(codes)
+    if weight_at != 0:
+        ex.free(W)
+    if want_grad:
+        ex.free(G)
+    ex.free(flag)
+    if bad:
+        raise Error("ValueError: cross_entropy: target holds a value that is neither a class index in [0, "
+                    + String(classes) + ") nor ignore_index (" + String(ignore_index) + ")")

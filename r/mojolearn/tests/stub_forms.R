@@ -349,9 +349,34 @@ test_that("the SingleCellExperiment autocorr frame names its rows by the genes a
   # the last would be NA and the first the second gene)
   x <- matrix(0, nrow = 3, ncol = 2, dimnames = list(c("g1", "g2", "g3"), NULL))
   result <- list(genes = c(3L, 1L), I = c(0.5, 0.25))
-  out <- mojolearn:::.sce_pack(x, list(kind = "autocorr_frame", drop = list()), NULL, result, list())
+  out <- mojolearn:::.sce_pack(x, list(kind = "autocorr_frame", columns = list("I", "C")), NULL, result, list())
   expect_identical(rownames(out), c("g3", "g1"))
   expect_equal(out$I, c(0.5, 0.25))
+})
+
+test_that("a sparse answer written to an assay stays sparse, genes x cells", {
+  if (!need("Matrix") || !need("SummarizedExperiment")) return(invisible())
+  # (R/single_cell.R `.sce_write` assays, lane w603a: was t(as.matrix(item)), which made the sparse answer dense)
+  counts <- Matrix::sparseMatrix(i = c(1L, 3L), j = c(1L, 2L), x = c(2, 5), dims = c(3L, 2L),
+                                 dimnames = list(c("g1", "g2", "g3"), c("c1", "c2")))
+  x <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = counts))
+  item <- Matrix::t(counts)  # the answer as the call gives it: cells x genes
+  out <- mojolearn:::.sce_write(x, list(slot = "assays", key = "logcounts"), item)
+  value <- SummarizedExperiment::assay(out, "logcounts")
+  expect_true(methods::is(value, "sparseMatrix"))
+  expect_identical(dim(value), c(3L, 2L))
+  expect_equal(unname(as.matrix(value)), unname(as.matrix(counts)))
+})
+
+test_that("a CSR record answered as the call's result is the sparse matrix, cells x genes", {
+  if (!need("Matrix")) return(invisible())
+  # (R/single_cell.R `.sce_pack` result, lane w603a: was the bare list written into the slot). Rows 0 and 1 of a 2 x 3
+  # CSR: [0 2 0; 7 0 0]
+  x <- matrix(0, nrow = 3, ncol = 2)
+  rec <- list(indptr = c(0L, 1L, 2L), indices = c(1L, 0L), data = c(2, 7), shape = c(2L, 3L))
+  out <- mojolearn:::.sce_pack(x, list(kind = "result"), NULL, rec, list())
+  expect_true(methods::is(out, "sparseMatrix"))
+  expect_equal(unname(as.matrix(out)), matrix(c(0, 7, 2, 0, 0, 0), nrow = 2))
 })
 
 test_that("a CSR container attribute (the unnamed indptr, indices, data) becomes the square sparse matrix", {

@@ -42,8 +42,9 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "index", "address": 0, "length": {"int": 0}, "count": {"int": 1}}, {"param": "names", "address": 1, "length": {"int": 2}, "count": {"int": 3}}, {"param": "missing_text", "address": 2, "length": {"int": 5}}],
       "arrays": [
-        {"name": "mask", "role": "data", "dtypes": ["U8"], "shape": "[...]", "optional": true, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
-         "dtype_text": "TypeError: name_positions: mask must be a uint8 array of 0 / 1 entries; got {dtype_name}", "doc": "One 0 / 1 entry per index entry (a boolean array viewed as uint8); used when names is None."}
+        {"name": "mask", "role": "data", "dtypes": ["U8", "BOOL"], "shape": "[...]", "optional": true, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
+         "dtype_text": "TypeError: name_positions: mask must be a boolean or uint8 array of 0 / 1 entries; got {dtype_name}", "doc": "One entry per index entry: a boolean array (each language's own: NumPy bool, R logical, Julia Bool), or uint8 0 / 1; used when names is None.",
+         "note": "lane w603 (2026-12-22, cross-language plan item 2, 'AnnData converts masks with NumPy'): the core takes the language's boolean array as it is (one byte, 0 false; R's 4-byte logical made one-byte bools once by the core's BOOL32 rule, an NA refused); was uint8 only, so the Python front-end viewed its bool column as uint8 and R's built raw bytes."}
       ],
       "params": [
         {"name": "index", "type": "ignored", "required": true, "default": null,

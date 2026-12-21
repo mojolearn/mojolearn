@@ -298,7 +298,7 @@ def _block_broadcast[tpb: Int](value: Float32) -> Float32:
 
 
 @always_inline
-def _chunked_sum[tpb: Int, mode: Int](
+def _chunked_sum[tpb: Int, mode: Int, leave_out: Bool = False](
     x: MutPointer[Float32, MutAnyOrigin],
     key: UInt64,
     r: Int,
@@ -325,6 +325,12 @@ def _chunked_sum[tpb: Int, mode: Int](
     (`core/segmented_sort.mojo` records the same rule); the bound check
     supplies `+0.0` instead.
 
+    `leave_out` (lane w602a, T2: the jackknife's VIEW of the same sample,
+    chosen at compile time): position `i` is row `i` of the sample itself
+    and `r` is the LEFT-OUT position, whose term is `+0.0` (DEVIATION 1700:
+    the same multiset in the same chunk slots, the divisor the caller's);
+    no draw. The bootstrap's form (False) compiles to the old instructions.
+
     Only thread 0's return is meaningful.
     """
     comptime lanes = PINNED_SUM_W // tpb
@@ -338,8 +344,13 @@ def _chunked_sum[tpb: Int, mode: Int](
         var vals = SIMD[DType.float32, lanes](0.0)
         comptime for lane in range(lanes):
             var i = c * PINNED_SUM_W + tid + lane * tpb
-            if i < n:
-                var row = Int(draw_row_index(key, r, i, n_rows))
+            var take = i < n
+            comptime if leave_out:
+                take = take and i != r
+            if take:
+                var row = i
+                comptime if not leave_out:
+                    row = Int(draw_row_index(key, r, i, n_rows))
                 var va = ftz(x.unsafe_load(row * n_features + col_a))
                 comptime if mode == 0:
                     vals[lane] = va
@@ -448,6 +459,126 @@ def trim_count(m: Int, proportion: Float32) -> Int:
 
 
 # ===========================================================================
+# SciPy's exact permutation test (lane w602, task T2 of
+# docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): every distinct
+# rearrangement enumerated, once, in SciPy's order, when they number at most
+# n_resamples (scipy/stats/_resampling.py `_calculate_null_both` :1461-1471,
+# `_calculate_null_pairings` :1521-1525). The count is decided ONCE per call
+# by the function entry (resample/fn_entry.mojo); a replicate k of the exact
+# null is a pure function of k, so the device kernel, the host column and
+# every block order give the same null.
+# ===========================================================================
+
+#: The smaller sample of an enumerated partition, at most this many positions
+#: (threadgroup words of `perm_select_stat_kernel[exact=True]`, the first words
+#: of its `hist`). C(2s, s) <= n_resamples < 2^32 (RESAMPLE_MAX_REPLICATES)
+#: bounds s at 17; 64 is the margin.
+comptime EXACT_MINOR_MAX = 64
+
+
+def exact_partition_count(n_pooled: Int, n_x: Int, cap: Int) -> Int:
+    """SciPy's `n_max` of permutation_type='independent' for two samples,
+    `math.comb(n_x + n_y, n_x)`, when it is at most `cap` (n_resamples);
+    else 0: the null is sampled. Also 0 when the enumeration's unranking
+    could pass an Int64 (`exact_minor_positions` multiplies a binomial by a
+    position count: `n_max * n_pooled` must stay below 2^62). The product is
+    built up over the smaller sample's size and stops as soon as it passes
+    the cap, so at most 33 steps run."""
+    var s = min(n_x, n_pooled - n_x)
+    if s < 1 or cap <= 0:
+        return 0
+    var b = 1
+    for j in range(s):  # small-loop(at most 33 steps: C(n, j) grows past the cap, a 32-bit count, by j = 33)
+        if b > (1 << 62) // max(n_pooled - j, 1):
+            return 0
+        b = b * (n_pooled - j) // (j + 1)
+        if b > cap:
+            return 0
+    if b > (1 << 62) // max(n_pooled, 1):
+        return 0
+    return b
+
+
+def exact_sign_count(n: Int, cap: Int) -> Int:
+    """SciPy's `n_max` of permutation_type='samples' (`factorial(2)**n`: each
+    of the n pairs swapped or not, or one sample's n signs flipped or not),
+    when it is at most `cap`; else 0."""
+    if n < 1 or n > 62:
+        return 0
+    var count = 1 << n
+    if count > cap:
+        return 0
+    return count
+
+
+@always_inline
+def exact_minor_positions[o: MutOrigin, sp: AddressSpace, //](
+    minor: MutPointer[Int32, o, address_space=sp], k_in: Int, n_pooled: Int, n_x: Int
+) -> Int:
+    """Partition `k_in` of SciPy's enumeration (`_all_partitions_concatenated`:
+    the first sample's positions are `itertools.combinations(range(n_pooled),
+    n_x)` in lexicographic order, so partition 0 is the observed split), the
+    SMALLER sample's positions written ascending into `minor` (the first
+    sample's when n_x <= n_y, else the second's); returns how many (min(n_x,
+    n_y)). THE ONE BODY of the device kernel's thread 0 and the host column.
+
+    Lexicographic unranking, one pass over the positions: at position p, with
+    c of the first sample's positions still to place among the m = n_pooled
+    - p left, B = C(m - 1, c - 1) partitions place p in the first sample next;
+    k below B takes p (B becomes C(m - 2, c - 2) = B (c - 1) / (m - 1)),
+    otherwise k loses B and p goes to the second sample (B becomes
+    C(m - 2, c - 1) = B (m - c) / (m - 1)). Every division is exact; integer
+    only, so the same partition on every vendor."""
+    var x_minor = n_x <= n_pooled - n_x
+    var k = k_in
+    var c = n_x
+    # B = C(n_pooled - 1, n_x - 1) = C(n_pooled, n_x) * n_x / n_pooled, built as the product of the smaller side
+    var s = min(n_x - 1, n_pooled - n_x)
+    var b = 1
+    for j in range(s):  # small-loop(the smaller side, at most 33 steps: exact_partition_count's bound)
+        b = b * (n_pooled - 1 - j) // (j + 1)
+    var count = 0
+    for p in range(n_pooled):  # driver-loop: over the pooled positions of ONE partition (thread 0 of its block)
+        var m = n_pooled - p
+        var take = c > 0 and k < b
+        if not take:
+            k -= b
+        if take == x_minor and count < EXACT_MINOR_MAX:
+            minor[count] = Int32(p)
+            count += 1
+        if m > 1:
+            if take:
+                b = b * (c - 1) // (m - 1)
+                c -= 1
+            else:
+                b = b * (m - c) // (m - 1)
+    return count
+
+
+@always_inline
+def exact_in_first[o: MutOrigin, sp: AddressSpace, //](
+    minor: MutPointer[Int32, o, address_space=sp], s: Int, x_minor: Bool, i: Int
+) -> Bool:
+    """Position `i` is in the first sample of the partition whose smaller
+    sample `exact_minor_positions` wrote: among the `s` positions when the
+    first sample is the smaller, else not among them."""
+    var found = False
+    for t in range(s):  # small-loop(the smaller sample's positions, at most 17)
+        if Int(minor[t]) == i:
+            found = True
+    return found == x_minor
+
+
+@always_inline
+def exact_flip(k: Int, n: Int, i: Int) -> Bool:
+    """Arrangement `k` of permutation_type='samples', pair (or sign) `i`:
+    SciPy's `itertools.product` over the n pairs' two orders, the last pair
+    varying fastest and the identity order first, so arrangement 0 is the
+    observed data and pair i is swapped when bit n - 1 - i of k is set."""
+    return ((k >> (n - 1 - i)) & 1) == 1
+
+
+# ===========================================================================
 # The stable sort the order statistics need, on the host
 # ===========================================================================
 
@@ -530,71 +661,96 @@ def bootstrap_stat_kernel[stat: Int, tpb: Int](
     if rr >= Int(n_replicates_in):
         return
     var r = Int(r_first_in) + rr
-    var tid = Int(thread_idx.x)
     var key = key_join(lo_bits, hi_bits)
-    var n = Int(n_in)
-    var d = Int(n_features_in)
+    var value = resample_fold_value[stat, tpb, False](
+        x, key, r, Int(n_in), Int(n_features_in), n_rows_in
+    )
+    if Int(thread_idx.x) == 0:
+        theta.unsafe_store(rr, canonicalize_nan(value))
+
+
+@always_inline
+def resample_fold_value[stat: Int, tpb: Int, leave_out: Bool](
+    x: MutPointer[Float32, MutAnyOrigin],
+    key: UInt64,
+    r: Int,
+    n: Int,
+    d: Int,
+    n_rows: Int32,
+) -> Float32:
+    """THE ONE BODY of the fold statistics (`mean`, `std` ddof=1,
+    `diff_means`, `pearson`) over a VIEW of the sample, called by every thread
+    of the block (only thread 0's value is meaningful). Lane w602a (T2):
+    the bootstrap replicate (`leave_out` False: replicate `r`'s `n` drawn
+    rows of `n_rows`, divisor `n`; `bootstrap_stat_kernel`) and the jackknife
+    (`leave_out` True: the sample's `n` rows with row `r` left out, divisor
+    `n - 1`; `jackknife_stat_kernel`, resample_intervals.mojo) were two
+    copies of these lines; the jackknife's interleaved folds give the same
+    words as these separate ones (each tree is independent of the others).
+
+    Each sum is `_chunked_sum`'s pinned tree. The pearson arm's degenerate
+    case is the canonical NaN (DEVIATION 1696: the three vendors would write
+    three NaN payloads), its divisor ONE sqrt of the product (DEVIATION
+    1695)."""
+    var tid = Int(thread_idx.x)
+    var m = n
+    comptime if leave_out:
+        m = n - 1
     var value = Float32(0.0)
 
     comptime if stat == STAT_MEAN:
-        var s = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var s = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        value = _mean_of_sum(s, n)
+        value = _mean_of_sum(s, m)
 
     comptime if stat == STAT_DIFF_MEANS:
-        var s0 = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var s0 = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        var s1 = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 1, 1, Float32(0.0), Float32(0.0)
+        var s1 = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 1, 1, Float32(0.0), Float32(0.0)
         )
-        value = ftz(_mean_of_sum(s0, n) - _mean_of_sum(s1, n))
+        value = ftz(_mean_of_sum(s0, m) - _mean_of_sum(s1, m))
 
     comptime if stat == STAT_STD:
-        var st = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var st = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        var m = _block_broadcast[tpb](_mean_of_sum(st, n))
-        var ssd = _chunked_sum[tpb, 1](
-            x, key, r, n, d, n_rows_in, 0, 0, m, Float32(0.0)
+        var mb = _block_broadcast[tpb](_mean_of_sum(st, m))
+        var ssd = _chunked_sum[tpb, 1, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, mb, Float32(0.0)
         )
-        # ddof = 1 (DEVIATION 1697). `n == 1` is refused at the host entry,
-        # so the divisor is never zero here.
-        value = ftz(identical_sqrt(ftz(identical_div(ssd, Float32(n - 1)))))
+        # ddof = 1 (DEVIATION 1697). The host entries refuse the samples
+        # too short for it (bca_validate: 3 for a jackknife of std).
+        value = ftz(identical_sqrt(ftz(identical_div(ssd, Float32(m - 1)))))
 
     comptime if stat == STAT_PEARSON:
-        var sx = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var sx = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        var sy = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 1, 1, Float32(0.0), Float32(0.0)
+        var sy = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 1, 1, Float32(0.0), Float32(0.0)
         )
-        var mx = _block_broadcast[tpb](_mean_of_sum(sx, n))
-        var my = _block_broadcast[tpb](_mean_of_sum(sy, n))
-        var sxy = _chunked_sum[tpb, 2](x, key, r, n, d, n_rows_in, 0, 1, mx, my)
-        var sxx = _chunked_sum[tpb, 1](
-            x, key, r, n, d, n_rows_in, 0, 0, mx, Float32(0.0)
+        var mx = _block_broadcast[tpb](_mean_of_sum(sx, m))
+        var my = _block_broadcast[tpb](_mean_of_sum(sy, m))
+        var sxy = _chunked_sum[tpb, 2, leave_out](x, key, r, n, d, n_rows, 0, 1, mx, my)
+        var sxx = _chunked_sum[tpb, 1, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, mx, Float32(0.0)
         )
-        var syy = _chunked_sum[tpb, 1](
-            x, key, r, n, d, n_rows_in, 1, 1, my, Float32(0.0)
+        var syy = _chunked_sum[tpb, 1, leave_out](
+            x, key, r, n, d, n_rows, 1, 1, my, Float32(0.0)
         )
         if tid == 0:
-            # DEVIATION 1696: a degenerate resample is `0/0`. Refuse to let
-            # the hardware answer, because the three vendors write three
-            # different NaN payloads for it.
             if sxx == Float32(0.0) or syy == Float32(0.0):
                 value = canonicalize_nan(Float32(0.0) / Float32(0.0))
             else:
-                # DEVIATION 1695: ONE sqrt of the product, not two.
                 value = ftz(
                     identical_div(
                         sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))
                     )
                 )
-
-    if tid == 0:
-        theta.unsafe_store(rr, canonicalize_nan(value))
+    return value
 
 
 def materialize_resample_kernel(
@@ -655,7 +811,22 @@ def utils_draw_kernel(
         keys.unsafe_store(i, draw_permutation_key(key, 0, i))
 
 
-def order_stat_kernel[stat: Int, tpb: Int](
+@always_inline
+def _segment_at[leave_out: Bool](
+    sorted_vals: MutPointer[Float32, MutAnyOrigin], rr: Int, m: Int, t: Int
+) -> Float32:
+    """Value `t` of segment `rr` (`m` values, ascending). `leave_out` False:
+    replicate `rr`'s own sorted segment, `sorted_vals[rr m + t]`. True (lane
+    w602a, T2, the jackknife's view): ONE sorted sample of `m + 1` values
+    with its `rr`-th value left out, `sorted_vals[t if t < rr else t + 1]`,
+    still ascending, nothing materialised."""
+    comptime if leave_out:
+        return sorted_vals.unsafe_load(t if t < rr else t + 1)
+    else:
+        return sorted_vals.unsafe_load(rr * m + t)
+
+
+def order_stat_kernel[stat: Int, tpb: Int, leave_out: Bool = False](
     theta: MutPointer[Float32, MutAnyOrigin],
     sorted_vals: MutPointer[Float32, MutAnyOrigin],
     n_replicates_in: Int32,
@@ -671,6 +842,13 @@ def order_stat_kernel[stat: Int, tpb: Int](
     tree over the surviving `m - 2k` values. The chunking starts at the cut,
     so the fold is a pure function of `(the kept values, m - 2k, 256)` and
     the cut count is a pure function of `(m, proportion)`.
+
+    `leave_out` (lane w602a, T2): the jackknife of the order statistics
+    through the same lines (`_segment_at`): block j reads the sorted sample
+    (`n_in + 1` values) without its j-th value, in place. The quantile is
+    O(1) a block (two cells: the leave-one-out quantile is one of two
+    neighbours of the sorted sample), the trimmed mean one tree of the kept
+    values; O(n) memory either way (was the lane's n x (n - 1) rows).
     """
     comptime assert stat == STAT_QUANTILE or stat == STAT_TRIMMED_MEAN, (
         "order_stat_kernel: only the sorting arms"
@@ -681,13 +859,12 @@ def order_stat_kernel[stat: Int, tpb: Int](
         return
     var tid = Int(thread_idx.x)
     var m = Int(n_in)
-    var base = rr * m
 
     comptime if stat == STAT_QUANTILE:
         if tid == 0:
             var v: Float32
             if m == 1:
-                v = sorted_vals.unsafe_load(base)
+                v = _segment_at[leave_out](sorted_vals, rr, m, 0)
             else:
                 var h = quantile_position(m, q_or_prop)
                 var lo = quantile_lower_index(h, m)
@@ -696,8 +873,8 @@ def order_stat_kernel[stat: Int, tpb: Int](
                 if hi > m - 1:
                     hi = m - 1
                 v = quantile_interpolate(
-                    sorted_vals.unsafe_load(base + lo),
-                    sorted_vals.unsafe_load(base + hi),
+                    _segment_at[leave_out](sorted_vals, rr, m, lo),
+                    _segment_at[leave_out](sorted_vals, rr, m, hi),
                     frac,
                 )
             theta.unsafe_store(rr, canonicalize_nan(v))
@@ -718,7 +895,7 @@ def order_stat_kernel[stat: Int, tpb: Int](
             comptime for lane in range(lanes):
                 var i = c * PINNED_SUM_W + tid + lane * tpb
                 if i < kept:
-                    vals[lane] = ftz(sorted_vals.unsafe_load(base + k + i))
+                    vals[lane] = ftz(_segment_at[leave_out](sorted_vals, rr, m, k + i))
             var total = virtual_block_sum[tpb](vals)
             if tid == 0:
                 acc = ftz(acc + total)
@@ -777,7 +954,6 @@ def perm_stat_kernel[stat: Int, tpb: Int](
     comptime assert (
         stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS
     ), "perm_stat_kernel: mean, std and diff_means are the implemented arms"
-    comptime lanes = PINNED_SUM_W // tpb
     var rr = Int(block_idx.x)
     if rr >= Int(n_replicates_in):
         return
@@ -786,7 +962,6 @@ def perm_stat_kernel[stat: Int, tpb: Int](
     var key = key_join(lo_bits, hi_bits)
     var n_pooled = Int(n_pooled_in)
     var n_x = Int(n_x_in)
-    var n_y = n_pooled - n_x
 
     var keys = stack_allocation[
         PERM_MAX_POOLED,
@@ -816,53 +991,11 @@ def perm_stat_kernel[stat: Int, tpb: Int](
         jj += tpb
     barrier()
 
-    # Phase 3. `_perm_group_sum` is spelled inline because the mask has to
-    # be read from `ranks`, which is a threadgroup pointer this kernel owns.
-    var chunks = chunk_count(n_pooled)
-    var sum_x = Float32(0.0)
-    var sum_y = Float32(0.0)
-    for c in range(chunks):
-        var vx = SIMD[DType.float32, lanes](0.0)
-        var vy = SIMD[DType.float32, lanes](0.0)
-        comptime for lane in range(lanes):
-            var i = c * PINNED_SUM_W + tid + lane * tpb
-            if i < n_pooled:
-                var v = ftz(pooled.unsafe_load(i))
-                if Int(ranks[unsafe_offset=i]) < n_x:
-                    vx[lane] = v
-                else:
-                    vy[lane] = v
-        var tx = virtual_block_sum[tpb](vx)
-        var ty = virtual_block_sum[tpb](vy)
-        if tid == 0:
-            sum_x = ftz(sum_x + tx)
-            sum_y = ftz(sum_y + ty)
-
-    var value = Float32(0.0)
-    comptime if stat == STAT_DIFF_MEANS:
-        if tid == 0:
-            value = ftz(_mean_of_sum(sum_x, n_x) - _mean_of_sum(sum_y, n_y))
-    comptime if stat == STAT_MEAN:
-        if tid == 0:
-            value = _mean_of_sum(sum_x, n_x)
-    comptime if stat == STAT_STD:
-        var mx = _block_broadcast[tpb](_mean_of_sum(sum_x, n_x))
-        var ssd = Float32(0.0)
-        for c2 in range(chunks):
-            var vs = SIMD[DType.float32, lanes](0.0)
-            comptime for lane in range(lanes):
-                var i2 = c2 * PINNED_SUM_W + tid + lane * tpb
-                if i2 < n_pooled:
-                    if Int(ranks[unsafe_offset=i2]) < n_x:
-                        var dv = ftz(ftz(pooled.unsafe_load(i2)) - mx)
-                        vs[lane] = ftz(identical_mul(dv, dv))
-            var ts = virtual_block_sum[tpb](vs)
-            if tid == 0:
-                ssd = ftz(ssd + ts)
-        if tid == 0:
-            value = ftz(
-                identical_sqrt(ftz(identical_div(ssd, Float32(n_x - 1))))
-            )
+    # Phase 3: the ONE statistic body of the permutation null (lane w602a),
+    # the membership read from `ranks`.
+    var value = _perm_split_value[stat, tpb, PERM_SRC_RANK, ~UInt64(0)](
+        pooled, ranks, n_pooled, n_x, key, r, UInt64(0), 0, 0, True
+    )
 
     if tid == 0:
         null_dist.unsafe_store(rr, canonicalize_nan(value))
@@ -1007,8 +1140,120 @@ def _perm_in_first[
     return k < kstar or (k == kstar and j <= jstar)
 
 
+# Where a permutation null's group membership comes from (lane w602a, T2): the
+# three permutation kernels differ ONLY here; `_perm_split_value` is their one
+# statistic body.
+#: `perm_stat_kernel`: the rank vector in threadgroup words, `rank < n_x`
+comptime PERM_SRC_RANK = 0
+#: `perm_select_stat_kernel`: the drawn order's selected threshold `(kstar, jstar)`
+comptime PERM_SRC_DRAW = 1
+#: `perm_select_stat_kernel[exact=True]`: partition r of SciPy's enumeration (`exact_minor_positions`'s words)
+comptime PERM_SRC_EXACT = 2
+
+
+@always_inline
+def _perm_member[
+    src: Int, key_mask: UInt64, wo: MutOrigin
+](
+    words: MutPointer[Int32, wo, address_space = AddressSpace.SHARED],
+    i: Int,
+    key: UInt64,
+    r: Int,
+    kstar: UInt64,
+    jstar: Int,
+    n_x: Int,
+    s: Int,
+    x_minor: Bool,
+) -> Bool:
+    """Pooled position `i` is in the first group of this block's
+    rearrangement. `src` is resolved at compile time: no branch on it runs."""
+    var member = False
+    comptime if src == PERM_SRC_RANK:
+        member = Int(words[i]) < n_x
+    elif src == PERM_SRC_EXACT:
+        member = exact_in_first(words, s, x_minor, i)
+    else:
+        member = _perm_in_first[key_mask](key, r, i, kstar, jstar)
+    return member
+
+
+@always_inline
+def _perm_split_value[
+    stat: Int, tpb: Int, src: Int, key_mask: UInt64, wo: MutOrigin
+](
+    pooled: MutPointer[Float32, MutAnyOrigin],
+    words: MutPointer[Int32, wo, address_space = AddressSpace.SHARED],
+    n_pooled: Int,
+    n_x: Int,
+    key: UInt64,
+    r: Int,
+    kstar: UInt64,
+    jstar: Int,
+    s: Int,
+    x_minor: Bool,
+) -> Float32:
+    """THE ONE STATISTIC BODY of the two-sample permutation null (lane
+    w602a, T2; it was written out three times, in `perm_stat_kernel`,
+    `perm_select_stat_kernel` and the lane's `perm_exact_stat_kernel`): the
+    membership-masked folds over the ORIGINAL pooled positions ascending,
+    `+0.0` for the other group, both `virtual_block_sum`'s tree; `diff_means`
+    the two means' flushed difference, `mean` the first group's mean, `std`
+    the two-pass ddof=1 spread of the first group. Every thread of the block
+    calls it (the trees are block-wide); only thread 0's value is meaningful.
+    The words are the same as each kernel's old phase 3, so nothing moves."""
+    comptime lanes = PINNED_SUM_W // tpb
+    var tid = Int(thread_idx.x)
+    var n_y = n_pooled - n_x
+    var chunks = chunk_count(n_pooled)
+    var sum_x = Float32(0.0)
+    var sum_y = Float32(0.0)
+    for c in range(chunks):
+        var vx = SIMD[DType.float32, lanes](0.0)
+        var vy = SIMD[DType.float32, lanes](0.0)
+        comptime for lane in range(lanes):
+            var i = c * PINNED_SUM_W + tid + lane * tpb
+            if i < n_pooled:
+                var v = ftz(pooled.unsafe_load(i))
+                if _perm_member[src, key_mask](words, i, key, r, kstar, jstar, n_x, s, x_minor):
+                    vx[lane] = v
+                else:
+                    vy[lane] = v
+        var tx = virtual_block_sum[tpb](vx)
+        var ty = virtual_block_sum[tpb](vy)
+        if tid == 0:
+            sum_x = ftz(sum_x + tx)
+            sum_y = ftz(sum_y + ty)
+
+    var value = Float32(0.0)
+    comptime if stat == STAT_DIFF_MEANS:
+        if tid == 0:
+            value = ftz(_mean_of_sum(sum_x, n_x) - _mean_of_sum(sum_y, n_y))
+    comptime if stat == STAT_MEAN:
+        if tid == 0:
+            value = _mean_of_sum(sum_x, n_x)
+    comptime if stat == STAT_STD:
+        var mx = _block_broadcast[tpb](_mean_of_sum(sum_x, n_x))
+        var ssd = Float32(0.0)
+        for c2 in range(chunks):
+            var vs = SIMD[DType.float32, lanes](0.0)
+            comptime for lane in range(lanes):
+                var i2 = c2 * PINNED_SUM_W + tid + lane * tpb
+                if i2 < n_pooled:
+                    if _perm_member[src, key_mask](words, i2, key, r, kstar, jstar, n_x, s, x_minor):
+                        var dv = ftz(ftz(pooled.unsafe_load(i2)) - mx)
+                        vs[lane] = ftz(identical_mul(dv, dv))
+            var ts = virtual_block_sum[tpb](vs)
+            if tid == 0:
+                ssd = ftz(ssd + ts)
+        if tid == 0:
+            value = ftz(
+                identical_sqrt(ftz(identical_div(ssd, Float32(n_x - 1))))
+            )
+    return value
+
+
 def perm_select_stat_kernel[
-    stat: Int, tpb: Int, key_mask: UInt64 = ~UInt64(0)
+    stat: Int, tpb: Int, key_mask: UInt64 = ~UInt64(0), exact: Bool = False
 ](
     null_dist: MutPointer[Float32, MutAnyOrigin],
     pooled: MutPointer[Float32, MutAnyOrigin],
@@ -1042,12 +1287,23 @@ def perm_select_stat_kernel[
     `key_mask` is the check's tie probe (`check_permutation_select`): a
     narrow mask makes most keys collide so the position passes run. The
     shipped kernel keeps every bit.
+
+    `exact` (lane w602a, T2: SciPy's EXACT null of
+    permutation_type='independent', chosen at compile time by the launch;
+    was the separate `perm_exact_stat_kernel`, folded so the two nulls share
+    ONE statistic body): block k is partition k of SciPy's lexicographic
+    enumeration (`exact_minor_positions`, k = 0 .. C(n_x + n_y, n_x) - 1, so
+    block 0 is the observed split); thread 0 unranks the partition's smaller
+    sample into the first EXACT_MINOR_MAX words of `hist` and no key pass
+    runs (no seed: the launch passes zero key words and r_first 0). The
+    sampled and the exact null differ only in WHERE the membership comes
+    from (`_perm_member`); the fold is `_perm_split_value` for both.
     """
     comptime assert (
         stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS
     ), "perm_select_stat_kernel: mean, std and diff_means are the implemented arms"
     comptime assert PERM_SELECT_BUCKETS % tpb == 0, "tpb must divide 256"
-    comptime lanes = PINNED_SUM_W // tpb
+    comptime assert EXACT_MINOR_MAX <= PERM_SELECT_BUCKETS, "the exact partition's words live in hist"
     comptime per = PERM_SELECT_BUCKETS // tpb
     var rr = Int(block_idx.x)
     if rr >= Int(n_replicates_in):
@@ -1057,7 +1313,6 @@ def perm_select_stat_kernel[
     var key = key_join(lo_bits, hi_bits)
     var n_pooled = Int(n_pooled_in)
     var n_x = Int(n_x_in)
-    var n_y = n_pooled - n_x
 
     var hist = stack_allocation[
         PERM_SELECT_BUCKETS,
@@ -1070,116 +1325,90 @@ def perm_select_stat_kernel[
         address_space = AddressSpace.SHARED,
     ]()
 
-    # The key passes: kstar is the n_x-th smallest key, `need` how many of
-    # the positions holding exactly kstar the first group takes.
-    var need = n_x
     var kstar = UInt64(0)
-    var eq_count = 0
-    for p in range(8):
-        var shift = 56 - 8 * p
-        comptime for b in range(per):
-            hist[tid * per + b] = Int32(0)
-        barrier()
-        var j = tid
-        while j < n_pooled:
-            var k = draw_permutation_key(key, r, j) & key_mask
-            var live = True
-            if p > 0:
-                live = (k >> UInt64(shift + 8)) == (kstar >> UInt64(shift + 8))
-            if live:
-                _ = Atomic.fetch_add(
-                    hist.unsafe_offset(Int((k >> UInt64(shift)) & UInt64(255))),
-                    Int32(1),
-                )
-            j += tpb
-        barrier()
-        _perm_select_digit[tpb](hist, sel, need, tid)
-        kstar = kstar | (UInt64(Int(sel[0])) << UInt64(shift))
-        need = Int(sel[1])
-        eq_count = Int(sel[2])
-        barrier()
-
-    # The tie passes, only when the threshold splits a run of equal keys
-    # (probability ~ N^2 / 2^65 per replicate): select the need-th smallest
-    # position among the positions holding kstar.
     var jstar = n_pooled
-    if eq_count != need:
-        var jpre = 0
-        for p in range(4):
-            var shift = 24 - 8 * p
+    comptime if exact:
+        # SciPy's exact null: partition r (= rr, r_first 0) of the
+        # lexicographic enumeration, its smaller sample's positions in hist
+        if tid == 0:
+            _ = exact_minor_positions(hist, r, n_pooled, n_x)
+        barrier()
+    else:
+        # The key passes: kstar is the n_x-th smallest key, `need` how many
+        # of the positions holding exactly kstar the first group takes.
+        var need = n_x
+        var eq_count = 0
+        for p in range(8):
+            var shift = 56 - 8 * p
             comptime for b in range(per):
                 hist[tid * per + b] = Int32(0)
             barrier()
             var j = tid
             while j < n_pooled:
-                if (draw_permutation_key(key, r, j) & key_mask) == kstar:
-                    var live = True
-                    if p > 0:
-                        live = (j >> (shift + 8)) == (jpre >> (shift + 8))
-                    if live:
-                        _ = Atomic.fetch_add(
-                            hist.unsafe_offset((j >> shift) & 255), Int32(1)
-                        )
+                var k = draw_permutation_key(key, r, j) & key_mask
+                var live = True
+                if p > 0:
+                    live = (k >> UInt64(shift + 8)) == (kstar >> UInt64(shift + 8))
+                if live:
+                    _ = Atomic.fetch_add(
+                        hist.unsafe_offset(Int((k >> UInt64(shift)) & UInt64(255))),
+                        Int32(1),
+                    )
                 j += tpb
             barrier()
             _perm_select_digit[tpb](hist, sel, need, tid)
-            jpre = jpre | (Int(sel[0]) << shift)
+            kstar = kstar | (UInt64(Int(sel[0])) << UInt64(shift))
             need = Int(sel[1])
+            eq_count = Int(sel[2])
             barrier()
-        jstar = jpre
 
-    # Phase 3, `perm_stat_kernel`'s folds with the mask regenerated.
-    var chunks = chunk_count(n_pooled)
-    var sum_x = Float32(0.0)
-    var sum_y = Float32(0.0)
-    for c in range(chunks):
-        var vx = SIMD[DType.float32, lanes](0.0)
-        var vy = SIMD[DType.float32, lanes](0.0)
-        comptime for lane in range(lanes):
-            var i = c * PINNED_SUM_W + tid + lane * tpb
-            if i < n_pooled:
-                var v = ftz(pooled.unsafe_load(i))
-                if _perm_in_first[key_mask](key, r, i, kstar, jstar):
-                    vx[lane] = v
-                else:
-                    vy[lane] = v
-        var tx = virtual_block_sum[tpb](vx)
-        var ty = virtual_block_sum[tpb](vy)
-        if tid == 0:
-            sum_x = ftz(sum_x + tx)
-            sum_y = ftz(sum_y + ty)
+        # The tie passes, only when the threshold splits a run of equal keys
+        # (probability ~ N^2 / 2^65 per replicate): select the need-th
+        # smallest position among the positions holding kstar.
+        if eq_count != need:
+            var jpre = 0
+            for p in range(4):
+                var shift = 24 - 8 * p
+                comptime for b in range(per):
+                    hist[tid * per + b] = Int32(0)
+                barrier()
+                var j = tid
+                while j < n_pooled:
+                    if (draw_permutation_key(key, r, j) & key_mask) == kstar:
+                        var live = True
+                        if p > 0:
+                            live = (j >> (shift + 8)) == (jpre >> (shift + 8))
+                        if live:
+                            _ = Atomic.fetch_add(
+                                hist.unsafe_offset((j >> shift) & 255), Int32(1)
+                            )
+                    j += tpb
+                barrier()
+                _perm_select_digit[tpb](hist, sel, need, tid)
+                jpre = jpre | (Int(sel[0]) << shift)
+                need = Int(sel[1])
+                barrier()
+            jstar = jpre
 
-    var value = Float32(0.0)
-    comptime if stat == STAT_DIFF_MEANS:
-        if tid == 0:
-            value = ftz(_mean_of_sum(sum_x, n_x) - _mean_of_sum(sum_y, n_y))
-    comptime if stat == STAT_MEAN:
-        if tid == 0:
-            value = _mean_of_sum(sum_x, n_x)
-    comptime if stat == STAT_STD:
-        var mx = _block_broadcast[tpb](_mean_of_sum(sum_x, n_x))
-        var ssd = Float32(0.0)
-        for c2 in range(chunks):
-            var vs = SIMD[DType.float32, lanes](0.0)
-            comptime for lane in range(lanes):
-                var i2 = c2 * PINNED_SUM_W + tid + lane * tpb
-                if i2 < n_pooled:
-                    if _perm_in_first[key_mask](key, r, i2, kstar, jstar):
-                        var dv = ftz(ftz(pooled.unsafe_load(i2)) - mx)
-                        vs[lane] = ftz(identical_mul(dv, dv))
-            var ts = virtual_block_sum[tpb](vs)
-            if tid == 0:
-                ssd = ftz(ssd + ts)
-        if tid == 0:
-            value = ftz(
-                identical_sqrt(ftz(identical_div(ssd, Float32(n_x - 1))))
-            )
+    # Phase 3: the ONE statistic body of the permutation null (lane w602a),
+    # the membership regenerated from the threshold or read from the
+    # partition. `s` / `x_minor` are the exact partition's (unread when
+    # sampled).
+    comptime src = PERM_SRC_EXACT if exact else PERM_SRC_DRAW
+    var value = _perm_split_value[stat, tpb, src, key_mask](
+        pooled, hist, n_pooled, n_x, key, r, kstar, jstar,
+        min(n_x, n_pooled - n_x), n_x <= n_pooled - n_x,
+    )
 
     if tid == 0:
         null_dist.unsafe_store(rr, canonicalize_nan(value))
 
 
-def perm_samples_kernel[two: Bool, tpb: Int](
+# (lane w602a: `perm_exact_stat_kernel` folded into `perm_select_stat_kernel[..., exact=True]`: one statistic body,
+# `_perm_split_value`, for the sampled and the exact null; it never reached main.)
+
+
+def perm_samples_kernel[two: Bool, tpb: Int, exact: Bool = False](
     null_dist: MutPointer[Float32, MutAnyOrigin],
     x: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
@@ -1196,7 +1425,12 @@ def perm_samples_kernel[two: Bool, tpb: Int](
     difference one flushed subtraction (the independent arm's spelling);
     one sample: SciPy's convention that the second sample is `-x`, so
     `null[r] = mean(x')` with `x'_i = -x_i` where the coin flips (`mean`).
-    No rank, no threadgroup memory: `n` is bounded only by the position map."""
+    No rank, no threadgroup memory: `n` is bounded only by the position map.
+
+    `exact` (lane w602, T2: SciPy's exact test, chosen at compile time by the
+    launch): replicate r is arrangement r of the enumeration (`exact_flip`:
+    pair i swapped when bit n - 1 - i of r is set), r = 0 .. 2**n - 1, so
+    the null holds every arrangement once and reads no seed."""
     comptime lanes = PINNED_SUM_W // tpb
     var rr = Int(block_idx.x)
     if rr >= Int(n_replicates_in):
@@ -1214,7 +1448,11 @@ def perm_samples_kernel[two: Bool, tpb: Int](
             var i = c * PINNED_SUM_W + tid + lane * tpb
             if i < n:
                 var a = ftz(x.unsafe_load(i))
-                var flip = draw_pair_flip(key, r, i)
+                var flip = False
+                comptime if exact:
+                    flip = exact_flip(r, n, i)
+                else:
+                    flip = draw_pair_flip(key, r, i)
                 comptime if two:
                     var b = ftz(y.unsafe_load(i))
                     vx[lane] = b if flip else a

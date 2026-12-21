@@ -107,7 +107,7 @@
      "note": "cross_entropy with label_smoothing 0.1 and return_grad (the loss and the logits gradient) on 2 x 3 logits; the device form of the old lane is the GPU column's run of this lane.",
      "function": "cross_entropy",
      "values": [{"key": "label_smoothing", "kind": "float", "number": 0.1}, {"key": "return_grad", "kind": "bool", "integer": 1}],
-     "arrays": [{"key": "logits", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"key": "targets", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}]},
+     "arrays": [{"key": "input", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"key": "target", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}]},
 
     {"lane": "identity.sequence-layernorm-backward", "old_case": "tools/identity_lanes/coverage.py:sequence-layernorm-backward", "profile": "identity",
      "note": "layer_norm_backward without weight or bias (the plain form; the existing lane passes both), eps 1e-3, over the last axis of 2 x 3 values.",

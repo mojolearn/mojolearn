@@ -15,6 +15,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
 - **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
 
+### Single-cell front-ends
+
+- **`adapters.single_cell.name_positions`** takes a boolean `mask` (NumPy bool, R logical, Julia `Bool`) as well as
+  uint8 0 / 1; an R logical mask holding NA is refused (it was read as 0 with a warning).
+- **`gr.spatial_autocorr`** on a SingleCellExperiment and on AnnData: the frame's columns are named by the core, in
+  the same order in every language.
+- **SingleCellExperiment front-end**: an optional statistic the fit did not make (for example
+  `highly_variable_nbatches` without batches) is no longer written into `rowData` as an empty column; nothing is
+  written, as the AnnData front-end does.
+- **SingleCellExperiment front-end**: a sparse result written to an assay stays sparse (it was stored dense), as the
+  AnnData front-end keeps a sparse `X`.
+- **Docs**: an imported program's run on CUDA or ROCm tensors and MAX GPU buffers stays on the GPU and copies each
+  input and output once there (it was described as copy-free); PyTorch models are run by exporting them to ONNX and
+  importing the file; an Apple MPS tensor is refused in words naming `.cpu()` (it was described as staged through
+  the host).
+
 ### Packages
 
 - **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
@@ -139,6 +155,34 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   chi-square, the scalers' column statistics, `rankdata`, the quantile family), sums its data in float32 in one fixed
   order and gives the same bits on the CPU and every GPU; p-values are computed in float64. The feature-selection
   scores keep their bits.
+- **`stats.bootstrap` and `stats.permutation_test`, with SciPy's signatures and defaults.** `resample.bootstrap` and
+  `resample.permutation_test` are now `stats.bootstrap(data, statistic, *, ...)` and
+  `stats.permutation_test(data, statistic, *, ...)`, as in `scipy.stats`, in every language; the `resample` names are
+  gone. `data` is a sequence of samples, the statistic is the second argument and every other argument is keyword-only;
+  the seed is `rng` (None draws a new seed at every call, as SciPy's). `STATISTICS`, `METHODS` and `ALTERNATIVES` moved
+  to `stats` with them.
+- **`bootstrap` gives SciPy's default interval.** The default `method` is `'BCa'` and the default `paired` is False, as
+  SciPy's; until now a call with the defaults returned the percentile interval of a paired resample. BCa now serves
+  every statistic (`quantile`, `trimmed_mean` and `pearson` gained their jackknife). Two paired samples are given as
+  `data=(x, y), paired=True`. The result's `bootstrap_distribution` (was `distribution`) holds, first, the values of
+  `bootstrap_result`, the previous result's distribution, as SciPy's; `n_resamples=0` then re-reads the interval with
+  another `method` or `confidence_level`.
+- **`permutation_test` is exact when it can be.** When the distinct rearrangements number at most `n_resamples`, every
+  one is enumerated, in SciPy's order, and the p-value is the exact share; until now the null was always drawn at
+  random, so small samples had another p-value than SciPy's.
+- `axis` (0 or -1 for the 1-D samples), `batch`, `vectorized` and SciPy's legacy `random_state` are accepted by name.
+  `batch` is SciPy's memory bound: a positive int bounds the resamples held at once (the answer, bits included, does not
+  depend on it); `vectorized` takes True, False or None and changes nothing (the named statistics are always
+  vectorized); `random_state` is the same seed as `rng`, and giving both is refused. `bootstrap_result` takes the
+  previous result object, as SciPy's, or its `bootstrap_distribution`. Empty and one-observation samples are refused in
+  SciPy's words, as ValueError.
+- **Degenerate data gives SciPy's NaN in every mode.** A BCa interval that cannot be computed (every resample on one
+  side of the estimate, a constant jackknife) and `'pearson'` over a constant column now answer NaN, as SciPy's (which
+  also warns), in `identical` as in `fast`; until now an `identical` library refused them. The NaN is one fixed word, so
+  the bits are the same on every vendor.
+- BCa's jackknife of `quantile` and `trimmed_mean` no longer materialises the n leave-one-out samples (its memory is
+  O(n) at every n, and the old `n * (n - 1)` limit is gone), and the sort path of those statistics runs in chunks, so
+  the old `n_resamples * n` limit is gone too; only one resample of more than 2**22 values is refused.
 
 ### Linear algebra
 
@@ -405,6 +449,38 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   data; `verify_recipe` fits it from scratch in any language and compares it with another machine's record.
 - **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
   BPE vocabulary training, tokenized corpora) in every language.
+
+### PyTorch's conventions in the Session
+
+- **`Session.linear` takes PyTorch's `(out_features, in_features)` weight**, as `torch.nn.functional.linear`:
+  `x @ weight.T + bias`. A weight given in the old `(inputs, outputs)` layout is refused when it is not square and
+  gives another answer when it is: transpose it once (`W.T`). The weight is read through the matrix product's
+  strides, so nothing is copied per call. `Session.load_weights` loads a PyTorch linear weight as it is.
+- **`Session.multihead_attention` takes a `torch.nn.MultiheadAttention`'s weights as they are**: `in_proj_weight`
+  `(3 * embed_dim, embed_dim)` with the query, key and value rows, `out_proj_weight` `(embed_dim, embed_dim)`, and
+  for cross-attention the pair `(embed_dim, embed_dim)`, `(2 * embed_dim, kdim)`.
+- **`Session.cross_entropy` has `torch.nn.functional.cross_entropy`'s signature**: `(input, target, weight=None,
+  size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0)`, then the keyword-only
+  `probabilities` and `position_weight`. `weight` is one value per CLASS (it was one per position, which is now
+  `position_weight`; `class_weight` is gone), and targets equal to -100 are ignored by default (they were refused).
+  `ignore_index=None` refuses every target outside the classes, as before.
+- **`mojolearn.cross_entropy` takes torch's names and order**: `(input, target, weight=None, size_average=None,
+  ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0, *, num_items=None, return_grad=False,
+  numeric_mode=None, device=None)`; the arrays were `logits` and `targets`.
+- **`Session.backward` adds to the stored gradients**, as PyTorch's `backward` accumulates into `.grad`:
+  `backward(loss, *, create_graph=False)`, PyTorch's signature (the `accumulate` keyword is gone: `zero_grad()` then
+  `backward` replaces). Call `zero_grad()` (or `reset()`) before each step's backward. A tensor with no stored
+  gradient takes the new one as
+  it is, so code with one backward per step gives the same values. `zero_grad(set_to_none=True)` as PyTorch's;
+  `set_to_none=False` sets the gradients to zeros.
+- **One cross-entropy body.** `Session.cross_entropy` over class codes (the default call, with `ignore_index=-100`,
+  and with a per-class `weight`) and `mojolearn.cross_entropy` run one fused class loss: one row launch, one sum
+  and one one-word step forward, one row launch backward; an ignored target contributes no loss and no gradient
+  and is left out of the mean, a weighted mean divides by the kept targets' weights. Label smoothing, class
+  probabilities and `position_weight` take the general class loss. `mojolearn.cross_entropy` accepts `weight=` in
+  every build and on every device (an identical library refused it), gives PyTorch's NaN for a mean over no kept
+  target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
+  for both functions on every device together.
 
 ### Text features
 

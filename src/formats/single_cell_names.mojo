@@ -195,7 +195,8 @@ def _any_negative(rows: List[Int32]) -> Bool:
 def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names_given: Bool, mask: Int,
                    mask_count: Int, mask_given: Bool, text: String) raises -> List[Int64]:
     """The positions (module note): of each name in `index` (names given), else of the set entries of the 0 / 1 `mask`
-    (uint8 at `mask`, one per index entry), else every position. A name not in the index is refused in `text`."""
+    (one byte at `mask` per index entry: uint8, or a bool's same bytes), else every position. A name not in the index
+    is refused in `text`."""
     var n = len(index)
     if names_given:
         var count = len(names)

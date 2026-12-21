@@ -150,7 +150,9 @@
     if (identical(op[["in"]], "features")) {
       # the genes' positions, from 1 as R counts (the core gives name_positions' answer in R's index base and takes
       # spatial_autocorr's genes from it: nothing is added or subtracted here)
-      mask <- if (is.null(op$mask)) NULL else as.raw(as.logical(.sce_slot_get(x, op$mask$slot, op$mask$key)))
+      # (the column as R's logical, lent as it is: the core takes a boolean mask and makes R's 4-byte logical one-byte
+      # bools once, an NA refused in words; lane w603: was as.raw here, which turned an NA into 00 with a warning)
+      mask <- if (is.null(op$mask)) NULL else as.logical(.sce_slot_get(x, op$mask$slot, op$mask$key))
       at <- adapters_single_cell$name_positions(as.character(rownames(x)), names = names, mask = mask,
                                                 missing_text = op$text)
     } else {
@@ -201,9 +203,17 @@
   what <- pack$what
   switch(kind,
          json = .sce_resolve(x, pack$value, objects),
-         result = result,
+         # (lane w603a: a CSR record answered for a sparse X (its indptr / indices / data / shape fields) is the sparse
+         # matrix, as the Python front-end's `_pack` "result" wraps one; was written into the slot as the bare list)
+         result = if (is.list(result) && !is.null(result$indptr) && !is.null(result$indices)) .sce_csr(result) else result,
          attr = attribute(model, what),
-         `attr?` = tryCatch(attribute(model, what), error = function(e) NULL),
+         # an optional statistic the fit did not make: absent, or answered EMPTY by the core ("empty when there is
+         # none"): nothing is written, as the Python front-end does (lane w603: R wrote the empty vector into rowData,
+         # whose length differs from the features')
+         `attr?` = {
+           item <- tryCatch(attribute(model, what), error = function(e) NULL)
+           if (is.null(item) || length(item) == 0L) NULL else item
+         },
          attr_T = t(attribute(model, what)),
          mask = as.logical(attribute(model, what)),
          # (labels_ and n_communities_ are int64 answers, a bit64::integer64 or their decimal texts: R's numbers of
@@ -224,8 +234,9 @@
          rank_genes = c(list(params = pack$params), result),
          ripley_frames = result,
          autocorr_frame = {
-           keep <- setdiff(names(result), pack$drop)
-           for (p in unlist(pack$drop_prefixes)) keep <- keep[!startsWith(keep, p)]
+           # the frame's columns are the plan's, in its order (the core selects them; lane w603: was the result's names
+           # filtered here by the plan's drop list and prefixes, as Python's front-end did too)
+           keep <- intersect(unlist(pack$columns), names(result))
            out <- as.data.frame(result[keep])
            # (spatial_autocorr's genes are positions the core answers in R's index base, from 1: they index rownames
            # as they are. Was `+ 1L` here, when the core answered them from 0)
@@ -241,7 +252,10 @@
   slot <- output$slot
   key <- output$key
   if (slot == "assays") {
-    value <- t(as.matrix(item))
+    # (lane w603a: a sparse answer (a Matrix sparse matrix, as .ml_fit answers a sparse X's transform) stays sparse,
+    # cells x genes turned genes x cells, as the Python front-end writes a sparse X as it came; was t(as.matrix(item)),
+    # which made every sparse assay dense)
+    value <- if (methods::is(item, "sparseMatrix")) Matrix::t(item) else t(as.matrix(item))
     dimnames(value) <- dimnames(x)
     return(SummarizedExperiment::`assay<-`(x, key, value = value))
   }

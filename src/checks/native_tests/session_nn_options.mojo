@@ -34,7 +34,7 @@ written out here in float64, forward and gradient:
     MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE[_HOST] (the key projected in place of the value) moves both.
 
 The device column runs every case on DeviceExec and HostExec and requires the same words. A planted fault
-(MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT[_HOST], autograd/session_loss_options.mojo: the class weight dropped from the
+(MOJOLEARN_SLO_SABOTAGE_SMOOTH_WEIGHT[_HOST], autograd/ce_classes_body.mojo: the class weight dropped from the
 smoothing part) moves case 1's value and gradient, which this check refuses.
 Serial by nature: the cases share the process-wide session table and the one device context.
 """

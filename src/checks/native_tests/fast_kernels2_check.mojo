@@ -16,20 +16,19 @@ Every expectation is derived by hand from the reference's formula, never from th
 - Exponential AFT, intercept only, durations 1, 2, 3, 4, all events: the MLE intercept is log(sum t / sum d) =
   log(2.5); started there, Newton's first direction is below the precision and the fit stops after one iteration;
   from the pinned start (the mean log duration, 0.7945) it takes more than one.
-- bootstrap (SciPy): a BCa acceleration of 0/0 and a bias percentile of 0 give NaN in a fast library (refused in an
-  identical one); pearson over a constant column is NaN in a fast library (refused in an identical one).
+- bootstrap (SciPy): a BCa acceleration of 0/0 and a bias percentile of 0 give NaN; pearson over a constant column is
+  NaN (lane w602a: in every build, the canonical NaN; they were refused in an identical one).
 
 Light fixtures (tens of values); the tests are a few single calls each: nothing to split.
 The fault arms (tools/identity_lanes/native_faults.checks, lane fast-kernels2): neighbors/sabotage/fk2_haversine_radius
 .patch (test_haversine fails), neighbors/sabotage/fk2_lp_f64_root.patch (test_minkowski_subnormal fails),
 training/sabotage/fk2_amsgrad_max.patch (test_amsgrad_element fails), survx/sabotage/fk2_aft_init.patch
-(test_aft_initial_point fails), resample/sabotage/fk2_bca_nan.patch (test_bootstrap_nan fails in a FAST build of this
-driver; an identical build compiles the identical arm only).
+(test_aft_initial_point fails), resample/sabotage/fk2_bca_nan.patch (test_bootstrap_nan fails, in every build since
+lane w602a).
 """
 from std.math import log
 from std.memory import bitcast
 from std.testing import TestSuite
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.native_tests.testsuite_cases import require
 from neighbors.impl.distance.detail.distance_ops import extra_metric_cell, lp_f64_cell, DIST_HAVERSINE
 from training.adam_amsgrad_fast import amsgrad_element, amsgrad_scalars
@@ -140,21 +139,15 @@ def test_aft_initial_point() raises:
 def test_bootstrap_nan() raises:
     var sample: List[Float32] = [1.0, 2.0, 2.0, 2.0, 3.0, 2.0]  # (x, y) rows: y constant
     var sorted_dist: List[Float32] = [0.1, 0.2, 0.3, 0.4]
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        var a = bca_accel_of(Float32(0.0), Float32(0.0))
-        require(a != a, "a fast BCa acceleration of 0/0 is " + String(a) + ", SciPy gives NaN")
-        var ends = bca_interval(sorted_dist, 4, Float32(0.025), Float32(0.0), Float32(0.0))
-        require(ends.interval.low != ends.interval.low and ends.interval.high != ends.interval.high,
-                "a fast BCa interval at z0p = 0 is not NaN")
-        var pe = point_estimate_host(sample, 3, 2, STAT_PEARSON, Float32(0.0))
-        require(pe != pe, "a fast pearson point estimate over a constant column is " + String(pe))
-    else:
-        var refused = False
-        try:
-            _ = bca_accel_of(Float32(0.0), Float32(0.0))
-        except:
-            refused = True
-        require(refused, "an identical BCa acceleration of 0/0 was not refused")
+    # lane w602a (T2, 2026-12-22): SciPy's NaN in EVERY build (was: refused in an identical one); the NaN is the
+    # canonical word, so the three answers below are one payload on every column
+    var a = bca_accel_of(Float32(0.0), Float32(0.0))
+    require(a != a, "a BCa acceleration of 0/0 is " + String(a) + ", SciPy gives NaN")
+    var ends = bca_interval(sorted_dist, 4, Float32(0.025), Float32(0.0), Float32(0.0))
+    require(ends.interval.low != ends.interval.low and ends.interval.high != ends.interval.high,
+            "a BCa interval at z0p = 0 is not NaN")
+    var pe = point_estimate_host(sample, 3, 2, STAT_PEARSON, Float32(0.0))
+    require(pe != pe, "a pearson point estimate over a constant column is " + String(pe))
     _ = sample^
     _ = sorted_dist^
 

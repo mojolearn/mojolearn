@@ -1,0 +1,8 @@
+diff --git a/autograd/nn_attention.mojo b/autograd/nn_attention.mojo
+--- a/autograd/nn_attention.mojo
++++ b/autograd/nn_attention.mojo
+@@ -528,3 +528,3 @@
+     ctx = tape.view_nd(ex, tape.permute(ex, ctx, cp), _sh(c2))   # the heads joined: one copy
+-    var y = tape.linear(ex, ctx, wo, bo, 0, weight_out_in=weights_out_in)
++    var y = tape.linear(ex, ctx, wo, bo, 0, weight_out_in=False)  # SABOTAGE coverage-c-session-mha-out-proj-in-out (lane w601, 2026-12-21): Session.multihead_attention reads torch's square out_proj.weight as (in, out), its transpose (every column)
+     var y3: List[Int] = [B, T, Ed]

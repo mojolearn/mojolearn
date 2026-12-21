@@ -1,0 +1,11 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2264,5 +2264,5 @@
+         # the per-element (cross_entropy: per-position) weight's slot: huber 4, cross_entropy's position_weight 9
+-        var weight = 4 if op == _SOP_HUBER else (9 if is_ce else 3)
++        var weight = 4 if op == _SOP_HUBER else (2 if is_ce else 3)  # SABOTAGE coverage-c-session-ce-class-weight-per-position (lane w601, 2026-12-21): cross_entropy's per-class weight read as the per-position weight again (every column)
+         # cross_entropy's class weight (torch's weight=), its slot 2
+-        var class_at = 2
++        var class_at = 9  # SABOTAGE coverage-c-session-ce-class-weight-per-position: the class weight slot is position_weight's
+         var soft = False

@@ -51,8 +51,8 @@ arguments after the plan's write-backs). A value in keywords, inputs, extra or a
 A pack is {"kind": "json", "value"} (an answer the arguments alone give: args, params, const, key, args1, spatial_meta,
 the rank_genes params) or the result-dependent kinds the front-end wraps as its framework's containers ("result",
 "attr", "attr?", "attr_T", "mask", "label_values", "labels", "csr_item", "csr_result", "csr_attr", "csr_result_item",
-"result_item", "dict_result", "attrs", "rank_genes", "ripley_frames", "autocorr_frame"; the last three carry the
-cell_columns slot they read the categories from).
+"result_item", "dict_result", "attrs", "rank_genes", "ripley_frames", "autocorr_frame"; rank_genes and ripley_frames
+carry the cell_columns slot they read the categories from, autocorr_frame the frame's "columns" in order).
 
 ORDER (the old driver's): the joint refusals (a container whose table says joint), then each parameter in the row's
 order (a default for a value left out, the value inherited from pp.neighbors' recorded params when null, then the
@@ -781,17 +781,19 @@ def _pack(mut doc: JsonDoc, cx: Int, value: Int, args: Int) raises -> Int:
         _put_arg(doc, node, "cluster_key", args, "cluster_key")
         return node
     if kind == "autocorr_frame":
-        # every result column but 'genes' and the pval_rand* / var_rand* columns (Squidpy's frame)
-        var drop = json_add_array(doc)
-        var genes = json_add_string(doc, "genes")
-        json_push(doc, drop, genes)
-        json_put(doc, node, "drop", drop)
-        var prefixes = json_add_array(doc)
-        var pval = json_add_string(doc, "pval_rand")
-        json_push(doc, prefixes, pval)
-        var vr = json_add_string(doc, "var_rand")
-        json_push(doc, prefixes, vr)
-        json_put(doc, node, "drop_prefixes", prefixes)
+        # Squidpy's frame: the frame's columns, in spatial_autocorr's output order (core/schema/functions/graph.json),
+        # every one but 'genes' (the row index) and the pval_rand* / var_rand* columns. A front-end takes each column
+        # the result holds, in this order; it selects nothing itself (lane w603, 2026-12-22: the plan gave `drop` and
+        # `drop_prefixes` and the Python and R front-ends each filtered the result's names by them)
+        var names: List[String] = [
+            "I", "C", "pval_norm", "var_norm", "pval_z_sim", "pval_sim", "var_sim", "pval_norm_fdr_bh",
+            "pval_z_sim_fdr_bh", "pval_sim_fdr_bh", "pval_norm_bonferroni", "pval_z_sim_bonferroni",
+            "pval_sim_bonferroni"]
+        var columns = json_add_array(doc)
+        for i in range(len(names)):  # small-loop(the frame's thirteen column names)
+            var column = json_add_string(doc, names[i])
+            json_push(doc, columns, column)
+        json_put(doc, node, "columns", columns)
         return node
     json_put(doc, node, "what", what)
     return node

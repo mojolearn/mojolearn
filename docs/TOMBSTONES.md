@@ -27586,3 +27586,31 @@ each marker now live. Nothing here was deleted or rewritten.
   name, the reference's module).
 - Bits: none move (the same kernels). Recoverable at: `c3005f0e24` (the branch base of lane/w530-t14). No patch: not an
   experiment.
+
+## PUBLIC PATHS moved to SciPy's module: resample.bootstrap and resample.permutation_test to stats (2026-12-22, lane w602)
+
+- What they were: `mojolearn.resample.bootstrap(data, statistic='mean', n_resamples, confidence_level, method='percentile',
+  alternative, random_state=0, q_or_prop, r_first, numeric_mode, paired=True)` and
+  `mojolearn.resample.permutation_test(x, y=None, statistic='diff_means', n_resamples, alternative, random_state=0,
+  r_first, numeric_mode, permutation_type)` (core/schema/functions/resample.json), and the constants
+  `resample.STATISTICS`, `METHODS`, `ALTERNATIVES`. They are now `mojolearn.stats.bootstrap` and
+  `mojolearn.stats.permutation_test` (core/schema/functions/stats_resampling.json) with SciPy 1.18.1's signatures:
+  `data` a sequence of samples, the statistic second, the rest keyword-only, `rng` for `random_state`, `method='BCa'`,
+  `paired=False`, `axis`, `batch`, `vectorized`, `bootstrap_result`, the field `bootstrap_distribution` for
+  `distribution`; the constants are `stats.STATISTICS`, `METHODS`, `ALTERNATIVES`. No alias.
+- Why: task T2 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D3 (Andrew, 2026-12-21: a function lives in
+  its SciPy module, no alias kept); AGENTS.md "Parameters are what people expect" and "The interface hierarchy". The
+  default call gave another interval than SciPy's (percentile of a paired resample) and small permutation tests another
+  p-value (always sampled): the audit's two wrong-answer defects.
+- Also deleted as unnecessary with them (resample/fn_entry.mojo): `_empty` (the old door's empty refusal; an empty or
+  one-observation sample is refused in SciPy's words by `_sample`), `_one_dimensional`, `_statistic_is` and
+  `_statistic_repr` (the statistic is read by its code, its text no longer lent), the one-(n, 2)-array form of the
+  paired statistics (two samples, `paired=True`, stacked by the entry); the refusal of BCa for `quantile`,
+  `trimmed_mean` and `pearson` (their jackknife now exists); the tables' older word counts of operations 0-3 (one form
+  each, the entry the only caller).
+- Same entries and operations (mojolearn.resample.functions.v1 0, 1; mojolearn.resample.v1 0-3). Verify tests
+  identity.fn-resample-bootstrap / identity.fn-resample-permutation-test renamed identity.fn-stats-bootstrap /
+  identity.fn-stats-permutation-test; every test of the two names is keyed by the new path.
+- Bits: change for every test of the two functions (the default method, the data form, the exact test, BCa of the
+  order statistics and pearson): RECORD OWED at the next record. Recoverable at: `4c395907c2` (the branch base of
+  lane/w602-scipy-t2). No patch: not an experiment.

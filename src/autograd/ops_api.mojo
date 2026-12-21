@@ -65,7 +65,7 @@ from std.memory import bitcast
 from sequence.exec_trait import Exec
 from sequence.ops import (
     FP, Args, OP_FILL, OP_COPY, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_LION, OPT_ADAMAX, OPT_NADAM, OPT_RMSPROP,
-    OPT_ADAGRAD,
+    OPT_ADAGRAD, dummy_ptr,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div
 from autograd.tape import Tape, Tensor, IdsHandle
@@ -74,9 +74,8 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
-from autograd.session_loss_options import (
-    slo_leading_shape, slo_codes_ids, slo_admit_ids, SLO_NO_IGNORE,
-)
+from autograd.session_loss_options import slo_admit_ids
+from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind
@@ -265,7 +264,7 @@ from autograd.session_ops_rest import (
     SOR_TRAPEZOID_SCAN, sor_name, sor_batch_norm, sor_group_norm, sor_instance_norm, sor_prelu, sor_mish,
     sor_multihead_attention, sor_positional_encoding, sor_smooth_l1_loss, sor_nll_loss, sor_kl_div,
     sor_bce_with_logits, sor_ctc_loss, sor_selective_scan, sor_ssd_scan, sor_trapezoid_scan,
-    SOR_CE_CLASSES, sor_cross_entropy_classes,
+    SOR_CE_CLASSES,
 )
 # session-ops-rest end
 
@@ -1280,15 +1279,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.download(dst, g, count)
         self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
 
-    def zero_grad(mut self) raises:
-        """Forget the gradient of every trainable tensor (no launch): the
-        next backward with accumulate=True starts each from zero."""
+    def zero_grad(mut self, set_to_none: Bool = True) raises:
+        """Clear the gradient of every trainable tensor, as torch's zero_grad: with `set_to_none` (torch's
+        default) forget it (no launch; reading it raises until the next backward, which starts each from
+        zero), else set it to zeros (one fill a tensor; reading gives zeros, the next backward adds to them)."""
         if not self.tape.is_recording():
             raise Error("ops: zero_grad needs a recording session (Session(record=True))")
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if self.live[slot] and self.wants_grad[slot]:
                 var leaf = self.tensors[slot]
-                self.tape.clear_gradient(leaf)
+                if set_to_none:
+                    self.tape.clear_gradient(leaf)
+                else:
+                    self.tape.zero_gradient(self.ex, leaf)
 
     # ------------------------------------------------------------ higher order
     # Lane ag-ho-session (plan AUTOGRAD_HIGHER_ORDER (git history) section 5, H3):
@@ -2037,10 +2040,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ops: linear takes an input, a weight and an optional bias")
             _need("linear", 2, 2, 1, ni, 0, nf)
             var act = _activation(ints[0])
+            # lane w601: an optional second word 1 = the weight is torch's (outputs, inputs) (Session.linear,
+            # read through the GEMM's strides, no copy); absent or 0 = (inputs, outputs) (the importer's Gemm
+            # after its one transpose at upload, scVI, the small MLP's capture); read once per call
+            var out_in = ni > 1 and ints[1] == 1
+            if ni > 1 and ints[1] != 0 and ints[1] != 1:
+                raise Error("ops: linear's layout word is 0 (inputs, outputs) or 1 (outputs, inputs)")
             if n == 3:
-                t = self.tape.linear(self.ex, x[0], x[1], Optional[Tensor](x[2]), act)
+                t = self.tape.linear(self.ex, x[0], x[1], Optional[Tensor](x[2]), act, weight_out_in=out_in)
             else:
-                t = self.tape.linear(self.ex, x[0], x[1], None, act)
+                t = self.tape.linear(self.ex, x[0], x[1], None, act, weight_out_in=out_in)
             var lx = self.tape.shape_of(x[0])
             if lx.ndim > 2:
                 # the last axis is the feature axis: x's leading dims + (outputs,)
@@ -2111,29 +2120,56 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need("bce_with_logits", n, 2, 1, ni, 0, nf)
             t = binary_cross_entropy_with_logits(self.tape, self.ex, x[0], x[1], ints[0])
         elif code == OPS_CROSS_ENTROPY:
-            _need("cross_entropy", n, 2, 1, ni, 0, nf)
-            # ignore_index None (this code): every code must be a class. The row kernel never reads past the
-            # classes for another code (torch's -100 included) and sets the session's code flag, which the next
-            # read-back checks, refusing the code by value and position (the deferred code check: no launch, no
-            # wait here; 2026-12-16)
-            var ce_flag = self._code_flag_word()
-            if self.tape.ndim(x[0]) != 2 or self.tape.ndim(x[1]) != 2:
-                # logits [..., classes] and codes of the leading shape: the
-                # loss's (rows, classes) and (rows, 1) views (free)
-                var ce_rows = self.tape.rows(x[0])
-                var ce_cols = self.tape.cols(x[0])
-                if self.tape.shape_of(x[1]).count() != ce_rows:
-                    raise Error("ops: cross_entropy takes one class code per row of logits (a target distribution of"
-                                + " the logits' shape needs probabilities=True)")
-                var ce_z = rn_as_shape(self.tape, self.ex, x[0], ShapeN.matrix(ce_rows, ce_cols))
-                var ce_c = rn_as_shape(self.tape, self.ex, x[1], ShapeN.matrix(ce_rows, 1))
-                t = cross_entropy(self.tape, self.ex, ce_z, ce_c, ints[0], ce_flag)
+            # lane w601a: ints [reduction] (internal callers: no ignore_index, no weight) or Session.cross_entropy's
+            # [reduction, ignore given, ignore_index, class weight given], handles [logits, codes, (class weight)].
+            # One body, Tape.cross_entropy_classes (fused); read once per call. A code that is neither a class nor
+            # ignore_index sets the session's code flag, which the next read-back checks, refusing the code by value
+            # and position (the deferred code check: no launch, no wait here; 2026-12-16)
+            var ce_has_ignore = ni >= 4 and ints[1] == 1
+            var ce_ignore = ints[2] if ce_has_ignore else 0
+            var ce_weighted = ni >= 4 and ints[3] == 1
+            _need("cross_entropy", n, 3 if ce_weighted else 2, 1, ni, 0, nf)
+            var ce_classes = self.tape.cols(x[0])
+            var ce_ids = self.int_words[self._slot(hs[1])]
+            if ce_ids or (ce_has_ignore and ce_ignore >= 0 and ce_ignore < ce_classes):
+                # Session.ids codes (int32 words) and an ignore_index that is itself a class: the general class
+                # loss (its one-hot launch reads ids and compares every code with ignore_index); the fused row
+                # tests ignore_index only where a code is outside the classes, so a kept row pays nothing
+                var ce_cw: Optional[Tensor] = None
+                if ce_weighted:
+                    ce_cw = Optional[Tensor](x[2])
+                t = slo_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ce_has_ignore,
+                                              ce_ignore, ce_cw, None, Float32(0), self._code_flag_word())
+                self._code_pending(hs[1], ce_classes, ce_ignore if ce_has_ignore else SLO_NO_IGNORE, not ce_ids,
+                                   "cross_entropy")
             else:
-                t = cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], ce_flag)
-            self._code_pending(hs[1], self.tape.cols(x[0]), SLO_NO_IGNORE, True, "cross_entropy")
-            if ints[0] == REDUCTION_NONE:
-                # reduction='none': the per-position losses (rows, 1) in the logits' leading shape (a free view)
-                t = self.tape.view_nd(self.ex, t, slo_leading_shape(self.tape.shape_of(x[0])))
+                var ce_flag = self._code_flag_word()
+                var ce_w = dummy_ptr()
+                if ce_weighted:
+                    if self.tape.shape_of(x[2]).count() != ce_classes:
+                        raise Error("ValueError: ops: cross_entropy: weight must hold one value per class ("
+                                    + String(ce_classes) + "), got " + String(self.tape.shape_of(x[2]).count()))
+                    ce_w = self.tape.value_of(self.ex, x[2])
+                if self.tape.ndim(x[0]) != 2 or self.tape.ndim(x[1]) != 2:
+                    # logits [..., classes] and codes of the leading shape: the
+                    # loss's (rows, classes) and (rows, 1) views (free)
+                    var ce_rows = self.tape.rows(x[0])
+                    var ce_cols = self.tape.cols(x[0])
+                    if self.tape.shape_of(x[1]).count() != ce_rows:
+                        raise Error("ops: cross_entropy takes one class code per row of logits (a target distribution"
+                                    + " of the logits' shape needs probabilities=True)")
+                    var ce_z = rn_as_shape(self.tape, self.ex, x[0], ShapeN.matrix(ce_rows, ce_cols))
+                    var ce_c = rn_as_shape(self.tape, self.ex, x[1], ShapeN.matrix(ce_rows, 1))
+                    t = self.tape.cross_entropy_classes(self.ex, ce_z, ce_c, ints[0], ce_has_ignore, ce_ignore,
+                                                        ce_weighted, ce_w, ce_flag)
+                else:
+                    t = self.tape.cross_entropy_classes(self.ex, x[0], x[1], ints[0], ce_has_ignore, ce_ignore,
+                                                        ce_weighted, ce_w, ce_flag)
+                self._code_pending(hs[1], ce_classes, ce_ignore if ce_has_ignore else SLO_NO_IGNORE, True,
+                                   "cross_entropy")
+                if ints[0] == REDUCTION_NONE:
+                    # reduction='none': the per-position losses (rows, 1) in the logits' leading shape (a free view)
+                    t = self.tape.view_nd(self.ex, t, slo_leading_shape(self.tape.shape_of(x[0])))
         elif code == OPS_DETACH:
             _need("detach", n, 1, 0, ni, 0, nf)
             t = self.tape.detach(self.ex, x[0])
@@ -3325,7 +3361,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if ce_pw:
                 pw = Optional[Tensor](x[3 if ce_cw else 2])
             var ce_ids = self.int_words[self._slot(hs[1])]
-            var ce_out = sor_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
+            var ce_out = slo_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
                                                    ints[2], cw, pw, fs[0], self._code_flag_word())
             self._code_pending(hs[1], self.tape.cols(x[0]), ints[2] if ints[1] == 1 else SLO_NO_IGNORE, not ce_ids,
                                "cross_entropy")

@@ -15,7 +15,11 @@ The running record of each session is outside the repo (`~/mojolearn-evidence/HA
    in round 2). The compile-fix lane restructures the kernel (same tree, same bits) and writes the reproducer and ask
    for Modular as a local file. Then one more compile tier (only `cluster` for gfx942 rebuilds; the rest is stored).
    Tooling to fix: a truncated unit log must always keep the lines around "Stack dump".
-2. The full `main` tier: native checks, adapters, the verify smoke. Fix rounds until green. Then audit-and-fix lanes
+2. The full `main` tier. FIRST RUN 2026-12-22 at f3d45a9a58 (round 4): the compile tier is GREEN on all three
+   targets (host, NVIDIA target, AMD target; the FlowSOM kernel fix got past the AMD backend crash); native checks
+   914 of 958 PASS, 44 FAIL (4 compile errors in check programs; crashes in the ensemble / meta / forest checks,
+   neighbors graph, ONNX-ML round trip, label dtype after load, lifetime checks and others); the C adapter's replay
+   crashed (signal 4) after 1,813 cases with 70 failed; the verify smoke did not get its turn. Fix rounds until green. Then audit-and-fix lanes
    on everything that ran for the first time (about 50 lanes of work have never run).
 3. Evidence still owed for verify's tables as data (`REFERENCE_ALIGNMENT_2026-12-21.md`, the four conditions):
    proven: equivalence of all 4,087 lanes; a fixture edit rebuilds no product library. NOT yet: the failure tests
@@ -33,6 +37,17 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 1. PyTorch Sequential chain (Task S): S1 `parameters()` handles (running), S2 cross-entropy (running), S3 schedules
    and positional arguments, S4 declarations (`nn.Sequential(nn.Linear(...))`, option D), S5 initialization, S6
    `compile` renamed `configure`, S7 the Tensor wrapper.
+   STATE 2026-12-22: S1 and S2 are written and audited on lane/w600-nn-s1 (d07bb87393; merges after the Session
+   lane): the bound optimizer steps the model's own storage in place on the CPU library (no copy, transfer or
+   allocation per step), binding is a construction parameter `module=` in every language, optimizer copies are
+   refused in the core, one optimizer over several models, per-class cross-entropy weight in `configure`.
+   NOT DONE, its own lane next (w605, after w600 merges; needs a compile and a GPU run to be trusted): THE GPU
+   STEP: on a GPU library a bound `step` still uploads and downloads parameters and gradients each step (the
+   resident form `params_to_device` / `step_device` / `params_to_host` avoids it). The step must run inside the
+   model's own library on its training-session device buffers, with each optimizer's state held in that session
+   (an address from one library cannot be used by another on Apple GPUs). Also for that lane: parameter groups
+   over models in the languages other than Python (they have no dict form today); a single model accepted where
+   the list is expected in every language.
 2. PyTorch Session chain (Task N): N1 weight layouts, N2 cross-entropy, N3 `backward` accumulates (running); N4
    positional arguments; N5 the eight Session defects (attention weight transposed, no gradient to `h_0` / `c_0`,
    1-D `tensor` as a column, `argmax` / `argmin`, `pad`, `take`, `flatten`, `equal`); N6 the rest.
@@ -77,6 +92,20 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
 6. The verify runner stays in the front library; it moves only if measured to cost (baseline: 11,629 lines, 13
    modules, also compiled into the evidence unit).
 
+## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
+
+Ad hoc, never part of a release: an NVIDIA GPU and an AMD GPU train one model AT THE SAME TIME (not two NVIDIA, not
+one after the other), and the evidence is stored in the repository (`docs/verification/cross-vendor-training.json`).
+State on 2026-12-22: the test exists (`tools/ops/cross_vendor_once.sh`, `docs/verification/CROSS_VENDOR_ONCE.md`;
+AGENTS.md part 2) but it has NEVER BEEN RUN (no record in the repository) and its model is two small distributed
+programs, NOT a transformer. Andrew: "it should be for transformer training".
+1. Lane w604 (started): the test's required case trains one causal transformer language model with two workers
+   joined to one Coordinator; the compare checks two different vendors, that the roles overlapped in time, and four
+   equal digests (both workers, both one-process references); a no-GPU rehearsal mode; then its audit-and-fix lane.
+2. The orchestrator runs the rehearsal on the laptop / CPU box, then the real run on the NVIDIA pod and the AMD
+   droplet together (needs the AMD-target and NVIDIA-target libraries to build at that commit), and commits the
+   passing record. It is run once, on Andrew's request (this is that request), and again only when he asks.
+
 ## D. Cross-language device interoperability and Python's remaining work (planned, after B)
 
 `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`: GPU buffers in every language through one device execution
@@ -86,7 +115,10 @@ Added 2026-12-22: the single-cell workflow is planned AND executed in the core (
 a native AnnData-compatible container (`X`, `obs`, `var`, `obsm`, `varm`, `layers`, `uns`, `obsp`; sparse and dense;
 borrowed buffers) with `read_h5ad` and a new native `write_h5ad`, so a complete AnnData workflow runs in Rust, Go,
 Julia, MATLAB or C++ without Python; Python keeps its AnnData integration as packaging only. Lane w603 (audit and
-fix) started 2026-12-22; optimizer binding in every language is in lane w600a.
+fix) started 2026-12-22; optimizer binding in every language is in lane w600a. w603's inventory is
+`cross_language_parity_2026-12-22.tsv`; it fixed the boolean mask, the autocorr columns, R's empty optional output and
+the overstated texts, and wrote the designs and lanes L2-L10 (files named) into the plan; L3 waits for w600a / w601a
+(it edits `nn_session.json` and `session_member.mojo`).
 Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only reports. The alignment audits of
 2026-12-21 listed defects as tasks; each of those tasks is now a fix lane with its own audit-and-fix lane.
 

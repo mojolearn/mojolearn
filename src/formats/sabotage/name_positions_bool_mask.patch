@@ -1,0 +1,12 @@
+diff --git a/formats/single_cell_entry.mojo b/formats/single_cell_entry.mojo
+--- a/formats/single_cell_entry.mojo
++++ b/formats/single_cell_entry.mojo
+@@ -163,7 +163,7 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
+     var mask = fn_array(a, q, _A_ARRAY, _Q_ARRAY_RANK, _Q_ARRAY_DTYPE)
+     # lane w603 (2026-12-22): a one-byte boolean mask (MEMBER_BOOL, 0 false) is read as the same bytes as uint8 0 / 1
+     # (single_cell_names.mojo `name_positions` counts entries != 0); no adapter converts its bool array any more
+-    if mask.given() and mask.dtype != FN_U8 and mask.dtype != MEMBER_BOOL:
++    if mask.given() and mask.dtype != FN_U8 and mask.dtype == MEMBER_BOOL:  # SABOTAGE formats-name-positions-bool-mask (lane w603a): a bool mask refused, a uint8 one still taken
+         raise Error("TypeError: name_positions: the mask is a boolean or uint8 array of 0 / 1 entries")
+     var positions = name_positions(index, names, names_given, mask.address, mask.count(), mask.given(), text)
+     var out_names: List[String] = [output.copy()]

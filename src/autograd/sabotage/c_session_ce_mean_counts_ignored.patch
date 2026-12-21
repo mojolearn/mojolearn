@@ -1,0 +1,10 @@
+diff --git a/autograd/row_ops.mojo b/autograd/row_ops.mojo
+--- a/autograd/row_ops.mojo
++++ b/autograd/row_ops.mojo
+@@ -216,5 +216,5 @@
+         if ce_kept_ignored(a, code):
+             a.p2.unsafe_store(t, Float32(0))
+-            a.p2.unsafe_store(rows + t, Float32(0))
++            a.p2.unsafe_store(rows + t, Float32(1))  # SABOTAGE coverage-c-session-ce-mean-counts-ignored (lane w601a, 2026-12-22): an ignored row counted in the mean's denominator (the row launch's host and device form)
+             return
+         a.p2.unsafe_store(t, nan[DType.float32]())

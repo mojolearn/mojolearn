@@ -61,7 +61,7 @@ scikit-learn shaped unless a line below says otherwise)
                .item_factors_
   explainers   Cls(model, ...).shap_values(X)   (the shap package's shape)
   linalg       mojolearn.linalg.<name>(...) as numpy/scipy name it
-  functions    mojolearn.resample.bootstrap / permutation_test / resample and
+  functions    mojolearn.stats.bootstrap / permutation_test, mojolearn.resample.resample and
                mojolearn.model_selection.cross_val_score, SciPy's and scikit-learn's call shapes
 
 Every lane's settings, datasets, rows, quality metric and each mismatch that
@@ -1074,20 +1074,22 @@ _add("qda", xlane="prep", ours="QuadraticDiscriminantAnalysis", task="clf", bloc
 # ---- resampling and model selection (mojolearn.resample, cross_val_score) --
 # public since 0.8 and raced from 2026-09-29: function calls, so kind "fn" (one
 # call per round on each arm, the result's numbers saved for the quality pass)
-_add("bootstrap", xlane="resample", ours=("resample.bootstrap",), kind="fn", task="bootstrap",
+# lane w602 (T2): bootstrap and permutation_test are stats.* with SciPy's signatures (data a sequence of samples,
+# rng); the board's settings are unchanged (the percentile method stated, the seed now rng)
+_add("bootstrap", xlane="resample", ours=("stats.bootstrap",), kind="fn", task="bootstrap",
      block="reg", sub={"X": SUB["small"]},
      params=dict(statistic="mean", n_resamples=9999, confidence_level=0.95, method="percentile",
-                 alternative="two-sided", random_state=SEED),
+                 alternative="two-sided", rng=SEED),
      other={"scipy-cpu": "scipy"},
      notes=["the mean of the reg target over 20,000 stride fit rows, 9,999 resamples, a 95% "
             "percentile interval; scipy.stats.bootstrap((y,), np.mean, vectorized, batch 250)"],
      mism=["each library draws its resamples from its own generator seeded 7 (ours: the Philox "
            "position map; scipy: numpy default_rng(7)), so the intervals agree to Monte Carlo "
            "error, not bit for bit"])
-_add("permutation-test", xlane="resample", ours=("resample.permutation_test",), kind="fn",
+_add("permutation-test", xlane="resample", ours=("stats.permutation_test",), kind="fn",
      task="permutation", block="reg", sub={"X": SUB["small"], "Xq": SUB["small"]},
      params=dict(statistic="diff_means", n_resamples=9999, alternative="two-sided",
-                 random_state=SEED, permutation_type="independent"),
+                 rng=SEED, permutation_type="independent"),
      other={"scipy-cpu": "scipy"},
      notes=["x = the reg target on 20,000 stride fit rows, y = on 20,000 stride held-out rows; "
             "difference of means, 9,999 independent permutations; scipy.stats.permutation_test("
@@ -6887,11 +6889,11 @@ def _build_fn(lane, arm, D):
 
         def fit():
             if t == "bootstrap":
-                r = fn(y, **kw)
+                r = fn((y,), **kw)  # lane w602: SciPy's data form, a sequence of samples
                 S["o"] = {"ci": np.array([r.confidence_interval.low, r.confidence_interval.high]),
                           "se": np.array([r.standard_error])}
             elif t == "permutation":
-                r = fn(y, yq, **kw)
+                r = fn((y, yq), **kw)
                 S["o"] = {"stat": np.array([r.statistic]), "p": np.array([r.pvalue])}
             # FAIRNESS FIX (2026-11-18 audit, lane fx-harness): resample, resample-indices and the model_selection
             # tasks copied (np.array copy=True), cast and averaged their outputs INSIDE the clock (resample/istella:
@@ -6926,7 +6928,7 @@ def _build_fn(lane, arm, D):
             seed_kw = _scipy_rng_kw(stats.bootstrap)
             kw = dict(n_resamples=p["n_resamples"], confidence_level=p["confidence_level"],
                       method=p["method"], alternative=p["alternative"], vectorized=True, batch=250)
-            kw[seed_kw] = p["random_state"]
+            kw[seed_kw] = p["rng"]
             info["config"] = "scipy.stats.bootstrap((y,), np.mean, %s)" % kw
 
             def fit():
@@ -6935,13 +6937,13 @@ def _build_fn(lane, arm, D):
                           "se": np.array([r.standard_error])}
             rec = dict(statistic="mean", n_resamples=p["n_resamples"],
                        confidence_level=p["confidence_level"], method=p["method"],
-                       alternative=p["alternative"], random_state=p["random_state"])
+                       alternative=p["alternative"], rng=p["rng"])
             rec["__implementation__"] = stats.bootstrap
         else:
             seed_kw = _scipy_rng_kw(stats.permutation_test)
             kw = dict(permutation_type=p["permutation_type"], n_resamples=p["n_resamples"],
                       alternative=p["alternative"], vectorized=True, batch=250)
-            kw[seed_kw] = p["random_state"]
+            kw[seed_kw] = p["rng"]
             info["config"] = "scipy.stats.permutation_test((x, y), mean(x) - mean(y), %s)" % kw
 
             def diff_means(a, b, axis):
@@ -6951,7 +6953,7 @@ def _build_fn(lane, arm, D):
                 r = stats.permutation_test((y, yq), diff_means, **kw)
                 S["o"] = {"stat": np.array([r.statistic]), "p": np.array([r.pvalue])}
             rec = dict(statistic="diff_means", n_resamples=p["n_resamples"],
-                       alternative=p["alternative"], random_state=p["random_state"],
+                       alternative=p["alternative"], rng=p["rng"],
                        permutation_type=p["permutation_type"])
             rec["__implementation__"] = stats.permutation_test
     elif t in _MS_TASKS:
