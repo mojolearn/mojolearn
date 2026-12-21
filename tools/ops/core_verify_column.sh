@@ -8,7 +8,13 @@
 #   tools/ops/core_verify_column.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
 #                                   [--lib-dir DIR] [--slow MS] [--allow-owed]
 #                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR]... [--workers N]
-#                                   [--version-probe] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
+#                                   [--version-probe] [--installed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
+# --installed (lane w520-c1, 2026-12-20: C1 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md): THE PUBLIC COMMAND IN
+# PARTS. PYTHON is an installed package's interpreter (the verify smoke's venv) and every unit, and the tamper test, run
+# `python -I -m mojolearn verify` of that INSTALLED package, as a user runs it: no PYTHONPATH, no MOJOLEARN_LIB_DIR,
+# MOJOLEARN_LIB_NAME or MOJOLEARN_RUNTIME_LIB_DIR, so the package finds its own library, units and runtime (--lib-dir is
+# that installed library, read for its keys and file). Without it the runner is this tree's adapter
+# (python_capi/mojolearn_capi) over --lib-dir. The catalog, slow and poison steps read the tree's adapter either way.
 # --version-probe (lane reuse-probe, 2026-12-11): THE VERSION PROBE after the units (below; tools/release_changed.py):
 # each unit that ran is run again with only the version word changed, and version-probe.json says per lane whether
 # its digest moved; the record carries it, and the decider takes a unit across a version only on that fact. The CPU
@@ -100,9 +106,11 @@ unit_timeout=600    # --unit-timeout SECONDS: a unit still running then is stopp
 reuse_priors=()     # --reuse-unchanged PRIOR (repeatable): take a unit UNCHANGED against a prior (tools/release_changed.py)
 workers_asked=""    # --workers N: units at once (default: from the cores and the measured memory per unit)
 version_probe=0     # --version-probe: THE VERSION PROBE after the units (below; the CPU column of a release)
+installed=0         # --installed: the units and the tamper test run the INSTALLED package's public command (header)
 while [ $# -gt 0 ]; do
     case "$1" in
         --version-probe) version_probe=1; shift ;;
+        --installed) installed=1; shift ;;
         --units) units_asked=${2:?--units needs a comma list of units}; shift 2 ;;
         --unit-timeout) unit_timeout=${2:?--unit-timeout needs seconds}; shift 2 ;;
         --reuse-unchanged) reuse_priors+=("${2:?--reuse-unchanged needs the OUT directory or record file of an earlier run}"); shift 2 ;;
@@ -124,7 +132,7 @@ done
 # unit started at once) or divide the threads by zero: refused
 [[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
 [ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
-[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--installed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do
     [ -d "$p" ] || [ -f "$p" ] || { echo "core_verify_column: --reuse-unchanged $p is neither a run's OUT directory nor a record file" >&2; exit 2; }
 done
@@ -145,6 +153,23 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
     # (MOJOLEARN_RUNTIME_LIB_DIR, when the caller sets it, is inherited)
     ( cd "$out" && env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" "$@" ) \
         > "$out/$log" 2>&1
+    local rc=$?
+    echo "$step rc=$rc $log" >> "$out/SUMMARY.txt"
+    return $rc
+}
+# THE VERIFY RUNNER (--installed, header): the environment and the command every unit and the tamper test run with.
+# This tree's adapter over --lib-dir, or the installed package's public command with nothing from the environment.
+if [ "$installed" = 1 ]; then
+    VERIFY_ENV=(env -u PYTHONPATH -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR)
+    VERIFY_CMD=("$PY" -I -m mojolearn verify)
+else
+    VERIFY_ENV=(env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name")
+    VERIFY_CMD=("$PY" -m mojolearn_capi verify)
+fi
+run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE VERIFY RUNNER
+    local step=$1 log=$2
+    shift 2
+    ( cd "$out" && "${VERIFY_ENV[@]}" "${VERIFY_CMD[@]}" "$@" ) > "$out/$log" 2>&1
     local rc=$?
     echo "$step rc=$rc $log" >> "$out/SUMMARY.txt"
     return $rc
@@ -251,9 +276,8 @@ run_unit() {  # run_unit <unit>: in the background, its directory under OUT/unit
         start=$(date +%s)
         wrap=(); [ "$TIMEWRAP" = gnu ] && wrap=(/usr/bin/time -v -o "$d/time.txt")
         # shellcheck disable=SC2086
-        ( cd "$out" && env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" \
-              MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT ${wrap[@]+"${wrap[@]}"} "$PY" -m mojolearn_capi verify \
-              --units "$u" --json-out "$d/core-verify.json" ) > "$d/core-verify.log" 2>&1 < /dev/null
+        ( cd "$out" && "${VERIFY_ENV[@]}" MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT ${wrap[@]+"${wrap[@]}"} \
+              "${VERIFY_CMD[@]}" --units "$u" --json-out "$d/core-verify.json" ) > "$d/core-verify.log" 2>&1 < /dev/null
         echo $? > "$d/rc"
         echo $(( $(date +%s) - start )) > "$d/seconds"
     ) &
@@ -323,7 +347,7 @@ fi
 # and its keys only when they were bound); a failure to pack changes no verdict
 "$PY" "$ROOT/tools/release_changed.py" pack "$out" "$out/column.record.json.gz" > /dev/null 2>> "$out/reuse-plan.log" \
     || echo "record pack failed (reuse-plan.log): this run is not reusable later" >> "$out/SUMMARY.txt"
-run tamper tamper.log "$PY" -m mojolearn_capi verify --tamper-test
+run_verify tamper tamper.log --tamper-test
 tamper_rc=$?
 # round 2: the shipped catalog models (mojolearn_capi/models/*.onnx, MNIST) run by the core's verify_catalog_entry
 run catalog catalog.log "$PY" "$ROOT/tools/ops/core_verify_catalog.py" --out "$out/catalog.json"

@@ -28,9 +28,11 @@ def canonical(name):
 
 #: the C library's Linux wheels (tools/ops/capi_wheel.py): every core library in mojolearn/lib/ (its LIB_RE, Linux),
 #: the columns file in the core wheel (its COLUMNS_FILE and columns_text schema)
-CAPI_LIB_RE = re.compile(r'^mojolearn/lib/libmojolearn_core(?:_(sm_[0-9]+|gfx[0-9]+)_(identical|fast))?\.so$')
-#: a PACKED SET's archive (tools/ops/packed_sets.py ARCHIVE_RE): the set's front travels in it, so its mode is the wheel's
-CAPI_PACK_RE = re.compile(r'^mojolearn/lib/libmojolearn_core_(sm_[0-9]+|gfx[0-9]+)_(identical|fast)\.tar\.xz$')
+CAPI_LIB_RE = re.compile(r'^mojolearn/lib/libmojolearn_core(?:_(sm_[0-9]+|gfx[0-9a-f]+)_(identical|fast))?\.so$')
+#: a vendor's archive of PACKED SETS (tools/ops/packed_sets.py ARCHIVE_RE: every GPU set of the vendor travels in it),
+#: and a front inside it (the archive's members are in sorted order: the fronts, libmojolearn_core_*, come first)
+CAPI_PACK_RE = re.compile(r'^mojolearn/lib/libmojolearn_sets_(cuda|hip)\.tar\.xz$')
+CAPI_FRONT_RE = re.compile(r'^libmojolearn_core_(sm_[0-9]+|gfx[0-9a-f]+)_(identical|fast)\.so$')
 CAPI_COLUMNS = 'mojolearn/lib/columns.json'
 CAPI_COLUMNS_SCHEMA = 'mojolearn.capi-columns.v1'
 
@@ -58,10 +60,36 @@ def capi_layout(wheel, names, name, version, label):
                     hashlib.sha256(wheel.read(shipped[row['file']])).hexdigest() != row.get('sha256'):
                 raise ValueError('C-library columns.json sha256 of %s is not its bytes: %s' % (row['file'], label))
         return sorted({row.get('numeric_mode') for row in rows}), hashlib.sha256(raw).hexdigest()
-    gpu = [m for m in libs if m.group(1)] + [m for m in (CAPI_PACK_RE.match(n) for n in names) if m]
-    if not gpu:
+    modes = {m.group(2) for m in libs if m.group(1)}
+    for n in names:
+        if CAPI_PACK_RE.match(n):
+            modes |= pack_modes(wheel, n, label)
+    if not modes:
         raise ValueError('C-library vendor wheel ships no core library: '+label)
-    return sorted({m.group(2) for m in gpu}), None
+    return sorted(modes), None
+
+
+def pack_modes(wheel, member, label):
+    """The numeric modes of the fronts a vendor's archive of packed sets holds (tools/ops/packed_sets.py: one xz
+    stream of a tar whose members are in sorted order, so the fronts libmojolearn_core_<target>_<mode>.so come before
+    every unit). Read from the tar headers as the stream is decompressed, stopping at the first member that is no
+    front: no library's bytes are kept and the units are never decompressed. Serial by nature: one stream."""
+    import lzma
+    import tarfile
+    modes = set()
+    try:
+        with wheel.open(member) as raw, lzma.LZMAFile(raw, 'rb', format=lzma.FORMAT_XZ) as xz, \
+                tarfile.open(fileobj=xz, mode='r|') as tar:
+            for info in tar:
+                front = CAPI_FRONT_RE.match(info.name)
+                if not front:
+                    break
+                modes.add(front.group(2))
+    except (lzma.LZMAError, EOFError, tarfile.TarError) as exc:
+        raise ValueError('C-library archive %s does not read (%s): %s' % (member, exc, label))
+    if not modes:
+        raise ValueError('C-library archive %s holds no core library: %s' % (member, label))
+    return modes
 
 
 def wheel_record(path, version, source_commit):

@@ -78,10 +78,10 @@
     {"function": "parallel_model_selection.cross_val_score", "column": "any", "fixture": "bindings/mojolearn/parallel_model_selection.py cross_val_score (a scorer: misc-a's fold scoring per fold; equal to model_selection.cross_val_score)",
      "make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]},
      "values": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "scoring", "kind": "str", "text": "neg_mean_squared_error"}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}],
-     "same_as_function": {"function": "cross_val_score", "values": [{"key": "cv", "kind": "int", "integer": 2}, {"key": "scoring", "kind": "str", "text": "neg_mean_squared_error"}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}]}},
+     "same_as_function": {"function": "model_selection.cross_val_score", "values": [{"key": "cv", "kind": "int", "integer": 2}, {"key": "scoring", "kind": "str", "text": "neg_mean_squared_error"}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}]}},
     {"function": "parallel_model_selection.cross_val_score", "column": "any", "fixture": "bindings/mojolearn/parallel_model_selection.py cross_val_score (scoring=None: the estimator's own score per fold)",
      "make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]},
      "values": [{"key": "devices", "kind": "integers", "integers": [0]}, {"key": "cv", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}],
-     "same_as_function": {"function": "cross_val_score", "values": [{"key": "cv", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}]}}
+     "same_as_function": {"function": "model_selection.cross_val_score", "values": [{"key": "cv", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "fixture": "X"}, {"key": "y", "fixture": "target"}]}}
   ]
 }

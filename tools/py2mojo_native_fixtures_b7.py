@@ -31,7 +31,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from py2mojo_native_fixtures import _put  # noqa: E402
 
-BYTE_N_TOTAL = 34944  # ByteLanguageModelConfig().n_total, the default shape (training/byte_lm_config.mojo)
+BYTE_N_TOTAL = 34944  # LanguageModelConfig().n_total, the default shape (training/byte_lm_config.mojo)
 BYTE_LENGTH = 32
 
 

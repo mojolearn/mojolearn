@@ -171,7 +171,7 @@ Owners, members and collaborators are exempt.
 
 A green CPU report does not close `GPU_PENDING` or permit automatic merging.
 No GPU fleet or automatic merge is configured. Untrusted pull request code
-never runs in a maintainer's release build ([tools/release.py](tools/release.py)). Maintainers can run the
+never runs in a maintainer's release build ([tools/release_capi.py](tools/release_capi.py), `pixi run release`). Maintainers can run the
 admission negative controls locally with
 `python3 -m unittest discover -s tools -p test_external_contribution_gate.py`.
 

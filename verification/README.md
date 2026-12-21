@@ -6,7 +6,7 @@ for a reason. `bench/results/` holds boards and measurements only.
 | What | Where | Who reads or writes it |
 |---|---|---|
 | What `python -m mojolearn verify` checks against: the core verify's lane references (one JSON per family) | `src/core/verify_references/` (not under verification/; `bindings/mojolearn/verify_reference/` went with the old package) | `tools/ops/gen_verify_table.py` compiles them into the core verify's tables (`src/core/verify_table*.mojo`); every adapter's verify entry hands the request to the core verify (`src/core/core_verify.mojo`) through the C library |
-| The latest evidence of each column (cpu, nvidia, amd, apple): the `verify --all` report, the record's tables and summary, the proving and GPU smoke summaries, capped logs (`*.log.txt`) and a MANIFEST; always overwritten, git history is the history | `verification/latest/<column>/` | written only by `tools/verification_evidence.py install` (`tools/box_persist.py fetch --extract --evidence`, the release's identity-admit step); staged on the box by the record, verify, proving and GPU smoke jobs |
+| The evidence of every check, every device column and the release's record (each column's core verify document, the admission, the ledger, the references' summary, the steps, the column records the next release reuses): the latest only, overwritten, git history is the history | `docs/tests/latest/` (the release's record in `docs/tests/latest/release/`; not under verification/) | written only by `tools/ops/verdict_table.py` (the release's record step: its THE RELEASE RECORD; lane w520-c1, 2026-12-20, folded `tools/release_evidence_set.py` into it and deleted `tools/verification_evidence.py`, whose `verification/latest/<column>/` was a second home) |
 | The release checks (not public verify): multi-GPU training, real tree-model import, the 128-step byte LM, the six pretrained networks; what each is: `verification/EVIDENCE.md` | Mojo checks in `tests/native/release_*_check.mojo`, their fixtures and recorded references in `tests/native/fixtures/`; their rows in `docs/tests/latest/` like every native check | run at the release tier only (`tools/cpu_central.sh check <sha> release`, the device jobs at the release); the evidence tools and `verification/records/` they wrote went 2026-12-15 |
 | Native test fixtures | `src/checks/native_tests/fixtures/` (stays; under src/ since 2026-12-09) | the native tests beside them own them |
 | The Mamba reference cases (PyTorch references; not a training corpus) with their generator | `src/checks/native_tests/fixtures/mamba/` (Mamba-1 cases at the top, `mamba2/`, `mamba3/`, README; the generator is `tools/oracle/mamba_gen_corpus.py`) | `mamba/checks/mamba2_check.mojo` / `mamba3_check.mojo` byte gates (every case of their tables), `tools/mamba_corpus_check.py` (pixi `check-mamba*-corpus`), the installed-surface release gates, `neural_fast_quality.py`, the Mamba package tests; export-ignored (their generator is under tools/, which the archive keeps); not in a wheel |
@@ -36,9 +36,9 @@ these directories (checked 2026-12-13, lane w61a-evidence-audit): git history is
   (`forest_host_gate.py`, `forest-host-gate.yml`, `cpu-identity-gate.yml`, `host_surface.FOREST_RECORDED_ROOT`) no
   longer exist.
 - `verification/records/release_verification/` (75 files: `2026-09-25_pypi_0818`, `2026-10-26_pypi_0859`,
-  `2026-10-26_pypi_0860`): `tools/release_evidence_set.py provenance_history` reads them through git only (MOVED_DIR,
+  `2026-10-26_pypi_0860`): `tools/ops/verdict_table.py provenance_history` reads them through git only (MOVED_DIR,
   at the parent of the commit that removed them, as it already did for LEGACY_DIR); the current release evidence is
-  the one overwritten set at `bench/results/release_evidence/`.
+  the one overwritten set at `docs/tests/latest/release/`.
 - `verification/training_columns/` (3 files: the old Python verify's training reference columns for amd, apple and
   nvidia): no code, test, workflow or packaging line names the path (the `_quantize_training_columns` hits in
   `src/gbdt/` are a function name); its reader went with the old package.

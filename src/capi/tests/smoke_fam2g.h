@@ -41,7 +41,7 @@
  *                    one series give one digest (identical mode); predict(h): smoke_p3fcst.h.
  *   ETS              damped=False (model 'AAN' undamped), the same series: fits; model='AMN' refused at
  *                    construction in sequence/forecast_seq_admit.mojo ets_spec_check's words.
- *   DampedETS        alpha=0.5, the same series: fits (family ForecastSeq).
+ *   ETS (damped)     alpha=0.5 with its defaults (was DampedETS), the same series: fits (family ForecastSeq).
  *
  * Lane csmoke2-a (2026-12-09): the checks the member case form expresses moved to member_cases_csmoke_a.json
  * (fam2g_*: the MLP / CNN fits' outputs, attributes, twin digest and every construction / fit refusal; C recoverable
@@ -216,12 +216,12 @@ static void fam2g_forecast_seq_case(void) {
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_free(family, state));
     /* (model='AMN' refused at construction: member case fam2g_ets_model_amn) */
-    /* DampedETS(alpha=0.5): fits one series */
+    /* ETS(alpha=0.5), its defaults model AAN and damped=True (was DampedETS): fits one series */
     const char *hk[1] = {"alpha"};
     int64_t hkk[1] = {MOJOLEARN_VALUE_FLOAT};
     double hnn[1] = {0.5};
-    OK(mojolearn_estimator_new_named("DampedETS", 1, hk, hkk, hnn, NULL, NULL, NULL, &family, &state));
-    CHECK(family == MOJOLEARN_FAMILY_FORECAST_SEQ, "DampedETS family %lld", (long long)family);
+    OK(mojolearn_estimator_new_named("ETS", 1, hk, hkk, hnn, NULL, NULL, NULL, &family, &state));
+    CHECK(family == MOJOLEARN_FAMILY_FORECAST_SEQ, "damped ETS family %lld", (long long)family);
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_free(family, state));

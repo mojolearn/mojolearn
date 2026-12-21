@@ -4,29 +4,30 @@
 \title{C-support vector classification}
 \description{C-support vector classification. The estimator SVC of the mojolearn core. Positions count from 1 as R counts: support_.}
 \usage{
-svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol = 0.001,
-    cache_size = 1024.0, max_iter = -1, nochange_steps = 1000, verbose = FALSE,
-    output_type = NULL, random_state = NULL, class_weight = NULL,
-    decision_function_shape = "ovr", probability = FALSE, break_ties = FALSE,
+svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0,
+    shrinking = TRUE, probability = FALSE, tol = 0.001, cache_size = 1024.0,
+    class_weight = NULL, verbose = FALSE, max_iter = -1, decision_function_shape = "ovr",
+    break_ties = FALSE, random_state = NULL, nochange_steps = 1000, output_type = NULL,
     numeric_mode = NULL)
 }
 \arguments{
 \item{C}{Regularization: the penalty of a misclassified row, positive and finite (default 1.0).}
 \item{kernel}{The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (default "rbf").}
 \item{degree}{Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted (default 3).}
-\item{gamma}{Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float (default "auto").}
+\item{gamma}{Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float (default "scale").}
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted (default 0.0).}
-\item{tol}{Tolerance of the stopping criterion, positive and finite (default 0.001).}
-\item{cache_size}{The prediction buffer in MiB; it does not affect training (default 1024.0).}
-\item{max_iter}{A positive cap on the solver's iterations, or -1 for no limit (default -1).}
-\item{nochange_steps}{Stop when the objective has not changed for this many steps (default 1000).}
-\item{verbose}{Only False is accepted (default FALSE).}
-\item{output_type}{Only None is accepted: results are mojolearn Arrays (default NULL).}
-\item{random_state}{Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
-\item{class_weight}{Per-class multipliers of C: a dict of label to weight, 'balanced', or None (default NULL).}
-\item{decision_function_shape}{'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (default "ovr").}
+\item{shrinking}{Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (default TRUE).}
 \item{probability}{Fit Platt's sigmoid per class pair so that predict_proba is available (default FALSE).}
+\item{tol}{Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol (default 0.001).}
+\item{cache_size}{The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large (default 1024.0).}
+\item{class_weight}{Per-class multipliers of C: a dict of label to weight, 'balanced', or None (default NULL).}
+\item{verbose}{Only False is accepted (default FALSE).}
+\item{max_iter}{A positive cap on the solver's iterations, or -1 for no limit (default -1).}
+\item{decision_function_shape}{'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (default "ovr").}
 \item{break_ties}{With 'ovr', predict by the argmax of the decision function instead of the vote (default FALSE).}
+\item{random_state}{Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{nochange_steps}{Stop when the objective has not changed for this many steps (default 1000).}
+\item{output_type}{Only None is accepted: results are mojolearn Arrays (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "src" / "core" / "schema"
 RANKS = 2
 PROGRAMS = ("DistributedProgram", "PartitionedProgram", "ParallelByteLanguageModelTrainer",
-            "SmallByteLanguageModelTrainer")
+            "LanguageModelTrainer")
 
 
 def _lanes():

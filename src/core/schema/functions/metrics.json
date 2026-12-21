@@ -630,7 +630,7 @@
     {
       "name": "det_curve",
       "doc": "Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.",
-      "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
+      "signature": ["y_true", "y_score", "pos_label", "sample_weight", "drop_intermediate", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 2, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
@@ -692,13 +692,13 @@
     {
       "name": "log_loss",
       "doc": "Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).",
-      "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
+      "signature": ["y_true", "y_proba", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 0, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "np": {"int": 19}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
       "arrays": [
         {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "ValueError: y_true must be one-dimensional single-label data"},
-        {"name": "y_pred", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "shape_text": "ValueError: log_loss probabilities must have shape (n,), (n,1) or (n,k)", "note": "audit-p3-f1b (F1 DOUBT 7): the two routes' dtype and row-count words differ (old door mcls_classify_door, :835 with sample_weight; :895, :901 without): the probabilities are handed over as given (any numeric dtype cast once, the CALLER's dtype in int 10, their own row count in int 19) and the entry refuses them in its route's words and order"},
+        {"name": "y_proba", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 10}, "rank_pack": {"int": 24}, "shape": "[np] or [np,c]", "pack": {"address": 1}, "shape_text": "ValueError: log_loss probabilities must have shape (n,), (n,1) or (n,k)", "note": "audit-p3-f1b (F1 DOUBT 7): the two routes' dtype and row-count words differ (old door mcls_classify_door, :835 with sample_weight; :895, :901 without): the probabilities are handed over as given (any numeric dtype cast once, the CALLER's dtype in int 10, their own row count in int 19) and the entry refuses them in its route's words and order"},
         {"name": "labels", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 14}, "rank_pack": {"int": 25}, "shape": "[m] or [m,lt]", "optional": true, "pack": {"address": 8}, "shape_text": "ValueError: labels must be one-dimensional single-label data", "note": "audit-p3-f1b: an array of the targets' kind, as every other metric's labels= (the lane's number_list took integers only and could not carry TEXT labels)"},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn log_loss: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: mojolearn log_loss: sample_weight has {got} entries for {expected} samples"}
       ],
@@ -929,7 +929,7 @@
     },
     {
       "name": "fowlkes_mallows_score", "doc": "Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).",
-      "signature": ["labels_true", "labels_pred", "*", "sparse", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 13, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "ValueError: mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
@@ -938,11 +938,10 @@
         {"name": "labels_pred", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,cp]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: labels_pred must be 1-D, got shape {got_shape}"}
       ],
       "params": [
-        {"name": "sparse", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "deprecated", "refuse_text": "NotImplementedError: mojolearn fowlkes_mallows_score: sparse= is refused; scikit-learn deprecated and ignores it, and this surface has no sparse arm", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|bool", "doc": "Deprecated in scikit-learn; anything but 'deprecated' is refused."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The Fowlkes-Mallows index (0.0 for two empty labelings)."}],
-      "conformance": {"refusal": {"param": "sparse", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn fowlkes_mallows_score: sparse= is refused; scikit-learn deprecated and ignores it, and this surface has no sparse arm"}}
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "homogeneity_completeness_v_measure", "doc": "Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).",
@@ -1061,25 +1060,6 @@
       ],
       "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The mean silhouette coefficient."}],
       "conformance": {"refusal": {"param": "sample_size", "kind": "int", "value": 10, "text": "NotImplementedError: mojolearn silhouette_score: sample_size / random_state are refused; subsample X yourself so the rows that were scored are the rows you chose (cuML's surface has no subsampling either)"}}
-    },
-    {
-      "name": "trustworthiness", "doc": "How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).",
-      "signature": ["X", "X_embedded", "*", "n_neighbors", "metric", "batch_size", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 21, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
-      "dims": {"n": {"int": 0}, "c": {"int": 5}, "d": {"int": 18}},
-      "mismatch_text": "ValueError: mojolearn trustworthiness: X has {expected} rows and X_embedded has {got}",
-      "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "ValueError: mojolearn trustworthiness: X contains NaN or infinity; remove or replace the non-finite values first"},
-        {"name": "X_embedded", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 1}, "finite_text": "ValueError: mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or replace the non-finite values first"}
-      ],
-      "params": [
-        {"name": "n_neighbors", "type": "number", "default": 5, "pack": {"int": 16}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(n_neighbors)` = Python's int() (old door mcls_cluster_door): a float truncated, a numeric str parsed, None refused in int()'s words; the lane refused them in C-API words", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The neighbourhood size."},
-        {"name": "metric", "type": "union", "default": "euclidean", "pack": {"int": 12}, "fold": "lower", "forms": [{"accept": "spelling", "spellings": {"euclidean": 0}, "enum_text": "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'"}], "kind_texts": ["NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'", "", "NotImplementedError: mojolearn trustworthiness: metric={repr} is refused; only 'euclidean' is implemented, so pass metric='euclidean'"], "stage": "construct", "value": "str", "doc": "'euclidean' only."},
-        {"name": "batch_size", "type": "number", "default": 512, "pack": {"int": 17}, "truncate": true, "text_read": "int", "note": "audit-p3-f1b: `mc_int(batch_size)` = Python's int() (old door mcls_cluster_door); its refusal below 1 prints repr(batch_size) of the given value (core prints the int: a float below 1 reads '0', Python '0.5': DOUBT)", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Rows per k-NN batch (at least 1)."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
-      ],
-      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The trustworthiness."}],
-      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "cosine", "text": "NotImplementedError: mojolearn trustworthiness: metric='cosine' is refused; only 'euclidean' is implemented, so pass metric='euclidean'"}}
     },
     {
       "name": "v_measure_score", "doc": "V-measure of a clustering (scikit-learn's v_measure_score).",
@@ -1607,6 +1587,36 @@
         {"name": "matrix", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The 2 x 2 pair counts (int64)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "get_scorer_names",
+      "doc": "The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).",
+      "signature": [],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.functions.v1", "operation": 4, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
+      "arrays": [],
+      "params": [],
+      "outputs": [
+        {"name": "names", "kind": "data", "dtype": "TEXT", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": {"output": "counts", "at": 0}, "doc": "The names, sorted, each followed by a NUL (the TEXT form)."},
+        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 1}, "elements": 1, "hidden": true, "doc": "The names' byte count."}
+      ]
+    },
+    {
+      "name": "get_scorer",
+      "doc": "The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.",
+      "signature": ["scoring"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.functions.v1", "operation": 3, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
+      "result_object": true,
+      "texts": [{"param": "scoring", "address": 0, "length": {"int": 1}}],
+      "arrays": [],
+      "params": [
+        {"name": "scoring", "type": "scorer", "required": true, "default": null, "pack": {"int": 0}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score)."}
+      ],
+      "outputs": [
+        {"name": "scorer", "kind": "scalar", "dtype": "I64", "result": true, "handle_of": "SPLIT", "given_param": "scoring", "doc": "A make_scorer specification handle (family 57; one get_scorer made is freed by the caller with mojolearn_member_free, one given is the caller's own), or 0 for None."}
+      ],
+      "conformance": {"refusal": {"param": "scoring", "kind": "int", "value": 1, "text": "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"}, "verify_none": "Its answer is a make_scorer specification handle, a number that differs from run to run, and a specification has no method of its own to digest; make_scorer's lane (a GridSearchCV that reads one) covers the specification it makes."}
     }
   ]
 }

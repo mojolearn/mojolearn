@@ -1,5 +1,5 @@
 classdef LanguageModelConfig < mojolearn.Model
-%LANGUAGEMODELCONFIG  Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).
+%LANGUAGEMODELCONFIG  Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
 %
 %   m = mojolearn.LanguageModelConfig(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -69,7 +69,7 @@ classdef LanguageModelConfig < mojolearn.Model
         end
 
         function varargout = to_dict(obj, varargin)
-            %TO_DICT  The Python method to_dict. The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that ByteLanguageModelConfig(**d) builds the same configuration. Takes no input.
+            %TO_DICT  The Python method to_dict. The configuration's fields by name (batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), each an integer (chunked_lm_head_v2 a bool), so that LanguageModelConfig(**d) builds the same configuration. Takes no input.
             %   Returns batch: Sequences per training step.
             %   Returns length: Tokens per sequence.
             %   Returns d_model: Model width.

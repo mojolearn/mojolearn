@@ -11,7 +11,10 @@ function varargout = validation_curve(varargin)
 %     cv: None (five folds), an int, or a splitter (a state handle) (int|estimator|None, default null).
 %     scoring: None, one scorer name, or a make_scorer specification (str|estimator|None, default null).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
+%     pre_dispatch: Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (str|int, default "all").
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     error_score: 'raise', or a number recorded as a failed fit's score; not given: nan (str|float|None, default null).
+%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: train_scores, test_scores
 %

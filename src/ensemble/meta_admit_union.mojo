@@ -3,7 +3,7 @@
 """THE META ADMISSION OF FEATUREUNION AND COLUMNTRANSFORMER, BY NAME (lane w25-pipeline, 2026-12-12). scikit-learn's
 FeatureUnion(transformer_list, *, n_jobs=None, transformer_weights=None, verbose=False, verbose_feature_names_out=True)
 and ColumnTransformer(transformers, *, remainder='drop', sparse_threshold=0.3, n_jobs=None, transformer_weights=None,
-verbose=False, verbose_feature_names_out=True, force_int_remainder_cols=True), made by the C library from their checked
+verbose=False, verbose_feature_names_out=True; scikit-learn 1.9 removed force_int_remainder_cols), made by the C library from their checked
 named values (ensemble/meta_admit_named.mojo), every entry a STATE HANDLE of this library cloned here (the clones Voting
 makes). The plan: THE UNION KIND's entry words (ensemble/meta_union_run.mojo), the estimator entries' plans and masks
 in entry order, the six NEW words of `meta_admit_plan` (NEW word 4: the worker bound from n_jobs).
@@ -90,7 +90,7 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
     for s in range(count):  # small-loop(the entries)
         names.append(listed.keys[s].copy() if s < len(listed.keys) else String(""))
     # the class's constructor arguments (`get_params(deep=False)`'s keys), sorted
-    var column_params: List[String] = ["force_int_remainder_cols", "n_jobs", "remainder", "sparse_threshold",
+    var column_params: List[String] = ["n_jobs", "remainder", "sparse_threshold",
                                        "transformer_weights", "transformers", "verbose", "verbose_feature_names_out"]
     var union_params: List[String] = ["n_jobs", "transformer_list", "transformer_weights", "verbose",
                                       "verbose_feature_names_out"]

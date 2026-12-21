@@ -15,7 +15,7 @@ one_class_svm(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels (default 0.0).}
 \item{tol}{Stopping tolerance of the solve (default 0.001).}
 \item{nu}{Upper bound on the fraction of training errors and lower bound on the fraction of support vectors (default 0.5).}
-\item{shrinking}{Accepted for scikit-learn compatibility; ignored (default TRUE).}
+\item{shrinking}{Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (default TRUE).}
 \item{cache_size}{Accepted for scikit-learn compatibility; ignored (default 200).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
 \item{max_iter}{Iteration cap of the solve; -1 for no cap (default -1).}

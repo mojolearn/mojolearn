@@ -1,5 +1,5 @@
 function varargout = LanguageModelTrainer_parameter_registry(varargin)
-%LANGUAGEMODELTRAINER_PARAMETER_REGISTRY  Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry). Its core name is `LanguageModelTrainer.parameter_registry`.
+%LANGUAGEMODELTRAINER_PARAMETER_REGISTRY  Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor. Its core name is `LanguageModelTrainer.parameter_registry`.
 %   [registry] = mojolearn.LanguageModelTrainer_parameter_registry(shape, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     shape: Model dimensions (a LanguageModelConfig); None uses the defaults (estimator|None, default null).

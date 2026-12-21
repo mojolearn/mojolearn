@@ -6,14 +6,18 @@
 HOST: every soft operation against the host's hardware double over random
 bit patterns (all exponents, subnormals, zeros, infinities) plus
 link-range values: add, sub, mul, div, fma, floor, the f32 narrowing, and
-`sf64_exp` / `sf64_log` against `portable_exp64` / `portable_log64`.
+`sf64_exp` / `sf64_log` against `portable_exp64` / `portable_log64`; lane
+w524: `sf64_tanh` / `sf64_log1p` / `sf64_expm1` / `sf64_erfc` against their
+host twins (core/tails64.mojo tanh64 / log1p64 / expm1_64,
+core/normal_dist_helpers_run.mojo erfc64; identical builds) and
+`sf64_from_i64` / `sf64_from_u64` against the hardware conversions.
 DEVICE: the same operand set through one kernel on the GPU, compared word
 for word with the host soft result (`same bits on every column`).
 Prints `SOFT_F64 host_mismatch=<n> device_mismatch=<n> status=PASS|FAIL`.
 `-D SOFT_F64_SABOTAGE=1` flips one rounding so the gate must FAIL.
 """
 
-from std.testing import TestSuite
+from std.testing import TestSuite, assert_true
 from checks.native_tests.kit import download_whole_into, upload_whole_into
 from std.math import floor, fma
 from std.memory import bitcast
@@ -23,6 +27,9 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
 from checks.numerics import portable_exp64, portable_log64
+from core.tails64 import tanh64, log1p64, expm1_64
+from core.normal_dist_helpers_run import erfc64
+from checks.mode_policy import ROW_VENDOR_MATH
 from core.soft_f64 import (
     sf64_add,
     sf64_div,
@@ -33,9 +40,15 @@ from core.soft_f64 import (
     sf64_mul,
     sf64_sub,
     sf64_to_f32,
+    sf64_tanh,
+    sf64_log1p,
+    sf64_expm1,
+    sf64_erfc,
+    sf64_from_i64,
+    sf64_from_u64,
 )
 
-comptime N_OPS = 9
+comptime N_OPS = 15  # lane w524: + tanh, log1p, expm1, erfc (the tails64 / erfc64 twins) and the i64 / u64 conversions
 
 
 struct _Rng:
@@ -103,7 +116,19 @@ def _soft(op: Int, a: UInt64, b: UInt64, c: UInt64) -> UInt64:
         return UInt64(bitcast[DType.uint32](sf64_to_f32(a)))
     if op == 7:
         return sf64_exp(a)
-    return sf64_log(a)
+    if op == 8:
+        return sf64_log(a)
+    if op == 9:
+        return sf64_tanh(a)
+    if op == 10:
+        return sf64_log1p(a)
+    if op == 11:
+        return sf64_expm1(a)
+    if op == 12:
+        return sf64_erfc(a)
+    if op == 13:
+        return sf64_from_i64(Int(bitcast[DType.int64](a)))
+    return sf64_from_u64(a)
 
 
 def _native(op: Int, a: UInt64, b: UInt64, c: UInt64) -> UInt64:
@@ -127,8 +152,20 @@ def _native(op: Int, a: UInt64, b: UInt64, c: UInt64) -> UInt64:
         return UInt64(bitcast[DType.uint32](Float32(x)))
     elif op == 7:
         r = portable_exp64(x)
-    else:
+    elif op == 8:
         r = portable_log64(x)
+    elif op == 9:
+        r = tanh64(x)
+    elif op == 10:
+        r = log1p64(x)
+    elif op == 11:
+        r = expm1_64(x)
+    elif op == 12:
+        r = erfc64(x)
+    elif op == 13:
+        r = Float64(Int(bitcast[DType.int64](a)))
+    else:
+        r = Float64(a)
     return bitcast[DType.uint64](r)
 
 
@@ -182,7 +219,9 @@ def test_soft_f64() raises:
                 s ^= 1
         host.append(s)
         var want = _native(op, av[i], bv[i], cv[i])
-        if _canon(op, s) != _canon(op, want):
+        # a fast build's tails64 twins take the vendor exp / log / tanh (ROW_VENDOR_MATH): the identical forms only
+        var twin_vendor = ROW_VENDOR_MATH and op >= 9 and op <= 12
+        if not twin_vendor and _canon(op, s) != _canon(op, want):
             host_bad += 1
             if shown < 12:
                 shown += 1
@@ -220,6 +259,8 @@ def test_soft_f64() raises:
         "SOFT_F64 host_mismatch=" + String(host_bad) + " device_mismatch="
         + String(dev_bad) + " status=" + ("PASS" if ok else "FAIL")
     )
+    # lane w524: the gate fails the test, not only its printed line (it printed status=FAIL and passed before)
+    assert_true(ok, "soft_f64: " + String(host_bad) + " host and " + String(dev_bad) + " device mismatches")
 
 
 def main() raises:

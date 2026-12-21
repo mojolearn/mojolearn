@@ -13,9 +13,10 @@ exec "$p" "$0" "$@"
 # Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old
 # Python-only code is not used", "Verify once, before the release", "Every check runs once per content").
 #
-# One module for both release drivers (tools/release_capi.py, the command; tools/release.py's CoreVerifyColumns):
+# One module for every column door: the release (tools/release_capi.py, the command) and the by-hand column (`record`):
 #
-#   THE COLUMNS   cpu (the Linux host library), metal (Apple), cuda (sm_89), ptx (sm_80), hip (gfx942): the word
+#   THE COLUMNS   cpu (the Linux host library) and ONE per vendor: metal (Apple), cuda (NVIDIA: the library
+#                 tools/ops/release_targets.py VERIFY names, sm_80's PTX), hip (AMD: gfx942): the word
 #                 tools/ops/core_verify_admit.py takes, the release.py column name, the capi_build.sh target and the
 #                 library each one verifies (COLUMNS).
 #   THE LEDGER    the requirement rows of a release over the NEW records: one row per column (the core verify's
@@ -37,6 +38,10 @@ exec "$p" "$0" "$@"
 #                 column runs with this box's records of it and the last recorded release's as priors
 #                 (tools/release_changed.py decides each unit; --record-all / CORE_RECORD_ALL=1 runs every unit); the
 #                 column's record is kept on the box for its next run and leaves with the results.
+#   RECORD        `release_core_columns.py record [--record-all] <label> <outdir>`: ONE COLUMN BY HAND (lane w520-c1
+#                 folded tools/record_identity_column.sh in; its code is tools/release_tool/column_by_hand.py, outside
+#                 this file and so outside every column's carry key): the same column tool, priors and store as the
+#                 job, and for the CPU column the references recorded from its run.
 #   UNPACK        `release_core_columns.py unpack --wheels DIR --out LIB --keys-from DIR`: the same unpacking for the
 #                 CPU column of the release build (tools/ops/capi_release_build_job.sh).
 #
@@ -61,20 +66,22 @@ sys.path.insert(0, str(ROOT / "tools"))
 import release_changed as RC  # noqa: E402  (THE ONE DECISION of what changed: the priors and the column records)
 import column_records as CR  # noqa: E402  (the priors with the records of this version in R2; the store and the put)
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
-import packed_sets as PS  # noqa: E402  (THE PACKED SETS: a fast set's archive is unpacked into its members)
+import packed_sets as PS  # noqa: E402  (THE PACKED SETS: a vendor's archive is unpacked into its members)
+import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: the ONE verified library of each vendor)
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
 ADMIT_TOOL = "tools/ops/core_verify_admit.py"
 COLUMN_TOOL = "tools/ops/core_verify_column.sh"
 
+#: ONE VERIFICATION PER VENDOR (AGENTS.md, Andrew 2026-12-20: "WE ONLY VERIFY NVIDIA ONCE NO MATTER HOW MANY DEVICES WE
+#: SUPPORT and same for AMD"): the columns are `cpu` and one word per vendor, the vendor's word, each with the ONE
+#: library tools/ops/release_targets.py VERIFY names for it. A target added to that list adds no column here. (Until
+#: lane w521 NVIDIA had two, `cuda` for sm_89 and `ptx` for sm_80: the second verification of one vendor is gone; the
+#: vendor's one column runs the library VERIFY names, the PTX one, which most NVIDIA cards run.)
 #: admit word -> (release.py column, capi_build.sh target, library, the vendor word of its provenance)
-COLUMNS = {
-    "cpu": ("cpu", "host", "mojolearn_core", "cpu"),
-    "metal": ("apple", "metal", "mojolearn_core_metal_identical", "metal"),
-    "cuda": ("nvidia", "sm_89", "mojolearn_core_sm_89_identical", "cuda"),
-    "ptx": ("ptx", "sm_80", "mojolearn_core_sm_80_identical", "cuda"),
-    "hip": ("amd", "gfx942", "mojolearn_core_gfx942_identical", "hip"),
-}
+RELEASE_NAME = {"cpu": "cpu", "metal": "apple", "cuda": "nvidia", "hip": "amd"}
+COLUMNS = {word: (RELEASE_NAME[word], target, library, word)
+           for word, (target, library) in RT.verify_columns().items()}
 #: release.py's column name -> the admit word
 FROM_RELEASE = {v[0]: k for k, v in COLUMNS.items()}
 
@@ -349,7 +356,7 @@ def job(argv):
     ap.add_argument("--candidate-tag", default=os.environ.get("CAPI_CANDIDATE_TAG", ""))
     ap.add_argument("--repo", default=os.environ.get("CAPI_REPO", "mojolearn/mojolearn"))
     ap.add_argument("--columns", default=os.environ.get("CORE_COLUMNS", ""),
-                    help="comma list of GPU columns (cuda, ptx, hip; or release.py's nvidia, ptx, amd)")
+                    help="comma list of GPU columns (cuda, hip; or release.py's nvidia, amd)")
     ap.add_argument("--out", default=os.environ.get("MOJOLEARN_RESULTS_DIR", ""))
     ap.add_argument("--then-gate", action="store_true", default=os.environ.get("CORE_THEN_GATE") == "1",
                     help="then tools/ops/capi_gpu_gate_job.sh (installed wheels; CAPI_VERIFY=quick)")
@@ -409,7 +416,7 @@ def job(argv):
             print("release_core_columns: %s %s; record %s" % (c, CR.priors_line(priors), stored or "not stored (no bound keys)"),
                   flush=True)
         record[c] = dict(library=name, library_sha256=have, rc=rc, evidence=str(out / c / "core-verify.json"))
-        # the line tools/release.py reads (CORE_RECORDED_RE)
+        # the RECORDED marker line (tools/box_persist_run.sh keeps a long log's marker lines; the by-hand record prints it too)
         print("RECORDED %s rc=%d admissible=%s" % (out / c / "core-verify.json", rc, "yes" if rc == 0 else "NO"),
               flush=True)
         rc_all = rc_all or (1 if rc else 0)
@@ -461,12 +468,20 @@ def unpack(argv):
     return 0
 
 
+# THE BY-HAND COLUMN (`record`: tools/release_tool/column_by_hand.py, audit w520-c1a): kept out of this file, as THE
+# LEDGER is, because every byte of this file is in every column's carry key (base.py COLUMN_RUNNER) and nothing of a
+# release's column runs the by-hand door.
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["job"]:
         return job(argv[1:])
     if argv[:1] == ["unpack"]:
         return unpack(argv[1:])
+    if argv[:1] == ["record"]:
+        from release_tool.column_by_hand import record   # (THE BY-HAND COLUMN lives there: the note above main)
+        return record(argv[1:])
     if not argv or argv[0] not in ("ledger",):
         # tools/nvidia_central.sh submit runs the script with no arguments: the job, from its environment
         return job(argv)

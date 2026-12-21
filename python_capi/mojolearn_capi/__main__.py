@@ -2,8 +2,8 @@
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 """python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).
 
-`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,
---classic and --neural too; --coverage lists the core's coverage); a selector
+`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane
+(--coverage lists the core's coverage); a selector
 (--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,
 --report, --recipe RECIPE, --show-paths [LANES] [--from DOC], --check MODEL [--inputs FILE] [--method M]
 [--estimator CLASS] [--sha256 HEX]) runs that check; env, check-fixture, install-reference, identity, verify-model,
@@ -22,7 +22,6 @@ SPECS = {'verification.env': [('as_json', 'bool', False)], 'verification.check_f
 COMMANDS = {'env': 'verification.env', 'check-fixture': 'verification.check_fixture', 'install-reference': 'verification.install_reference', 'identity': 'verification.identity', 'verify-model': 'verification.model', 'verify-generation': 'verification.generation', 'verify-causal-lm': 'verification.causal_lm', 'verify-graph': 'verification.graph', 'verify-distributed-program': 'verification.distributed_program', 'verify-partitioned-program': 'verification.partitioned_program', 'conformance export': 'conformance_export', 'conformance validate': 'conformance_validate', 'conformance diff': 'conformance_diff'}
 SELECTORS = (('--tamper-test', 'verification.tamper_test', 0), ('--cross-check', 'verification.cross_check', 1), ('--compare', 'verification.compare', 2), ('--commitment', 'verification.commitment', 1), ('--challenge', 'verification.challenge', 1), ('--report', 'verification.report', 0), ('--recipe', 'verification.recipe', 1), ('--show-paths', 'verification.show_paths', 0), ('--check', 'verification.check_model', 1))
 FLAGS = {'as_json': '--json', 'challenge_from_a': '--challenge-from', 'from_doc': '--from'}
-PROFILE_SWITCHES = ('--all', '--classic', '--neural')
 
 
 def _parse(prog, path, argv):
@@ -124,11 +123,6 @@ def main(argv=None):
     command = ' '.join(argv[:2]) if argv[0] == 'conformance' else argv[0]
     rest = argv[2:] if argv[0] == 'conformance' else argv[1:]
     if command == 'verify':
-        # the old profile switches: every lane of the core verify is light, so each runs every lane
-        for old in PROFILE_SWITCHES:
-            if old in rest:
-                rest = [a for a in rest if a != old]
-                print('%s verify: %s runs every lane of the core verify' % (prog, old), file=sys.stderr)
         if '--coverage' in rest:
             return _coverage()
         path = 'verification.lanes'

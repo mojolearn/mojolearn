@@ -12,7 +12,7 @@ row, and the curves that judge a ranking by predicted uplift.
 | What is the effect for each row? | `SLearner`, `TLearner`, `XLearner`, `DRLearner` |
 | How good is a ranking by predicted uplift? | `uplift_curve`, `qini_curve`, `uplift_auc_score`, `qini_auc_score` |
 
-The functions are also in the `mojolearn.causal` module.
+The functions are in the `mojolearn.causal` module (`mojolearn.causal.uplift_curve`, ...).
 
 ## Uplift and Qini curves
 
@@ -28,7 +28,7 @@ y_true = np.array([1.0, 0.0, 1.0, 0.0])      # the outcome of each row
 uplift = np.array([0.9, 0.8, 0.7, 0.6])      # the predicted uplift of each row
 treatment = np.array([1, 1, 0, 0])           # 1 where the row was treated
 
-x, y = mojolearn.uplift_curve(y_true, uplift, treatment)
+x, y = mojolearn.causal.uplift_curve(y_true, uplift, treatment)
 print(x)   # [0. 1. 2. 3. 4.]
 print(y)   # [ 0.   1.   1.  -1.5  0. ]
 ```

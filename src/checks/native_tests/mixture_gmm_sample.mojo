@@ -221,7 +221,7 @@ struct HostGmmSample(GmmSampleCalls):
         _ = driver.fit(GmmFitRequest(Int(x.unsafe_ptr()), Int(weights.unsafe_ptr()), Int(means.unsafe_ptr()),
             Int(covariances.unsafe_ptr()), Int(precisions.unsafe_ptr()), Int(log_det.unsafe_ptr()),
             Int(scalars.unsafe_ptr()), 0, Int(covariance_type.as_c_string_slice().unsafe_ptr()),
-            Int(init_params.as_c_string_slice().unsafe_ptr()), n_fit, GMM_D, GMM_K, 100, 3, 1e-3, 1e-6))
+            Int(init_params.as_c_string_slice().unsafe_ptr()), n_fit, GMM_D, GMM_K, 100, 3, 1e-3, 1e-6, 0))
         _ = covariance_type
         _ = init_params
         var draws = len(keys)

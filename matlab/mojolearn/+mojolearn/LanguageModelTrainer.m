@@ -1,5 +1,5 @@
 classdef LanguageModelTrainer < mojolearn.Model
-%LANGUAGEMODELTRAINER  FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
+%LANGUAGEMODELTRAINER  FP32 decoder language model trainer (AdamW, mean cross-entropy).
 %
 %   m = mojolearn.LanguageModelTrainer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -12,7 +12,7 @@ classdef LanguageModelTrainer < mojolearn.Model
 %     betas: AdamW moment decay rates, each in [0, 1) in float32 (tuple, default [0.9, 0.999]).
 %     eps: AdamW epsilon (> 0) (float, default 1e-08).
 %     weight_decay: AdamW decoupled weight decay (>= 0) (float, default 0.01).
-%     shape: Model dimensions (a ByteLanguageModelConfig); None uses the defaults (estimator|None, default null).
+%     shape: Model dimensions (a LanguageModelConfig); None uses the defaults (estimator|None, default null).
 %     resident: Keep the training state on the device between steps; None chooses the resident session (every C library column carries it) (bool|None, default null).
 %     step_result: What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused) (str|None, default null).
 %     device: Where the trainer runs: None this library's column; another column is refused naming the library that serves it (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
@@ -24,7 +24,7 @@ classdef LanguageModelTrainer < mojolearn.Model
     properties (Dependent)
         profile  % The name of the arithmetic profile this library's binding computes.
         weight_format  % "float32", or the packed format of the parameters given ("bfloat16" or "int8").
-        shape  % The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).
+        shape  % The model dimensions, a LanguageModelConfig (a new state the caller owns).
         step_  % Number of completed training steps.
         parameters_  % A copy of the current flat float32 parameters (an open session downloads them).
         data_schedule  % A copy of the data_schedule descriptor (a dict), as checkpoints keep it.
@@ -58,6 +58,36 @@ classdef LanguageModelTrainer < mojolearn.Model
         function v = get.data_schedule(obj)
             v = obj.attribute('data_schedule');
         end
+    end
+
+    methods (Static)
+        function obj = from_checkpoint(varargin)
+            %FROM_CHECKPOINT  Restore a trainer from a JSON checkpoint written by export_checkpoint.
+            obj = mojolearn.LanguageModelTrainer(mojolearn.Model.construct_named('LanguageModelTrainer.from_checkpoint', varargin));
+        end
+
+        function obj = from_checkpoint_binary(varargin)
+            %FROM_CHECKPOINT_BINARY  Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated).
+            obj = mojolearn.LanguageModelTrainer(mojolearn.Model.construct_named('LanguageModelTrainer.from_checkpoint_binary', varargin));
+        end
+
+        function obj = from_checkpoint_bytes(varargin)
+            %FROM_CHECKPOINT_BYTES  Restore a trainer from the bytes of a JSON checkpoint.
+            obj = mojolearn.LanguageModelTrainer(mojolearn.Model.construct_named('LanguageModelTrainer.from_checkpoint_bytes', varargin));
+        end
+
+        function obj = for_inference(varargin)
+            %FOR_INFERENCE  Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits.
+            obj = mojolearn.LanguageModelTrainer(mojolearn.Model.construct_named('LanguageModelTrainer.for_inference', varargin));
+        end
+
+        function obj = for_inference_from_checkpoint(varargin)
+            %FOR_INFERENCE_FROM_CHECKPOINT  Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it).
+            obj = mojolearn.LanguageModelTrainer(mojolearn.Model.construct_named('LanguageModelTrainer.for_inference_from_checkpoint', varargin));
+        end
+    end
+
+    methods
 
         function varargout = loss_bits(obj, varargin)
             %LOSS_BITS  The Python method loss_bits. The IEEE-754 bit pattern of the float32 mean cross-entropy of the model on `ids`, of shape (batch, length + 1), as evaluate computes it: each row's first length tokens predict the next ones, the last column is only a target, and a target of -100 is left out of the mean. When every target is -100 the loss is NaN. Returned as one int64 holding the 32 bits, for comparing losses exactly. Nothing is updated.
@@ -190,14 +220,14 @@ classdef LanguageModelTrainer < mojolearn.Model
         end
 
         function varargout = export_checkpoint(obj, varargin)
-            %EXPORT_CHECKPOINT  The Python method export_checkpoint (keywords: path). Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
+            %EXPORT_CHECKPOINT  The Python method export_checkpoint (keywords: path). Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
             %   path: Destination file (str, required).
             %   Returns result: Nothing (Python's None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_checkpoint', varargin{:});
         end
 
         function varargout = export_checkpoint_binary(obj, varargin)
-            %EXPORT_CHECKPOINT_BINARY  The Python method export_checkpoint_binary (keywords: path). Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; SmallByteLanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
+            %EXPORT_CHECKPOINT_BINARY  The Python method export_checkpoint_binary (keywords: path). Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.
             %   path: Destination file (str, required).
             %   Returns sha256: The file's SHA-256.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_checkpoint_binary', varargin{:});

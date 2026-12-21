@@ -27,7 +27,7 @@ struct GmmNativeHostBackend(GmmNativeBackend):
     def fit(source: Int, rows: Int, features: Int, components: Int, covariance_type: String,
             tol: Float64, reg_covar: Float64, max_iter: Int, init_params: String, random_state: Int,
             weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int, scalars: Int,
-            labels: Int) raises -> Int:
+            labels: Int, bounds: Int) raises -> Int:
         if labels != 0:
             raise Error("GaussianMixture native ABI: the host binding has no fit_predict")
         # gmm_fit_binding's GmmHostParams, field for field and in its order.
@@ -42,7 +42,7 @@ struct GmmNativeHostBackend(GmmNativeBackend):
         )
         var x = read_f32(source, max(0, rows * features))
         var n_iter = _gmm_fit_run(x, rows, features, gp, f32_ptr(weights), f32_ptr(means), f32_ptr(covariances),
-                                  f32_ptr(precisions), f32_ptr(log_det), f64_ptr(scalars))
+                                  f32_ptr(precisions), f32_ptr(log_det), f64_ptr(scalars), bounds)
         _ = x^
         return n_iter
 

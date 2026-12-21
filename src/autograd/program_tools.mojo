@@ -286,7 +286,7 @@ def program_op_name(code: Int) -> String:
     if code == 164:
         return "mish"
     if code == 165:
-        return "multi_head_attention"
+        return "multihead_attention"
     if code == 166:
         return "positional_encoding"
     if code == 167:

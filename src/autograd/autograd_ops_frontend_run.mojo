@@ -562,7 +562,7 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["instance_norm"] = _SOP_SOR_INSTANCE_NORM
         self.codes["prelu"] = _SOP_SOR_PRELU
         self.codes["mish"] = _SOP_SOR_MISH
-        self.codes["multi_head_attention"] = _SOP_SOR_MULTI_HEAD_ATTENTION
+        self.codes["multihead_attention"] = _SOP_SOR_MULTI_HEAD_ATTENTION
         self.codes["positional_encoding"] = _SOP_SOR_POSITIONAL_ENCODING
         self.codes["smooth_l1_loss"] = _SOP_SOR_SMOOTH_L1_LOSS
         self.codes["nll_loss"] = _SOP_SOR_NLL_LOSS

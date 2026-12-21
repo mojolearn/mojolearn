@@ -535,7 +535,7 @@ def test_the_dry_submit_takes_the_release_tools_own_gate_words(tmp_path, monkeyp
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path)
     c = ctx(tmp_path, version="9.9.9")
     words = dict(w.split("=", 1) for w in RR.gate_words(c, "nvidia"))
-    assert words["CAPI_CANDIDATE_TAG"] == "gate-linux-9.9.9-" + "a" * 12 and words["CORE_COLUMNS"] == "cuda,ptx"
+    assert words["CAPI_CANDIDATE_TAG"] == "gate-linux-9.9.9-" + "a" * 12 and words["CORE_COLUMNS"] == "cuda"
     assert words["CAPI_FAST_CHECKS"] == "a" * 40 and words["CAPI_INSTALL_LINKED"] == "1"
     assert dict(w.split("=", 1) for w in RR.gate_words(c, "amd"))["CORE_COLUMNS"] == "hip"
     assert not (tmp_path / "release").exists()

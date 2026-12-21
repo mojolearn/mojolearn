@@ -42,8 +42,8 @@
 #             `WORD key=value` summary lines the tools grep: RECORDED, ALGOS, VERIFIED, ...; at most 2,000) and its
 #             last 200 lines
 #   pinned    every path matching a pattern of the json's "keeps" (box_persist.py mint --keep) or of a line of
-#             <results>/persist-keep.txt (the job's own list), plus evidence/* (the staged verification evidence
-#             parts, already capped by tools/verification_evidence.py): kept whole, whatever it is. A job pins only
+#             <results>/persist-keep.txt (the job's own list): kept whole, whatever it is (the default pin of evidence/*,
+#             the staged verification evidence, went with tools/verification_evidence.py, lane w520-c1). A job pins only
 #             what a board, the paper or a release reads back (the old release gate job pinned its autograd set).
 #   dropped   everything else: binaries, wheels, archives, arrays, models, build trees, source copies; directories
 #             venv*, .venv, *-venv, .pixi, .cache, .mojo_cache, __pycache__, node_modules, site-packages, .git are
@@ -77,7 +77,6 @@ RESULT_MAX_BYTES=${PERSIST_RESULT_MAX_BYTES:-33554432}
 ERR_BLOCK_BYTES=16384
 MARK_MAX_LINES=2000
 MARK_MAX_BYTES=262144
-DEFAULT_KEEPS='evidence/*'
 KEEP_FILE=persist-keep.txt
 # the first error of a log (a failed row's error block) and the machine-readable marker lines the tools grep
 ERR_RE='Traceback|[Ee]rror[: ]|FAILED|FAIL:|panic|Segmentation fault|Killed|Aborted|core dumped|REFUSED'
@@ -213,7 +212,7 @@ build_bundle() {
     shift 3
     rm -rf "$B" && mkdir -p "$B" || { echo "BUNDLE-FAILED cannot create $B"; return 1; }
     set -f
-    keeps="$DEFAULT_KEEPS ${KEEPS:-}"
+    keeps="${KEEPS:-}"
     [ -r "$src/$KEEP_FILE" ] && keeps="$keeps $(grep -v -E '^[[:space:]]*(#|$)' "$src/$KEEP_FILE" | tr '\n' ' ')"
     [ $# -gt 0 ] || set -- .
     local walk=() keeparr=() pat

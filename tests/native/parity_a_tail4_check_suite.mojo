@@ -16,7 +16,8 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
     3  oR188 test_parity_geostat `test_vario_estimate_directional_shape`: two directions, one bin: gamma is (2, 1)
     4  oR211 test_parity_host_models `test_a_file_of_another_format_refuses_by_its_tag`: a model file whose format is
        'mojolearn-kmeans-0' is refused naming that tag (the file written by the core's archive writer)
-    5  oR213 `test_saved_radius_sorted_ties_and_empty_rows`: RadiusNeighbors(radius=1.5) under euclidean, manhattan,
+    5  oR213 `test_saved_radius_sorted_ties_and_empty_rows`: NearestNeighbors(radius=1.5) (RadiusNeighbors until its
+       merge, w520-s2) under euclidean, manhattan,
        chebyshev and minkowski p=3, saved and loaded: radius_neighbors(sort_results=True) of the loaded model has the
        fitted model's bytes; the far query's row is empty; the first query's first three indices are 0, 1, 2 (ties
        sorted by index)
@@ -121,7 +122,7 @@ from mojo_api.member import (
 )
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
-    GradientBoosting, RadiusNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
+    GradientBoosting, NearestNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
     LinearRegression, Cholesky, ConstantLR, MLPClassifier, CNNClassifier,
 )
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -278,15 +279,16 @@ def _other_format() raises:
     _refused(problem, "mojolearn-kmeans-0", "a KMeans file of format mojolearn-kmeans-0")
 
 
-# ---- 5 RadiusNeighbors saved: sorted ties and empty rows
+# ---- 5 NearestNeighbors(radius=) saved: sorted ties and empty rows
 
 
 def _radius_one(metric: String, p: Float64) raises:
     var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 2.0, 1.0, 1.0]
     var q: List[Float32] = [0.0, 0.0, 10.0, 10.0, 1.0, 0.0]
-    var model = RadiusNeighbors(1.5, metric=metric, p=p)
+    # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10; its radius rides in the knn-1 file)
+    var model = NearestNeighbors(radius=1.5, metric=metric, p=p)
     model.fit(x, 5, 2)
-    var back = RadiusNeighbors.load(model.save())
+    var back = NearestNeighbors.load(model.save())
     var want = model.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     var got = back.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     require(same_byte_lists(fields_bytes(got), fields_bytes(want)), metric + ": the loaded model's rows differ")

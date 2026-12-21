@@ -390,6 +390,10 @@ def default_name_lines(plans, in_functions):
     for c in plans["constants"]:
         constants.setdefault(c["name"], c)
     top_functions = {f["name"] for f in plans["functions"] if not f.get("module") and "." not in f["name"]}
+    # 2026-12-21: a default may also name a function that lives in a module (SelectKBest's score_func default
+    # f_classif is feature_selection.f_classif since the scikit-learn alignment): its def in the functions' module is
+    # the bare leaf name when no other function shares that leaf (THE DEF-NAME RULE, function_def_names)
+    top_functions |= {d for d in function_def_names(plans["functions"]).values() if "__" not in d}
     out = []
     for name in sorted(_default_names(plans, set())):
         if name in ("_INF", "_NAN"):
@@ -708,8 +712,6 @@ def python_estimator_reason(e):
     """offer.py's `estimator_reason` with the Python method rule for its fit (a fit without X is offered here)."""
     if e.get("c_pending"):
         return "C path: %s" % e["c_pending"]
-    if e.get("alias_of"):
-        return e["reason"]
     if not e.get("routed", True):
         return "its family has no core route yet"
     if e.get("role") in ("spec", "splitter") or no_fit_class(e):
@@ -756,8 +758,6 @@ def python_offered(plans):
     estimators, left = [], []
     ctors = []
     for e in plans["estimators"]:
-        if e.get("alias_of") and e.get("public_alias"):
-            continue  # parity-nn W-NN15: laid out as its target below
         reason = python_estimator_reason(e)
         if reason:
             left.append((e["name"], None, reason))
@@ -911,22 +911,6 @@ def python_offered(plans):
                 py_def = None
         out.append(dict(e, offered_methods=keep, offered_attributes=attrs, py_def=py_def, named_ctors=[]))
     by_name = {e["name"]: e for e in out}
-    # parity-nn W-NN15 (lane parity): a public alias ("alias_of" + "public_alias") is its offered target under a
-    # second public name, laid out as `Alias = Target` (estimators_py) in the package and in its own modules
-    for e in plans["estimators"]:
-        if not (e.get("alias_of") and e.get("public_alias")):
-            continue
-        target = by_name.get(e["alias_of"])
-        if target is None:
-            left.append((e["name"], None, "Python: an alias of %s, which this package does not offer" % e["alias_of"]))
-            continue
-        if e["name"] in seen or e["name"] in RUNTIME_NAMES or e["name"] in modules:
-            left.append((e["name"], None, "Python: the name %s is taken in the package" % e["name"]))
-            continue
-        seen[e["name"]] = e["name"]
-        out.append(dict(target, name=e["name"], public_alias_of=e["alias_of"], modules=list(e.get("modules") or ()),
-                        deprecated_text=e.get("deprecated_text"), py_def=None, maker_defs=[]))
-    by_name = {e["name"]: e for e in out}
     for c in ctors:
         cls_name, method = c["constructs"]
         target = by_name.get(cls_name)
@@ -935,7 +919,7 @@ def python_offered(plans):
                 raise Refused("it makes a %s, which this package does not offer" % cls_name)
             check_signature(c["params"])
             if "." in c["name"]:
-                # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_ranks_file)
+                # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_files)
                 identifier(method, "the constructor")
                 if method in {def_name(m) for m in target["offered_methods"]} or (
                         method in RUNTIME_METHODS and method != "load"
@@ -1102,22 +1086,7 @@ def python_functions(plans, estimator_names):
             continue
         names[(f["module"], f["name"])] = f["path"]
         out.append(f)
-    # lane owed-py (audit fix-py-conf: SmallByteLanguageModelTrainer.parameter_registry answered in
-    # "LanguageModelTrainer.parameter_registry()"'s words): a public alias's class-level method whose target class has
-    # the same method is that method in Python, where the alias IS the target class (`Alias = Target`); attaching the
-    # alias's def too replaced the target's. Listed with its reason, never silently dropped
-    aliases = {e["name"]: e["alias_of"] for e in _plans_of(plans)["estimators"]
-               if e.get("alias_of") and e.get("public_alias")}
-    own = {(f["class_method_of"], f["class_method"]) for f in out if f.get("class_method_of")}
-    kept = []
-    for f in out:
-        target = aliases.get(f.get("class_method_of"))
-        if target is not None and (target, f["class_method"]) in own:
-            left.append((f["path"], None, "Python: %s is the class %s itself; this is its %s" % (
-                f["class_method_of"], target, f["class_method"])))
-            continue
-        kept.append(f)
-    return kept, left
+    return out, left
 
 
 def _deep_tuple(v):
@@ -2317,7 +2286,7 @@ def _class_body(e):
         signature = signature.replace("self", "self, %s" % construct, 1)
     out.append("    def __init__(%s):" % signature)
     # lane integ2 (lm2b GEN 3, the one "delivered_by"): a value whose DICT form is that method's named array block
-    # (SmallByteLanguageModelTrainer(parameters={name: tensor})): the dict is sent as None at NEW, then handed to the
+    # (LanguageModelTrainer(parameters={name: tensor})): the dict is sent as None at NEW, then handed to the
     # method once (a refusal of the second call frees the state, `_construct_with`)
     dict_by = [(p["name"], next((m for m in e["offered_methods"] if m["name"] == p["delivered_by"]), None))
                for p in params if p.get("delivered_by") and p.get("reading") not in ("named_arrays", "held_arrays")]
@@ -2476,7 +2445,7 @@ def _class_body(e):
                 "        return %s(self, other)" % cls]
     if isinstance(e.get("python_value_object"), str):
         # lane deleted-api-audit (the manifest's "python_value_object": the parent class's name): an immutable SPEC
-        # record compared and hashed by its parameters, one value with its aliases (the old ByteLanguageModelConfig.
+        # record compared and hashed by its parameters, one value with its aliases (the old LanguageModelConfig.
         # __eq__ / __hash__, bindings/mojolearn/_byte_lm_config.py:90-94 at e8b04101e1^); read once per comparison
         out += ["", "    _VALUE_OF = %r" % e["python_value_object"], "",
                 "    def __eq__(self, other):",
@@ -2764,11 +2733,6 @@ def _estimators_lines(plans):
     placed_in = {}  # module -> the module-level forms placed there by "python_function_module"
     taken = {e["name"] for e in estimators} | RUNTIME_NAMES
     for e in estimators:
-        if e.get("public_alias_of"):
-            # parity-nn W-NN15 (lane parity): a public alias is the target class itself under a second name
-            # (`LanguageModelTrainer = SmallByteLanguageModelTrainer`; GPT2Tokenizer warns: DEPRECATED below)
-            out += ["", "%s = %s" % (e["name"], e["public_alias_of"])]
-            continue
         out.append("")
         out.append("# ---- %s" % e["name"])
         out.append("")
@@ -2850,11 +2814,6 @@ def _estimators_lines(plans):
         if held:
             out.append("    %r: (%s%s)," % (module, ", ".join(repr(n) for n in held), "," if len(held) == 1 else ""))
     out.append("}")
-    # parity-nn W-NN15 (lane parity): {deprecated public alias: its DeprecationWarning's words} (GPT2Tokenizer):
-    # python_capi/mojolearn_capi/__init__.py answers these names through a module __getattr__ that warns first
-    deprecated = {e["name"]: e["deprecated_text"] for e in estimators if e.get("public_alias_of")
-                  and e.get("deprecated_text")}
-    out += ["#: deprecated public aliases and their warning's words", "DEPRECATED = %s" % py_value(deprecated)]
     return out
 
 
@@ -3554,11 +3513,11 @@ CLI_SELECTORS = (("--tamper-test", "verification.tamper_test", 0), ("--cross-che
                  ("--check", "verification.check_model", 1))
 #: an option whose old flag is not its param's name (W-VC4)
 CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from", "from_doc": "--from"}
-#: lane verify-in-core (2026-12-08): the old `verify` profile switches (bindings/mojolearn/_verification_profiles.py:
-#: --all every lane, --classic the routine lanes, --neural the neural-training lanes), kept on the command line; the
-#: core verify's lanes are all light, so each runs every lane (said on stderr). `--coverage` prints the core's
-#: coverage listing (verify_coverage).
-CLI_PROFILE_SWITCHES = ("--all", "--classic", "--neural")
+#: `verify --coverage` prints the core's coverage listing (verify_coverage). (lane w520-d1, plan NO_DUPLICATES T16: the
+#: old profile switches --all, --classic and --neural, which each ran every lane, were removed from the command line.)
+# TOMBSTONE: W520_D1_WAVE1_SECOND_PATHS (removed API) deleted 2026-12-20 by lane w520-d1; code recoverable at
+# 064887f131: the verify switches --all, --classic and --neural (PROFILE_SWITCHES).
+# Restore: ~/mojolearn-evidence/experiments-removed/W520_D1_WAVE1_SECOND_PATHS.patch (docs/TOMBSTONES.md).
 
 
 def main_py(plans):
@@ -3593,8 +3552,8 @@ def main_py(plans):
     cv_given = {p["name"]: p["command_default"] for p in coordinator.get("params") or [] if "command_default" in p}
     out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
-           "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
-           "--classic and --neural too; --coverage lists the core's coverage); a selector",
+           "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane",
+           "(--coverage lists the core's coverage); a selector",
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
            "--report, --recipe RECIPE, --show-paths [LANES] [--from DOC], --check MODEL [--inputs FILE] [--method M]",
            "[--estimator CLASS] [--sha256 HEX]) runs that check; env, check-fixture, install-reference, identity, verify-model,",
@@ -3605,7 +3564,7 @@ def main_py(plans):
            "", "import argparse", "import json", "import sys", "", "from . import _generated_functions as _F", "",
            "SPECS = %s" % py_value(specs), "COMMANDS = %s" % py_value(dict(commands)),
            "SELECTORS = %s" % py_value(tuple(selectors)), "FLAGS = %s" % py_value(CLI_FLAGS),
-           "PROFILE_SWITCHES = %s" % py_value(CLI_PROFILE_SWITCHES), "", "",
+           "", "",
            "def _parse(prog, path, argv):",
            "    parser = argparse.ArgumentParser(prog=prog)",
            "    for name, kind, positional in SPECS[path]:",
@@ -3705,11 +3664,6 @@ def main_py(plans):
            "    command = ' '.join(argv[:2]) if argv[0] == 'conformance' else argv[0]",
            "    rest = argv[2:] if argv[0] == 'conformance' else argv[1:]",
            "    if command == 'verify':",
-           "        # the old profile switches: every lane of the core verify is light, so each runs every lane",
-           "        for old in PROFILE_SWITCHES:",
-           "            if old in rest:",
-           "                rest = [a for a in rest if a != old]",
-           "                print('%s verify: %s runs every lane of the core verify' % (prog, old), file=sys.stderr)",
            "        if '--coverage' in rest:",
            "            return _coverage()",
            "        path = 'verification.lanes'",
@@ -3777,8 +3731,6 @@ def identifiers(plans):
         yield pkg, "estimator", cls, cls
         for module in e.get("modules") or ():
             yield "%s.%s" % (pkg, module), "estimator", cls, cls
-        if e.get("public_alias_of"):
-            continue  # the alias is its target's class under a second name: its members are the target's
         if e.get("py_def"):
             yield pkg, "function", e["py_def"], e["py_def"]
         for c in e.get("maker_defs") or ():

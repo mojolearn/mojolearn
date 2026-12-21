@@ -2152,7 +2152,7 @@ def test_device_is_sent_as_given_and_its_default_is_none(cls):
 # Classes whose constructor needs data its signature cannot name (every keyword defaults to None, yet one must be given:
 # ImportedTreeModel takes exactly one of model_file and model_str; the tokenizers a vocabulary), as the old
 # test_boundary_device.py left them out
-_NEEDS_DATA = frozenset(("ImportedTreeModel", "BpeTokenizer", "GPT2Tokenizer"))
+_NEEDS_DATA = frozenset(("ImportedTreeModel", "BpeTokenizer"))
 
 
 def _device_classes():
@@ -2544,7 +2544,7 @@ SESSION_OPS = [
                        "momentum", "eps"]),
     ("prelu", ["self", "input", "weight"]),
     ("mish", ["self", "input"]),
-    ("multi_head_attention", ["self", "query", "key", "value", "num_heads", "in_proj_weight", "in_proj_bias",
+    ("multihead_attention", ["self", "query", "key", "value", "num_heads", "in_proj_weight", "in_proj_bias",
                               "out_proj_weight", "out_proj_bias", "key_lengths", "attn_mask", "is_causal",
                               "dropout_p", "training", "seed", "counter"]),
     ("positional_encoding", ["self", "x", "dropout_p", "training", "seed", "counter"]),
@@ -2633,21 +2633,17 @@ def test_the_package_exports_the_tokenizer_class_in_both_places():
     assert ml.BpeTokenizer is ml.tokenizer.BpeTokenizer and "BpeTokenizer" in ml.tokenizer.__all__
 
 
-def test_gpt2_tokenizer_is_a_deprecated_alias():
-    with warnings.catch_warnings(record=True) as seen:
-        warnings.simplefilter("always")
-        a = ml.GPT2Tokenizer
-        b = ml.tokenizer.GPT2Tokenizer
-    assert a is b is ml.tokenizer.BpeTokenizer
-    msgs = [str(w.message) for w in seen if issubclass(w.category, DeprecationWarning)]
-    assert len(msgs) >= 2 and all("renamed BpeTokenizer" in m for m in msgs), msgs
-    assert "GPT2Tokenizer" not in ml.__all__
+def test_gpt2_tokenizer_is_gone():
+    # lane w520-d1 (plan NO_DUPLICATES T6): the deprecated alias GPT2Tokenizer was deleted; BpeTokenizer is the one name
+    assert not hasattr(ml, "GPT2Tokenizer") and not hasattr(ml.tokenizer, "GPT2Tokenizer")
+    assert "GPT2Tokenizer" not in ml.__all__ and "GPT2Tokenizer" not in ml.tokenizer.__all__
 
 
-def test_pharmacometrics_holds_its_seven_names_and_shares_expm_with_linalg():
+def test_pharmacometrics_holds_its_five_names_and_expm_is_linalgs():
     pmx = ml.pharmacometrics
-    assert set(pmx.__all__) == {"simulate", "vpc", "npde", "expm", "expm_multiply", "read_nmtran",
-                                "NonlinearMixedEffects"}
+    assert set(pmx.__all__) == {"simulate", "vpc", "npde", "read_nmtran", "NonlinearMixedEffects"}
+    assert not hasattr(pmx, "expm") and not hasattr(pmx, "expm_multiply")   # linalg.expm (plan NO_DUPLICATES T4)
+    assert callable(ml.linalg.expm) and callable(ml.linalg.expm_multiply)
     assert ml.NonlinearMixedEffects is pmx.NonlinearMixedEffects
     for gone in ("nlme", "pkpd"):
         assert not hasattr(ml, gone), gone
@@ -3296,7 +3292,7 @@ def test_a_scorer_is_called_with_an_estimator_as_the_cores_scorer_call():
     X = np.array([[0.0], [1.0], [2.0], [3.0]], dtype=np.float32)
     y = np.array([0, 0, 1, 1])
     est = ml.LogisticRegression().fit(X, y)
-    scorer = ml.model_selection.make_scorer(ml.metrics.accuracy_score)
+    scorer = ml.metrics.make_scorer(ml.metrics.accuracy_score)
     assert "kind=CALLABLE" in line(last_call(), "value score_func") and "accuracy_score" in last_call()
     score = scorer(est, X, y)
     rec = last_call()

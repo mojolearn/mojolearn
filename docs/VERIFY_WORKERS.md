@@ -1,6 +1,6 @@
 # Installed verifier execution
 
-`python -m mojolearn verify --all --json-out evidence.json` runs cells
+`python -m mojolearn verify --json-out evidence.json` runs cells
 sequentially in batched worker processes: up to 24 cells (`--batch-cells N`)
 share one process, so interpreter, import and GPU-runtime startup is paid once
 per batch rather than once per cell. Each batch's native context is dropped

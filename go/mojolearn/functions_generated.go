@@ -1545,174 +1545,6 @@ func CausalQiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
 // CausalQiniAucScoreDeviceNone sets device to None.
 func CausalQiniAucScoreDeviceNone() Option { return With("device", None()) }
 
-var fnComputePropensityScore = &function{path: "compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
-
-// ComputePropensityScore is compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-// Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F32/F64/I32/I64, nil: not given).
-// Its options: ComputePropensityScorePModel, ComputePropensityScoreCalibrateP, ComputePropensityScoreClipBounds, ComputePropensityScoreDevice.
-// It returns the function's outputs by name: p (array), coef_ (array), intercept_ (scalar), n_iter_ (scalar), n_features_in_ (scalar), p_model (scalar).
-func ComputePropensityScore(x Array, treatment Array, xPred Array, treatmentPred Array, opts ...Option) (Outputs, error) {
-	return fnComputePropensityScore.call([]fnArray{{"X", x, 2}, {"treatment", treatment, rank1or2}, {"X_pred", xPred, 2}, {"treatment_pred", treatmentPred, rank1or2}}, opts)
-}
-
-// ComputePropensityScorePModel sets p_model: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). Default: None.
-func ComputePropensityScorePModel(v Estimator) Option { return With("p_model", Nested(v)) }
-
-// ComputePropensityScorePModelNone sets p_model to None.
-func ComputePropensityScorePModelNone() Option { return With("p_model", None()) }
-
-// ComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
-func ComputePropensityScoreCalibrateP(v bool) Option { return With("calibrate_p", Bool(v)) }
-
-// ComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
-func ComputePropensityScoreClipBounds(v Value) Option { return With("clip_bounds", v) }
-
-// ComputePropensityScoreDevice sets device: Where the model is fitted and scored: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ComputePropensityScoreDevice(v string) Option { return With("device", Str(v)) }
-
-// ComputePropensityScoreDeviceNone sets device to None.
-func ComputePropensityScoreDeviceNone() Option { return With("device", None()) }
-
-var fnTrimPropensity = &function{path: "trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
-
-// TrimPropensity is trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-// Its arrays: propensity (F64).
-// Its options: TrimPropensityMethod, TrimPropensityBounds, TrimPropensityDevice.
-// It returns the function's outputs by name: keep (array), band (array).
-func TrimPropensity(propensity Array, opts ...Option) (Outputs, error) {
-	return fnTrimPropensity.call([]fnArray{{"propensity", propensity, rank1or2}}, opts)
-}
-
-// TrimPropensityMethod sets method: 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`). One of 'crump', 'bounds'. Default: 'crump'.
-func TrimPropensityMethod(v string) Option { return With("method", Str(v)) }
-
-// TrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds'). One of 'crump'. Default: (0.1, 0.9).
-func TrimPropensityBounds(v Value) Option { return With("bounds", v) }
-
-// TrimPropensityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrimPropensityDevice(v string) Option { return With("device", Str(v)) }
-
-// TrimPropensityDeviceNone sets device to None.
-func TrimPropensityDeviceNone() Option { return With("device", None()) }
-
-var fnOverlapDiagnostics = &function{path: "overlap_diagnostics"}
-
-// OverlapDiagnostics is overlap_diagnostics: Overlap and balance diagnostics of a propensity score, as an OverlapResult.
-// Its arrays: x (F32, nil: not given); treatment (F64); propensity (F64).
-// Its options: OverlapDiagnosticsDevice.
-// It returns the function's outputs by name: propensity_min (array), propensity_max (array), propensity_mean (array), common_support (array), n_outside_support (scalar), effective_sample_size (array), smd_unweighted (data), smd_weighted (data).
-func OverlapDiagnostics(x Array, treatment Array, propensity Array, opts ...Option) (Outputs, error) {
-	return fnOverlapDiagnostics.call([]fnArray{{"X", x, 2}, {"treatment", treatment, rank1or2}, {"propensity", propensity, rank1or2}}, opts)
-}
-
-// OverlapDiagnosticsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func OverlapDiagnosticsDevice(v string) Option { return With("device", Str(v)) }
-
-// OverlapDiagnosticsDeviceNone sets device to None.
-func OverlapDiagnosticsDeviceNone() Option { return With("device", None()) }
-
-var fnUpliftCurve = &function{path: "uplift_curve"}
-
-// UpliftCurve is uplift_curve: The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: UpliftCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func UpliftCurve(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnUpliftCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// UpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func UpliftCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// UpliftCurveDeviceNone sets device to None.
-func UpliftCurveDeviceNone() Option { return With("device", None()) }
-
-var fnQiniCurve = &function{path: "qini_curve"}
-
-// QiniCurve is qini_curve: The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: QiniCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func QiniCurve(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnQiniCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// QiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func QiniCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// QiniCurveDeviceNone sets device to None.
-func QiniCurveDeviceNone() Option { return With("device", None()) }
-
-var fnPerfectUpliftCurve = &function{path: "perfect_uplift_curve"}
-
-// PerfectUpliftCurve is perfect_uplift_curve: The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
-// Its arrays: yTrue (F64); treatment (F64).
-// Its options: PerfectUpliftCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func PerfectUpliftCurve(yTrue Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnPerfectUpliftCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// PerfectUpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PerfectUpliftCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// PerfectUpliftCurveDeviceNone sets device to None.
-func PerfectUpliftCurveDeviceNone() Option { return With("device", None()) }
-
-var fnPerfectQiniCurve = &function{path: "perfect_qini_curve"}
-
-// PerfectQiniCurve is perfect_qini_curve: The Qini curve of the perfect ranking.
-// Its arrays: yTrue (F64); treatment (F64).
-// Its options: PerfectQiniCurveNegativeEffect, PerfectQiniCurveDevice.
-// It returns the function's outputs by name: x (data), y (data).
-func PerfectQiniCurve(yTrue Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnPerfectQiniCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// PerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (any truthy value counts as True). Default: True.
-func PerfectQiniCurveNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
-
-// PerfectQiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PerfectQiniCurveDevice(v string) Option { return With("device", Str(v)) }
-
-// PerfectQiniCurveDeviceNone sets device to None.
-func PerfectQiniCurveDeviceNone() Option { return With("device", None()) }
-
-var fnUpliftAucScore = &function{path: "uplift_auc_score"}
-
-// UpliftAucScore is uplift_auc_score: The area under the uplift curve, normalized by the perfect curve's.
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: UpliftAucScoreDevice.
-// It returns the function's outputs by name: score (scalar).
-func UpliftAucScore(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnUpliftAucScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// UpliftAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func UpliftAucScoreDevice(v string) Option { return With("device", Str(v)) }
-
-// UpliftAucScoreDeviceNone sets device to None.
-func UpliftAucScoreDeviceNone() Option { return With("device", None()) }
-
-var fnQiniAucScore = &function{path: "qini_auc_score"}
-
-// QiniAucScore is qini_auc_score: The area under the Qini curve, normalized by the perfect Qini curve's.
-// Its arrays: yTrue (F64); uplift (F64); treatment (F64).
-// Its options: QiniAucScoreNegativeEffect, QiniAucScoreDevice.
-// It returns the function's outputs by name: score (scalar).
-func QiniAucScore(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outputs, error) {
-	return fnQiniAucScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"uplift", uplift, rank1or2}, {"treatment", treatment, rank1or2}}, opts)
-}
-
-// QiniAucScoreNegativeEffect sets negative_effect: Whether the perfect Qini ranking allows negative effects (Python's truthiness). Default: True.
-func QiniAucScoreNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
-
-// QiniAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func QiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
-
-// QiniAucScoreDeviceNone sets device to None.
-func QiniAucScoreDeviceNone() Option { return With("device", None()) }
-
 var fnCheck = &function{path: "check"}
 
 // Check is check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
@@ -2456,26 +2288,11 @@ func CrossVendorOrderedFoldDevice(v string) Option { return With("device", Str(v
 // CrossVendorOrderedFoldDeviceNone sets device to None.
 func CrossVendorOrderedFoldDeviceNone() Option { return With("device", None()) }
 
-var fnCrossVendorFoldPair = &function{path: "cross_vendor.fold_pair"}
-
-// CrossVendorFoldPair is cross_vendor.fold_pair: Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
-// Its arrays: total (F32); shard (F32).
-// Its options: CrossVendorFoldPairDevice.
-// It returns the function's outputs by name: total (data).
-func CrossVendorFoldPair(total Array, shard Array, opts ...Option) (Outputs, error) {
-	return fnCrossVendorFoldPair.call([]fnArray{{"total", total, rankAsGiven}, {"shard", shard, rankAsGiven}}, opts)
-}
-
-// CrossVendorFoldPairDevice sets device: Where the computation runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
-func CrossVendorFoldPairDevice(v string) Option { return With("device", Str(v)) }
-
-// CrossVendorFoldPairDeviceNone sets device to None.
-func CrossVendorFoldPairDeviceNone() Option { return With("device", None()) }
-
 var fnCrossVendorStateHash = &function{path: "cross_vendor.state_hash"}
 
-// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
+// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 // Its arrays: state (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8).
+// Its options: CrossVendorStateHashTrainer.
 // It returns the function's outputs by name: sha256 (data).
 func CrossVendorStateHash(state []NamedArray, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
@@ -2483,17 +2300,11 @@ func CrossVendorStateHash(state []NamedArray, opts ...Option) (Outputs, error) {
 	return fnCrossVendorStateHash.call(arrays_, opts)
 }
 
-var fnCrossVendorTrainerStateHash = &function{path: "cross_vendor.trainer_state_hash"}
+// CrossVendorStateHashTrainer sets trainer: The trainer whose current state is hashed instead of a state dict (its session opens if it has not yet); give state or trainer, not both. Default: None.
+func CrossVendorStateHashTrainer(v Estimator) Option { return With("trainer", Nested(v)) }
 
-// CrossVendorTrainerStateHash is cross_vendor.trainer_state_hash: SHA-256 (hex) over a ParallelByteLanguageModelTrainer's current complete replica state: replica 0's parameters, m, v and flags, exported from the device and hashed in that order, the same digest state_hash gives for that state.
-// Its options: CrossVendorTrainerStateHashTrainer.
-// It returns the function's outputs by name: sha256 (data).
-func CrossVendorTrainerStateHash(opts ...Option) (Outputs, error) {
-	return fnCrossVendorTrainerStateHash.call(nil, opts)
-}
-
-// CrossVendorTrainerStateHashTrainer sets trainer: The trainer whose state is hashed (its session opens if it has not yet). Required.
-func CrossVendorTrainerStateHashTrainer(v Estimator) Option { return With("trainer", Nested(v)) }
+// CrossVendorStateHashTrainerNone sets trainer to None.
+func CrossVendorStateHashTrainerNone() Option { return With("trainer", None()) }
 
 var fnLuFactor = &function{path: "lu_factor"}
 
@@ -2785,6 +2596,158 @@ func EnsembleCatboostAutoLearningRateBoostFromAverage(v bool) Option {
 
 // EnsembleCatboostAutoLearningRateTable sets table (dict|None: give a Value, such as Int, Float, Str, Dict or None): Coefficient table to use instead of the GPU learner's. Default: None.
 func EnsembleCatboostAutoLearningRateTable(v Value) Option { return With("table", v) }
+
+var fnFeatureSelectionFClassif = &function{path: "feature_selection.f_classif"}
+
+// FeatureSelectionFClassif is feature_selection.f_classif: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+// Its arrays: x (F32); y (labels/text).
+// Its options: FeatureSelectionFClassifDevice.
+// It returns the function's outputs by name: f_statistic (array), p_values (array).
+func FeatureSelectionFClassif(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnFeatureSelectionFClassif.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}}, opts)
+}
+
+// FeatureSelectionFClassifDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func FeatureSelectionFClassifDevice(v string) Option { return With("device", Str(v)) }
+
+// FeatureSelectionFClassifDeviceNone sets device to None.
+func FeatureSelectionFClassifDeviceNone() Option { return With("device", None()) }
+
+var fnFeatureSelectionChi2 = &function{path: "feature_selection.chi2"}
+
+// FeatureSelectionChi2 is feature_selection.chi2: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+// Its arrays: x (F32); y (labels/text).
+// Its options: FeatureSelectionChi2Device.
+// It returns the function's outputs by name: chi2 (array), p_values (array).
+func FeatureSelectionChi2(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnFeatureSelectionChi2.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}}, opts)
+}
+
+// FeatureSelectionChi2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func FeatureSelectionChi2Device(v string) Option { return With("device", Str(v)) }
+
+// FeatureSelectionChi2DeviceNone sets device to None.
+func FeatureSelectionChi2DeviceNone() Option { return With("device", None()) }
+
+var fnFeatureSelectionFRegression = &function{path: "feature_selection.f_regression"}
+
+// FeatureSelectionFRegression is feature_selection.f_regression: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+// Its arrays: x (F32); y (F32).
+// Its options: FeatureSelectionFRegressionCenter, FeatureSelectionFRegressionForceFinite, FeatureSelectionFRegressionDevice.
+// It returns the function's outputs by name: f_statistic (array), p_values (array).
+func FeatureSelectionFRegression(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnFeatureSelectionFRegression.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
+}
+
+// FeatureSelectionFRegressionCenter sets center: Center X and y before computing the correlation (any value, by its truth). Default: True.
+func FeatureSelectionFRegressionCenter(v bool) Option { return With("center", Bool(v)) }
+
+// FeatureSelectionFRegressionForceFinite sets force_finite: Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0. Default: True.
+func FeatureSelectionFRegressionForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
+
+// FeatureSelectionFRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func FeatureSelectionFRegressionDevice(v string) Option { return With("device", Str(v)) }
+
+// FeatureSelectionFRegressionDeviceNone sets device to None.
+func FeatureSelectionFRegressionDeviceNone() Option { return With("device", None()) }
+
+var fnFeatureSelectionRRegression = &function{path: "feature_selection.r_regression"}
+
+// FeatureSelectionRRegression is feature_selection.r_regression: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+// Its arrays: x (F32); y (F32).
+// Its options: FeatureSelectionRRegressionCenter, FeatureSelectionRRegressionForceFinite, FeatureSelectionRRegressionDevice.
+// It returns the function's outputs by name: correlation (array).
+func FeatureSelectionRRegression(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnFeatureSelectionRRegression.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
+}
+
+// FeatureSelectionRRegressionCenter sets center: Center X and y before computing the correlation. Default: True.
+func FeatureSelectionRRegressionCenter(v bool) Option { return With("center", Bool(v)) }
+
+// FeatureSelectionRRegressionForceFinite sets force_finite: A constant feature or target gives a correlation of 0; with False it gives NaN. Default: True.
+func FeatureSelectionRRegressionForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
+
+// FeatureSelectionRRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func FeatureSelectionRRegressionDevice(v string) Option { return With("device", Str(v)) }
+
+// FeatureSelectionRRegressionDeviceNone sets device to None.
+func FeatureSelectionRRegressionDeviceNone() Option { return With("device", None()) }
+
+var fnFeatureSelectionMutualInfoClassif = &function{path: "feature_selection.mutual_info_classif"}
+
+// FeatureSelectionMutualInfoClassif is feature_selection.mutual_info_classif: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+// Its arrays: x (F32); y (labels/text).
+// Its options: FeatureSelectionMutualInfoClassifDiscreteFeatures, FeatureSelectionMutualInfoClassifNNeighbors, FeatureSelectionMutualInfoClassifCopy, FeatureSelectionMutualInfoClassifRandomState, FeatureSelectionMutualInfoClassifNJobs, FeatureSelectionMutualInfoClassifDevice.
+// It returns the function's outputs by name: mi (array).
+func FeatureSelectionMutualInfoClassif(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnFeatureSelectionMutualInfoClassif.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}}, opts)
+}
+
+// FeatureSelectionMutualInfoClassifDiscreteFeatures sets discrete_features (str|bool|array|list: give a Value, such as Int, Float, Str, Dict or None): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries). One of 'auto'. Default: 'auto'.
+func FeatureSelectionMutualInfoClassifDiscreteFeatures(v Value) Option {
+	return With("discrete_features", v)
+}
+
+// FeatureSelectionMutualInfoClassifNNeighbors sets n_neighbors (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value). Default: 3.
+func FeatureSelectionMutualInfoClassifNNeighbors(v Value) Option { return With("n_neighbors", v) }
+
+// FeatureSelectionMutualInfoClassifCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
+func FeatureSelectionMutualInfoClassifCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// FeatureSelectionMutualInfoClassifRandomState sets random_state (int|float|bool|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func FeatureSelectionMutualInfoClassifRandomState(v Value) Option { return With("random_state", v) }
+
+// FeatureSelectionMutualInfoClassifNJobs sets n_jobs: Accepted for scikit-learn compatibility (every core of the device is used). Default: None.
+func FeatureSelectionMutualInfoClassifNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// FeatureSelectionMutualInfoClassifNJobsNone sets n_jobs to None.
+func FeatureSelectionMutualInfoClassifNJobsNone() Option { return With("n_jobs", None()) }
+
+// FeatureSelectionMutualInfoClassifDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func FeatureSelectionMutualInfoClassifDevice(v string) Option { return With("device", Str(v)) }
+
+// FeatureSelectionMutualInfoClassifDeviceNone sets device to None.
+func FeatureSelectionMutualInfoClassifDeviceNone() Option { return With("device", None()) }
+
+var fnFeatureSelectionMutualInfoRegression = &function{path: "feature_selection.mutual_info_regression"}
+
+// FeatureSelectionMutualInfoRegression is feature_selection.mutual_info_regression: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+// Its arrays: x (F32); y (F32).
+// Its options: FeatureSelectionMutualInfoRegressionDiscreteFeatures, FeatureSelectionMutualInfoRegressionNNeighbors, FeatureSelectionMutualInfoRegressionCopy, FeatureSelectionMutualInfoRegressionRandomState, FeatureSelectionMutualInfoRegressionNJobs, FeatureSelectionMutualInfoRegressionDevice.
+// It returns the function's outputs by name: mi (array).
+func FeatureSelectionMutualInfoRegression(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnFeatureSelectionMutualInfoRegression.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
+}
+
+// FeatureSelectionMutualInfoRegressionDiscreteFeatures sets discrete_features (str|bool|array|list: give a Value, such as Int, Float, Str, Dict or None): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries). One of 'auto'. Default: 'auto'.
+func FeatureSelectionMutualInfoRegressionDiscreteFeatures(v Value) Option {
+	return With("discrete_features", v)
+}
+
+// FeatureSelectionMutualInfoRegressionNNeighbors sets n_neighbors (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of neighbors, 1 to 32 (int() of the value). Default: 3.
+func FeatureSelectionMutualInfoRegressionNNeighbors(v Value) Option {
+	return With("n_neighbors", v)
+}
+
+// FeatureSelectionMutualInfoRegressionCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
+func FeatureSelectionMutualInfoRegressionCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// FeatureSelectionMutualInfoRegressionRandomState sets random_state (int|float|bool|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func FeatureSelectionMutualInfoRegressionRandomState(v Value) Option {
+	return With("random_state", v)
+}
+
+// FeatureSelectionMutualInfoRegressionNJobs sets n_jobs: Accepted for scikit-learn compatibility. Default: None.
+func FeatureSelectionMutualInfoRegressionNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// FeatureSelectionMutualInfoRegressionNJobsNone sets n_jobs to None.
+func FeatureSelectionMutualInfoRegressionNJobsNone() Option { return With("n_jobs", None()) }
+
+// FeatureSelectionMutualInfoRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func FeatureSelectionMutualInfoRegressionDevice(v string) Option { return With("device", Str(v)) }
+
+// FeatureSelectionMutualInfoRegressionDeviceNone sets device to None.
+func FeatureSelectionMutualInfoRegressionDeviceNone() Option { return With("device", None()) }
 
 var fnFftFft = &function{path: "fft.fft"}
 
@@ -4264,14 +4227,6 @@ func LinalgMatmulDevice(v string) Option { return With("device", Str(v)) }
 // LinalgMatmulDeviceNone sets device to None.
 func LinalgMatmulDeviceNone() Option { return With("device", None()) }
 
-var fnLinalgNumericMode = &function{path: "linalg.numeric_mode"}
-
-// LinalgNumericMode is linalg.numeric_mode: The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
-// It returns the function's outputs by name: numeric_mode (data).
-func LinalgNumericMode(opts ...Option) (Outputs, error) {
-	return fnLinalgNumericMode.call(nil, opts)
-}
-
 var fnLinalgProfile = &function{path: "linalg.profile"}
 
 // LinalgProfile is linalg.profile: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
@@ -4676,56 +4631,9 @@ func LinalgFastMatmulBf16TransposeB(v bool) Option { return With("transpose_b", 
 // LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgFastMatmulBf16Out(a Array) Option { return Dst("product", a) }
 
-var fnMatmul = &function{path: "matmul"}
-
-// Matmul is matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
-// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8).
-// Its options: MatmulTransposeA, MatmulTransposeB, MatmulOut, MatmulIdentical, MatmulDevice.
-// It returns the function's outputs by name: product (array).
-func Matmul(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnMatmul.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
-}
-
-// MatmulTransposeA sets transpose_a: The stored a is the transpose of the left operand (OP_TN). Default: False.
-func MatmulTransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
-
-// MatmulTransposeB sets transpose_b: The stored b is the transpose of the right operand (OP_NT); both flags together are refused. Default: False.
-func MatmulTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
-
-// MatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
-func MatmulOut(a Array) Option { return Dst("product", a) }
-
-// MatmulIdentical sets identical: Require the identical build (refused in another); False uses this library's build with no identity claim. Default: True.
-func MatmulIdentical(v bool) Option { return With("identical", Bool(v)) }
-
-// MatmulDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MatmulDevice(v string) Option { return With("device", Str(v)) }
-
-// MatmulDeviceNone sets device to None.
-func MatmulDeviceNone() Option { return With("device", None()) }
-
-var fnSmallByteLanguageModelTrainerParameterRegistry = &function{path: "SmallByteLanguageModelTrainer.parameter_registry"}
-
-// SmallByteLanguageModelTrainerParameterRegistry is SmallByteLanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
-// Its options: SmallByteLanguageModelTrainerParameterRegistryShape.
-// It returns the function's outputs by name: registry (data).
-func SmallByteLanguageModelTrainerParameterRegistry(opts ...Option) (Outputs, error) {
-	return fnSmallByteLanguageModelTrainerParameterRegistry.call(nil, opts)
-}
-
-// SmallByteLanguageModelTrainerParameterRegistryShape sets shape: Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Default: None.
-func SmallByteLanguageModelTrainerParameterRegistryShape(v Estimator) Option {
-	return With("shape", Nested(v))
-}
-
-// SmallByteLanguageModelTrainerParameterRegistryShapeNone sets shape to None.
-func SmallByteLanguageModelTrainerParameterRegistryShapeNone() Option {
-	return With("shape", None())
-}
-
 var fnLanguageModelTrainerParameterRegistry = &function{path: "LanguageModelTrainer.parameter_registry"}
 
-// LanguageModelTrainerParameterRegistry is LanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+// LanguageModelTrainerParameterRegistry is LanguageModelTrainer.parameter_registry: Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
 // Its options: LanguageModelTrainerParameterRegistryShape.
 // It returns the function's outputs by name: registry (data).
 func LanguageModelTrainerParameterRegistry(opts ...Option) (Outputs, error) {
@@ -4944,27 +4852,6 @@ func LowbitUnpackDevice(v string) Option { return With("device", Str(v)) }
 // LowbitUnpackDeviceNone sets device to None.
 func LowbitUnpackDeviceNone() Option { return With("device", None()) }
 
-var fnLowbitMaterialize = &function{path: "lowbit.materialize", forms: []outputForm{{name: "weights", nested: true}}}
-
-// LowbitMaterialize is lowbit.materialize: lowbit.unpack under its other name (the same function).
-// Its arrays: weights (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/BF16/I8).
-// Its options: LowbitMaterializeWhat, LowbitMaterializeDevice.
-// It returns the function's outputs by name: weights (data), format (data). A list output's items are Items(name).
-func LowbitMaterialize(weights []NamedArray, opts ...Option) (Outputs, error) {
-	arrays_ := make([]fnArray, 0, 1)
-	arrays_ = appendNamed(arrays_, "weights", weights, rankAsGiven)
-	return fnLowbitMaterialize.call(arrays_, opts)
-}
-
-// LowbitMaterializeWhat sets what: A name for error messages (Python reads none here). Default: 'weights'.
-func LowbitMaterializeWhat(v string) Option { return With("what", Str(v)) }
-
-// LowbitMaterializeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitMaterializeDevice(v string) Option { return With("device", Str(v)) }
-
-// LowbitMaterializeDeviceNone sets device to None.
-func LowbitMaterializeDeviceNone() Option { return With("device", None()) }
-
 var fnLowbitFormatOf = &function{path: "lowbit.format_of"}
 
 // LowbitFormatOf is lowbit.format_of: The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
@@ -5135,6 +5022,31 @@ func ManifoldDiffusionPseudotimeDevice(v string) Option { return With("device", 
 
 // ManifoldDiffusionPseudotimeDeviceNone sets device to None.
 func ManifoldDiffusionPseudotimeDeviceNone() Option { return With("device", None()) }
+
+var fnManifoldTrustworthiness = &function{path: "manifold.trustworthiness"}
+
+// ManifoldTrustworthiness is manifold.trustworthiness: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+// Its arrays: x (F32); xEmbedded (F32).
+// Its options: ManifoldTrustworthinessNNeighbors, ManifoldTrustworthinessMetric, ManifoldTrustworthinessBatchSize, ManifoldTrustworthinessDevice.
+// It returns the function's outputs by name: score (scalar).
+func ManifoldTrustworthiness(x Array, xEmbedded Array, opts ...Option) (Outputs, error) {
+	return fnManifoldTrustworthiness.call([]fnArray{{"X", x, 2}, {"X_embedded", xEmbedded, 2}}, opts)
+}
+
+// ManifoldTrustworthinessNNeighbors sets n_neighbors: The neighbourhood size. Default: 5.
+func ManifoldTrustworthinessNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+
+// ManifoldTrustworthinessMetric sets metric: 'euclidean' only. One of 'euclidean'. Default: 'euclidean'.
+func ManifoldTrustworthinessMetric(v string) Option { return With("metric", Str(v)) }
+
+// ManifoldTrustworthinessBatchSize sets batch_size: Rows per k-NN batch (at least 1). Default: 512.
+func ManifoldTrustworthinessBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+
+// ManifoldTrustworthinessDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ManifoldTrustworthinessDevice(v string) Option { return With("device", Str(v)) }
+
+// ManifoldTrustworthinessDeviceNone sets device to None.
+func ManifoldTrustworthinessDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskBlackScholes = &function{path: "mcrisk.black_scholes"}
 
@@ -7461,11 +7373,11 @@ func MetricsRankingReportDeviceNone() Option { return With("device", None()) }
 var fnMetricsLogLoss = &function{path: "metrics.log_loss"}
 
 // MetricsLogLoss is metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
-// Its arrays: yTrue (labels); yPred (F32); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
+// Its arrays: yTrue (labels); yProba (F32); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsLogLossNormalize, MetricsLogLossNumericMode, MetricsLogLossDevice.
 // It returns the function's outputs by name: loss (scalar).
-func MetricsLogLoss(yTrue Array, yPred Array, sampleWeight Array, labels Array, opts ...Option) (Outputs, error) {
-	return fnMetricsLogLoss.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"sample_weight", sampleWeight, 1}, {"labels", labels, rank1or2}}, opts)
+func MetricsLogLoss(yTrue Array, yProba Array, sampleWeight Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnMetricsLogLoss.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_proba", yProba, rank1or2}, {"sample_weight", sampleWeight, 1}, {"labels", labels, rank1or2}}, opts)
 }
 
 // MetricsLogLossNormalize sets normalize: True: the mean loss per sample; False: the sum (a bool only). Default: True.
@@ -7763,14 +7675,11 @@ var fnMetricsFowlkesMallowsScore = &function{path: "metrics.fowlkes_mallows_scor
 
 // MetricsFowlkesMallowsScore is metrics.fowlkes_mallows_score: Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
 // Its arrays: labelsTrue (labels); labelsPred (labels).
-// Its options: MetricsFowlkesMallowsScoreSparse, MetricsFowlkesMallowsScoreDevice.
+// Its options: MetricsFowlkesMallowsScoreDevice.
 // It returns the function's outputs by name: score (scalar).
 func MetricsFowlkesMallowsScore(labelsTrue Array, labelsPred Array, opts ...Option) (Outputs, error) {
 	return fnMetricsFowlkesMallowsScore.call([]fnArray{{"labels_true", labelsTrue, rank1or2}, {"labels_pred", labelsPred, rank1or2}}, opts)
 }
-
-// MetricsFowlkesMallowsScoreSparse sets sparse (str|bool: give a Value, such as Int, Float, Str, Dict or None): Deprecated in scikit-learn; anything but 'deprecated' is refused. Default: 'deprecated'.
-func MetricsFowlkesMallowsScoreSparse(v Value) Option { return With("sparse", v) }
 
 // MetricsFowlkesMallowsScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
 func MetricsFowlkesMallowsScoreDevice(v string) Option { return With("device", Str(v)) }
@@ -7930,31 +7839,6 @@ func MetricsSilhouetteScoreDevice(v string) Option { return With("device", Str(v
 
 // MetricsSilhouetteScoreDeviceNone sets device to None.
 func MetricsSilhouetteScoreDeviceNone() Option { return With("device", None()) }
-
-var fnMetricsTrustworthiness = &function{path: "metrics.trustworthiness"}
-
-// MetricsTrustworthiness is metrics.trustworthiness: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
-// Its arrays: x (F32); xEmbedded (F32).
-// Its options: MetricsTrustworthinessNNeighbors, MetricsTrustworthinessMetric, MetricsTrustworthinessBatchSize, MetricsTrustworthinessDevice.
-// It returns the function's outputs by name: score (scalar).
-func MetricsTrustworthiness(x Array, xEmbedded Array, opts ...Option) (Outputs, error) {
-	return fnMetricsTrustworthiness.call([]fnArray{{"X", x, 2}, {"X_embedded", xEmbedded, 2}}, opts)
-}
-
-// MetricsTrustworthinessNNeighbors sets n_neighbors: The neighbourhood size. Default: 5.
-func MetricsTrustworthinessNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
-
-// MetricsTrustworthinessMetric sets metric: 'euclidean' only. One of 'euclidean'. Default: 'euclidean'.
-func MetricsTrustworthinessMetric(v string) Option { return With("metric", Str(v)) }
-
-// MetricsTrustworthinessBatchSize sets batch_size: Rows per k-NN batch (at least 1). Default: 512.
-func MetricsTrustworthinessBatchSize(v int64) Option { return With("batch_size", Int(v)) }
-
-// MetricsTrustworthinessDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsTrustworthinessDevice(v string) Option { return With("device", Str(v)) }
-
-// MetricsTrustworthinessDeviceNone sets device to None.
-func MetricsTrustworthinessDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsVMeasureScore = &function{path: "metrics.v_measure_score"}
 
@@ -8632,6 +8516,26 @@ func MetricsPairConfusionMatrixDevice(v string) Option { return With("device", S
 // MetricsPairConfusionMatrixDeviceNone sets device to None.
 func MetricsPairConfusionMatrixDeviceNone() Option { return With("device", None()) }
 
+var fnMetricsGetScorerNames = &function{path: "metrics.get_scorer_names"}
+
+// MetricsGetScorerNames is metrics.get_scorer_names: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+// It returns the function's outputs by name: names (data).
+func MetricsGetScorerNames(opts ...Option) (Outputs, error) {
+	return fnMetricsGetScorerNames.call(nil, opts)
+}
+
+var fnMetricsGetScorer = &function{path: "metrics.get_scorer", forms: []outputForm{{name: "scorer", handle: true, handleFamily: 57, given: "scoring"}}}
+
+// MetricsGetScorer is metrics.get_scorer: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+// Its options: MetricsGetScorerScoring.
+// It returns the function's outputs by name: scorer (scalar).
+func MetricsGetScorer(opts ...Option) (Outputs, error) {
+	return fnMetricsGetScorer.call(nil, opts)
+}
+
+// MetricsGetScorerScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score). Required.
+func MetricsGetScorerScoring(v Value) Option { return With("scoring", v) }
+
 var fnModelSelectionSplitDescriptor = &function{path: "model_selection.split_descriptor", forms: []outputForm{{name: "fold_sizes", nested: true}}}
 
 // ModelSelectionSplitDescriptor is model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
@@ -8740,26 +8644,6 @@ func ModelSelectionTrainTestSplitDevice(v string) Option { return With("device",
 // ModelSelectionTrainTestSplitDeviceNone sets device to None.
 func ModelSelectionTrainTestSplitDeviceNone() Option { return With("device", None()) }
 
-var fnModelSelectionGetScorerNames = &function{path: "model_selection.get_scorer_names"}
-
-// ModelSelectionGetScorerNames is model_selection.get_scorer_names: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
-// It returns the function's outputs by name: names (data).
-func ModelSelectionGetScorerNames(opts ...Option) (Outputs, error) {
-	return fnModelSelectionGetScorerNames.call(nil, opts)
-}
-
-var fnModelSelectionGetScorer = &function{path: "model_selection.get_scorer", forms: []outputForm{{name: "scorer", handle: true, handleFamily: 57, given: "scoring"}}}
-
-// ModelSelectionGetScorer is model_selection.get_scorer: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
-// Its options: ModelSelectionGetScorerScoring.
-// It returns the function's outputs by name: scorer (scalar).
-func ModelSelectionGetScorer(opts ...Option) (Outputs, error) {
-	return fnModelSelectionGetScorer.call(nil, opts)
-}
-
-// ModelSelectionGetScorerScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score). Required.
-func ModelSelectionGetScorerScoring(v Value) Option { return With("scoring", v) }
-
 var fnModelSelectionScorerCall = &function{path: "model_selection.scorer_call"}
 
 // ModelSelectionScorerCall is model_selection.scorer_call: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
@@ -8782,11 +8666,56 @@ func ModelSelectionScorerCallDevice(v string) Option { return With("device", Str
 // ModelSelectionScorerCallDeviceNone sets device to None.
 func ModelSelectionScorerCallDeviceNone() Option { return With("device", None()) }
 
+var fnModelSelectionCrossValScore = &function{path: "model_selection.cross_val_score"}
+
+// ModelSelectionCrossValScore is model_selection.cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
+// Its arrays: x (F32); y (labels); groups (F32/F64/I32/I64, nil: not given).
+// Its options: ModelSelectionCrossValScoreEstimator, ModelSelectionCrossValScoreScoring, ModelSelectionCrossValScoreCv, ModelSelectionCrossValScoreNJobs, ModelSelectionCrossValScoreVerbose, ModelSelectionCrossValScoreParams, ModelSelectionCrossValScorePreDispatch, ModelSelectionCrossValScoreErrorScore, ModelSelectionCrossValScoreDevice.
+// It returns the function's outputs by name: scores (data).
+func ModelSelectionCrossValScore(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
+	return fnModelSelectionCrossValScore.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"groups", groups, 1}}, opts)
+}
+
+// ModelSelectionCrossValScoreEstimator sets estimator: An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted). Required.
+func ModelSelectionCrossValScoreEstimator(v Estimator) Option {
+	return With("estimator", Nested(v))
+}
+
+// ModelSelectionCrossValScoreScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (the estimator's score), a scorer name, or a make_scorer specification (a state handle). Default: None.
+func ModelSelectionCrossValScoreScoring(v Value) Option { return With("scoring", v) }
+
+// ModelSelectionCrossValScoreCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle). Default: None.
+func ModelSelectionCrossValScoreCv(v Value) Option { return With("cv", v) }
+
+// ModelSelectionCrossValScoreNJobs sets n_jobs: The most fits that run at once; None uses every core. The results do not depend on it. Default: None.
+func ModelSelectionCrossValScoreNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// ModelSelectionCrossValScoreNJobsNone sets n_jobs to None.
+func ModelSelectionCrossValScoreNJobsNone() Option { return With("n_jobs", None()) }
+
+// ModelSelectionCrossValScoreVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func ModelSelectionCrossValScoreVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// ModelSelectionCrossValScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+func ModelSelectionCrossValScoreParams(v Value) Option { return With("params", v) }
+
+// ModelSelectionCrossValScorePreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: '2*n_jobs'.
+func ModelSelectionCrossValScorePreDispatch(v Value) Option { return With("pre_dispatch", v) }
+
+// ModelSelectionCrossValScoreErrorScore sets error_score (str|float|None: give a Value, such as Int, Float, Str, Dict or None): 'raise' propagates a fit or score error; a number is recorded as that fold's score; not given: nan (scikit-learn's default). One of 'raise'. Default: None.
+func ModelSelectionCrossValScoreErrorScore(v Value) Option { return With("error_score", v) }
+
+// ModelSelectionCrossValScoreDevice sets device: Where the computation runs: None uses this library's column (the estimator's fits run where its own device says). One of 'gpu', 'cpu'. Default: None.
+func ModelSelectionCrossValScoreDevice(v string) Option { return With("device", Str(v)) }
+
+// ModelSelectionCrossValScoreDeviceNone sets device to None.
+func ModelSelectionCrossValScoreDeviceNone() Option { return With("device", None()) }
+
 var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", stateRows: true}, {name: "estimator_family", sizes: true}, {name: "indices_train", nested: true}, {name: "indices_train_ends", sizes: true}, {name: "indices_test", nested: true}, {name: "indices_test_ends", sizes: true}}}
 
 // ModelSelectionCrossValidate is model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
 // Its arrays: x (F32); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
-// Its options: ModelSelectionCrossValidateEstimator, ModelSelectionCrossValidateScoring, ModelSelectionCrossValidateCv, ModelSelectionCrossValidateNJobs, ModelSelectionCrossValidateReturnTrainScore, ModelSelectionCrossValidateReturnEstimator, ModelSelectionCrossValidateReturnIndices, ModelSelectionCrossValidateErrorScore, ModelSelectionCrossValidateDevice.
+// Its options: ModelSelectionCrossValidateEstimator, ModelSelectionCrossValidateScoring, ModelSelectionCrossValidateCv, ModelSelectionCrossValidateNJobs, ModelSelectionCrossValidateVerbose, ModelSelectionCrossValidateParams, ModelSelectionCrossValidatePreDispatch, ModelSelectionCrossValidateReturnTrainScore, ModelSelectionCrossValidateReturnEstimator, ModelSelectionCrossValidateReturnIndices, ModelSelectionCrossValidateErrorScore, ModelSelectionCrossValidateDevice.
 // It returns the function's outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), estimator_family (data), indices_train (data), indices_train_ends (data), indices_test (data), indices_test_ends (data).
 func ModelSelectionCrossValidate(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
 	return fnModelSelectionCrossValidate.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"groups", groups, 1}}, opts)
@@ -8808,6 +8737,15 @@ func ModelSelectionCrossValidateNJobs(v int64) Option { return With("n_jobs", In
 
 // ModelSelectionCrossValidateNJobsNone sets n_jobs to None.
 func ModelSelectionCrossValidateNJobsNone() Option { return With("n_jobs", None()) }
+
+// ModelSelectionCrossValidateVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func ModelSelectionCrossValidateVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// ModelSelectionCrossValidateParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+func ModelSelectionCrossValidateParams(v Value) Option { return With("params", v) }
+
+// ModelSelectionCrossValidatePreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: '2*n_jobs'.
+func ModelSelectionCrossValidatePreDispatch(v Value) Option { return With("pre_dispatch", v) }
 
 // ModelSelectionCrossValidateReturnTrainScore sets return_train_score: Also score each fold's training rows (train_<name>). Default: False.
 func ModelSelectionCrossValidateReturnTrainScore(v bool) Option {
@@ -8837,7 +8775,7 @@ var fnModelSelectionCrossValPredict = &function{path: "model_selection.cross_val
 
 // ModelSelectionCrossValPredict is model_selection.cross_val_predict: Return each row's prediction from the fold that held it out.
 // Its arrays: x (F32); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).
-// Its options: ModelSelectionCrossValPredictEstimator, ModelSelectionCrossValPredictCv, ModelSelectionCrossValPredictNJobs, ModelSelectionCrossValPredictMethod, ModelSelectionCrossValPredictDevice.
+// Its options: ModelSelectionCrossValPredictEstimator, ModelSelectionCrossValPredictCv, ModelSelectionCrossValPredictNJobs, ModelSelectionCrossValPredictVerbose, ModelSelectionCrossValPredictParams, ModelSelectionCrossValPredictPreDispatch, ModelSelectionCrossValPredictMethod, ModelSelectionCrossValPredictDevice.
 // It returns the function's outputs by name: predictions (data).
 func ModelSelectionCrossValPredict(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
 	return fnModelSelectionCrossValPredict.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"groups", groups, 1}}, opts)
@@ -8857,6 +8795,15 @@ func ModelSelectionCrossValPredictNJobs(v int64) Option { return With("n_jobs", 
 // ModelSelectionCrossValPredictNJobsNone sets n_jobs to None.
 func ModelSelectionCrossValPredictNJobsNone() Option { return With("n_jobs", None()) }
 
+// ModelSelectionCrossValPredictVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func ModelSelectionCrossValPredictVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// ModelSelectionCrossValPredictParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+func ModelSelectionCrossValPredictParams(v Value) Option { return With("params", v) }
+
+// ModelSelectionCrossValPredictPreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: '2*n_jobs'.
+func ModelSelectionCrossValPredictPreDispatch(v Value) Option { return With("pre_dispatch", v) }
+
 // ModelSelectionCrossValPredictMethod sets method: The prediction method called on each fold's held-out rows. One of 'predict', 'predict_proba', 'decision_function', 'predict_log_proba'. Default: 'predict'.
 func ModelSelectionCrossValPredictMethod(v string) Option { return With("method", Str(v)) }
 
@@ -8870,7 +8817,7 @@ var fnModelSelectionValidationCurve = &function{path: "model_selection.validatio
 
 // ModelSelectionValidationCurve is model_selection.validation_curve: Training and test scores for each value of one parameter.
 // Its arrays: x (F32); y (labels); groups (F32/F64/I32/I64, nil: not given).
-// Its options: ModelSelectionValidationCurveEstimator, ModelSelectionValidationCurveParamName, ModelSelectionValidationCurveParamRange, ModelSelectionValidationCurveCv, ModelSelectionValidationCurveScoring, ModelSelectionValidationCurveNJobs, ModelSelectionValidationCurveErrorScore, ModelSelectionValidationCurveDevice.
+// Its options: ModelSelectionValidationCurveEstimator, ModelSelectionValidationCurveParamName, ModelSelectionValidationCurveParamRange, ModelSelectionValidationCurveCv, ModelSelectionValidationCurveScoring, ModelSelectionValidationCurveNJobs, ModelSelectionValidationCurvePreDispatch, ModelSelectionValidationCurveVerbose, ModelSelectionValidationCurveErrorScore, ModelSelectionValidationCurveParams, ModelSelectionValidationCurveDevice.
 // It returns the function's outputs by name: train_scores (data), test_scores (data).
 func ModelSelectionValidationCurve(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
 	return fnModelSelectionValidationCurve.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"groups", groups, 1}}, opts)
@@ -8899,8 +8846,17 @@ func ModelSelectionValidationCurveNJobs(v int64) Option { return With("n_jobs", 
 // ModelSelectionValidationCurveNJobsNone sets n_jobs to None.
 func ModelSelectionValidationCurveNJobsNone() Option { return With("n_jobs", None()) }
 
+// ModelSelectionValidationCurvePreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: 'all'.
+func ModelSelectionValidationCurvePreDispatch(v Value) Option { return With("pre_dispatch", v) }
+
+// ModelSelectionValidationCurveVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func ModelSelectionValidationCurveVerbose(v int64) Option { return With("verbose", Int(v)) }
+
 // ModelSelectionValidationCurveErrorScore sets error_score (str|float|None: give a Value, such as Int, Float, Str, Dict or None): 'raise', or a number recorded as a failed fit's score; not given: nan. One of 'raise'. Default: None.
 func ModelSelectionValidationCurveErrorScore(v Value) Option { return With("error_score", v) }
+
+// ModelSelectionValidationCurveParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+func ModelSelectionValidationCurveParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionValidationCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
 func ModelSelectionValidationCurveDevice(v string) Option { return With("device", Str(v)) }
@@ -8912,7 +8868,7 @@ var fnModelSelectionLearningCurve = &function{path: "model_selection.learning_cu
 
 // ModelSelectionLearningCurve is model_selection.learning_curve: Training and test scores for growing training-set sizes.
 // Its arrays: x (F32); y (labels); groups (F32/F64/I32/I64, nil: not given).
-// Its options: ModelSelectionLearningCurveEstimator, ModelSelectionLearningCurveTrainSizes, ModelSelectionLearningCurveCv, ModelSelectionLearningCurveScoring, ModelSelectionLearningCurveNJobs, ModelSelectionLearningCurveShuffle, ModelSelectionLearningCurveRandomState, ModelSelectionLearningCurveErrorScore, ModelSelectionLearningCurveReturnTimes, ModelSelectionLearningCurveDevice.
+// Its options: ModelSelectionLearningCurveEstimator, ModelSelectionLearningCurveTrainSizes, ModelSelectionLearningCurveCv, ModelSelectionLearningCurveScoring, ModelSelectionLearningCurveExploitIncrementalLearning, ModelSelectionLearningCurveNJobs, ModelSelectionLearningCurvePreDispatch, ModelSelectionLearningCurveVerbose, ModelSelectionLearningCurveShuffle, ModelSelectionLearningCurveRandomState, ModelSelectionLearningCurveErrorScore, ModelSelectionLearningCurveReturnTimes, ModelSelectionLearningCurveParams, ModelSelectionLearningCurveDevice.
 // It returns the function's outputs by name: train_sizes_abs (data), train_scores (data), test_scores (data), fit_times (data), score_times (data).
 func ModelSelectionLearningCurve(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
 	return fnModelSelectionLearningCurve.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"groups", groups, 1}}, opts)
@@ -8932,11 +8888,22 @@ func ModelSelectionLearningCurveCv(v Value) Option { return With("cv", v) }
 // ModelSelectionLearningCurveScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, one scorer name, or a make_scorer specification. Default: None.
 func ModelSelectionLearningCurveScoring(v Value) Option { return With("scoring", v) }
 
+// ModelSelectionLearningCurveExploitIncrementalLearning sets exploit_incremental_learning: scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch. Default: False.
+func ModelSelectionLearningCurveExploitIncrementalLearning(v bool) Option {
+	return With("exploit_incremental_learning", Bool(v))
+}
+
 // ModelSelectionLearningCurveNJobs sets n_jobs: The most fits that run at once; None uses every core. Default: None.
 func ModelSelectionLearningCurveNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // ModelSelectionLearningCurveNJobsNone sets n_jobs to None.
 func ModelSelectionLearningCurveNJobsNone() Option { return With("n_jobs", None()) }
+
+// ModelSelectionLearningCurvePreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: 'all'.
+func ModelSelectionLearningCurvePreDispatch(v Value) Option { return With("pre_dispatch", v) }
+
+// ModelSelectionLearningCurveVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func ModelSelectionLearningCurveVerbose(v int64) Option { return With("verbose", Int(v)) }
 
 // ModelSelectionLearningCurveShuffle sets shuffle: Shuffle each fold's training rows before taking the first size of them. Default: False.
 func ModelSelectionLearningCurveShuffle(v bool) Option { return With("shuffle", Bool(v)) }
@@ -8950,6 +8917,9 @@ func ModelSelectionLearningCurveErrorScore(v Value) Option { return With("error_
 // ModelSelectionLearningCurveReturnTimes sets return_times: Also return the fits' and the test scores' seconds. Default: False.
 func ModelSelectionLearningCurveReturnTimes(v bool) Option { return With("return_times", Bool(v)) }
 
+// ModelSelectionLearningCurveParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+func ModelSelectionLearningCurveParams(v Value) Option { return With("params", v) }
+
 // ModelSelectionLearningCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
 func ModelSelectionLearningCurveDevice(v string) Option { return With("device", Str(v)) }
 
@@ -8960,7 +8930,7 @@ var fnModelSelectionPermutationTestScore = &function{path: "model_selection.perm
 
 // ModelSelectionPermutationTestScore is model_selection.permutation_test_score: Test the significance of a cross-validated score by permuting y.
 // Its arrays: x (F32); y (labels); groups (F32/F64/I32/I64, nil: not given).
-// Its options: ModelSelectionPermutationTestScoreEstimator, ModelSelectionPermutationTestScoreCv, ModelSelectionPermutationTestScoreNPermutations, ModelSelectionPermutationTestScoreNJobs, ModelSelectionPermutationTestScoreRandomState, ModelSelectionPermutationTestScoreVerbose, ModelSelectionPermutationTestScoreScoring, ModelSelectionPermutationTestScoreFitParams, ModelSelectionPermutationTestScoreParams, ModelSelectionPermutationTestScoreDevice.
+// Its options: ModelSelectionPermutationTestScoreEstimator, ModelSelectionPermutationTestScoreCv, ModelSelectionPermutationTestScoreNPermutations, ModelSelectionPermutationTestScoreNJobs, ModelSelectionPermutationTestScoreRandomState, ModelSelectionPermutationTestScoreVerbose, ModelSelectionPermutationTestScoreScoring, ModelSelectionPermutationTestScoreParams, ModelSelectionPermutationTestScoreDevice.
 // It returns the function's outputs by name: score (data), permutation_scores (data), pvalue (data).
 func ModelSelectionPermutationTestScore(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
 	return fnModelSelectionPermutationTestScore.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"groups", groups, 1}}, opts)
@@ -8996,10 +8966,7 @@ func ModelSelectionPermutationTestScoreVerbose(v int64) Option { return With("ve
 // ModelSelectionPermutationTestScoreScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, one scorer name, or a make_scorer specification. Default: None.
 func ModelSelectionPermutationTestScoreScoring(v Value) Option { return With("scoring", v) }
 
-// ModelSelectionPermutationTestScoreFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility; not passed to fit. Default: None.
-func ModelSelectionPermutationTestScoreFitParams(v Value) Option { return With("fit_params", v) }
-
-// ModelSelectionPermutationTestScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility; not passed to fit. Default: None.
+// ModelSelectionPermutationTestScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
 func ModelSelectionPermutationTestScoreParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionPermutationTestScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -9007,40 +8974,6 @@ func ModelSelectionPermutationTestScoreDevice(v string) Option { return With("de
 
 // ModelSelectionPermutationTestScoreDeviceNone sets device to None.
 func ModelSelectionPermutationTestScoreDeviceNone() Option { return With("device", None()) }
-
-var fnCrossValScore = &function{path: "cross_val_score"}
-
-// CrossValScore is cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
-// Its arrays: x (F32); y (labels); groups (F32/F64/I32/I64, nil: not given).
-// Its options: CrossValScoreEstimator, CrossValScoreCv, CrossValScoreScoring, CrossValScoreNJobs, CrossValScoreErrorScore, CrossValScoreDevice.
-// It returns the function's outputs by name: scores (data).
-func CrossValScore(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
-	return fnCrossValScore.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"groups", groups, 1}}, opts)
-}
-
-// CrossValScoreEstimator sets estimator: An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted). Required.
-func CrossValScoreEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
-
-// CrossValScoreCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle). Default: None.
-func CrossValScoreCv(v Value) Option { return With("cv", v) }
-
-// CrossValScoreScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (the estimator's score), a scorer name, or a make_scorer specification (a state handle). Default: None.
-func CrossValScoreScoring(v Value) Option { return With("scoring", v) }
-
-// CrossValScoreNJobs sets n_jobs: The most fits that run at once; None uses every core. The results do not depend on it. Default: None.
-func CrossValScoreNJobs(v int64) Option { return With("n_jobs", Int(v)) }
-
-// CrossValScoreNJobsNone sets n_jobs to None.
-func CrossValScoreNJobsNone() Option { return With("n_jobs", None()) }
-
-// CrossValScoreErrorScore sets error_score (str|float: give a Value, such as Int, Float, Str, Dict or None): 'raise' propagates a fit or score error; a number is recorded as that fold's score. One of 'raise'. Default: 'raise'.
-func CrossValScoreErrorScore(v Value) Option { return With("error_score", v) }
-
-// CrossValScoreDevice sets device: Where the computation runs: None uses this library's column (the estimator's fits run where its own device says). One of 'gpu', 'cpu'. Default: None.
-func CrossValScoreDevice(v string) Option { return With("device", Str(v)) }
-
-// CrossValScoreDeviceNone sets device to None.
-func CrossValScoreDeviceNone() Option { return With("device", None()) }
 
 var fnVerificationModel = &function{path: "verification.model"}
 
@@ -9080,6 +9013,102 @@ func VerificationModelDeviceNone() Option { return With("device", None()) }
 
 // VerificationModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
 func VerificationModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(v)) }
+
+var fnNeighborsKneighborsGraph = &function{path: "neighbors.kneighbors_graph"}
+
+// NeighborsKneighborsGraph is neighbors.kneighbors_graph: The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+// Its arrays: x (F32, or a *CSR).
+// Its options: NeighborsKneighborsGraphNNeighbors, NeighborsKneighborsGraphMode, NeighborsKneighborsGraphMetric, NeighborsKneighborsGraphP, NeighborsKneighborsGraphMetricParams, NeighborsKneighborsGraphIncludeSelf, NeighborsKneighborsGraphNJobs, NeighborsKneighborsGraphNumericMode, NeighborsKneighborsGraphDevice.
+// It returns the function's outputs by name: graph (data).
+func NeighborsKneighborsGraph(x Array, opts ...Option) (Outputs, error) {
+	return fnNeighborsKneighborsGraph.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// NeighborsKneighborsGraphNNeighbors sets n_neighbors: Neighbors per row; below the number of rows when include_self is False. Required.
+func NeighborsKneighborsGraphNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
+
+// NeighborsKneighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
+func NeighborsKneighborsGraphMode(v string) Option { return With("mode", Str(v)) }
+
+// NeighborsKneighborsGraphMetric sets metric: Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product'. Default: 'minkowski'.
+func NeighborsKneighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
+
+// NeighborsKneighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'). Default: 2.0.
+func NeighborsKneighborsGraphP(v float64) Option { return With("p", Float(v)) }
+
+// NeighborsKneighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: None or an empty dict. Default: None.
+func NeighborsKneighborsGraphMetricParams(v Value) Option { return With("metric_params", v) }
+
+// NeighborsKneighborsGraphIncludeSelf sets include_self: Whether each row is its own first neighbour (at distance 0). Default: False.
+func NeighborsKneighborsGraphIncludeSelf(v bool) Option { return With("include_self", Bool(v)) }
+
+// NeighborsKneighborsGraphNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says. Default: None.
+func NeighborsKneighborsGraphNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// NeighborsKneighborsGraphNJobsNone sets n_jobs to None.
+func NeighborsKneighborsGraphNJobsNone() Option { return With("n_jobs", None()) }
+
+// NeighborsKneighborsGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func NeighborsKneighborsGraphNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// NeighborsKneighborsGraphNumericModeNone sets numeric_mode to None.
+func NeighborsKneighborsGraphNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// NeighborsKneighborsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NeighborsKneighborsGraphDevice(v string) Option { return With("device", Str(v)) }
+
+// NeighborsKneighborsGraphDeviceNone sets device to None.
+func NeighborsKneighborsGraphDeviceNone() Option { return With("device", None()) }
+
+var fnNeighborsRadiusNeighborsGraph = &function{path: "neighbors.radius_neighbors_graph"}
+
+// NeighborsRadiusNeighborsGraph is neighbors.radius_neighbors_graph: The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+// Its arrays: x (F32, or a *CSR).
+// Its options: NeighborsRadiusNeighborsGraphRadius, NeighborsRadiusNeighborsGraphMode, NeighborsRadiusNeighborsGraphMetric, NeighborsRadiusNeighborsGraphP, NeighborsRadiusNeighborsGraphMetricParams, NeighborsRadiusNeighborsGraphIncludeSelf, NeighborsRadiusNeighborsGraphNJobs, NeighborsRadiusNeighborsGraphNumericMode, NeighborsRadiusNeighborsGraphDevice.
+// It returns the function's outputs by name: graph (data).
+func NeighborsRadiusNeighborsGraph(x Array, opts ...Option) (Outputs, error) {
+	return fnNeighborsRadiusNeighborsGraph.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// NeighborsRadiusNeighborsGraphRadius sets radius: Largest distance kept; positive and finite. Required.
+func NeighborsRadiusNeighborsGraphRadius(v float64) Option { return With("radius", Float(v)) }
+
+// NeighborsRadiusNeighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
+func NeighborsRadiusNeighborsGraphMode(v string) Option { return With("mode", Str(v)) }
+
+// NeighborsRadiusNeighborsGraphMetric sets metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp'. Default: 'minkowski'.
+func NeighborsRadiusNeighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
+
+// NeighborsRadiusNeighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1. Default: 2.0.
+func NeighborsRadiusNeighborsGraphP(v float64) Option { return With("p", Float(v)) }
+
+// NeighborsRadiusNeighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: None or an empty dict. Default: None.
+func NeighborsRadiusNeighborsGraphMetricParams(v Value) Option { return With("metric_params", v) }
+
+// NeighborsRadiusNeighborsGraphIncludeSelf sets include_self: Whether each row is its own neighbour (at distance 0). Default: False.
+func NeighborsRadiusNeighborsGraphIncludeSelf(v bool) Option {
+	return With("include_self", Bool(v))
+}
+
+// NeighborsRadiusNeighborsGraphNJobs sets n_jobs: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says. Default: None.
+func NeighborsRadiusNeighborsGraphNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// NeighborsRadiusNeighborsGraphNJobsNone sets n_jobs to None.
+func NeighborsRadiusNeighborsGraphNJobsNone() Option { return With("n_jobs", None()) }
+
+// NeighborsRadiusNeighborsGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func NeighborsRadiusNeighborsGraphNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// NeighborsRadiusNeighborsGraphNumericModeNone sets numeric_mode to None.
+func NeighborsRadiusNeighborsGraphNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// NeighborsRadiusNeighborsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func NeighborsRadiusNeighborsGraphDevice(v string) Option { return With("device", Str(v)) }
+
+// NeighborsRadiusNeighborsGraphDeviceNone sets device to None.
+func NeighborsRadiusNeighborsGraphDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsGcnConv = &function{path: "neuralops.gcn_conv"}
 
@@ -9891,36 +9920,6 @@ func TrainingResidualDropoutBackwardDevice(v string) Option { return With("devic
 
 // TrainingResidualDropoutBackwardDeviceNone sets device to None.
 func TrainingResidualDropoutBackwardDeviceNone() Option { return With("device", None()) }
-
-var fnTrainingNumericModeUsed = &function{path: "training.numeric_mode_used"}
-
-// TrainingNumericModeUsed is training.numeric_mode_used: The numeric mode the training functions of this library run in ('identical' or 'fast').
-// Its options: TrainingNumericModeUsedNumericMode.
-// It returns the function's outputs by name: value (data).
-func TrainingNumericModeUsed(opts ...Option) (Outputs, error) {
-	return fnTrainingNumericModeUsed.call(nil, opts)
-}
-
-// TrainingNumericModeUsedNumericMode sets numeric_mode: Numeric mode asked: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingNumericModeUsedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// TrainingNumericModeUsedNumericModeNone sets numeric_mode to None.
-func TrainingNumericModeUsedNumericModeNone() Option { return With("numeric_mode", None()) }
-
-var fnTrainingVendorUsed = &function{path: "training.vendor_used"}
-
-// TrainingVendorUsed is training.vendor_used: The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.
-// Its options: TrainingVendorUsedNumericMode.
-// It returns the function's outputs by name: value (data).
-func TrainingVendorUsed(opts ...Option) (Outputs, error) {
-	return fnTrainingVendorUsed.call(nil, opts)
-}
-
-// TrainingVendorUsedNumericMode sets numeric_mode: Numeric mode asked: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingVendorUsedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// TrainingVendorUsedNumericModeNone sets numeric_mode to None.
-func TrainingVendorUsedNumericModeNone() Option { return With("numeric_mode", None()) }
 
 var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
@@ -11557,83 +11556,6 @@ func PharmacometricsNpdeDevice(v string) Option { return With("device", Str(v)) 
 // PharmacometricsNpdeDeviceNone sets device to None.
 func PharmacometricsNpdeDeviceNone() Option { return With("device", None()) }
 
-var fnPharmacometricsExpm = &function{path: "pharmacometrics.expm"}
-
-// PharmacometricsExpm is pharmacometrics.expm: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
-// Its arrays: a (F32).
-// Its options: PharmacometricsExpmNumericMode, PharmacometricsExpmDevice.
-// It returns the function's outputs by name: expm (data).
-func PharmacometricsExpm(a Array, opts ...Option) (Outputs, error) {
-	return fnPharmacometricsExpm.call([]fnArray{{"A", a, rankAsGiven}}, opts)
-}
-
-// PharmacometricsExpmNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsExpmNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// PharmacometricsExpmNumericModeNone sets numeric_mode to None.
-func PharmacometricsExpmNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// PharmacometricsExpmDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsExpmDevice(v string) Option { return With("device", Str(v)) }
-
-// PharmacometricsExpmDeviceNone sets device to None.
-func PharmacometricsExpmDeviceNone() Option { return With("device", None()) }
-
-var fnPharmacometricsExpmMultiply = &function{path: "pharmacometrics.expm_multiply"}
-
-// PharmacometricsExpmMultiply is pharmacometrics.expm_multiply: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
-// Its arrays: a (F32); b (F32); u (F32, nil: not given).
-// Its options: PharmacometricsExpmMultiplyStart, PharmacometricsExpmMultiplyStop, PharmacometricsExpmMultiplyNum, PharmacometricsExpmMultiplyEndpoint, PharmacometricsExpmMultiplyTraceA, PharmacometricsExpmMultiplyT, PharmacometricsExpmMultiplyNumericMode, PharmacometricsExpmMultiplyDevice.
-// It returns the function's outputs by name: values (data).
-func PharmacometricsExpmMultiply(a Array, b Array, u Array, opts ...Option) (Outputs, error) {
-	return fnPharmacometricsExpmMultiply.call([]fnArray{{"A", a, rankAsGiven}, {"B", b, rankAsGiven}, {"u", u, rankAsGiven}}, opts)
-}
-
-// PharmacometricsExpmMultiplyStart sets start: The first time of an evenly spaced grid. Default: None.
-func PharmacometricsExpmMultiplyStart(v float64) Option { return With("start", Float(v)) }
-
-// PharmacometricsExpmMultiplyStartNone sets start to None.
-func PharmacometricsExpmMultiplyStartNone() Option { return With("start", None()) }
-
-// PharmacometricsExpmMultiplyStop sets stop: The last time of the grid. Default: None.
-func PharmacometricsExpmMultiplyStop(v float64) Option { return With("stop", Float(v)) }
-
-// PharmacometricsExpmMultiplyStopNone sets stop to None.
-func PharmacometricsExpmMultiplyStopNone() Option { return With("stop", None()) }
-
-// PharmacometricsExpmMultiplyNum sets num: The number of grid times. Default: None.
-func PharmacometricsExpmMultiplyNum(v int64) Option { return With("num", Int(v)) }
-
-// PharmacometricsExpmMultiplyNumNone sets num to None.
-func PharmacometricsExpmMultiplyNumNone() Option { return With("num", None()) }
-
-// PharmacometricsExpmMultiplyEndpoint sets endpoint: Whether stop is a grid time (None: True). Default: None.
-func PharmacometricsExpmMultiplyEndpoint(v bool) Option { return With("endpoint", Bool(v)) }
-
-// PharmacometricsExpmMultiplyEndpointNone sets endpoint to None.
-func PharmacometricsExpmMultiplyEndpointNone() Option { return With("endpoint", None()) }
-
-// PharmacometricsExpmMultiplyTraceA sets traceA: Accepted for SciPy's signature; the result does not depend on it. Default: None.
-func PharmacometricsExpmMultiplyTraceA(v float64) Option { return With("traceA", Float(v)) }
-
-// PharmacometricsExpmMultiplyTraceANone sets traceA to None.
-func PharmacometricsExpmMultiplyTraceANone() Option { return With("traceA", None()) }
-
-// PharmacometricsExpmMultiplyT sets t (float|array|None: give a Value, such as Int, Float, Str, Dict or None): The time, or a 1-D array of times, when no grid is given (None: 1). Default: None.
-func PharmacometricsExpmMultiplyT(v Value) Option { return With("t", v) }
-
-// PharmacometricsExpmMultiplyNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsExpmMultiplyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// PharmacometricsExpmMultiplyNumericModeNone sets numeric_mode to None.
-func PharmacometricsExpmMultiplyNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// PharmacometricsExpmMultiplyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsExpmMultiplyDevice(v string) Option { return With("device", Str(v)) }
-
-// PharmacometricsExpmMultiplyDeviceNone sets device to None.
-func PharmacometricsExpmMultiplyDeviceNone() Option { return With("device", None()) }
-
 var fnPharmacometricsReadNmtran = &function{path: "pharmacometrics.read_nmtran"}
 
 // PharmacometricsReadNmtran is pharmacometrics.read_nmtran: Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
@@ -12092,150 +12014,6 @@ func PortfolioCvarEfficientFrontierEpsRel(v float64) Option { return With("eps_r
 // PortfolioCvarEfficientFrontierMaxIter sets max_iter: The most solver iterations, per portfolio. Default: 20000.
 func PortfolioCvarEfficientFrontierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
-var fnFClassif = &function{path: "f_classif"}
-
-// FClassif is f_classif: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
-// Its arrays: x (F32); y (labels/text).
-// Its options: FClassifDevice.
-// It returns the function's outputs by name: f_statistic (array), p_values (array).
-func FClassif(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnFClassif.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}}, opts)
-}
-
-// FClassifDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FClassifDevice(v string) Option { return With("device", Str(v)) }
-
-// FClassifDeviceNone sets device to None.
-func FClassifDeviceNone() Option { return With("device", None()) }
-
-var fnChi2 = &function{path: "chi2"}
-
-// Chi2 is chi2: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
-// Its arrays: x (F32); y (labels/text).
-// Its options: Chi2Device.
-// It returns the function's outputs by name: chi2 (array), p_values (array).
-func Chi2(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnChi2.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}}, opts)
-}
-
-// Chi2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func Chi2Device(v string) Option { return With("device", Str(v)) }
-
-// Chi2DeviceNone sets device to None.
-func Chi2DeviceNone() Option { return With("device", None()) }
-
-var fnFRegression = &function{path: "f_regression"}
-
-// FRegression is f_regression: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
-// Its arrays: x (F32); y (F32).
-// Its options: FRegressionCenter, FRegressionForceFinite, FRegressionDevice.
-// It returns the function's outputs by name: f_statistic (array), p_values (array).
-func FRegression(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnFRegression.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
-}
-
-// FRegressionCenter sets center: Center X and y before computing the correlation (any value, by its truth). Default: True.
-func FRegressionCenter(v bool) Option { return With("center", Bool(v)) }
-
-// FRegressionForceFinite sets force_finite: Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0. Default: True.
-func FRegressionForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
-
-// FRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FRegressionDevice(v string) Option { return With("device", Str(v)) }
-
-// FRegressionDeviceNone sets device to None.
-func FRegressionDeviceNone() Option { return With("device", None()) }
-
-var fnRRegression = &function{path: "r_regression"}
-
-// RRegression is r_regression: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
-// Its arrays: x (F32); y (F32).
-// Its options: RRegressionCenter, RRegressionForceFinite, RRegressionDevice.
-// It returns the function's outputs by name: correlation (array).
-func RRegression(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnRRegression.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
-}
-
-// RRegressionCenter sets center: Center X and y before computing the correlation. Default: True.
-func RRegressionCenter(v bool) Option { return With("center", Bool(v)) }
-
-// RRegressionForceFinite sets force_finite: A constant feature or target gives a correlation of 0; with False it gives NaN. Default: True.
-func RRegressionForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
-
-// RRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RRegressionDevice(v string) Option { return With("device", Str(v)) }
-
-// RRegressionDeviceNone sets device to None.
-func RRegressionDeviceNone() Option { return With("device", None()) }
-
-var fnMutualInfoClassif = &function{path: "mutual_info_classif"}
-
-// MutualInfoClassif is mutual_info_classif: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
-// Its arrays: x (F32); y (labels/text).
-// Its options: MutualInfoClassifDiscreteFeatures, MutualInfoClassifNNeighbors, MutualInfoClassifCopy, MutualInfoClassifRandomState, MutualInfoClassifNJobs, MutualInfoClassifDevice.
-// It returns the function's outputs by name: mi (array).
-func MutualInfoClassif(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnMutualInfoClassif.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}}, opts)
-}
-
-// MutualInfoClassifDiscreteFeatures sets discrete_features (str|bool|array|list: give a Value, such as Int, Float, Str, Dict or None): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries). One of 'auto'. Default: 'auto'.
-func MutualInfoClassifDiscreteFeatures(v Value) Option { return With("discrete_features", v) }
-
-// MutualInfoClassifNNeighbors sets n_neighbors (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value). Default: 3.
-func MutualInfoClassifNNeighbors(v Value) Option { return With("n_neighbors", v) }
-
-// MutualInfoClassifCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
-func MutualInfoClassifCopy(v bool) Option { return With("copy", Bool(v)) }
-
-// MutualInfoClassifRandomState sets random_state (int|float|bool|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-func MutualInfoClassifRandomState(v Value) Option { return With("random_state", v) }
-
-// MutualInfoClassifNJobs sets n_jobs: Accepted for scikit-learn compatibility (every core of the device is used). Default: None.
-func MutualInfoClassifNJobs(v int64) Option { return With("n_jobs", Int(v)) }
-
-// MutualInfoClassifNJobsNone sets n_jobs to None.
-func MutualInfoClassifNJobsNone() Option { return With("n_jobs", None()) }
-
-// MutualInfoClassifDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MutualInfoClassifDevice(v string) Option { return With("device", Str(v)) }
-
-// MutualInfoClassifDeviceNone sets device to None.
-func MutualInfoClassifDeviceNone() Option { return With("device", None()) }
-
-var fnMutualInfoRegression = &function{path: "mutual_info_regression"}
-
-// MutualInfoRegression is mutual_info_regression: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
-// Its arrays: x (F32); y (F32).
-// Its options: MutualInfoRegressionDiscreteFeatures, MutualInfoRegressionNNeighbors, MutualInfoRegressionCopy, MutualInfoRegressionRandomState, MutualInfoRegressionNJobs, MutualInfoRegressionDevice.
-// It returns the function's outputs by name: mi (array).
-func MutualInfoRegression(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnMutualInfoRegression.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
-}
-
-// MutualInfoRegressionDiscreteFeatures sets discrete_features (str|bool|array|list: give a Value, such as Int, Float, Str, Dict or None): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries). One of 'auto'. Default: 'auto'.
-func MutualInfoRegressionDiscreteFeatures(v Value) Option { return With("discrete_features", v) }
-
-// MutualInfoRegressionNNeighbors sets n_neighbors (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of neighbors, 1 to 32 (int() of the value). Default: 3.
-func MutualInfoRegressionNNeighbors(v Value) Option { return With("n_neighbors", v) }
-
-// MutualInfoRegressionCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
-func MutualInfoRegressionCopy(v bool) Option { return With("copy", Bool(v)) }
-
-// MutualInfoRegressionRandomState sets random_state (int|float|bool|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise; None is seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-func MutualInfoRegressionRandomState(v Value) Option { return With("random_state", v) }
-
-// MutualInfoRegressionNJobs sets n_jobs: Accepted for scikit-learn compatibility. Default: None.
-func MutualInfoRegressionNJobs(v int64) Option { return With("n_jobs", Int(v)) }
-
-// MutualInfoRegressionNJobsNone sets n_jobs to None.
-func MutualInfoRegressionNJobsNone() Option { return With("n_jobs", None()) }
-
-// MutualInfoRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MutualInfoRegressionDevice(v string) Option { return With("device", Str(v)) }
-
-// MutualInfoRegressionDeviceNone sets device to None.
-func MutualInfoRegressionDeviceNone() Option { return With("device", None()) }
-
 var fnRankdata = &function{path: "rankdata"}
 
 // Rankdata is rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
@@ -12312,6 +12090,278 @@ func RankGenesGroupsEstimator(v Estimator) Option { return With("estimator", Nes
 
 // RankGenesGroupsEstimatorNone sets estimator to None.
 func RankGenesGroupsEstimatorNone() Option { return With("estimator", None()) }
+
+var fnPreprocessingScale = &function{path: "preprocessing.scale"}
+
+// PreprocessingScale is preprocessing.scale: Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingScaleAxis, PreprocessingScaleWithMean, PreprocessingScaleWithStd, PreprocessingScaleCopy, PreprocessingScaleDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingScale(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingScale.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingScaleAxis sets axis: 0: standardize each feature. Another axis is refused (scale the transpose instead). Default: 0.
+func PreprocessingScaleAxis(v int64) Option { return With("axis", Int(v)) }
+
+// PreprocessingScaleWithMean sets with_mean: Center the data before scaling. Default: True.
+func PreprocessingScaleWithMean(v bool) Option { return With("with_mean", Bool(v)) }
+
+// PreprocessingScaleWithStd sets with_std: Scale the data to unit variance. Default: True.
+func PreprocessingScaleWithStd(v bool) Option { return With("with_std", Bool(v)) }
+
+// PreprocessingScaleCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingScaleCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingScaleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingScaleDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingScaleDeviceNone sets device to None.
+func PreprocessingScaleDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingMinmaxScale = &function{path: "preprocessing.minmax_scale"}
+
+// PreprocessingMinmaxScale is preprocessing.minmax_scale: Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingMinmaxScaleFeatureRange, PreprocessingMinmaxScaleAxis, PreprocessingMinmaxScaleCopy, PreprocessingMinmaxScaleDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingMinmaxScale(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingMinmaxScale.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingMinmaxScaleFeatureRange sets feature_range (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (min, max) of the transformed data; MinMaxScaler refuses min >= max. Default: (0.0, 1.0).
+func PreprocessingMinmaxScaleFeatureRange(v Value) Option { return With("feature_range", v) }
+
+// PreprocessingMinmaxScaleAxis sets axis: 0: scale each feature. Another axis is refused (scale the transpose instead). Default: 0.
+func PreprocessingMinmaxScaleAxis(v int64) Option { return With("axis", Int(v)) }
+
+// PreprocessingMinmaxScaleCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingMinmaxScaleCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingMinmaxScaleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingMinmaxScaleDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingMinmaxScaleDeviceNone sets device to None.
+func PreprocessingMinmaxScaleDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingMaxabsScale = &function{path: "preprocessing.maxabs_scale"}
+
+// PreprocessingMaxabsScale is preprocessing.maxabs_scale: Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingMaxabsScaleAxis, PreprocessingMaxabsScaleCopy, PreprocessingMaxabsScaleDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingMaxabsScale(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingMaxabsScale.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingMaxabsScaleAxis sets axis: 0: scale each feature. Another axis is refused (scale the transpose instead). Default: 0.
+func PreprocessingMaxabsScaleAxis(v int64) Option { return With("axis", Int(v)) }
+
+// PreprocessingMaxabsScaleCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingMaxabsScaleCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingMaxabsScaleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingMaxabsScaleDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingMaxabsScaleDeviceNone sets device to None.
+func PreprocessingMaxabsScaleDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingRobustScale = &function{path: "preprocessing.robust_scale"}
+
+// PreprocessingRobustScale is preprocessing.robust_scale: Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingRobustScaleAxis, PreprocessingRobustScaleWithCentering, PreprocessingRobustScaleWithScaling, PreprocessingRobustScaleQuantileRange, PreprocessingRobustScaleCopy, PreprocessingRobustScaleUnitVariance, PreprocessingRobustScaleDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingRobustScale(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingRobustScale.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingRobustScaleAxis sets axis: 0: scale each feature. Another axis is refused (scale the transpose instead). Default: 0.
+func PreprocessingRobustScaleAxis(v int64) Option { return With("axis", Int(v)) }
+
+// PreprocessingRobustScaleWithCentering sets with_centering: Subtract the median before scaling. Default: True.
+func PreprocessingRobustScaleWithCentering(v bool) Option { return With("with_centering", Bool(v)) }
+
+// PreprocessingRobustScaleWithScaling sets with_scaling: Divide by the interquantile range. Default: True.
+func PreprocessingRobustScaleWithScaling(v bool) Option { return With("with_scaling", Bool(v)) }
+
+// PreprocessingRobustScaleQuantileRange sets quantile_range (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others). Default: (25.0, 75.0).
+func PreprocessingRobustScaleQuantileRange(v Value) Option { return With("quantile_range", v) }
+
+// PreprocessingRobustScaleCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingRobustScaleCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingRobustScaleUnitVariance sets unit_variance: Also divide by norm.ppf(q_max) - norm.ppf(q_min), so normally distributed data ends with unit variance. Default: False.
+func PreprocessingRobustScaleUnitVariance(v bool) Option { return With("unit_variance", Bool(v)) }
+
+// PreprocessingRobustScaleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingRobustScaleDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingRobustScaleDeviceNone sets device to None.
+func PreprocessingRobustScaleDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingNormalize = &function{path: "preprocessing.normalize"}
+
+// PreprocessingNormalize is preprocessing.normalize: Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingNormalizeNorm, PreprocessingNormalizeAxis, PreprocessingNormalizeCopy, PreprocessingNormalizeReturnNorm, PreprocessingNormalizeDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingNormalize(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingNormalize.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingNormalizeNorm sets norm: The norm each sample is divided by: 'l1', 'l2' or 'max'. One of 'l1', 'l2', 'max'. Default: 'l2'.
+func PreprocessingNormalizeNorm(v string) Option { return With("norm", Str(v)) }
+
+// PreprocessingNormalizeAxis sets axis: 1: normalize each sample. Another axis is refused (normalize the transpose instead). Default: 1.
+func PreprocessingNormalizeAxis(v int64) Option { return With("axis", Int(v)) }
+
+// PreprocessingNormalizeCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingNormalizeCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingNormalizeReturnNorm sets return_norm: False only: the norms are not returned (True is refused). Default: False.
+func PreprocessingNormalizeReturnNorm(v bool) Option { return With("return_norm", Bool(v)) }
+
+// PreprocessingNormalizeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingNormalizeDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingNormalizeDeviceNone sets device to None.
+func PreprocessingNormalizeDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingBinarize = &function{path: "preprocessing.binarize"}
+
+// PreprocessingBinarize is preprocessing.binarize: Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingBinarizeThreshold, PreprocessingBinarizeCopy, PreprocessingBinarizeDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingBinarize(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingBinarize.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingBinarizeThreshold sets threshold: Values above it become 1, the others 0. Default: 0.0.
+func PreprocessingBinarizeThreshold(v float64) Option { return With("threshold", Float(v)) }
+
+// PreprocessingBinarizeCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingBinarizeCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingBinarizeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingBinarizeDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingBinarizeDeviceNone sets device to None.
+func PreprocessingBinarizeDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingPowerTransform = &function{path: "preprocessing.power_transform"}
+
+// PreprocessingPowerTransform is preprocessing.power_transform: Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingPowerTransformMethod, PreprocessingPowerTransformStandardize, PreprocessingPowerTransformCopy, PreprocessingPowerTransformDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingPowerTransform(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingPowerTransform.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingPowerTransformMethod sets method: 'yeo-johnson' (any values) or 'box-cox' (strictly positive values). One of 'yeo-johnson', 'box-cox'. Default: 'yeo-johnson'.
+func PreprocessingPowerTransformMethod(v string) Option { return With("method", Str(v)) }
+
+// PreprocessingPowerTransformStandardize sets standardize: Give the transformed features zero mean and unit variance. Default: True.
+func PreprocessingPowerTransformStandardize(v bool) Option { return With("standardize", Bool(v)) }
+
+// PreprocessingPowerTransformCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingPowerTransformCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingPowerTransformDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingPowerTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingPowerTransformDeviceNone sets device to None.
+func PreprocessingPowerTransformDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingQuantileTransform = &function{path: "preprocessing.quantile_transform"}
+
+// PreprocessingQuantileTransform is preprocessing.quantile_transform: Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).
+// Its arrays: x (F32).
+// Its options: PreprocessingQuantileTransformAxis, PreprocessingQuantileTransformNQuantiles, PreprocessingQuantileTransformOutputDistribution, PreprocessingQuantileTransformIgnoreImplicitZeros, PreprocessingQuantileTransformSubsample, PreprocessingQuantileTransformRandomState, PreprocessingQuantileTransformCopy, PreprocessingQuantileTransformDevice.
+// It returns the function's outputs by name: X_tr (array).
+func PreprocessingQuantileTransform(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingQuantileTransform.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingQuantileTransformAxis sets axis: 0: map each feature. Another axis is refused (transform the transpose instead). Default: 0.
+func PreprocessingQuantileTransformAxis(v int64) Option { return With("axis", Int(v)) }
+
+// PreprocessingQuantileTransformNQuantiles sets n_quantiles: Number of quantiles (capped at the number of rows, as scikit-learn caps it). Default: 1000.
+func PreprocessingQuantileTransformNQuantiles(v int64) Option { return With("n_quantiles", Int(v)) }
+
+// PreprocessingQuantileTransformOutputDistribution sets output_distribution: 'uniform' or 'normal'. One of 'uniform', 'normal'. Default: 'uniform'.
+func PreprocessingQuantileTransformOutputDistribution(v string) Option {
+	return With("output_distribution", Str(v))
+}
+
+// PreprocessingQuantileTransformIgnoreImplicitZeros sets ignore_implicit_zeros: Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn does (no effect). Default: False.
+func PreprocessingQuantileTransformIgnoreImplicitZeros(v bool) Option {
+	return With("ignore_implicit_zeros", Bool(v))
+}
+
+// PreprocessingQuantileTransformSubsample sets subsample: Rows drawn to estimate the quantiles when X has more; None uses every row. Default: 100000.
+func PreprocessingQuantileTransformSubsample(v int64) Option { return With("subsample", Int(v)) }
+
+// PreprocessingQuantileTransformSubsampleNone sets subsample to None.
+func PreprocessingQuantileTransformSubsampleNone() Option { return With("subsample", None()) }
+
+// PreprocessingQuantileTransformRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the row draw when X has more rows than subsample; None is a fixed seed, so a call gives the same result on every run (scikit-learn draws a new one). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func PreprocessingQuantileTransformRandomState(v Value) Option { return With("random_state", v) }
+
+// PreprocessingQuantileTransformCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
+func PreprocessingQuantileTransformCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// PreprocessingQuantileTransformDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingQuantileTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingQuantileTransformDeviceNone sets device to None.
+func PreprocessingQuantileTransformDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingLabelBinarize = &function{path: "preprocessing.label_binarize"}
+
+// PreprocessingLabelBinarize is preprocessing.label_binarize: Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+// Its arrays: y (F32); classes (F32).
+// Its options: PreprocessingLabelBinarizeNegLabel, PreprocessingLabelBinarizePosLabel, PreprocessingLabelBinarizeSparseOutput, PreprocessingLabelBinarizeDevice.
+// It returns the function's outputs by name: Y (data).
+func PreprocessingLabelBinarize(y Array, classes Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingLabelBinarize.call([]fnArray{{"y", y, 1}, {"classes", classes, 1}}, opts)
+}
+
+// PreprocessingLabelBinarizeNegLabel sets neg_label: The value of the other entries; must be below pos_label. Default: 0.
+func PreprocessingLabelBinarizeNegLabel(v int64) Option { return With("neg_label", Int(v)) }
+
+// PreprocessingLabelBinarizePosLabel sets pos_label: The value where a row's label is the column's class. Default: 1.
+func PreprocessingLabelBinarizePosLabel(v int64) Option { return With("pos_label", Int(v)) }
+
+// PreprocessingLabelBinarizeSparseOutput sets sparse_output: False only: the result is a dense int32 array. Default: False.
+func PreprocessingLabelBinarizeSparseOutput(v bool) Option { return With("sparse_output", Bool(v)) }
+
+// PreprocessingLabelBinarizeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingLabelBinarizeDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingLabelBinarizeDeviceNone sets device to None.
+func PreprocessingLabelBinarizeDeviceNone() Option { return With("device", None()) }
+
+var fnPreprocessingAddDummyFeature = &function{path: "preprocessing.add_dummy_feature"}
+
+// PreprocessingAddDummyFeature is preprocessing.add_dummy_feature: Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
+// Its arrays: x (F32).
+// Its options: PreprocessingAddDummyFeatureValue, PreprocessingAddDummyFeatureDevice.
+// It returns the function's outputs by name: X (data).
+func PreprocessingAddDummyFeature(x Array, opts ...Option) (Outputs, error) {
+	return fnPreprocessingAddDummyFeature.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// PreprocessingAddDummyFeatureValue sets value: The value of the added first column. Default: 1.0.
+func PreprocessingAddDummyFeatureValue(v float64) Option { return With("value", Float(v)) }
+
+// PreprocessingAddDummyFeatureDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PreprocessingAddDummyFeatureDevice(v string) Option { return With("device", Str(v)) }
+
+// PreprocessingAddDummyFeatureDeviceNone sets device to None.
+func PreprocessingAddDummyFeatureDeviceNone() Option { return With("device", None()) }
 
 var fnVerificationRecipe = &function{path: "verification.recipe"}
 

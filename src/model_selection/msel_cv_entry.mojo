@@ -18,7 +18,7 @@ here fits, scores, predicts or splits: the search kind's RUN does (its units ove
 the device); this file reads the request, makes the carrier, writes the tail and reads the answer.
 
   MSEL_CV_SCORE (0)       cross_val_score: the carrier's cv as given (None / int / a splitter handle; groups only with
-                          a splitter: msel_fold_source's words), error_score 'raise' by default; field `scores` (F64 [k])
+                          a splitter: msel_fold_source's words), error_score nan by default (scikit-learn's); field `scores` (F64 [k])
   MSEL_CV_VALIDATE (1)    cross_validate: the tool tail (THE CV TOOLS: units' fit / score seconds, kept unit states,
                           fold rows); fields fit_time, score_time, test_<name> (test_score for one scorer), with
                           return_train_score train_<name>, with return_estimator `estimator` (I64 [k]: NEW state handles
@@ -253,7 +253,8 @@ def _handle_value(handle: Int) -> SchemaValue:
 
 def _error_score(q: _IntP, f: _F64P) -> SchemaValue:
     """error_score: 'raise' (word 23 = 1), a number (0: its value at float 0), or not given (2: scikit-learn's
-    default nan of cross_validate and the curves; cross_val_score's schema default is 'raise')."""
+    default nan of cross_validate, cross_val_score and the curves; lane w520-s5: cross_val_score's default was
+    'raise' until 2026-12-20, scikit-learn's is nan)."""
     var which = fn_word_int(q, 23)
     if which == 1:
         return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise"))

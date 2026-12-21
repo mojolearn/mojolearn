@@ -6,7 +6,7 @@
 \usage{
 column_transformer_make_column_transformer(transformers, ..., remainder = "drop",
     sparse_threshold = 0.3, n_jobs = NULL, verbose = FALSE,
-    verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE)
+    verbose_feature_names_out = TRUE)
 }
 \arguments{
 \item{transformers}{The (transformer, columns) entries (Python: given one by one; a typed language: one nested list of (transformer, columns) tuples); a transformer may be 'drop' or 'passthrough', the columns by index, slice, boolean mask or name (required).}
@@ -15,7 +15,6 @@ column_transformer_make_column_transformer(transformers, ..., remainder = "drop"
 \item{n_jobs}{As ColumnTransformer's n_jobs (default NULL).}
 \item{verbose}{As ColumnTransformer's verbose (only False is accepted, at fit) (default FALSE).}
 \item{verbose_feature_names_out}{As ColumnTransformer's verbose_feature_names_out (default TRUE).}
-\item{force_int_remainder_cols}{As ColumnTransformer's force_int_remainder_cols (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

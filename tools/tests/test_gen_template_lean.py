@@ -536,19 +536,19 @@ def test_keyword_binder_escaped_and_definition_renamed():
 
 
 def test_dotted_function_offered_with_core_name_in_doc():
-    f = {"path": "SmallByteLanguageModelTrainer.parameter_registry",
-         "name": "SmallByteLanguageModelTrainer.parameter_registry", "module": "", "doc": "Registry.",
+    f = {"path": "LanguageModelTrainer.parameter_registry",
+         "name": "LanguageModelTrainer.parameter_registry", "module": "", "doc": "Registry.",
          "signature": [{"name": "shape", "array": False}], "arrays": [],
          "params": [{"name": "shape", "value": "int"}], "outputs": [{"name": "registry", "kind": "data"}]}
     m = manifest([], functions=[f])
     functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
     assert not left
     name = functions[0]["lean_name"]
-    assert name == "SmallByteLanguageModelTrainerParameterRegistry"
+    assert name == "LanguageModelTrainerParameterRegistry"
     text = "\n".join(ln.function_text(functions[0], 0))
     assert "def %s (shape : Arg := .unset)" % name in text
-    assert "Its core name is `SmallByteLanguageModelTrainer.parameter_registry`." in text
-    assert 'Runtime.function 0 "SmallByteLanguageModelTrainer.parameter_registry"' in text
+    assert "Its core name is `LanguageModelTrainer.parameter_registry`." in text
+    assert 'Runtime.function 0 "LanguageModelTrainer.parameter_registry"' in text
 
 
 def test_dotted_attribute_and_keyword_offered():

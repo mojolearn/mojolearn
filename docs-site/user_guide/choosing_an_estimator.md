@@ -22,7 +22,7 @@ Every estimator follows the scikit-learn conventions: construct it with hyperpar
 | Split a series into trend and season | `STL` | `ExponentialSmoothing` | [Time series](time_series.md) |
 | Scale, encode or impute features | `StandardScaler`, `OneHotEncoder`, `SimpleImputer` | `MinMaxScaler`, `RobustScaler`, `KBinsDiscretizer` | [Preprocessing](preprocessing.md) |
 | Keep the most useful features | `SelectKBest` | `VarianceThreshold`, `RFE` | [Preprocessing](preprocessing.md) |
-| Score a model with cross-validation | `cross_val_score()` | `mojolearn.metrics` | [API reference](../api/evaluation.rst) |
+| Score a model with cross-validation | `cross_val_score()` | `mojolearn.model_selection` | [API reference](../api/evaluation.rst) |
 | Build or run neural network layers | `TransformerBlock`, `Sequential` | `Mamba3Block`, `Embedding` | [Neural networks](neural_networks.md) |
 | Train or run a language model | `LanguageModelTrainer` | `BpeTokenizer` | [Language models](language_models.md) |
 

@@ -54,7 +54,7 @@
       "role": "transformer",
       "doc": "Apply transformers to columns of an array and concatenate their outputs.",
       "note": "lane w25-pipeline / w28-compose: transformers is given as the language holds it, ONE TREE of (name, transformer, columns) entries (Python's list of tuples, R's list of lists, Julia's Vector of Tuples; the adapters send any nested value so), which the core makes the estimator list with one column run per entry in its `numbers` (core/meta_make_names.mojo `meta_columns_value`: [selection, count, payload...], ensemble/meta_union_run.mojo UNION_SEL_INDICES 1, UNION_SEL_SLICE 2 (start, stop, step; -9e18 for None; Python's slice laid out as {start, stop, step}), UNION_SEL_MASK 3, UNION_SEL_NAMES 5 (columns by name: their place in the value's `texts`, resolved at each fit from the fit's feature names, ensemble/meta_admit_union.mojo `meta_columns_renew`)); a 1-based language's indices are taken from its base by the C entry. An estimator list with the runs already in its `numbers` is taken as it is.",
-      "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "transformer_weights", "verbose", "verbose_feature_names_out", "force_int_remainder_cols"],
+      "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "transformer_weights", "verbose", "verbose_feature_names_out"],
       "words": 6,
       "params": [
         {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "named": true, "allow": ["drop", "passthrough"],
@@ -78,9 +78,7 @@
          "refuse_text": "NotImplementedError: verbose is not implemented: nothing logs per entry. Refused by name rather than accepted and ignored.",
          "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is accepted."},
         {"name": "verbose_feature_names_out", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
-         "doc": "Prefix each output feature name with its entry's name (get_feature_names_out)."},
-        {"name": "force_int_remainder_cols", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
-         "doc": "Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns)."}
+         "doc": "Prefix each output feature name with its entry's name (get_feature_names_out)."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
@@ -96,8 +94,10 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "sparse_output_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B ColumnTransformer: scikit-learn's attribute; constant, as sparse_threshold's doc says)"},
         {"name": "named_transformers_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'named_transformers_'): one NEW state handle per entry in entry order (0 with family -1 for 'drop' / 'passthrough'), the fitted entries, yours to free (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers by name."},
-        {"name": "transformers_", "result": true, "note": "a RESULT, read as named_transformers_ (the fitted entries in order)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers."}
+        {"name": "transformers_", "result": true, "note": "a RESULT, read as named_transformers_ (the fitted entries in order)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers."},
+        {"name": "output_indices_", "result": true, "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B ColumnTransformer): a RESULT read with mojolearn_estimator_result(state, 'output_indices_'): one int64 field [start, stop] per entry, named as the entry (the remainder 'remainder'), in entry order (ensemble/meta_admit_result.mojo, ensemble/meta_union_run.mojo union_output_bounds)", "shape": "scalar", "dtype": "I64", "doc": "For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop)."}
       ]
     },
     {
@@ -108,9 +108,9 @@
       "kind": 20,
       "role": "transformer",
       "doc": "Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one).",
-      "note": "lane w28-compose: scikit-learn's make_column_transformer(*transformers, remainder='drop', sparse_threshold=0.3, n_jobs=None, verbose=False, verbose_feature_names_out=True, force_int_remainder_cols=True) as a named constructor (C56) of ColumnTransformer: the entries' columns travel as ColumnTransformer's (the list value's `numbers`, one run per entry), the core names the entries (core/meta_make_names.mojo) and makes the ColumnTransformer by name.",
-      "conformance_verify": {"none": "A named constructor of ColumnTransformer; the lane identity.column-transformer.passthrough-remainder (core/schema/verify_lanes.d/pipeline.json) runs ColumnTransformer's admission and body, which cover the state it makes."},
-      "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "verbose", "verbose_feature_names_out", "force_int_remainder_cols"],
+      "note": "lane w28-compose: scikit-learn's make_column_transformer(*transformers, remainder='drop', sparse_threshold=0.3, n_jobs=None, verbose=False, verbose_feature_names_out=True; scikit-learn 1.9 removed force_int_remainder_cols, lane w520-s5) as a named constructor (C56) of ColumnTransformer: the entries' columns travel as ColumnTransformer's (the list value's `numbers`, one run per entry), the core names the entries (core/meta_make_names.mojo) and makes the ColumnTransformer by name.",
+      "conformance_verify": {"none": "A named constructor of ColumnTransformer; the lane identity.column-transformer.passthrough-remainder (core/schema/verify_lanes.d/pipeline.json) runs ColumnTransformer's admission and body, which cover the state it makes (src/checks/native_tests/w28_compose.mojo case 14 checks its naming and the conversion of its entries)."},
+      "signature": ["transformers", "*", "remainder", "sparse_threshold", "n_jobs", "verbose", "verbose_feature_names_out"],
       "words": 6,
       "params": [
         {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "allow": ["drop", "passthrough"],
@@ -126,9 +126,7 @@
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
          "doc": "As ColumnTransformer's verbose (only False is accepted, at fit)."},
         {"name": "verbose_feature_names_out", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
-         "doc": "As ColumnTransformer's verbose_feature_names_out."},
-        {"name": "force_int_remainder_cols", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
-         "doc": "As ColumnTransformer's force_int_remainder_cols."}
+         "doc": "As ColumnTransformer's verbose_feature_names_out."}
       ],
       "methods": [],
       "attributes": []

@@ -58,7 +58,7 @@
     "BisectingKMeans": [
       "cluster"
     ],
-    "ByteLanguageModelConfig": [
+    "LanguageModelConfig": [
       "language_model"
     ],
     "CCA": [
@@ -104,7 +104,7 @@
       "conformal"
     ],
     "ConstantKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "ConstantLR": [
       "training"
@@ -424,7 +424,7 @@
       "mamba"
     ],
     "Matern": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "MaxAbsScaler": [
       "preprocessing"
@@ -436,7 +436,7 @@
       "covariance"
     ],
     "MinMaxKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "MinMaxScaler": [
       "preprocessing"
@@ -570,6 +570,9 @@
     "PredefinedSplit": [
       "model_selection"
     ],
+    "Product": [
+      "gaussian_process.kernels"
+    ],
     "Program": [
       "ops"
     ],
@@ -586,7 +589,7 @@
       "preprocessing"
     ],
     "RBF": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "RBFSampler": [
       "kernel_approximation",
@@ -594,9 +597,6 @@
     ],
     "RFE": [
       "feature_selection"
-    ],
-    "RadiusNeighbors": [
-      "neighbors"
     ],
     "RadiusNeighborsClassifier": [
       "neighbors"
@@ -691,7 +691,7 @@
     "SkewedChi2Sampler": [
       "kernel_approximation"
     ],
-    "SmallByteLanguageModelTrainer": [
+    "LanguageModelTrainer": [
       "language_model"
     ],
     "Sobol": [
@@ -745,11 +745,14 @@
     "StudentTCopula": [
       "mcrisk"
     ],
+    "Sum": [
+      "gaussian_process.kernels"
+    ],
     "TSNE": [
       "manifold"
     ],
     "TanimotoKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "TargetEncoder": [
       "preprocessing"
@@ -823,13 +826,10 @@
       "survx"
     ],
     "WhiteKernel": [
-      "gaussian_process"
+      "gaussian_process.kernels"
     ],
     "Worker": [
       "cross_vendor"
-    ],
-    "chi2": [
-      "feature_selection"
     ],
     "clip_grad_norm_": [
       "training"
@@ -837,20 +837,11 @@
     "cross_entropy": [
       "training"
     ],
-    "cross_val_score": [
-      "model_selection"
-    ],
-    "f_classif": [
-      "feature_selection"
-    ],
-    "f_regression": [
-      "feature_selection"
-    ],
     "import_model": [
       "importers"
     ],
     "make_scorer": [
-      "model_selection"
+      "metrics"
     ],
     "models.FAMILIES": [
       "models.config"
@@ -860,15 +851,6 @@
     ],
     "models.plan_for": [
       "models.config"
-    ],
-    "mutual_info_classif": [
-      "feature_selection"
-    ],
-    "mutual_info_regression": [
-      "feature_selection"
-    ],
-    "r_regression": [
-      "feature_selection"
     ],
     "standard_bins": [
       "geostat"

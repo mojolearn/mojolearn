@@ -2,8 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FUNCTION ENTRY OF THE BYTE LANGUAGE MODEL (lane lm2b, 2026-12-07; core/schema/functions/lm_byte.json; the route
-row core/function_rows_lm2b.mojo): `SmallByteLanguageModelTrainer.parameter_registry(shape=None)` (also reachable as
-`LanguageModelTrainer.parameter_registry`, the same class), Python's STATIC method
+row core/function_rows_lm2b.mojo): `LanguageModelTrainer.parameter_registry(shape=None)`, Python's STATIC method
 (bindings/mojolearn/_byte_lm_impl.py:313), as a function of the C library: no trainer is made.
 
   operation 0 PARAMETER_REGISTRY   address 0 the output (U8), int 0 its capacity, int 1 the shape's state handle (0:
@@ -11,8 +10,8 @@ row core/function_rows_lm2b.mojo): `SmallByteLanguageModelTrainer.parameter_regi
                                    Python's list of dicts as JSON text: one {"name", "shape", "offset", "size"} per
                                    tensor in packing order, the keys in the door's insertion order and json.dumps'
                                    default separators (bindings/byte_lm_trainer_native_door.mojo `_registry` :1509,
-                                   `_shape_argument` :1770: a value that is not a ByteLanguageModelConfig is refused
-                                   "TypeError: shape must be a ByteLanguageModelConfig")
+                                   `_shape_argument` :1770: a value that is not a LanguageModelConfig is refused
+                                   "TypeError: shape must be a LanguageModelConfig")
 
 The same registry the config's own method answers (training/byte_lm_member.mojo `_registry_blocks`, query 31): ONE
 source, training/byte_lm_checkpoint_codec.mojo ByteShape (names, shapes, offsets). Typed Mojo only. MODULE STATE: none.
@@ -76,12 +75,12 @@ def byte_lm_registry_json(shape: ByteShape) -> List[UInt8]:
 
 
 def _shape_of(handle: Int) raises -> ByteShape:
-    """The `shape` argument: 0 (None) the default shape, else a live ByteLanguageModelConfig state of this library."""
+    """The `shape` argument: 0 (None) the default shape, else a live LanguageModelConfig state of this library."""
     if handle == 0:
         return byte_shape_default()
     var entry = member_state_find(handle)
     if entry[].family != _LM_FAMILY:
-        raise Error("TypeError: shape must be a ByteLanguageModelConfig")
+        raise Error("TypeError: shape must be a LanguageModelConfig")
     return byte_lm_config_shape(entry[].state)
 
 

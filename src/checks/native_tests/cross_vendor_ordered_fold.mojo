@@ -2,9 +2,8 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # oracle-invariant: mojolearn.cross_vendor.ordered_fold
-# oracle-invariant: mojolearn.cross_vendor.fold_pair
-"""THE ORDERED FOLD OF k SHARDS IN ONE CALL (lane vdf-linalg, 2026-11-24): cross_vendor's `fold_pair` /
-`ordered_fold` and the coordinator's fold, on the base image's `PB_ORDERED_FOLD_F32`
+"""THE ORDERED FOLD OF k SHARDS IN ONE CALL (lane vdf-linalg, 2026-11-24; fold_pair, deleted by lane w520-d1, was this
+fold of one shard): cross_vendor's `ordered_fold` and the coordinator's fold, on the base image's `PB_ORDERED_FOLD_F32`
 (core/parallel_entry_table.mojo): the device kernel `device_ordered_fold_f32` (core/hotpath_device.mojo:
 element-parallel, the shard order fixed per element, dst resident) and the host column `ordered_fold_f32`
 (core/hotpath_impl_rows.mojo: the elements in tasks across the host's cores).

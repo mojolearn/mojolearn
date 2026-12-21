@@ -519,13 +519,9 @@ def fetch(a):
         else:
             bad += 1
             print("VERIFY-FAILED %s http=%s sha256=%s want=%s" % (n, code, got, sha))
-    if getattr(a, "evidence", False) and not bad:
-        # the job's staged evidence parts into verification/latest/<column>/ of this tree, committed
-        # (tools/verification_evidence.py; verify-complete, Andrew 2026-11-26)
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import verification_evidence
-        columns = verification_evidence.install([dest], commit=True)
-        print("EVIDENCE %s" % (", ".join(columns) if columns else "none staged in this job"))
+    # (--evidence, which installed a job's staged parts into verification/latest/<column>/, went with
+    # tools/verification_evidence.py, lane w520-c1, 2026-12-20: the one home of evidence is docs/tests/latest/, written
+    # by tools/ops/verdict_table.py)
     return 1 if bad else 0
 
 
@@ -800,9 +796,6 @@ def main(argv=None):
     f.add_argument("--extract", action="store_true")
     f.add_argument("--keep-tarball", action="store_true",
                    help="with --extract: keep the downloaded tarball beside its extraction")
-    f.add_argument("--evidence", action="store_true",
-                   help="with --extract: write the job's staged evidence into verification/latest/<column>/ and "
-                        "commit it (tools/verification_evidence.py install)")
     pn = sub.add_parser("pin")
     pn.add_argument("--tag", required=True)
     pn.add_argument("--date")
@@ -828,8 +821,6 @@ def main(argv=None):
                          % (a.tag, j["prefix"], a.tag))
         return 0
     if a.cmd == "fetch":
-        if a.evidence and not a.extract:
-            die("--evidence needs --extract (the staged parts are inside the tarball)")
         return fetch(a)
     if a.cmd == "pin":
         return pin(a)

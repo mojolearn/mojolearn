@@ -217,7 +217,7 @@ for w in want:
 cmd="${1:-}"; shift || true
 case "$cmd" in
 stock)
-    # READ-ONLY (lane release-family-1, 2026-11-28; tools/release.py step box-stock): the stock check `up` makes,
+    # READ-ONLY (lane release-family-1, 2026-11-28; the old graph's tools/release.py step box-stock, by hand now): the stock check `up` makes,
     # alone: one GET of the sizes, no lock, no droplet, no deadline. 0.9.0 found no MI300X 80 minutes in, after the
     # L40S was rented. Prints `STOCK amd <size> <regions> $<price>/h` (exit 0) or `NO-STOCK amd: ...` (exit 3).
     load_token

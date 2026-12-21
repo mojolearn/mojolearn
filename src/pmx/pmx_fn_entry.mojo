@@ -10,8 +10,8 @@ catalogue models, the rate rows, the subject pack; pkpd/pkpd_api.mojo `PkpdDrive
 text (the model and option rules, the failure sentences) is here with their words, and THE PYTHON PASS switches the
 doors to this file's `pmx_fn_run` and deletes their copies. read_nmtran is lane N-NLME's.
 
-expm and expm_multiply ARE NOT HERE (audit-p3-f5, ONE BODY): pharmacometrics.expm / expm_multiply are the same
-Python objects as linalg.expm / linalg.expm_multiply (bindings/mojolearn/_pmx_numerics.py:38, :75); their schema rows
+expm and expm_multiply ARE NOT HERE (audit-p3-f5, ONE BODY): the one public name is linalg.expm / expm_multiply (the
+pharmacometrics twins were deleted by lane w520-d1, plan NO_DUPLICATES T4); their schema rows
 name lane F3a's linalg function table, operations 17 / 18 (gemm/linalg_fn_entry.mojo `_expm`, `_expm_multiply`: the
 one C copy of the door's sequence, over the same pkpd table), so there is one C sequence and one kernel.
 

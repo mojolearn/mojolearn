@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE ETS CONSTRUCTOR RULE IN CORE (lane fam1-g, 2026-12-06): the model-specification checks the public ETS and
-DampedETS constructors make (bindings/forecast_initialize_pyapi_pack.mojo `forecast_initialize`, the ETS branch),
+"""THE ETS CONSTRUCTOR RULE IN CORE (lane fam1-g, 2026-12-06): the model-specification checks the public ETS
+constructor makes (bindings/forecast_initialize_pyapi_pack.mojo `forecast_initialize`, the ETS branch),
 with the door's words and in its order, so a C, R or Mojo caller constructing ETS by name is refused as a Python
 caller is (core/schema/forecast_seq.json: the `model` parameter's "rule"). The door keeps its own copy until the
 generated Python adapter replaces it (AGENTS.md "The order"). The fit-time checks (length, positivity, tiny data,
@@ -10,7 +10,7 @@ parameter count) are the member's already (sequence/forecast_seq_member.mojo, se
       N 0 | A 1 | M 2] (the member's NEW words 2 .. 4), or a refusal:
         three letters; no 'Z' (automatic selection); no multiplicative trend; the letters in range; a damped model
         needs a trend; a seasonal model needs season_length > 1 and at most 58; no additive error with a
-        multiplicative season. `spec` is Python's str() of the given model (DampedETS: error + "AN").
+        multiplicative season. `spec` is Python's str() of the given model.
 
 Cost: once per construction (a three-letter string), outside every loop. Python-free.
 """

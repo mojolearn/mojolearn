@@ -52,6 +52,7 @@ from std.memory import bitcast
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import (
     MemberLabels, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_codes, MEMBER_LABELS_ANY_NUMBER,
+    member_labels_codes_columns,  # w520-s2-audit: MultiOutputClassifier.partial_fit (`member_partial_classes_outputs`)
 )
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -600,3 +601,58 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
             _refuse_missing(known[0], y, est, takes_classes)
         count = known[0].count()
     return count
+
+
+# ---- MultiOutputClassifier's rule (w520-s2-audit)
+
+
+def member_partial_classes_outputs(known: List[MemberLabels], given: List[SchemaValue], y: MemberMatrix, rows: Int,
+                                   est: String, mut codes: List[Int32], mut table: List[MemberLabels],
+                                   mut counts: List[Int]) raises:
+    """MultiOutputClassifier.partial_fit on labels (w520-s2-audit; scikit-learn 1.9.1 sklearn/multioutput.py
+    `_MultiOutputEstimator.partial_fit`): `y` rows x outputs labels (a vector: one output), `known` the record's
+    classes, one table per output (empty before the first call), `given` the `classes` keyword. The first call needs
+    `classes` (scikit-learn's words); its table becomes every output's classes (the one difference from scikit-learn,
+    whose `classes` is one array per output; the docstring says so) and goes into `table` for the record. A later call
+    codes each output against its own table; a `classes` given again must equal it. Writes the int32 codes rows x
+    outputs into `codes` and each output's class count into `counts` (`MemberCall.class_counts`). A label outside its
+    output's classes is refused. Once per partial_fit call: one encode of `classes`, one coding pass per output."""
+    var outputs = y.cols if (y.rows != 1 or rows == 1) else 1
+    if outputs < 1:
+        outputs = 1
+    var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
+    var first = len(known) == 0
+    if first and not has:
+        raise Error("ValueError: classes must be passed on the first call to partial_fit.")
+    if not first and len(known) != outputs:
+        raise Error("ValueError: mojolearn: " + est + ".partial_fit was given y of " + String(outputs)
+            + " outputs where the first call had " + String(len(known)))
+    if has:
+        var encoded = _given_table(given[0], y.dtype & _LAYOUT_MASK, est,
+                                   "ValueError: mojolearn: " + est + ".partial_fit: classes holds no label", first)
+        if first:
+            for _ in range(outputs):  # small-loop(the outputs, once per first call)
+                table.append(encoded.copy())
+        else:
+            for j in range(outputs):  # small-loop(the outputs)
+                if not _same(encoded, known[j]):
+                    raise Error("mojolearn: `classes=" + _list_str(encoded) + "` is not the same as on last call to "
+                        + "partial_fit, was: " + _list_str(known[j]))
+    counts = List[Int](capacity=outputs)
+    if first:
+        for j in range(outputs):  # small-loop(the outputs' class counts)
+            counts.append(table[j].count())
+        if outputs == 1:
+            member_labels_codes(table[0], y, est, codes)
+        else:
+            member_labels_codes_columns(table, y, est, codes)
+    else:
+        for j in range(outputs):  # small-loop(the outputs' class counts)
+            counts.append(known[j].count())
+        if outputs == 1:
+            member_labels_codes(known[0], y, est, codes)
+        else:
+            member_labels_codes_columns(known, y, est, codes)
+    if _unknown_count(codes) > 0:
+        raise Error("ValueError: mojolearn: " + est + ".partial_fit: y holds a label that is not among the classes "
+            + "of its output (the classes given on the first call)")

@@ -263,7 +263,7 @@ from autograd.session_ops_rest import (
     SOR_FIRST, SOR_LAST, SOR_BATCH_NORM, SOR_GROUP_NORM, SOR_INSTANCE_NORM, SOR_PRELU, SOR_MISH, SOR_MHA,
     SOR_POS_ENC, SOR_SMOOTH_L1, SOR_NLL, SOR_KL_DIV, SOR_BCE_POS_WEIGHT, SOR_CTC, SOR_SELECTIVE_SCAN, SOR_SSD_SCAN,
     SOR_TRAPEZOID_SCAN, sor_name, sor_batch_norm, sor_group_norm, sor_instance_norm, sor_prelu, sor_mish,
-    sor_multi_head_attention, sor_positional_encoding, sor_smooth_l1_loss, sor_nll_loss, sor_kl_div,
+    sor_multihead_attention, sor_positional_encoding, sor_smooth_l1_loss, sor_nll_loss, sor_kl_div,
     sor_bce_with_logits, sor_ctc_loss, sor_selective_scan, sor_ssd_scan, sor_trapezoid_scan,
     SOR_CE_CLASSES, sor_cross_entropy_classes,
 )
@@ -3142,7 +3142,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
               (instance_norm: use_input_stats), running given, affine], floats [momentum, eps]
           161 group_norm: [x, (weight, bias)], ints [num_groups, affine], floats [eps]
           163 prelu [x, weight]; 164 mish [x]
-          165 multi_head_attention: [query, key, in-projection (self: (E, 3E); cross: Wq (E, E), then [Wk | Wv]
+          165 multihead_attention: [query, key, in-projection (self: (E, 3E); cross: Wq (E, E), then [Wk | Wv]
               (kdim, 2E)), out_proj_weight, (in_proj_bias (cross: bq, then [bk | bv]), out_proj_bias),
               (key_lengths)], ints [num_heads, self-attention, bias, is_causal, key_lengths given, training,
               seed low, seed high, counter], floats [dropout_p]
@@ -3252,7 +3252,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var vt: Optional[Tensor] = None
             if has_value:
                 vt = Optional[Tensor](x[at])  # a floating-point tensor (the operand loop above refused ids)
-            return sor_multi_head_attention(self.tape, self.ex, x[0], x[0] if self_attn else x[1], self_attn, ints[0],
+            return sor_multihead_attention(self.tape, self.ex, x[0], x[0] if self_attn else x[1], self_attn, ints[0],
                                             x[2], b_in, w_kv, b_kv, wo, bo, kl, ints[3] == 1, fs[0], ints[5] == 1,
                                             _seed(ints[6], ints[7]), ints[8], am, am_bool, vt)
         if code == SOR_POS_ENC:

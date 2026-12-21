@@ -342,7 +342,9 @@ def _risk_field(var name: String, rank: Int, var buffer: ResultArray) raises -> 
 
 def _var(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: Int) raises:
     """16 .. 18: the door's `_mc_var` (which 0 both, 1 VaR, 2 ES), in its order: pnl's rank (the caller's), its
-    columns, its finiteness, k; then PACK by pnl's rank (bindings/mcrisk_native_door.mojo:443-490)."""
+    columns, its finiteness, k; then PACK by pnl's rank (bindings/mcrisk_native_door.mojo:443-490). ONE BODY for
+    the three public names var_es, value_at_risk and expected_shortfall (necessary: three different answers; the notes
+    of core/schema/functions/mcrisk.json): the one kernel call below, then only the returned fields differ."""
     var which = operation - 16
     var where = mcrisk_var_where(which)
     var shape = _shape(q, 0)

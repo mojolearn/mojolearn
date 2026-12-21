@@ -149,7 +149,8 @@ def classif_case(fix, name, x, labels, chi):
 
 
 def gen_f_classif():
-    fix = fx("f_classif", f"{SKLEARN} sklearn.feature_selection.f_classif(X, y)", "mojolearn.f_classif(X, y)")
+    fix = fx("feature_selection.f_classif", f"{SKLEARN} sklearn.feature_selection.f_classif(X, y)",
+             "mojolearn.feature_selection.f_classif(X, y)")
     r = rng("f_classif")
     y = r.integers(0, 3, 240)
     x = r.normal(0, 1, (240, 6))
@@ -174,7 +175,8 @@ def gen_f_classif():
 
 
 def gen_chi2():
-    fix = fx("chi2", f"{SKLEARN} sklearn.feature_selection.chi2(X, y)", "mojolearn.chi2(X, y)")
+    fix = fx("feature_selection.chi2", f"{SKLEARN} sklearn.feature_selection.chi2(X, y)",
+             "mojolearn.feature_selection.chi2(X, y)")
     r = rng("chi2")
     y = r.integers(0, 3, 300)
     x = r.poisson(3.0, (300, 5)).astype(float)
@@ -219,8 +221,8 @@ def pearson_case(fix, name, x, y, center, force_finite, r_only):
 
 
 def gen_f_regression():
-    fix = fx("f_regression", f"{SKLEARN} sklearn.feature_selection.f_regression(X, y, center, force_finite)",
-             "mojolearn.f_regression(X, y, center=center, force_finite=ff)")
+    fix = fx("feature_selection.f_regression", f"{SKLEARN} sklearn.feature_selection.f_regression(X, y, center, force_finite)",
+             "mojolearn.feature_selection.f_regression(X, y, center=center, force_finite=ff)")
     r = rng("f_regression")
     x = r.normal(0, 1, (200, 6))
     y = 0.3 * x[:, 0] - 0.1 * x[:, 3] + r.normal(0, 1, 200)
@@ -240,8 +242,8 @@ def gen_f_regression():
 
 
 def gen_r_regression():
-    fix = fx("r_regression", f"{SKLEARN} sklearn.feature_selection.r_regression(X, y, center, force_finite)",
-             "mojolearn.r_regression(X, y, center=center, force_finite=ff)")
+    fix = fx("feature_selection.r_regression", f"{SKLEARN} sklearn.feature_selection.r_regression(X, y, center, force_finite)",
+             "mojolearn.feature_selection.r_regression(X, y, center=center, force_finite=ff)")
     r = rng("r_regression")
     x = r.normal(0, 1, (180, 5))
     y = 0.5 * x[:, 1] + r.normal(0, 1, 180)
