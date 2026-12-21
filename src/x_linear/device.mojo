@@ -57,7 +57,8 @@ from core.bounded_loop import LoopTimers, fit_epochs_per_read
 from core.bounded_loop_device import LoopOutcome, LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from x_linear.vfold import vscratch
 from x_linear.sgd import LR_INVSCALING
-from x_linear.sgd import SGD_IP_WARM, SGD_IP_T0, SGD_IP_EPOCH_BASE
+from x_linear.sgd import SGD_IP_WARM, SGD_IP_T0, SGD_IP_EPOCH_BASE, SGD_IP_HISTORY
+from x_linear.sgd_loop_words import sgd_history_word
 from x_linear.sgd import (
     sgd_batch, mb_dot, mb_oc_mode, mb_oc_row, oc_delta, oc_count, oc_count_tie, oc_hinge_at, mb_oc_bias_step,
 )
@@ -1462,6 +1463,9 @@ struct _SgdOvrEpochs(LoopStep, Movable):
     var need_obj: Bool
     var t: Int
     var epoch_base: Int
+    # store_history (lane w530-t11): ip[SGD_IP_HISTORY]; the epoch ends' HIST variant writes each problem's block of
+    # dres (x_linear/sgd_loop_words.mojo), home with the result words in their one copy
+    var keep_hist: Bool
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -1618,6 +1622,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         self.chunk = chunk
         self.need_obj = need_obj
         self.t = warm.t0
+        self.keep_hist = len(ip) > SGD_IP_HISTORY and Int(ip[SGD_IP_HISTORY]) != 0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -1707,15 +1712,31 @@ struct _SgdOvrEpochs(LoopStep, Movable):
             var nonce = self.wit.begin()
             var we = 0
             for c in range(problems):  # driver-loop: over the one-vs-rest problems, one epoch-end block each
-                cx.enqueue_function[sgd_mb_end_kernel](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
-                    FP(unsafe_from_address=a_w) + c * d, FP(unsafe_from_address=a_bias) + c,
-                    FP(unsafe_from_address=a_obj) + c, FP(unsafe_from_address=a_stt) + c * SGD_MB_WORDS,
-                    FP(unsafe_from_address=a_cf) + c * SGD_OVR_CF,
-                    self.dvp.unsafe_ptr(), Int32(d), Int32(n), self.alpha, self.l1r, Int32(self.penalty), self.tol,
-                    Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(0), Int32(par),
-                    gate, IP(unsafe_from_address=a_act) + c, self.wit.p(), Int32(we), nonce,
-                    grid_dim=1, block_dim=SGD_END_TPB,
-                )
+                if self.keep_hist:
+                    # store_history (lane w530-t11): the HIST variant, problem c's history block of dres
+                    var a_hist = Int(self.dres.unsafe_ptr()) + 4 * (sgd_history_word(problems, d)
+                        + c * (1 + self.max_iter))
+                    cx.enqueue_function[sgd_mb_end_kernel[True]](  # small-launch(d: weights): as below
+                        FP(unsafe_from_address=a_w) + c * d, FP(unsafe_from_address=a_bias) + c,
+                        FP(unsafe_from_address=a_obj) + c, FP(unsafe_from_address=a_stt) + c * SGD_MB_WORDS,
+                        FP(unsafe_from_address=a_cf) + c * SGD_OVR_CF,
+                        self.dvp.unsafe_ptr(), Int32(d), Int32(n), self.alpha, self.l1r, Int32(self.penalty), self.tol,
+                        Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(0), Int32(par),
+                        gate, IP(unsafe_from_address=a_act) + c, self.wit.p(), Int32(we), nonce,
+                        FP(unsafe_from_address=a_hist), Int32(epoch),
+                        grid_dim=1, block_dim=SGD_END_TPB,
+                    )
+                else:
+                    cx.enqueue_function[sgd_mb_end_kernel[False]](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
+                        FP(unsafe_from_address=a_w) + c * d, FP(unsafe_from_address=a_bias) + c,
+                        FP(unsafe_from_address=a_obj) + c, FP(unsafe_from_address=a_stt) + c * SGD_MB_WORDS,
+                        FP(unsafe_from_address=a_cf) + c * SGD_OVR_CF,
+                        self.dvp.unsafe_ptr(), Int32(d), Int32(n), self.alpha, self.l1r, Int32(self.penalty), self.tol,
+                        Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(0), Int32(par),
+                        gate, IP(unsafe_from_address=a_act) + c, self.wit.p(), Int32(we), nonce,
+                        FP(unsafe_from_address=a_obj) + c, Int32(0),
+                        grid_dim=1, block_dim=SGD_END_TPB,
+                    )
                 we += 1
             self.dlive.enqueue_fill(Int32(0))
             cx.enqueue_function[sgd_mb_ovr_act_kernel](
@@ -1916,6 +1937,8 @@ struct _SgdMbEpochs(LoopStep, Movable):
     # start words [coef (P x d) | intercept (P)] in the host target block (0: cold)
     var warm: _SgdWarm
     var warm_block: Int
+    # store_history (lane w530-t11): ip[SGD_IP_HISTORY]; the epoch end's HIST variant writes problem c's block of dres
+    var keep_hist: Bool
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -2051,6 +2074,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.hst = List[Float32](length=SGD_MB_WORDS, fill=Float32(0))
         self.hb0 = hb0^
         self.fp = fp.copy()
+        self.keep_hist = len(ip) > SGD_IP_HISTORY and Int(ip[SGD_IP_HISTORY]) != 0
         self.k = k
         self.loss = loss
         self.penalty = penalty
@@ -2340,13 +2364,26 @@ struct _SgdMbEpochs(LoopStep, Movable):
         tries = 0
         while True:  # driver-loop: over Metal witness reruns of the epoch end, at most WITNESS_TRIES
             var nonce = self.wit.begin()
-            cx.enqueue_function[sgd_mb_end_kernel](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
-                self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), self.dstt.unsafe_ptr(),
-                self.dcf.unsafe_ptr(), self.dvp.unsafe_ptr(), Int32(d), Int32(n), alpha, self.l1r, Int32(self.penalty),
-                self.tol, Int32(self.nic), Int32(lr), Int32(1 if self.need_obj else 0),
-                Int32(1 if self.one_class else 0), Int32(par), gate, self.dact.unsafe_ptr(), self.wit.p(), Int32(0),
-                nonce, grid_dim=1, block_dim=SGD_END_TPB,
-            )
+            if self.keep_hist:
+                # store_history (lane w530-t11): the HIST variant, problem c's history block of dres
+                var a_hist = Int(self.dres.unsafe_ptr()) + 4 * (sgd_history_word(self.problems, d)
+                    + self.c * (1 + self.max_iter))
+                cx.enqueue_function[sgd_mb_end_kernel[True]](  # small-launch(d: weights): as below
+                    self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), self.dstt.unsafe_ptr(),
+                    self.dcf.unsafe_ptr(), self.dvp.unsafe_ptr(), Int32(d), Int32(n), alpha, self.l1r,
+                    Int32(self.penalty), self.tol, Int32(self.nic), Int32(lr), Int32(1 if self.need_obj else 0),
+                    Int32(1 if self.one_class else 0), Int32(par), gate, self.dact.unsafe_ptr(), self.wit.p(), Int32(0),
+                    nonce, FP(unsafe_from_address=a_hist), Int32(epoch), grid_dim=1, block_dim=SGD_END_TPB,
+                )
+            else:
+                cx.enqueue_function[sgd_mb_end_kernel[False]](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
+                    self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), self.dstt.unsafe_ptr(),
+                    self.dcf.unsafe_ptr(), self.dvp.unsafe_ptr(), Int32(d), Int32(n), alpha, self.l1r, Int32(self.penalty),
+                    self.tol, Int32(self.nic), Int32(lr), Int32(1 if self.need_obj else 0),
+                    Int32(1 if self.one_class else 0), Int32(par), gate, self.dact.unsafe_ptr(), self.wit.p(), Int32(0),
+                    nonce, FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())), Int32(0),
+                    grid_dim=1, block_dim=SGD_END_TPB,
+                )
             if self.wit.ok(cx, 1, "SGD epoch end"):
                 break
             tries += 1
@@ -3211,6 +3248,9 @@ struct _SgdPsEpochs(LoopStep, Movable):
     var e0: Int
     var r0: Int
     var epoch_base: Int
+    # store_history (lane w530-t11): ip[SGD_IP_HISTORY]; the epoch end's HIST variant writes every problem's block
+    # of dres (x_linear/sgd_loop_words.mojo), home with the result words in their one copy
+    var keep_hist: Bool
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -3376,6 +3416,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         self.e0 = e0
         self.r0 = r0
         self.epoch_base = warm.epoch_base
+        self.keep_hist = len(ip) > SGD_IP_HISTORY and Int(ip[SGD_IP_HISTORY]) != 0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -3457,13 +3498,26 @@ struct _SgdPsEpochs(LoopStep, Movable):
         while True:  # driver-loop: over Metal witness reruns of the epoch end, at most WITNESS_TRIES
             var nonce = self.wit.begin()
             self.dlive.enqueue_fill(Int32(0))
-            cx.enqueue_function[sgd_ps_end_kernel](
-                self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
-                self.dstt.unsafe_ptr(), self.dlive.unsafe_ptr(), Int32(d), Int32(n), Int32(problems), self.tol,
-                Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(par), Int32(epoch),
-                Int32(SGD_PS_ST), gate, self.wit.p(), Int32(0), nonce,
-                grid_dim=problems, block_dim=SGD_END_TPB,
-            )
+            if self.keep_hist:
+                # store_history (lane w530-t11): the HIST variant over every problem's history block of dres
+                var a_hist = Int(self.dres.unsafe_ptr()) + 4 * sgd_history_word(problems, d)
+                cx.enqueue_function[sgd_ps_end_kernel[True]](
+                    self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
+                    self.dstt.unsafe_ptr(), self.dlive.unsafe_ptr(), Int32(d), Int32(n), Int32(problems), self.tol,
+                    Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(par), Int32(epoch),
+                    Int32(SGD_PS_ST), gate, self.wit.p(), Int32(0), nonce,
+                    FP(unsafe_from_address=a_hist), Int32(1 + self.max_iter),
+                    grid_dim=problems, block_dim=SGD_END_TPB,
+                )
+            else:
+                cx.enqueue_function[sgd_ps_end_kernel[False]](
+                    self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
+                    self.dstt.unsafe_ptr(), self.dlive.unsafe_ptr(), Int32(d), Int32(n), Int32(problems), self.tol,
+                    Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(par), Int32(epoch),
+                    Int32(SGD_PS_ST), gate, self.wit.p(), Int32(0), nonce,
+                    FP(unsafe_from_address=Int(self.dres.unsafe_ptr())), Int32(0),
+                    grid_dim=problems, block_dim=SGD_END_TPB,
+                )
             if self.wit.ok(cx, problems, "SGD per-sample epoch end"):
                 break
             tries += 1
