@@ -143,6 +143,17 @@ INDIRECT = {
                                               "manifold.spectral_embedding), the class the lane races"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered", "a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
+    # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
+    "mojolearn.sparse.csgraph.laplacian": ("classical2/spectral-embedding",
+                                           "the graph Laplacian's one body (spectral/lap_cells.mojo), formed inside "
+                                           "SpectralEmbedding's fit"),
+    "mojolearn.sparse.csgraph.shortest_path": ("algos/isomap", "the one Dijkstra row (x_decomp/graph_cells.mojo "
+                                               "sp_row), Isomap's geodesic distances inside its fit"),
+    "mojolearn.sparse.csgraph.dijkstra": ("algos/isomap", "the one Dijkstra row (x_decomp/graph_cells.mojo sp_row), "
+                                          "Isomap's geodesic distances inside its fit"),
+    "mojolearn.sparse.csgraph.minimum_spanning_tree": ("classical/hdbscan",
+                                                       "the hierarchy family's Boruvka solver in THE MST order, "
+                                                       "HDBSCAN's spanning tree inside its fit"),
 }
 
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
@@ -220,6 +231,10 @@ NOT_MEASURED = (
      "the lanes whose calls run it: the classifiers' predict_proba rows, attention and the Session's softmax"),
     ("mojolearn.special.log_softmax", "the plain-array form of the one log-softmax body (core/lse_line.mojo), timed "
      "inside the lanes whose calls run it: the neighbors' predict_log_proba rows and the Session's log_softmax"),
+    ("mojolearn.utils.graph.single_source_shortest_path_length", "scikit-learn's graph utility (sklearn.utils.graph, "
+     "no estimator of its own): the breadth-first levels of one source, the same entry and arcs as "
+     "sparse.csgraph.dijkstra(unweighted=True, indices=source), whose arcs the isomap lane times; one level pass per "
+     "depth, no opponent cell on the board's terms (lane w530-t7)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),

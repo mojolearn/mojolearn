@@ -19,7 +19,7 @@ from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
     FS_PCA_ITERS, fs_draw, fs_dist, fs_key_index, fs_assign_row, fs_scale_cell, fs_grid_cell, fs_hood, fs_sched,
     fs_online_update, fs_sums_part, fs_fold_cell, fs_batch_cell, fs_colsum_part, fs_cov_part, fs_scaled_fold_cell,
-    fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell, fs_prim_relax, fs_depth_cell,
+    fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell, fs_prim_relax, fs_mst_key_a, fs_mst_key_b, fs_depth_cell,
     fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_consensus_cell, fs_gather_cell, fs_cc_merge_init,
     fs_cc_row_key, fs_cc_merge_update, fs_cc_merge_sizes, fs_cc_merge_relabel,
 )
@@ -213,7 +213,9 @@ def fs_pca_kernel(cov: FPtr, mean: FPtr, d: Int32, xdim: Int32, ydim: Int32, wor
 
 def fs_mst_kernel(codes: FPtr, m: Int32, d: Int32, parent: IPtr, order: IPtr, key: FPtr, intree: IPtr):
     """ONE block: Prim's tree from node 0. A thread owns the nodes t, t + FS_TPB, ... (their key, parent and
-    membership); each step's node is the block minimum of `order_key(key, node)` over the nodes not in the tree."""
+    membership); each step's node is the candidate whose edge to the tree comes first in THE MST order (lane w530-t7:
+    the block minimum of `fs_mst_key_a`, then among its ties of `fs_mst_key_b`; two exact minima, so any tree order
+    gives the same node), relaxed by `fs_prim_relax`."""
     var red = stack_allocation[FS_TPB, UInt64, address_space = AddressSpace.SHARED]()
     var t = Int(thread_idx.x)
     var M = Int(m)
@@ -223,21 +225,31 @@ def fs_mst_kernel(codes: FPtr, m: Int32, d: Int32, parent: IPtr, order: IPtr, ke
         key[v] = Float32(0) if v == 0 else inf
         parent[v] = Int32(-1)
         intree[v] = 0
+    _fs_barrier()
     for step in range(M):
         var mine = KEY_NONE
         for v in range(t, M, FS_TPB):
             if intree[v] == 0:
-                var k = order_key(key[v], v)
+                var k = fs_mst_key_a(key, parent, v)
                 if k < mine:
                     mine = k
-        var u = fs_key_index(_fs_block_min(red, mine))
+        var best_a = _fs_block_min(red, mine)
+        var mine_b = KEY_NONE
+        for v in range(t, M, FS_TPB):
+            if intree[v] == 0 and fs_mst_key_a(key, parent, v) == best_a:
+                var k = fs_mst_key_b(parent, v)
+                if k < mine_b:
+                    mine_b = k
+        var u = fs_key_index(_fs_block_min(red, mine_b))
         if t == 0:
             order[step] = Int32(u)
         if u % FS_TPB == t:
             intree[u] = 1
+        _fs_barrier()
         for v in range(t, M, FS_TPB):
             if v != u:
                 fs_prim_relax(codes, D, u, key, parent, intree, v)
+        _fs_barrier()
 
 
 def fs_depth_kernel(parent: IPtr, m: Int32, depth: IPtr):

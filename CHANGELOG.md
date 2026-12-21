@@ -85,6 +85,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   runs the merge loop `AgglomerativeClustering` runs.
 - **`AgglomerativeClustering.linkage_matrix_`** (added by Mojolearn; scikit-learn has no such attribute): the fit's merges as SciPy's linkage matrix (with
   `compute_distances=True` or a `distance_threshold`), ready for a dendrogram; built when read, never at fit.
+- **Graph algorithms with SciPy's names.** `sparse.csgraph.laplacian`, `shortest_path`, `dijkstra` and
+  `minimum_spanning_tree` are new, and `connected_components` moved from the top level to
+  `sparse.csgraph.connected_components` (the top-level name is gone); scikit-learn's
+  `utils.graph.single_source_shortest_path_length` is new beside them. They run on the CPU and every GPU with the
+  same bits, ties fixed (the lower node wins a shortest-path tie; a spanning tree's ties go by weight, then the nodes).
+  `laplacian` returns the form it was given, as SciPy does (a dense array for a dense graph, CSR for a sparse one);
+  an unweighted single-source search runs breadth first, in parallel on every device. SpectralClustering,
+  LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
+  and FlowSOM results change where weights tie or round differently.
 
 ## 0.9.1
 
