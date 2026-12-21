@@ -13,7 +13,21 @@ from pathlib import Path
 
 import release_changed as RC   # tools/ is on sys.path (every caller of this package puts it there)
 from release_core_columns import (ADMIT_FORMAT, ADMIT_TOOL, COLUMNS, EVIDENCE_FORMAT, RT, held_lanes, read_json,
-                                  sha256, word)
+                                  sha256)
+from release_core_columns import word as _door_word
+
+
+def word(column):
+    """The admit word of COLUMN (an admit word or a release.py name): a CPU column of tools/ops/release_targets.py
+    CPU_COLUMNS is its own word (cpu-arm64-macos is run by the release step cpu-runners, never by a door of
+    tools/release_core_columns.py, whose COLUMNS hold the reference column and one per vendor: audit w525a, so that file,
+    in every column's carry key, did not change for it); every other word as release_core_columns.word says."""
+    return column if RT.is_cpu_column(column) else _door_word(column)
+
+
+def vendor_word(w):
+    """The vendor word an evidence document of column W says: `cpu` on every CPU column (the host library)."""
+    return "cpu" if RT.is_cpu_column(w) else COLUMNS[w][3]
 
 #: the next action of a row by its status, in the old ledger's words (its old readers, tools/release_report.py and
 #: tools/release_requirements.py, are deleted; tools/release_capi.py and THE RELEASE RECORD of tools/ops/verdict_table.py read the rows)
@@ -46,11 +60,11 @@ def evidence_row(column, path, version):
     if prov.get("numeric_mode") != "identical":
         bad.append("a %r library (identical only)" % prov.get("numeric_mode"))
     # (lane w525) every CPU column of tools/ops/release_targets.py CPU_COLUMNS (cpu, cpu-arm64-macos) is of the host
-    # library, vendor `cpu` (COLUMNS[w][3])
+    # library, vendor `cpu` (vendor_word)
     if (prov.get("device_code") == 1) != RT.is_cpu_column(w):
         bad.append("device_code %r is not the %s column's" % (prov.get("device_code"), w))
-    if prov.get("vendor") != COLUMNS[w][3]:
-        bad.append("vendor %r, not %r" % (prov.get("vendor"), COLUMNS[w][3]))
+    if prov.get("vendor") != vendor_word(w):
+        bad.append("vendor %r, not %r" % (prov.get("vendor"), vendor_word(w)))
     if sel.get("tamper"):
         bad.append("a tampered run")
     if sel.get("quick") or sel.get("lanes") or sel.get("profile"):
@@ -116,7 +130,7 @@ def admission_row(admit_path, reports, version):
     return row("passed", [], [admit_path], sha256=sha256(admit_path), lanes=doc.get("lanes"))
 
 
-def ledger(version, reports, admit_path, required=tuple(COLUMNS)):
+def ledger(version, reports, admit_path, required=tuple(RT.release_columns())):
     """{row name: row}: core-verify/<column> for every REQUIRED column (REPORTS: {column: path}, admit words or
     release.py names) and core-verify/admit. The release's requirements over the new records."""
     by_word = {word(c): p for c, p in reports.items()}
