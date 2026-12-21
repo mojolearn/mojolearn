@@ -331,8 +331,8 @@ def test_skipped_when_the_wheel_lacks_the_class(monkeypatch):
         A.build("lu-solve", "ours", {})
     fake.linalg = types.SimpleNamespace(solve=len)
     assert A._ours_class("lu-solve") == ("linalg.solve", len)
-    fake.solve = abs                              # the first exported candidate wins
-    assert A._ours_class("lu-solve") == ("solve", abs)
+    fake.solve = abs                              # lane w530-t6: solve is linalg's only; a top-level name is never read
+    assert A._ours_class("lu-solve") == ("linalg.solve", len)
     # a nested base estimator the wheel lacks is a skip too, not an error
     with pytest.raises(A.Skipped, match="GaussianNB"):
         A._resolve(A._E("GaussianNB"), "ours")

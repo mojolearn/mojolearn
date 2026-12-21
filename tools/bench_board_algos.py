@@ -713,13 +713,13 @@ _add("factor-analysis", xlane="decomp", ours="FactorAnalysis", task="transform",
 # its public API, keeps float32 (the s-routines): the CPU arm is now scipy-cpu with numpy's drivers
 # (getrf/getrs, gelsd, potrf, geqrf + orgqr, syevd, gesdd) and check_finite=False, as numpy checks
 # nothing. Results raced before this change were wrong for these lanes; apply extra scrutiny.
-_add("lu-solve", xlane="decomp", ours=("solve", "linalg.solve"), kind="linalg", task="lu",
+_add("lu-solve", xlane="decomp", ours=("linalg.solve",), kind="linalg", task="lu",
      block="dense", datasets=("synthetic",),
      other={"scipy-cpu": "scipy", "torch-gpu": "torch", "cupy-gpu": "cupy"},
      notes=["A = N(0,1) 8192 x 8192 + 2 sqrt(8192) I (seed 7), B 8192 x 64; LU with partial pivoting then "
             "the two triangular solves (scipy.linalg.solve = LAPACK sgetrf/sgetrs in float32)",
             "dense linear algebra has no dataset kind: one seeded matrix, not taxi/Istella"])
-_add("lstsq", xlane="decomp", ours=("lstsq", "linalg.lstsq"), kind="linalg", task="lstsq", block="reg",
+_add("lstsq", xlane="decomp", ours=("linalg.lstsq",), kind="linalg", task="lstsq", block="reg",
      other={"scipy-cpu": "scipy", "torch-gpu": "torch", "cupy-gpu": "cupy"},
      notes=["min ||X b - y|| on the reg block's fit rows (1,000,000 x d)"],
      # FAIRNESS FIX (2026-10-13 audit): torch's GPU lstsq (driver 'gels' only on CUDA and ROCm: QR
@@ -745,7 +745,7 @@ _add("randomized-svd", xlane="decomp", ours=("randomized_svd", "linalg.randomize
            "iteration, as ours and scikit-learn's power_iteration_normalizer='QR'"])
 # the rest of mojolearn's dense linear algebra (README family "linear algebra"),
 # raced from 2026-09-29: numpy/scipy on the CPU, torch on this box's GPU, CuPy on NVIDIA
-_add("lu-factor", xlane="decomp", ours=("lu_factor", "linalg.lu_factor"), kind="linalg",
+_add("lu-factor", xlane="decomp", ours=("linalg.lu_factor",), kind="linalg",
      task="lufac", quality="lu", block="dense", datasets=("synthetic",),
      other={"scipy-cpu": "scipy", "torch-gpu": "torch", "cupy-gpu": "cupy"},
      notes=["the lu-solve lane's system (A 8192 x 8192 + 2 sqrt(8192) I, B 8192 x 64, seed 7) "
