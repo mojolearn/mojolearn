@@ -22,8 +22,6 @@ from core.member_schema_rows_nnsession import schema_rows_nnsession
 # rows (core/function_schema_rows_nnsession.mojo, generated), answered twice per function per process (its plan's build)
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_nnsession import function_schema_rows_nnsession
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_nnsession import verify_nnsession_answer
 from core.split_unit_fn import split_put_function_route
 from core.split_hooks_nnsession import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from autograd.member_route_rows_nn1 import nn1_route_serves, nn1_route
@@ -69,8 +67,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                 schema_rows_put(function_schema_rows_nnsession(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
                 return
             raise split_not_here("nnsession", "seam " + String(seam))
-    elif operation == SPLIT_OP_VERIFY:
-        verify_nnsession_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnsession.mojo)
     elif operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNSESSION, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

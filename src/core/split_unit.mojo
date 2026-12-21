@@ -75,10 +75,8 @@ comptime SPLIT_OP_FN_ROUTE = 6
 #: result the seam's Int answer when it has one. Each seam is called once per construction, load, save, digest or
 #: schema admission (the seam module's note says which), never per call of a fitted model.
 comptime SPLIT_OP_SEAM = 7
-#: VERIFY (round 3, sub-lane split-verify): one core-verify lane run by the unit that owns its family: the lane's index
-#: in the unit's table in, its digest words and outcome out (the layout is core/split_verify.mojo's, sub-lane
-#: split-verify). Once per verify lane.
-comptime SPLIT_OP_VERIFY = 8
+#: 8 was VERIFY (a verify lane's packed row asked of the unit compiling its table): RETIRED by lane w591 (2026-12-21),
+#: the verify's tables are run-time data the front reads (core/verify_data.mojo), so no unit compiles one; never reuse 8
 comptime SPLIT_UNIT_OPERATIONS = 9
 
 # the seams (core/seam_neural.mojo, core/seam_language.mojo; their split forms in capi/split/front/core/)

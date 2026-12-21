@@ -23,8 +23,6 @@ from core.member_schema_rows_trees import schema_rows_trees
 # rows (core/function_schema_rows_trees.mojo, generated), answered twice per function per process (its plan's build)
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_trees import function_schema_rows_trees
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_trees import verify_trees_answer
 from xtrees.archive_unit_trees import archive_unit_trees_answer
 from xtrees.member_admit_trees import member_admit_trees_answer
 from ensemble.host_forest_admit import host_forest_admit_answer
@@ -150,9 +148,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     # per process, verify lane, route or function plan); the others after it in their order
     if operation == SPLIT_OP_SEAM:
         _seam(aa, na, pp, np, result)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_trees_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_trees.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_TREES, aa, na)

@@ -16,17 +16,14 @@ from core.member_schema_seam import schema_rows_put
 from core.function_schema_rows_evidence import function_schema_rows_evidence
 from core.split_unit_fn import split_put_function_route
 from autograd.function_rows_custom_evidence import fn_custom_evidence_route_serves, fn_custom_evidence_route
-# the core verify's lanes of this unit, and the cross-vendor test's roles (sub-lane split-verify: seam 351; lane w507)
-from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
-from core.verify_table_evidence import verify_evidence_answer
+# the cross-vendor test's roles (sub-lane split-verify: seam 351; lane w507). (This unit's verify lanes are run-time
+# data since lane w591: core/verify_data.mojo; SPLIT_OP_VERIFY is retired.)
+from core.split_unit import SPLIT_OP_SEAM
 from core.split_verify import SEAM_VERIFY_MULTI_GPU_ROLE
 from core.multi_gpu_evidence import multi_gpu_evidence_role
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_VERIFY:
-        verify_evidence_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_evidence.mojo)
-        return
     if operation == SPLIT_OP_SEAM:
         # the cross-vendor test's roles (core/seam_verify_evidence.mojo): once per role
         var seam = split_int(pp, np, 0)

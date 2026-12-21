@@ -21,8 +21,7 @@ from core.member_schema_rows_prob import schema_rows_prob
 # the front and every other unit compiled directly; core/split_hooks_prob.mojo is generated into the split stage
 from core.split_unit import SEAM_SCHEMA_HOOK
 from core.split_hooks_prob import split_hooks_answer
-from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
-from core.verify_table_prob import verify_prob_answer
+from core.split_unit import SPLIT_OP_SEAM
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
 # lane untangle-front: the front's schema-finish seams of the GP family (core/seam_schema_finish.mojo, ids 430-431)
 from gaussian_process.front_seam_answer import front_seam_prob_answer
@@ -80,9 +79,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     # eight operations, after the GP finishes' answer); the others after it in their order
     if operation == SPLIT_OP_SEAM:
         _seam(aa, na, pp, np, result)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_prob_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prob.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_PROB, aa, na)

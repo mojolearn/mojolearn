@@ -5,38 +5,27 @@ FRONT (core/core_verify.mojo: the lane index, the runner, the comparison with th
 that runs a lane (core/verify_run.mojo: the lane's construction, fit, calls and digest, the same statements as before)
 hand each other, in either build.
 
-WHERE A LANE RUNS. tools/ops/gen_verify_table.py writes ONE TABLE PER UNIT (core/verify_table_<unit>.mojo: the lanes of
-that unit's families and function tables, tools/ops/capi_units.json) and the FRONT'S INDEX (core/verify_table.mojo: per
-lane its name, its table and its number in it, its reference, its estimator family; the coverage listing). The front
-asks lane `which` of the table that holds it through core/verify_lanes.mojo `verify_lanes_answer`:
-  single library  core/verify_lanes.mojo calls the table's `verify_<unit>_answer` directly (one call, no entry);
-  split library   capi/split/front/core/verify_lanes.mojo (staged over it) calls the unit's entry with SPLIT_OP_VERIFY
-                  (core/split_unit.mojo), and the unit's root answers with the same `verify_<unit>_answer`.
-Either way the lane is decoded from the same packed row and run by the same core/verify_run.mojo code, so the
-verify, its coverage, its timing record and its bits are the same in both builds. Lane verify-parts (2026-12-09): a
-unit answers VERIFY_ASK_LANE only; the FRONT runs the lane (core/verify_run.mojo `verify_run_lane`, compiled into the
-front). Lane w55-fn-verify-tables (2026-12-13): the unit's table is PACKED ROWS (core/packed_rows.mojo) and its
-answer is the lane's row (core/verify_ask.mojo `verify_put_packed`: four words, nothing built); the front decodes it
-(core/verify_lane_decode.mojo). A unit's verify therefore compiles its table's constants, core/verify_ask.mojo and
-core/packed_rows.mojo, and neither this module nor the verify's types. A lane whose estimator makes nested
+WHERE A LANE RUNS. tools/ops/gen_verify_table.py writes ONE TABLE PER UNIT (the lanes of that unit's families and
+function tables, tools/ops/capi_units.json, as PACKED ROWS) and the INDEX (per lane its name, its table and its number
+in it, its reference, its estimator family; the coverage listing). Lane w591 (2026-12-21): they are DATA files beside
+the packaged models, read once per process by the front (core/verify_data.mojo); the front reads lane `which`'s row
+itself (`verify_table_row`), decodes it (core/verify_lane_decode.mojo) and runs it (core/verify_run.mojo
+`verify_run_lane`), in the single and the split library alike. No unit compiles a table or answers a verify ask
+(SPLIT_OP_VERIFY is retired), so a verify test added rebuilds no library. A lane whose estimator makes nested
 states of other families (a META, a search) makes them through the member route, which in a split build asks their own
 units: any unit can run any lane; the table only decides which unit holds the lane's row.
 
-THE REQUEST (SPLIT_OP_VERIFY, and the single library's direct call: the same words). addresses:
+THE REQUEST (the front's runner to its lane run, core/core_verify.mojo `_ask` to core/verify_run.mojo). addresses:
   [0] a VerifyAsk   (in)   the operation, the lane (`which` in the whole table, `at` in its unit's table), the tamper,
-                           its bump, an earlier made state, the trace switch and the lane's reference (the front's index
-                           holds the references: recording them rebuilds the front, never a unit)
+                           its bump, an earlier made state, the trace switch and the lane's reference (the index holds
+                           the references: recording them changes a data file, never a library)
   [1] a VerifyAnswer (out) the outcome, the lane's same_as, and for the pool's ask whether it left the lane to the serial
-                           pass and the unfitted state it handed over (the front's run writes it; a unit never does)
-  [2] an extra value (out) a unit's ask (VERIFY_ASK_LANE, and a function's layout or params): a PackedText the unit
-                           sets to the row (core/verify_ask.mojo); the front's own run words (core/verify_run.mojo
-                           `verify_run_lane`): VERIFY_ASK_LANE a VerifyLane, VERIFY_ASK_INPUT a List[UInt8]
-ints and floats: none. Both sides compile core/verify_ask.mojo from the same source, so the ask has one layout (a unit
-of another build is refused at HELLO and by the slots' layout words, core/split_unit.mojo).
+                           pass and the unfitted state it handed over
+  [2] an extra value (out) the run's own words (core/verify_run.mojo `verify_run_lane`): VERIFY_ASK_LANE a VerifyLane,
+                           VERIFY_ASK_INPUT a List[UInt8]
+ints and floats: none.
 
-COST. One ask per lane per verify run (a run, a pool task, an index question of a document): in the single library one
-direct call, in the split library one acquire load and one indirect call through the unit's entry. Nothing on any
-other path reads this module.
+COST. One row read (four words) and one decode per lane per verify run. Nothing on any other path reads this module.
 
 Imports no family (only the verify's types). `VerifyAsk`, the ask words and the request's address readers are
 core/verify_ask.mojo's (moved there unchanged, so a unit's table compiles them without the verify's types); they are
@@ -137,6 +126,5 @@ def verify_answer_at(aa: Int, na: Int) raises -> MutPointer[VerifyAnswer, MutUnt
 
 
 # `verify_serve` / `verify_serve_refused` (a unit's answer with a BUILT VerifyLane, lane verify-parts) are deleted with
-# the statement tables they served (lane w55-fn-verify-tables, 2026-12-13): a unit answers its packed row
-# (core/verify_ask.mojo `verify_put_packed`) and a row it does not hold is refused there (`verify_no_row`), raised to
-# the front as before (core/core_verify.mojo `_ask`: `verify_run_refused`).
+# the statement tables they served (lane w55-fn-verify-tables, 2026-12-13); since lane w591 the front reads each row
+# from the run-time tables (core/verify_data.mojo `verify_table_row`, which refuses a row outside a table in words).

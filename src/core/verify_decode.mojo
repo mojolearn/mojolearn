@@ -4,8 +4,9 @@ the packed layout does not read field by field, read by hand: a lane's VALUE (a 
 generated tables wrote one: a pair helper's, a tuple of numbers, an array, exact integers, texts, a dict, a tree,
 bytes), an ARRAY (`VerifyArray`: key, dtype, extents, bytes) and a REFERENCE to earlier makes (`VerifyRef`).
 
-WHERE THEY SIT. A unit's verify table (core/verify_table_<unit>.mojo) is PACKED ROWS now (core/packed_rows.mojo; was
-about 52,000 lines of statements building each lane, compiled into 21 units). The generated decoder
+WHERE THEY SIT. A unit's verify table is PACKED ROWS (core/packed_rows.mojo; was about 52,000 lines of statements
+building each lane, compiled into 21 units), and since lane w591 run-time data (verify_table_<unit>.rows beside the
+packaged models, read by core/verify_data.mojo: compiled into no library). The generated decoder
 core/verify_lane_decode.mojo (tools/ops/gen_verify_table.py, from tools/ops/packed_rows.py `Layout` over
 core/verify_types.mojo) reads a lane's fields and calls these three for the fields of these types (the layout's
 CUSTOM structs); tools/ops/gen_verify_table.py `pack_value` / `pack_array` / `pack_ref` write what they read, form

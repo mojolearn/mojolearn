@@ -44,8 +44,6 @@ from decomposition.member_admit_decomposition import member_admit_decomposition_
 # another family's coarse use of this unit's PCA ops table (lane untangle-classical: decomposition/seam_pca_ops.mojo, ids
 # core/seam_ids_decomp.mojo)
 from decomposition.pca_ops_unit import pca_ops_unit_answer
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_decomposition import verify_decomposition_answer
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -95,9 +93,6 @@ def _function_route(table_at: Int, route_at: Int) raises:
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per public call), before VERIFY, HELLO and FN_ROUTE
         _seam(aa, na, pp, np, result)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_decomposition_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_decomposition.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_DECOMPOSITION, aa, na)

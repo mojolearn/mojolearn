@@ -16,8 +16,6 @@ from core.split_unit_names import SPLIT_UNIT_METRICSFN
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.member_schema_seam import schema_rows_put
 from core.function_schema_rows_metricsfn import function_schema_rows_metricsfn
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_metricsfn import verify_metricsfn_answer
 from core.split_unit_fn import split_put_function_route
 from metricsfn.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
 from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route
@@ -96,9 +94,6 @@ def _function_route(table_at: Int, route_at: Int) raises:
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams: first (every score call), before VERIFY, HELLO and FN_ROUTE
         _seam(aa, na, pp, np)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_metricsfn_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_metricsfn.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_METRICSFN, aa, na)
