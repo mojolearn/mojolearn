@@ -125,7 +125,8 @@ from x_linear.door_run import (
 )
 from x_decomp.ops import FP, flog
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word
-from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from x_linear.sgd import sgd_batch, sgd_mb_on
 
 comptime _CHUNK = 256

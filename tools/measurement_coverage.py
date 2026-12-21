@@ -172,6 +172,25 @@ INDIRECT = {
     "mojolearn.sparse.csgraph.minimum_spanning_tree": ("classical/hdbscan",
                                                        "the hierarchy family's Boruvka solver in THE MST order, "
                                                        "HDBSCAN's spanning tree inside its fit"),
+    # lane w550-a2: the univariate selectors run SelectKBest's scoring program (the select-* lanes' clock), then a
+    # rule over the d scores; the model-based selectors run RFE's body or the search kind's cross-validation
+    "mojolearn.feature_selection.SelectPercentile": ("algos/select-f-classif", "SelectKBest's scoring program (the "
+                                                     "lane's clock), then the percentile rule over the d scores"),
+    "mojolearn.feature_selection.SelectFpr": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
+                                              "compare of the d p-values"),
+    "mojolearn.feature_selection.SelectFdr": ("algos/select-f-classif", "SelectKBest's scoring program, then the "
+                                              "Benjamini-Hochberg step-up cut of the d p-values"),
+    "mojolearn.feature_selection.SelectFwe": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
+                                              "compare of the d p-values"),
+    "mojolearn.feature_selection.GenericUnivariateSelect": ("algos/select-f-classif", "SelectKBest's scoring program "
+                                                            "with the rule its mode names"),
+    "mojolearn.feature_selection.SelectFromModel": ("algos/rfe", "RFE's body with no elimination round: the "
+                                                    "estimator's one fit and its importances (one RFE round's work)"),
+    "mojolearn.feature_selection.RFECV": ("algos/rfe", "RFE's elimination rounds on each fold's training rows and "
+                                          "the final RFE, the lane's per-round work"),
+    "mojolearn.feature_selection.SequentialFeatureSelector": ("algos/cross-val-score",
+                                                              "one cross_val_score body (the search kind over one "
+                                                              "candidate) per candidate column set"),
 }
 
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
@@ -205,6 +224,24 @@ NOT_MEASURED = (
     ("mojolearn.model_selection.check_cv", "returns a splitter object; no compute"),
     ("mojolearn.metrics.get_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.metrics.get_scorer_names", "returns names; no compute"),
+    # lane w550-a6: check_scoring answers get_scorer's scorer object (or None); metrics.confusion_matrix_at_thresholds,
+    # metrics.metric_at_thresholds, metrics.consensus_score and calibration.calibration_curve compute (roc_curve's
+    # curve stage, the bicluster Jaccard units, the grouped reduction) and no board lane times them, as none times
+    # roc_curve: add-recipe, no row here
+    ("mojolearn.calibration.calibration_curve", "scikit-learn's reliability curve: one grouped reduction of the metric program over a "
+     "score vector; no estimator and no opponent cell on the board's terms"),
+    ("mojolearn.metrics.confusion_matrix_at_thresholds", "the sorted-score counts of roc_curve (one body), timed by the "
+     "roc / precision-recall metric lanes"),
+    ("mojolearn.metrics.metric_at_thresholds", "the same sorted-score counts, then one metric per threshold; timed by the "
+     "roc / precision-recall metric lanes"),
+    ("mojolearn.metrics.consensus_score", "a Jaccard matrix of two small sets of biclusters and one assignment on the host; "
+     "model-sized, no board dataset holds biclusters"),
+    ("mojolearn.metrics.check_scoring", "returns a scorer object (get_scorer's) or None; its compute is the metric "
+     "lanes'"),
+    # audit w550-a6a: optimize.linear_sum_assignment, SciPy's, is the assignment body consensus_score runs; it is a
+    # host function on every device (serial by nature: optimize/lsa_body.mojo), and the board times GPU arms only
+    ("mojolearn.optimize.linear_sum_assignment", "a host function on every device (the shortest augmenting path is "
+     "serial by nature); the board times our GPU arm only"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),

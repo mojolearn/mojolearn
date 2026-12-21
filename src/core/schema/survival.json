@@ -298,7 +298,34 @@
          "outputs": [
            {"name": "test_statistic", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "2 (log_likelihood_ - log_likelihood_null_)."},
            {"name": "p_value", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "The chi-squared tail of the statistic."},
-           {"name": "degrees_of_freedom", "kind": "data", "dtype": "F64", "block": "FAMILY+34", "doc": "The number of covariates."}]}
+           {"name": "degrees_of_freedom", "kind": "data", "dtype": "F64", "block": "FAMILY+34", "doc": "The number of covariates."}]},
+        {"name": "compute_residuals", "doc": "Residuals of the fitted model on its training data (lifelines' compute_residuals; the data's columns are given as X, the durations and the keywords). `kind` 'martingale' (event minus the subject's cumulative hazard at its duration) and 'deviance' (its symmetrized form) return a table of three columns: duration, event, residual; 'score' (each subject's contribution to the score, in standardized units, weighted), 'delta_beta' (the approximate change in params_ when the subject is left out: the score residuals times the scaled variance), 'schoenfeld' (each event's covariates minus their risk-set weighted mean, ties as fitted) and 'scaled_schoenfeld' (the Schoenfeld residuals times n_events_ and variance_matrix_, without the coefficients added, as lifelines) return one column per covariate, the Schoenfeld kinds for the event rows only. Rows are in lifelines' order (stratum, duration, censorings before events at a tied duration, row); `index` gives each row's position in X. With `entry` the subject is at risk on (entry, duration]. Raises before fit.", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "input_names": {"y": "durations"}, "python_positional": ["kind", "event_observed"],
+         "note": "task T17: survival/survival_member.mojo `_cox_residuals` (query 8), one survival request RUN_COX_RESID (survival/run.mojo `cox_resid_host`; survival/cox_resid_device.mojo on a GPU column) over the fitted words; the bodies of survival/cox.mojo (cox_martingale_body, cox_score_residuals, cox_row_times_body) and survival/cox_tv_diag.mojo cox_schoenfeld_on",
+         "params": [
+           {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
+            "forms": [{"accept": "none", "words": {"8": 0}}, {"accept": "array", "words": {"8": 1}}],
+            "kind_texts": ["ValueError: CoxPHFitter: event_observed must be one-dimensional", "ValueError: CoxPHFitter: event_observed must be one-dimensional", "ValueError: CoxPHFitter: event_observed must be one-dimensional", "TypeError: mojolearn core C API: CoxPHFitter event_observed is a list of 0 / 1 flags, got {repr}", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter event_observed is a list of 0 / 1 flags, got {repr}"],
+            "stage": "call", "value": "array|None", "doc": "1 when the event was observed, 0 when censored, as given to fit; None means every event was observed."},
+           {"name": "kind", "type": "enum", "required": true, "default": null, "pack": {"option": 1},
+            "spellings": {"martingale": 0, "deviance": 1, "score": 2, "schoenfeld": 3, "scaled_schoenfeld": 4, "delta_beta": 5},
+            "enum_text": "ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', 'martingale', 'scaled_schoenfeld']",
+            "kind_texts": ["ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', 'martingale', 'scaled_schoenfeld']", "ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', 'martingale', 'scaled_schoenfeld']", "ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', 'martingale', 'scaled_schoenfeld']", "", "ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', 'martingale', 'scaled_schoenfeld']"],
+            "stage": "call", "value": "str", "doc": "'martingale', 'deviance', 'score', 'schoenfeld', 'scaled_schoenfeld' or 'delta_beta'."},
+           {"name": "strata", "type": "union", "default": null, "pack": {"count_tail": 3},
+            "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "array", "words": {"2": 1}}, {"accept": "text", "words": {"2": 1}}],
+            "kind_texts": ["TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}"],
+            "stage": "call", "value": "array|None", "doc": "Stratum label of each subject (required when the model was fitted with strata; each label one seen in fit)."},
+           {"name": "weights", "type": "union", "default": null, "pack": {"count_tail": 5},
+            "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "array", "words": {"4": 1}}],
+            "kind_texts": ["ValueError: CoxPHFitter: weights must be one-dimensional", "ValueError: CoxPHFitter: weights must be one-dimensional", "ValueError: CoxPHFitter: weights must be one-dimensional", "TypeError: mojolearn core C API: CoxPHFitter weights is a list of positive numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter weights is a list of positive numbers, got {repr}"],
+            "stage": "call", "value": "array|None", "doc": "Positive weight of each subject, as given to fit."},
+           {"name": "entry", "type": "union", "default": null, "pack": {"count_tail": 7},
+            "forms": [{"accept": "none", "words": {"6": 0}}, {"accept": "array", "words": {"6": 1}}],
+            "kind_texts": ["ValueError: CoxPHFitter: entry must be one-dimensional", "ValueError: CoxPHFitter: entry must be one-dimensional", "ValueError: CoxPHFitter: entry must be one-dimensional", "TypeError: mojolearn core C API: CoxPHFitter entry is a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter entry is a list of times, got {repr}"],
+            "stage": "call", "value": "array|None", "doc": "Time each subject entered the study, as given to fit."}],
+         "outputs": [
+           {"name": "residuals", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[m,c]", "doc": "One row per subject (per event for the Schoenfeld kinds) in lifelines' order: duration, event and residual for 'martingale' / 'deviance', one column per covariate otherwise."},
+           {"name": "index", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "shape": "[m]", "doc": "Each row's position in X (lifelines' DataFrame index)."}]}
       ],
       "attributes": [
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F64", "doc": "The coefficients."},

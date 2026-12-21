@@ -25,15 +25,19 @@ ADDRESSES (METRICS_FN_ADDRESSES = 24):
   14 FA_R2       the column's regression default table entry (core/metrics_entry_table.mojo; companion)
   15 FA_WARN_FOR precision_recall_fscore_support's warn_for: the lent UTF-8 text of its str, or of its list of str
                  joined by "\\x1f" (MOJOLEARN_VALUE_TEXTS); its byte count in FI_CAP1 (0: not given, the default)
-  16 .. 23       spare
+  16 FA_DICT_VALUES metric_at_thresholds' metric_params: the dict's numbers (binary64, count FI_K; S-DICT)
+  17 FA_DICT_KEYS   its keys as one chr(31)-joined text (byte count FI_BATCH)
+  18 .. 23       spare
 INTS (METRICS_FN_INTS = 28):
    0 FI_N, 1 FI_TRUE_DTYPE (MEMBER dtype of the first array), 2 FI_POS (pos_label's int; FN_NONE: None),
    3 FI_FORM (the op's flag: normalize / adjusted / drop_intermediate / samplewise / output_dict / force_finite),
    4 FI_FLAGS (the column's range switches, OR-ed by the route row), 5 FI_COLS (the second array's columns),
    6 FI_CAP0 (F1's out 0 capacity), 7 FI_LABELS_COUNT, 8 FI_CAP1, 9 FI_CAP2, 10 FI_PRED_DTYPE,
   11 FI_AVERAGE (FN_AVG_*; the regression ops: multioutput's REG_MO_* code), 12 FI_CHOICE (the op's spelling:
-     kappa's weights, multi_class, average_method, metric), 13 FI_POS_LENGTH, 14 FI_LABELS_DTYPE,
-  15 FI_NAMES_COUNT, 16 FI_K (k / n_neighbors / chunksize / digits), 17 FI_BATCH (batch_size), 18 FI_D
+     kappa's weights, multi_class, average_method, metric; metric_at_thresholds' metric_func, calibration_curve's
+     strategy, consensus_score's similarity), 13 FI_POS_LENGTH, 14 FI_LABELS_DTYPE,
+  15 FI_NAMES_COUNT, 16 FI_K (k / n_neighbors / chunksize / digits; calibration_curve's n_bins; metric_at_thresholds'
+     metric_params count), 17 FI_BATCH (batch_size; metric_at_thresholds' metric_params key bytes), 18 FI_D
      (X_embedded's columns), 19 FI_PRED_ROWS (the second array's rows), 20 FI_TRUE_COLS (the first array's second
      extent: 1 for a vector), 21 FI_PRED_COLS, 22 FI_NAMES_DTYPE (target_names' MEMBER dtype),
   23 FI_TRUE_RANK, 24 FI_PRED_RANK, 25 FI_LABELS_RANK, 26 FI_NAMES_RANK: each array's RANK as the caller gave it
@@ -71,6 +75,10 @@ comptime FA_NAMES = 12
 comptime FA_MULTI = 13
 comptime FA_R2 = 14
 comptime FA_WARN_FOR = 15
+#: lane w550-a6: metric_at_thresholds' metric_params (a dict lent with its text keys, S-DICT: its numbers here, its
+#: keys' chr(31)-joined text at FA_DICT_KEYS; the count in FI_K, the keys' byte count in FI_BATCH)
+comptime FA_DICT_VALUES = 16
+comptime FA_DICT_KEYS = 17
 
 comptime FI_N = 0
 comptime FI_TRUE_DTYPE = 1
@@ -169,6 +177,12 @@ comptime FN_RMSE = 49
 #: entry's REG_REPORT) and ranking_report (core/metrics_fn_entry.mojo `_ranking_report`: CV_REPORT)
 comptime FN_REG_REPORT = 50
 comptime FN_RANKING_REPORT = 51
+#: lane w550-a6 (w523-result.md task A6; metrics/metrics_fn_thresholds.mojo): the threshold forms over roc_curve's
+#: counts, calibration_curve (mojolearn.calibration) and consensus_score
+comptime FN_CM_THRESHOLDS = 52
+comptime FN_METRIC_THRESHOLDS = 53
+comptime FN_CALIBRATION = 54
+comptime FN_CONSENSUS = 55
 
 #: The column's range switches (the same bit values as every metrics entry's: core/metrics_reg_entry.mojo).
 comptime METRICS_FN_FLAG_RANGES = 4

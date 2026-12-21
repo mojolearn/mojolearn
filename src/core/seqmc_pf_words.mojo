@@ -10,9 +10,12 @@ SEQMC_PF_MODEL_COUNT_WORD its word count, then the model's words; a UserStateSpa
 program paths after them (two byte counts, then the bytes eight per word)."""
 
 comptime SEQMC_KIND_USER = 7
-comptime SEQMC_PF_MODEL_KIND_WORD = 6
-comptime SEQMC_PF_MODEL_COUNT_WORD = 7
-comptime SEQMC_PF_WORDS = 8
+#: task T17 (2026-12-22): word 6 is store_history (1 keeps every step's ancestors); the model's kind and count moved
+#: from words 6 and 7 to 7 and 8, so the filter's own words end at 9 (core/schema/seqmc.json ParticleFilter "words")
+comptime SEQMC_PF_STORE_HISTORY_WORD = 6
+comptime SEQMC_PF_MODEL_KIND_WORD = 7
+comptime SEQMC_PF_MODEL_COUNT_WORD = 8
+comptime SEQMC_PF_WORDS = 9
 
 
 def seqmc_pf_settings_end(words: List[Float64]) -> Int:

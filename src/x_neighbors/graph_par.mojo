@@ -126,7 +126,7 @@ from std.atomic import Atomic
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_log
 from checks.numerics import identical_sqrt
-from core.member_history import history_at  # lane w530-t11b: store_history of PageRank, Louvain and Leiden
+from core.fit_history import history_at  # lane w530-t11b: store_history of PageRank, Louvain and Leiden (the leaf)
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from core.soft_f64 import sf64_from_int, sf64_to_f32
 from x_neighbors.items import FP, IP, _add, _sub

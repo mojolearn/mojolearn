@@ -116,7 +116,7 @@ from cluster.impl.detail.kmeans_common import (
     metric_is_sqrt,
 )
 from core.identity_trace import IdentityTrace
-from core.member_history import history_at
+from core.fit_history import history_at
 from checks.fixed_point import choose_scale
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_NVIDIA, TARGET_COLUMN
 from cluster.impl.detail.min_cluster_distance_compute import (

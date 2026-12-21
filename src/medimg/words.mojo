@@ -52,7 +52,7 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
         np = MW_LEN
         nf = 0
     elif op == MI_OP_REGISTER:
-        na = 5
+        na = 6  # task T17: the sixth address is return_history's metric per step (0: not asked)
         np = GR_LEN
         nf = GF_LEN
     elif op == MI_OP_DEMONS:

@@ -40,7 +40,7 @@ from x_cluster.xcluster_schema import affinity_preference_hook, bgmm_covariance_
 from x_cnn.nn_cnn_admit import nn_cnn_layer_hook
 from x_decomp.decomposition_schema import pca_n_components_hook
 from x_decomp.xdecomp_schema import ica_fun_args_hook, isomap_radius_hook, lda_batch_size_hook, lda_prior_hook, manifold_metric_hook
-from x_prep.prep_schema_hooks import onehot_drop_hook, prep_categories_hook, rowtotal_columns_hook, spline_knots_hook, target_categories_hook
+from x_prep.prep_schema_hooks import func_kw_args_hook, onehot_drop_hook, prep_categories_hook, rowtotal_columns_hook, spline_knots_hook, target_categories_hook
 from xtrees.import_schema import import_source_hook
 
 
@@ -311,21 +311,24 @@ def schema_hooks_dispatch(code: Int, e: SchemaEstimator, at: Int, finals: List[S
         manifold_metric_hook(e, at, finals, words, validate)
         return
     if code == 88:
-        onehot_drop_hook(e, at, finals, words, validate)
+        func_kw_args_hook(e, at, finals, words, validate)
         return
     if code == 89:
-        prep_categories_hook(e, at, finals, words, validate)
+        onehot_drop_hook(e, at, finals, words, validate)
         return
     if code == 90:
-        rowtotal_columns_hook(e, at, finals, words, validate)
+        prep_categories_hook(e, at, finals, words, validate)
         return
     if code == 91:
-        spline_knots_hook(e, at, finals, words, validate)
+        rowtotal_columns_hook(e, at, finals, words, validate)
         return
     if code == 92:
-        target_categories_hook(e, at, finals, words, validate)
+        spline_knots_hook(e, at, finals, words, validate)
         return
     if code == 93:
+        target_categories_hook(e, at, finals, words, validate)
+        return
+    if code == 94:
         import_source_hook(e, at, finals, words, validate)
         return
     raise Error("mojolearn core: no schema hook " + String(code))

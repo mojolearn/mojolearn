@@ -868,6 +868,33 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
     return made^
 
 
+#: audit w530-t17a: a lane's call "attribute:<name>" (tools/ops/gen_member_schema.py VERIFY_ATTRIBUTE_CALL, the same
+#: word): the fitted attribute <name> read and digested (`_attribute_digest`) instead of a method call
+comptime VERIFY_ATTRIBUTE_CALL = "attribute:"
+
+
+def _attribute_digest(handle: Int, lane: VerifyLane) raises -> String:
+    """THE DIGEST OF ONE FITTED ATTRIBUTE (audit w530-t17a): the attribute `lane.call_method` names after
+    VERIFY_ATTRIBUTE_CALL, read whole through mojolearn_estimator_attribute as a caller reads it (core/verify_c.mojo
+    `verify_c_attribute_shape`, `verify_c_attribute_values`: its extents, dtype and bytes), digested as one RESULT field
+    under "<class>.<attribute>" (core/member_digest.mojo `result_digest_hex`). It is how a rider judges an
+    intermediate result made at its first read from the fitted state, which digest_ does not hash (member_digest
+    `_run_names`: GARCH resid_, ARIMA fittedvalues_, ...), on its owner's one fit; reading it is what makes it. Once per
+    such rider, after the fit; no input is read (a tamper reaches it through the fit)."""
+    var start = String(VERIFY_ATTRIBUTE_CALL).byte_length()
+    var name = String(lane.call_method[byte=start:lane.call_method.byte_length()])
+    var cls = member_state_find(handle)[].record.name.copy()
+    var shape = verify_c_attribute_shape(cls, handle, name)
+    var extents = List[Int](capacity=max(len(shape) - 1, 1))
+    for a in range(1, len(shape)):  # small-loop(the attribute's axes: at most 8)
+        extents.append(shape[a])
+    var data = List[UInt8]()
+    var dtype = verify_c_attribute_values(cls, handle, name, data)
+    var fields = List[ResultArray]()
+    fields.append(result_shaped(name.copy(), dtype, extents, data^))
+    return result_digest_hex(cls + "." + name, fields)
+
+
 def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
                  held: List[Int], judge: Bool, mut judged: VerifyJudged) raises -> String:
     """The lane's ONE method call (lane VERIFY-COVER) on its state `handle`, THROUGH mojolearn_member_call_named as a
@@ -880,6 +907,8 @@ def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
     expectations its joined member case states for this call (tools/ops/gen_verify_table.py `member_join`) against
     the RESULT's fields read in place before it is freed (`_judge_result`: the bytes the digest reads; no copy, no
     second call, no download), into `judged`."""
+    if lane.call_method.startswith(VERIFY_ATTRIBUTE_CALL):
+        return _attribute_digest(handle, lane)
     ref e = schema_estimator_ref(index)[]
     var m = schema_method_find(e, lane.call_method)
     if m < 0:

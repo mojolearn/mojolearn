@@ -1,0 +1,12 @@
+diff --git a/survival/survival_member.mojo b/survival/survival_member.mojo
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -1169,7 +1169,7 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
+     req.std = Int(fit.ptr(SURV_COX_B_STD))
+     req.params = Int(fit.ptr(SURV_COX_B_PARAMS))
+     req.variance = Int(fit.ptr(SURV_COX_B_VARIANCE))
+-    req.scale_events = Int(fit.scalars[SURV_COX_S_EVENTS])
++    req.scale_events = Int(fit.scalars[SURV_COX_S_EVENTS]) + 1  # SABOTAGE t17-cox-resid-scaled-events: n_events_ + 1
+     req.base_t = Int(fit.ptr(SURV_COX_B_BASE_TIMES))
+     req.nb = fit.count(SURV_COX_B_BASE_TIMES)
+     req.cumulative = Int(fit.ptr(SURV_COX_B_BASE_CUMULATIVE))

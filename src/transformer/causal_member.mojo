@@ -1646,6 +1646,31 @@ def lm_causal_generate_ids(mut m: CausalCoreModel, var ids: List[Int32], b: Int,
     return field^
 
 
+def lm_causal_step_logits(mut m: CausalCoreModel, ids: List[Int32], b: Int, l: Int, wrote: Int) raises -> List[Float32]:
+    """CausalLM.generate's output_logits / output_scores (task T17, Hugging Face's generate(..., output_logits=True,
+    output_scores=True, return_dict_in_generate=True)): the logits the model gives each generated token, step-major
+    (wrote, b, V) as Hugging Face's tuple of one (b, V) array per step. ONE forward of the model's own body (the
+    forward method's, `causal_core_forward`, on the model's route: every column) over the generated sequences (b x
+    (l + wrote): the prompt, then the new ids, a finished row's pad ids included), step t of row r read at position
+    l - 1 + t, the position the token at l + t is chosen from. Only when asked (one forward over the whole sequence,
+    once per call); a generate that asks for neither runs nothing more."""
+    var v = m.v
+    var total = l + wrote
+    var steps = List[Float32](length=max(wrote * b * v, 1), fill=Float32(0))
+    if wrote == 0 or b == 0:
+        return steps^
+    var whole = List[Float32](length=b * total * v, fill=Float32(0))
+    var fresh = causal_core_allocate(m, b, total)
+    causal_core_forward(m, fresh, ids, b, total, Int(whole.unsafe_ptr()))
+    var src = whole.unsafe_ptr()
+    var dst = steps.unsafe_ptr()
+    for t in range(wrote):  # driver-loop: over the generated steps (one (b, V) block each)
+        for r in range(b):  # small-loop(the batch rows: one row's V words each)
+            unsafe_memcpy(dest=dst + (t * b + r) * v, src=src + (r * total + l - 1 + t) * v, count=v)
+    _ = len(whole)  # read through `src` above (AGENTS.md part 6)
+    return steps^
+
+
 def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int) raises -> ResultArray:
     """GenerationStream.read's RESULT field `ids` of a token stream (b x written, int32): the stream's next ids, one
     copy of their words. The member's read calls it; checks/native_tests/c_smoke_fixes_check.mojo drives it (lane
@@ -1720,6 +1745,38 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes greedy=True and no eos_token_id")
             if m[].route != CAUSAL_CORE_ROUTE_RESIDENT:
                 raise Error("generation: resident=True needs a GPU model whose numeric profile and norm have resident decode sessions")
+        # task T17: Hugging Face's output_scores / output_logits / output_attentions / return_dict_in_generate (params
+        # 9 .. 12), read once per call. The RESULT is always Hugging Face's GenerateDecoderOnlyOutput (ids its
+        # sequences), so return_dict_in_generate is accepted as given and changes nothing
+        var want_scores = v.given(9) and v.boolean(9, "TypeError: generation: output_scores must be a bool")
+        var want_logits = v.given(10) and v.boolean(10, "TypeError: generation: output_logits must be a bool")
+        if v.given(11) and v.boolean(11, "TypeError: generation: output_attentions must be a bool"):
+            raise Error("NotImplementedError: generation: output_attentions=True is not served: every attention layer "
+                + "runs as one fused kernel that never forms the attention weights; ask output_logits=True or "
+                + "output_scores=True for the per-step logits")
+        if v.given(12):
+            _ = v.boolean(12, "TypeError: generation: return_dict_in_generate must be a bool")
+        if want_scores and not o.greedy and not (o.temperature == 1.0 and o.top_k == 0 and o.top_p == 1.0):
+            raise Error("NotImplementedError: generation: output_scores with temperature, top_k or top_p warping is "
+                + "not served (the warped scores are never formed); ask output_logits=True for the logits each step "
+                + "reads")
+        if want_scores or want_logits:
+            var wrote = 0
+            var sequences = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
+            var shape: List[Int] = [b, l + wrote]
+            v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(sequences.unsafe_ptr()), 4 * len(sequences)))
+            var steps = lm_causal_step_logits(m[], sequences, b, l, wrote)
+            var nbytes = 4 * wrote * b * m[].v
+            if want_scores:
+                # without a warper, Hugging Face's processed scores are the logits themselves
+                var s_shape: List[Int] = [wrote, b, m[].v]
+                v.put(_words_field(String("scores"), MEMBER_F32, s_shape^, Int(steps.unsafe_ptr()), nbytes))
+            if want_logits:
+                var l_shape: List[Int] = [wrote, b, m[].v]
+                v.put(_words_field(String("logits"), MEMBER_F32, l_shape^, Int(steps.unsafe_ptr()), nbytes))
+            _ = len(sequences)  # read through their addresses by the copies above (AGENTS.md part 6)
+            _ = len(steps)
+            return
         v.put(lm_causal_generate_ids(m[], ids^, b, l, maximum, o))
         return
     if query == LM_M_GENERATE_TEXT or query == LM_M_STREAM_TEXT:

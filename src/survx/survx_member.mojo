@@ -34,7 +34,7 @@ penalizer array. AFT [0] kind, [1] alpha, [2] penalizer, [3] l1_ratio, [4] fit_i
 [0] kind 7, [1] n_estimators, [2] max_depth form (0 None, 1 int), [3] max_depth, [4] min_samples_split, [5]
 min_samples_leaf, [6] max_features form (0 None, 1 'sqrt', 2 'log2', 3 an int, 4 a float), [7] its value, [8]
 bootstrap, [9] max_samples form (0 None, 1 int, 2 float), [10] its value, [11] random_state form, [12] random_state,
-[13] n_bins, [14] max_leaf_nodes form, [15] max_leaf_nodes, [16] min_impurity_decrease.
+[13] n_bins, [14] max_leaf_nodes form, [15] max_leaf_nodes, [16] min_impurity_decrease, [17] oob_score (task T17).
 
 THE OPTION WORDS (the pack words of core/schema/survx.json):
   AJ fit: [0] event_observed count, [1] timeline form, [2] count, [3] entry form, [4] count, [5] weights form, [6]
@@ -65,7 +65,9 @@ only). CauseSpecificCoxFitter keeps every cause's whole Cox model (`fitters_`, P
 c's block j at FAMILY + SURVX_CS_CAUSE_BASE + c * SURVX_CS_CAUSE_STEP + j, j 0 its CoxPHFitter NEW words, 1 its
 scalars, 2 + i its Cox block i (survival_member.mojo SURV_COX_B_*, SURV_COX_OWN_BLOCKS of them); the forest: SCALARS
 [n_features_in_, slots, n_trees, nodes], FAMILY + 0 unique_times_ (float32), + 1 offsets (int32), + 2 colid (int32),
-+ 3 quesval (float32), + 4 left (int32), + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32).
++ 3 quesval (float32), + 4 left (int32), + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32);
+with oob_score=True (task T17) also FAMILY + 6 oob_prediction_ (float64, n) and FAMILY + 7 oob_score_ (float64, one
+word), absent otherwise (a read is refused in scikit-learn's AttributeError words).
 
 LIFETIME: the state owns every fitted word; the forest's resident device copy (GPU column) is made at its first
 predict and released at its refit, import or free (the Python door's capsule rule). THE GIL: MEMBER_GIL_FREE (lane
@@ -99,6 +101,7 @@ from survival.surv_member_words import (
 from survival.survival_member import (
     SurvFitBlocks, SurvCoxInputs, surv_cox_admit_data, surv_cox_fit, surv_penalties, surv_matrix, surv_durations,
     SurvCoxRun, surv_cox_fit_causes, surv_cox_pack, surv_events, surv_weights, surv_alpha_check, surv_options, surv_export, surv_import,
+    surv_run_words,
     surv_label_repr, SURV_COX_BLOCKS, SURV_COX_OWN_BLOCKS, SURV_COX_SCALARS, SURV_COX_B_PARAMS, SURV_COX_B_SE,
     SURV_COX_B_MEAN, SURV_COX_B_BASE_TIMES, SURV_COX_B_BASE_HAZARD, SURV_COX_B_BASE_CUMULATIVE, SURV_COX_B_TIMELINE,
     SURV_COX_B_STRATA_TEXT, SURV_COX_S_N, SURV_COX_S_P, SURV_COX_S_CINDEX, SURV_SUMMARY_COLUMNS, SURV_RESULT_BLOCK,
@@ -135,8 +138,10 @@ from survx.rsf_run import (
     rsf_check_features, rsf_outputs, rsf_check_fitted,
 )
 from survx.rsf_words import (
-    RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, GI_T, GI_LEN, FI_LEN,
+    RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GI_LEN, FI_LEN,
 )
+from survival.run import MetricRequest, RUN_PAIRS
+from survival.metrics import PC_NUMERATOR, PC_DENOMINATOR, PC_WORDS
 
 comptime SURVX_KIND_AJ = 0
 comptime SURVX_KIND_FG = 1
@@ -147,7 +152,7 @@ comptime SURVX_KIND_RSF = 7
 comptime SURVX_AJ_WORDS = 4
 comptime SURVX_COX_WORDS = 7
 comptime SURVX_AFT_WORDS = 6
-comptime SURVX_RSF_WORDS = 17
+comptime SURVX_RSF_WORDS = 18
 
 #: AalenJohansenFitter's arrays and scalars
 comptime SURVX_AJ_B_TIMELINE = 0
@@ -214,6 +219,12 @@ comptime SURVX_AFT_SCALARS = 8
 #: the forest's blocks (module note)
 comptime SURVX_RSF_BLOCKS = 6
 comptime SURVX_RSF_SCALARS = 4
+#: oob_score=True's two blocks (task T17), after the six: oob_prediction_ and oob_score_
+comptime SURVX_RSF_B_OOB = 6
+comptime SURVX_RSF_B_OOB_SCORE = 7
+comptime SURVX_RSF_OOB_BLOCKS = 2
+#: scikit-survival's `concordance_index_censored` tie tolerance (tied_tol), the one oob_score_ uses
+comptime SURVX_RSF_OOB_TIED_TOL = 1.0e-8
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -232,6 +243,9 @@ struct SurvxForest(Copyable, Movable, Defaultable):
     var handle: Int
     var result: List[Float32]
     var result_cols: Int
+    # task T17: oob_score=True's outputs (empty without it: nothing is kept for a fit that did not ask)
+    var oob: List[Float64]
+    var oob_score: List[Float64]
 
     def __init__(out self):
         self.times = List[Float32]()
@@ -244,6 +258,8 @@ struct SurvxForest(Copyable, Movable, Defaultable):
         self.handle = 0
         self.result = List[Float32]()
         self.result_cols = 0
+        self.oob = List[Float64]()
+        self.oob_score = List[Float64]()
 
 
 struct SurvxSlot(Copyable, Movable, Defaultable):
@@ -267,8 +283,9 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as SurvxStore /
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's blocks and
 # forest are freed after the unlock). V3: the store became MemberStoreTable[SurvxSlot] (generation / live moved from
-# the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV3", 3, "survx", _CHUNK, _INDEX_SPAN]
+# the slot to the store's cell); name and version moved together. V4 (task T17): SurvxForest holds the out-of-bag
+# prediction and score (two lists), so the slot's layout changed; name and version moved together.
+comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV4", 4, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1034,6 +1051,67 @@ def _rsf_split_columns(y: MemberMatrix, ev: List[Float32], tm: List[Float32], n:
     host_parallelize(split, tasks)
 
 
+def _rsf_oob(call: _CallPtr, table: EntryRef, mut forest: SurvxForest, n: Int, d: Int, n_trees: Int, slots: Int,
+             nodes: Int, seed: Int, max_samples: Float64, ev: List[Float32], tm: List[Float32]) raises:
+    """oob_score=True (task T17; scikit-survival's `_set_oob_score_and_attributes`): `oob_prediction_`, each row's mean
+    over the trees that left it out of their bootstrap of that tree's risk score (0 where no tree did, as
+    scikit-survival leaves it after its warning), on the route's forest table (operation 6: the fit's own draws
+    regenerated from its seed, the random forest's out-of-bag walk; host or device image); then `oob_score_`, Harrell's
+    concordance of those predictions with the training (event, time) at scikit-survival's tied_tol 1e-8, by the
+    library's one concordance body (survival/metrics.mojo `pair_counts`: the survival request RUN_PAIRS on the host
+    column, the survival GPU image's table on a GPU column). Runs once per fit, only when asked."""
+    var pred = List[Float64](unsafe_uninit_length=max(n, 1))
+    var counts = List[Int32](unsafe_uninit_length=max(n, 1))
+    var oa: List[Int] = [call[].x.data, Int(forest.offsets.unsafe_ptr()), Int(forest.colid.unsafe_ptr()),
+                         Int(forest.quesval.unsafe_ptr()), Int(forest.left.unsafe_ptr()), Int(forest.curves.unsafe_ptr()),
+                         Int(pred.unsafe_ptr()), Int(counts.unsafe_ptr())]
+    var ow: List[Int] = [n, d, n_trees, slots, nodes, seed]
+    var of: List[Float64] = [max_samples]
+    _ = entry_ref_call(table, RSF_OP_OOB, oa, ow, of)
+    # the training (event, time) as float64 words (the concordance body's), over row tasks
+    var t64 = List[Float64](unsafe_uninit_length=max(n, 1))
+    var e64 = List[Float64](unsafe_uninit_length=max(n, 1))
+    var tp = F64P(unsafe_from_address=Int(t64.unsafe_ptr()))
+    var ep = F64P(unsafe_from_address=Int(e64.unsafe_ptr()))
+    var ts = _F32P(unsafe_from_address=Int(tm.unsafe_ptr()))
+    var es = _F32P(unsafe_from_address=Int(ev.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def widen(unit: Int) {imm tp, imm ep, imm ts, imm es, imm n, imm chunk}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            tp[i] = Float64(ts[i])
+            ep[i] = Float64(es[i])
+
+    host_parallelize(widen, tasks)
+    var pc = List[Float64](length=PC_WORDS, fill=0.0)
+    var req = MetricRequest(RUN_PAIRS)
+    req.n = n
+    req.t = Int(t64.unsafe_ptr())
+    req.e = Int(e64.unsafe_ptr())
+    req.risk = Int(pred.unsafe_ptr())
+    req.negate = False  # the prediction is a risk (higher: an earlier event), scikit-survival's estimate
+    req.tol = SURVX_RSF_OOB_TIED_TOL
+    req.out = Int(pc.unsafe_ptr())
+    var words = req.write()
+    surv_run_words(call[].on_cpu(), call[].route.second, words)
+    _ = words^
+    if not (pc[PC_DENOMINATOR] > 0.0):
+        raise Error("ValueError: " + String(RSF_WHO) + ": the out-of-bag predictions have no comparable pairs, so "
+            + "there is no out-of-bag concordance index (scikit-survival's NoComparablePairException)")
+    var score: List[Float64] = [pc[PC_NUMERATOR] / pc[PC_DENOMINATOR]]
+    forest.oob = List[Float64](unsafe_uninit_length=n)
+    if n > 0:
+        unsafe_memcpy(dest=forest.oob.unsafe_ptr(), src=pred.unsafe_ptr(), count=n)
+    forest.oob_score = score^
+    _ = len(counts)
+    _ = len(t64)
+    _ = len(e64)
+    _ = len(pred)
+    _ = len(ev)
+    _ = len(tm)
+
+
 def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """RandomSurvivalForest.fit (bindings/survx_rsf_door.mojo `_rsf_fit`): the settings (their kinds checked at the fit
     stage, core/schema/survx.json; their ranges here, `rsf_check_settings`), X (float32 rows), y (the C form of the
@@ -1050,7 +1128,11 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var leaves_given = w[14] != 0.0
     var max_leaves = Int(w[15]) if leaves_given else 0
     var min_impurity = w[16]
+    var oob_score = len(w) > 17 and w[17] != 0.0
     rsf_check_settings(n_trees, max_depth, min_split, min_leaf, seed, n_bins, leaves_given, max_leaves, min_impurity)
+    if oob_score and not bootstrap:
+        # scikit-survival's words (sklearn/ensemble/_forest.py `fit`, before the trees are grown)
+        raise Error("ValueError: Out of bag estimation only available if bootstrap=True")
     if not call[].x.given() or not call[].x.dense_host(MEMBER_F32):
         raise Error("ValueError: " + String(RSF_WHO) + ": X must be two-dimensional (n_samples, n_features), got 0 "
             + "dimensions")
@@ -1129,6 +1211,8 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
         unsafe_memcpy(dest=forest.curves.unsafe_ptr(), src=curves.unsafe_ptr(), count=curve_words)
     var scalars: List[Float64] = [Float64(d), Float64(slots), Float64(n_trees), Float64(nodes)]
     forest.scalars = scalars^
+    if oob_score:
+        _rsf_oob(call, table, forest, n, d, n_trees, slots, nodes, seed, max_samples, ev, tm)
     # every buffer the table wrote is named past the copies above (AGENTS.md part 6; the door's lane tfix-a finding)
     _ = len(times)
     _ = len(codes)
@@ -1219,7 +1303,8 @@ def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
     if not fitted:
         raise Error("NotFittedError: this RandomSurvivalForest member is not fitted yet")
     var block = call.block
-    var count = 1 + SURVX_RSF_BLOCKS
+    var has_oob = len(forest.oob_score) > 0
+    var count = 1 + SURVX_RSF_BLOCKS + (SURVX_RSF_OOB_BLOCKS if has_oob else 0)
     if (call.flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a RandomSurvivalForest member has " + String(count) + " fitted blocks")
@@ -1238,6 +1323,16 @@ def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
         call.dst = MemberMatrix(Int(forest.left.unsafe_ptr()), 1, len(forest.left), MEMBER_I32)
     elif block == MEMBER_BLOCK_FAMILY + 5:
         call.dst = MemberMatrix(Int(forest.curves.unsafe_ptr()), 1, len(forest.curves), MEMBER_F32)
+    elif ((block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB or block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB_SCORE)
+            and not has_oob):
+        raise Error("AttributeError: 'RandomSurvivalForest' object has no attribute '"
+            + (String("oob_score_") if block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB_SCORE
+               else String("oob_prediction_"))
+            + "' (it is computed by fit with oob_score=True)")
+    elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB:
+        call.dst = MemberMatrix(Int(forest.oob.unsafe_ptr()), 1, len(forest.oob), MEMBER_F64)
+    elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB_SCORE:
+        call.dst = MemberMatrix(Int(forest.oob_score.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == MEMBER_BLOCK_FAMILY + SURV_RESULT_BLOCK:
         var c = forest.result_cols
         if c <= 0:
@@ -1281,6 +1376,18 @@ def _rsf_import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: the RandomSurvivalForest scalars block is " + String(SURVX_RSF_SCALARS)
                 + " host float64 words")
         slot[].forest.scalars = surv_copy(F64P(unsafe_from_address=x.data), SURVX_RSF_SCALARS)
+        # the scalars open a model's walk: a model saved without oob_score keeps no earlier state's outputs
+        slot[].forest.oob = List[Float64]()
+        slot[].forest.oob_score = List[Float64]()
+    elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB:
+        if x.rows > 0 and not x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the RandomSurvivalForest oob_prediction_ block is host float64")
+        var count = x.rows * x.cols if x.rows > 0 else 0
+        slot[].forest.oob = surv_copy(F64P(unsafe_from_address=x.data), count)
+    elif block == MEMBER_BLOCK_FAMILY + SURVX_RSF_B_OOB_SCORE:
+        if not x.dense_host(MEMBER_F64) or x.rows * x.cols != 1:
+            raise Error("member ABI: the RandomSurvivalForest oob_score_ block is one host float64 word")
+        slot[].forest.oob_score = surv_copy(F64P(unsafe_from_address=x.data), 1)
     elif block == MEMBER_BLOCK_FAMILY:
         slot[].forest.times = _take_f32(x)
     elif block == MEMBER_BLOCK_FAMILY + 1:

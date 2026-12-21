@@ -35,6 +35,10 @@ from x_metrics.contingency import (
     cont_stats_unit, ct_cell_unit, ct_row_unit, ct_col_unit, ct_isum_unit, ct_pairs_unit, ct_ent_unit,
     ff_chunk_unit, ff_fin_unit, mi_cell_unit, emi_cell_unit,
 )
+from x_metrics.thresholds import (
+    cmt_emit_unit, mat_emit_unit, cal_gather_unit, cal_edges_unit, cal_bin_unit, cal_out_unit, bic_size_unit,
+    bic_pair_unit, OP_MAT_EMIT, MAT_METRICS,
+)
 
 #: ops 0..10, 36 (fold_rows), 41 (rows64), 45 (strat_codes) (lane metrics-apple2) and 46
 #: (curve_fold, lane cgr2-metrics-shap) are the caller's (x_metrics/plan.mojo
@@ -59,7 +63,10 @@ from x_metrics.contingency import (
 #: the caller's: one StratifiedShuffleSplit split as one program.
 #: 89 (gather_i32, x_metrics/split.mojo; lane vdf-scope-split) is the caller's: StratifiedKFold's
 #: first-seen codes as rank_of[code] inside the fold program.
-comptime N_OPS = 90
+#: 90 .. 107 (x_metrics/thresholds.mojo; lane w550-a6) are the caller's: confusion_matrix_at_thresholds' arrays
+#: (90), metric_at_thresholds' values (91 .. 101, one op per metric), calibration_curve's quantile edges, bins and
+#: bin ratios (102 .. 105), consensus_score's bicluster sizes and Jaccard coefficients (106, 107).
+comptime N_OPS = 108
 
 
 @always_inline
@@ -242,3 +249,19 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         strat_take_unit(t, f, q)
     comptime if OP == 89:
         gather_i32_unit(t, f, q)
+    comptime if OP == 90:
+        cmt_emit_unit(t, f, q)
+    comptime if OP >= OP_MAT_EMIT and OP < OP_MAT_EMIT + MAT_METRICS:
+        mat_emit_unit[OP - OP_MAT_EMIT](t, f, q)
+    comptime if OP == 102:
+        cal_gather_unit(t, f, q)
+    comptime if OP == 103:
+        cal_edges_unit(t, f, q)
+    comptime if OP == 104:
+        cal_bin_unit(t, f, q)
+    comptime if OP == 105:
+        cal_out_unit(t, f, q)
+    comptime if OP == 106:
+        bic_size_unit(t, f, q)
+    comptime if OP == 107:
+        bic_pair_unit(t, f, q)

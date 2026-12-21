@@ -27,6 +27,8 @@ ALLOWED = {
     ("core/device_work_lock.mojo", "*"): "host: the lock table, reached through process_ctx by name only",
     ("x_neighbors/csgraph_run.mojo", "_ip"): "host: the host column's view of a List (a recast of its own pointer), called by the host passes only",
     ("x_neighbors/csgraph_run.mojo", "_fp"): "host: the host column's view of a List (a recast of its own pointer), called by the host passes only",
+    ("survival/cox.mojo", "flags"): "host: a host closure of cox_host_prepare; reached because kernels' locals are called `flags`",
+    ("survival/scan.mojo", "flag_starts32"): "host: reached through cox.mojo `flags`, a name (its callers all raise or are host passes)",
     ("survival/cox.mojo", "descending_order"): "host: reached because a kernel's local is called `count`",
     ("survival/cox_tv_long.mojo", "count"): "host: a kernel's local has its name",
     ("survival/w64.mojo", "bp"): "host: reached through cox_tv_long.mojo `count`, a name",

@@ -188,7 +188,7 @@ def lse_item[STAGE: Int, OP: Int, WEIGHTED: Bool](
         comptime if OP == LSE_OP_SOFTMAX:
             ps.unsafe_store(t, lse_slot_park_sum(x, y, base, inner, n, m, slot))
         elif OP == LSE_OP_LOG_SOFTMAX:
-            ps.unsafe_store(t, lse_slot_sum[False](x, x, base, inner, n, m, slot))
+            ps.unsafe_store(t, lse_slot_sum[False](x, x.unsafe_origin_cast[MutAnyOrigin](), base, inner, n, m, slot))
         else:
             if lse_is_infinite(m):
                 var part = lse_slot_settle[WEIGHTED](x, b, base, inner, n, slot)

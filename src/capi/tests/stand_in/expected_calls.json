@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 936307979234710153,
+ "schema_hash": 167258683303080977,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -3300,6 +3300,119 @@
      [
       "kind=TEXT",
       "text=efron"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "calibration.calibration_curve",
+   "module": "calibration",
+   "name": "calibration_curve",
+   "shape": [
+    2,
+    false,
+    [],
+    [
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "y_true",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "y_prob",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "n_bins",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "strategy",
+     "kind": "str",
+     "value": "quantile",
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "prob_true",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "prob_pred",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function calibration.calibration_curve",
+     []
+    ],
+    [
+     "array y_true",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "array y_prob",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "value n_bins",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value strategy",
+     [
+      "kind=TEXT",
+      "text=quantile"
      ]
     ]
    ]
@@ -7559,117 +7672,6 @@
      ]
     ]
    ]
-  },
-  {
-   "path": "feature_selection.mutual_info_classif",
-   "module": "feature_selection",
-   "name": "mutual_info_classif",
-   "shape": [
-    2,
-    false,
-    [],
-    [
-     "bool",
-     "int"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "X",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "y",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "copy",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    },
-    {
-     "name": "n_jobs",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "mi",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function feature_selection.mutual_info_classif",
-     []
-    ],
-    [
-     "array X",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array y",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "value copy",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ],
-    [
-     "value n_jobs",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ]
-   ]
   }
  ],
  "estimators": [
@@ -11465,6 +11467,35 @@
     },
     {
      "name": "converged",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "calibration.calibration_curve",
+   "arrays": [
+    {
+     "name": "y_true",
+     "optional": false
+    },
+    {
+     "name": "y_prob",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "prob_true",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "prob_pred",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
@@ -16445,6 +16476,13 @@
      "dtype": "F32",
      "rank": 1,
      "sparse": false
+    },
+    {
+     "name": "metric_history",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
     }
    ]
   },
@@ -16477,6 +16515,13 @@
     },
     {
      "name": "metric_values",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "metric_history",
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
@@ -18626,6 +18671,93 @@
    ]
   },
   {
+   "path": "metrics.confusion_matrix_at_thresholds",
+   "arrays": [
+    {
+     "name": "y_true",
+     "optional": false
+    },
+    {
+     "name": "y_score",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "tns",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fps",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fns",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "tps",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "thresholds",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.metric_at_thresholds",
+   "arrays": [
+    {
+     "name": "y_true",
+     "optional": false
+    },
+    {
+     "name": "y_score",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "metric_values",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "thresholds",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "metrics.pairwise_distances",
    "arrays": [
     {
@@ -20426,6 +20558,31 @@
      "name": "info_training_digest_",
      "kind": "data",
      "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "optimize.linear_sum_assignment",
+   "arrays": [
+    {
+     "name": "cost_matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "row_ind",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col_ind",
+     "kind": "data",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }

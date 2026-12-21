@@ -109,7 +109,8 @@ from core.member_abi import (
     MEMBER_X_ROWS_TESTED, MEMBER_WEIGHTS_TESTED, MEMBER_BLOCK_HISTORY,
     member_call_from_spans, member_unsupported,
 )
-from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock

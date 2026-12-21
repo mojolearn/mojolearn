@@ -686,8 +686,8 @@
       "role": "regressor",
       "fixture": "positive_y",
       "doc": "A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).",
-      "signature": ["n_estimators", "*", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "bootstrap", "max_samples", "random_state", "n_bins", "max_leaf_nodes", "min_impurity_decrease", "device"],
-      "words": 17,
+      "signature": ["n_estimators", "*", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "bootstrap", "oob_score", "max_samples", "random_state", "n_bins", "max_leaf_nodes", "min_impurity_decrease", "device"],
+      "words": 18,
       "fixed": {"0": 7},
       "conformance_fit": {"form": "y_pairs"},
       "note": "Its generic conformance fit takes y as (event, time) pairs per row (fixture \"positive_y\", y n x 2 float32: the fixture's code, its y): audit-p3-n-surv SHARED NEED SN-CONF, \"conformance_fit\" form \"y_pairs\".",
@@ -712,6 +712,12 @@
         {"name": "bootstrap", "type": "truthy", "default": true, "pack": {"word": 8},
          "kind_texts": ["", "", "", "TypeError: mojolearn.survx.RandomSurvivalForest: bootstrap must be True or False, got str", "TypeError: mojolearn.survx.RandomSurvivalForest: bootstrap must be True or False, got NoneType"],
          "stage": "fit", "value": "bool", "doc": "Grow each tree on a bootstrap sample."},
+        {"name": "oob_score", "type": "truthy", "default": false, "pack": {"word": 17},
+         "kind_texts": ["", "", "", "", ""],
+         "requires": {"param": "bootstrap", "text": "ValueError: Out of bag estimation only available if bootstrap=True"},
+         "stage": "fit", "value": "bool",
+         "note": "task T17: survx/survx_member.mojo `_rsf_oob`, after the fit and only when asked: the forest table's operation 6 (survx/rsf_words.mojo: the fit's own draws regenerated from its seed, each leaf's risk, the random forest's out-of-bag walk) and the library's one concordance body (survival/metrics.mojo pair_counts through the survival request RUN_PAIRS)",
+         "doc": "Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True`."},
         {"name": "random_state", "type": "union", "default": null,
          "forms": [{"accept": "none", "words": {"11": 0}}, {"accept": "int", "words": {"11": 1, "12": "value"}}],
          "kind_texts": ["", "TypeError: mojolearn.survx.RandomSurvivalForest: random_state must be an int, got float", "TypeError: mojolearn.survx.RandomSurvivalForest: random_state must be an int, got bool", "TypeError: mojolearn.survx.RandomSurvivalForest: random_state must be an int, got str", ""],
@@ -778,7 +784,9 @@
         {"name": "_quesval", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: as _offsets", "doc": "Each node's split threshold (float32)."},
         {"name": "_left", "block": "FAMILY+4", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: as _offsets", "doc": "Each node's left child (int32)."},
         {"name": "_curves", "block": "FAMILY+5", "shape": "[c]", "dtype": "F32", "note": "lane rt4r2-trees: as _offsets", "doc": "The leaves' curves over unique_times_ (float32)."},
-        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of features seen during fit."}
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of features seen during fit."},
+        {"name": "oob_prediction_", "block": "FAMILY+6", "shape": "[n]", "dtype": "F64", "note": "task T17: survx/survx_member.mojo `_rsf_oob` (SURVX_RSF_B_OOB), written only by a fit with oob_score=True", "doc": "Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True`."},
+        {"name": "oob_score_", "block": "FAMILY+7", "at": 0, "shape": "scalar", "dtype": "F64", "note": "task T17: survx/survx_member.mojo `_rsf_oob` (SURVX_RSF_B_OOB_SCORE), survival/metrics.mojo pair_counts at tied_tol 1e-8", "doc": "Harrell's concordance index of oob_prediction_ with the training events and times (scikit-survival's concordance_index_censored, tied_tol 1e-8). Present when fitted with `oob_score=True`."}
       ]
     }
   ]

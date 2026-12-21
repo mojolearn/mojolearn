@@ -92,10 +92,11 @@ from x_prep.prep_member import (
     PREP_KIND_SC_POINTWISE, PREP_KIND_SC_ROWTOTAL, PREP_KIND_SC_SCALE, PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG,
     PREP_KIND_LABEL,
 )
-from x_prep.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
+from x_prep.select_member import select_member_v2, SELECT_KIND_VARIANCE
 from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
 from core.prep_kinds import IMP_MEDIAN  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
+from core.prep_kinds import select_kind_univariate  # lane w550-a2: the univariate selectors' route words
 # the transport and the Scrublet table (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a
 # split build)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device, seam_scrublet_ops_publish
@@ -304,7 +305,8 @@ def fam2f_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
         if kind == SELECT_KIND_VARIANCE:
             _put(words, 2, idn, family, kind)
             _put(words, 3, r3, family, kind)
-        elif kind == SELECT_KIND_KBEST:
+        elif select_kind_univariate(kind):
+            # SelectKBest and the univariate selectors on its body (lane w550-a2): the same three route words
             _put(words, 3, idn, family, kind)
             _put(words, 4, r3, family, kind)
             var mi = False

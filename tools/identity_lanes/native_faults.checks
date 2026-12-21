@@ -1402,8 +1402,12 @@ capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_davies_bouldin_count.pat
 # coverage-c-mlcm-sides-swapped: metrics/metrics_fn_cls.mojo:447 y_true and y_pred exchanged (every column);
 # metrics.multilabel_confusion_matrix (lane: each class's false positives and negatives swap)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_mlcm_sides_swapped.patch	# column: cpu
-# coverage-c-curve-positive-zero: metrics/metrics_fn_entry.mojo:220 pos_label None reads 0 as the positive class (every
-# column); metrics.roc_curve and metrics.det_curve (one body both run; lane y_true [0, 0, 1, 1]: both curves move)
+# coverage-c-curve-positive-zero: metrics/metrics_fn_labels.mojo fn_curve_pos (THE pos_label rule of the binary curves;
+# lane w550-a6 recut it there from metrics_fn_entry.mojo `_curve`) pos_label None reads 0 as the positive class (every
+# column); metrics.roc_curve and metrics.det_curve (one body both run; lane y_true [0, 0, 1, 1]: both curves move),
+# metrics.precision_recall_curve (both routes since audit w550-a6a) and metrics.ranking_report (the other two former
+# copies), and metrics.confusion_matrix_at_thresholds and calibration.calibration_curve (their lanes' y_true {0, 1}:
+# the counts and prob_true flip)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.patch	# column: cpu
 # coverage-c-scorer-names-unsorted: model_selection/msel_scorer_spec.mojo:188 the names left in the table's order (every column);
 # model_selection.get_scorer_names (its lane digests the list in order)
@@ -2005,3 +2009,26 @@ checks/native_tests/text_features_check.mojo	tokenizer/sabotage/regex_python_gro
 checks/native_tests/text_features_check.mojo	tokenizer/sabotage/text_vocab_df.patch
 # w550-text-strip-tags: '_' for a tag; strip_tags' answer moves
 checks/native_tests/text_features_check.mojo	tokenizer/sabotage/text_strip_tags.patch
+# ---- lane w550-a6 (2026-12-20): metrics.confusion_matrix_at_thresholds, metric_at_thresholds, consensus_score and
+# calibration.calibration_curve, each caught by its own core verify test (test_metrics_thresholds_calibration_consensus);
+# references OWED until the release's record. The C replay (capi/tests/function_conformance_w550_a6.json) judges the
+# same answers. The units are one body for the host column and every GPU (x_metrics/thresholds.mojo, run by the host
+# program and by one device thread per unit), so each arm moves every column.
+# coverage-c-cmt-tns-total: x_metrics/thresholds.mojo cmt_emit_unit takes tns from the positives' total (every column);
+# metrics.confusion_matrix_at_thresholds (lane: weighted, totals 1.5 and 2.25: tns [1.5, 1, 1, 0] -> [2.25, 1.75, ...])
+capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_cmt_tns_total.patch	# column: cpu
+# coverage-c-mat-correct-fp: x_metrics/thresholds.mojo mat_value counts the false positives for the true negatives
+# (every column); metrics.metric_at_thresholds (lane accuracy_score: 0.75 -> 0.25 at the first threshold)
+capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_mat_correct_fp.patch	# column: cpu
+# coverage-c-calibration-bins: x_metrics/thresholds.mojo cal_bin_unit's searchsorted starts past the first inner edge
+# (every column); calibration.calibration_curve (lane: the first bin's rows land in the second, prob_true [0, 0.5, 1]
+# -> [0.2, 1])
+capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/calibration_bins.patch	# column: cpu
+# coverage-c-bic-union: x_metrics/thresholds.mojo bic_pair_unit's Jaccard denominator keeps the intersection twice
+# (every column); metrics.consensus_score (lane: 12/35 -> about 0.254)
+capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_bic_union.patch	# column: cpu
+# coverage-c-assignment: optimize/lsa_body.mojo lsa_min flips only the first step of an augmenting path (host, every
+# column's call; moved from metrics/ by audit w550-a6a); optimize.linear_sum_assignment (lane [[1, 2, 3], [2, 4, 6]]:
+# row 1's path has two steps, col_ind [1, 0] -> [1, -1]) and metrics.consensus_score (the second row's augmenting path
+# has two steps)
+capi/tests/verify_lane_faults.mojo	optimize/sabotage/assignment.patch	# column: cpu

@@ -25,7 +25,7 @@ from x_ann.tsne_core import (
 )
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
 from x_ann.mani_tsne_run import TS_ITER_CHECK
-from core.member_history import history_at
+from core.fit_history import history_at
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks, ftz_v, mul_add_v, mul_v
 from x_ann.host.cagra_host import knn_rows_host
 from x_ann.host.ivf_pq_host import fp, ip

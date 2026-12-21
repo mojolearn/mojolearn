@@ -302,7 +302,8 @@ from x_decomp.fa_native_run import (
 )
 from x_decomp.nmf import NmfArgs
 from core.member_abi import MEMBER_BLOCK_HISTORY
-from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from x_decomp.nmf_words import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples

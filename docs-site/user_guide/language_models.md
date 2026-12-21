@@ -134,8 +134,11 @@ tok = Tokenizer.from_pretrained("path/to/model")
 out = lm.generate(Array.from_list([list(tok.encode("The capital of France is"))], "<i4"), 8)
 ```
 
-`generate` is greedy and produces exactly `max_new_tokens` per row. `forward`, `allocate_state` and `step`
-are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
+`generate` is greedy and produces exactly `max_new_tokens` per row. As in Hugging Face, `output_logits=True` also
+returns `logits`, the logits each generated token was chosen from, one (batch, vocabulary) block per step, and
+`output_scores=True` returns them as `scores` (the processed scores, which equal the logits without temperature,
+top-k or top-p). `output_attentions=True` is refused: every attention layer runs as one fused kernel that never
+forms the attention weights. `forward`, `allocate_state` and `step` are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
 
 The `model_type` values the loader accepts, with their tokenizers, the safetensors storage types and the
 tokenizer patterns are listed in [What Mojolearn imports](import_formats.md).

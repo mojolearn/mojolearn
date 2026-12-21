@@ -51,6 +51,19 @@ MEMBER_OP_NEW parameters, SelectKBest (Float64 words, 7):
   [5] 1: k is 'all' (word [2] unread)
   [6] the mutual-information work words as scratch (MOJOLEARN_MI_WORK on
       the fast tier, the door's `scratch`)
+MEMBER_OP_NEW parameters, the univariate selectors on SelectKBest's body (lane w550-a2; Float64 words, 9):
+SelectPercentile (kind 2), SelectFpr (3), SelectFdr (4), SelectFwe (5), GenericUnivariateSelect (6)
+  [0] kind; [1] score_func as SelectKBest's; [2] 0 (unread); [3] / [4] / [6] SelectKBest's route words
+  [5] 1: GenericUnivariateSelect's param is 'all' (mode 'k_best' keeps every column), else 0
+  [7] the rule's parameter: percentile, alpha, or GenericUnivariateSelect's param (its k for mode 'k_best', an
+      integral value)
+  [8] the mode (x_prep/select_rule.mojo SELECT_MODE_*: 0 percentile, 1 k_best, 2 fpr, 3 fdr, 4 fwe): fixed for the four
+      named selectors, GenericUnivariateSelect's `mode`
+  ONE BODY with SelectKBest: the same scoring program (`_kbest_stage`), run, kept scores and p-values
+  (`_kbest_scores_run`, `_kbest_mi_run`); the mode decides the kept columns: k_best by the program's own top-k stage
+  (SelectKBest's), every other mode by its rule over the d kept scores / p-values (x_prep/select_rule.mojo
+  `select_univariate_support`, once per fit). Fitted blocks, transform, inverse_transform, get_support and export /
+  import are SelectKBest's (four blocks).
 SelectKBest views: y is required: f_classif / chi2 read int32 class codes
 (`MEMBER_I32`, rows x 1, `call.classes` classes: MEMBER_CAN_CLASSIFIER for
 those kinds), f_regression / r_regression a float32 target (rows x 1).
@@ -129,8 +142,22 @@ from core.member_store import MemberStore
 
 # lane split-seams-b: the kind words live in core/prep_kinds.mojo (moved unchanged), imported back
 from core.prep_kinds import SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
+# lane w550-a2: the univariate selectors on SelectKBest's body and their one selection rule
+from core.prep_kinds import (
+    SELECT_KIND_PERCENTILE, SELECT_KIND_FPR, SELECT_KIND_FDR, SELECT_KIND_FWE, SELECT_KIND_GENERIC,
+    select_kind_univariate,
+)
+from x_prep.select_rule import (
+    select_univariate_support, SELECT_MODE_PERCENTILE, SELECT_MODE_K_BEST, SELECT_MODE_FPR, SELECT_MODE_FDR,
+    SELECT_MODE_FWE,
+)
 comptime SELECT_VARIANCE_PARAM_COUNT = 4
 comptime SELECT_KBEST_PARAM_COUNT = 7
+#: lane w550-a2: the univariate selectors' NEW words (module note): SelectKBest's seven, then the rule's parameter
+#: (word 7) and the mode (word 8)
+comptime SELECT_UNIVARIATE_PARAM_COUNT = 9
+comptime _W_PARAM = 7
+comptime _W_MODE = 8
 # Lane L6g (pyout-w6-FW, the public score functions f_classif / chi2 / f_regression / r_regression on this kind, the
 # encode door's `prep_encode_scores_call`): SelectKBest's seven words, then [7] center and [8] force_finite (1.0
 # True) of f_regression / r_regression; a score function's words keep every column ([5] 1.0: no top-k stage).
@@ -222,6 +249,30 @@ struct KbestStaged(ImplicitlyCopyable, Movable):
     var mask: Int
 
 
+@always_inline
+def _score_fn(words: List[Float64]) -> Bool:
+    """A public score function's words (SELECT_KBEST_SCORE_COUNT words of kind SelectKBest: [7] center, [8]
+    force_finite), not a univariate selector's nine (lane w550-a2: the same count, words 7 / 8 its rule's)."""
+    return Int(words[0]) == SELECT_KIND_KBEST and len(words) == SELECT_KBEST_SCORE_COUNT
+
+
+@always_inline
+def _mode(words: List[Float64]) -> Int:
+    """The selection rule of a univariate state (lane w550-a2): SelectKBest's top-k, else its word 8."""
+    if Int(words[0]) == SELECT_KIND_KBEST:
+        return SELECT_MODE_K_BEST
+    return Int(words[_W_MODE])
+
+
+@always_inline
+def _k_of(words: List[Float64]) -> Int:
+    """The k of the top-k rule: SelectKBest's word 2, GenericUnivariateSelect's param (word 7, integral: `_fit_kbest`
+    refuses another value before the scores run)."""
+    if Int(words[0]) == SELECT_KIND_GENERIC:
+        return Int(words[_W_PARAM])
+    return Int(words[2])
+
+
 def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], classes: Int,
     var counts: List[Int]) -> KbestStaged:
     """SelectKBest's scoring program on `prog` (lane pyout-w6-L6c: one builder for the member's FIT and the caller's
@@ -232,9 +283,12 @@ def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], cla
     is all the layout reads)."""
     var score = Int(words[1])
     var fam = Int(words[3])
-    var k = Int(words[2])
+    var k = _k_of(words)
     var keep_all = words[5] != 0.0
     var k_ok = keep_all or (0 <= k and k <= d)
+    # lane w550-a2: only the top-k rule stages the top-k (SelectKBest, GenericUnivariateSelect mode 'k_best'); every
+    # other mode keeps its columns by its rule over the kept scores after the run (`_kbest_scores_run`)
+    var topk = _mode(words) == SELECT_MODE_K_BEST
     var out = KbestStaged(-1, -1, -1, -1)
     if score == SELECT_SCORE_MI_CLASSIF or score == SELECT_SCORE_MI_REGRESSION:
         var cont = List[Int](capacity=d)
@@ -256,14 +310,16 @@ def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], cla
         else:
             # SELECT_KBEST_SCORE_COUNT words (the public f_regression / r_regression, lane L6g): their center and
             # force_finite; SelectKBest's seven words: both True, as `_select_fit` called `_pearson`.
-            var center = len(words) < SELECT_KBEST_SCORE_COUNT or words[7] != 0.0
-            var finite = len(words) < SELECT_KBEST_SCORE_COUNT or words[8] != 0.0
+            # (lane w550-a2: a univariate selector's nine words carry its rule there, not center / force_finite)
+            var fn_words = _score_fn(words)
+            var center = not fn_words or words[7] != 0.0
+            var finite = not fn_words or words[8] != 0.0
             plan = score_pearson_stage(prog, ScorePearson(n, d, 0, 1, center, finite,
                                                           (fam & _IDN_SELECT_BLOCKED) != 0))
         out.scores = plan.extra if score == SELECT_SCORE_R_REGRESSION else plan.scores
         out.pvalues = -1 if score == SELECT_SCORE_R_REGRESSION else plan.pvalues
         out.extra = plan.extra
-    if not keep_all and k_ok:
+    if topk and not keep_all and k_ok:
         out.mask = score_topk_stage(prog, out.scores, 0, d, k)
     return out
 
@@ -419,11 +475,25 @@ def _mint(var words: List[Float64]) raises -> Int:
 
 
 def _kind_name(kind: Int) -> String:
-    return String("SelectKBest") if kind == SELECT_KIND_KBEST else String("VarianceThreshold")
+    if kind == SELECT_KIND_KBEST:
+        return String("SelectKBest")
+    if kind == SELECT_KIND_PERCENTILE:
+        return String("SelectPercentile")
+    if kind == SELECT_KIND_FPR:
+        return String("SelectFpr")
+    if kind == SELECT_KIND_FDR:
+        return String("SelectFdr")
+    if kind == SELECT_KIND_FWE:
+        return String("SelectFwe")
+    if kind == SELECT_KIND_GENERIC:
+        return String("GenericUnivariateSelect")
+    return String("VarianceThreshold")
 
 
 def _classif(words: List[Float64]) -> Bool:
-    return (Int(words[0]) == SELECT_KIND_KBEST
+    # SelectKBest and the univariate selectors on its body (lane w550-a2): f_classif / chi2 / mutual_info_classif read
+    # y as class codes
+    return (select_kind_univariate(Int(words[0]))
             and (Int(words[1]) == SELECT_SCORE_F_CLASSIF or Int(words[1]) == SELECT_SCORE_CHI2
                  or Int(words[1]) == SELECT_SCORE_MI_CLASSIF))
 
@@ -607,7 +677,7 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     var score = Int(slot[].words[1])
     var classif = _classif(slot[].words)
     if not call[].y.dense_host(MEMBER_I32 if classif else MEMBER_F32) or call[].y.cols != 1:
-        raise Error("TypeError: a SelectKBest member reads y as one dense host "
+        raise Error("TypeError: a " + estimator + " member reads y as one dense host "
                     + ("int32 class-code" if classif else "float32") + " column")
     # SELECT_Y_OF_ROWS: y is the fold's own targets (one per indexed row), else the whole X's.
     var y_of_rows = (call[].flags & SELECT_Y_OF_ROWS) != 0
@@ -621,12 +691,16 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
         y_at = Int(fold_y.unsafe_ptr())
     var scoped = _gathers(call[].route.flags)
     if classif and call[].classes < 1:
-        raise Error("member ABI: a SelectKBest member with a classification score needs call.classes")
-    var k = Int(slot[].words[2])
+        raise Error("member ABI: a " + estimator + " member with a classification score needs call.classes")
+    var k = _k_of(slot[].words)
     var keep_all = slot[].words[5] != 0.0
+    var mode = _mode(slot[].words)
+    # (lane w550-a2a: GenericUnivariateSelect's param='all' under a mode other than 'k_best', and a non-integer k_best
+    # param, fit as scikit-learn's do and raise where the mask is read: `_late_refusal`)
     # The door's order (`prep_encode_native_door` SelectKBest fit): the scores
     # run first, then chi2's non-negative check, then the k range refusal.
-    var k_ok = keep_all or (0 <= k and k <= d)
+    # (lane w550-a2: only the top-k rule has a k range; the other modes' parameters are their schema rows' ranges)
+    var k_ok = mode != SELECT_MODE_K_BEST or keep_all or (0 <= k and k <= d)
     if (call[].flags & SELECT_SCORES_IN_ARENA) != 0 and call[].fit_output != 0:
         raise Error("member ABI: SELECT_SCORES_IN_ARENA takes call.dst as the scoring arena (no fit_output)")
     if score == SELECT_SCORE_MI_CLASSIF or score == SELECT_SCORE_MI_REGRESSION:
@@ -662,7 +736,7 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
     if score == SELECT_SCORE_CHI2 and ap[plan.extra] != 0:
         # the device's count of negative column minima (one word)
         raise Error("ValueError: mojolearn: Input X must be non-negative.")
-    if at != 0 and len(slot[].words) == SELECT_KBEST_SCORE_COUNT:
+    if at != 0 and _score_fn(slot[].words):
         # A public score function's run (audit lane A6g, class A): its caller takes the scores and p-values from its
         # own arena (the door's `_take1`) and frees this state at once, so nothing is kept (no per-call copy of the
         # d scores, the d p-values, the support and the kept columns into a state nobody reads).
@@ -678,10 +752,7 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
         # After the scores are kept (the state stays unfitted): the door published scores_ / pvalues_ before this
         # refusal; SELECT_EXPORT_REFUSED reads them.
         raise Error("ValueError: mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
-    slot[].support = List[Float32](length=d, fill=Float32(1))
-    if not keep_all:
-        for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
-            slot[].support[j] = Float32(1) if ap[mo + j] != 0 else Float32(0)
+    _kbest_support(slot, ap, mo, d, keep_all)
     _ = arena^
     slot[].features = d
     slot[].scalars = [Float64(d)]
@@ -689,6 +760,63 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _transform_select(slot, call)
+
+
+def _late_refusal(slot: _Slot) -> String:
+    """scikit-learn's words where a p-value mode reads p-values its score function did not return (lane w550-a2a;
+    `_BaseFilter.fit` keeps pvalues_ None, then SelectFpr's mask `self.pvalues_ < self.alpha` and SelectFdr's / SelectFwe's
+    `len(self.pvalues_)` raise at transform, inverse_transform or get_support; GenericUnivariateSelect hands its
+    pvalues_ to the mode's selector): decided from the state itself (its kind, its mode word and its kept p-values),
+    so a saved and loaded state answers the same. Empty: none. A few compares, once per call."""
+    if not select_kind_univariate(slot[].kind()) or Int(slot[].words[0]) == SELECT_KIND_KBEST:
+        return String("")
+    var mode = _mode(slot[].words)
+    # GenericUnivariateSelect's param handed to its mode's selector (`_make_selector`): 'all' (word 5) is a number only
+    # to SelectKBest, and k_best slices an index array by it; scikit-learn's fit takes both, its mask's read raises
+    var generic_all = Int(slot[].words[0]) == SELECT_KIND_GENERIC and slot[].words[5] != 0.0
+    if Int(slot[].words[0]) == SELECT_KIND_GENERIC and mode == SELECT_MODE_K_BEST:
+        if not generic_all and slot[].words[_W_PARAM] != Float64(Int(slot[].words[_W_PARAM])):
+            return String("TypeError: slice indices must be integers or None or have an __index__ method")
+        return String("")
+    if generic_all and mode == SELECT_MODE_PERCENTILE:
+        return String("TypeError: unsupported operand type(s) for -: 'int' and 'str'")  # np.percentile(s, 100 - 'all')
+    if mode != SELECT_MODE_FPR and mode != SELECT_MODE_FDR and mode != SELECT_MODE_FWE:
+        return String("")
+    if len(slot[].pvalues) > 0 and len(slot[].pvalues) == len(slot[].variances):  # the d scores' p-values kept
+        if not generic_all:
+            return String("")
+        if mode == SELECT_MODE_FPR:  # pvalues_ < 'all'
+            return String("TypeError: ufunc 'less' did not contain a loop with signature matching types (<class "
+                          + "'numpy.dtypes.Float64DType'>, <class 'numpy.dtypes.StrDType'>) -> None")
+        if mode == SELECT_MODE_FDR:  # float(self.alpha)
+            return String("ValueError: could not convert string to float: 'all'")
+        return String("TypeError: unsupported operand type(s) for /: 'str' and 'int'")  # self.alpha / len(pvalues_)
+    if mode == SELECT_MODE_FPR:
+        if generic_all:
+            return String("TypeError: '<' not supported between instances of 'NoneType' and 'str'")
+        return String("TypeError: '<' not supported between instances of 'NoneType' and 'float'")
+    return String("TypeError: object of type 'NoneType' has no len()")
+
+
+def _kbest_support(slot: _Slot, ap: _F32P, mo: Int, d: Int, keep_all: Bool) raises:
+    """The fitted support of a univariate state, after its scores (and p-values) are kept (lane w550-a2, ONE BODY):
+    the top-k rule reads the device's top-k mask at `mo` (SelectKBest's, as before; every column for 'all'); every
+    other mode its rule over the kept scores / p-values (x_prep/select_rule.mojo `select_univariate_support`, scikit-
+    learn's `_get_support_mask`; its refusal of absent p-values leaves the state unfitted with its scores kept, as the
+    k range refusal does). Once per fit, over the d features."""
+    var mode = _mode(slot[].words)
+    if mode != SELECT_MODE_K_BEST:
+        if _late_refusal(slot).byte_length() > 0:
+            # a p-value mode over a score function that returns none (mutual_info_*, r_regression): scikit-learn's
+            # fit succeeds and its mask's read raises (`_late_refusal`); every column stands in until then
+            slot[].support = List[Float32](length=d, fill=Float32(1))
+            return
+        slot[].support = select_univariate_support(mode, slot[].words[_W_PARAM], slot[].variances, slot[].pvalues, d)
+        return
+    slot[].support = List[Float32](length=d, fill=Float32(1))
+    if not keep_all:
+        for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
+            slot[].support[j] = Float32(1) if ap[mo + j] != 0 else Float32(0)
 
 
 def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bool, k_ok: Bool, y_at: Int,
@@ -764,10 +892,7 @@ def _kbest_mi_run(slot: _Slot, call: _Call, mut prog: EncProgram, staged: KbestS
         # After the scores are kept (the state stays unfitted): the door published scores_ (and pvalues_ None)
         # before this refusal; SELECT_EXPORT_REFUSED reads them.
         raise Error("ValueError: mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
-    slot[].support = List[Float32](length=d, fill=Float32(1))
-    if not keep_all:
-        for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
-            slot[].support[j] = Float32(1) if ap[mo + j] != 0 else Float32(0)
+    _kbest_support(slot, ap, mo, d, keep_all)  # lane w550-a2: the mode's rule (no p-values: the p-value modes refuse)
     _ = arena^
     slot[].features = d
     slot[].scalars = [Float64(d)]
@@ -892,6 +1017,9 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    var late = _late_refusal(slot)  # lane w550-a2a: a p-value mode without p-values raises here, as scikit-learn's
+    if late.byte_length() > 0:
+        raise Error(late^)
     var given = (call[].flags & SELECT_COLUMNS_GIVEN) != 0
     if given:
         _rows_only(call, estimator)
@@ -1034,7 +1162,7 @@ def _export(slot: _Slot, call: _Call) raises:
                             or block == SELECT_BLOCK_PVALUES))
         if not refused:
             raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
-    var count = 4 if slot[].kind() == SELECT_KIND_KBEST else 3
+    var count = 4 if select_kind_univariate(slot[].kind()) else 3  # lane w550-a2: every univariate kind has p-values
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
@@ -1074,7 +1202,7 @@ def _import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: the " + estimator + " scalars block is one host float64 word")
         slot[].scalars = [MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[]]
     elif (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT
-            or (block == SELECT_BLOCK_PVALUES and slot[].kind() == SELECT_KIND_KBEST)):
+            or (block == SELECT_BLOCK_PVALUES and select_kind_univariate(slot[].kind()))):
         var size = call[].x.rows * call[].x.cols
         var words = List[Float32](length=size, fill=Float32(0))
         if size > 0:
@@ -1098,7 +1226,9 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a fitted " + estimator + " state needs its support mask, one word per feature")
     slot[].features = d
     _keep_columns(slot)
-    if len(slot[].columns) == 0 and slot[].kind() != SELECT_KIND_KBEST:
+    # (a univariate selector may keep no column: SelectKBest(k=0), SelectPercentile(percentile=0), an alpha no p-value
+    # passes; lane w550-a2)
+    if len(slot[].columns) == 0 and not select_kind_univariate(slot[].kind()):
         raise Error("ValueError: mojolearn: no features were selected")
     slot[].fitted = True
 
@@ -1199,6 +1329,26 @@ def _select_member(operation: Int, address: Int) raises -> Int:
                             + "thirteen and a word per column: mutual_info's)")
             if source[1] < 0.0 or source[1] > 5.0:
                 raise Error("member ABI: unknown SelectKBest score_func code")
+        elif select_kind_univariate(Int(source[0])) and source[0] == Float64(Int(source[0])):
+            # lane w550-a2: SelectPercentile, SelectFpr, SelectFdr, SelectFwe, GenericUnivariateSelect (module note)
+            var kind = Int(source[0])
+            if call[].param_count != SELECT_UNIVARIATE_PARAM_COUNT:
+                raise Error("member ABI: a " + _kind_name(kind) + " member takes nine parameters")
+            if source[1] < 0.0 or source[1] > 5.0:
+                raise Error("member ABI: unknown " + _kind_name(kind) + " score_func code")
+            var mode = source[_W_MODE]
+            var fixed = -1.0
+            if kind == SELECT_KIND_PERCENTILE:
+                fixed = Float64(SELECT_MODE_PERCENTILE)
+            elif kind == SELECT_KIND_FPR:
+                fixed = Float64(SELECT_MODE_FPR)
+            elif kind == SELECT_KIND_FDR:
+                fixed = Float64(SELECT_MODE_FDR)
+            elif kind == SELECT_KIND_FWE:
+                fixed = Float64(SELECT_MODE_FWE)
+            if mode != Float64(Int(mode)) or mode < 0.0 or mode > Float64(SELECT_MODE_FWE) or (fixed >= 0.0
+                                                                                              and mode != fixed):
+                raise Error("member ABI: a " + _kind_name(kind) + " member's mode word is not its rule")
         else:
             raise Error("member ABI: unknown or unpublished Select member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
@@ -1214,8 +1364,17 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    if slot[].fitted and (operation == MEMBER_OP_INVERSE_TRANSFORM or operation == MEMBER_OP_PREDICT
+                          or (operation == MEMBER_OP_EXPORT and call[].block == SELECT_BLOCK_SUPPORT
+                              and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0)):
+        # THE MASK'S REFUSAL AT ITS READ (lane w550-a2a): scikit-learn raises a p-value mode's absent p-values where
+        # `_get_support_mask` reads them (inverse_transform, get_support here; transform in `_transform_select`, which
+        # fit_transform reaches too), not at fit (`_late_refusal`)
+        var late = _late_refusal(slot)
+        if late.byte_length() > 0:
+            raise Error(late^)
     if operation == MEMBER_OP_FIT:
-        if slot[].kind() == SELECT_KIND_KBEST:
+        if select_kind_univariate(slot[].kind()):  # SelectKBest and the univariate selectors on its body
             _fit_kbest(slot, call)
         else:
             _fit_variance(slot, call)

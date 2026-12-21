@@ -9,7 +9,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from survival.survival_device import run_device
+from survival.cox_resid_device import survival_run_device
 from survival.native_abi import SURVIVAL_NATIVE_ABI, SURVIVAL_OP_DEVICE_RUN
 
 
@@ -20,7 +20,8 @@ def survival_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             raise Error("survival native ABI: invalid request")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        run_device(a[0], p[0])
+        # task T17: survival/cox_resid_device.mojo takes RUN_COX_RESID and hands every other request to `run_device`
+        survival_run_device(a[0], p[0])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:
