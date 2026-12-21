@@ -12,6 +12,7 @@ cluster family alone (AGENTS.md part 4). The numeric contract is in fp_items.moj
 from std.bit import pop_count
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_mul_add
+from neighbors.impl.distance.detail.distance_cells import dot_norms_rows  # lane w530-t4: the one fold of the three sums
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
 comptime IP = MutPointer[Int32, MutAnyOrigin]
@@ -158,16 +159,14 @@ def fp_tanimoto_dense_cell(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
     ascending, each step one fused multiply-add (`identical_mul_add`) and
     `ftz`'d, then one division. On 0/1 rows every sum is an exact integer, so
     the value is the bit Tanimoto of `fp_tanimoto_cell`; on counts it is the
-    continuous Tanimoto. Two all-zero rows are identical (1)."""
-    var xy = Float32(0)
-    var xx = Float32(0)
-    var yy = Float32(0)
-    for f in range(d):
-        var a = ftz(x.unsafe_load(i * d + f))
-        var b = ftz(y.unsafe_load(j * d + f))
-        xy = ftz(identical_mul_add(a, b, xy))
-        xx = ftz(identical_mul_add(a, a, xx))
-        yy = ftz(identical_mul_add(b, b, yy))
+    continuous Tanimoto. Two all-zero rows are identical (1). The three sums
+    are distance_cells.mojo `dot_norms_rows` (lane w530-t4: the one fold of the
+    cosine similarity and the cosine distances, the same statements this cell
+    spelled, no bit moves)."""
+    var s = dot_norms_rows(x, i * d, y, j * d, d)
+    var xy = s[0]
+    var xx = s[1]
+    var yy = s[2]
     var den = ftz(ftz(xx + yy) - xy)
     if den == Float32(0):
         return Float32(1)

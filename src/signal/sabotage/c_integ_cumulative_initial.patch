@@ -1,0 +1,9 @@
+diff --git a/signal/integ_body.mojo b/signal/integ_body.mojo
+--- a/signal/integ_body.mojo
++++ b/signal/integ_body.mojo
+@@ -227,4 +227,4 @@
+     var t_end = min(integ_terms(INTEG_TRAPEZOID, n), (c + 1) * INTEG_CHUNK)
+     for t in range(c * INTEG_CHUNK, t_end):  # the run's terms, ascending
+         flags |= tz_add(integ_term(INTEG_TRAPEZOID, y, x, has_x, dx, xb, xs, line, n, inner, t), hi, lo)
+-        dst.unsafe_store(integ_at(line, t + off, m, inner), tz_value(hi, lo, flags))
++        dst.unsafe_store(integ_at(line, t, m, inner), tz_value(hi, lo, flags))  # SABOTAGE coverage-c-integ-cumulative-initial (lane w530-t15, 2026-12-20): the running sums ignore initial=0's leading word, both columns (integrate.cumulative_trapezoid)

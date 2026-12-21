@@ -4,6 +4,7 @@
 """The Slepian tapers on the host column (lane new-signal, 2026-12-06): signal/dpss.mojo's units across the host
 cores, the device kernels' bodies (signal/device/dpss_device.mojo), so every word is the device's.
 
+  the matrix         the design's T as two arrays (one word pair per point, across the cores)
   eigenvalues        one task per taper (bisection; independent)
   tapers             one task per taper (inverse iteration; independent)
   ratios             the lags (taper x lag) across the cores, then one task per taper (the ascending dot)
@@ -15,7 +16,8 @@ from core.host_parallel import host_parallelize
 from core.d64_words import D64, D64_ONE
 from signal.design_words import DW
 from signal.dpss import (
-    DPSS_NORM_L2, DPSS_NORM_SUBSAMPLE, DPSS_WS_PER_POINT, dpss_extended, dpss_cosw, dpss_eig_unit, dpss_vec_unit,
+    DPSS_NORM_L2, DPSS_NORM_SUBSAMPLE, DPSS_WS_PER_POINT, dpss_extended, dpss_cosw, dpss_de_unit, dpss_eig_unit,
+    dpss_vec_unit,
     dpss_lag_unit, dpss_ratio_unit, dpss_max_unit, dpss_subsample_term, dpss_correction, dpss_out_unit,
 )
 
@@ -41,11 +43,22 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
         return
     var m = dpss_extended(length, sym)
     var cosw = dpss_cosw(nw, m)
+    # the design's T as two arrays (core/tridiag64.mojo's form), the points across the cores
+    var dl = List[UInt64](length=m, fill=0)
+    var el = List[UInt64](length=m, fill=0)
+    var dp = DW(unsafe_from_address=Int(dl.unsafe_ptr()))
+    var ep = DW(unsafe_from_address=Int(el.unsafe_ptr()))
+
+    def de_task(c: Int) {imm dp, imm ep, imm m, imm cosw}:
+        for t in range(c * DPSS_CHUNK, min((c + 1) * DPSS_CHUNK, m)):  # the task's points
+            dpss_de_unit(t, m, cosw, dp, ep)
+
+    host_parallelize(de_task, _tasks(m))
     var lam = List[UInt64](length=kmax, fill=0)
     var lp = DW(unsafe_from_address=Int(lam.unsafe_ptr()))
 
-    def eig_task(k: Int) {imm lp, imm m, imm cosw}:
-        lp[k] = dpss_eig_unit(k, m, cosw)
+    def eig_task(k: Int) {imm lp, imm m, imm dp, imm ep}:
+        lp[k] = dpss_eig_unit(k, m, dp, ep)
 
     host_parallelize(eig_task, kmax)
     var tap = List[UInt64](length=kmax * m, fill=0)
@@ -53,8 +66,8 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
     var ws = List[UInt64](length=kmax * m * DPSS_WS_PER_POINT, fill=0)
     var wp = DW(unsafe_from_address=Int(ws.unsafe_ptr()))
 
-    def vec_task(k: Int) {imm lp, imm m, imm cosw, imm tp, imm wp}:
-        dpss_vec_unit(k, m, cosw, lp[k], wp + k * m * DPSS_WS_PER_POINT, tp)
+    def vec_task(k: Int) {imm lp, imm m, imm dp, imm ep, imm tp, imm wp}:
+        dpss_vec_unit(k, m, dp, ep, lp[k], wp + k * m * DPSS_WS_PER_POINT, tp)
 
     host_parallelize(vec_task, kmax)
     if want_ratios:
@@ -99,3 +112,5 @@ def dpss_host(length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios
     _ = len(lam)  # read by the tasks above
     _ = len(tap)
     _ = len(ws)
+    _ = len(dl)  # the design's T, read by the eigenvalue and taper tasks above
+    _ = len(el)

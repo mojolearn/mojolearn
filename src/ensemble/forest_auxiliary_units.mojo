@@ -9,6 +9,13 @@ from checks.numerics import ftz, identical_div
 
 comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
 comptime AuxF32 = MutPointer[Float32, MutAnyOrigin]
+# (lane w520-s4a) the later bodies' imports, kept below the header the fault arms' hunks read
+from core.host_parallel import host_parallelize
+from core.soft_f64 import sf64_log
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.philox import uniform_int_host, RNG_STRIDE
+from extratrees.checks.pcg_rng import row_sample_seed
+from ensemble.host.oob import rf_host_oob_masked
 
 @always_inline
 def _aux_key(x: Float32) -> UInt32:
@@ -107,3 +114,151 @@ def forest_auxiliary_host(forest: List[Int], x: Int, leaf_out: Int, prefix_out: 
         if not ok:
             raise Error("forest auxiliary outputs require valid finite trees and input")
     _ = sums^  # segfaults-4: written only through `totals`; keep it alive past the row loop
+
+
+# ---- DECISION PATH (lane w520-s4a): scikit-learn's decision_path of a flat forest, the CSR indicator of the nodes each
+# row passes through, root first within each tree, a tree's node columns from its `offsets` start. The one body of the
+# device (ensemble/forest_auxiliary_device.mojo `forest_decision_path_device`) and the host column
+# (`forest_decision_path_host`): a row's path through tree t is its leaf (the traversal `forest_auxiliary_row`
+# reaches) and the leaf's ancestors in the parent table the caller builds once from left_child (a driver pass over
+# the model's nodes).
+comptime AuxI64 = MutPointer[Int64, MutAnyOrigin]
+#: the two phases of one decision_path: the row starts (indptr, rows + 1 int64 words), then the columns (indices)
+comptime FOREST_PATH_STARTS = 0
+comptime FOREST_PATH_COLUMNS = 1
+
+
+@always_inline
+def forest_path_length(parent: AuxI32, lo: Int, leaf: Int) -> Int:
+    """The nodes of a path from tree-local node `leaf` up to its root (the tree's nodes start at `lo`)."""
+    var n = 0
+    var node = leaf
+    while node >= 0:
+        n += 1
+        node = Int(parent[lo + node])
+    return n
+
+
+@always_inline
+def forest_path_write(parent: AuxI32, lo: Int, leaf: Int, depth: Int, columns: AuxI64, at: Int):
+    """The path's `depth` node columns, root first, into columns[at .. at + depth)."""
+    var node = leaf
+    var k = at + depth - 1
+    while node >= 0:
+        columns[k] = Int64(lo + node)
+        k -= 1
+        node = Int(parent[lo + node])
+
+
+def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int, features: Int, trees: Int,
+                              outputs: Int, rf_input: Bool, phase: Int, starts: Int, columns: Int) raises:
+    """The host column's decision_path (the section note): the leaves by `forest_auxiliary_host`, then phase
+    FOREST_PATH_STARTS the row starts (`starts`, rows + 1 int64, the running sum serial by nature) or
+    FOREST_PATH_COLUMNS the columns (`columns`, the row starts read back from `starts`)."""
+    if rows == 0:
+        return
+    var leaves = List[Int32](length=rows * trees, fill=Int32(0))
+    forest_auxiliary_host(forest, x, Int(leaves.unsafe_ptr()), 0, 0, rows, features, trees, outputs, rf_input)
+    var up = AuxI32(unsafe_from_address=parent)
+    var first = AuxI32(unsafe_from_address=forest[0])
+    var row_starts = AuxI64(unsafe_from_address=starts)
+    var leaf_of = leaves.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = host_predict_task_count_work(rows, rows * trees)
+    var chunk = host_predict_chunk(rows, tasks)
+    var columns_p = columns
+    var phase_starts = phase == FOREST_PATH_STARTS
+
+    def task(unit: Int) {imm up, imm first, imm row_starts, imm leaf_of, imm chunk, imm rows, imm trees, imm columns_p,
+                         imm phase_starts}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            if phase_starts:
+                var n = 0
+                for t in range(trees):  # small-loop(the trees of one row)
+                    n += forest_path_length(up, Int(first[t]), Int(leaf_of[r * trees + t]))
+                row_starts[r + 1] = Int64(n)
+            else:
+                var out = AuxI64(unsafe_from_address=columns_p)
+                var at = Int(row_starts[r])
+                for t in range(trees):  # small-loop(the trees of one row)
+                    var lo = Int(first[t])
+                    var leaf = Int(leaf_of[r * trees + t])
+                    var depth = forest_path_length(up, lo, leaf)
+                    forest_path_write(up, lo, leaf, depth, out, at)
+                    at += depth
+
+    host_parallelize(task, tasks)
+    if phase_starts:
+        row_starts[0] = 0
+        for r in range(rows):  # native data loop (the running sum of the row counts: serial by nature)
+            row_starts[r + 1] += row_starts[r]
+    _ = len(leaves)
+
+
+# ---- PREDICT_LOG_PROBA (lane w520-s4a): the natural log of a classifier's float64 probabilities, in soft binary64
+# (core/soft_f64.mojo `sf64_log`: integer arithmetic, so every vendor, Apple's included, and every CPU write the same
+# words; log 0 is -inf). The device (`forest_log_proba_device`) and the host column call this body.
+
+
+@always_inline
+def forest_log_word(p: Float64) -> Float64:
+    return bitcast[DType.float64](sf64_log(bitcast[DType.uint64](p)))
+
+
+def forest_log_proba_host(buf: Int, n: Int):
+    """In place over n float64 words, contiguous ranges across the host workers."""
+    var values = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=buf)
+    var tasks = host_predict_task_count_work(n, 64 * n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(unit: Int) {imm values, imm chunk, imm n}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's words)
+            values[i] = forest_log_word(values[i])
+
+    host_parallelize(task, tasks)
+
+
+# ---- THE EXTRATREES OUT-OF-BAG PASS (lane w520-s4a, XT_FOREST_ET_OOB): ExtraTrees(bootstrap=True, oob_score=True)'s
+# oob_decision_function_ / oob_prediction_ and oob_score_, after the fit, over the flat forest it exported. The in-bag
+# masks are the ExtraTrees fit's own draws regenerated from its seed (`randomforest.cuh` `get_row_sample`: Philox
+# `uniformInt` under `row_sample_seed(seed, tree)` with the pinned stride, extratrees/impl/randomforest/randomforest.mojo
+# `row_sample_for_host`, bit-identical to the device draw the builder fills); the outputs and the score are the RF
+# out-of-bag body's (ensemble/host/oob.mojo `rf_host_oob_masked` here, ensemble/oob_device.mojo's kernels on the
+# device): one body for both forests. Nothing is kept per fit.
+
+
+def forest_et_oob_sampled(rows: Int, max_samples: Int) -> Int:
+    """The rows a bootstrap tree draws: `max_samples` (a count) or every row (0), as `resolve_n_sampled_rows`."""
+    return rows if max_samples <= 0 else max_samples
+
+
+def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows: Int, cols: Int, classifier: Bool,
+                       y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, dst: Int,
+                       score: Int) raises -> Int:
+    """The pass on the host column: the masks (the draws split over the host workers by tree), then
+    `rf_host_oob_masked` over row-major X. Answers the valid rows."""
+    var sampled = forest_et_oob_sampled(rows, max_samples)
+    var masks = List[UInt8](length=max(trees * rows, 1), fill=UInt8(0))
+    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(masks.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(trees, trees * sampled)
+    var chunk = host_predict_chunk(trees, tasks)
+
+    def mark(task: Int) {imm mp, imm chunk, imm trees, imm rows, imm sampled, imm seed, imm tree_start}:
+        for tree in range(task * chunk, min((task + 1) * chunk, trees)):  # native data loop (trees)
+            try:
+                var draw = uniform_int_host(UInt64(Int(row_sample_seed(seed, Int32(tree_start + tree)))), UInt64(0),
+                                            RNG_STRIDE, sampled, Int32(0), Int32(rows))
+                for i in range(len(draw)):  # native data loop (one tree's draw)
+                    mp[tree * rows + Int(draw[i])] = UInt8(1)
+            except:
+                pass  # the draw raises only for rows == 0, refused before the fit
+
+    host_parallelize(mark, tasks)
+    var valid: Int
+    if classifier:
+        valid = rf_host_oob_masked[True](forest[0], forest[1], forest[2], forest[3], forest[4], trees, outputs,
+            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score)
+    else:
+        valid = rf_host_oob_masked[False](forest[0], forest[1], forest[2], forest[3], forest[4], trees, outputs,
+            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score)
+    _ = len(masks)
+    return valid

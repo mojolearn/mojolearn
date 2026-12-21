@@ -1,0 +1,13 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+index 5690bdb1b4..2a9e754d79 100644
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -2210,7 +2210,7 @@ def leaf_kernel[
+                 m_bad = Int32(1)
+             else:
+                 m_q += qn
+-                m_z += qn * Int64(Int32(rf))
++                m_z += 2 * qn * Int64(Int32(rf))  # SABOTAGE (lane w520-s4a): every second moment doubled
+         j += Int(block_dim.x)
+     barrier()
+     comptime if LEAF_MOMENTS:

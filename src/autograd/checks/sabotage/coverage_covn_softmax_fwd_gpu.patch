@@ -7,7 +7,7 @@ index a09e10d858..2ae3b0bb5c 100644
  from std.math import nan
  from sequence.ops import Args, FP, ld, st, add, sub, mul
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
- from sequence.fold32 import FOLD_L, tree32
+ from core.fold32 import FOLD_L, tree32
  from core.lse_line import (
      lse_exp, lse_div, lse_line_max, lse_line_expsum, lse_softmax_from_max, lse_log_softmax_from_max,
 @@ -103,6 +104,9 @@ def row_softmax_fwd(t: Int, a: Args):

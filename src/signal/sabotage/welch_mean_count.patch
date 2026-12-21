@@ -1,12 +1,12 @@
 diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
 --- a/signal/sig_body.mojo
 +++ b/signal/sig_body.mojo
-@@ -292,7 +292,7 @@
-         total = ftz(total + v)
-         if detrend == SIG_DETREND_LINEAR:
-             tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
--    stats.unsafe_store(2 * u, ftz(identical_div(total, Float32(nperseg))))
-+    stats.unsafe_store(2 * u, ftz(identical_div(total, Float32(nperseg + 1))))  # SABOTAGE signal-welch-trend (lane cov-nf-a): the segment mean divides by nperseg + 1, both columns
-     var slope = Float32(0)
-     if detrend == SIG_DETREND_LINEAR:
+@@ -314,7 +314,7 @@
+ def trend_finish(total: Float32, tilt: Float32, count: Int, linear: Bool, sxx: Float32, mut mean: Float32,
+                  mut slope: Float32):
+     """The piece's mean and slope from its met sums (slope +0 unless linear with at least two samples)."""
+-    mean = ftz(identical_div(total, Float32(count)))
++    mean = ftz(identical_div(total, Float32(count + 1)))  # SABOTAGE signal-welch-trend (lane cov-nf-a; recut on the one trend body, lane w530-t15): a piece's mean divides by count + 1, both columns (welch, periodogram, spectrogram, csd, stft, the multitaper means and detrend)
+     slope = Float32(0)
+     if linear and count > 1:
          slope = ftz(identical_div(tilt, sxx))

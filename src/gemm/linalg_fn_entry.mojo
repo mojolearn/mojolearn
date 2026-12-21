@@ -35,7 +35,7 @@ The same kernels on the same words in the same order: bits unchanged against the
   11  linalg.dequantize_int15               `_lin_dequantize_int15` (:811)
   12  linalg.matmul_int15                   `_lin_matmul_int15` (:863), `_lin_int15_operand` (:832)
   13  linalg.qr                             bindings/linalg_ops_decomp_door.mojo `_lin_qr` (:496), `_lin_qr_q`, `_lin_qr_kit`
-  14  linalg.eigh                           `_lin_eigh` (:355)
+  14  linalg.eigh                           `_lin_eigh` (:355); audit w530-t8a: scipy.linalg.eigh's signature (`_eigh`)
   15  linalg.svdvals                        `_lin_svdvals` (:252), `lin_svdvals_of` (:228)
   16  linalg.svd                            `_lin_svd` (:621), `_lin_svd_kit` (:584)
   17  linalg.expm                           bindings/pkpd_native_door.mojo `_pk_expm` (:109)
@@ -59,6 +59,15 @@ The same kernels on the same words in the same order: bits unchanged against the
   33  linalg.cholesky                       (lane w530-t6) the table's LIN_OP_CHOL_FACTOR: the Cholesky estimator's body
   34  linalg.cho_factor                     (lane w530-t6) op 33 plus the lower flag
   35  linalg.cho_solve                      (lane w530-t6) the table's LIN_OP_CHOL_SOLVE: the estimator's solve
+  36  linalg.eigvalsh                       (audit w530-t8a) op 14's `_eigh` with eigvals_only (SciPy's second name)
+  37  linalg.pinv                           (lane w530-t13, scipy.linalg's; renumbered from 36 by audit w530-t13a when
+                                            t8a's eigvalsh took 36) op 16's thin SVD on the kit, the pinv cell
+  38  linalg.norm                           (lane w530-t13, scipy.linalg's) the kit's XD_NORM (x_decomp/norm_cell.mojo);
+                                            the singular-value orders through op 15's svdvals body
+  39  linalg.polar                          (lane w530-t13, scipy.linalg's) op 16's thin SVD, then two GEMMs
+  40  linalg.orthogonal_procrustes          (lane w530-t13, scipy.linalg's) one GEMM, op 16's SVD, one GEMM, XD_NORM
+  (linalg.inv, det, slogdet and cond are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's and
+  solve's routes; audit w530-t13a moved cond there so its inverse is linalg.inv's)
 
 THE REQUEST (all words borrowed until return; the generic call keeps every buffer):
   addresses (LINALG_FN_ADDRESSES):
@@ -73,7 +82,7 @@ THE REQUEST (all words borrowed until return; the generic call keeps every buffe
              the extents, Int64; 0 not given), which is the input's rank_pack / extents_pack words at ints 16 + 9 j
      21      a TEXT value lent by address (lowbit.pack_one's `name`), its byte count in ints 15
      22      the ARRAY LIST of a dict of named tensors (LINALG_FN_LIST_WORDS; its count is the table's word 0)
-     23      reserved (0)
+     23      a second value lent by address (float64 words: eigh / eigvalsh's subset_by_value; its count in ints 7)
   ints (LINALG_FN_INTS): 0 .. 7 the params of the op (below), 8 .. 13 the dtype of input 0 .. 5 (MEMBER_* codes;
      LINALG_FN_DT_BF16 / LINALG_FN_DT_I8 for bfloat16 bits / int8 codes, SHARED NEED N1), 14 the column's
      capabilities (the route row's word: LINALG_FN_CAP_BF16), 15 a lent count, 16 + 9 j ..
@@ -104,6 +113,15 @@ from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16,
 )
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
+# lane w530-t13: linalg.pinv / norm / polar / orthogonal_procrustes (ops 37-40) and the SVD and QR sign rules
+from x_decomp.linalg_ops_kit_run import OP_MUL, OP_SELECT, OP_RECIP
+from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
+from x_decomp.norm_cell import NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_NONZERO, NORM_POWP
+# audit w530-t13a: numpy's norm orders over XD_NORM and the svdvals body, one module linalg.norm and linalg.cond share
+from x_decomp.matrix_norm_run import (
+    NORM_ORD_NONE, NORM_ORD_NUMBER, NORM_ORD_FRO, NORM_ORD_NUC, NORM_ORD_F, norm_inf64, norm_reduce_into,
+    matrix_ord_ok, matrix_norms,
+)
 # lane w530-t6: SciPy's triangular solve and Cholesky functions over the column's linalg table (ops 32-35 below)
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_TRSM, LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
 from core.host_finite_scan import host_all_finite_f32
@@ -125,7 +143,7 @@ from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 36
+comptime LINALG_FN_OPERATION_COUNT = 41
 comptime LINALG_FN_ADDRESSES = 24
 #: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
 #: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
@@ -137,7 +155,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -187,6 +205,13 @@ comptime LINALG_FN_SOLVE_TRIANGULAR = 32
 comptime LINALG_FN_CHOLESKY = 33
 comptime LINALG_FN_CHO_FACTOR = 34
 comptime LINALG_FN_CHO_SOLVE = 35
+comptime LINALG_FN_EIGVALSH = 36
+# lane w530-t13 (2026-12-20): scipy.linalg's pinv, norm, polar and orthogonal_procrustes (audit w530-t13a: 37-40, after
+# t8a's eigvalsh took 36; linalg.cond moved to the decomposition table's operation 10)
+comptime LINALG_FN_PINV = 37
+comptime LINALG_FN_NORM = 38
+comptime LINALG_FN_POLAR = 39
+comptime LINALG_FN_PROCRUSTES = 40
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -1191,30 +1216,243 @@ def _svdvals(a: _IntP, q: _IntP) raises:
     _svdvals_into(a, shape[0], shape[1], String("values"))
 
 
-def _eigh(a: _IntP, q: _IntP) raises:
-    """Op 14 `eigh(a, UPLO, *, device)` (`_lin_eigh`, `_lin_eigh_admit`, `_lin_eigh_of`): int 0 UPLO (1 'L', 2 'U');
-    outputs 0 w (n, ascending), 1 v (n x n)."""
+#: scipy.linalg.eigh's request (audit w530-t8a; core/schema/functions/linalg.json eigh's note): ints 0 .. 7, the lent
+#: subsets at addresses 14 (int 15 its count) and 23 (int 7 its count), the driver's code at float 0
+comptime _EIGH_Q_LOWER = 0
+comptime _EIGH_Q_VALUES_ONLY = 1
+comptime _EIGH_Q_TYPE = 2
+comptime _EIGH_Q_CHECK_FINITE = 3
+comptime _EIGH_Q_INDEX = 4
+comptime _EIGH_Q_INDEX_EXACT = 5
+comptime _EIGH_Q_VALUE = 6
+comptime _EIGH_Q_VALUE_COUNT = 7
+comptime _EIGH_A_INDEX = 14
+comptime _EIGH_A_VALUE = 23
+comptime _EIGH_F_DRIVER = 0
+
+
+def _eigh_driver_name(code: Int) -> String:
+    """SciPy's driver name of a code (the schema's spellings: 1 ev, 2 evd, 3 evr, 4 evx, 5 gv, 6 gvd, 7 gvx)."""
+    if code == 1:
+        return "ev"
+    if code == 2:
+        return "evd"
+    if code == 3:
+        return "evr"
+    if code == 4:
+        return "evx"
+    if code == 5:
+        return "gv"
+    if code == 6:
+        return "gvd"
+    return "gvx"
+
+
+def _eigh_unpack_text(count: Int, generator: Bool) -> String:
+    """Python's words for `lo, hi = <count values>` (a generator's too-many form names no count)."""
+    if count < 2:
+        return "ValueError: not enough values to unpack (expected 2, got " + String(count) + ")"
+    if generator:
+        return "ValueError: too many values to unpack (expected 2)"
+    return "ValueError: too many values to unpack (expected 2, got " + String(count) + ")"
+
+
+def _eigh_int_of(x: Float64) raises -> Int:
+    """Python's int() of a float (toward zero), in its words for NaN and infinity. A finite float beyond the int64
+    range (Python's int is unbounded) is held at the range's edge: it is an index out of bounds either way."""
+    if x != x:
+        raise Error("ValueError: cannot convert float NaN to integer")
+    if abs(x) > Float64(1.7976931348623157e308):
+        raise Error("OverflowError: cannot convert float infinity to integer")
+    if x > Float64(9.2e18):
+        return Int(Float64(9.2e18))
+    if x < Float64(-9.2e18):
+        return Int(Float64(-9.2e18))
+    return Int(x)
+
+
+def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
+    """Ops 14 `eigh` and 36 `eigvalsh` (scipy.linalg.eigh / eigvalsh under `_apply_over_batch(('a', 2), ('b', 2))`;
+    audit w530-t8a: SciPy's signature, the linalg namespace being SciPy's): (a, b=None, *, lower=True,
+    eigvals_only=False, overwrite_a, overwrite_b, type=1, check_finite=True, subset_by_index=None,
+    subset_by_value=None, driver=None). ONE BODY: each matrix of the stack is the kit's eigh (XD_EIGH, the round-robin
+    Jacobi of `_lin_eigh`, uplo 1 for lower, 2 for upper: the old UPLO codes, so the default call keeps its words), its
+    ascending answer's selected columns packed. Fields w (the stack's extents, then M) and, unless eigvals_only, v
+    (the stack's extents, then (N, M)). SciPy's order: the driver's name (the schema), the stack's broadcast and
+    zero-size refusal, a's finiteness, a square, the empty matrix, b's checks, the two subsets, the driver's checks;
+    then this library's refusals of b (no generalized solver) and of a named LAPACK driver. Once per call outside the
+    stack's loop; the solves are the kit's (parallel inside)."""
+    var who = String("mojolearn.linalg.eigvalsh") if values_only else String("mojolearn.linalg.eigh")
+    var fname = String("eigvalsh") if values_only else String("eigh")
+    var eigvals_only = values_only or q[_EIGH_Q_VALUES_ONLY] != 0
+    var check_finite = q[_EIGH_Q_CHECK_FINITE] != 0
+    var uplo = 1 if q[_EIGH_Q_LOWER] != 0 else 2
+    _profile_dtype_refuse(String("a"), q[LINALG_FN_DTYPE0])
     var shape = linalg_fn_shape(a, 0)
-    _operand(String("a"), q[LINALG_FN_DTYPE0], shape)
-    var rows = shape[0]
-    var cols = shape[1]
-    if rows != cols:
-        # ValueError, as numpy / the deleted door raised it (lane gaps-core: the class word was lost)
-        raise Error("ValueError: mojolearn.linalg.eigh: a must be square, got " + String(rows) + " x " + String(cols))
-    if q[0] != 1 and q[0] != 2:
-        raise Error("ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'")
-    if not a[LINALG_FN_OUT0] or not a[LINALG_FN_OUT0 + 1]:
-        _layout()
+    var has_b = a[LINALG_FN_SHAPE0 + 1] != 0  # input 1's shape block: 0 when b is None
+    var bshape = linalg_fn_shape(a, 1) if has_b else List[Int]()
+    if has_b:
+        _profile_dtype_refuse(String("b"), q[LINALG_FN_DTYPE0 + 1])
+    # _apply_over_batch: a's and b's batches (the extents before the last two), broadcast; a zero-size batch refused
+    var abatch = _batch_of(shape, 2)
+    var bbatch = _batch_of(bshape, 2) if has_b else List[Int]()
+    var batched = len(abatch) > 0 or len(bbatch) > 0
+    var out_batch = _broadcast_batch(abatch, bbatch) if batched else List[Int]()
+    var items = _batch_items(fname, batched, out_batch)
+    # _asarray_validated(a, check_finite), then the square
+    var acount = linalg_fn_count(shape)
+    var finite = acount <= 0 or host_all_finite_f32(_f32_at(a, 0), acount)
+    if check_finite and not finite:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    var r = len(shape)
+    if r < 2 or shape[r - 1] != shape[r - 2]:
+        raise Error("ValueError: expected square \"a\" matrix")
+    var n = shape[r - 1]
+    var vshape = out_batch.copy()
+    if n == 0:
+        # SciPy's square empty matrix: w (0,), v (0, 0), before any other check
+        var wshape = out_batch.copy()
+        wshape.append(0)
+        linalg_fn_field(a, String("w"), MEMBER_F32, wshape, _f32_words(0))
+        if not eigvals_only:
+            vshape.append(0)
+            vshape.append(0)
+            linalg_fn_field(a, String("v"), MEMBER_F32, vshape, _f32_words(0))
+        return
+    if has_b:
+        var bcount = linalg_fn_count(bshape)
+        if check_finite and bcount > 0 and not host_all_finite_f32(_f32_at(a, 1), bcount):
+            raise Error("ValueError: array must not contain infs or NaNs")
+        var rb = len(bshape)
+        if rb < 2 or bshape[rb - 1] != bshape[rb - 2]:
+            raise Error("ValueError: expected square \"b\" matrix")
+        if bshape[rb - 1] != n:
+            raise Error("ValueError: wrong b dimensions (" + String(bshape[rb - 1]) + ", " + String(bshape[rb - 1])
+                + "), should be (" + String(n) + ", " + String(n) + ")")
+        var itype = q[_EIGH_Q_TYPE]
+        if itype < 1 or itype > 3:
+            raise Error("ValueError: \"type\" keyword only accepts 1, 2, and 3.")
+    # the subsets (SciPy reads each when it is truthy: a non-empty sequence)
+    var by_index = q[_EIGH_Q_INDEX] != 0 and q[LINALG_FN_COUNT] > 0 and a[_EIGH_A_INDEX] != 0
+    var by_value = q[_EIGH_Q_VALUE] != 0 and q[_EIGH_Q_VALUE_COUNT] > 0 and a[_EIGH_A_VALUE] != 0
+    var subset = q[_EIGH_Q_INDEX] != 0 or q[_EIGH_Q_VALUE] != 0
+    if by_index and by_value:
+        raise Error("ValueError: Either index or value subset can be requested.")
+    var first = 0
+    var m = n
+    var vlo = Float32(0.0)
+    var vhi = Float32(0.0)
+    if by_index:
+        var count = q[LINALG_FN_COUNT]
+        if count != 2:
+            raise Error(_eigh_unpack_text(count, True))
+        var lo = 0
+        var hi = 0
+        if q[_EIGH_Q_INDEX_EXACT] != 0:
+            var iv = _I64P(unsafe_from_address=a[_EIGH_A_INDEX])
+            lo = Int(iv[0])
+            hi = Int(iv[1])
+        else:
+            var fv = _F64P(unsafe_from_address=a[_EIGH_A_INDEX])
+            lo = _eigh_int_of(fv[0])
+            hi = _eigh_int_of(fv[1])
+        if not (0 <= lo and lo <= hi and hi < n):
+            raise Error("ValueError: Requested eigenvalue indices are not valid. Valid range is [0, " + String(n - 1)
+                + "] and start <= end, but start=" + String(lo) + ", end=" + String(hi) + " is given")
+        first = lo
+        m = hi - lo + 1
+    if by_value:
+        var count = q[_EIGH_Q_VALUE_COUNT]
+        if count != 2:
+            raise Error(_eigh_unpack_text(count, False))
+        var fv = _F64P(unsafe_from_address=a[_EIGH_A_VALUE])
+        var lo = fv[0]
+        var hi = fv[1]
+        # -inf <= lo < hi <= inf (a NaN bound fails every comparison)
+        if not (lo < hi):
+            raise Error("ValueError: Requested eigenvalue bounds are not valid. Valid range is (-inf, inf) and low < "
+                + "high, but low=" + String(lo) + ", high=" + String(hi) + " is given")
+        # LAPACK's single-precision driver compares in float32 (SciPy hands it vl, vu as REAL)
+        vlo = Float32(lo)
+        vhi = Float32(hi)
+    var driver = Int(f[_EIGH_F_DRIVER])
+    if driver != 0:
+        var name = _eigh_driver_name(driver)
+        if not has_b and driver >= 5:
+            raise Error("ValueError: " + name + " requires input b array to be supplied for generalized eigenvalue "
+                + "problems.")
+        if has_b and driver <= 4:
+            raise Error("ValueError: \"" + name + "\" does not accept input b array for standard eigenvalue problems.")
+        if subset and (driver == 1 or driver == 2 or driver == 5 or driver == 6):
+            raise Error("ValueError: \"" + name + "\" cannot compute subsets of eigenvalues")
+    if has_b:
+        raise Error("ValueError: " + who + ": the generalized problem (b given) is not available: this library has "
+            + "no generalized symmetric eigensolver. For type 1 with a positive definite b: L = linalg.cholesky(b, "
+            + "lower=True), C = linalg.solve_triangular(L, linalg.solve_triangular(L, a, lower=True).T, lower=True) "
+            + "(L^-1 a L^-T), w, y = linalg.eigh(C), v = linalg.solve_triangular(L, y, trans='T', lower=True)")
+    if driver != 0:
+        raise Error("ValueError: " + who + ": driver='" + _eigh_driver_name(driver) + "' is not available: this "
+            + "library computes the eigenvalues and eigenvectors by the round-robin Jacobi method (driver=None)")
+    if not finite:
+        # check_finite=False: SciPy's LAPACK answer is undefined on an infinity or NaN; the Jacobi has none
+        raise Error("ValueError: " + who + ": a must be finite (check_finite=False skips SciPy's check, whose LAPACK "
+            + "answer is then undefined; this library refuses instead)")
+    # every matrix of the stack: the kit's eigh, its selected values and columns copied once, straight from the kit
+    # into the fields (the no-subset call copies w and v once, as the old door copied them into its outputs).
+    # subset_by_value: each matrix's run of indices in (low, high], the same count for every matrix (SciPy stacks the
+    # results: numpy's words otherwise)
+    var cells = n * n
+    var firsts = List[Int](length=max(items, 1), fill=first)
+    var wout = _f32_words(0)
+    var vout = _f32_words(0)
     var kit = _kit(a)
     try:
-        var v = 0
-        var x = kit.borrow(a[LINALG_FN_IN0], rows, cols)
-        var w = kit.eigh(x, q[0], v)
-        if rows > 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[LINALG_FN_OUT0]), src=kit.ptr(w), count=rows)
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=a[LINALG_FN_OUT0 + 1]), src=kit.ptr(v), count=rows * rows)
+        var src = a[LINALG_FN_IN0]
+        for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel inside the kit)
+            var at = src + _bcast_index(item, out_batch, abatch) * cells * 4
+            var v = 0
+            var x = kit.borrow(at, n, n)
+            var w = kit.eigh(x, uplo, v)
+            var wsrc = kit.ptr(w)
+            if by_value:
+                var lo_k = 0
+                var hi_k = 0
+                for k in range(n):  # small-loop(one matrix's eigenvalues, ascending: two compares each)
+                    if wsrc[k] <= vlo:
+                        lo_k = k + 1
+                    if wsrc[k] <= vhi:
+                        hi_k = k + 1
+                var m_k = max(hi_k - lo_k, 0)
+                if item == 0:
+                    m = m_k
+                elif m_k != m:
+                    raise Error("ValueError: all input arrays must have the same shape")
+                firsts[item] = lo_k
+            if item == 0:
+                wout = _f32_words(items * m)
+                if not eigvals_only:
+                    vout = _f32_words(items * n * m)
+            var f0 = firsts[item]
+            if m > 0:
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(wout.unsafe_ptr()) + item * m * 4), src=wsrc + f0,
+                              count=m)
+            if not eigvals_only and m > 0:
+                var vsrc = kit.ptr(v)
+                var vdst = _F32P(unsafe_from_address=Int(vout.unsafe_ptr()) + item * n * m * 4)
+                if m == n:
+                    unsafe_memcpy(dest=vdst, src=vsrc, count=cells)
+                else:
+                    for i in range(n):  # small-loop(the rows: the selected columns of each, one copy)
+                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
     finally:
         kit.close()
+    var wshape = out_batch.copy()
+    wshape.append(m)
+    linalg_fn_field(a, String("w"), MEMBER_F32, wshape, wout^)
+    if not eigvals_only:
+        vshape.append(n)
+        vshape.append(m)
+        linalg_fn_field(a, String("v"), MEMBER_F32, vshape, vout^)
 
 
 def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
@@ -1240,13 +1478,38 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         # a wide R (M x N, upper trapezoidal) for 'r'; R of 'complete' has M rows, of 'reduced' K
         var r_rows = rows if (mode == 2 or mode == 0) else kk
         var r_cut = kit.triu(h, r_rows)
+        # lane w530-t13: THE SIGN RULE of every mode but 'raw' (the TSQR route's already): R's diagonal is made
+        # non-negative, its rows and Q's columns flipped together (Householder's geqrf leaves -sign(alpha) there)
+        var signs = _qr_diag_signs(kit, r_cut, kk)
+        var row_signs = _signs_to(kit, signs, kk, r_rows)
+        var row_column = kit.reshape(row_signs, r_rows, 1)
+        r_cut = kit.ew(OP_MUL, r_cut, row_column)
         if mode == 0:
             _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
             return
+        var q_cols = kit.c(factor)
+        var column_signs = _signs_to(kit, signs, kk, q_cols)
+        factor = kit.ew(OP_MUL, factor, column_signs)
         _kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
         _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
     finally:
         kit.close()
+
+
+def _qr_diag_signs(mut kit: LinKit, r: Int, k: Int) raises -> Int:
+    """lane w530-t13: -1 where R's diagonal entry i < k is negative, else +1 (zero, NaN and -0.0 keep their row):
+    a 1 x k matrix, the kit's strided diagonal through `neg_signs` (two elementwise launches; once per call)."""
+    var diagonal = kit.strided(r, k, kit.c(r) + 1, 0)
+    return kit.neg_signs(diagonal)
+
+
+def _signs_to(mut kit: LinKit, signs: Int, k: Int, width: Int) raises -> Int:
+    """The 1 x k signs extended to 1 x width with +1 (the rows of a complete R and the columns of a complete Q
+    beyond K pair with nothing)."""
+    if width <= k:
+        return signs
+    var ones = kit.constant(1.0, 1, width - k)
+    return kit.hstack2(signs, ones)
 
 
 def _qr_tsqr(a: _IntP, rows: Int, cols: Int) raises:
@@ -1301,13 +1564,100 @@ def _qr(a: _IntP, q: _IntP) raises:
     # phases (LIN_OP_LOAD / ON_LOADED / FREE) only to copy `a` with the GIL held; op 31 makes the same copy and runs the
     # same factorization in one call (gemm/host/linalg_dispatch.mojo `linalg_decomp_host_address`): same bits.
     _ = _lin_call(lin, LIN_OP_QR_R, [a[LINALG_FN_IN0], Int(r.unsafe_ptr())], [rows, cols])
-    _f32_field(a, String("R"), r, [cols, cols])
+    # lane w530-t13: the sign rule (`_qr_kit`): R's diagonal non-negative, on the kit (two elementwise launches and
+    # one product by the row signs; once per call)
+    var kit = _kit(a)
+    try:
+        var held = kit.borrow(Int(r.unsafe_ptr()), cols, cols)
+        var r_signs = _qr_diag_signs(kit, held, cols)
+        var r_column = kit.reshape(r_signs, cols, 1)
+        var signed = kit.ew(OP_MUL, held, r_column)
+        _kit_field(a, kit, signed, String("R"), [cols, cols])
+    finally:
+        kit.close()
+    _ = len(r)  # read by the kit through its address above
+
+
+def _svd_kit(
+    mut kit: LinKit, x: Int, rows: Int, cols: Int, full: Bool, hermitian: Bool, mut u: Int, mut s: Int, mut vt: Int
+) raises:
+    """THE SVD's one sequence on the kit (op 16's routes; lane w530-t13: moved out of `_svd` so linalg.pinv, polar and
+    orthogonal_procrustes factor exactly as linalg.svd does): the rows x cols float32 matrix at host address `x`
+    (rows, cols >= 1) into kit matrices U, S (1 x K, descending) and Vh. full_matrices=False of a tall matrix at most
+    TS_MAX_N wide: the SVD of the TSQR's R, then U = Q U_R; hermitian: through eigh (square only); else the tall
+    route (a wide matrix through its transpose). The signs are each route's own: `_svd_flip` makes them one rule."""
+    var rtol = Float64(LINALG_FN_SVD_NULL_RTOL)
+    if not hermitian and not full and _lin_tsqr_on(rows, cols):
+        # `_svd_tsqr`: the SVD of the TSQR's R, then U = Q U_R. R and U are kit stores (the same words the door's
+        # Lists held), so the result is a kit matrix like every other route's.
+        var r = kit.zeros(cols, cols)
+        var owner = entry_ref_call(kit.entry, XD_TSQR_R, [x, x, kit.addr(r)], [rows, cols, 0, 1], List[Float64]())
+        var c_store = List[Float32]()
+        var done = False
+        try:
+            var ur = lin_svd_tall_run(kit, r, False, rtol, s, vt)
+            # `_lin_out(kit, ur)`: U_R's words on the host (cols x cols), the C the TSQR applies
+            var count = kit.r(ur) * kit.c(ur)
+            c_store = List[Float32](unsafe_uninit_length=max(count, 1))  # unfilled, as `_lin_out`'s
+            if count > 0:
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(c_store.unsafe_ptr())), src=kit.ptr(ur),
+                              count=count)
+            done = True
+        finally:
+            if not done:
+                _tsqr_release(kit.entry, owner)
+        u = kit.zeros(rows, cols)
+        _ = entry_ref_call(kit.entry, XD_TSQR_Q, [Int(c_store.unsafe_ptr()), kit.addr(u)],
+                           [rows, cols, cols, owner], List[Float64]())
+        _ = len(c_store)  # read through its address above
+        return
+    if hermitian and rows != cols:
+        raise Error("mojolearn.linalg.svd: hermitian=True needs a square matrix")
+    if hermitian:
+        rtol = 0.0
+    var m = kit.borrow(x, rows, cols)
+    if hermitian:
+        u = lin_svd_hermitian_run(kit, m, rows, s, vt)
+    elif rows >= cols:
+        u = lin_svd_tall_run(kit, m, full, rtol, s, vt)
+    else:
+        var vt2 = 0
+        var mt = kit.transpose(m)
+        var u2 = lin_svd_tall_run(kit, mt, full, rtol, s, vt2)
+        u = kit.transpose(vt2)
+        vt = kit.transpose(u2)
+
+
+def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
+    """lane w530-t13: THE SVD's SIGN RULE, the same for every route and every column: each column of U is signed so
+    that its largest-magnitude entry is positive (the first such entry on a tie; x_decomp/cells.mojo
+    `absmax_sign_cell`, scikit-learn's svd_flip), and the first K rows of Vh with it, so U diag(S) Vh is unchanged;
+    the rows of a full Vh beyond K pair with no column of U and are signed by their own largest entry. Two sign
+    passes and two elementwise products on the kit, once per call (K = min(M, N))."""
+    var su = kit.absmax_signs(u, True)  # 1 x cols(U)
+    var rows_vt = kit.r(vt)
+    var sv = 0
+    if rows_vt <= k:
+        var paired = kit.take_cols(su, 0, rows_vt) if kit.c(su) > rows_vt else su
+        sv = kit.reshape(paired, rows_vt, 1)
+    else:
+        # a full Vh of a wide matrix (N > M = K, so U is K x K and su has K columns): its first K rows take U's signs,
+        # the rest their own. Two column moves and one stack on the kit (on the device where su and the signs live;
+        # audit w530-t13a: was a host loop over the downloaded signs, AGENTS.md "The GPU path")
+        var own = kit.absmax_signs(vt, False)  # rows(Vh) x 1
+        var own_row = kit.reshape(own, 1, rows_vt)  # the same words, as one row
+        var head = kit.take_cols(su, 0, k) if kit.c(su) > k else su
+        var tail = kit.take_cols(own_row, k, rows_vt)
+        var stacked = kit.hstack2(head, tail)  # a named local: no kit call inside another's arguments
+        sv = kit.reshape(stacked, rows_vt, 1)
+    u = kit.ew(OP_MUL, u, su)
+    vt = kit.ew(OP_MUL, vt, sv)
 
 
 def _svd(a: _IntP, q: _IntP) raises:
     """Op 16 `svd(a, full_matrices, compute_uv, hermitian, *, device)` (`_lin_svd`, :621-681; `_lin_svd_kit`,
     :584-618): ints 0 full_matrices, 1 compute_uv, 2 hermitian. Fields U, S, Vh (Python's SVDResult), or S alone
-    when compute_uv is false (Python returns svdvals' array)."""
+    when compute_uv is false (Python returns svdvals' array). The factors are `_svd_kit`'s, signed by `_svd_flip`."""
     var shape = linalg_fn_shape(a, 0)
     _operand(String("a"), q[LINALG_FN_DTYPE0], shape)
     var rows = shape[0]
@@ -1315,70 +1665,16 @@ def _svd(a: _IntP, q: _IntP) raises:
     if q[1] == 0:
         _svdvals_into(a, rows, cols, String("S"))
         return
-    var full = q[0] != 0
-    var hermitian = q[2] != 0
-    var rtol = Float64(LINALG_FN_SVD_NULL_RTOL)
-    if not hermitian and not full and _lin_tsqr_on(rows, cols):
-        # `_svd_tsqr`: the SVD of the TSQR's R, then U = Q U_R
-        var kit = _kit(a)
-        try:
-            var r = _f32_zeros(cols * cols)
-            var owner = entry_ref_call(kit.entry, XD_TSQR_R, [a[LINALG_FN_IN0], a[LINALG_FN_IN0], Int(r.unsafe_ptr())],
-                                       [rows, cols, 0, 1], List[Float64]())
-            var s = 0
-            var vt = 0
-            var c_store = List[Float32]()
-            var done = False
-            try:
-                var r_held = kit.borrow(Int(r.unsafe_ptr()), cols, cols)
-                var ur = lin_svd_tall_run(kit, r_held, False, rtol, s, vt)
-                # `_lin_out(kit, ur)`: U_R's words on the host (cols x cols), the C the TSQR applies
-                var count = kit.r(ur) * kit.c(ur)
-                c_store = List[Float32](unsafe_uninit_length=max(count, 1))  # unfilled, as `_lin_out`'s
-                if count > 0:
-                    unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(c_store.unsafe_ptr())), src=kit.ptr(ur),
-                                  count=count)
-                done = True
-            finally:
-                if not done:
-                    _tsqr_release(kit.entry, owner)
-            _ = len(r)  # read through its address (the kit borrowed it) above
-            var u = _f32_zeros(rows * cols)
-            _ = entry_ref_call(kit.entry, XD_TSQR_Q, [Int(c_store.unsafe_ptr()), Int(u.unsafe_ptr())],
-                               [rows, cols, cols, owner], List[Float64]())
-            _ = len(c_store)  # read through its address above
-            _f32_field(a, String("U"), u, [rows, cols])
-            _kit_field(a, kit, s, String("S"), [cols])
-            _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
-        finally:
-            kit.close()
-        return
-    if hermitian and rows != cols:
-        raise Error("mojolearn.linalg.svd: hermitian=True needs a square matrix")
-    if hermitian:
-        rtol = 0.0
     var kit = _kit(a)
     try:
+        var u = 0
         var s = 0
-        var first = 0
-        var last = 0
-        var n_values = cols
-        var m = kit.borrow(a[LINALG_FN_IN0], rows, cols)
-        if hermitian:
-            first = lin_svd_hermitian_run(kit, m, rows, s, last)
-            n_values = rows
-        elif rows >= cols:
-            first = lin_svd_tall_run(kit, m, full, rtol, s, last)
-        else:
-            var vt2 = 0
-            var mt = kit.transpose(m)
-            var u2 = lin_svd_tall_run(kit, mt, full, rtol, s, vt2)
-            first = kit.transpose(vt2)
-            last = kit.transpose(u2)
-            n_values = rows
-        _kit_field(a, kit, first, String("U"), [kit.r(first), kit.c(first)])
-        _kit_field(a, kit, s, String("S"), [n_values])
-        _kit_field(a, kit, last, String("Vh"), [kit.r(last), kit.c(last)])
+        var vt = 0
+        _svd_kit(kit, a[LINALG_FN_IN0], rows, cols, q[0] != 0, q[2] != 0, u, s, vt)
+        _svd_flip(kit, u, vt, kit.n(s))
+        _kit_field(a, kit, u, String("U"), [kit.r(u), kit.c(u)])
+        _kit_field(a, kit, s, String("S"), [kit.n(s)])
+        _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
     finally:
         kit.close()
 
@@ -1836,6 +2132,409 @@ def _cho_solve(a: _IntP, q: _IntP) raises:
             _ = _lin_call(lin, LIN_OP_CHOL_SOLVE, addresses, params)
         _ = len(scratch)  # read through its address above
     linalg_fn_field(a, String("x"), MEMBER_F32, out_shape, x^)
+
+
+# ---- SciPy's pseudo-inverse, norms, polar decomposition and orthogonal Procrustes (lane w530-t13, 2026-12-20;
+# ops 37-40; w522-expose-result.md task T13, AGENTS.md "What we compute and is useful, we expose")
+#
+# `linalg.pinv`, `linalg.norm`, `linalg.polar` and `linalg.orthogonal_procrustes` with scipy.linalg's names,
+# signatures and answers, on bodies the library already has: linalg.svd's factor (`_svd_kit`, op 16's routes) for
+# pinv, polar and Procrustes; the svdvals body (the linalg table's LIN_OP_SVDVALS, op 15) for the singular-value
+# norms, as numpy's norm calls svd(compute_uv=False); the x_decomp table's XD_NORM (x_decomp/norm_cell.mojo: the GEMM
+# profile's leaf and tree, on the host column's loop or a GPU column's kernels) for every other norm and for
+# Procrustes' scale; the pinv cell (x_decomp/pinv_cell.mojo) for pinv's cutoff and weights. What this file adds is
+# SciPy's layout, done once per call (or per matrix of a stack): the stack loops, an axis permutation (a parallel data
+# move over the caller's host words), the refusals in SciPy's and numpy's words.
+#
+# Differences from SciPy, each stated in the function's doc: float32 results (float64 input is cast once); the sums
+# in one fixed order and the sum of squares with an exact power-of-two prescale (the same bits on every column).
+#
+# THE REQUESTS:
+#   37 pinv     input a (any rank, a stack of (M, N) matrices); floats 0 atol, 1 rtol, 2 atol given, 3 rtol given;
+#               ints 0 return_rank, 1 check_finite. Fields B ((..., N, M)), rank (int64; with return_rank).
+#   38 norm     input a (any rank); ints 0 ord's form (0 None, 1 a number in float 0, 2 'fro', 3 'nuc', 4 'f'),
+#               1 axis's form (0 None, 1 a sequence: float64 words at address 14, their count at int 15, 2 one int at
+#               int 2), 3 keepdims, 4 check_finite; float 0 ord. Field norm.
+#   39 polar    input a (any rank >= 2: a stack of (M, N) matrices); int 0 side (0 'right', 1 'left'). Fields u
+#               ((..., M, N)), p ((..., N, N) or (..., M, M)).
+#   40 orthogonal_procrustes  inputs A, B (stacks of (M, N), broadcast); int 0 check_finite. Fields R, scale.
+# (linalg.cond, the lane's op 40, is since audit w530-t13a the decomposition table's operation 10: x_decomp/fn_entry.mojo
+# `_cond`, where linalg.inv's route gives it the inverse; numpy's matrix norms both functions take are
+# x_decomp/matrix_norm_run.mojo.)
+
+
+def _items_of(batch: List[Int]) -> Int:
+    var items = 1
+    for axis in range(len(batch)):  # small-loop(the stack's axes)
+        items *= batch[axis]
+    return items
+
+
+def _pinv(a: _IntP, q: _IntP, f: _F64P) raises:
+    """Op 37 `pinv(a, *, atol=None, rtol=None, return_rank=False, check_finite=True, device)`
+    (scipy.linalg._basic.pinv). Each matrix of a stack: linalg.svd's thin factor (`_svd_kit`), the pinv cell's cutoff
+    atol + s_max rtol (rtol None: max(M, N) eps32), the weights 1 / s above it (OP_SELECT, OP_RECIP) and
+    B = Vh^T diag(w) U^T (one GEMM); the rank SciPy returns is the count above the cutoff. SciPy's order: the
+    finiteness of a, its rank, then atol and rtol's sign."""
+    var shape = linalg_fn_shape(a, 0)
+    if q[1] != 0:
+        _finite_or_refuse(a, 0, linalg_fn_count(shape))
+    var nd = len(shape)
+    if nd < 2:
+        raise Error("ValueError: Expected at least ndim=2, got a1.ndim=" + String(nd))
+    var m = shape[nd - 2]
+    var n = shape[nd - 1]
+    var atol = f[0] if f[2] != 0.0 else 0.0
+    var rtol = f[1] if f[3] != 0.0 else Float64(pinv_rtol_default(m, n))
+    if atol < 0.0 or rtol < 0.0:
+        raise Error("ValueError: atol and rtol values must be positive.")
+    var batch = _batch_of(shape, 2)
+    var items = _items_of(batch)
+    var cells = m * n
+    var out = _f32_words(items * cells)
+    var ranks = List[UInt8](length=max(items * 8, 8), fill=UInt8(0))
+    if cells > 0 and items > 0:
+        var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+        var rank_at = _I64P(unsafe_from_address=Int(ranks.unsafe_ptr()))
+        # SciPy's Python floats take the float32 array's dtype (NEP 50): one rounding each, once per call
+        var cut_atol = Float32(atol)
+        var cut_rtol = Float32(rtol)
+        var want_rank = q[0] != 0  # read once per call
+        for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+            var kit = _kit(a)
+            try:
+                var u = 0
+                var s = 0
+                var vt = 0
+                _svd_kit(kit, a[LINALG_FN_IN0] + item * cells * 4, m, n, False, False, u, s, vt)
+                var k = kit.n(s)
+                var cut = pinv_cutoff(kit.word(s), cut_atol, cut_rtol)
+                var zero = kit.shared_zero()
+                var kept = kit.ew(OP_SELECT, s, s, zero, scalar=Float64(cut))
+                if want_rank:
+                    # SciPy's rank, sum(s > val): the nonzero count of the kept values (a kept s is above a cutoff
+                    # >= 0, so it is nonzero; a NaN is not kept), XD_NORM's NORM_NONZERO on the column's executor.
+                    # Only when return_rank asks for it (audit w530-t13a: was a host loop over the downloaded values
+                    # on every call, AGENTS.md "The GPU path")
+                    var kept_at = kit.addr(kept)
+                    var counted = List[Float32](length=1, fill=Float32(0))
+                    norm_reduce_into(kit.entry, kept_at, _F32P(unsafe_from_address=Int(counted.unsafe_ptr())), 1, k,
+                                     1, NORM_NONZERO, Float32(0))
+                    rank_at[item] = Int64(Int(counted[0]))
+                var w = kit.ew(OP_RECIP, kept)
+                var scaled = kit.ew(OP_MUL, u, w)
+                var b = kit.mm(vt, scaled, ta=True, tb=True)
+                unsafe_memcpy(dest=out_at + item * cells, src=kit.ptr(b), count=cells)
+            finally:
+                kit.close()
+    var out_shape = batch.copy()
+    out_shape.append(n)
+    out_shape.append(m)
+    linalg_fn_field(a, String("B"), MEMBER_F32, out_shape, out^)
+    if q[0] != 0:
+        linalg_fn_field(a, String("rank"), MEMBER_I64, batch, ranks^)
+
+
+def _permute_axes(src: _F32P, dst: _F32P, shape: List[Int], order: List[Int]):
+    """dst = src with its axes in `order` (dst axis t is src axis order[t]), both C order. Data movement only, the
+    output split across the host's cores (each task writes its own range); once per call."""
+    var nd = len(shape)
+    var count = linalg_fn_count(shape)
+    var src_stride = List[Int](length=max(nd, 1), fill=1)
+    var acc = 1
+    for axis in range(nd - 1, -1, -1):  # small-loop(the array's axes: at most 8)
+        src_stride[axis] = acc
+        acc *= shape[axis]
+    var ext = List[Int](length=max(nd, 1), fill=1)
+    var stride = List[Int](length=max(nd, 1), fill=1)
+    for t in range(nd):  # small-loop(the array's axes)
+        ext[t] = shape[order[t]]
+        stride[t] = src_stride[order[t]]
+    var pe = Int(ext.unsafe_ptr())
+    var pst = Int(stride.unsafe_ptr())
+    var tasks = host_predict_task_count_work(count, count * nd)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _range(t: Int) {imm src, imm dst, imm pe, imm pst, imm nd, imm count, imm chunk}:
+        var e = _IntP(unsafe_from_address=pe)
+        var st = _IntP(unsafe_from_address=pst)
+        for i in range(t * chunk, min(count, (t + 1) * chunk)):  # parallel: this task's output words
+            var rest = i
+            var offset = 0
+            for axis in range(nd - 1, -1, -1):
+                var extent = e[axis]
+                offset += (rest % extent) * st[axis]
+                rest //= extent
+            dst.unsafe_store(i, src.unsafe_load(offset))
+
+    if tasks <= 1:
+        _range(0)
+    else:
+        host_parallelize(_range, tasks)
+    _ = len(ext)  # read through their addresses by the tasks above
+    _ = len(stride)
+
+
+def _norm_kind(ord_form: Int, ordv: Float64, mut p: Float32) -> Int:
+    """A vector norm's XD_NORM kind for numpy's ord (None or 2: the root of the sum of squares; inf: max |x|; -inf:
+    min |x|; 0: the nonzero count; 1: sum |x|; any other number: (sum |x|^p)^(1/p))."""
+    p = Float32(0)
+    if ord_form == NORM_ORD_NONE or ordv == 2.0:
+        return NORM_SUMSQ
+    if ordv == norm_inf64():
+        return NORM_MAXABS
+    if ordv == -norm_inf64():
+        return NORM_MINABS
+    if ordv == 0.0:
+        return NORM_NONZERO
+    if ordv == 1.0:
+        return NORM_SUMABS
+    p = Float32(ordv)
+    return NORM_POWP
+
+
+def _norm_ord_text(ord_form: Int) -> String:
+    if ord_form == NORM_ORD_FRO:
+        return String("fro")
+    if ord_form == NORM_ORD_NUC:
+        return String("nuc")
+    return String("f")
+
+
+def _norm(a: _IntP, q: _IntP, f: _F64P) raises:
+    """Op 38 `norm(a, ord=None, axis=None, keepdims=False, check_finite=True, *, device)` (scipy.linalg._misc.norm,
+    numpy.linalg.norm's semantics): the field `norm`, float32. numpy's order: the flattened 2-norm fast path (ord None
+    with axis None; 'fro' / 'f' of a matrix; 2 of a vector), then axis normalized (None: every axis), one axis a
+    vector norm, two a matrix norm, more refused. A matrix norm's two axes are moved last (a parallel data move,
+    only when they are not already), then: 'fro' one XD_NORM over both; 1 / -1 the column sums then their max / min;
+    inf / -inf the row sums then their max / min; 2 / -2 / 'nuc' each matrix's singular values (op 15's body) then
+    the largest, the smallest or their sum (XD_NORM)."""
+    var shape = linalg_fn_shape(a, 0)
+    var nd = len(shape)
+    var count = linalg_fn_count(shape)
+    if q[4] != 0:
+        _finite_or_refuse(a, 0, count)
+    var ord_form = q[0]
+    var ordv = f[0]
+    var keepdims = q[3] != 0
+    var src = a[LINALG_FN_IN0]
+    var kit = _kit(a)
+    try:
+        var xd = kit.entry  # the column's x_decomp table (XD_NORM), x_decomp/matrix_norm_run.mojo's first table
+        if q[1] == 0 and (ord_form == NORM_ORD_NONE or ((ord_form == NORM_ORD_FRO or ord_form == NORM_ORD_F)
+                          and nd == 2) or (ord_form == NORM_ORD_NUMBER and ordv == 2.0 and nd == 1)):
+            # numpy's fast path: sqrt(x . x) of the raveled array
+            var one = _f32_words(1)
+            var at = _F32P(unsafe_from_address=Int(one.unsafe_ptr()))
+            norm_reduce_into(xd, src, at, 1, count, 1, NORM_SUMSQ, Float32(0))
+            var flat = List[Int]()
+            if keepdims:
+                flat = List[Int](length=nd, fill=1)
+            linalg_fn_field(a, String("norm"), MEMBER_F32, flat, one^)
+            return
+        var axes = List[Int]()
+        if q[1] == 0:
+            for axis in range(nd):  # small-loop(the array's axes)
+                axes.append(axis)
+        elif q[1] == 2:
+            axes.append(q[2])
+        else:
+            var given = q[LINALG_FN_COUNT]
+            if given > 0 and not a[LINALG_FN_LENT]:
+                _layout()
+            var lent = _F64P(unsafe_from_address=a[LINALG_FN_LENT])
+            for i in range(given):  # small-loop(the axis tuple's entries)
+                var v = lent[i]
+                if not (v == v) or v - Float64(Int(v)) != 0.0:
+                    raise Error("TypeError: 'axis' must be None, an integer or a tuple of integers")
+                axes.append(Int(v))
+        for i in range(len(axes)):  # small-loop(the axis tuple's entries)
+            var axis = axes[i]
+            if axis < -nd or axis >= nd:
+                raise Error("ValueError: axis " + String(axis) + " is out of bounds for array of dimension "
+                            + String(nd))
+            axes[i] = axis + nd if axis < 0 else axis
+        if len(axes) == 1:
+            if ord_form >= NORM_ORD_FRO:
+                raise Error("ValueError: Invalid norm order '" + _norm_ord_text(ord_form) + "' for vectors")
+            var p = Float32(0)
+            var kind = _norm_kind(ord_form, ordv, p)
+            var ax = axes[0]
+            var outer = 1
+            for axis in range(ax):  # small-loop(the array's axes)
+                outer *= shape[axis]
+            var inner = 1
+            for axis in range(ax + 1, nd):  # small-loop(the array's axes)
+                inner *= shape[axis]
+            var out = _f32_words(outer * inner)
+            norm_reduce_into(xd, src, _F32P(unsafe_from_address=Int(out.unsafe_ptr())), outer, shape[ax], inner,
+                             kind, p)
+            var out_shape = List[Int]()
+            for axis in range(nd):  # small-loop(the array's axes)
+                if axis != ax:
+                    out_shape.append(shape[axis])
+                elif keepdims:
+                    out_shape.append(1)
+            linalg_fn_field(a, String("norm"), MEMBER_F32, out_shape, out^)
+            return
+        if len(axes) != 2:
+            raise Error("ValueError: Improper number of dimensions to norm.")
+        var row = axes[0]
+        var col = axes[1]
+        if row == col:
+            raise Error("ValueError: Duplicate axes given.")
+        if not matrix_ord_ok(ord_form, ordv):
+            raise Error("ValueError: Invalid norm order for matrices.")
+        # the stack: every other axis, in order; then the row axis, then the column axis
+        var order = List[Int]()
+        var out_shape = List[Int]()
+        var stack = 1
+        for axis in range(nd):  # small-loop(the array's axes)
+            if axis != row and axis != col:
+                order.append(axis)
+                out_shape.append(shape[axis])
+                stack *= shape[axis]
+            elif keepdims:
+                out_shape.append(1)
+        order.append(row)
+        order.append(col)
+        var rows = shape[row]
+        var cols = shape[col]
+        var moved = List[Float32]()
+        var x = src
+        if count > 0 and not (row == nd - 2 and col == nd - 1):
+            moved = List[Float32](unsafe_uninit_length=count)
+            _permute_axes(_F32P(unsafe_from_address=src), _F32P(unsafe_from_address=Int(moved.unsafe_ptr())), shape,
+                          order)
+            x = Int(moved.unsafe_ptr())
+        var out = _f32_words(stack)
+        var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+        var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)  # the svdvals body of the singular-value orders
+        matrix_norms(xd, lin, x, stack, rows, cols, ord_form, ordv, out_at)
+        _ = len(moved)  # read through its address above (when the axes moved)
+        linalg_fn_field(a, String("norm"), MEMBER_F32, out_shape, out^)
+    finally:
+        kit.close()
+
+
+def _polar(a: _IntP, q: _IntP) raises:
+    """Op 39 `polar(a, side='right', *, device)` (scipy.linalg._decomp_polar.polar under `_apply_over_batch(('a',
+    2))`): for each matrix of a stack (..., M, N), `w, s, vh = svd(a, full_matrices=False)` (linalg.svd's factor,
+    `_svd_kit`), u = w @ vh, and p = (vh^T * s) @ vh ('right') or (w * s) @ w^T ('left'); fields u ((..., M, N)) and
+    p ((..., N, N) or (..., M, M)). SciPy's order: a zero-size stack refused (`_apply_over_batch`), then the rank (a
+    1-D or 0-D a is not batched and reaches polar's own 2-D refusal), then svd's finiteness check (its default);
+    side's spelling is refused by the schema before. audit w530-t13a: SciPy 1.18 batches polar; the lane refused
+    every stack with the 2-D words."""
+    var shape = linalg_fn_shape(a, 0)
+    var batch = _batch_of(shape, 2)
+    var items = _batch_items(String("polar"), len(batch) > 0, batch)
+    if len(shape) < 2:
+        raise Error("ValueError: `a` must be a 2-D array.")
+    _finite_or_refuse(a, 0, linalg_fn_count(shape))
+    var nd = len(shape)
+    var rows = shape[nd - 2]
+    var cols = shape[nd - 1]
+    var right = q[0] == 0
+    var side = cols if right else rows
+    var cells = rows * cols
+    var per_p = side * side
+    # svd of an empty matrix has no singular value: u is (M, N) of zeros and p a zero (side x side) matrix
+    var u_out = List[UInt8](length=max(items * cells * 4, 8), fill=UInt8(0))
+    var p_out = List[UInt8](length=max(items * per_p * 4, 8), fill=UInt8(0))
+    if cells > 0:
+        var u_at = _F32P(unsafe_from_address=Int(u_out.unsafe_ptr()))
+        var p_at = _F32P(unsafe_from_address=Int(p_out.unsafe_ptr()))
+        for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+            var kit = _kit(a)
+            try:
+                var w = 0
+                var s = 0
+                var vt = 0
+                _svd_kit(kit, a[LINALG_FN_IN0] + item * cells * 4, rows, cols, False, False, w, s, vt)
+                var u = kit.mm(w, vt)
+                var p = 0
+                if right:
+                    var v = kit.transpose(vt)
+                    var vs = kit.ew(OP_MUL, v, s)
+                    p = kit.mm(vs, vt)
+                else:
+                    var ws = kit.ew(OP_MUL, w, s)
+                    p = kit.mm(ws, w, tb=True)
+                unsafe_memcpy(dest=u_at + item * cells, src=kit.ptr(u), count=cells)
+                unsafe_memcpy(dest=p_at + item * per_p, src=kit.ptr(p), count=per_p)
+            finally:
+                kit.close()
+    var u_shape = batch.copy()
+    u_shape.append(rows)
+    u_shape.append(cols)
+    var p_shape = batch.copy()
+    p_shape.append(side)
+    p_shape.append(side)
+    linalg_fn_field(a, String("u"), MEMBER_F32, u_shape, u_out^)
+    linalg_fn_field(a, String("p"), MEMBER_F32, p_shape, p_out^)
+
+
+def _procrustes(a: _IntP, q: _IntP) raises:
+    """Op 40 `orthogonal_procrustes(A, B, check_finite=True, *, device)` (scipy.linalg._procrustes, under
+    `_apply_over_batch(('A', 2), ('B', 2))`): for each item of the broadcast stack, `u, w, vt = svd((B.T @ A).T)` (one
+    GEMM, A^T B, then linalg.svd's factor), R = u @ vt, scale = sum(w) (XD_NORM's sum, w >= 0). SciPy's order: the
+    stacks' broadcast and zero-size refusal, then each item's finiteness, rank and shapes. Fields R ((..., N, N)) and
+    scale (float32: a scalar, or the stack's extents)."""
+    var ashape = linalg_fn_shape(a, 0)
+    var bshape = linalg_fn_shape(a, 1)
+    var a_batch = _batch_of(ashape, 2)
+    var b_batch = _batch_of(bshape, 2)
+    var batched = len(a_batch) > 0 or len(b_batch) > 0
+    var out_batch = _broadcast_batch(a_batch, b_batch)
+    var items = _batch_items(String("orthogonal_procrustes"), batched, out_batch)
+    if q[0] != 0:
+        _finite_or_refuse(a, 0, linalg_fn_count(ashape))
+        _finite_or_refuse(a, 1, linalg_fn_count(bshape))
+    if len(ashape) < 2:
+        raise Error("ValueError: expected ndim to be 2, but observed " + String(len(ashape)))
+    var ra = len(ashape)
+    var rb = len(bshape)
+    var m = ashape[ra - 2]
+    var n = ashape[ra - 1]
+    if rb < 2 or bshape[rb - 2] != m or bshape[rb - 1] != n:
+        var a_core: List[Int] = [m, n]
+        var b_core = List[Int]()
+        for axis in range(len(b_batch), rb):  # small-loop(b's core axes)
+            b_core.append(bshape[axis])
+        raise Error("ValueError: the shapes of A and B differ (" + shape_text(a_core) + " vs " + shape_text(b_core)
+                    + ")")
+    var per = n * n
+    var r_out = _f32_words(items * per)
+    var scales = _f32_words(items)
+    var r_at = _F32P(unsafe_from_address=Int(r_out.unsafe_ptr()))
+    var s_at = _F32P(unsafe_from_address=Int(scales.unsafe_ptr()))
+    for item in range(items):  # driver-loop: over the broadcast stack's items (each factor is parallel in its table)
+        if n == 0:
+            s_at[item] = Float32(0)
+            continue
+        var kit = _kit(a)
+        try:
+            var am = kit.borrow(a[LINALG_FN_IN0] + _bcast_index(item, out_batch, a_batch) * m * n * 4, m, n)
+            var bm = kit.borrow(a[LINALG_FN_IN0 + 1] + _bcast_index(item, out_batch, b_batch) * m * n * 4, m, n)
+            # (B^T A)^T = A^T B, the (N, N) matrix SciPy factors (no conjugate: real input); with M == 0 its zeros
+            var product = kit.mm(am, bm, ta=True) if m > 0 else kit.zeros(n, n)
+            var u = 0
+            var w = 0
+            var vt = 0
+            var product_at = kit.addr(product)
+            _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+            var rot = kit.mm(u, vt)
+            unsafe_memcpy(dest=r_at + item * per, src=kit.ptr(rot), count=per)
+            var w_at = kit.addr(w)
+            var w_count = kit.n(w)
+            norm_reduce_into(kit.entry, w_at, s_at + item, 1, w_count, 1, NORM_SUMABS, Float32(0))
+        finally:
+            kit.close()
+    var r_shape = out_batch.copy()
+    r_shape.append(n)
+    r_shape.append(n)
+    linalg_fn_field(a, String("R"), MEMBER_F32, r_shape, r_out^)
+    linalg_fn_field(a, String("scale"), MEMBER_F32, out_batch, scales^)
 
 
 # ---- the packed weights (bindings/lowbit_weight_pyapi_door.mojo)
@@ -2322,8 +3021,8 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _matmul_int15(a, q)
         elif operation == LINALG_FN_QR:
             _qr(a, q)
-        elif operation == LINALG_FN_EIGH:
-            _eigh(a, q)
+        elif operation == LINALG_FN_EIGH or operation == LINALG_FN_EIGVALSH:
+            _eigh(a, q, f, operation == LINALG_FN_EIGVALSH)
         elif operation == LINALG_FN_SVDVALS:
             _svdvals(a, q)
         elif operation == LINALG_FN_SVD:
@@ -2362,6 +3061,14 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _cholesky_into(a, q, True)
         elif operation == LINALG_FN_CHO_SOLVE:
             _cho_solve(a, q)
+        elif operation == LINALG_FN_PINV:
+            _pinv(a, q, f)
+        elif operation == LINALG_FN_NORM:
+            _norm(a, q, f)
+        elif operation == LINALG_FN_POLAR:
+            _polar(a, q)
+        elif operation == LINALG_FN_PROCRUSTES:
+            _procrustes(a, q)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
             raise Error("RuntimeError: unknown linalg function " + String(operation))

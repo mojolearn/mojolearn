@@ -1,0 +1,10 @@
+diff --git a/signal/device/design_device.mojo b/signal/device/design_device.mojo
+--- a/signal/device/design_device.mojo
++++ b/signal/device/design_device.mojo
+@@ -122,5 +122,5 @@
+     """lane w530-t15: one thread per numerator row and one for the denominator (`zpk2tf_unit`)."""
+     var u = _tid()
+-    if u <= Int(rows):
++    if u < Int(rows):  # SABOTAGE coverage-c-zpk2tf-den-gpu (lane w530-t15, 2026-12-20): the device never forms the denominator, the GPU binding only (signal.zpk2tf)
+         zpk2tf_unit(u, x, Int(rows), Int(nz), Int(np), Int(nk), dst, ws)
+

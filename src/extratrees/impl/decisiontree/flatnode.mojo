@@ -320,7 +320,6 @@ struct SparseTreeNode[dtype: DType](
 # ======================================================================
 
 
-@fieldwise_init
 struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     """`TreeMetaDataNode`, `decisiontree.hpp:101-109`, minus `train_time`.
 
@@ -366,6 +365,33 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     a node; a LEAF's word is its summed row weights in the fit's fixed-point
     weight units (the integer total the weighted leaf pass divided by), an
     internal node's word 0. The export folds them into each node's cover."""
+
+    var leaf_moments: List[Int64]
+    """Not in their struct (lane w520-s4a, tree_'s impurity). A single-output regression fit only, else empty: two
+    words a node, a LEAF's quantized label sum q and second moment z (an unweighted fit's sum of q^2; a weighted
+    fit's sum of q^2 // its rows' weight units: w y^2 in label_scale^2 / weight_scale units), an internal node's
+    words 0. Written by the leaf pass (`builder.mojo` `_et_take_leaf_moments`, `set_leaf_predictions_exact_host`)."""
+
+    var label_scale: Float32
+    """The fit's label scale (an unweighted fit's `scale`, a weighted fit's scale ratio times `weight_scale`)."""
+
+    var weight_scale: Float32
+    """The fit's weight scale (a fit with row weights), else 0."""
+
+    def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, num_outputs: Int32,
+                 var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
+                 var leaf_units: List[Int32]):
+        """The fields their struct has (the former field-wise form, the same names and order); no moments."""
+        self.treeid = treeid
+        self.depth_counter = depth_counter
+        self.leaf_counter = leaf_counter
+        self.num_outputs = num_outputs
+        self.vector_leaf = vector_leaf^
+        self.sparsetree = sparsetree^
+        self.leaf_units = leaf_units^
+        self.leaf_moments = List[Int64]()
+        self.label_scale = Float32(0)
+        self.weight_scale = Float32(0)
 
     def num_nodes(self) -> Int:
         """Not in their struct; they call `tree.sparsetree.size()`

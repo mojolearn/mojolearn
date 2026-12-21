@@ -2446,12 +2446,24 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
     if call.dst.given():
         raise Error("ValueError: mojolearn core C API: " + record.name + "'s fit output is a RESULT (its size is "
             + "known after the fit): pass no dst")
-    _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
+    # (lane w520-s4a) RandomTreesEmbedding(sparse_output=True).fit_transform: the member appends the CSR result itself
+    # (as its transform does), so the dense embedding block is left out; one family compare for every other fit
+    var csr = (plan.family == MEMBER_FAMILY_EXTRA_TREES and call.fit_output == MEMBER_OP_TRANSFORM
+               and _sparse_output_asked(record))
+    if csr:
+        call.result_sink = Int(MutPointer(to=result))
+    try:
+        _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
+    finally:
+        call.result_sink = 0
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per such fit)
         ref method = e.methods[i]
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
+        if csr:
+            member_present_mark(method, (1 << len(method.out_blocks)) - 1, result)  # the dense outputs left out
+            return
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
         var left_out = 0
         if kept.labels_set:
@@ -2995,10 +3007,21 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         _pending_refuse(record, operation, query)
         seam_sequential_layers_result(plan, call.state, result)
         return
+    var y_query_codes = List[Int32]()
+    if query >= 0 and operation == MEMBER_OP_PREDICT and call.y.given() and len(record.labels) == 1:
+        # (lane w520-s4a) a query PREDICT given y on a fit on labels (AdaBoostClassifier.staged_score): y coded against
+        # the fit's classes (a label it never saw -1, never a predicted code), as the composed score codes it; the
+        # member reads int32 codes. Three compares for every other call
+        member_labels_codes(record.labels[0], call.y, record.name, y_query_codes)
+        call.y = MemberMatrix(Int(y_query_codes.unsafe_ptr()), len(y_query_codes), 1, MEMBER_I32)
     if sparse_given(call.x):
         # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a method of "output": "csr" answers a sparse X's result as RESULT
         # fields the member appends (core/sparse_result.mojo; HighlyVariableGenes.transform); `result` lives in the
         # caller's frame past this call. One bit test for a dense X
+        call.result_sink = Int(MutPointer(to=result))
+    elif operation == MEMBER_OP_TRANSFORM and plan.family == MEMBER_FAMILY_EXTRA_TREES and _sparse_output_asked(record):
+        # (lane w520-s4a) RandomTreesEmbedding(sparse_output=True): its transform of a dense X answers the CSR result
+        # (core/sparse_result.mojo) the member appends; one family compare for every other transform
         call.result_sink = Int(MutPointer(to=result))
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
     # a method with keyword params called with none still packs their DEFAULT option words and checks their required
@@ -3084,6 +3107,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
            x_inout and _copy_false(plan, record, operation, keys, values))  # P9: one Bool otherwise (audit F)
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
+    _ = len(y_query_codes)  # read by the member through call.y (lane w520-s4a)
     if wants_result:
         var left_out = _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent)
         member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
@@ -4582,6 +4606,10 @@ def member_host_query_sized(plan: MemberPlan, state: Int, operation: Int, query:
         return List[Int]()
     var answer: List[Int] = [rows if rows > 0 else ask.dst.rows, ask.out_cols,
                              ask.out_dtype if ask.out_dtype >= 0 else MEMBER_F32]
+    # (lane w520-s4a) a member that knows its FITTED stage count (an early-stopped boosting's n_estimators_, not its
+    # n_estimators) reports it in `value`: the fourth word, the rank-3 answer's stages (`member_present_output_into`)
+    if ask.value >= 1.0:
+        answer.append(Int(ask.value))
     return answer^
 
 
@@ -5556,3 +5584,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
         record.admit_ops = List[Int]()
         record.admit_queries = List[Int]()
     return record^
+
+
+def _sparse_output_asked(record: MemberSchemaRecord) -> Bool:
+    """(lane w520-s4a) The state's `sparse_output` named value is True (RandomTreesEmbedding): its transform and
+    fit_transform answer the CSR result. A loop over the state's few named values, only for the EXTRA_TREES family."""
+    for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
+        if record.keys[k] == "sparse_output" and record.values[k].kind == SCHEMA_VALUE_BOOL:
+            return record.values[k].integer != 0
+    return False

@@ -32,8 +32,8 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from x_decomp.cells import F32Ptr, I32Ptr
-from checks.numerics import ftz, identical_mul
-from x_decomp.cells import ew_cell
+from checks.numerics import ftz
+from x_decomp.pinv_cell import pinv_cutoff, pinv_weight, pinv_rtol_default  # lane w530-t13: the one pinv cell
 from x_decomp.svd_ops import qr_op_q
 from core.step_gate import step_gate_open_word
 from x_decomp.device import (
@@ -143,19 +143,17 @@ def pinv_mask_dev_kernel(keep: F32Ptr, w: F32Ptr, dst: F32Ptr, n: Int32, eps: Fl
     dst.unsafe_store(j, keep.unsafe_load(j) if take else Float32(0))
 
 
-def pinv_inv_dev_kernel(s: F32Ptr, inv: F32Ptr, r_in: Int32, mx: Float32, eps: Float32):
-    """inv[j] = `ew1(OP_RECIP, ew3(OP_SELECT, S, S, 0, cut))` cell j with
-    cut = f32(s[0] mx eps) taken here (PLS's `_pinv`; lane n9b-device-svd-qr:
-    was s[0] home and the product in binary64). mx < 2^24 is exact in
-    float32 and s[0] has 24 bits, so the binary64 product s[0] mx was exact
-    and its one rounding is the float32 product's; eps = 2^-23 is an exact
-    scale."""
+def pinv_inv_dev_kernel(s: F32Ptr, inv: F32Ptr, r_in: Int32, rtol: Float32):
+    """inv[j] = the pseudo-inverse's weight of s[j] (x_decomp/pinv_cell.mojo `pinv_weight`: OP_SELECT then OP_RECIP)
+    with the cutoff `pinv_cutoff(s[0], 0, rtol)` taken here (PLS's `_pinv`; lane n9b-device-svd-qr: was s[0] home
+    and the product in binary64). lane w530-t13: the cutoff and the weight are the one pinv cell's, the same
+    `linalg.pinv` and PLS's host kits use (was the product spelled here as f32(f32(s[0] mx) eps): the same word
+    outside the subnormal edge, and no longer infinite when s[0] mx overflows while s[0] rtol does not)."""
     var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if j >= Int(r_in):
         return
-    var cut = ftz(identical_mul(ftz(identical_mul(s.unsafe_load(0), mx)), eps))
-    var kept = ew_cell(OP_SELECT, s.unsafe_load(j), s.unsafe_load(j), Float32(0), cut)
-    inv.unsafe_store(j, ew_cell(OP_RECIP, kept, Float32(0), Float32(0), Float32(0)))
+    var cut = pinv_cutoff(s.unsafe_load(0), Float32(0), rtol)
+    inv.unsafe_store(j, pinv_weight(s.unsafe_load(j), cut))
 
 
 # TOMBSTONE: MOJOLEARN_XD_FAST_SVD_ONE_BLOCK (NOISE: NV L40S 8 cells, median 1.00, 0.97..1.05) deleted 2026-11-24 by lane/o3-decomp (ab-outcome-3); code recoverable at c23cb55fda.
@@ -797,14 +795,14 @@ struct DKit(Movable):
         _ = dv0^
 
     def pinv_inv(self, S: DMat, r: Int, mx: Int) raises -> DMat:
-        """PLS's pinv weights: 1 / s over s > f32(s[0] mx 2^-23), else 0, on
+        """PLS's pinv weights: 1 / s over s > the pinv cell's cutoff (s[0] times max(shape) 2^-23), else 0, on
         the device (`pinv_inv_dev_kernel`); mx = max(shape)."""
         if mx < 1 or mx >= 1 << 24:
             raise Error("x_decomp: the pinv cut needs 1 <= max(shape) < 2^24")
         var inv = DMat(1, r)
         if r > 0:
             self.ctx.enqueue_function[pinv_inv_dev_kernel](
-                S.p(), inv.p(), Int32(r), Float32(mx), Float32(_F32_EPS), grid_dim=_blocks(r), block_dim=TPB
+                S.p(), inv.p(), Int32(r), pinv_rtol_default(mx, 1), grid_dim=_blocks(r), block_dim=TPB
             )
         return inv^
 

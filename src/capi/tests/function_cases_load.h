@@ -39,9 +39,9 @@ static int MOJOLEARN_FUNCTION_CASES_FILTERED = 0;
 
 /* gen_function_schema.py CASE_KINDS (a case value's MOJOLEARN_VALUE_*) and CASE_COLUMNS */
 static int64_t fcl_value_kind(const char *kind) {
-    static const char *const names[] = {"int", "float", "bool", "str", "None", "numbers", "integers", "texts"};
-    static const int64_t codes[] = {0, 1, 2, 3, 4, 5, 11, 12};
-    for (int k = 0; kind && k < 8; k++)
+    static const char *const names[] = {"int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict"};
+    static const int64_t codes[] = {0, 1, 2, 3, 4, 5, 11, 12, 7};
+    for (int k = 0; kind && k < 9; k++)
         if (!strcmp(kind, names[k])) return codes[k];
     return -1;
 }
@@ -93,7 +93,8 @@ static char *fcl_text_bytes(const cr_record *r, int64_t list, int64_t *count) {
     return out;
 }
 
-/* A case's named VALUES (`_c_values`): a number from "number" when given (else a bool's integer, else 0), integers[j]
+/* A case's named VALUES (`_c_values`; a dict value laid out as MOJOLEARN_VALUE_DICT, below): a number from "number"
+   when given (else a bool's integer, else 0), integers[j]
    the "integer" or the element count of a numbers / integers / texts value, tuples[j] a numbers value's doubles or an
    integers value's int64 elements, texts[j] a str's text or a texts value's NUL-ended bytes. -1 on an unknown kind. */
 static int fcl_values(const cr_record *r, int64_t list, cr_values *v) {
@@ -125,6 +126,50 @@ static int fcl_values(const cr_record *r, int64_t list, cr_values *v) {
             int64_t t = cr_get(r, c, "texts"), bytes = 0;
             v->texts[j] = fcl_text_bytes(r, t, &bytes);
             v->integers[j] = cr_len(r, t);
+        } else if (kind == 7) {
+            /* MOJOLEARN_VALUE_DICT (capi/mojolearn_core.h), the member cases' layout (member_cases_run.h
+               `mc_value_dict`, text keys): the keys joined by "\x1f", then "\x1e" and the value texts joined by "\x1f"
+               when any value is a text; tuples the values in key order (a text value's number NaN, true / false 1 / 0) */
+            int64_t t = cr_get(r, c, "dict"), i = 0;
+            if (cr_kind(r, t) != 'o' || cr_len(r, t) == 0) return -1;
+            size_t kb = 1, tb = 1;
+            int any_text = 0;
+            for (int64_t e = cr_first(r, t); e >= 0; e = cr_after(r, t, e)) {
+                kb += strlen(r->nodes[e].key ? r->nodes[e].key : "") + 1;
+                if (cr_kind(r, e) == 's') {
+                    any_text = 1;
+                    tb += strlen(cr_str(r, e)) + 1;
+                } else {
+                    tb += 1;
+                }
+            }
+            double *d = (double *)cr_alloc((size_t)cr_len(r, t), sizeof(double));
+            char *joined = (char *)cr_alloc(kb + (any_text ? tb : 0), 1);
+            size_t at = 0;
+            int lead = 1;
+            for (int64_t e = cr_first(r, t); e >= 0; e = cr_after(r, t, e)) {
+                const char *k = r->nodes[e].key ? r->nodes[e].key : "";
+                if (!lead) joined[at++] = '\x1f';
+                lead = 0;
+                memcpy(joined + at, k, strlen(k));
+                at += strlen(k);
+                d[i++] = cr_kind(r, e) == 's' ? (double)NAN : cr_number(r, e);
+            }
+            if (any_text) {
+                joined[at++] = '\x1e';
+                int first = 1;
+                for (int64_t e = cr_first(r, t); e >= 0; e = cr_after(r, t, e)) {
+                    const char *s = cr_kind(r, e) == 's' ? cr_str(r, e) : "";
+                    if (!first) joined[at++] = '\x1f';
+                    first = 0;
+                    memcpy(joined + at, s, strlen(s));
+                    at += strlen(s);
+                }
+            }
+            joined[at] = 0;
+            v->tuples[j] = d;
+            v->integers[j] = cr_len(r, t);
+            v->texts[j] = joined;
         }
         int64_t number = cr_get(r, c, "number");
         v->numbers[j] = number >= 0 ? cr_number(r, number) : (kind == 2 ? (double)v->integers[j] : 0.0);

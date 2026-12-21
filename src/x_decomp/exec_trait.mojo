@@ -37,6 +37,11 @@ trait Exec:
         ...
 
     @staticmethod
+    def norm_reduce(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32) raises:
+        # lane w530-t13: XD_NORM, x_decomp/norm_cell.mojo (linalg.norm, linalg.cond)
+        ...
+
+    @staticmethod
     def sqdist(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int = 0, pw: Float32 = Float32(2)) raises:
         ...
 

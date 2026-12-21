@@ -9,7 +9,7 @@ the seeding's primitives on the caller's context over the caller's buffers, and 
 one DeviceOps runs, because both call the functions of this module:
 
   sqdist_enqueue      the pairwise squared distances (the tiled kernel where the column's threadgroup page holds it,
-                      else one thread per cell; both `sq_dist_rows`' chain), moved here from x_cluster/device_ops.mojo
+                      else one thread per cell; both `sqeuclidean_rows`' chain), moved here from x_cluster/device_ops.mojo
   gather_rows_enqueue a block per row (moved likewise)
   ff_fold_enqueue     the float-float fold's chunk passes (`ff_chunk_kernel` until one value is left), was DeviceOps
                       `_fold`
@@ -67,7 +67,7 @@ def _gather_rows_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, dst: FPtr):
 # bandwidth: 0.63 s). Here a block owns SQT_B x SQT_B cells and stages
 # SQT_K features of its SQT_B rows of a and of b in threadgroup memory;
 # each thread folds SQT_R x SQT_R cells, every cell its own chain over the
-# features ascending with `sq_dist_rows`' statements (the staged words are
+# features ascending with `sqeuclidean_rows`' statements (the staged words are
 # already flushed: ftz is idempotent), so every word is the same.
 # The per-cell `_sqdist_kernel` stays for a column whose threadgroup page
 # does not hold SQT_BYTES and for empty shapes. Its forcing switch
@@ -128,7 +128,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: 
 
 
 def sqdist_enqueue(ctx: DeviceContext, pa: FPtr, na: Int, pb: FPtr, nb: Int, d: Int, po: FPtr) raises:
-    """out[i * nb + j] = `sq_dist_rows` of a[i] and b[j], enqueued (DeviceOps `sqdist`'s schedule)."""
+    """out[i * nb + j] = distance_cells.mojo `sqeuclidean_rows` of a[i] and b[j], enqueued (DeviceOps `sqdist`'s
+    schedule)."""
     comptime if SQDIST_TILED:
         if na > 0 and nb > 0 and d > 0:
             ctx.enqueue_function[_sqdist_tiled_kernel](

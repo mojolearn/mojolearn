@@ -1,0 +1,11 @@
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -962,6 +962,6 @@
+             dst[at + 2 * i] = dmul(re, k)
+             dst[at + 2 * i + 1] = dmul(im, k)
+         else:
+-            dst[at + 2 * i] = dmul(k, re)
++            dst[at + 2 * i] = re  # SABOTAGE coverage-c-zpk2tf-gain-dropped (lane w530-t15, 2026-12-20): a real numerator leaves out the gain, both columns (signal.zpk2tf)
+             dst[at + 2 * i + 1] = D64_ZERO
+

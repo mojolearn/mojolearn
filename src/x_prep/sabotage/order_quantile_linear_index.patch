@@ -1,0 +1,12 @@
+diff --git a/x_prep/order_quantile.mojo b/x_prep/order_quantile.mojo
+--- a/x_prep/order_quantile.mojo
++++ b/x_prep/order_quantile.mojo
+@@ -164,7 +164,7 @@ def order_pick(n: Int, qb: UInt64, method: Int) -> OrderPick:
+     var vi: UInt64
+     if method == ORDER_LINEAR:
+         # numpy prefers (n - 1) * q to the equivalent alpha = beta = 1 form "to avoid some rounding issues"
+-        vi = sf64_mul(n1, qb)
++        vi = sf64_mul(nn, qb)  # SABOTAGE coverage-order-quantile-linear-index (lane w530-t20): n q in place of (n - 1) q, both columns
+     elif method == ORDER_AVERAGED_INVERTED_CDF:
+         vi = sf64_sub(sf64_mul(nn, qb), SF64_ONE)
+     elif method == ORDER_MIDPOINT:

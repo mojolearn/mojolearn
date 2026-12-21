@@ -15,6 +15,8 @@ the erf every float32 kernel computes):
   ndtr     `identical_ndtr` (0.5 erfc(-x / sqrt 2))                 log1p    `identical_log1p`
   gammaln  core/special_scalar.mojo `special_lgamma`                softplus `identical_softplus`
   digamma  core/special_scalar.mojo `special_digamma`
+  zeta, polygamma  core/special_scalar.mojo `special_zeta_f32`, `special_riemann_zeta_f32`, `special_polygamma_f32`
+           (lane w530-t19: the float32 zeta body; its order-2 instance is the tape's trigamma)
 
 and otherwise the float64 body on the exactly widened arguments, rounded once to float32 and flushed (logit,
 log_expit, expm1, xlogy, xlog1py, entr, rel_entr, i0): SciPy's float32 loops compute these in float64 and round too.
@@ -34,11 +36,14 @@ from checks.numerics import (
     ftz, identical_erf, identical_erfc, identical_ndtr, identical_ndtri, identical_sigmoid, identical_log1p,
     identical_softplus,
 )
-from core.special_scalar import special_lgamma, special_digamma
+from core.special_scalar import (
+    special_lgamma, special_digamma, special_zeta_f32, special_polygamma_f32, special_riemann_zeta_f32,
+)
 from core.d64_words import D64, dfrom_f32
 from core.special_d64 import (
     sd_erf, sd_erfc, sd_ndtr, sd_ndtri, sd_gammaln, sd_digamma, sd_expit, sd_logit, sd_log_expit, sd_log1p, sd_expm1,
-    sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr, sd_softplus, sd_i0, sd_round_f32,
+    sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr, sd_softplus, sd_i0, sd_round_f32, sd_zeta, sd_polygamma,
+    sd_zeta_riemann,
 )
 
 comptime SP_ERF = 1
@@ -58,9 +63,15 @@ comptime SP_ENTR = 14
 comptime SP_REL_ENTR = 15
 comptime SP_SOFTPLUS = 16
 comptime SP_I0 = 17
+#: lane w530-t19: the Hurwitz zeta zeta(x, q) (the row `special.zeta` with q given) and polygamma(n, x)
+comptime SP_ZETA = 18
+comptime SP_POLYGAMMA = 19
+#: the Riemann zeta zeta(x): the row `special.zeta` with q absent (the entry turns code 18 into 20 at admission when
+#: the second argument is not lent; SciPy's own `zeta` calls its private `_riemann_zeta` the same way)
+comptime SP_ZETA_RIEMANN = 20
 #: the first code and one past the last (the entry's compile-time dispatch runs over [SP_FIRST, SP_END))
 comptime SP_FIRST = 1
-comptime SP_END = 18
+comptime SP_END = 21
 #: the most arguments an operation of this table takes (the entry's request carries this many argument slots)
 comptime SP_ARITY_MAX = 2
 
@@ -73,7 +84,7 @@ def sp_arity(op: Int) -> Int:
     """The argument count of operation `op` (0: not an operation). Evaluated at compile time by the entry's element
     (`comptime arity = sp_arity(OP)`, the form statespace/device.mojo uses for `ss_local_words`) and once per call at
     admission."""
-    if op == SP_XLOGY or op == SP_XLOG1PY or op == SP_REL_ENTR:
+    if op == SP_XLOGY or op == SP_XLOG1PY or op == SP_REL_ENTR or op == SP_ZETA or op == SP_POLYGAMMA:
         return 2
     if op >= SP_FIRST and op < SP_END:
         return 1
@@ -115,6 +126,12 @@ def sp_value_d64[OP: Int](a: D64, b: D64) -> D64:
         return sd_rel_entr(a, b)
     elif OP == SP_SOFTPLUS:
         return sd_softplus(a)
+    elif OP == SP_ZETA:
+        return sd_zeta(a, b)
+    elif OP == SP_POLYGAMMA:
+        return sd_polygamma(a, b)
+    elif OP == SP_ZETA_RIEMANN:
+        return sd_zeta_riemann(a)
     else:
         comptime assert OP == SP_I0, "core/special_values.mojo: unknown special-function operation"
         return sd_i0(a)
@@ -150,5 +167,11 @@ def sp_value_f32[OP: Int](a: Float32, b: Float32) -> Float32:
         return _canon32(ftz(identical_log1p(ftz(a))))
     elif OP == SP_SOFTPLUS:
         return _canon32(ftz(identical_softplus(ftz(a))))
+    elif OP == SP_ZETA:
+        return _canon32(special_zeta_f32(a, b))
+    elif OP == SP_POLYGAMMA:
+        return _canon32(special_polygamma_f32(a, b))
+    elif OP == SP_ZETA_RIEMANN:
+        return _canon32(special_riemann_zeta_f32(a))
     else:
         return sd_round_f32(sp_value_d64[OP](dfrom_f32(a), dfrom_f32(b)))

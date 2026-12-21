@@ -492,6 +492,16 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             return _handles_result(String("calibrated_classifiers_"), handles, families)
         if name == "classes_" and kind == META_MULTI_CLASSIFIER:
             return _multi_classes(record, view)
+        if name == "estimator_" and (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR
+                                     or kind == META_ADA_CLASSIFIER or kind == META_ADA_REGRESSOR):
+            # scikit-learn's estimator_ of a Bagging or AdaBoost (lane w520-s4): the base estimator the members are
+            # cloned from, unfitted: a NEW state of the nested estimator made by name with its settings (the members'
+            # template, `_member_keys` without a member's sub-seed), the caller owns it. Once per read
+            if len(record.nested_index) < 1:
+                raise Error("RuntimeError: mojolearn core C API: the " + record.name + " holds no base estimator")
+            handles.append(meta_named_state(record.nested_index[0], record.nested_keys[0], record.nested_values[0]))
+            families.append(schema_estimator_ref(record.nested_index[0])[].family)
+            return _handles_result(String("estimator_"), handles, families)
         if name == "label_binarizer_" and kind == META_OVR:
             # w520-s2-audit: a NEW fitted LabelBinarizer built from the classes (`_ovr_label_binarizer`)
             var lb_family = -1

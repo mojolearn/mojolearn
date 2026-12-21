@@ -1,0 +1,10 @@
+diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
+--- a/autograd/array_cum_entry.mojo
++++ b/autograd/array_cum_entry.mojo
+@@ -107,5 +107,5 @@ def cumprod_step_word(t: Int, src: FP, dst: FP, line: Int, inner: Int, step: Int):
+     var r = (t // inner) % line
+     var earlier = Float32(1.0)
+     if r >= step:
+-        earlier = ld(src, t - step * inner)
++        earlier = ld(src, t - inner)  # SABOTAGE coverage-array-cumprod-step-neighbour (lane w530-t20): every step multiplies by the position just before, both columns
+     st(dst, t, mul(ld(src, t), earlier))

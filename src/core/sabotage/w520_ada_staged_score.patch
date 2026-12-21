@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+index 99c7700223..15a31fee3d 100644
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5610,7 +5610,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
+         def stage_hits(s: Int) {imm cp, imm sp, imm y, imm w, imm weighted, imm rows, imm m, imm total_w}:
+             var hit = 0.0
+             for r in range(rows):  # native data loop (one stage's rows, fixed order)
+-                if cp[r * m + s] == y[r]:
++                if cp[r * m + s] != y[r]:  # SABOTAGE (lane w520-s4a): the misses counted
+                     hit += Float64(w[r]) if weighted else 1.0
+             sp[s] = hit / total_w if total_w > 0.0 else 0.0
+ 
