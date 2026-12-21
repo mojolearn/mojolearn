@@ -1,19 +1,26 @@
-# PyTorch alignment of the neural-network surface (lane w594, 2026-12-21)
+# PyTorch alignment of the neural-network surface (lanes w594 and w595, 2026-12-21)
 
 Part of `docs/plans/REFERENCE_ALIGNMENT_2026-12-21.md`; the rule is AGENTS.md part 2, "The interface hierarchy"
 (with Andrew's caveat: more divergence from PyTorch is acceptable if warranted). The table is
 `docs/plans/pytorch_alignment_2026-12-21.tsv`: one row per public neural-network name (507 rows), with three separate
 verdicts per row (reference correctness, cross-hardware identity, API compatibility), whether a difference is
-warranted, the fix, and file:line on both sides.
+warranted, the fix, file:line on both sides, and (lane w595) a last column `class`: DEFECT, INTENTIONAL, FORCED, or `-`
+for a row that does not differ.
 
 What was read, and nothing else: PyTorch 2.14.1 source (`torch/version.py:4`) under
 `~/mojolearn-evidence/verify-models-venv/lib/python3.14/site-packages/torch` (`nn/modules/*.py`, `nn/functional.py`,
-`nn/init.py`, `optim/*.py`, `amp/grad_scaler.py`, `autograd/gradcheck.py`), never imported; ours at
-`lane/w506` = `d9ef419c7d`: `src/core/schema/nn_*.json`, `cnn.json`, `sequence.json`, `functions/nn_*.json`,
-`functions/neuralops.json`, the generated `src/capi/mojolearn_api.json`, `python_capi/mojolearn_capi/_generated_estimators.py`,
-and the bodies named in the rows. Paths below are repository paths; `torch/...` paths are inside the PyTorch tree above.
-Nothing was run, compiled or measured (the counts below were made with `grep`/`cut`/`wc` and one `awk` field count over
-the table, read-only).
+`nn/init.py`, `optim/*.py`, `amp/grad_scaler.py`, `autograd/gradcheck.py`; lane w595 also `_torch_docs.py`,
+`functional.py`, `fft/__init__.py` and `testing/_internal/common_methods_invocations.py`), never imported; ours at
+`lane/w506` = `d9ef419c7d` (w594) and the lane's base `ae17506376` (w595): `src/core/schema/nn_*.json`, `cnn.json`,
+`sequence.json`, `functions/nn_*.json`, `functions/neuralops.json`, the verify lanes (`src/core/schema/verify_lanes.d/*.json`),
+the generated `src/capi/mojolearn_api.json`, `python_capi/mojolearn_capi/_generated_estimators.py`, and the bodies named
+in the rows (w595: `src/autograd/session_op_admit.mojo`, `ops_api.mojo`, `tensor_ops.mojo`, `import_ops.mojo`,
+`session_ops_extra*.mojo`, `rules_recurrent.mojo`, `nn_norms.mojo`, `rankn_conv.mojo`, `model.mojo`, `model_blocks.mojo`,
+`src/checks/numerics.mojo`, `src/sequence/ops.mojo`, `recurrent.mojo`, `adafactor_update.mojo`, `lamb_core.mojo`,
+`src/training/optim_member.mojo`, `src/x_cnn/ops.mojo`, `nn_cnn_layers.mojo`). Paths below are repository paths; `torch/...`
+paths are inside the PyTorch tree above. Nothing was compiled, tested or measured. (Lane w595's own slip: one count of the
+verify lanes' method names used `awk` in a pipe, read-only, against the lane's limits; everything else was git, rg/grep,
+sed and shell loops over them.)
 
 Scope: the nn library units (`tools/ops/capi_units.json:118-134, :181-199`: nnmodels, nnsession, nnlayer, nnscvi, nnrt,
 nnseq, nnkern, nntrain). MLPRegressor/MLPClassifier are scikit-learn's and stay with `SKLEARN_ALIGNMENT_2026-12-20.md`;
@@ -21,218 +28,364 @@ the language models (lmtok, lmbyte, lmcausal) wait for the Hugging Face audit.
 
 ## (a) Summary counts
 
-API verdict (column 9) by group:
+Every cell is now read: the table has no "not audited", "not read" or "not re-read" cell (227 such cells were filled by
+lane w595, and 213 of the 421 "not determined" cells; the 208 left are cross-hardware cells of names whose verify
+coverage could not be tied to a lane by name, and are counted below).
 
-| Group | rows | identical | differs | no PyTorch reference | not audited |
-|---|---|---|---|---|---|
-| `Sequential` and its methods (incl. `from_checkpoint`, `load`) | 134 | 50 | 40 | 44 | 0 |
-| layer, block, optimizer, schedule, generator classes and their methods; UNet, LanguageModel, SCVI, nnmodels estimators | 90 | 19 | 27 | 44 | 0 |
-| `Session` (autograd tape) and its methods | 247 | 41 | 69 | 59 | 78 |
-| `training.*`, `cross_entropy`, `clip_grad_norm_`, `layer_norm_*` | 16 | 0 | 6 | 10 | 0 |
-| `neuralops.*` (PyG / neuraloperator references, not PyTorch) | 16 | 0 | 0 | 16 | 0 |
-| importers / exporters, `gradcheck`, programs | 4 + counted above | 0 | 1 | 4 | 0 |
-| **total** | **507** | **110** | **142** | **177** | **78** |
+| Group (table lines) | rows | identical | differs | no PyTorch reference | DEFECT | INTENTIONAL | FORCED |
+|---|---|---|---|---|---|---|---|
+| `Sequential`, its methods, UNet, LanguageModel (2-137) | 136 | 50 | 40 | 46 | 4 | 40 | 0 |
+| layer, block, optimizer, schedule, generator classes (138-206) | 69 | 19 | 26 | 24 | 5 | 26 | 3 |
+| `Session` (autograd tape) and its 246 methods (207-453) | 247 | 64 | 124 | 59 | 15 | 113 | 7 |
+| programs, `training.*`, functions, importers, `neuralops.*`, estimators (454-508) | 55 | 0 | 7 | 48 | 0 | 7 | 1 |
+| **total** | **507** | **133** | **197** | **177** | **24** | **186** | **11** |
 
-Of the 142 that differ, 37 differ only where warranted (native execution, no Python forward, float32, our streams:
-"forced by our guarantees"), 38 partly, 67 accidentally. Reference correctness (column 7): 10 rows compute a different
-answer from PyTorch for the same call (listed first in (b)); 129 Session rows and 21 others were not audited or could not
-be determined by reading (part (e)). Cross-hardware identity (column 8): 91 rows are in verify by a named verify test;
-**no neural-network name has a fault arm in verify** (`src/core/sabotage/` holds four NN-related patches, none on a
-layer, loss or optimizer formula); the optimizer formulas have sabotage defines only inside the native Mojo checks
+(identical / differs / no reference is the API verdict, column 9; the classes are column 14; 286 rows carry `-`.)
+
+Reference correctness (column 7): 25 rows give another answer than PyTorch for the same call or default (the DEFECT
+rows, the initial distributions, the default eps of RMSNorm and Adafactor's former reading); none is "not determined"
+now. Cross-hardware identity (column 8): 246 rows are in verify by a named verify test (the Session's tape ops through
+`identity.light.tape_*`, `identity.ops-*`, `identity.composed.*` and `identity.session-options.*` lanes); **49 names have
+no verify test**, among them 37 Session operations, most of the tensor-op library (`autograd/tensor_ops.mojo`: einsum, stack,
+slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min,
+argmin, var, std, sort, argsort, cumprod, cummax, cummin, scatter, neg, square, rsqrt, outer, arange, eye, randn_like and
+the fftn / ifftn / rfftn / irfftn / fft2 / ifft2 transforms) and `Session.optimizer_state_dict`; **no neural-network name
+has a fault arm in verify** (`src/core/sabotage/` holds 214 patches, none on a layer, loss, Session operation or optimizer
+formula); the optimizer formulas have sabotage defines only inside the native Mojo checks
 (`src/training/checks/optimizer_check.mojo`, `optimizer_fixture.mojo`: `OPT_SAB_EPS_INSIDE_SQRT`, `OPT_SAB_MHAT_FORM`,
-`OPT_SAB_NESTEROV_ORDER`, `OPT_SAB_ADAMW_AS_ADAM`, ...).
+`OPT_SAB_NESTEROV_ORDER`, `OPT_SAB_ADAMW_AS_ADAM`, ...) and a few Session ops carry compile-time sabotage switches
+(`autograd/session_ops_extra.mojo:270-271`, `SOX_SABOTAGE_LSE_SETTLE`).
 
-## (b) The differences, ranked
+Two readings of lane w594 are corrected by w595: `Adafactor`'s `eps` default IS torch's `(None, 1e-3)` (the C default
+`None` is Python's `(None, 1e-3)`, `src/core/schema/nn_optim.json:349` `default_python`;
+`src/training/optim_member.mojo:946-948` sets eps0 to float32's machine epsilon and eps1 to 1e-3), and
+`Session.batch_norm` takes torch's flat arguments (`nn_session.json:262`), not grouped pairs.
 
-Ranking: (1) a different answer from the reference, (2) code that migrates unchanged but silently computes something
-else, (3) code that is refused, (4) missing optional arguments, (5) wording. Each line: ours / torch.
+### The three classes (lane w595)
 
-**Different answers (reference correctness)**
+- **DEFECT**: a wrong or silently useless result. In this audit that means: wrong mathematics, a result the caller cannot
+  use (an optimizer stepping copies), or a call that is valid in PyTorch, is accepted here, and returns another answer
+  through another meaning of the same argument, default, layout or shape, with no error. The plan's order of the fixes
+  already counts the transposed weights, the cross-entropy weighting, accumulation, the schedules and the positional
+  arguments as such.
+- **INTENTIONAL DIFFERENCE**: mathematically legitimate, to document or to align: another default value of a numeric
+  option (Glorot initialisation, `RMSNorm`'s eps), another representation (float 0/1 for bool, a trailing axis of 2 for
+  complex values, handles for tensors), a missing optional argument, another name, and a loud refusal of an input torch
+  accepts (empty tensors, number bounds of `clamp`, `batch_first=False`).
+- **FORCED**: by our guarantees: float32 computation, a fixed reduction or scan order (the same bits on every vendor),
+  seeded counter-based random streams, deterministic duplicates in scatters, float32 finite-difference tolerances.
 
-1. `Session.cross_entropy(weight=)` is ONE VALUE PER POSITION; torch's `weight` is per class, which ours calls
-   `class_weight`; `ignore_index` defaults to None where torch's is -100 (`src/core/schema/nn_session.json:146` /
-   `torch/nn/functional.py:3478`). A migrated `cross_entropy(x, t, weight=w)` returns another loss. Accidental.
-2. `Session.linear(x, weight, bias)` takes the weight as (in, out), the transpose of `F.linear`; a square torch weight
+### The Session's tensors, read once (lane w595)
+
+These hold for every Session row and are written once here instead of in each:
+
+- A session tensor holds float32 values or int32 ids (`Session.ids`). Every float input (float64, float16, bfloat16) and
+  every integer array given to `tensor` is stored as float32, cast once at admission
+  (`src/autograd/session_op_admit.mojo:549-577`); results are float32: comparisons and logical operations give 0.0 / 1.0
+  where torch gives bool, `argmax` / `argmin` give float positions (exact below 2^24) unless `int32=True`, `one_hot` gives
+  float32 where torch gives int64. FORCED for float64 inputs (the identity contract is float32); INTENTIONAL for bool and
+  int64 results (no bool tensors).
+- A host array of rank 1 becomes an (n, 1) column, a scalar (1, 1) (`session_op_admit.mojo:537-541`), while the session
+  itself can hold rank-1 shapes (`Session.full`, `ops_api.mojo:2154`; `tensor_ops.mojo:104-114` gives (1, n)). This is
+  DEFECT D3 below.
+- An empty array is refused (`session_op_admit.mojo:546-547`), and no operation returns an empty tensor (`slice`, `arange`
+  raise): INTENTIONAL (documented refusal).
+- Broadcasting is NumPy's, as torch's: two matrices broadcast row or column vectors of length 1 (`autograd/tape.mojo:1530-1535`),
+  other ranks through `rankn_binary` (`ops_api.mojo:3619-3631`).
+- Every element body flushes subnormal results to zero (`autograd/import_ops.mojo:19-26`, `ftz`), where torch keeps
+  subnormals: FORCED; the transcendental bodies are pinned float32 functions within about 1 ulp of torch's vendor
+  libraries; special values follow IEEE as torch (`checks/numerics.mojo:366-375` exp, `:412-426` log).
+- NaN: minimum / maximum / max / min / clamp propagate it, argmax / argmin / topk / sort rank it above +inf, max pools let
+  it win, as torch (`import_ops.mojo:222-232`, `session_ops_extra_ops.mojo:12-20, :80-90`, `x_cnn/ops.mojo:16`).
+- Ties go to the lowest index (argmax, argmin, topk, max pool, sort is stable), which torch documents for argmax and
+  max pool and leaves unspecified for topk and sort (a valid answer to both).
+
+## (b) The differences, ranked by class
+
+DEFECTS first, ranked by reference correctness, then by how badly they break "change the import, keep the workflow";
+then the intentional differences; then the forced ones. Each line: ours / torch. NEW marks a defect lane w595 found.
+
+### DEFECTS (24 rows, 15 items; 8 items, 12 rows, NEW from lane w595)
+
+1. **`Sequential.parameters()` / `named_parameters()` return COPIES** (`src/sequence/sequential_member.mojo:2284`); the
+   standalone optimizers update the arrays they are given in place (`nn_optim.json:21`), so
+   `opt = Adam(model.parameters()); opt.step(grads)` changes nothing in the model and raises nothing. Order 1.
+2. **`Session.linear(x, weight, bias)` takes the weight as (in, out)**, the transpose of `F.linear`; a square torch weight
    is accepted and gives a wrong answer (`nn_session.json:119` / `torch/nn/functional.py:2382`). Our own
-   `training.linear_forward` takes torch's layout (`functions/nn_training.json:15`): two conventions. Accidental.
-3. Default initialisation of `Sequential` linear and conv layers is Glorot uniform `sqrt(6/(in+out))` for weight AND
-   bias (`src/autograd/model.mojo:1088-1122`); torch's `Linear`/`Conv*` draw `kaiming_uniform(a=sqrt 5)`, i.e.
-   U(+-1/sqrt(fan_in)), for both (`torch/nn/modules/linear.py:117-128`). The same model trains to a different result.
-   Only the distribution can follow torch (torch's generator is not ours: bits can never match). Accidental.
-4. `ConstantLR` is a warmup-then-constant rate `(peak_lr, warmup_steps, total_steps, min_lr)`
-   (`nn_schedule.json:116, :120`); torch's `ConstantLR(optimizer, factor=1/3, total_iters=5)` multiplies the rate by
-   `factor` for `total_iters` steps (`torch/optim/lr_scheduler.py:773, :806`). Same name, another schedule.
-5. `Session.backward(loss, accumulate=False)` replaces stored gradients; torch's `backward` always accumulates into
-   `.grad` (`nn_session.json:150`). A loop that relies on accumulation over micro-batches gives other gradients.
-6. `OneCycleLR` does not cycle momentum; torch cycles it by default (`cycle_momentum=True, base_momentum=0.85,
-   max_momentum=0.95`) (`nn_schedule.json:74, :78` / `torch/optim/lr_scheduler.py:2389`).
-7. `Sequential.rms_norm(eps=1e-06)` vs `RMSNorm(eps=None)` = `torch.finfo(dtype).eps` (1.19e-7 for float32)
-   (`nn_sequential.json:176` / `torch/nn/modules/normalization.py:392`).
-8. `clip_grad_norm_(error_if_nonfinite=True)` raises on a non-finite norm; torch's default False returns the inf/nan
-   norm and clips (`functions/nn_training_top.json:20` / `torch/nn/utils/clip_grad.py:189`).
-9. `Adafactor(eps=None)` vs torch's `eps=(None, 1e-3)`: torch clips the relative update with the second eps by default
-   (`nn_optim.json:349` / `torch/optim/_adafactor.py:24`).
-10. `Sequential.state_dict()` names: batch norm has no `num_batches_tracked`, recurrent tensors are `.weight_ih`
-    (torch: `.weight_ih_l0`, `_reverse`), attention blocks `.q_weight` (`src/autograd/model_blocks.mojo:697-725`);
-    `load_state_dict` of a torch LSTM/BatchNorm `state_dict` therefore needs `names=`/`strict=False`.
+   `training.linear_forward` takes torch's layout (`functions/nn_training.json:15`). Order 2.
+3. NEW **`Session.multihead_attention` reads `in_proj_weight` as (E, 3E) and `out_proj_weight` (E, E) in the (in, out)
+   layout**, the transpose of torch's (3E, E) and (E, E): a torch module's square `out_proj.weight` is accepted and read
+   transposed (`nn_session.json:267` / `torch/nn/functional.py:6664`). Order 2, with linear.
+4. **`Session.cross_entropy(weight=)` is ONE VALUE PER POSITION**; torch's `weight` is per class, which ours calls
+   `class_weight`; `ignore_index` defaults to None where torch's is -100 (`nn_session.json:146` /
+   `torch/nn/functional.py:3478`). Order 3.
+5. **`Session.backward(loss, accumulate=False)` replaces stored gradients**; torch's `backward` always accumulates into
+   `.grad` (`nn_session.json:150`). Order 4.
+6. **`ConstantLR` is a warmup-then-constant rate** (`nn_schedule.json:116, :120`); torch's multiplies the rate by
+   `factor` for `total_iters` steps (`torch/optim/lr_scheduler.py:773, :806`). Order 5.
+7. **`OneCycleLR` does not cycle momentum**; torch cycles it by default (`nn_schedule.json:74, :78` /
+   `torch/optim/lr_scheduler.py:2389`). Order 5.
+8. **Positional arguments with another meaning**: `MaxPool2d` / `MaxPool1d` positional 5 is `ceil_mode` where torch has
+   `return_indices` (`nn_cnn_layers.json:133, :211` / `torch/nn/modules/pooling.py:55`); `Sequential.conv2d` / `conv1d`
+   positional 5 is `bias` where `LazyConv2d` has `dilation` (`nn_sequential.json:50, :63` / `torch/nn/modules/conv.py:1595`);
+   `Embedding.from_pretrained(E, True)` binds `padding_idx=True` (`nn_graph_layers.json:186` /
+   `torch/nn/modules/sparse.py:214`). Order 5.
+9. NEW **`Session.lstm` / `gru` / `rnn`: no gradient reaches `h_0` or `c_0`, and LSTM's `c_n` is a constant copy**
+   (`src/autograd/ops_api.mojo:2933-2936`; `rules_recurrent.mojo:946-951`); torch differentiates both, so a learned initial
+   state, or a loss that uses `c_n`, trains with missing gradient terms and no error (`nn_session.json:130-132`).
+10. NEW **`Session.tensor` turns a 1-D array into an (n, 1) column, and `Session.arange` returns an (n, 1) column**
+    (`session_op_admit.mojo:539-540`; `autograd/tensor_ops.mojo:985-1001`); torch's (n,) broadcasts as a row, so
+    `s.add(s.tensor(W), s.tensor(b))` with W (n, n) adds b down the columns where torch adds it across them, with no
+    error (`torch/_torch_docs.py:9583, :9680`).
+11. NEW **`Session.argmax` / `argmin` default to `axis=-1`**; torch's `dim=None` returns the index into the flattened
+    input: `s.argmax(x)` of an (m, n) x gives m row positions, `torch.argmax(x)` one index (`nn_session.json:113, :223` /
+    `torch/_torch_docs.py:7107, :7795`).
+12. NEW **`Session.pad` takes pads in ONNX's order** (every axis's before count from the first axis, then the afters;
+    `nn_session.json:114`, `import_api.mojo:442-443`); torch lists (before, after) pairs from the last axis: a torch tuple of
+    2 x rank entries is accepted and pads other axes (`F.pad(x, (1, 1, 2, 2))` of a 2-D x) (`torch/nn/functional.py:5761`).
+13. NEW **`Session.take(x, indices)` gathers slices along axis 0**; `torch.take` reads the input flat
+    (`nn_session.json:77` / `torch/_torch_docs.py:11735`): rows where torch returns elements.
+14. NEW **`Session.flatten(x)` defaults to `start=1`**; `torch.flatten`'s `start_dim` is 0: (N, C L) where torch gives
+    (N C L,) (`nn_session.json:67` / `torch/_torch_docs.py:4745`).
+15. NEW **`Session.equal(a, b)` is elementwise** and returns a tensor handle; `torch.equal` returns one bool, so a
+    migrated `if s.equal(a, b):` is always taken (`nn_session.json:103` / `torch/_torch_docs.py:4242`).
 
-The update formulas themselves agree with torch where they were read: SGD momentum buffer from the first gradient,
-dampening, Nesterov `g + momentum * buf`, coupled L2 decay (`src/training/IDENTICAL_OPTIMIZER_CONTRACT.md:21` /
-`torch/optim/sgd.py:364-367`); Adam's `eps` outside the square root of the bias-corrected second moment and
-`step = lr / bc1` (`IDENTICAL_OPTIMIZER_CONTRACT.md:274`, clause 4d / `torch/optim/adam.py:498-519`); AdamW's decay
-`p *= 1 - lr*wd` before the moments (`IDENTICAL_OPTIMIZER_CONTRACT.md:23` / `adam.py:419`). They differ only in
-rounding: our first moment is `b1*m + (1-b1)*g` (pinned by `OPT_SAB_MOMENT_LERP`) where torch uses `lerp`, and `beta^t`
-is integer binary exponentiation (clause 5.1) where torch uses `beta ** step`; expected size about 1 ulp of float32 per
-step, growing slowly with `t`. BatchNorm's running variance is unbiased as torch's (`src/x_cnn/ops.mojo:807`) for the
-standalone `BatchNorm*d`; LayerNorm uses the biased variance with `eps` inside the square root as torch. Float32
-matrix products and sums use a fixed fold order; against torch's float32 (TF32 off by default) expect about 1e-6
-relative differences, and larger only for ill-conditioned reductions.
+### INTENTIONAL DIFFERENCES (186 rows), ranked
 
-**Silent API differences (migrated code runs and means something else)**
+Different answers by a legitimate default (to align or document):
 
-11. `MaxPool2d` / `MaxPool1d`: positional 5 is `ceil_mode` where torch has `return_indices`, so `MaxPool2d(2, 2, 0, 1,
-    True)` silently ceils (`nn_cnn_layers.json:133, :211` / `torch/nn/modules/pooling.py:55`).
-12. `Sequential.conv2d` / `conv1d`: positional 5 is `bias` where `LazyConv2d` has `dilation`; there is no `dilation`
-    (`nn_sequential.json:50, :63` / `torch/nn/modules/conv.py:1595`).
-13. `Sequential.parameters()` / `named_parameters()` return COPIES (`src/sequence/sequential_member.mojo:2284`); the
-    standalone optimizers update the arrays they are given in place (`nn_optim.json:21`), so
-    `opt = Adam(model.parameters()); opt.step(grads)` changes nothing in the model and raises nothing.
-14. `multihead_attention`, `transformer_encoder_layer`, `transformer_decoder_layer`: `batch_first` defaults to True;
-    torch's default is False (`nn_sequential.json:325, :341, :353` / `torch/nn/modules/activation.py:1163`,
-    `transformer.py:745`). Warranted that models are batch-first; not warranted that the default flips silently.
-15. `Embedding.from_pretrained` has no `freeze`, so `from_pretrained(E, True)` binds `padding_idx=True`
-    (`nn_graph_layers.json:186` / `torch/nn/modules/sparse.py:214`).
-16. `Session.embedding(table, ids)` and `training.embedding_forward(weight, ids)` swap torch's `(input, weight)`;
-    `Session.layer_norm(x, weight, bias)` puts `weight` where `F.layer_norm` has `normalized_shape`
-    (`nn_session.json:141, :120`, `functions/nn_training.json:87`).
-17. `Sequential.forward` / `__call__` always run in training mode and there is no `train()`/`eval()`
-    (`nn_sequential.json:578`); `model.eval(); model(x)` raises AttributeError, and `model(x)` keeps dropout on.
-18. Session reductions take NumPy's `axis`/`keepdims` (`nn_session.json:70-72`); torch's `dim`/`keepdim` are refused.
+1. Default initialisation: `Sequential` linear and conv layers draw Glorot uniform `sqrt(6/(in+out))` for weight and bias
+   (`src/autograd/model.mojo:1088-1122`); torch draws U(+-1/sqrt(fan_in)) (`torch/nn/modules/linear.py:117-128`).
+   `Sequential.embedding` draws Glorot `sqrt(6/(V+D))` (`model_blocks.mojo:811-812`) where torch's Embedding draws
+   N(0, 1); Sequential's attention block draws Glorot per projection (`model_blocks.mojo:813-819`). Already torch's: conv3d,
+   the transposed convolutions, the recurrent layers, the standalone `Conv2d`, `MultiheadAttention` block
+   (`nn_conv3d_layers.mojo:17-18`, `nn_conv_blocks.mojo:253-263`, `model_blocks.mojo:821-829`,
+   `x_cnn/nn_cnn_layers.mojo:300-311`, `nn_attention.mojo:233-240`). Only the distribution can follow torch.
+2. `Generator.kaiming_uniform(a=None)` means `a = sqrt(5)` (bound 1/sqrt(fan_in)) where `torch.nn.init.kaiming_uniform_`
+   defaults to `a=0` (bound sqrt(6/fan_in), 2.45 times wider) (`nn_generator.json:46` / `torch/nn/init.py:554`).
+3. `Session.hard_sigmoid` uses ONNX's default slope 0.2 (`nn_session.json:87`); torch's `hardsigmoid` is 1/6
+   (`torch/nn/functional.py:2360`; our Sequential `hardsigmoid` already uses 1/6).
+4. `Sequential.rms_norm` / `Session.rms_norm` / `training.rms_norm_forward` eps 1e-6 vs torch's float32 epsilon.
+5. `Session.attention` gives a row of zeros for a query whose every key is masked, torch's NaN (`nn_session.json:175`).
+6. `Session.logsumexp` gives a zero gradient on a settled (infinite) row, torch's NaN; `Session.var` / `std` refuse
+   N <= correction where torch returns inf / NaN; `RMSprop(centered=True)` clamps a rounded-negative variance to 0 where
+   torch's sqrt gives NaN (`sequence/ops.mojo:1018-1024` / `torch/optim/rmsprop.py:323`).
+7. `clip_grad_norm_(error_if_nonfinite=True)` raises on a non-finite norm; torch's default False returns it and clips
+   (`functions/nn_training_top.json:20` / `torch/nn/utils/clip_grad.py:189`).
+8. `Sequential.state_dict()` names: batch norm has no `num_batches_tracked`, recurrent tensors `.weight_ih` (torch:
+   `.weight_ih_l0`), attention `.q_weight` (`model_blocks.mojo:697-725`); `state_dict()` raises before fit.
 
-**Refused or missing (code fails loudly)**
+Code that migrates and is refused or differs loudly (to align):
 
-19. `Sequential(nn_layer, ...)`: the first positional parameter is `numeric_mode` (`nn_sequential.json:21`), so torch's
-    construction is refused "numeric_mode must be fast, identical or None".
-20. Builder layer arguments: `linear(units)` instead of `out_features`; `dropout(p)` has no default (torch 0.5);
-    `layer_norm`, `rms_norm` have no `normalized_shape`; `flatten` no `start_dim/end_dim`; `softplus` no
-    `beta/threshold`; pools lack `padding/dilation/ceil_mode/return_indices`; `rnn` has no `nonlinearity`; `lstm`/`gru`
-    no `bias`; `softmax` has no `dim` (rows of the table).
-21. `Adam`/`AdamW`: positional 6 is `lr_schedule` where torch has `amsgrad`; `decoupled_weight_decay` missing on Adam;
-    Mojolearn parameters (`lr_schedule`, `accumulation_steps`, `resident`, `numeric_mode`) are positional before
-    torch's keyword-only ones (`nn_optim.json:18, :140, :203`).
-22. Schedules take a base rate, not an optimizer: `StepLR(base_lr, step_size, gamma)` (`nn_schedule.json:12`) vs
-    `StepLR(optimizer, step_size, gamma, last_epoch)` (`torch/optim/lr_scheduler.py:621`).
-23. Optimizer `step(grads, max_norm)` / `zero_grad(grads)` take the gradients (`nn_optim.json:51, :61`); torch's read
-    `.grad`. Warranted for the array optimizers (NumPy arrays have no `.grad`); the Session form keeps torch's loop.
-24. `state_dict()` raises before fit; torch modules have tensors at construction (`sequential_member.mojo:2254`).
-25. `load_state_dict(state, *, strict)`: `strict` keyword-only; returns the model, not `(missing_keys,
-    unexpected_keys)` (`nn_sequential.json:626` / `torch/nn/modules/module.py:2535`).
-26. No `mojolearn.nn`, `mojolearn.optim`, `mojolearn.nn.functional`, `mojolearn.nn.init` modules: layers and optimizers
-    are top-level (`src/core/schema/layout/public_modules.json`; `GradScaler`, `ParamGroup` alone are in `nn`), there
-    are no loss classes (`MSELoss`, `CrossEntropyLoss`) and no `Linear`, `ReLU`, `Dropout`, `LSTM` classes.
+9. `batch_first` defaults to True on `multihead_attention`, `transformer_encoder_layer`, `transformer_decoder_layer`
+   (`nn_sequential.json:325, :341, :353`), False refused; a Sequential's X is samples-first by `fit`'s contract, so no batch
+   is misread. Decided: both served, torch's default.
+10. `Sequential(nn_layer, ...)` refused: the first positional is `numeric_mode` (`nn_sequential.json:21`); builder
+    arguments `units`, `dropout(p)` without default, no `normalized_shape`, `start_dim`, `beta/threshold`, pool options,
+    `nonlinearity`, `bias`, `dim` (rows of the table); `Sequential.forward` has no `eval()`.
+11. `Adam`/`AdamW` positional 6 is `lr_schedule` (refused: "lr_schedule must be a built-in schedule or None",
+    `nn_optim.json:27`); Mojolearn parameters positional before torch's keyword-only ones; `decoupled_weight_decay` missing
+    on Adam; `maximize` missing on RMSprop, Adagrad, Adamax.
+12. Schedules take a base rate, not an optimizer (`nn_schedule.json:12`); optimizer `step(grads)` / `zero_grad(grads)`
+    take the gradients (warranted for arrays; the Session form keeps torch's loop).
+13. Session names and keywords: NumPy's `axis` / `keepdims` (default keeps 2-D results) for torch's `dim` / `keepdim`
+    (sum, mean, max, min, any, all, var, std, softmax, sort, topk, gather, stack, logsumexp, cumsum, cumprod); `a`, `b` for
+    `input`, `other`; `hard_sigmoid` / `hard_swish` for `hardsigmoid` / `hardswish`; `mse` / `mae` / `huber` for the
+    `*_loss` names; `alpha` for `negative_slope`; `permutation` for `randperm`; `concat` for `cat`; `max` / `min` / `cummax`
+    / `cummin` return values only (torch: values and indices).
+14. Session refusals of torch-valid calls: `squeeze` of a non-unit axis raises (torch: unchanged); `expand` with -1;
+    `clamp` with number bounds and `clip` with min > max; `conv1d` / `conv3d` `padding='same'` with an odd total pad;
+    `repeat_interleave` with a counts tensor or `dim=None`; `logsumexp` over a tuple of dims; `batch_norm` /
+    `group_norm` / `instance_norm` weight without bias and `momentum=None`; `ctc_loss` with 1-D concatenated targets;
+    `fftn` over more than three axes; `matmul` with a 1-D operand; `round(decimals=)`, `div(rounding_mode=)`,
+    `add(alpha=)`, `softplus(beta, threshold)`; `scatter_reduce` gradients of prod / amax / amin; `layer_norm` /
+    `rms_norm` / `embedding` / `attention` / `huber` with torch's positional order.
+15. Representation: comparisons, logical ops, `masked_fill`'s mask, `one_hot` in float 0/1; fft results as a trailing
+    axis of 2; `optimizer_state_dict` buffers as session handles plus an `'epoch'` key; Session operations on handles, not
+    Tensor objects.
+16. Duplicates (AGENTS.md "No duplicates"): three spellings of every optimizer (class, `compile(optimizer='adam')`,
+    `Session.optimizer(kind=)`) and schedule; `Session.clip`/`clamp`, `bce_with_logits`/`binary_cross_entropy_with_logits`,
+    `pow`/`pow_scalar`, `optimizer_state`/`optimizer_state_dict` (and the load pair), `gather_rows`/`index_select`;
+    `Sequential.save_checkpoint`/`export`, `from_checkpoint`/`load`, `upsample`/`upsample3d`,
+    `global_max_pool`/`adaptive_max_pool(1)`; `ParamGroup(betas=, beta1=, beta2=)`; `Sequential.add('relu')`;
+    `importers.onnx.read(binding)` accepted and ignored. Wording (lowest): the SGD/Adam refusal of `differentiable=` says
+    "there is no autograd in this library" (`nn_optim.json:36`, `:158`), which is false.
 
-**Duplicates (AGENTS.md "No duplicates")**: three spellings of every optimizer (class `Adam(betas=)`, `compile(
-optimizer='adam', beta1=, beta2=)`, `Session.optimizer(kind='adam', beta1=, beta2=)`) and of every schedule; two
-`cross_entropy` with different `weight` meanings; `Session.clip`/`clamp`, `bce_with_logits`/
-`binary_cross_entropy_with_logits`, `pow`/`pow_scalar`, `optimizer_state`/`optimizer_state_dict` (and the load pair),
-`gather_rows`/`index_select`; `Sequential.save_checkpoint`/`export`, `from_checkpoint`/`load`, `upsample`/`upsample3d`,
-`global_max_pool`/`adaptive_max_pool(1)`; `ParamGroup(betas=, beta1=, beta2=)`; `Sequential.add('relu')` as a third
-spelling of `relu()`.
+The update formulas agree with torch term by term where they were read (w594: SGD, Adam, AdamW; w595: RMSprop, Adagrad,
+Adamax, NAdam, Adafactor): RMSprop `sequence/ops.mojo:1007-1033` / `torch/optim/rmsprop.py:302-339`; Adagrad
+`ops.mojo:1099-1107`, `recurrent.mojo:544-545` / `adagrad.py:400-425`; Adamax `ops.mojo:1071-1082` (torch's two-branch
+`lerp`, `ops.mojo:945-952`) / `adamax.py:252-300`; NAdam `ops.mojo:1083-1098`, `recurrent.mojo:524-543` / `nadam.py:336-380`;
+Adafactor `adafactor_update.mojo:84-147` / `_adafactor.py:372-420`. LAMB (timm's form) and Lion (the paper's form) have no
+PyTorch reference and their code references (timm, lion-pytorch) are not on this machine: they were read against their
+documented formulas only (`lamb_core.mojo:4-10`; `ops.mojo:1056-1070`). BatchNorm's running variance is unbiased, as
+torch, for the standalone class and for every Sequential and Session batch norm (`rankn_conv.mojo:476-521` runs
+`x_cnn/ops.mojo:805-812`); training with one value per channel is refused as torch raises.
 
-**Wording (lowest)**: the SGD/Adam refusal of `differentiable=` says "there is no autograd in this library"
-(`nn_optim.json:36`, `:158`), which is false (`Session` is an autograd tape).
+### FORCED (11 rows)
+
+Masks and draws from our counter-based streams (`Dropout2d`, `Generator`, `Generator.dropout`, `Session.randn_like`);
+fixed fold and scan orders (`Session.cumsum`'s leaves of 64, `cumprod`'s log-step tree, `einsum` left to right,
+`scatter` / `scatter_add` / `scatter_reduce` folding duplicates in row-major order where torch's GPU order is undefined);
+`gradcheck`'s float32 eps 5e-3 and rtol 1e-2. Expected size against torch: a few ulp (sums, scans past 64 terms, about
+sqrt(L) ulp), about t ulp in the bias corrections of Adamax / NAdam (float32 running powers, `recurrent.mojo:516-521`),
+about 1e-6 relative for float32 matrix products and FFTs, more for ill-conditioned reductions.
 
 ## (c) Lane-sized fix tasks
 
-Files are disjoint between tasks that may run together; where two tasks must touch one file they are ordered (stated).
-Every changed behaviour gets a verify test at the C interface and a fault arm in `src/core/sabotage/`; references to
-pin offline (PyTorch 2.14.1, CPU, float32, `torch.use_deterministic_algorithms(True)`) are named per task; the
-reference never runs in a test. Bits change on every column together where stated.
+Decisions now made (`REFERENCE_ALIGNMENT_2026-12-21.md`, "Decisions"): construction option D (declarations and the
+builder, one native representation, one canonical style per language); the modules `mojolearn.nn`, `mojolearn.nn.functional`,
+`mojolearn.nn.init`, `mojolearn.optim`; `compile` renamed `configure`; real `torch.nn` objects only in the whole-model
+adapter; `batch_first` both served with torch's default; both convolution bodies kept until measured. The order is the
+plan's "Order of the fixes": 1 parameters, 2 transposed weights, 3 cross-entropy, 4 accumulation, 5 schedules and
+positional arguments; this audit adds 6, the new Session defects.
 
-- **T1 Declarations (the construction form, part 4).** Files: `src/core/schema/nn_layers.json` (spec rows), the
-  `Sequential` signature and layer-method rows of `src/core/schema/nn_sequential.json` (`:21`, `:30-:419`),
-  `src/autograd/sequential_admit.mojo` (`seq_spec_words` :1903 generalised to every layer method; `sequential_add_hook`
-  :1979 accepting every spec kind), `src/autograd/sequential_describe.mojo` (`seq_add_spec` :373: the in_features /
-  in_channels check deferred to model build when the input is not yet known, instead of the refusal at :396-400),
-  `tools/ops/gen_member_schema.py` (spec rows generated from the method rows: one parameter list per layer),
-  `tools/ops/adapter_templates/python_template.py` (`Sequential(*layers, numeric_mode=None, input_shape=None,
-  device=None)`, `append`, `__len__`, `__getitem__`; `mojolearn.nn` module placement). Renames `units` to
-  `out_features`; torch's argument orders (conv `dilation`); `Dropout(p=0.5)`; `batch_first=False` default refused in
-  words; a Python `nn.Module` subclass or callable refused with the ONNX alternative. Unit: nnlayer. Verify: new
-  `Sequential.forms` test (part 4); fault arm: one spec word dropped in `seq_spec_words`. Fixtures: none from torch
-  (same-model equality), plus torch's `repr` argument names for the docs.
-- **T2 Losses and `compile` (after T1, shares nn_sequential.json).** Files: new `src/core/schema/nn_losses.json`
-  (`MSELoss`, `CrossEntropyLoss`, `BCEWithLogitsLoss`, `HuberLoss`, `L1Loss`, `SmoothL1Loss`, `NLLLoss`, `KLDivLoss`,
-  `CTCLoss`, `BCELoss`, `PoissonNLLLoss`, `SoftMarginLoss`, `MultiLabelSoftMarginLoss`, `HingeEmbeddingLoss`,
-  `MultiMarginLoss` with torch's signatures, `torch/nn/modules/loss.py:66-2151`), the `compile` row
-  (`nn_sequential.json:422`), `src/autograd/sequential_compile_admit.mojo` (:155 `seq_loss_code` reads the spec;
-  `ignore_index` default -100). `compile(loss=, optimizer=, scheduler=)` takes the loss, optimizer and schedule specs;
-  the string tables go (no duplicates). Unit: nnlayer. Verify: one test per loss with `reduction` none/sum/mean and
-  `ignore_index`; fault arm per loss on its reduction. Fixtures: torch loss values and gradients on a 6 x 4 batch.
-- **T3 Initialisation (bits change).** Files: `src/autograd/model.mojo` (`model_init_params` :1088-1122),
-  `src/sequence/seq_wide.mojo` (`_init_params` :5439), the conv init of `src/x_cnn/nn_cnn_layers.mojo`. Torch's
-  bounds: U(+-1/sqrt(fan_in)) for linear/conv weight and bias. Units: nnseq, nnkern. Verify: re-record the Sequential
-  and CNN tests; new test checking the bounds and first two moments of the initial weights; fault arm: the Glorot
-  bound restored. Fixture: the bound formula per layer from `torch/nn/modules/linear.py:117`, `conv.py:182`.
-- **T4 Model state (after T2, shares nn_sequential.json).** Files: `src/sequence/sequential_member.mojo`
-  (`_state_dict` :2249, `_load_state_dict` :2357, forward's mode), `src/autograd/model_blocks.mojo`
-  (`block_param_names` :697), `src/autograd/weight_import.mojo`, the state rows of `nn_sequential.json` (:578-:661).
-  Torch key names (`weight_ih_l0`, `_reverse`, `num_batches_tracked`, `in_proj_weight`); parameters initialised at
-  build when every size is known; `train()/eval()`; `parameters()` returning model-owned handles (or refusing a
-  standalone optimizer in words naming `compile`/`train_step`); `load_state_dict(state_dict, strict=True)` returning
-  `(missing_keys, unexpected_keys)`; one `save`/`load` pair (deletes `save_checkpoint`/`export` duplicate and
-  `from_checkpoint`, with tombstones), `upsample3d` and `global_max_pool` folded. Unit: nnlayer, nnseq. Verify:
-  state_dict key list of a model with linear, batch_norm, lstm, attention; fault arm: one renamed key. Fixture: torch's
-  `state_dict().keys()` and shapes for the same model.
-- **T5 Optimizers and schedules.** Files: `src/core/schema/nn_optim.json`, `nn_schedule.json`,
-  `src/training/optim_member.mojo`, `src/training/schedule_member.mojo`. Torch's positional order (Mojolearn
-  parameters keyword-only, last); `amsgrad` positional 6; Adam `decoupled_weight_decay` (the AdamW body);
-  Adafactor `eps=(None, 1e-3)`; schedules taking the optimizer (`StepLR(optimizer, step_size, gamma, last_epoch)`),
-  `ConstantLR` with torch's meaning (the compile table's `constant_factor` body), the warmup form under its own name;
-  OneCycleLR momentum cycling; state_dict in torch's `{'state', 'param_groups'}` form; refusal words corrected. Unit:
-  nnsession, nntrain. Verify: the `optim-*` tests extended; fault arms in verify for the existing
-  `OPT_SAB_*` defines (moved from the native checks). Fixtures: torch trajectories, 20 steps, single-tensor path
-  (`foreach=False`), for every optimizer and schedule.
-- **T6 Session alignment.** Files: `src/core/schema/nn_session.json`, `src/autograd/session_member.mojo`,
-  `src/autograd/session_op_admit.mojo`, `src/core/schema/functions/nn_training_top.json`,
-  `functions/nn_training.json`. `cross_entropy` weight per class and `ignore_index=-100` (one cross_entropy body for
-  `Session` and top level); `linear` weight (out, in); `dim`/`keepdim` (axis accepted as one mechanism); torch's
-  argument orders (embedding, layer_norm, pad); `backward` accumulating by default with `zero_grad(set_to_none)`;
-  `clip_grad_norm_(error_if_nonfinite=False)`; the duplicate names removed; and `mojolearn.nn.functional` placement
-  of the functional forms. Unit: nnsession, nnrt. Verify: cross_entropy with class weights; linear with a square
-  weight; fault arm: the weight transposed. Fixtures: `F.cross_entropy`, `F.linear`, `F.layer_norm` outputs.
-- **T7 `mojolearn.nn.init`.** Files: `src/core/schema/nn_generator.json`, `src/training/generator_member.mojo`.
-  `kaiming_uniform_(array, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None)` and the others filling in
-  place on the existing draw bodies. Unit: nnsession. Verify: bounds and moments; fault arm: fan_out for fan_in.
-- **T8 Layer classes.** Files: `src/core/schema/nn_cnn_layers.json`, `nn_graph_layers.json`,
-  `src/x_cnn/nn_cnn_admit.mojo`. MaxPool order with `return_indices`; `count_include_pad` off MaxPool;
-  `Embedding.from_pretrained(freeze=True)`; Mojolearn parameters keyword-only; adaptive pools' `output_size` required.
-  Unit: nnlayer. Verify: positional-call cases; fault arm: the old order. Fixtures: none (signature cases).
-- **T9 Session arguments not audited here.** The 78 "not audited" Session rows: per operation, arguments, broadcasting,
-  NaN and empty input against `torch/nn/functional.py` and the torch C signatures. A reading task like this one,
-  then fixes in T6's files after T6 merges.
-- **T10 UNet verify test.** File: a new `src/core/schema/verify_lanes.d/nn_unet.json` and its fault arm.
+**No two tasks share a file.** Where one file carries fixes of several orders (the Sequential schema, the Session schema),
+those fixes are the ordered steps of ONE task, done by consecutive lanes in the order given, never side by side. Every
+changed behaviour gets a verify test at the C interface and a fault arm in `src/core/sabotage/` (after lane w597's table:
+"Native fault tests are reconciled with verify coverage BEFORE any fault arm is added"). References are pinned offline
+(PyTorch 2.14.1, CPU, float32, `torch.use_deterministic_algorithms(True)`) by the orchestrator, never in a test; bits
+change on every column together where stated; every changed default and name goes into the migration guide (task M).
 
-## (d) Decisions for Andrew
+- **Task S, the Sequential surface (steps S1-S6, one lane after another).** Files, owned by S only:
+  `src/core/schema/nn_sequential.json`, `src/core/schema/nn_layers.json`, `src/sequence/sequential_member.mojo`,
+  `src/sequence/seq_wide.mojo`, `src/autograd/sequential_admit.mojo`, `src/autograd/sequential_describe.mojo`,
+  `src/autograd/sequential_compile_admit.mojo`, `src/autograd/model.mojo`, `src/autograd/model_blocks.mojo`,
+  `src/autograd/weight_import.mojo`, `tools/ops/gen_member_schema.py`, `tools/ops/adapter_templates/python_template.py`.
+  Units: nnlayer, nnseq.
+  - S1 (order 1, F1) `parameters()` / `named_parameters()` return handles the model owns, which `mojolearn.optim`'s
+    optimizers step in place (or, until that is served, refuse a standalone optimizer in words naming `configure` /
+    `train_step`) (`sequential_member.mojo:2284`, `nn_sequential.json:643, :646`). Verify: new
+    `Sequential.parameters-live` (Adam over `parameters()` changes `predict`); fault arm: return copies again. Fixture: none
+    (behaviour).
+  - S2 (order 3, F3 for configure) `configure`'s cross entropy: `ignore_index=-100` and the per-class `weight`
+    (`sequential_compile_admit.mojo:155`). Verify: the cross-entropy arms through `configure`; fault arm: ignore_index None.
+  - S3 (order 5, F5) `conv2d` / `conv1d` take torch's positional order (dilation fifth); Mojolearn parameters keyword-only.
+    Verify: positional-call cases; fault arm: the old order. Fixture: none (signatures).
+  - S4 (T1 declarations, option D) specs generated from the method rows for every layer, `Sequential(*specs,
+    numeric_mode=None, input_shape=None, device=None)`, `append`, `__len__`, `__getitem__`, `mojolearn.nn` placement,
+    `out_features`, `Dropout(p=0.5)`, `batch_first` both served with default False (one transpose at the model boundary,
+    paid once per call), a Python `nn.Module` refused naming ONNX export, the deferred `in_features` check
+    (`sequential_describe.mojo:396-400`). Verify: `Sequential.forms` (Part 4); fault arm: one spec word dropped in
+    `seq_spec_words`. Fixture: torch's `repr` argument names (docs).
+  - S5 (T3 initialisation, bits change) torch's bounds U(+-1/sqrt(fan_in)) for linear and conv weight and bias
+    (`model.mojo:1088-1122`, `seq_wide.mojo:5439`), N(0, 1) for embedding and xavier / kaiming for attention as torch
+    (`model_blocks.mojo:811-819`). Verify: re-record the Sequential tests; new test of the bounds and first two moments;
+    fault arm: the Glorot bound restored. Fixture: the bound formulas (`torch/nn/modules/linear.py:117`, `conv.py:182`,
+    `sparse.py:167`, `activation.py` MultiheadAttention `_reset_parameters`).
+  - S6 (T2 + T4) `configure` (the rename) taking the loss, optimizer and scheduler specs, the string tables removed (no
+    duplicates); loss classes in `mojolearn.nn`; model state: torch's key names (`weight_ih_l0`, `_reverse`,
+    `num_batches_tracked`, `in_proj_weight`), initialisation at build, `train()` / `eval()`, `load_state_dict(state_dict,
+    strict=True)` returning `(missing_keys, unexpected_keys)`, one `save` / `load` pair (tombstones for `save_checkpoint`,
+    `export`, `from_checkpoint`, `upsample3d`, `global_max_pool`). Verify: one test per loss with reduction none / sum /
+    mean; state_dict key list of a model with linear, batch_norm, lstm, attention; fault arms: one loss's reduction, one
+    renamed key. Fixtures: torch loss values and gradients on a 6 x 4 batch; torch's `state_dict().keys()` and shapes.
+  - S7 (the table's "T5 Tensor wrapper" of the Session rows) the Python adapter's Tensor-like object over session handles
+    (`tools/ops/adapter_templates/python_template.py`): methods and operators (`+`, `@`, `__getitem__`, `.shape`,
+    `.numpy()`, `.item()`, `.grad`, `.backward()`) each one call of the same C functions, no second implementation.
+    Verify: the Python forms test (`tools/ops/adapter_forms.sh`); no core change.
 
-- **D1 Construction (part 4): A, B, C or D.** Recommendation: **D**, with the per-language canonical styles below.
-- **D2 Namespaces.** `mojolearn.nn` (layers, losses, `Sequential`), `mojolearn.nn.functional`, `mojolearn.nn.init`,
-  `mojolearn.optim` (optimizers, `lr_scheduler`) as the public placements, each name in one place (no top-level copy,
-  by "No duplicates"). Recommend yes.
-- **D3 The name `compile`.** It collides with `torch.compile` (a compiler, not a loss/optimizer setting). Options:
-  keep (Keras users' word; docstring says it is not torch.compile); rename (e.g. `configure`); fold into `fit(loss=,
-  optimizer=)`. Recommend keep, taking T2's specs.
-- **D4 torch objects.** Should `mojolearn.nn.Sequential` (or the torch adapter) accept real `torch.nn.Linear`/`Conv2d`/
-  `ReLU` instances by reading their constructor arguments and weights (no Python forward runs)? Recommend yes in the
-  torch adapter only, refusing any class it does not map, in words naming ONNX export.
-- **D5 `batch_first=False`.** Refuse in words (today) or accept by one transpose at the model boundary at admission
-  (paid once per call, not per element in Python). Recommend refuse now, accept later only if asked.
-- **D6 Two convolution bodies.** The standalone `Conv2d`/`BatchNorm2d` classes run the x_cnn image entries
-  (`src/x_cnn/nn_cnn_layers.mojo:8-25`), Sequential's layers run `src/autograd/model.mojo`; "One body per operation"
-  requires one. Which survives is a measurement question (AGENTS.md "When a removal needs a measurement"); listed so
-  the measurement is asked for.
+Fix ids used in the table: F1 = S1; F2 = N1; F3 = N2 and S2; F4 = N3; F5 = S3, N4, O and L; F6 = N5; T1 = S4; T2 and
+T4 = S6; T3 = S5; T5 = task O for the optimizer and schedule rows and S7 for the Session rows' Tensor wrapper; T6 = N6;
+T7 = task I; T8 = task L; T10 = task U.
+- **Task N, the Session surface (steps N1-N6, one lane after another).** Files, owned by N only:
+  `src/core/schema/nn_session.json`, `src/core/schema/functions/nn_training_top.json`,
+  `src/core/schema/functions/nn_training.json`, `src/autograd/session_member.mojo`, `src/autograd/session_op_admit.mojo`,
+  `src/autograd/session_loss_options.mojo`, `src/autograd/session_ops_rest.mojo`, `src/autograd/tensor_ops.mojo`,
+  `src/autograd/ops_api.mojo`, `src/autograd/rules_recurrent.mojo`. Units: nnsession, nnrt. Every new or changed argument is
+  read once per call at admission (Care); no element loop changes except where a step says so.
+  - N1 (order 2, F2) torch's (out, in) weight layout for `Session.linear` and torch's `in_proj_weight` (3E, E) /
+    `out_proj_weight` (E, E) for `multihead_attention` (the weight read transposed inside the existing GEMM call, no copy
+    per call). Verify: linear with a square weight; MHA from a torch module's weights; fault arm: the weight transposed.
+    Fixtures: `F.linear` and `F.multi_head_attention_forward` outputs and gradients on fixed 4 x 4 / E = 8 inputs.
+  - N2 (order 3, F3) one cross-entropy body and meaning for `Session.cross_entropy` and the top-level `cross_entropy`:
+    `weight` per class, `ignore_index=-100`, the per-position weight under its own name; torch's names (input, target).
+    Verify: `identity.cross-entropy-arms.*` extended (class weights, -100 labels); fault arm: the class weight applied per
+    position. Fixture: `F.cross_entropy` with weight, ignore_index and label_smoothing.
+  - N3 (order 4, F4) `backward` accumulates by default, `zero_grad(set_to_none=True)` clears (bits of single-step code
+    unchanged). Verify: `identity.composed.grad-accum-masked.*` extended: two backward calls without zero_grad equal the
+    summed gradient; fault arm: replace instead of add. Fixture: none (an identity against our own single backward).
+  - N4 (order 5, F5) Session positional orders and defaults as torch: `embedding(input, weight)`, `layer_norm(input,
+    normalized_shape, ...)`, `rms_norm(input, normalized_shape, weight=None, eps=None)`, `attention(query, key, value,
+    attn_mask, dropout_p, is_causal, scale, enable_gqa)`, `huber_loss(input, target, reduction, delta)`,
+    `clip_grad_norm_(error_if_nonfinite=False)`, `training.embedding_forward(input, weight)`. Verify: positional-call cases;
+    fault arm: the old order of `embedding`.
+  - N5 (order 6, the NEW defects 9-15 of (b)) the 1-D shape of `tensor` and `arange` (rank-1 arrays keep (n,)); `argmax` / `argmin`
+    `dim=None` flat; `take` flat (the axis form is `index_select`, the old path deleted with its tombstone); `flatten`
+    `start_dim=0`; `eq` elementwise and `equal` -> bool; `pad` with torch's pairs from the last axis (converted to the
+    importer's words once at admission, `import_api.mojo` unchanged); gradients to `h_0` / `c_0` and from `c_n` in
+    `lstm` / `gru` / `rnn` (the scan's adjoint, `rules_recurrent.mojo:940-952`; or a refusal in words until then).
+    Bits change for the recurrent gradients only. Verify: one case per item (a square broadcast of a 1-D bias; argmax of a
+    matrix; take; flatten; equal; pad (1, 1, 2, 2); a loss on c_n with a learned h_0); fault arm per item: the old default.
+    Fixtures: torch outputs of each call; for the recurrent item `torch.nn.LSTM` gradients of h_0, c_0 on a 3-step,
+    batch 2, hidden 4 case.
+  - N6 (T6 rest) `dim` / `keepdim` (axis accepted as the NumPy alias of one mechanism), the names of row 13 of the
+    intentional list, the duplicates removed (one `clamp`, one `pow`, `optimizer_state_dict` only, `index_select` only,
+    `binary_cross_entropy_with_logits` only), the refusals of row 14 served where cheap or kept in words, and
+    `mojolearn.nn.functional` placement of the functional forms. Verify: the light tape lanes renamed; fault arm: none new
+    (names).
+- **Task O, optimizers and schedules (order 5, F5 + T5).** Files: `src/core/schema/nn_optim.json`,
+  `src/core/schema/nn_schedule.json`, `src/training/optim_member.mojo`, `src/training/schedule_member.mojo`,
+  `src/training/optim_schema.mojo`. Units: nnsession, nntrain. `ConstantLR` with torch's meaning (configure's
+  'constant_factor' body) and the warmup form under its Hugging Face name; `OneCycleLR` momentum cycling
+  (`cycle_momentum=True, base_momentum=0.85, max_momentum=0.95`); schedules taking the optimizer
+  (`StepLR(optimizer, step_size, gamma, last_epoch)`); torch's positional order (`amsgrad` sixth; `lr_schedule`,
+  `accumulation_steps`, `resident`, `numeric_mode` keyword-only and last); Adam `decoupled_weight_decay` (the AdamW body);
+  `maximize` on RMSprop, Adagrad, Adamax; state_dict in torch's `{'state', 'param_groups'}` form; the `differentiable=`
+  refusal words corrected; `mojolearn.optim` placement. Verify: the `optim-*` tests extended; fault arms in verify for the
+  existing `OPT_SAB_*` defines (after w597). Fixtures: torch trajectories, 20 steps, single-tensor path (`foreach=False`),
+  for every schedule.
+- **Task L, layer classes (order 5, F5).** Files: `src/core/schema/nn_cnn_layers.json`,
+  `src/core/schema/nn_graph_layers.json`, `src/x_cnn/nn_cnn_admit.mojo`. Unit: nnlayer. MaxPool order with
+  `return_indices`, `count_include_pad` off MaxPool, `Embedding.from_pretrained(freeze=True)`, Mojolearn parameters
+  keyword-only, adaptive pools' `output_size` required. Verify: positional-call cases; fault arm: the old order. Fixture:
+  none (signatures). The two convolution bodies (standalone `Conv2d`, Sequential's) both stay until the measurement Andrew
+  asks for decides (D6).
+- **Task I, `mojolearn.nn.init` (T7).** Files: `src/core/schema/nn_generator.json`, `src/training/generator_member.mojo`.
+  Unit: nnsession. `kaiming_uniform_(array, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None)` and the
+  others, in place on the existing draw bodies, torch's defaults (a=0). Verify: bounds and moments; fault arm: fan_out for
+  fan_in, a = sqrt 5 for 0.
+- **Task V1, training behaviour against pinned fixtures (new; after S1, N1-N3, O; after w597).** Files (new):
+  `src/core/schema/verify_lanes.d/nn_training_fixtures.json`, `tests/native/fixtures/torch_training/*.json`,
+  `src/core/sabotage/nn_train_*.patch`. Small models (a 4-8-1 MLP with tanh, a conv 1x4x4 -> 2 channels, an LSTM of
+  hidden 4 over 3 steps), each trained 10 steps under each optimizer (SGD with momentum and Nesterov, Adam, AdamW,
+  RMSprop centered and plain, Adagrad, Adamax, NAdam, Adafactor) and each schedule; the loss per step and the final weights
+  pinned from PyTorch, judged in verify at a float32 tolerance stated per case (bits are ours; torch's rounding differs),
+  with one fault arm per optimizer formula (the existing `OPT_SAB_*` defines as verify arms). LAMB and Lion get our own
+  recorded trajectories (no torch reference).
+- **Task V2, verify tests for the 37 Session operations no verify test names (new; after w597).** File (new):
+  `src/core/schema/verify_lanes.d/session_tensor_ops.json`, its fault arms under `src/core/sabotage/`. One small case
+  per operation of (a) above, with the tie, NaN and order rules stated there; fixtures from torch on the same inputs.
+- **Task U, UNet verify test (T10).** File: a new `src/core/schema/verify_lanes.d/nn_unet.json` and its fault arm.
+- **Task M, documentation and migration guide.** Files: a new `docs-site/user_guide/migration-0.9.2.md` (renamed
+  functions, moved modules, changed defaults of every task above) and the docstring text of each intentional difference,
+  which each owning task writes in its own schema rows (the docs are generated from the schema; Task M writes no schema
+  file). The intentional differences to document, per name: the Session's float32 values and ids, the 0/1 results of
+  comparisons, logical ops and `one_hot`, the trailing axis of 2 of the fft results, the empty-tensor refusal, ftz, the
+  fully masked attention row of zeros, `logsumexp`'s gradient on settled rows, `var` / `std` refusing N <= correction,
+  RMSprop's clamp of a negative centered variance, the always-stable sort and lowest-index ties, the deterministic
+  duplicate rule of the scatters, `gradcheck`'s float32 tolerances, the seeded streams of dropout and the draws,
+  Glorot or torch initialisation as served after S5, `batch_first`, `clip_grad_norm_`'s default after N4, and the
+  handles of `optimizer_state_dict`.
 
-## Part 4: the construction question
+## (d) Interface decisions
+
+Decided by Andrew (2026-12-21; `REFERENCE_ALIGNMENT_2026-12-21.md`): D1 construction option D; D2 `nn`, `nn.functional`,
+`nn.init`, `optim`; D3 `compile` renamed `configure`; D4 real `torch.nn` layer objects only within the whole-model adapter;
+D5 `batch_first` both served, torch's default; D6 both convolution bodies measured before either is removed.
+
+Still for Andrew (each changes a public interface, which AGENTS.md lists for him before it is done):
+
+- **D7 The new Session defects of task N5** (1-D shapes, `argmax(dim=None)`, flat `take`, `flatten(start_dim=0)`,
+  `equal` -> bool, torch's `pad` order, recurrent gradients). Options: fix all as torch (recommended: each is a silent
+  answer change for migrated code); or keep and document. Recommendation: fix all.
+- **D8 `Session.hard_sigmoid`'s ONNX slope.** Options: rename to `hardsigmoid` with torch's 1/6 and drop the ONNX form
+  from the public surface (recommended; the importer keeps its own lowering); or keep both names.
+- **D9 Torch's NaN answers where ours are finite or refused** (fully masked attention rows, `logsumexp`'s gradient on
+  infinite rows, `var` with N <= correction, centered RMSprop's negative variance). Options: follow torch; keep ours and
+  document. Recommendation: keep ours and document (each avoids a NaN that would poison training) except `var`, which
+  should return torch's inf / NaN rather than refuse.
+
+## Part 4: the construction question (decided: option D)
 
 ### What exists today (the evidence)
 
@@ -275,16 +428,17 @@ not one of our specs, in words: "TypeError: <Class> has a Python forward, which 
 model with torch.onnx.export and load it with mojolearn.import_model" (`functions/nn_import_top.json:6`; the ONNX
 importer is in verify: `identity.sequence-onnx-import*`). Graph edges that torch users write in `forward` (residuals,
 concatenation, branches) are declared containers here (`residual`, `branch`, `concat`, `parallel`,
-`residual_block`: `nn_sequential.json:43, :130-:138`), which is warranted.
+`residual_block`: `nn_sequential.json:43, :130-:138`), which is warranted. Real `torch.nn` layer objects are read only
+by the whole-model adapter (decision D4).
 
 ### Training loops
 
 | Form | Served natively? | C calls per step | Where |
 |---|---|---|---|
-| `model.fit(X, y, epochs=...)` after `compile(loss, optimizer)` | yes: the whole loop in core | none per step | `nn_sequential.json:497` |
+| `model.fit(X, y, epochs=...)` after `configure(loss, optimizer)` | yes: the whole loop in core | none per step | `nn_sequential.json:497` |
 | `loss = model.train_step(x, y)` in a user loop | yes | 1 | `nn_sequential.json:541` |
 | `loss, g = model.loss_and_grads(x, y); model.apply_gradients(g)` | yes | 2 | `:565`, `:575` |
-| torch's loop `opt.zero_grad(); out = model(x); loss = loss_fn(out, y); loss.backward(); opt.step()` | yes, on the Session tape (`Session.backward`, `zero_grad`, `step`: `nn_session.json:150, :168, :170`) once `model(x)` records onto a session and `parameters()` returns tape handles (T4, T6); Python only orders the calls, nothing of the user's runs in the product | about 5 | T4 + T6 |
+| torch's loop `opt.zero_grad(); out = model(x); loss = loss_fn(out, y); loss.backward(); opt.step()` | yes, on the Session tape (`Session.backward`, `zero_grad`, `step`: `nn_session.json:150, :168, :170`) once `model(x)` records onto a session and `parameters()` returns tape handles (S1, N3); Python only orders the calls, nothing of the user's runs in the product | about 5 | S1 + N3 |
 | `opt.step(closure)` (LBFGS), `LambdaLR(lambda)`, forward/backward hooks, `autograd.Function` with Python methods, a custom `forward` | refused in words (Python callbacks), naming the native alternative (`Session.custom_op` with captured programs, `nn_session.json:184`; ONNX import) | - | - |
 
 The per-step crossings of the torch-loop form are paid only by callers who choose it; `fit` and `train_step` keep
@@ -293,27 +447,27 @@ their fused paths (Care: nothing added inside an existing loop).
 ### The four options and their costs
 
 - **A. Declarations canonical, builder kept as the additional form.** Cost: specs for every layer (generated from the
-  method rows, T1), `Sequential(*specs)`, the deferred in_features check; docs lead with declarations in every
+  method rows, S4), `Sequential(*specs)`, the deferred in_features check; docs lead with declarations in every
   language. Both forms are documented as equals in all languages, which weakens "one canonical interface" for the
   compiled languages, where a builder is the idiom.
 - **B. Builder canonical, declarations the additional form.** Cost: the same code as A; Python docs lead with the
   builder, so a PyTorch user still has to learn `.linear(128)` first. Contradicts the PyTorch reference for Python.
-- **C. Declarations only, builder removed.** Cost: T1 plus deleting 107 method rows (`nn_sequential.json:30-:419`)
+- **C. Declarations only, builder removed.** Cost: S4 plus deleting 107 method rows (`nn_sequential.json:30-:419`)
   and every language's generated builder, rewriting the Sequential verify tests that build by `calls`
   (`nn_sequential.json:10-14`, `verify_lanes.json:148, :222`), the docs, and the compiled-language users' idiom (Go's
   `(*Sequential, error)` chain, R's pipe). Andrew's note: a working builder is not removed merely to resemble PyTorch.
   No strong reason found: the builder is not a second implementation (both forms share `seq_layer_words` and
   `seq_add_form`), so the "No duplicates" rule does not require its removal.
-- **D. Both front ends, one representation, ONE canonical documented style per language.** Cost: the code of A (T1),
-  plus the generator rule that keeps the two forms one: each layer has ONE schema row (the method row); the generator
-  emits the builder method and the declaration class from it, with the same parameter names (the method's
+- **D (decided). Both front ends, one representation, ONE canonical documented style per language.** Cost: the code of
+  A (S4), plus the generator rule that keeps the two forms one: each layer has ONE schema row (the method row); the
+  generator emits the builder method and the declaration class from it, with the same parameter names (the method's
   `out_features` is the class's; the class adds the explicit `in_features`/`in_channels`, which the method and the
   `Lazy*` class infer). Construction cost: one C construct per spec (its words computed once by `seq_layer_words`)
   and one append per layer, at model build; per step, zero: after the append the spec is not read again, the fit and
   `train_step` run the same `SeqDesc` program whichever form built it. No-duplicates is kept: one body
   (`seq_layer_words` + `seq_add_record`), one parameter list per layer (generated), no alias (the class is torch's
   name for the operation, the method is the builder form of the same row: a different way to write it, for a
-  different workflow, point 4). Proof that the forms build identical models: a verify test `Sequential.forms` (T1)
+  different workflow, point 4). Proof that the forms build identical models: a verify test `Sequential.forms` (S4)
   builds the Sequential conformance model (`nn_sequential.json:10-14`: linear 4, relu, linear 1, mse, sgd 0.01) and
   one with conv, batch norm and lstm, once by builder calls and once by declarations, fits both with the same seed and
   requires the same `layers` records, the same `state_dict` and the same model digest (the same bits on every
@@ -328,25 +482,18 @@ R: the builder through the pipe (`model |> linear(128) |> relu()`, `estimators_g
 idiom); C++, Rust, Go, Mojo, Lean and C: the builder (typed method chains with explicit errors, Go
 `estimators_generated.go:36612`).
 
-**Recommendation: D.** It is Andrew's preliminary preference, it needs no second implementation (the spec path already
-exists and shares the admission body and the append), it costs nothing per step, and it keeps the builder where it is
-the idiom; C has no reason strong enough, A and B each make one family of languages read against its idiom.
-Lane-sized tasks for it: T1 (forms, generator, verify test and fault arm), then T2 and T4 in that order on
-`nn_sequential.json`; T5, T6, T7, T8 in parallel with T1 (disjoint files).
-
 ## (e) What could not be determined by reading
 
-- The 78 Session operations marked "not audited" (argument names, broadcasting, promotion, NaN and empty input), and
-  dtype promotion in general: which dtype comes back for int, bool and mixed inputs (the schema lists accepted dtypes
-  and casts, e.g. `nn_sequential.json:497` fit arrays, but promotion between two tensor inputs is in the op bodies,
-  not read).
-- NaN/infinity behaviour of the layers and losses during `fit` (propagated, refused or stopped), boundary cases (empty
-  batch, one sample with batch norm, ties in max pool and argmax, a zero-variance layer norm row).
-- The running-variance (Bessel) factor and momentum convention of Sequential's own `batch_norm*` (the standalone class
-  is unbiased, `src/x_cnn/ops.mojo:807`), and the init bounds of `conv3d`, conv transposes, embedding, recurrent and
-  attention layers, and of the standalone `Conv2d` (`_conv_init`).
-- RMSprop, Adagrad, Adamax, NAdam, Adafactor, LAMB and Lion update formulas (only SGD, Adam and AdamW were traced to
-  the contract).
+- LAMB and Lion against their code references: timm and lion-pytorch are not in the reference tree on this machine;
+  only their documented formulas were compared (b).
+- Whether a `requires_grad` tensor given as `h_0` / `c_0` to `Session.lstm` / `gru` / `rnn` is refused or silently gets no
+  gradient: the admission reads them as initial state (`ops_api.mojo:2923-2955`) and no refusal was found; task N5 settles
+  it either way.
+- The exact refusal text of the migrated `F.embedding(ids, weight)` call (the swapped operands are refused because the
+  index operand must be an ids tensor; the word was not traced).
+- The cross-hardware cell of 208 rows stays "not determined": those names (mostly builder layer methods and estimator
+  methods) are exercised inside larger verify tests whose calls were not mapped to them one by one; the Session's
+  operations were mapped (a).
 - Whether `Sequential.load_registry` (C-only in the schema, `nn_sequential.json:637`) is meant to be public in Python.
 - Whether the two convolution bodies (D6) share an `@always_inline` math body; the module notes do not say.
 - Convergence and stopping of `fit` (`n_iter_no_change=0` off by default, `tol=1e-4`): torch has no reference; not
