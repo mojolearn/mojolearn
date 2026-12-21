@@ -1346,7 +1346,8 @@ def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_
     r.step_freeze_commit()
     reports = {c: put(r.rel / "reports" / ("%s.json" % c), evidence(c)) for c in RC.COLUMNS}
     ok, problems = RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
-    assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cuda", "verify hip", "verify metal"]
+    assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cpu-arm64-macos", "verify cuda",
+                                                                     "verify hip", "verify metal"]
     rc, _ = RC.VT.add_columns(RC.ROOT, reports, COMMIT)
     assert rc == 0 and RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS)) == (True, [])
     assert RC.VT.release_gate(RC.ROOT, "e" * 40, ("cpu",))[1][0].startswith("the evidence table is of cccc")
