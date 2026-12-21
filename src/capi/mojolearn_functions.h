@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 689
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 936307979234710153LL
+#define MOJOLEARN_FUNCTION_COUNT 695
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 48282526836267538LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -842,6 +842,20 @@
  *   output n_iter               data   F64 [r]
  *   output n_nonzero            data   F64 [r]
  *   output converged            data   F64 [r]
+ */
+
+#define MOJOLEARN_FN_CALIBRATION_CALIBRATION_CURVE "calibration.calibration_curve"
+/* calibration.calibration_curve: True and predicted probabilities for a calibration curve (scikit-learn's calibration_curve): the [0, 1] interval cut into n_bins bins of equal width ('uniform') or holding equal numbers of samples ('quantile', the bin edges the percentiles of y_prob), then, for every bin holding a sample, the fraction of its samples in the positive class (prob_true) and their mean predicted probability (prob_pred); empty bins are left out, so the arrays may be shorter than n_bins. Example: calibration_curve([0, 0, 0, 0, 1, 1, 1, 1, 1], [0.1, 0.2, 0.3, 0.4, 0.65, 0.7, 0.8, 0.9, 1.0], n_bins=3) gives prob_true [0.0, 0.5, 1.0] and prob_pred [0.2, 0.525, 0.85]. Probabilities are read as float32. Each sample falls in the bin scikit-learn puts it in, also on or next to an edge: the probability is compared exactly with the edges as numpy's searchsorted compares them (float64 edges j / n_bins for 'uniform'; for 'quantile' the float32 percentiles of y_prob, as numpy computes them for float32 input). A bin's sum of probabilities is a float32 sum in one fixed order on every device (scikit-learn's is float64), and the ratios are float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_prob               probabilities F32 [n] or [n,c]
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  n_bins               number                 construct default 5
+ *   value  strategy             enum                   construct default "uniform"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output prob_true            data   F64 [...]
+ *   output prob_pred            data   F64 [...]
  */
 
 #define MOJOLEARN_FN_CAUSAL_COMPUTE_PROPENSITY_SCORE "causal.compute_propensity_score"
@@ -3848,11 +3862,13 @@
  *   value  number_of_iterations number                 fit_x     default 100
  *   value  shrink_factors       int_list               fit_x     default [4, 2, 1]
  *   value  smoothing_sigmas     number_list            fit_x     default [2.0, 1.0, 0.0]
+ *   value  return_history       truthy                 fit_x     default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output matrix               data   F32 [...]
  *   output offset               data   F32 [...]
  *   output metric_values        data   F32 [...]
+ *   output metric_history       data   F32 [...]
  */
 
 #define MOJOLEARN_FN_MEDIMG_REGISTER_AFFINE "medimg.register_affine"
@@ -3865,11 +3881,13 @@
  *   value  number_of_iterations number                 fit_x     default 100
  *   value  shrink_factors       int_list               fit_x     default [4, 2, 1]
  *   value  smoothing_sigmas     number_list            fit_x     default [2.0, 1.0, 0.0]
+ *   value  return_history       truthy                 fit_x     default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output matrix               data   F32 [...]
  *   output offset               data   F32 [...]
  *   output metric_values        data   F32 [...]
+ *   output metric_history       data   F32 [...]
  */
 
 #define MOJOLEARN_FN_MEDIMG_DEMONS_REGISTRATION "medimg.demons_registration"
@@ -4815,6 +4833,57 @@
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   value  scoring              scorer                 construct default null
  *   output scorer               scalar I64 
+ */
+
+#define MOJOLEARN_FN_METRICS_CHECK_SCORING "metrics.check_scoring"
+/* metrics.check_scoring: The scorer for an estimator and a scoring argument (scikit-learn's check_scoring): a scorer name (one of get_scorer_names()) or a make_scorer specification gives get_scorer's scorer; None gives the estimator's own score (None, as get_scorer answers it) when the estimator's class has a score method, None again with allow_none=True, and a TypeError otherwise. Several scorers (a list of names) are given to cross_validate or a search's scoring directly. A Python callable is never called.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   value  estimator            estimator              construct default null
+ *   value  scoring              scorer                 construct default null
+ *   value  allow_none           truthy                 construct default false
+ *   value  raise_exc            truthy                 construct default true
+ *   output scorer               scalar I64 
+ */
+
+#define MOJOLEARN_FN_METRICS_CONFUSION_MATRIX_AT_THRESHOLDS "metrics.confusion_matrix_at_thresholds"
+/* metrics.confusion_matrix_at_thresholds: Binary confusion matrix terms at every classification threshold (scikit-learn's confusion_matrix_at_thresholds): tns, fps, fns and tps, the counts (weighted with sample_weight) of the samples whose score is below (tns, fns) or at or above (fps, tps) each threshold, and the thresholds, the distinct scores in decreasing order. The counts are the ones roc_curve folds. Example: confusion_matrix_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) gives tns [2, 1, 1, 0], fps [0, 1, 1, 2], fns [1, 1, 0, 0], tps [1, 1, 2, 2]. Scores are read as float32 and the thresholds are those float32 values widened to float64; weighted counts are float32 sums.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [n] or [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  pos_label            union                  fit_xy    default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output tns                  data   F64 [...]
+ *   output fps                  data   F64 [...]
+ *   output fns                  data   F64 [...]
+ *   output tps                  data   F64 [...]
+ *   output thresholds           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_METRIC_AT_THRESHOLDS "metrics.metric_at_thresholds"
+/* metrics.metric_at_thresholds: A binary metric at every classification threshold (scikit-learn's metric_at_thresholds): for each distinct score, in decreasing order, the metric of y_true against the predictions y_score >= threshold (1, else 0). metric_func is the NAME of one of this library's metrics: 'accuracy_score', 'balanced_accuracy_score', 'cohen_kappa_score', 'f1_score', 'fbeta_score', 'hamming_loss', 'jaccard_score', 'matthews_corrcoef', 'precision_score', 'recall_score' or 'zero_one_loss', or that function of this library itself (taken by its name); any other callable is refused, never called. metric_params holds the metric's numeric keyword arguments: 'normalize' (accuracy_score, zero_one_loss), 'adjusted' (balanced_accuracy_score), 'beta' (fbeta_score, required), 'zero_division' (0.0, 1.0 or nan) and 'pos_label' (0 or 1, the class scored; default 1) for precision_score, recall_score, f1_score, fbeta_score and jaccard_score. y_true takes values in {0, 1}, the classes of the thresholded predictions: a str y_true is refused in scikit-learn's words ('Mix of label input types'), as are other labels for the binary-average metrics ('Target is multiclass'); the other metrics, which scikit-learn computes as multiclass metrics for other labels, refuse them here too. Example: metric_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8], 'accuracy_score') gives metric_values [0.75, 0.5, 0.75, 0.5] and thresholds [0.8, 0.4, 0.35, 0.1]. Scores are read as float32; every value is computed from the confusion counts at its threshold in float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y_true               labels     labels [n] or [n,ct]
+ *   array  y_score              scores     F32 [n] or [n,c]
+ *   array  sample_weight        weights    F32 [n] (optional)
+ *   value  metric_func          enum                   construct default null
+ *   value  metric_params        dict                   construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output metric_values        data   F64 [...]
+ *   output thresholds           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_CONSENSUS_SCORE "metrics.consensus_score"
+/* metrics.consensus_score: The similarity of two sets of biclusters (scikit-learn's consensus_score): the Jaccard coefficient of every pair of biclusters, the best one-to-one matching of the two sets (SciPy's linear_sum_assignment of 1 - similarity), then the sum of the matched similarities divided by the size of the larger set. a and b are each a tuple (rows, columns) of indicator arrays, of shapes (n_biclusters, n_rows) and (n_biclusters, n_columns). Example: consensus_score(([[True, False], [False, True]], [[False, True], [True, False]]), ([[False, True], [True, False]], [[True, False], [False, True]])) is 1.0. Indicators are read as float32 (a bool as 0 or 1); a similarity is computed in float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/BOOL [...]
+ *   array  b                    data       F32/BOOL [...]
+ *   value  similarity           enum                   construct default "jaccard"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output score                data   F64 [...]
  */
 
 #define MOJOLEARN_FN_METRICS_PAIRWISE_DISTANCES "metrics.pairwise_distances"
@@ -5918,8 +5987,20 @@
  *   output message              data   TEXT [...]
  *   output nit                  data   I32 [...]
  *   output nfev                 data   I32 [...]
+ *   output njev                 data   I32 [...]
  *   output digest_              data   TEXT 
  *   output training_digest_     data   TEXT 
+ */
+
+#define MOJOLEARN_FN_OPTIMIZE_LINEAR_SUM_ASSIGNMENT "optimize.linear_sum_assignment"
+/* optimize.linear_sum_assignment: Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  cost_matrix          data       F64 [...]
+ *   value  maximize             truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output row_ind              data   I64 [...]
+ *   output col_ind              data   I64 [...]
  */
 
 #define MOJOLEARN_FN_PARALLEL_TRAINING_ORDERED_SUM_GRADIENTS "parallel_training.ordered_sum_gradients"

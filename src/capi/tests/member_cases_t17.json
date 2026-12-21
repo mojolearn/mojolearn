@@ -77,7 +77,7 @@
   {"name": "t17_autoarima_trace_one_candidate",
    "fixture": "AutoARIMA(endog two series of 16) with search(d=[0], p=[1], q=[0], fit_intercept=[1], trace=True): one candidate, ARIMA(1, 0, 0) with an intercept, so trace_ is one row per series, worked by hand: (series, p, d, q, P, D, Q, s, k) = (0, 1, 0, 0, 0, 0, 0, 0, 1) and (1, 1, 0, 0, 0, 0, 0, 0, 1), and each row's criterion is that series' ic_ (its only candidate is its choice); a search without trace keeps no trace_ (refused in words naming trace=True)",
    "estimator": "AutoARIMA",
-   "construct": [{"param": "endog", "kind": "array", "value": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12], [1, 2, 1.5, 3, 2.5, 4, 3.5, 5, 4.5, 6, 5.5, 7, 6.5, 8, 7.5, 9]]}],
+   "construct": [{"param": "endog", "kind": "array", "cols": 16, "value": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12], [1, 2, 1.5, 3, 2.5, 4, 3.5, 5, 4.5, 6, 5.5, 7, 6.5, 8, 7.5, 9]]}],
    "calls": [
      {"method": "search", "values": [{"key": "d", "kind": "integers", "integers": [0]}, {"key": "p", "kind": "integers", "integers": [1]}, {"key": "q", "kind": "integers", "integers": [0]}, {"key": "fit_intercept", "kind": "integers", "integers": [1]}]},
      {"attribute": "trace_", "refusal": {"contains": "trace=True"}},
@@ -91,7 +91,7 @@
   {"name": "t17_autoarima_trace_grid",
    "fixture": "AutoARIMA(endog one series of 16) with search(d=[0, 1], p=[0, 1], q=[0, 1], trace=True): every row of trace_ names series 0, its d column is the d_ the stationarity test chose, its orders are in the grid (p, q in {0, 1}), and the chosen criterion ic_ is at most every candidate's (the search keeps the first lowest); a later search without trace drops it",
    "estimator": "AutoARIMA",
-   "construct": [{"param": "endog", "kind": "array", "value": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12]]}],
+   "construct": [{"param": "endog", "kind": "array", "cols": 16, "value": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10, 9, 11, 10, 12]]}],
    "calls": [
      {"method": "search", "values": [{"key": "d", "kind": "integers", "integers": [0, 1]}, {"key": "p", "kind": "integers", "integers": [0, 1]}, {"key": "q", "kind": "integers", "integers": [0, 1]}, {"key": "trace", "kind": "bool", "integer": 1}]},
      {"attribute": "d_", "as": "$d"},

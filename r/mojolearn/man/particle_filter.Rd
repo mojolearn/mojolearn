@@ -14,7 +14,7 @@ particle_filter(model = NULL, ..., N = 100, resampling = "systematic", ESSrmin =
 \item{resampling}{'systematic' or 'stratified' (default "systematic").}
 \item{ESSrmin}{Resample when the effective sample size is below ESSrmin * N (1.0: every step; 0: never) (default 0.5).}
 \item{auxiliary}{Run the auxiliary particle filter (default FALSE).}
-\item{store_history}{Must be False (default FALSE).}
+\item{store_history}{Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither (default FALSE).}
 \item{verbose}{Must be False (default FALSE).}
 \item{qmc}{Must be False (default FALSE).}
 \item{collect}{Must be None: the weighted means and variances are always kept (default NULL).}

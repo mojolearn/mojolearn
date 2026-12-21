@@ -225,6 +225,12 @@ int main() {
         p.ties = Value(std::string("efron"));
         (void)mojolearn::survival::cox_elastic_net_path(array_of(2, 0), array_of(1, 1), array_of(1, 2), Input(), Input(), Input(), Input(), Input(), p);
     }, {{"function survival.cox_elastic_net_path", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array durations", {"rank=1", "shape=3", "sum=36"}}, {"array event_observed", {"rank=1", "shape=3", "sum=66"}}, {"value n_alphas", {"kind=INT", "integer=2"}}, {"value alpha_min_ratio", {"kind=FLOAT", "number=0.5"}}, {"value normalize", {"kind=BOOL", "number=1"}}, {"value ties", {"kind=TEXT", "text=efron"}}});
+    run("calibration.calibration_curve", [&]() {
+        mojolearn::calibration::calibration_curve_params p;
+        p.n_bins = Value(std::int64_t{2});
+        p.strategy = Value(std::string("quantile"));
+        (void)mojolearn::calibration::calibration_curve(array_of(1, 0), array_of(1, 1), p);
+    }, {{"function calibration.calibration_curve", {}}, {"array y_true", {"rank=1", "shape=3", "sum=6"}}, {"array y_prob", {"rank=1", "shape=3", "sum=36"}}, {"value n_bins", {"kind=INT", "integer=2"}}, {"value strategy", {"kind=TEXT", "text=quantile"}}});
     run("causal.trim_propensity", [&]() {
         mojolearn::causal::trim_propensity_params p;
         p.method = Value(std::string("bounds"));
@@ -457,12 +463,6 @@ int main() {
         p.boost_from_average = Value(true);
         (void)mojolearn::ensemble::catboost_auto_learning_rate(p);
     }, {{"function ensemble.catboost_auto_learning_rate", {}}, {"value loss", {"kind=TEXT", "text=a"}}, {"value n_rows", {"kind=FLOAT", "number=0.5"}}, {"value iterations", {"kind=FLOAT", "number=0.5"}}, {"value use_best_model", {"kind=BOOL", "number=1"}}, {"value boost_from_average", {"kind=BOOL", "number=1"}}});
-    run("feature_selection.mutual_info_classif", [&]() {
-        mojolearn::feature_selection::mutual_info_classif_params p;
-        p.copy = Value(false);
-        p.n_jobs = Value(std::int64_t{2});
-        (void)mojolearn::feature_selection::mutual_info_classif(array_of(2, 0), array_of(1, 1), p);
-    }, {{"function feature_selection.mutual_info_classif", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array y", {"rank=1", "shape=3", "sum=36"}}, {"value copy", {"kind=BOOL", "number=0"}}, {"value n_jobs", {"kind=INT", "integer=2"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

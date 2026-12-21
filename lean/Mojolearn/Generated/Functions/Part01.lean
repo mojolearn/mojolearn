@@ -7,33 +7,37 @@ import Mojolearn.Runtime
 
 namespace Mojolearn.Cluster
 
+/-- The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors. Arrays: `X` (F32). Python's `cluster.compute_optics_graph`; returns its output (several: `Value.fields` by name: ordering_, core_distances_, reachability_, predecessor_). -/
+def computeOpticsGraph (X : NDArray) (minSamples : Arg) (maxEps : Arg) (metric : Arg) (p : Arg) (metricParams : Arg := .unset) (algorithm : Arg) (leafSize : Arg) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 80 "cluster.compute_optics_graph" (#[("X", (Option.some X))]) (Runtime.given #[("min_samples", minSamples), ("max_eps", maxEps), ("metric", metric), ("p", p), ("metric_params", metricParams), ("algorithm", algorithm), ("leaf_size", leafSize), ("n_jobs", nJobs), ("device", device)] kwargs)
+
 /-- The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances. Arrays: `X` (F32). Python's `cluster.ward_tree`; returns its output (several: `Value.fields` by name: children, n_connected_components, n_leaves, parents, distances). -/
 def wardTree (X : NDArray) (connectivity : Arg := .unset) (nClusters : Arg := .unset) (returnDistance : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 80 "cluster.ward_tree" (#[("X", (Option.some X))]) (Runtime.given #[("connectivity", connectivity), ("n_clusters", nClusters), ("return_distance", returnDistance), ("device", device)] kwargs)
+  Runtime.function 81 "cluster.ward_tree" (#[("X", (Option.some X))]) (Runtime.given #[("connectivity", connectivity), ("n_clusters", nClusters), ("return_distance", returnDistance), ("device", device)] kwargs)
 
 /-- The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances. Arrays: `X` (F32). Python's `cluster.linkage_tree`; returns its output (several: `Value.fields` by name: children, n_connected_components, n_leaves, parents, distances). -/
 def linkageTree (X : NDArray) (connectivity : Arg := .unset) (nClusters : Arg := .unset) (linkage : Arg := .unset) (affinity : Arg := .unset) (returnDistance : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 81 "cluster.linkage_tree" (#[("X", (Option.some X))]) (Runtime.given #[("connectivity", connectivity), ("n_clusters", nClusters), ("linkage", linkage), ("affinity", affinity), ("return_distance", returnDistance), ("device", device)] kwargs)
+  Runtime.function 82 "cluster.linkage_tree" (#[("X", (Option.some X))]) (Runtime.given #[("connectivity", connectivity), ("n_clusters", nClusters), ("linkage", linkage), ("affinity", affinity), ("return_distance", returnDistance), ("device", device)] kwargs)
 
 /-- The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0. Arrays: `X` (F32), `sampleWeight` (F32, optional). Python's `cluster.kmeans_plusplus`; returns its output (several: `Value.fields` by name: centers, indices). -/
 def kmeansPlusplus (X : NDArray) (nClusters : Arg) (sampleWeight : Option NDArray := Option.none) (xSquaredNorms : Arg := .unset) (randomState : Arg := .unset) (nLocalTrials : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 82 "cluster.kmeans_plusplus" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("n_clusters", nClusters), ("x_squared_norms", xSquaredNorms), ("random_state", randomState), ("n_local_trials", nLocalTrials), ("device", device)] kwargs)
+  Runtime.function 83 "cluster.kmeans_plusplus" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "sample_weight" sampleWeight) (Runtime.given #[("n_clusters", nClusters), ("x_squared_norms", xSquaredNorms), ("random_state", randomState), ("n_local_trials", nLocalTrials), ("device", device)] kwargs)
 
 /-- The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted). Arrays: `X` (F32). Python's `cluster.estimate_bandwidth`; returns its output. -/
 def estimateBandwidth (X : NDArray) (quantile : Arg := .unset) (nSamples : Arg := .unset) (randomState : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 83 "cluster.estimate_bandwidth" (#[("X", (Option.some X))]) (Runtime.given #[("quantile", quantile), ("n_samples", nSamples), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
+  Runtime.function 84 "cluster.estimate_bandwidth" (#[("X", (Option.some X))]) (Runtime.given #[("quantile", quantile), ("n_samples", nSamples), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
 
 /-- MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point. Arrays: `X` (F32). Python's `cluster.get_bin_seeds`; returns its output. -/
 def getBinSeeds (X : NDArray) (binSize : Arg) (minBinFreq : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 84 "cluster.get_bin_seeds" (#[("X", (Option.some X))]) (Runtime.given #[("bin_size", binSize), ("min_bin_freq", minBinFreq), ("device", device)] kwargs)
+  Runtime.function 85 "cluster.get_bin_seeds" (#[("X", (Option.some X))]) (Runtime.given #[("bin_size", binSize), ("min_bin_freq", minBinFreq), ("device", device)] kwargs)
 
 /-- DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1). Arrays: `reachability` (F32), `coreDistances` (F32), `ordering` (I64). Python's `cluster.cluster_optics_dbscan`; returns its output. -/
 def clusterOpticsDbscan (reachability : NDArray) (coreDistances : NDArray) (ordering : NDArray) (eps : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 85 "cluster.cluster_optics_dbscan" (#[("reachability", (Option.some reachability)), ("core_distances", (Option.some coreDistances)), ("ordering", (Option.some ordering))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
+  Runtime.function 86 "cluster.cluster_optics_dbscan" (#[("reachability", (Option.some reachability)), ("core_distances", (Option.some coreDistances)), ("ordering", (Option.some ordering))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
 
 /-- OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering. Arrays: `reachability` (F32), `predecessor` (I64), `ordering` (I64). Python's `cluster.cluster_optics_xi`; returns its output (several: `Value.fields` by name: labels, clusters). -/
 def clusterOpticsXi (reachability : NDArray) (predecessor : NDArray) (ordering : NDArray) (minSamples : Arg) (minClusterSize : Arg := .unset) (xi : Arg := .unset) (predecessorCorrection : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 86 "cluster.cluster_optics_xi" (#[("reachability", (Option.some reachability)), ("predecessor", (Option.some predecessor)), ("ordering", (Option.some ordering))]) (Runtime.given #[("min_samples", minSamples), ("min_cluster_size", minClusterSize), ("xi", xi), ("predecessor_correction", predecessorCorrection), ("device", device)] kwargs)
+  Runtime.function 87 "cluster.cluster_optics_xi" (#[("reachability", (Option.some reachability)), ("predecessor", (Option.some predecessor)), ("ordering", (Option.some ordering))]) (Runtime.given #[("min_samples", minSamples), ("min_cluster_size", minClusterSize), ("xi", xi), ("predecessor_correction", predecessorCorrection), ("device", device)] kwargs)
 
 end Mojolearn.Cluster
 
@@ -41,43 +45,43 @@ namespace Mojolearn.Conformal
 
 /-- Split conformal prediction intervals for regression (MAPIE's split method). Arrays: `yPred` (F64), `yConformalize` (F64), `yPredConformalize` (F64), `sigma` (F64, optional), `sigmaConformalize` (F64, optional). Python's `conformal.split_conformal_interval`; returns its output. -/
 def splitConformalInterval (yPred : NDArray) (yConformalize : NDArray) (yPredConformalize : NDArray) (confidenceLevel : Arg := .unset) (conformityScore : Arg := .unset) (sigma : Option NDArray := Option.none) (sigmaConformalize : Option NDArray := Option.none) (allowInfiniteBounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 87 "conformal.split_conformal_interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_pred", (Option.some yPred)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_conformalize", (Option.some yPredConformalize))]) "sigma" sigma) "sigma_conformalize" sigmaConformalize) (Runtime.given #[("confidence_level", confidenceLevel), ("conformity_score", conformityScore), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
+  Runtime.function 88 "conformal.split_conformal_interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_pred", (Option.some yPred)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_conformalize", (Option.some yPredConformalize))]) "sigma" sigma) "sigma_conformalize" sigmaConformalize) (Runtime.given #[("confidence_level", confidenceLevel), ("conformity_score", conformityScore), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
 
 /-- Split conformal prediction sets for classification (LAC, APS, RAPS). Arrays: `yPredProba` (F64), `yConformalize` (F64), `yPredProbaConformalize` (F64). Python's `conformal.split_conformal_set`; returns its output. -/
 def splitConformalSet (yPredProba : NDArray) (yConformalize : NDArray) (yPredProbaConformalize : NDArray) (confidenceLevel : Arg := .unset) (conformityScore : Arg := .unset) (includeLastLabel : Arg := .unset) (kReg : Arg := .unset) (lambdaReg : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 88 "conformal.split_conformal_set" (#[("y_pred_proba", (Option.some yPredProba)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_proba_conformalize", (Option.some yPredProbaConformalize))]) (Runtime.given #[("confidence_level", confidenceLevel), ("conformity_score", conformityScore), ("include_last_label", includeLastLabel), ("k_reg", kReg), ("lambda_reg", lambdaReg), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 89 "conformal.split_conformal_set" (#[("y_pred_proba", (Option.some yPredProba)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_proba_conformalize", (Option.some yPredProbaConformalize))]) (Runtime.given #[("confidence_level", confidenceLevel), ("conformity_score", conformityScore), ("include_last_label", includeLastLabel), ("k_reg", kReg), ("lambda_reg", lambdaReg), ("random_state", randomState), ("device", device)] kwargs)
 
 /-- Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric). Arrays: `yTrue` (F64), `yIntervals` (F64). Python's `conformal.regression_coverage_score`; returns its output. -/
 def regressionCoverageScore (yTrue : NDArray) (yIntervals : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 89 "conformal.regression_coverage_score" (#[("y_true", (Option.some yTrue)), ("y_intervals", (Option.some yIntervals))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 90 "conformal.regression_coverage_score" (#[("y_true", (Option.some yTrue)), ("y_intervals", (Option.some yIntervals))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric). Arrays: `yIntervals` (F64). Python's `conformal.regression_mean_width_score`; returns its output. -/
 def regressionMeanWidthScore (yIntervals : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 90 "conformal.regression_mean_width_score" (#[("y_intervals", (Option.some yIntervals))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 91 "conformal.regression_mean_width_score" (#[("y_intervals", (Option.some yIntervals))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric). Arrays: `yTrue` (F64), `yPredSet` (U8). Python's `conformal.classification_coverage_score`; returns its output. -/
 def classificationCoverageScore (yTrue : NDArray) (yPredSet : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 91 "conformal.classification_coverage_score" (#[("y_true", (Option.some yTrue)), ("y_pred_set", (Option.some yPredSet))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 92 "conformal.classification_coverage_score" (#[("y_true", (Option.some yTrue)), ("y_pred_set", (Option.some yPredSet))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean prediction-set size, per confidence level (MAPIE's metric). Arrays: `yPredSet` (U8). Python's `conformal.classification_mean_width_score`; returns its output. -/
 def classificationMeanWidthScore (yPredSet : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 92 "conformal.classification_mean_width_score" (#[("y_pred_set", (Option.some yPredSet))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 93 "conformal.classification_mean_width_score" (#[("y_pred_set", (Option.some yPredSet))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle). Python's `conformal.conformal_folds`; returns its output. -/
 def conformalFolds (nSamples : Arg) (nSplits : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 93 "conformal.conformal_folds" (#[]) (Runtime.given #[("n_samples", nSamples), ("n_splits", nSplits), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 94 "conformal.conformal_folds" (#[]) (Runtime.given #[("n_samples", nSamples), ("n_splits", nSplits), ("random_state", randomState), ("device", device)] kwargs)
 
 /-- Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions. Arrays: `yTrue` (F64), `yPredOof` (F64), `folds` (F64), `yPredFolds` (F64), `yPred` (F64, optional). Python's `conformal.cross_conformal_interval`; returns its output. -/
 def crossConformalInterval (yTrue : NDArray) (yPredOof : NDArray) (folds : NDArray) (yPredFolds : NDArray) (yPred : Option NDArray := Option.none) (confidenceLevel : Arg := .unset) (method : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 94 "conformal.cross_conformal_interval" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred_oof", (Option.some yPredOof)), ("folds", (Option.some folds)), ("y_pred_folds", (Option.some yPredFolds))]) "y_pred" yPred) (Runtime.given #[("confidence_level", confidenceLevel), ("method", method), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
+  Runtime.function 95 "conformal.cross_conformal_interval" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred_oof", (Option.some yPredOof)), ("folds", (Option.some folds)), ("y_pred_folds", (Option.some yPredFolds))]) "y_pred" yPred) (Runtime.given #[("confidence_level", confidenceLevel), ("method", method), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
 
 /-- Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions. Arrays: `yPredLow` (F64), `yPredHigh` (F64), `yConformalize` (F64), `yPredLowConformalize` (F64), `yPredHighConformalize` (F64). Python's `conformal.conformalized_quantile_interval`; returns its output. -/
 def conformalizedQuantileInterval (yPredLow : NDArray) (yPredHigh : NDArray) (yConformalize : NDArray) (yPredLowConformalize : NDArray) (yPredHighConformalize : NDArray) (confidenceLevel : Arg := .unset) (symmetricCorrection : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 95 "conformal.conformalized_quantile_interval" (#[("y_pred_low", (Option.some yPredLow)), ("y_pred_high", (Option.some yPredHigh)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_low_conformalize", (Option.some yPredLowConformalize)), ("y_pred_high_conformalize", (Option.some yPredHighConformalize))]) (Runtime.given #[("confidence_level", confidenceLevel), ("symmetric_correction", symmetricCorrection), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
+  Runtime.function 96 "conformal.conformalized_quantile_interval" (#[("y_pred_low", (Option.some yPredLow)), ("y_pred_high", (Option.some yPredHigh)), ("y_conformalize", (Option.some yConformalize)), ("y_pred_low_conformalize", (Option.some yPredLowConformalize)), ("y_pred_high_conformalize", (Option.some yPredHighConformalize))]) (Runtime.given #[("confidence_level", confidenceLevel), ("symmetric_correction", symmetricCorrection), ("allow_infinite_bounds", allowInfiniteBounds), ("device", device)] kwargs)
 
 /-- Adaptive conformal inference (ACI) for a time series of predictions. Arrays: `yTrue` (F64), `yPred` (F64). Python's `conformal.adaptive_conformal_interval`; returns its output (several: `Value.fields` by name: y_pred_intervals, alpha). -/
 def adaptiveConformalInterval (yTrue : NDArray) (yPred : NDArray) (confidenceLevel : Arg := .unset) (gamma : Arg := .unset) (window : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 96 "conformal.adaptive_conformal_interval" (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) (Runtime.given #[("confidence_level", confidenceLevel), ("gamma", gamma), ("window", window), ("device", device)] kwargs)
+  Runtime.function 97 "conformal.adaptive_conformal_interval" (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) (Runtime.given #[("confidence_level", confidenceLevel), ("gamma", gamma), ("window", window), ("device", device)] kwargs)
 
 end Mojolearn.Conformal
 
@@ -85,15 +89,15 @@ namespace Mojolearn
 
 /-- Package the identity claim as a portable artifact: every verify lane's input bytes, its recorded reference and this run's digest, with a SHA-256 manifest, in a bundle directory an external implementation can check itself against without running Mojolearn (from_card: from an evidence document already made, nothing run). Python's `conformance_export`; returns its output. -/
 def conformanceExport (out : Arg) (fromCard : Arg := .unset) (force : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 97 "conformance_export" (#[]) (Runtime.given #[("out", out), ("from_card", fromCard), ("force", force)] kwargs)
+  Runtime.function 98 "conformance_export" (#[]) (Runtime.given #[("out", out), ("from_card", fromCard), ("force", force)] kwargs)
 
 /-- Check a conformance bundle: every listed file present and SHA-256-clean and every lane's input of its stated hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch or a report without provenance is refused before any digest is compared). Python's `conformance_validate`; returns its output. -/
 def conformanceValidate (bundle : Arg) (report : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 98 "conformance_validate" (#[]) (Runtime.given #[("bundle", bundle), ("report", report)] kwargs)
+  Runtime.function 99 "conformance_validate" (#[]) (Runtime.given #[("bundle", bundle), ("report", report)] kwargs)
 
 /-- Localize the first divergence between a conformance bundle and an implementation's report (or, with self, between the bundle's run digests and its references), in lane order; all lists every divergent lane. Python's `conformance_diff`; returns its output. -/
 def conformanceDiff (bundle : Arg) (report : Arg := .unset) (selfCheck : Arg := .unset) (allLanes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 99 "conformance_diff" (#[]) (Runtime.given #[("bundle", bundle), ("report", report), ("self_check", selfCheck), ("all_lanes", allLanes)] kwargs)
+  Runtime.function 100 "conformance_diff" (#[]) (Runtime.given #[("bundle", bundle), ("report", report), ("self_check", selfCheck), ("all_lanes", allLanes)] kwargs)
 
 end Mojolearn
 
@@ -101,31 +105,31 @@ namespace Mojolearn.Covariance
 
 /-- Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples. Arrays: `X` (F32). Python's `covariance.empirical_covariance`; returns its output. -/
 def empiricalCovariance (X : NDArray) (assumeCentered : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 100 "covariance.empirical_covariance" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered)] kwargs)
+  Runtime.function 101 "covariance.empirical_covariance" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered)] kwargs)
 
 /-- Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I. Arrays: `empCov` (F32). Python's `covariance.shrunk_covariance`; returns its output. -/
 def shrunkCovariance (empCov : NDArray) (shrinkage : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 101 "covariance.shrunk_covariance" (#[("emp_cov", (Option.some empCov))]) (Runtime.given #[("shrinkage", shrinkage)] kwargs)
+  Runtime.function 102 "covariance.shrunk_covariance" (#[("emp_cov", (Option.some empCov))]) (Runtime.given #[("shrinkage", shrinkage)] kwargs)
 
 /-- The Ledoit-Wolf shrunk covariance of X and its shrinkage coefficient. Arrays: `X` (F32). Python's `covariance.ledoit_wolf`; returns its output (several: `Value.fields` by name: shrunk_cov, shrinkage). -/
 def ledoitWolf (X : NDArray) (assumeCentered : Arg := .unset) (blockSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 102 "covariance.ledoit_wolf" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered), ("block_size", blockSize)] kwargs)
+  Runtime.function 103 "covariance.ledoit_wolf" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered), ("block_size", blockSize)] kwargs)
 
 /-- The Ledoit-Wolf shrinkage coefficient of X. Arrays: `X` (F32). Python's `covariance.ledoit_wolf_shrinkage`; returns its output. -/
 def ledoitWolfShrinkage (X : NDArray) (assumeCentered : Arg := .unset) (blockSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 103 "covariance.ledoit_wolf_shrinkage" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered), ("block_size", blockSize)] kwargs)
+  Runtime.function 104 "covariance.ledoit_wolf_shrinkage" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered), ("block_size", blockSize)] kwargs)
 
 /-- The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient. Arrays: `X` (F32). Python's `covariance.oas`; returns its output (several: `Value.fields` by name: shrunk_cov, shrinkage). -/
 def oas (X : NDArray) (assumeCentered : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 104 "covariance.oas" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered)] kwargs)
+  Runtime.function 105 "covariance.oas" (#[("X", (Option.some X))]) (Runtime.given #[("assume_centered", assumeCentered)] kwargs)
 
 /-- The Gaussian log-likelihood of an empirical covariance under a precision matrix. Arrays: `empCov` (F32), `precision` (F32). Python's `covariance.log_likelihood`; returns its output. -/
 def logLikelihood (empCov : NDArray) (precision : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 105 "covariance.log_likelihood" (#[("emp_cov", (Option.some empCov)), ("precision", (Option.some precision))]) kwargs
+  Runtime.function 106 "covariance.log_likelihood" (#[("emp_cov", (Option.some empCov)), ("precision", (Option.some precision))]) kwargs
 
 /-- The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. Arrays: `X` (F32). Python's `covariance.fast_mcd`; returns its output (several: `Value.fields` by name: location, covariance, support, dist). -/
 def fastMcd (X : NDArray) (supportFraction : Arg := .unset) (covComputationMethod : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 106 "covariance.fast_mcd" (#[("X", (Option.some X))]) (Runtime.given #[("support_fraction", supportFraction), ("cov_computation_method", covComputationMethod), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 107 "covariance.fast_mcd" (#[("X", (Option.some X))]) (Runtime.given #[("support_fraction", supportFraction), ("cov_computation_method", covComputationMethod), ("random_state", randomState), ("device", device)] kwargs)
 
 end Mojolearn.Covariance
 
@@ -133,11 +137,11 @@ namespace Mojolearn.CrossVendor
 
 /-- Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits. Arrays: `gradients` (a list of arrays, F32), `prefix` (F32, optional). Python's `cross_vendor.ordered_fold`; returns its output. -/
 def orderedFold (gradients : Array NDArray) («prefix» : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 107 "cross_vendor.ordered_fold" (Runtime.pushOptionalArray (#[]) "prefix" «prefix» ++ gradients.map (fun a => ("gradients", Option.some a))) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 108 "cross_vendor.ordered_fold" (Runtime.pushOptionalArray (#[]) "prefix" «prefix» ++ gradients.map (fun a => ("gradients", Option.some a))) (Runtime.given #[("device", device)] kwargs)
 
 /-- SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way. Arrays: `state` (named arrays, F32/F64/I32/I64/U8). Python's `cross_vendor.state_hash`; returns its output. -/
 def stateHash (state : Array (String × NDArray) := #[]) (trainer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 108 "cross_vendor.state_hash" (#[] ++ Runtime.listNamed "state" state) (Runtime.given #[("trainer", trainer)] kwargs)
+  Runtime.function 109 "cross_vendor.state_hash" (#[] ++ Runtime.listNamed "state" state) (Runtime.given #[("trainer", trainer)] kwargs)
 
 end Mojolearn.CrossVendor
 
@@ -145,23 +149,23 @@ namespace Mojolearn.Sparse.Csgraph
 
 /-- Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node. Arrays: `csgraph` (F32). Python's `sparse.csgraph.connected_components`; returns its output (several: `Value.fields` by name: n_components, labels). -/
 def connectedComponents (csgraph : NDArray) (directed : Arg := .unset) (connection : Arg := .unset) (returnLabels : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 109 "sparse.csgraph.connected_components" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("directed", directed), ("connection", connection), ("return_labels", returnLabels), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 110 "sparse.csgraph.connected_components" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("directed", directed), ("connection", connection), ("return_labels", returnLabels), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32. Arrays: `csgraph` (F32). Python's `sparse.csgraph.laplacian`; returns its output (several: `Value.fields` by name: lap, diag). -/
 def laplacian (csgraph : NDArray) (normed : Arg := .unset) (returnDiag : Arg := .unset) (useOutDegree : Arg := .unset) (copy : Arg := .unset) (form : Arg := .unset) (dtype : Arg := .unset) (symmetrized : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 110 "sparse.csgraph.laplacian" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("normed", normed), ("return_diag", returnDiag), ("use_out_degree", useOutDegree), ("copy", copy), ("form", form), ("dtype", dtype), ("symmetrized", symmetrized), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 111 "sparse.csgraph.laplacian" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("normed", normed), ("return_diag", returnDiag), ("use_out_degree", useOutDegree), ("copy", copy), ("form", form), ("dtype", dtype), ("symmetrized", symmetrized), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Arrays: `csgraph` (F32). Python's `sparse.csgraph.shortest_path`; returns its output (several: `Value.fields` by name: dist_matrix, predecessors). -/
 def shortestPath (csgraph : NDArray) (method : Arg := .unset) (directed : Arg := .unset) (returnPredecessors : Arg := .unset) (unweighted : Arg := .unset) (overwrite : Arg := .unset) (indices : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 111 "sparse.csgraph.shortest_path" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("method", method), ("directed", directed), ("return_predecessors", returnPredecessors), ("unweighted", unweighted), ("overwrite", overwrite), ("indices", indices), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 112 "sparse.csgraph.shortest_path" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("method", method), ("directed", directed), ("return_predecessors", returnPredecessors), ("unweighted", unweighted), ("overwrite", overwrite), ("indices", indices), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device. Arrays: `csgraph` (F32). Python's `sparse.csgraph.dijkstra`; returns its output (several: `Value.fields` by name: dist_matrix, predecessors, sources). -/
 def dijkstra (csgraph : NDArray) (directed : Arg := .unset) (indices : Arg := .unset) (returnPredecessors : Arg := .unset) (unweighted : Arg := .unset) (limit : Arg := .unset) (minOnly : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 112 "sparse.csgraph.dijkstra" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("directed", directed), ("indices", indices), ("return_predecessors", returnPredecessors), ("unweighted", unweighted), ("limit", limit), ("min_only", minOnly), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 113 "sparse.csgraph.dijkstra" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("directed", directed), ("indices", indices), ("return_predecessors", returnPredecessors), ("unweighted", unweighted), ("limit", limit), ("min_only", minOnly), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree. Arrays: `csgraph` (F32). Python's `sparse.csgraph.minimum_spanning_tree`; returns its output. -/
 def minimumSpanningTree (csgraph : NDArray) (overwrite : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 113 "sparse.csgraph.minimum_spanning_tree" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("overwrite", overwrite), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 114 "sparse.csgraph.minimum_spanning_tree" (#[("csgraph", (Option.some csgraph))]) (Runtime.given #[("overwrite", overwrite), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Sparse.Csgraph
 
@@ -169,27 +173,27 @@ namespace Mojolearn.Decomposition
 
 /-- Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt. Arrays: `M` (F32). Python's `decomposition.randomized_svd`; returns its output (several: `Value.fields` by name: u, s, vt). -/
 def randomizedSvd (M : NDArray) (nComponents : Arg) (nOversamples : Arg := .unset) (nIter : Arg := .unset) (powerIterationNormalizer : Arg := .unset) (transpose : Arg := .unset) (flipSign : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 114 "decomposition.randomized_svd" (#[("M", (Option.some M))]) (Runtime.given #[("n_components", nComponents), ("n_oversamples", nOversamples), ("n_iter", nIter), ("power_iteration_normalizer", powerIterationNormalizer), ("transpose", transpose), ("flip_sign", flipSign), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 115 "decomposition.randomized_svd" (#[("M", (Option.some M))]) (Runtime.given #[("n_components", nComponents), ("n_oversamples", nOversamples), ("n_iter", nIter), ("power_iteration_normalizer", powerIterationNormalizer), ("transpose", transpose), ("flip_sign", flipSign), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored. Arrays: `X` (F32), `dictionary` (F32), `init` (F32, optional). Python's `decomposition.sparse_encode`; returns its output. -/
 def sparseEncode (X : NDArray) (dictionary : NDArray) (gram : Arg := .unset) (cov : Arg := .unset) (algorithm : Arg := .unset) (nNonzeroCoefs : Arg := .unset) (alpha : Arg := .unset) (copyCov : Arg := .unset) (init : Option NDArray := Option.none) (maxIter : Arg := .unset) (nJobs : Arg := .unset) (checkInput : Arg := .unset) (verbose : Arg := .unset) (positive : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 115 "decomposition.sparse_encode" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("dictionary", (Option.some dictionary))]) "init" init) (Runtime.given #[("gram", gram), ("cov", cov), ("algorithm", algorithm), ("n_nonzero_coefs", nNonzeroCoefs), ("alpha", alpha), ("copy_cov", copyCov), ("max_iter", maxIter), ("n_jobs", nJobs), ("check_input", checkInput), ("verbose", verbose), ("positive", positive), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 116 "decomposition.sparse_encode" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("dictionary", (Option.some dictionary))]) "init" init) (Runtime.given #[("gram", gram), ("cov", cov), ("algorithm", algorithm), ("n_nonzero_coefs", nNonzeroCoefs), ("alpha", alpha), ("copy_cov", copyCov), ("max_iter", maxIter), ("n_jobs", nJobs), ("check_input", checkInput), ("verbose", verbose), ("positive", positive), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0. Arrays: `X` (F32), `dictInit` (F32, optional), `codeInit` (F32, optional). Python's `decomposition.dict_learning`; returns its output (several: `Value.fields` by name: code, dictionary, errors, n_iter). -/
 def dictLearning (X : NDArray) (nComponents : Arg) (alpha : Arg) (maxIter : Arg := .unset) (tol : Arg := .unset) (method : Arg := .unset) (nJobs : Arg := .unset) (dictInit : Option NDArray := Option.none) (codeInit : Option NDArray := Option.none) (callback : Arg := .unset) (verbose : Arg := .unset) (randomState : Arg := .unset) (returnNIter : Arg := .unset) (positiveDict : Arg := .unset) (positiveCode : Arg := .unset) (methodMaxIter : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 116 "decomposition.dict_learning" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "dict_init" dictInit) "code_init" codeInit) (Runtime.given #[("n_components", nComponents), ("alpha", alpha), ("max_iter", maxIter), ("tol", tol), ("method", method), ("n_jobs", nJobs), ("callback", callback), ("verbose", verbose), ("random_state", randomState), ("return_n_iter", returnNIter), ("positive_dict", positiveDict), ("positive_code", positiveCode), ("method_max_iter", methodMaxIter), ("device", device)] kwargs)
+  Runtime.function 117 "decomposition.dict_learning" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "dict_init" dictInit) "code_init" codeInit) (Runtime.given #[("n_components", nComponents), ("alpha", alpha), ("max_iter", maxIter), ("tol", tol), ("method", method), ("n_jobs", nJobs), ("callback", callback), ("verbose", verbose), ("random_state", randomState), ("return_n_iter", returnNIter), ("positive_dict", positiveDict), ("positive_code", positiveCode), ("method_max_iter", methodMaxIter), ("device", device)] kwargs)
 
 /-- Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0. Arrays: `X` (F32), `dictInit` (F32, optional). Python's `decomposition.dict_learning_online`; returns its output (several: `Value.fields` by name: code, dictionary). -/
 def dictLearningOnline (X : NDArray) (nComponents : Arg := .unset) (alpha : Arg := .unset) (maxIter : Arg := .unset) (returnCode : Arg := .unset) (dictInit : Option NDArray := Option.none) (callback : Arg := .unset) (batchSize : Arg := .unset) (verbose : Arg := .unset) (shuffle : Arg := .unset) (nJobs : Arg := .unset) (method : Arg := .unset) (randomState : Arg := .unset) (positiveDict : Arg := .unset) (positiveCode : Arg := .unset) (methodMaxIter : Arg := .unset) (tol : Arg := .unset) (maxNoImprovement : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 117 "decomposition.dict_learning_online" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "dict_init" dictInit) (Runtime.given #[("n_components", nComponents), ("alpha", alpha), ("max_iter", maxIter), ("return_code", returnCode), ("callback", callback), ("batch_size", batchSize), ("verbose", verbose), ("shuffle", shuffle), ("n_jobs", nJobs), ("method", method), ("random_state", randomState), ("positive_dict", positiveDict), ("positive_code", positiveCode), ("method_max_iter", methodMaxIter), ("tol", tol), ("max_no_improvement", maxNoImprovement), ("device", device)] kwargs)
+  Runtime.function 118 "decomposition.dict_learning_online" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "dict_init" dictInit) (Runtime.given #[("n_components", nComponents), ("alpha", alpha), ("max_iter", maxIter), ("return_code", returnCode), ("callback", callback), ("batch_size", batchSize), ("verbose", verbose), ("shuffle", shuffle), ("n_jobs", nJobs), ("method", method), ("random_state", randomState), ("positive_dict", positiveDict), ("positive_code", positiveCode), ("method_max_iter", methodMaxIter), ("tol", tol), ("max_no_improvement", maxNoImprovement), ("device", device)] kwargs)
 
 /-- Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0. Arrays: `X` (F32), `W` (F32, optional), `H` (F32, optional). Python's `decomposition.non_negative_factorization`; returns its output (several: `Value.fields` by name: W, H, n_iter). -/
 def nonNegativeFactorization (X : NDArray) (W : Option NDArray := Option.none) (H : Option NDArray := Option.none) (nComponents : Arg := .unset) (init : Arg := .unset) (updateH : Arg := .unset) (solver : Arg := .unset) (betaLoss : Arg := .unset) (tol : Arg := .unset) (maxIter : Arg := .unset) (alphaW : Arg := .unset) (alphaH : Arg := .unset) (l1Ratio : Arg := .unset) (randomState : Arg := .unset) (verbose : Arg := .unset) (shuffle : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 118 "decomposition.non_negative_factorization" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "W" W) "H" H) (Runtime.given #[("n_components", nComponents), ("init", init), ("update_H", updateH), ("solver", solver), ("beta_loss", betaLoss), ("tol", tol), ("max_iter", maxIter), ("alpha_W", alphaW), ("alpha_H", alphaH), ("l1_ratio", l1Ratio), ("random_state", randomState), ("verbose", verbose), ("shuffle", shuffle), ("device", device)] kwargs)
+  Runtime.function 119 "decomposition.non_negative_factorization" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "W" W) "H" H) (Runtime.given #[("n_components", nComponents), ("init", init), ("update_H", updateH), ("solver", solver), ("beta_loss", betaLoss), ("tol", tol), ("max_iter", maxIter), ("alpha_W", alphaW), ("alpha_H", alphaH), ("l1_ratio", l1Ratio), ("random_state", randomState), ("verbose", verbose), ("shuffle", shuffle), ("device", device)] kwargs)
 
 /-- Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0. Arrays: `X` (F32), `wInit` (F32, optional). Python's `decomposition.fastica`; returns its output (several: `Value.fields` by name: K, W, S, X_mean, n_iter). -/
 def fastica (X : NDArray) (nComponents : Arg := .unset) (algorithm : Arg := .unset) (whiten : Arg := .unset) («fun» : Arg := .unset) (funArgs : Arg := .unset) (maxIter : Arg := .unset) (tol : Arg := .unset) (wInit : Option NDArray := Option.none) (whitenSolver : Arg := .unset) (randomState : Arg := .unset) (returnXMean : Arg := .unset) (computeSources : Arg := .unset) (returnNIter : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 119 "decomposition.fastica" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "w_init" wInit) (Runtime.given #[("n_components", nComponents), ("algorithm", algorithm), ("whiten", whiten), ("fun", «fun»), ("fun_args", funArgs), ("max_iter", maxIter), ("tol", tol), ("whiten_solver", whitenSolver), ("random_state", randomState), ("return_X_mean", returnXMean), ("compute_sources", computeSources), ("return_n_iter", returnNIter), ("device", device)] kwargs)
+  Runtime.function 120 "decomposition.fastica" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "w_init" wInit) (Runtime.given #[("n_components", nComponents), ("algorithm", algorithm), ("whiten", whiten), ("fun", «fun»), ("fun_args", funArgs), ("max_iter", maxIter), ("tol", tol), ("whiten_solver", whitenSolver), ("random_state", randomState), ("return_X_mean", returnXMean), ("compute_sources", computeSources), ("return_n_iter", returnNIter), ("device", device)] kwargs)
 
 end Mojolearn.Decomposition
 
@@ -197,15 +201,15 @@ namespace Mojolearn.Diagnostics
 
 /-- Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran. Python's `diagnostics.activity_begin`; returns its output. -/
 def activityBegin (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 120 "diagnostics.activity_begin" (#[]) kwargs
+  Runtime.function 121 "diagnostics.activity_begin" (#[]) kwargs
 
 /-- Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object. Python's `diagnostics.activity_end`; returns its output. -/
 def activityEnd (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 121 "diagnostics.activity_end" (#[]) kwargs
+  Runtime.function 122 "diagnostics.activity_end" (#[]) kwargs
 
 /-- The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library. Python's `diagnostics.mode_policy_mask`; returns its output. -/
 def modePolicyMask (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 122 "diagnostics.mode_policy_mask" (#[]) kwargs
+  Runtime.function 123 "diagnostics.mode_policy_mask" (#[]) kwargs
 
 end Mojolearn.Diagnostics
 
@@ -213,7 +217,7 @@ namespace Mojolearn.Ensemble
 
 /-- The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting. Python's `ensemble.catboost_auto_learning_rate`; returns its output (several: `Value.fields` by name: learning_rate, has_rate). -/
 def catboostAutoLearningRate (loss : Arg) (nRows : Arg) (iterations : Arg) (useBestModel : Arg) (boostFromAverage : Arg) (table : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 123 "ensemble.catboost_auto_learning_rate" (#[]) (Runtime.given #[("loss", loss), ("n_rows", nRows), ("iterations", iterations), ("use_best_model", useBestModel), ("boost_from_average", boostFromAverage), ("table", table)] kwargs)
+  Runtime.function 124 "ensemble.catboost_auto_learning_rate" (#[]) (Runtime.given #[("loss", loss), ("n_rows", nRows), ("iterations", iterations), ("use_best_model", useBestModel), ("boost_from_average", boostFromAverage), ("table", table)] kwargs)
 
 end Mojolearn.Ensemble
 
@@ -221,27 +225,27 @@ namespace Mojolearn.FeatureSelection
 
 /-- ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32. Arrays: `X` (F32), `y` (labels/text). Python's `feature_selection.f_classif`; returns its output (several: `Value.fields` by name: f_statistic, p_values). -/
 def fClassif (X : NDArray) (y : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 124 "feature_selection.f_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 125 "feature_selection.f_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32. Arrays: `X` (F32), `y` (labels/text). Python's `feature_selection.chi2`; returns its output (several: `Value.fields` by name: chi2, p_values). -/
 def chi2 (X : NDArray) (y : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 125 "feature_selection.chi2" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 126 "feature_selection.chi2" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32. Arrays: `X` (F32), `y` (F32). Python's `feature_selection.f_regression`; returns its output (several: `Value.fields` by name: f_statistic, p_values). -/
 def fRegression (X : NDArray) (y : NDArray) (center : Arg := .unset) (forceFinite : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 126 "feature_selection.f_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
+  Runtime.function 127 "feature_selection.f_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
 
 /-- Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32. Arrays: `X` (F32), `y` (F32). Python's `feature_selection.r_regression`; returns its output. -/
 def rRegression (X : NDArray) (y : NDArray) (center : Arg := .unset) (forceFinite : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 127 "feature_selection.r_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
+  Runtime.function 128 "feature_selection.r_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("center", center), ("force_finite", forceFinite), ("device", device)] kwargs)
 
 /-- Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats. Arrays: `X` (F32), `y` (labels/text). Python's `feature_selection.mutual_info_classif`; returns its output. -/
 def mutualInfoClassif (X : NDArray) (y : NDArray) (discreteFeatures : Arg := .unset) (nNeighbors : Arg := .unset) (copy : Arg := .unset) (randomState : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 128 "feature_selection.mutual_info_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
+  Runtime.function 129 "feature_selection.mutual_info_classif" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
 
 /-- Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats. Arrays: `X` (F32), `y` (F32). Python's `feature_selection.mutual_info_regression`; returns its output. -/
 def mutualInfoRegression (X : NDArray) (y : NDArray) (discreteFeatures : Arg := .unset) (nNeighbors : Arg := .unset) (copy : Arg := .unset) (randomState : Arg := .unset) (nJobs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 129 "feature_selection.mutual_info_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
+  Runtime.function 130 "feature_selection.mutual_info_regression" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("discrete_features", discreteFeatures), ("n_neighbors", nNeighbors), ("copy", copy), ("random_state", randomState), ("n_jobs", nJobs), ("device", device)] kwargs)
 
 end Mojolearn.FeatureSelection
 
@@ -249,75 +253,75 @@ namespace Mojolearn.Fft
 
 /-- One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft`; returns its output. -/
 def fft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 130 "fft.fft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 131 "fft.fft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft`; returns its output. -/
 def ifft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 131 "fft.ifft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 132 "fft.ifft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft`; returns its output. -/
 def rfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 132 "fft.rfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 133 "fft.rfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft`; returns its output. -/
 def irfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 133 "fft.irfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 134 "fft.irfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.hfft`; returns its output. -/
 def hfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 134 "fft.hfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 135 "fft.hfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ihfft`; returns its output. -/
 def ihfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 135 "fft.ihfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 136 "fft.ihfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fftn`; returns its output. -/
 def fftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 136 "fft.fftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 137 "fft.fftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifftn`; returns its output. -/
 def ifftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 137 "fft.ifftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 138 "fft.ifftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfftn`; returns its output. -/
 def rfftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 138 "fft.rfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 139 "fft.rfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfftn`; returns its output. -/
 def irfftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 139 "fft.irfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 140 "fft.irfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft2`; returns its output. -/
 def fft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 140 "fft.fft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 141 "fft.fft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft2`; returns its output. -/
 def ifft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 141 "fft.ifft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 142 "fft.ifft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft2`; returns its output. -/
 def rfft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 142 "fft.rfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 143 "fft.rfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft2`; returns its output. -/
 def irfft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 143 "fft.irfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+  Runtime.function 144 "fft.irfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
 
 /-- Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n. Python's `fft.fftfreq`; returns its output. -/
 def fftfreq (n : Arg) (d : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 144 "fft.fftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
+  Runtime.function 145 "fft.fftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
 
 /-- Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1. Python's `fft.rfftfreq`; returns its output. -/
 def rfftfreq (n : Arg) (d : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 145 "fft.rfftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
+  Runtime.function 146 "fft.rfftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
 
 /-- Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis. Arrays: `x` (F32/C64). Python's `fft.fftshift`; returns its output. -/
 def fftshift (x : NDArray) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 146 "fft.fftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
+  Runtime.function 147 "fft.fftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
 
 /-- Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2. Arrays: `x` (F32/C64). Python's `fft.ifftshift`; returns its output. -/
 def ifftshift (x : NDArray) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 147 "fft.ifftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
+  Runtime.function 148 "fft.ifftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
 
 end Mojolearn.Fft
 
@@ -325,50 +329,46 @@ namespace Mojolearn
 
 /-- Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional). Arrays: `pos` (F32), `field` (F32), `binEdges` (F32, optional), `direction` (F32, optional), `angles` (F32, optional). Python's `vario_estimate`; returns its output (several: `Value.fields` by name: bin_center, gamma, counts). -/
 def varioEstimate (pos : NDArray) (field : NDArray) (binEdges : Option NDArray := Option.none) (samplingSize : Arg := .unset) (samplingSeed : Arg := .unset) (estimator : Arg := .unset) (latlon : Arg := .unset) (direction : Option NDArray := Option.none) (angles : Option NDArray := Option.none) (anglesTol : Arg := .unset) (bandwidth : Arg := .unset) (noData : Arg := .unset) (mask : Arg := .unset) (meshType : Arg := .unset) (returnCounts : Arg := .unset) (mean : Arg := .unset) (normalizer : Arg := .unset) (trend : Arg := .unset) (fitNormalizer : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 148 "vario_estimate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("pos", (Option.some pos)), ("field", (Option.some field))]) "bin_edges" binEdges) "direction" direction) "angles" angles) (Runtime.given #[("sampling_size", samplingSize), ("sampling_seed", samplingSeed), ("estimator", estimator), ("latlon", latlon), ("angles_tol", anglesTol), ("bandwidth", bandwidth), ("no_data", noData), ("mask", mask), ("mesh_type", meshType), ("return_counts", returnCounts), ("mean", mean), ("normalizer", normalizer), ("trend", trend), ("fit_normalizer", fitNormalizer), ("device", device)] kwargs)
+  Runtime.function 149 "vario_estimate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("pos", (Option.some pos)), ("field", (Option.some field))]) "bin_edges" binEdges) "direction" direction) "angles" angles) (Runtime.given #[("sampling_size", samplingSize), ("sampling_seed", samplingSeed), ("estimator", estimator), ("latlon", latlon), ("angles_tol", anglesTol), ("bandwidth", bandwidth), ("no_data", noData), ("mask", mask), ("mesh_type", meshType), ("return_counts", returnCounts), ("mean", mean), ("normalizer", normalizer), ("trend", trend), ("fit_normalizer", fitNormalizer), ("device", device)] kwargs)
 
 /-- Standard bin edges for vario_estimate, as GSTools' standard_bins. Arrays: `pos` (F32, optional). Python's `standard_bins`; returns its output. -/
 def standardBins (pos : Option NDArray := Option.none) (dim : Arg := .unset) (latlon : Arg := .unset) (meshType : Arg := .unset) (fieldShape : Arg := .unset) (maxDist : Arg := .unset) (binNo : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 149 "standard_bins" (Runtime.pushOptionalArray (#[]) "pos" pos) (Runtime.given #[("dim", dim), ("latlon", latlon), ("mesh_type", meshType), ("field_shape", fieldShape), ("max_dist", maxDist), ("bin_no", binNo), ("device", device)] kwargs)
+  Runtime.function 150 "standard_bins" (Runtime.pushOptionalArray (#[]) "pos" pos) (Runtime.given #[("dim", dim), ("latlon", latlon), ("mesh_type", meshType), ("field_shape", fieldShape), ("max_dist", maxDist), ("bin_no", binNo), ("device", device)] kwargs)
 
 /-- Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn. Arrays: `knn` (I32). Python's `shared_neighbors_graph`; returns its output. -/
 def sharedNeighborsGraph (knn : NDArray) (pruneSnn : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 150 "shared_neighbors_graph" (#[("knn", (Option.some knn))]) (Runtime.given #[("prune_snn", pruneSnn), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 151 "shared_neighbors_graph" (#[("knn", (Option.some knn))]) (Runtime.given #[("prune_snn", pruneSnn), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `tanimoto_similarity`; returns its output. -/
 def tanimotoSimilarity (X : NDArray) (Y : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 151 "tanimoto_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 152 "tanimoto_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `minmax_similarity`; returns its output. -/
 def minmaxSimilarity (X : NDArray) (Y : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 152 "minmax_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 153 "minmax_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Pairwise fingerprint distances: one minus the Tanimoto or MinMax index. Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_distances`; returns its output. -/
 def fingerprintDistances (X : NDArray) (Y : Option NDArray := Option.none) (metric : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 153 "fingerprint_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 154 "fingerprint_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_kneighbors`; returns its output (several: `Value.fields` by name: distances, indices). -/
 def fingerprintKneighbors (X : NDArray) (Y : Option NDArray := Option.none) (nNeighbors : Arg := .unset) (metric : Arg := .unset) (returnDistance : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 154 "fingerprint_kneighbors" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("n_neighbors", nNeighbors), ("metric", metric), ("return_distance", returnDistance), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 155 "fingerprint_kneighbors" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("n_neighbors", nNeighbors), ("metric", metric), ("return_distance", returnDistance), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_radius_neighbors_graph`; returns its output. -/
 def fingerprintRadiusNeighborsGraph (X : NDArray) (Y : Option NDArray := Option.none) (radius : Arg := .unset) (metric : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 155 "fingerprint_radius_neighbors_graph" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("radius", radius), ("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 156 "fingerprint_radius_neighbors_graph" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("radius", radius), ("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances. Arrays: `coords` (F32). Python's `spatial_neighbors`; returns its output (several: `Value.fields` by name: connectivities, distances). -/
 def spatialNeighbors (coords : NDArray) (coordType : Arg := .unset) (nNeighs : Arg := .unset) (radius : Arg := .unset) (delaunay : Arg := .unset) (nRings : Arg := .unset) (percentile : Arg := .unset) (transform : Arg := .unset) (setDiag : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 156 "spatial_neighbors" (#[("coords", (Option.some coords))]) (Runtime.given #[("coord_type", coordType), ("n_neighs", nNeighs), ("radius", radius), ("delaunay", delaunay), ("n_rings", nRings), ("percentile", percentile), ("transform", transform), ("set_diag", setDiag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 157 "spatial_neighbors" (#[("coords", (Option.some coords))]) (Runtime.given #[("coord_type", coordType), ("n_neighs", nNeighs), ("radius", radius), ("delaunay", delaunay), ("n_rings", nRings), ("percentile", percentile), ("transform", transform), ("set_diag", setDiag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values. Arrays: `X` (F32), `connectivities` (F32), `genes` (I32, optional). Python's `spatial_autocorr`; returns its output (several: `Value.fields` by name: genes, I, C, pval_norm, var_norm, pval_z_sim, pval_sim, var_sim, pval_rand, var_rand, pval_norm_fdr_bh, pval_z_sim_fdr_bh, pval_sim_fdr_bh, pval_rand_fdr_bh, pval_norm_bonferroni, pval_z_sim_bonferroni, pval_sim_bonferroni, pval_rand_bonferroni). -/
 def spatialAutocorr (X : NDArray) (connectivities : NDArray) (genes : Option NDArray := Option.none) (mode : Arg := .unset) (transformation : Arg := .unset) (nPerms : Arg := .unset) (twoTailed : Arg := .unset) (corrMethod : Arg := .unset) (seed : Arg := .unset) (alternative : Arg := .unset) (nJobs : Arg := .unset) (backend : Arg := .unset) (showProgressBar : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 157 "spatial_autocorr" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("connectivities", (Option.some connectivities))]) "genes" genes) (Runtime.given #[("mode", mode), ("transformation", transformation), ("n_perms", nPerms), ("two_tailed", twoTailed), ("corr_method", corrMethod), ("seed", seed), ("alternative", alternative), ("n_jobs", nJobs), ("backend", backend), ("show_progress_bar", showProgressBar), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 158 "spatial_autocorr" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("connectivities", (Option.some connectivities))]) "genes" genes) (Runtime.given #[("mode", mode), ("transformation", transformation), ("n_perms", nPerms), ("two_tailed", twoTailed), ("corr_method", corrMethod), ("seed", seed), ("alternative", alternative), ("n_jobs", nJobs), ("backend", backend), ("show_progress_bar", showProgressBar), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections). Arrays: `coords` (F32), `clusters` (labels/text), `support` (F32, optional). Python's `ripley`; returns its output (several: `Value.fields` by name: F_stat, G_stat, L_stat, K_stat, sims_stat, bins, pvalues, clusters, area). -/
 def ripley (coords : NDArray) (clusters : NDArray) (mode : Arg := .unset) (metric : Arg := .unset) (nNeigh : Arg := .unset) (nSimulations : Arg := .unset) (nObservations : Arg := .unset) (maxDist : Arg := .unset) (nSteps : Arg := .unset) (seed : Arg := .unset) (support : Option NDArray := Option.none) (area : Arg := .unset) (edgeCorrection : Arg := .unset) (window : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 158 "ripley" (Runtime.pushOptionalArray (#[("coords", (Option.some coords)), ("clusters", (Option.some clusters))]) "support" support) (Runtime.given #[("mode", mode), ("metric", metric), ("n_neigh", nNeigh), ("n_simulations", nSimulations), ("n_observations", nObservations), ("max_dist", maxDist), ("n_steps", nSteps), ("seed", seed), ("area", area), ("edge_correction", edgeCorrection), ("window", window), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against label permutations and the edge counts. Arrays: `clusters` (labels/text), `connectivities` (F32), `libraries` (labels/text, optional). Python's `nhood_enrichment`; returns its output (several: `Value.fields` by name: zscore, count). -/
-def nhoodEnrichment (clusters : NDArray) (connectivities : NDArray) (libraries : Option NDArray := Option.none) (nPerms : Arg := .unset) (numbaParallel : Arg := .unset) (seed : Arg := .unset) (nJobs : Arg := .unset) (backend : Arg := .unset) (showProgressBar : Arg := .unset) (normalization : Arg := .unset) (minCellCount : Arg := .unset) (handleNan : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 159 "nhood_enrichment" (Runtime.pushOptionalArray (#[("clusters", (Option.some clusters)), ("connectivities", (Option.some connectivities))]) "libraries" libraries) (Runtime.given #[("n_perms", nPerms), ("numba_parallel", numbaParallel), ("seed", seed), ("n_jobs", nJobs), ("backend", backend), ("show_progress_bar", showProgressBar), ("normalization", normalization), ("min_cell_count", minCellCount), ("handle_nan", handleNan), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 159 "ripley" (Runtime.pushOptionalArray (#[("coords", (Option.some coords)), ("clusters", (Option.some clusters))]) "support" support) (Runtime.given #[("mode", mode), ("metric", metric), ("n_neigh", nNeigh), ("n_simulations", nSimulations), ("n_observations", nObservations), ("max_dist", maxDist), ("n_steps", nSteps), ("seed", seed), ("area", area), ("edge_correction", edgeCorrection), ("window", window), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn

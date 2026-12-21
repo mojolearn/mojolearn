@@ -136,6 +136,10 @@ end
         ML.Survival.cox_elastic_net_path(typed_array(2, 0), typed_array(1, 10); event_observed = typed_array(1, 20), n_alphas = 2, alpha_min_ratio = 0.5, normalize = true, ties = "efron")
         check(last_call(), [("function survival.cox_elastic_net_path", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array durations", String["rank=1", "shape=3", "sum=36"]), ("array event_observed", String["rank=1", "shape=3", "sum=66"]), ("value n_alphas", String["kind=INT", "integer=2"]), ("value alpha_min_ratio", String["kind=FLOAT", "number=0.5"]), ("value normalize", String["kind=BOOL", "number=1"]), ("value ties", String["kind=TEXT", "text=efron"])])
     end
+    @testset "calibration.calibration_curve" begin
+        ML.Calibration.calibration_curve(typed_array(1, 0), typed_array(1, 10); n_bins = 2, strategy = "quantile")
+        check(last_call(), [("function calibration.calibration_curve", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array y_prob", String["rank=1", "shape=3", "sum=36"]), ("value n_bins", String["kind=INT", "integer=2"]), ("value strategy", String["kind=TEXT", "text=quantile"])])
+    end
     @testset "causal.trim_propensity" begin
         ML.Causal.trim_propensity(typed_array(1, 0); method = "bounds")
         check(last_call(), [("function causal.trim_propensity", String[]), ("array propensity", String["rank=1", "shape=3", "sum=6"]), ("value method", String["kind=TEXT", "text=bounds"])])
@@ -287,10 +291,6 @@ end
     @testset "ensemble.catboost_auto_learning_rate" begin
         ML.Ensemble.catboost_auto_learning_rate(; loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = true, boost_from_average = true)
         check(last_call(), [("function ensemble.catboost_auto_learning_rate", String[]), ("value loss", String["kind=TEXT", "text=a"]), ("value n_rows", String["kind=FLOAT", "number=0.5"]), ("value iterations", String["kind=FLOAT", "number=0.5"]), ("value use_best_model", String["kind=BOOL", "number=1"]), ("value boost_from_average", String["kind=BOOL", "number=1"])])
-    end
-    @testset "feature_selection.mutual_info_classif" begin
-        ML.FeatureSelection.mutual_info_classif(typed_array(2, 0), typed_array(1, 10); copy = false, n_jobs = 2)
-        check(last_call(), [("function feature_selection.mutual_info_classif", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array y", String["rank=1", "shape=3", "sum=36"]), ("value copy", String["kind=BOOL", "number=0"]), ("value n_jobs", String["kind=INT", "integer=2"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)
