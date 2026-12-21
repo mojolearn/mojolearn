@@ -31,7 +31,7 @@ classdef OneClassSVM < mojolearn.Model
         offset_  % Offset (rho) subtracted from the raw scores to give decision_function.
         n_gamma  % The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). Its core name is `_gamma`.
         n_iter_  % Number of iterations of the solve.
-        fit_status_  % 0 when the fit succeeded (a failed fit raises).
+        fit_status_  % 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
         coef_  % Weights of the features in the decision function, only for kernel='linear'.
         n_support_  % Number of support vectors.
         shape_fit_  % The shape (n_samples, n_features) of the training X.

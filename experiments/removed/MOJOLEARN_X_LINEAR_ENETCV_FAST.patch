@@ -1,0 +1,111 @@
+diff --git a/core/env_switches.mojo b/core/env_switches.mojo
+index 637b950395..4aa8452aa1 100644
+--- a/core/env_switches.mojo
++++ b/core/env_switches.mojo
+@@ -41,6 +41,15 @@ def xprep_fast_folds_on() -> Bool:
+     return not env_is_once["MojolearnEnvXprepFastFoldsOffV1"]("MOJOLEARN_XPREP_FAST_FOLDS", "0", False)
+ 
+ 
++def x_linear_gram_sse_on() -> Bool:
++    """MOJOLEARN_X_LINEAR_GRAM_SSE: anything but "0": the Gram SSE route."""
++    return not env_is_once["MojolearnEnvXLinearGramSseOffV1"]("MOJOLEARN_X_LINEAR_GRAM_SSE", "0", False)
++
++
++def x_linear_enetcv_fast_on() -> Bool:
++    """MOJOLEARN_X_LINEAR_ENETCV_FAST: anything but "0": the ElasticNetCV fast route."""
++    return not env_is_once["MojolearnEnvXLinearEnetcvFastOffV1"]("MOJOLEARN_X_LINEAR_ENETCV_FAST", "0", False)
++
+ 
+ 
+ def x_prep_fast_ii_conv_on() -> Bool:
+diff --git a/x_linear/ard_grid.mojo b/x_linear/ard_grid.mojo
+index 1492657516..98994dfae6 100644
+--- a/x_linear/ard_grid.mojo
++++ b/x_linear/ard_grid.mojo
+@@ -36,6 +36,7 @@ from x_linear.bayes import (
+     X_LINEAR_GRAM_SSE, ard_kept_count, ard_posterior_cell,
+ )
+ from x_linear.bayes_words import ard_out_words
++from core.env_switches import x_linear_gram_sse_on
+ 
+ comptime AG_TPB = 256
+ comptime AG_BATCH = 8
+@@ -223,10 +224,8 @@ def ard_fit_grid(
+     var nb = fold_blocks(n)
+     var gram = 0
+     comptime if X_LINEAR_GRAM_SSE:
+-        # FAST on Apple (lane/apple-fast-classical)
+-        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+-        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
+-        if n >= d:
++        # FAST on Apple (lane/apple-fast-classical); `=0` is that lane's A/B arm
++        if n >= d and x_linear_gram_sse_on():
+             gram = 1
+     var hfp = fp.copy()
+     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
+diff --git a/x_linear/device.mojo b/x_linear/device.mojo
+index 473a1206a6..d08520406c 100644
+--- a/x_linear/device.mojo
++++ b/x_linear/device.mojo
+@@ -105,6 +105,7 @@ from max.gpu.sync import barrier
+ from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
+ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+ from core.resident_upload_count import RUC_ISOTONIC, RUC_X_LINEAR, resident_upload_note
++from core.env_switches import x_linear_enetcv_fast_on, x_linear_gram_sse_on
+ 
+ 
+ struct _LinearContext(Defaultable, Movable):
+@@ -520,7 +521,7 @@ def bayes_step_kernel(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: FP, s
+ #: - ev_k z_k^2), z_k = vty_k / (ev_k+ + lam/alpha)) in place of the row
+ #: pass (`bayes_resid_kernel` + `bayes_part_kernel`): O(d) an iteration on
+ #: one thread. yy = |y - ym|^2 once, on the grid (`bayes_yy_parts_kernel`).
+-#: hip[5] turns it on (always, on that build; the run-time off-switch was deleted 2026-12-02).
++#: hip[5] turns it on (`MOJOLEARN_X_LINEAR_GRAM_SSE=0` is the A/B arm).
+ #: IDENTICAL and the other vendors never compile it.
+ def bayes_yy_parts_kernel(y: FP, n: Int32, state: FP, parts: FP, wf: IP, woff: Int32, nonce: Int32):
+     """Thread b: row block b's |y - ym|^2 from zero (ym = state[2])."""
+@@ -5596,11 +5597,9 @@ def fit_device(
+     var ctx = linear_ctx()
+     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+         # LassoCV / ElasticNetCV with every row pass on the grid
+-        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical)
++        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical); `=0` is the A/B arm
+         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
+-        # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+-        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
+-        if (algo == ALGO_ENETCV and n > 0
++        if (algo == ALGO_ENETCV and n > 0 and x_linear_enetcv_fast_on()
+                 and not (len(ip) > 7 and Int(ip[7]) != 0)):
+             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
+                 return
+@@ -5663,13 +5662,11 @@ def fit_device(
+     var fast_gram = False
+     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+         # x_linear/bayes.mojo `X_LINEAR_GRAM_SSE`: ip[5], the sse from the
+-        # normal equations (lane/apple-fast-classical)
+-        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+-        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
++        # normal equations (lane/apple-fast-classical); `=0` is the A/B arm
+         if bayes_like:
+             while len(hip) < 6:
+                 hip.append(Int32(0))
+-            hip[5] = Int32(1)
++            hip[5] = Int32(1 if x_linear_gram_sse_on() else 0)
+         # lane/apple-fast-gram: the shared grid Gram (x_linear/fast_gram.mojo,
+         # row chunks across the grid) fills the words main's moments grid
+         # fills on one block per tile pair (taxi's 16 features: ONE block);
+diff --git a/x_linear/enetcv_fast.mojo b/x_linear/enetcv_fast.mojo
+index 3223a2f3e4..cffe621228 100644
+--- a/x_linear/enetcv_fast.mojo
++++ b/x_linear/enetcv_fast.mojo
+@@ -30,8 +30,8 @@ follow; one read back at the end.
+ Folds are scikit-learn's KFold(shuffle=False) from Python's `_kfold_ids`
+ (contiguous, the first n % k one row longer). The device checks every row's
+ id against those bounds; on a mismatch the caller runs the team fit.
+-FAST promises quality, not bits. (The run-time off-switch
+-MOJOLEARN_X_LINEAR_ENETCV_FAST=0 was deleted 2026-12-02.)
++FAST promises quality, not bits. `MOJOLEARN_X_LINEAR_ENETCV_FAST=0` is the
++A/B arm (the team fit in the same build).
+ """
+ from core.fold_x_device import fold_x_fill
+ from max.gpu import block_idx, thread_idx

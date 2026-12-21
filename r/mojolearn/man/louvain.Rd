@@ -5,7 +5,7 @@
 \description{Louvain community detection on an undirected weighted graph. The estimator Louvain of the mojolearn core.}
 \usage{
 louvain(resolution = 1.0, ..., threshold = 1e-07, max_level = NULL, seed = NULL,
-    label_order = "first", numeric_mode = NULL, device = NULL)
+    label_order = "first", store_history = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{resolution}{Resolution of the modularity; larger values favor smaller communities (default 1.0).}
@@ -13,6 +13,7 @@ louvain(resolution = 1.0, ..., threshold = 1e-07, max_level = NULL, seed = NULL,
 \item{max_level}{Maximum number of levels (a positive integer); None means no limit (default NULL).}
 \item{seed}{Accepted for networkx compatibility; unused (default NULL).}
 \item{label_order}{How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest community (label 0) down (default "first").}
+\item{store_history}{A Mojolearn parameter networkx does not have: when True, fit keeps the modularity each level reached in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

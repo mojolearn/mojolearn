@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 432
+#define MOJOLEARN_ESTIMATOR_COUNT 440
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 167258683303080977LL
+#define MOJOLEARN_SCHEMA_HASH 48282526836267538LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2045,6 +2045,107 @@
  *   support_               MOJOLEARN_BLOCK_FAMILY+17 [d] F32
  *   ranking_               MOJOLEARN_BLOCK_FAMILY+18 [d] F32
  *   estimator_             mojolearn_estimator_result scalar I64
+ *   numeric_mode_          a constant scalar text
+ */
+
+#define MOJOLEARN_EST_SELECTFROMMODEL "SelectFromModel"
+#define MOJOLEARN_EST_SELECTFROMMODEL_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_SELECTFROMMODEL_KIND 14
+#define MOJOLEARN_EST_SELECTFROMMODEL_PARAMS 7
+#define MOJOLEARN_EST_SELECTFROMMODEL_DEVICES 3
+#define MOJOLEARN_EST_SELECTFROMMODEL_MODES 3
+/* SelectFromModel parameters:
+ *   estimator                  estimator              fit       default null
+ *   threshold                  ignored                fit       default null
+ *   prefit                     truthy                 fit       default false
+ *   norm_order                 ignored                fit       default 1
+ *   max_features               ignored                fit       default null
+ *   importance_getter          ignored                fit       default "auto"
+ *   device                     device                 construct default null
+ * SelectFromModel methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?, *, feature_importances=false) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, feature_importances=false) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 0 () -> (support U8)
+ *   get_support_indices MOJOLEARN_OP_PREDICT query 1 () -> (indices I64)
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * SelectFromModel attributes:
+ *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+8 scalar F64
+ *   threshold_             MOJOLEARN_BLOCK_FAMILY+26 scalar F64
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   _support_mask          MOJOLEARN_BLOCK_FAMILY+17 [d] F32
+ *   numeric_mode_          a constant scalar text
+ */
+
+#define MOJOLEARN_EST_RFECV "RFECV"
+#define MOJOLEARN_EST_RFECV_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_RFECV_KIND 14
+#define MOJOLEARN_EST_RFECV_PARAMS 9
+#define MOJOLEARN_EST_RFECV_DEVICES 3
+#define MOJOLEARN_EST_RFECV_MODES 3
+/* RFECV parameters:
+ *   estimator                  estimator              fit       default null
+ *   step                       ignored                fit       default 1
+ *   min_features_to_select     number                 fit       default 1
+ *   cv                         cv                     fit       default null
+ *   scoring                    scorer                 fit       default null
+ *   verbose                    ignored                fit       default 0
+ *   n_jobs                     ignored                fit       default null
+ *   importance_getter          ignored                fit       default "auto"
+ *   device                     device                 construct default null
+ * RFECV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?, sample_weight:F32[n]?, *, feature_importances=false) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 1 (X:F32[n,d]) -> F32[n,c]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,k]
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, feature_importances=false) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 0 () -> (support U8)
+ *   get_support_indices MOJOLEARN_OP_PREDICT query 1 () -> (indices I64)
+ *   get_feature_names_out names of support_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * RFECV attributes:
+ *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+8 scalar F64
+ *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   n_features_            MOJOLEARN_BLOCK_FAMILY+8 scalar F64
+ *   support_               MOJOLEARN_BLOCK_FAMILY+17 [d] F32
+ *   ranking_               MOJOLEARN_BLOCK_FAMILY+18 [d] F32
+ *   estimator_             mojolearn_estimator_result scalar I64
+ *   cv_results_            mojolearn_estimator_result scalar F64
+ *   _cv_table              MOJOLEARN_BLOCK_FAMILY+26 [k] F64
+ *   numeric_mode_          a constant scalar text
+ */
+
+#define MOJOLEARN_EST_SEQUENTIALFEATURESELECTOR "SequentialFeatureSelector"
+#define MOJOLEARN_EST_SEQUENTIALFEATURESELECTOR_FAMILY MOJOLEARN_FAMILY_ENSEMBLE
+#define MOJOLEARN_EST_SEQUENTIALFEATURESELECTOR_KIND 14
+#define MOJOLEARN_EST_SEQUENTIALFEATURESELECTOR_PARAMS 8
+#define MOJOLEARN_EST_SEQUENTIALFEATURESELECTOR_DEVICES 3
+#define MOJOLEARN_EST_SEQUENTIALFEATURESELECTOR_MODES 3
+/* SequentialFeatureSelector parameters:
+ *   estimator                  estimator              fit       default null
+ *   n_features_to_select       ignored                fit       default "auto"
+ *   tol                        ignored                fit       default null
+ *   direction                  ignored                fit       default "forward"
+ *   scoring                    scorer                 fit       default null
+ *   cv                         cv                     fit       default 5
+ *   n_jobs                     ignored                fit       default null
+ *   device                     device                 construct default null
+ * SequentialFeatureSelector methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 0 () -> (support U8)
+ *   get_support_indices MOJOLEARN_OP_PREDICT query 1 () -> (indices I64)
+ *   get_feature_names_out names of support_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * SequentialFeatureSelector attributes:
+ *   n_features_in_         MOJOLEARN_BLOCK_FAMILY+8 scalar F64
+ *   n_features_to_select_  MOJOLEARN_BLOCK_FAMILY+26 scalar F64
+ *   support_               MOJOLEARN_BLOCK_FAMILY+17 [d] F32
  *   numeric_mode_          a constant scalar text
  */
 
@@ -10049,6 +10150,132 @@
  *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * SelectKBest attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   numeric_mode_          a constant scalar text
+ *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   pvalues_               MOJOLEARN_BLOCK_FAMILY+2 [d] F32
+ *   _support_mask          MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ */
+
+#define MOJOLEARN_EST_SELECTPERCENTILE "SelectPercentile"
+#define MOJOLEARN_EST_SELECTPERCENTILE_FAMILY MOJOLEARN_FAMILY_SELECT
+#define MOJOLEARN_EST_SELECTPERCENTILE_KIND 2
+#define MOJOLEARN_EST_SELECTPERCENTILE_PARAMS 3
+#define MOJOLEARN_EST_SELECTPERCENTILE_DEVICES 3
+#define MOJOLEARN_EST_SELECTPERCENTILE_MODES 3
+/* SelectPercentile parameters:
+ *   device                     device                 construct default null
+ *   score_func                 enum                   fit_xy    default "f_classif"
+ *   percentile                 number                 fit       default 10
+ * SelectPercentile methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * SelectPercentile attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   numeric_mode_          a constant scalar text
+ *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   pvalues_               MOJOLEARN_BLOCK_FAMILY+2 [d] F32
+ *   _support_mask          MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ */
+
+#define MOJOLEARN_EST_SELECTFPR "SelectFpr"
+#define MOJOLEARN_EST_SELECTFPR_FAMILY MOJOLEARN_FAMILY_SELECT
+#define MOJOLEARN_EST_SELECTFPR_KIND 3
+#define MOJOLEARN_EST_SELECTFPR_PARAMS 3
+#define MOJOLEARN_EST_SELECTFPR_DEVICES 3
+#define MOJOLEARN_EST_SELECTFPR_MODES 3
+/* SelectFpr parameters:
+ *   device                     device                 construct default null
+ *   score_func                 enum                   fit_xy    default "f_classif"
+ *   alpha                      number                 fit       default 0.05
+ * SelectFpr methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * SelectFpr attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   numeric_mode_          a constant scalar text
+ *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   pvalues_               MOJOLEARN_BLOCK_FAMILY+2 [d] F32
+ *   _support_mask          MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ */
+
+#define MOJOLEARN_EST_SELECTFDR "SelectFdr"
+#define MOJOLEARN_EST_SELECTFDR_FAMILY MOJOLEARN_FAMILY_SELECT
+#define MOJOLEARN_EST_SELECTFDR_KIND 4
+#define MOJOLEARN_EST_SELECTFDR_PARAMS 3
+#define MOJOLEARN_EST_SELECTFDR_DEVICES 3
+#define MOJOLEARN_EST_SELECTFDR_MODES 3
+/* SelectFdr parameters:
+ *   device                     device                 construct default null
+ *   score_func                 enum                   fit_xy    default "f_classif"
+ *   alpha                      number                 fit       default 0.05
+ * SelectFdr methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * SelectFdr attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   numeric_mode_          a constant scalar text
+ *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   pvalues_               MOJOLEARN_BLOCK_FAMILY+2 [d] F32
+ *   _support_mask          MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ */
+
+#define MOJOLEARN_EST_SELECTFWE "SelectFwe"
+#define MOJOLEARN_EST_SELECTFWE_FAMILY MOJOLEARN_FAMILY_SELECT
+#define MOJOLEARN_EST_SELECTFWE_KIND 5
+#define MOJOLEARN_EST_SELECTFWE_PARAMS 3
+#define MOJOLEARN_EST_SELECTFWE_DEVICES 3
+#define MOJOLEARN_EST_SELECTFWE_MODES 3
+/* SelectFwe parameters:
+ *   device                     device                 construct default null
+ *   score_func                 enum                   fit_xy    default "f_classif"
+ *   alpha                      number                 fit       default 0.05
+ * SelectFwe methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * SelectFwe attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   numeric_mode_          a constant scalar text
+ *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   pvalues_               MOJOLEARN_BLOCK_FAMILY+2 [d] F32
+ *   _support_mask          MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ */
+
+#define MOJOLEARN_EST_GENERICUNIVARIATESELECT "GenericUnivariateSelect"
+#define MOJOLEARN_EST_GENERICUNIVARIATESELECT_FAMILY MOJOLEARN_FAMILY_SELECT
+#define MOJOLEARN_EST_GENERICUNIVARIATESELECT_KIND 6
+#define MOJOLEARN_EST_GENERICUNIVARIATESELECT_PARAMS 4
+#define MOJOLEARN_EST_GENERICUNIVARIATESELECT_DEVICES 3
+#define MOJOLEARN_EST_GENERICUNIVARIATESELECT_MODES 3
+/* GenericUnivariateSelect parameters:
+ *   device                     device                 construct default null
+ *   score_func                 enum                   fit_xy    default "f_classif"
+ *   mode                       enum                   fit       default "percentile"
+ *   param                      union                  fit       default 1e-05
+ * GenericUnivariateSelect methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n]?) -> F32[n,k]
+ *   get_support        MOJOLEARN_OP_PREDICT query 1 (, *, indices=false) -> (support U8member)
+ *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * GenericUnivariateSelect attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   numeric_mode_          a constant scalar text
  *   scores_                MOJOLEARN_BLOCK_FAMILY [d] F32

@@ -1,0 +1,355 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/builder.mojo b/ensemble/decisiontree/batched_levelalgo/builder.mojo
+index 7166513412..eda3dfa8d4 100644
+--- a/ensemble/decisiontree/batched_levelalgo/builder.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/builder.mojo
+@@ -108,7 +108,7 @@ comptime TPB_DEFAULT = 128
+ # samples every feature (regression, max_features=1.0) otherwise spends one
+ # histogram launch and one split launch per 10 columns, each re-reading
+ # every row of the batch; the workspace grows 4x (168 MB at 4096 nodes x
+-# 128 bins, 8-byte bins).
++# 128 bins, 8-byte bins). `-D MOJOLEARN_RF_COLS10` keeps 10.
+ # NOT IDENTICAL (measured 2026-09-28, trees-apple): the same 40 under
+ # IDENTICAL kept the forest bytes (hash 3a5e8c09dd0d5fc7) but made
+ # RandomForestRegressor Istella-S SLOWER on the M4 Pro, 60.8 s -> 91.0 s.
+@@ -142,17 +142,27 @@ comptime IDN_RF_COLS40 = (
+ # Restore: git apply experiments/removed/MOJOLEARN_RF_TRIAL_COLS20.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_RF_TRIAL_COLS40 (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_RF_TRIAL_COLS40.patch; record in docs/TOMBSTONES.md.
+-comptime N_BLKS_FOR_COLS = 40 if (
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F01 and MOJOLEARN_RF_COLS10 (`-D MOJOLEARN_RF_COLS10` keeps 10 on Apple; RF_TRIAL_COLS20/40 stay deleted): opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++# AFT F01: a power-of-two 32-column pass bounds workspace and reduces the
++# per-pass live histogram bytes versus 40 while retaining every column.
++# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
++comptime AFT_F01 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFT_F01"]()
++)
++comptime N_BLKS_FOR_COLS = 32 if AFT_F01 else (40 if (
+     (
+         (
+             GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+             or GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+         )
+         and TARGET_HAS_APPLE_GPU
++        and not is_defined["MOJOLEARN_RF_COLS10"]()
+     )
+     or IDN_RF_COLS40
+     or FAST_RF_COLS40  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
+-) else 10
++) else 10)
+ 
+ @always_inline
+ def blk_cols_for(n_sampled_cols: Int) -> Int:
+@@ -198,7 +208,16 @@ comptime ALIGN_VALUE = 512
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_F02.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_2011_HIST_ITEMS1 (old one-item mapping; four items measured faster 2026-09-10) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_2011_HIST_ITEMS1.patch; record in docs/TOMBSTONES.md.
+-comptime HIST_ITEMS_PER_THREAD = 4
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F02 opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++# AFT F02: eight rows/lane amortizes each histogram work descriptor over
++# 1024 rows at the fixed 128-lane block, without changing bins or samples.
++# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
++comptime AFT_F02 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFT_F02"]()
++)
++comptime HIST_ITEMS_PER_THREAD = 8 if AFT_F02 else 4
+ comptime HIST_WORKLOAD_GRANULARITY = TPB_DEFAULT * HIST_ITEMS_PER_THREAD
+ 
+ 
+diff --git a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+index 1a92e4d68d..57520ef1e2 100644
+--- a/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -478,21 +478,26 @@ the host column needs no change."""
+ 
+ # TOMBSTONE: MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN (old per-column arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN (FAST per-column sampler) opt-in arm back as it was, default off; default path unchanged.
+ comptime SAMPLE_PER_NODE_DEFAULT = (
+     BUILD_MODE == NUMERIC_FAST
++    and not is_defined["MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN"]()
+ ) or IDN_RF_SAMPLE_PER_NODE
+ """FAST only: the fused setup's feature sampler runs one thread per node
+ (`sampled_columns_for_node`) instead of one per (node, column), drawing
+-each node's 24-key bijection once instead of `k` times. Same columns."""
++each node's 24-key bijection once instead of `k` times. Same columns.
++`-D MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN` restores the per-column arm."""
+ 
+ # TOMBSTONE: MOJOLEARN_RF_SPLIT_CANDIDATES (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_RF_SPLIT_CANDIDATES.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_RF_SPLIT_CANDIDATES_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_RF_SPLIT_CANDIDATES_OFF.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_RF_SPLIT_CANDIDATES (off-Apple FAST candidate slots; the _OFF rollback stays deleted) opt-in arm back as it was, default off; default path unchanged.
+ comptime HIST_SPLIT_CANDIDATES_DEFAULT = BUILD_MODE == NUMERIC_IDENTICAL or (
+     BUILD_MODE == NUMERIC_FAST
+     and (
+-        TARGET_HAS_APPLE_GPU
++        is_defined["MOJOLEARN_RF_SPLIT_CANDIDATES"]()
++        or TARGET_HAS_APPLE_GPU
+         # lane fast-trees: the warp split kernel's candidate slots (the Apple FAST pair)
+         or FAST_RF_FBS_WARP
+     )
+@@ -514,8 +519,8 @@ every other column.
+ FAST: each `find_best_splits` block stores its winner in its own
+ candidate slot and `merge_split_candidates_kernel` folds a node's slots
+ with `Split.update` (a total order), instead of every block spinning on
+-the node's device mutex. Same winner. Off-Apple FAST NOT FLIPPED
+-(the opt-in was deleted 2026-11-15): Apple M4 1M rows, hashes
++the node's device mutex. Same winner. OPT-IN off Apple (`-D
++MOJOLEARN_RF_SPLIT_CANDIDATES=1`), NOT FLIPPED: Apple M4 1M rows, hashes
+ unchanged, taxireg 0.993, taxi 1.018 -- the mutex is not the cost here.
+ ON BY DEFAULT on Apple since the SIMD-group split kernel
+ (`FBS_WARP_DEFAULT`): with 40 columns per pass every node's mutex took
+@@ -1558,6 +1563,16 @@ def node_split_copy_back_sampled_kernel[
+ 
+ # TOMBSTONE: MOJOLEARN_AFT_F04 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_F04.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F04 (Apple fast) opt-in arm back as it was, default off; default path unchanged.
++# AFT F04: double only the scan's cooperative width. The ops retain the
++# original TPB-grained work map, so segment boundaries and row multiplicity
++# do not change; fewer scan aggregates trade for more shared memory/block.
++# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
++comptime AFT_RF_SCAN_WIDTH_SCALE = 2 if (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFT_F04"]()
++) else 1
+ 
+ 
+ struct NodeSplitScratch[
+@@ -1627,7 +1642,7 @@ struct NodeSplitScratch[
+         max_work_items: Int,
+         max_rows: Int = 1,
+     ) raises:
+-        comptime SCAN_TPB = Self.TPB
++        comptime SCAN_TPB = Self.TPB * AFT_RF_SCAN_WIDTH_SCALE
+         var n_blocks = ceildiv(max_slots, SCAN_TPB)
+         # DEVIATION 2001: the staging trio holds whichever functor the
+         # flag selects. `OPS_BYTES == size_of[Ops]()` when the flag is
+@@ -1870,7 +1885,7 @@ def launch_node_split_kernel[
+             .unsafe_origin_cast[MutUntrackedOrigin]()
+             .unsafe_bitcast[OpsST]()
+         )
+-        launch_inclusive_scan_by_key[OpsST, TPB, scan_sab](
++        launch_inclusive_scan_by_key[OpsST, TPB * AFT_RF_SCAN_WIDTH_SCALE, scan_sab](
+             ctx,
+             ops_ptr,
+             n_slots,
+@@ -1916,7 +1931,7 @@ def launch_node_split_kernel[
+             .unsafe_origin_cast[MutUntrackedOrigin]()
+             .unsafe_bitcast[OpsT]()
+         )
+-        launch_inclusive_scan_by_key[OpsT, TPB, scan_sab](
++        launch_inclusive_scan_by_key[OpsT, TPB * AFT_RF_SCAN_WIDTH_SCALE, scan_sab](
+             ctx,
+             ops_ptr,
+             n_slots,
+@@ -2001,6 +2016,17 @@ def launch_node_split_kernel[
+ 
+ # TOMBSTONE: MOJOLEARN_AFT_F05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_F05.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F05 (Apple fast) opt-in arm back as it was, default off; default path unchanged.
++# AFT F05: four coalesced row stripes/lane in the existing label+weight
++# gather, preserving each sampled position and the sampler's entire stream.
++# The tile amortizes lane scheduling and keeps adjacent lanes on adjacent
++# positions; no sorting or sample-selection change is part of the candidate.
++# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
++comptime AFT_RF_GATHER_ROWS = 4 if (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFT_F05"]()
++) else 1
+ 
+ 
+ def gather_sampled_order_kernel[
+@@ -2017,19 +2043,21 @@ def gather_sampled_order_kernel[
+     """DEVIATION 2001's once-per-tree gather (see the block above). One
+     thread per sampled position; `gather_weights` is the runtime
+     `has_sample_weight` (Int32 per the kernel-scalar rule)."""
+-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+-    if i < Int(n_sampled_rows):
+-        var src = Int(row_ids[unsafe_offset=i])
+-        comptime if sabotage == 1:
+-            # SABOTAGE: broadcast position 0's row -- every label collapses.
+-            src = Int(row_ids[unsafe_offset=0])
+-        labels_s[unsafe_offset=i] = labels[unsafe_offset=src]
+-        if gather_weights != Int32(0):
+-            var w = sample_weight[unsafe_offset=src]
++    var first = Int(block_idx.x) * Int(block_dim.x) * AFT_RF_GATHER_ROWS + Int(thread_idx.x)
++    comptime for r in range(AFT_RF_GATHER_ROWS):
++        var i = first + r * Int(block_dim.x)
++        if i < Int(n_sampled_rows):
++            var src = Int(row_ids[unsafe_offset=i])
+             comptime if sabotage == 1:
+-                # SABOTAGE: multiplicative, exact in fp32.
+-                w = w * Float32(2.0)
+-            sample_weight_s[unsafe_offset=i] = w
++                # SABOTAGE: broadcast position 0's row -- every label collapses.
++                src = Int(row_ids[unsafe_offset=0])
++            labels_s[unsafe_offset=i] = labels[unsafe_offset=src]
++            if gather_weights != Int32(0):
++                var w = sample_weight[unsafe_offset=src]
++                comptime if sabotage == 1:
++                    # SABOTAGE: multiplicative, exact in fp32.
++                    w = w * Float32(2.0)
++                sample_weight_s[unsafe_offset=i] = w
+ 
+ 
+ def launch_gather_sampled_order_kernel[
+@@ -2059,7 +2087,7 @@ def launch_gather_sampled_order_kernel[
+         sample_weight_s.unsafe_origin_cast[MutAnyOrigin](),
+         Int32(n_sampled_rows),
+         Int32(1) if gather_weights else Int32(0),
+-        grid_dim=ceildiv(n_sampled_rows, TPB),
++        grid_dim=ceildiv(n_sampled_rows, TPB * AFT_RF_GATHER_ROWS),
+         block_dim=TPB,
+     )
+ 
+@@ -2957,9 +2985,14 @@ def launch_build_histograms_kernel[
+             ]() else (
+                 # FAST Apple default (M3 aft-ab-rfc8: taxi 11.51 -> 11.36 s,
+                 # Istella 14.38 -> 14.24 s, same hashes as 4-column tiles)
++                # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_RF_HIST_COLUMNS8 force knob back as it was
++                # (its _OFF rollback stays deleted); default path unchanged.
+                 8 if (
+-                    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+-                    and TARGET_HAS_APPLE_GPU
++                    is_defined["MOJOLEARN_RF_HIST_COLUMNS8"]()
++                    or (
++                        GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++                        and TARGET_HAS_APPLE_GPU
++                    )
+                 ) else 4
+             ))
+             comptime ENABLED = USE4
+@@ -3406,7 +3439,17 @@ of which paid a 128-thread block and a barrier-bound scan."""
+ 
+ # TOMBSTONE: MOJOLEARN_AFT_F03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_F03.patch; record in docs/TOMBSTONES.md.
+-comptime FBS_WARP_CELLS = 4
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F03 (Apple fast) opt-in arm back as it was, default off; default path unchanged.
++# AFT F03: two small-histogram split cells per block instead of four.
++# This is the device-loop-reachable small-work split scheduler: the older
++# small_node_split path only runs host-staged batches. Halving cells halves
++# this kernel's shared carve and changes occupancy, not candidate coverage.
++# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
++comptime FBS_WARP_CELLS = 2 if (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFT_F03"]()
++) else 4
+ 
+ 
+ def find_best_splits_warp_kernel[
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+index 4cafe2b422..8157a95d54 100644
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -3783,6 +3783,19 @@ def _device_tpb() -> Int:
+     """
+     # TOMBSTONE: MOJOLEARN_AFT_F06, MOJOLEARN_ET_TPB_1024, MOJOLEARN_ET_TPB_512, MOJOLEARN_ET_TPB_128 (unmeasured opt-in arms; the width arms above are history) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
+     # Restore: git apply experiments/removed/MOJOLEARN_AFT_F06.patch; experiments/removed/MOJOLEARN_ET_TPB_1024.patch; experiments/removed/MOJOLEARN_ET_TPB_512.patch; experiments/removed/MOJOLEARN_ET_TPB_128.patch
++    # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F06 (Apple fast opt-in arm; the ET_TPB_* width arms stay deleted) back as it was, default off; default path unchanged.
++    # AFT F06: two 32-lane SIMD groups per block reduces the live score
++    # reduction footprint. Keep range/partition work-map geometry coupled
++    # through DEVICE_TPB, as the stable scatter consumes that same map.
++    # This is a new 64-thread arm, not the rejected Apple 256-thread retry
++    # recorded above. experiments/apple_fast_trees/IDEAS.md; no quality or
++    # speed evidence; opt-in and uncompiled/unverified/unmeasured.
++    if (
++        GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++        and TARGET_HAS_APPLE_GPU
++        and is_defined["MOJOLEARN_AFT_F06"]()
++    ):
++        return 64
+     return 128 if WARP_SIZE <= 32 else 512
+ 
+ comptime DEVICE_MAX_ACC = _device_max_acc()
+@@ -3913,7 +3926,17 @@ comptime ET_RANGE_TILED = (
+ 
+ # TOMBSTONE: MOJOLEARN_AFCL_T09 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFCL_T09.patch
+-comptime ET_FEATURE_TILE = 16
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFCL_T09 (Apple fast opt-in arm) back as it was, default off; default path unchanged.
++# AFCL-T09: eight sampled features per task halves the private range/score
++# tile footprint and admits more independent tasks on Apple. Every selected
++# feature keeps its RNG identity and full row set; this changes no threshold.
++# NEVER RUN — PENDING MEASUREMENT; uncompiled/unverified; default OFF.
++comptime AFCL_T09 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFCL_T09"]()
++)
++comptime ET_FEATURE_TILE = 8 if AFCL_T09 else 16
+ 
+ comptime ET_SPLIT_REDUCE_ONE_BLOCK = GLOBAL_NUMERIC_MODE != NUMERIC_FAST
+ comptime ET_REDUCE_TPB = DEVICE_TPB
+@@ -3945,7 +3968,10 @@ one row chunk's features run together and share its cache lines."""
+ 
+ # TOMBSTONE: MOJOLEARN_ET_RM_NARROW, MOJOLEARN_ET_RM_NARROW_OFF (unmeasured opt-in arm and its old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
+ # Restore: git apply experiments/removed/MOJOLEARN_ET_RM_NARROW.patch; experiments/removed/MOJOLEARN_ET_RM_NARROW_OFF.patch
+-comptime ET_RM_NARROW = TARGET_HAS_APPLE_GPU
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_ET_RM_NARROW (force-on knob off Apple; its _OFF rollback stays deleted) back as it was, default off; default path unchanged.
++comptime ET_RM_NARROW = is_defined["MOJOLEARN_ET_RM_NARROW"]() or (
++    TARGET_HAS_APPLE_GPU
++)
+ """Apple, both modes (trees-apple2, 2026-09-28): `ensure_row_major` also
+ builds the row-major copy when one row's floats fit a 64-byte line
+ (`n_cols <= 16`) and the fit samples at least a quarter of the features,
+@@ -3992,8 +4018,22 @@ def search_grid(row_blocks: Int, k: Int) -> Tuple[Int, Int, Int]:
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ET_PART_ROWS_OFF.patch
+ # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella term folded to False here) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-40-trees.patch
+-comptime PART_ROWS_PER_THREAD = SEARCH_ROWS_PER_THREAD if (
+-    (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F07 (Apple fast) and MOJOLEARN_ET_PART_ROWS (force-on knob off Apple; ET_PART_ROWS_OFF and IDN_ET_PART_ROWS_OFF stay deleted) back as it was, default off; default path unchanged.
++# AFT F07: double the partition's rows/lane relative to the search work
++# budget. At the shipped Apple geometry this is 4096 rows/block, reducing
++# count/scan/scatter workgroup count without changing stable row order.
++# The existing separate search/partition workload maps handle unequal tiles.
++# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
++comptime AFT_F07 = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFT_F07"]()
++)
++comptime PART_ROWS_PER_THREAD = 2 * SEARCH_ROWS_PER_THREAD if AFT_F07 else (SEARCH_ROWS_PER_THREAD if (
++    (
++        GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++        and (is_defined["MOJOLEARN_ET_PART_ROWS"]() or TARGET_HAS_APPLE_GPU)
++    )
+     or (
+         # fam-forests (2026-10-04), `IDN_ET_PART_ROWS`: IDENTICAL on NVIDIA
+         # and AMD. Those vendors search at 64 rows per thread and partitioned
+@@ -4008,7 +4048,7 @@ comptime PART_ROWS_PER_THREAD = SEARCH_ROWS_PER_THREAD if (
+         GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+         and not TARGET_HAS_APPLE_GPU
+     )
+-) else 1
++) else 1)
+ """FAST: the partition's four kernels fold the search's rows per thread
+ too, on the SAME `TPB * R` workload tile the search staged, so a plain cycle
+ no longer restages `d_wl` and drains before partitioning, and each block
+@@ -4188,7 +4228,18 @@ def print_stage_times(clock: PhaseClock, what: StringSlice) raises:
+ 
+ # TOMBSTONE: MOJOLEARN_AFT_F08 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-40-trees; code recoverable at 6641db4b18.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_F08.patch
+-comptime FOREST_ROW_SLOT_CAP = 1 << 26
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_F08 (Apple fast opt-in arm) back as it was, default off; default path unchanged.
++# AFT F08: permit 1 GiB total for the two Int32 row-slot planes, versus
++# the default 512 MiB. More whole trees then expose independent nodes in
++# one frontier; each tree retains its feature RNG and node growth policy.
++# This is a byte budget, unrelated to any dataset dimension. Other per-tree
++# scratch adds to this budget, so peak memory is a later qualification gate.
++# experiments/apple_fast_trees/IDEAS.md; opt-in, no quality/speed evidence.
++comptime FOREST_ROW_SLOT_CAP = (1 << 27) if (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_AFT_F08"]()
++) else (1 << 26)
+ """Ceiling on `in-flight trees * n_rows` row SLOTS one group of the batched
+ forest trainer (DEVIATION 211) may hold: 2^26 slots = 256 MB in `d_row_ids`
+ plus the same again in the partition's alternate buffer. Trees beyond the cap

@@ -6,7 +6,8 @@
 \usage{
 bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state = NULL,
     max_iter = 300, verbose = 0, tol = 0.0001, copy_x = TRUE, algorithm = "lloyd",
-    bisecting_strategy = "biggest_inertia", numeric_mode = NULL, device = NULL)
+    bisecting_strategy = "biggest_inertia", store_history = FALSE, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters; between 1 and the number of samples (default 8).}
@@ -19,6 +20,7 @@ bisecting_k_means(n_clusters = 8, ..., init = "random", n_init = 1, random_state
 \item{copy_x}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
 \item{algorithm}{Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations (default "lloyd").}
 \item{bisecting_strategy}{Which cluster is split next: the one with the biggest inertia or the largest one (default "biggest_inertia").}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per bisection in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

@@ -1,0 +1,182 @@
+diff --git b/bindings/optimizer_native_router_door.mojo a/bindings/optimizer_native_router_door.mojo
+index 8382b85901..0faf4b77d1 100644
+--- b/bindings/optimizer_native_router_door.mojo
++++ a/bindings/optimizer_native_router_door.mojo
+@@ -295,8 +295,7 @@ def optimizer_initialize(owner: PythonObject, registry: OptimizerRegistryPrepare
+     var fields = py_fields(owner)
+     # PACK publishes public scalar mirrors only after typed configuration
+     # validation. Params/schedule/mode/resident retain their boundary owners.
+-    # Pristine: the moments are lazy (MOJOLEARN_OPT_LAZY_MOMENTS_OFF deleted 2026-11-24, lane ab2-nseq).
+-    var owner_state = optimizer_owner_new(owner, config.kind, True)
++    var owner_state = optimizer_owner_new(owner, config.kind, not registry.plan.eager)
+     var construction = OptimizerOwnerLease(owner, owner_state)
+     var nk = optimizer_keys()
+     py_setitem(fields, nk[].k__native_optimizer_owner, owner_state)
+diff --git b/bindings/optimizer_public_door.mojo a/bindings/optimizer_public_door.mojo
+index 23c5694ab4..3abc546586 100644
+--- b/bindings/optimizer_public_door.mojo
++++ a/bindings/optimizer_public_door.mojo
+@@ -594,11 +594,11 @@ def optimizer_prepare_registry(params: PythonObject, where: String) raises -> Op
+         nbytes.append(views[k].nbytes)
+     var offsets = new_array([len(views) + 1], "<i4")
+     var plan = optimizer_registry_plan(nbytes, Int(py=offsets._addr))
+-    # Adam moments are allocated on first use (lazy, always).
+-    # TOMBSTONE: MOJOLEARN_OPT_LAZY_MOMENTS_OFF (old path: eager host moments here) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch
+     var first = PythonObject(None)
+     var second = PythonObject(None)
++    if plan.eager:
++        first = new_zeros([plan.count], "<f4")
++        second = new_zeros([plan.count], "<f4")
+     var initialized = new_zeros([plan.parameters], "<i4")
+     _ = pins
+     return OptimizerRegistryPrepared(published, offsets, initialized, first, second, plan)
+diff --git b/bindings/samba_construct_native_pack.mojo a/bindings/samba_construct_native_pack.mojo
+index e0257b5d55..fcd7312498 100644
+--- b/bindings/samba_construct_native_pack.mojo
++++ a/bindings/samba_construct_native_pack.mojo
+@@ -13,8 +13,11 @@ from std.python._cpython import GILReleased
+ # RUN: the typed initializer, no Python import.
+ from training.samba_construct_run import samba_initialize_run
+ from std.memory import unsafe_memcpy
+-# TOMBSTONE: MOJOLEARN_OPT_LAZY_MOMENTS_OFF (old path: Adam moments allocated with the optimizer and uploaded on the first step; NV L40S 4 cells, median 1.00, mlp-train-step 1.33 slower) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch
++from std.sys import is_defined
++# The same build define as training/optimizer_public_common.mojo
++# OPT_LAZY_MOMENTS (kept local: this unit does not import the training
++# package); B arm -D MOJOLEARN_OPT_LAZY_MOMENTS_OFF.
++comptime OPT_LAZY_MOMENTS = not is_defined["MOJOLEARN_OPT_LAZY_MOMENTS_OFF"]()
+ from bindings.generation_buffers_door import generation_initialize_binding, generation_array
+ from bindings.generator_state_native_unpack import generator_fields
+ from bindings.generator_state_native_pack import generator_init, generator_validate
+@@ -185,12 +188,12 @@ def samba_construct(model: PythonObject, args: PythonObject, context: PythonObje
+     var optimizer = py_call(bi.object.__new__, context["optimizer_class"])
+     var opt = samba_fields(optimizer)
+     py_setitem(opt, "_resident_wanted", PythonObject(None))
+-    # Lazy Adam moments, always: allocated on first use.
+-    var owner = optimizer_owner_new(optimizer, 2, True)
++    var lazy = OPT_LAZY_MOMENTS  # build constant (was an environment read per construction)
++    var owner = optimizer_owner_new(optimizer, 2, lazy)
+     var publication = OptimizerOwnerLease(optimizer, owner)
+     py_setitem(opt, "_native_optimizer_owner", owner)
+-    py_setitem(opt, "_m", PythonObject(None))
+-    py_setitem(opt, "_v", PythonObject(None))
++    py_setitem(opt, "_m", PythonObject(None) if lazy else generation_array([n]))
++    py_setitem(opt, "_v", PythonObject(None) if lazy else generation_array([n]))
+     py_setitem(opt, "params", params)
+     py_setitem(opt, "n_total", n)
+     py_setitem(opt, "accumulation_steps", accumulation)
+diff --git b/python/mojolearn/tests/test_samba_construct_native.py a/python/mojolearn/tests/test_samba_construct_native.py
+index 98defa6954..f3728da26d 100644
+--- b/python/mojolearn/tests/test_samba_construct_native.py
++++ a/python/mojolearn/tests/test_samba_construct_native.py
+@@ -18,11 +18,15 @@ from mojolearn.tests.test_causal_model_native_loading import _poison
+     (["attention"], 16, 13, False),
+     (["mamba3", "attention"], 32, 48, False),
+ ])
+-# Adam moments are lazy, always (allocated on first use): the eager old path
+-# (-D MOJOLEARN_OPT_LAZY_MOMENTS_OFF) was deleted 2026-11-24 after its A/B
+-# (nvc-ab-20261124T095727Z-92fd9f, mlp-train-step 1.33 slower).
++# Lazy Adam moments are a build constant (lane envgate-train-seq-mamba,
++# 2026-11-15: bindings/samba_construct_native_pack.mojo OPT_LAZY_MOMENTS; the
++# MOJOLEARN_OPT_LAZY_MOMENTS environment arm is gone). The default build runs
++# the lazy side; the eager side (lazy=False) needs its own
++# `-D MOJOLEARN_OPT_LAZY_MOMENTS_OFF` build (owed-pre0867.json
++# "opt-lazy-moments-off").
+ def test_native_constructor_preserves_seeded_initialization_and_views(
+         monkeypatch, layers, dm, intermediate, tied):
++    lazy = True
+     config = SambaConfig(19, dm, layers, n_heads=2, n_kv_heads=1,
+                          intermediate=intermediate, tie_embeddings=tied)
+     reference_generator = training.Generator(0xFEDCBA9876543210)
+@@ -59,10 +63,10 @@ def test_native_constructor_preserves_seeded_initialization_and_views(
+     assert list(model.arrays) == list(expected)
+     assert model.optimizer.accumulation_steps == 2
+     optimizer_state = audit_native_call(model.optimizer.__getstate__).assert_native()
+-    assert optimizer_state["_native_optimizer_pristine"] is True
++    assert optimizer_state["_native_optimizer_pristine"] is lazy
+     assert "_native_optimizer_owner" not in optimizer_state
+-    assert model.optimizer._m is None
+-    assert model.optimizer._v is None
++    assert (model.optimizer._m is None) is lazy
++    assert (model.optimizer._v is None) is lazy
+     for i, (name, shape) in enumerate(config.registry()):
+         value = parameters[name]
+         assert value.tobytes() == expected[name], name
+diff --git b/training/optimizer_public_common.mojo a/training/optimizer_public_common.mojo
+index ba8e8a7351..aa9c24dbef 100644
+--- b/training/optimizer_public_common.mojo
++++ a/training/optimizer_public_common.mojo
+@@ -23,6 +23,7 @@ The update itself is the existing native step (training/estimator.mojo,
+ training/optimizer_multi_gpu.mojo, the host oracle): nothing here does
+ arithmetic on parameter or gradient values."""
+ from std.memory import unsafe_memcpy, unsafe_memset_zero
++from std.sys import is_defined
+ 
+ from core.device_plan import DevicePlan
+ 
+@@ -292,8 +293,9 @@ def registry_offsets(nbytes: List[Int], offsets: I32P) raises -> Int:
+ # bindings/sequence_optimizer_native_door.mojo,
+ # bindings/samba_construct_native_pack.mojo) imports them from here. Before,
+ # each was an environment read per optimizer construction or step.
+-# Both B arms were measured and deleted (optimizer-resident-off 2026-11-18,
+-# opt-lazy-moments-off 2026-11-24).
++# ROUTE-DEFAULT-SUSPECT, no A/B on record: B arms RUN OWED in
++# bench/results/paper_compare/owed-pre0867.json ("optimizer-resident-off",
++# "opt-lazy-moments-off").
+ #: Resident optimizer state on the device, always (a single-device plan). A/B
+ #: ab3 (NVIDIA L40S, wheel d652a4b0a1, 2026-11-18, job
+ #: nvc-ab-20261118T182558Z-cb6e02, one run per arm, digests and quality
+@@ -301,9 +303,10 @@ def registry_offsets(nbytes: List[Int], offsets: I32P) raises -> Int:
+ #: (samba-train-step 45.5 -> 89.6 ms 1.97, the rest 0.95-1.00).
+ # TOMBSTONE: MOJOLEARN_OPTIMIZER_RESIDENT_OFF (LOSER: per-call optimizer step, arm/base geomean 1.129 over 5 cells, samba-train-step 1.97, NV L40S ab3 2026-11-18) deleted 2026-11-18 by lane/fx-verdicts2; code recoverable at 85c36e324f.
+ # Restore: git apply experiments/removed/MOJOLEARN_OPTIMIZER_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
+-#: Lazy Adam moments (allocated on first use, lane gap-train-utils), always.
+-# TOMBSTONE: MOJOLEARN_OPT_LAZY_MOMENTS_OFF (old path: Adam moments allocated with the optimizer and uploaded on the first step; NV L40S 4 cells, median 1.00, mlp-train-step 1.33 slower) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch
++#: lazy Adam moments (allocated on first use, lane gap-train-utils);
++#: `-D MOJOLEARN_OPT_LAZY_MOMENTS_OFF` allocates the host state with the
++#: optimizer and uploads it on the first step
++comptime OPT_LAZY_MOMENTS = not is_defined["MOJOLEARN_OPT_LAZY_MOMENTS_OFF"]()
+ 
+ 
+ def resident_wanted_by_build(plan: DevicePlan) -> Bool:
+@@ -314,3 +317,12 @@ def resident_wanted_by_build(plan: DevicePlan) -> Bool:
+     if plan.setting != "1":
+         return False
+     return True
++
++
++@always_inline
++def eager_moments() -> Bool:
++    """`-D MOJOLEARN_OPT_LAZY_MOMENTS_OFF`: the optimizer's host state is
++    allocated with the optimizer and uploaded on the first step (the lazy
++    allocation's A/B, lane gap-train-utils); otherwise it is allocated on
++    first use."""
++    return not OPT_LAZY_MOMENTS
+diff --git b/training/optimizer_state_plan.mojo a/training/optimizer_state_plan.mojo
+index cc1a2537a3..6ffe61d7f0 100644
+--- b/training/optimizer_state_plan.mojo
++++ a/training/optimizer_state_plan.mojo
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ """Native optimizer state spans and host-mirror preparation decisions."""
+ from bindings.tensor_view import TensorView, base_format
+-from training.optimizer_public_common import PublicStep, I32P, registry_offsets
++from training.optimizer_public_common import PublicStep, I32P, registry_offsets, eager_moments
+ 
+ 
+ @fieldwise_init
+@@ -80,10 +80,9 @@ def optimizer_checkpoint_input(rank: Int, count: Int) raises:
+ struct OptimizerRegistryPlan(Copyable, ImplicitlyCopyable, Movable):
+     var parameters: Int
+     var count: Int
++    var eager: Bool
+ 
+ 
+ def optimizer_registry_plan(nbytes: List[Int], offsets: Int) raises -> OptimizerRegistryPlan:
+     var count = registry_offsets(nbytes, I32P(unsafe_from_address=offsets))
+-    # TOMBSTONE: MOJOLEARN_OPT_LAZY_MOMENTS_OFF (old path, the plan's `eager` flag) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_LAZY_MOMENTS_OFF.ab-outcome-2.patch
+-    return OptimizerRegistryPlan(len(nbytes), count)
++    return OptimizerRegistryPlan(len(nbytes), count, eager_moments())

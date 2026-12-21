@@ -46,7 +46,7 @@ classdef BayesianGaussianMixture < mojolearn.Model
         degrees_of_freedom_  % Wishart degrees of freedom of each component (one value for 'tied').
         covariance_prior_  % Prior on the covariances, in the shape of `covariance_type`.
         lower_bound_  % Lower bound of the best fit's evidence.
-        lower_bounds_  % The lower bound of the evidence at each EM iteration of the best fit, n_iter_ values.
+        lower_bounds_  % The lower bound of the evidence at each EM iteration of the best fit, n_iter_ values. Saved with the model.
         n_iter_  % Iterations of the best fit.
         converged_  % Whether the best fit converged.
         labels_  % Component of each training row.

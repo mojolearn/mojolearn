@@ -39,7 +39,7 @@ classdef GaussianMixture < mojolearn.Model
         n_iter_  % Number of EM iterations run.
         converged_  % False when the fit stopped at `max_iter` before reaching `tol`.
         lower_bound_  % Lower bound on the log likelihood at the end of the fit.
-        lower_bounds_  % The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values.
+        lower_bounds_  % The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values. Saved with the model.
         n_features_in_  % Number of features seen during `fit`.
     end
 

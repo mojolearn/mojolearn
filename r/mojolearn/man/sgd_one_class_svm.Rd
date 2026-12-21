@@ -7,7 +7,7 @@
 sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
     shuffle = TRUE, verbose = 0, random_state = NULL, learning_rate = "optimal",
     eta0 = 0.01, power_t = 0.5, warm_start = FALSE, average = FALSE, batch_size = NULL,
-    ..., numeric_mode = NULL)
+    ..., store_history = FALSE, numeric_mode = NULL)
 }
 \arguments{
 \item{nu}{An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1] (default 0.5).}
@@ -23,6 +23,7 @@ sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
 \item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
 \item{average}{Only False is supported (default FALSE).}
 \item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, None or 'auto' as the build's default, 0 one row at a time, else that many rows (default NULL).}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

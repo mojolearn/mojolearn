@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 936307979234710153;
+pub const SCHEMA_HASH: i64 = 48282526836267538;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -3814,6 +3814,189 @@ impl RFE {
 }
 
 crate::runtime::estimator_type! {
+    /// Meta-transformer that keeps the features whose importance in a fitted estimator reaches a threshold.
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SelectFromModel,
+    /// The builder of [`SelectFromModel`]: one setter per parameter of the Python class `SelectFromModel`.
+    SelectFromModelBuilder, c"SelectFromModel", plain
+}
+
+impl SelectFromModelBuilder {
+    crate::runtime::setters! {
+        #[doc = " A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``; a clone of it is fitted on every column. Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " Features whose importance is at least the threshold are kept: a number, ``'mean'`` or ``'median'`` of the importances, or a scaled one such as ``'1.25*mean'``. None uses 1e-5 for an l1-penalized estimator (a Lasso, penalty 'l1', l1_ratio 1) and ``'mean'`` otherwise. Python default: `None`."] threshold(impl Into<Value>) c"threshold" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility; only False is supported (the selector fits a clone of the estimator), True is refused at the fit in words. Python default: `False`."] prefit(bool) c"prefit" => |value| Value::Bool(value);
+        #[doc = " Order of the norm over the rows of a coefficient block with one row per class or output (1: the sum of absolute values; ``numpy.inf``: the largest). A vector of importances is used by its absolute values. Python default: `1`."] norm_order(impl Into<Value>) c"norm_order" => |value| value.into();
+        #[doc = " The most features to keep: the ones with the largest importances, ties in input order; None keeps every feature that reaches the threshold. Python default: `None`."] max_features(Option<i64>) c"max_features" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead. A callable is refused: name the attribute. Python default: `'auto'`."] importance_getter(&str) c"importance_getter" => |value| Value::Text(value.to_owned());
+        #[doc = " Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SELECTFROMMODEL__FIT: MethodCell = MethodCell::new(c"SelectFromModel", c"fit");
+static M_SELECTFROMMODEL__TRANSFORM: MethodCell = MethodCell::new(c"SelectFromModel", c"transform");
+static M_SELECTFROMMODEL__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SelectFromModel", c"inverse_transform");
+static M_SELECTFROMMODEL__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectFromModel", c"fit_transform");
+static M_SELECTFROMMODEL__GET_SUPPORT: MethodCell = MethodCell::new(c"SelectFromModel", c"get_support");
+static M_SELECTFROMMODEL__GET_SUPPORT_INDICES: MethodCell = MethodCell::new(c"SelectFromModel", c"get_support_indices");
+
+impl SelectFromModel {
+    crate::runtime::members! {
+        #[doc = " Fit a clone of the estimator on X and y (sample_weight and the estimator's fit keywords passed to its fit), then keep the features whose importance (coef_ or feature_importances_, normed over a coefficient block's rows) reaches threshold_, at most max_features of them. Returns the selector. Raises ValueError without y.\n [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit` of the Python class: `X`, `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTFROMMODEL__FIT.get()?, x.into(), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `feature_importances` (bool, default `False`): Accepted for a forest estimator; its importances are always computed, since the selection reads them."] rw fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SELECTFROMMODEL__FIT.get()?, x.into(), y, Some(options));
+        #[doc = " Keep the selected columns of X: a float32 array of shape (n_samples, n_kept), in their order (n_samples x 0 when none is kept). Raises NotFittedError before fit and ValueError for another feature count.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFROMMODEL__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFROMMODEL__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFROMMODEL__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFROMMODEL__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit as fit does and return the kept columns of the training X, as transform gives them.\n [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Matrix<f32> = fit_rows(M_SELECTFROMMODEL__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit_transform`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `feature_importances` (bool, default `False`): Accepted for a forest estimator; its importances are always computed."] rw fit_transform_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Matrix<f32> = fit_rows(M_SELECTFROMMODEL__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.\n\n Its outputs:\n - `support`: Mask of the selected features (bool).\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`)."] ro get_support() -> Outputs = call_result(M_SELECTFROMMODEL__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit.\n\n Its outputs:\n - `indices`: Indices of the selected features, ascending.\n\n `get_support_indices` of the Python class: no input -> its named outputs ([`Outputs`]: `indices`)."] ro get_support_indices() -> Outputs = call_result(M_SELECTFROMMODEL__GET_SUPPORT_INDICES.get()?, View::none(), None, None);
+        #[doc = " The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the kept columns, in order, as an array of str.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The threshold the selection used (`scalar`, F64)."] ro threshold_() -> f64 = attribute_f64(c"threshold_");
+        #[doc = " The estimator fitted on every column, whose importances the selection reads: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32)."] ro _support_mask() -> Matrix<f32> = attribute_matrix(c"_support_mask");
+        #[doc = " Numeric mode at fit time; transform runs in the same mode (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+    }
+
+    crate::runtime::estimator_members!("SelectFromModel", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelectFromModel", c"SelectFromModel");
+}
+
+crate::runtime::estimator_type! {
+    /// Recursive feature elimination with the number of features chosen by cross-validation.
+    ///
+    /// The X of `fit`, `predict`, `predict_proba`, `predict_log_proba`, `inverse_transform`, `decision_function`, `score`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    RFECV,
+    /// The builder of [`RFECV`]: one setter per parameter of the Python class `RFECV`.
+    RFECVBuilder, c"RFECV", plain
+}
+
+impl RFECVBuilder {
+    crate::runtime::setters! {
+        #[doc = " A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``. Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " Number of features removed per iteration, or a fraction of the features when a float in ``(0, 1)``. Must be greater than 0. Python default: `1`."] step(impl Into<Value>) c"step" => |value| value.into();
+        #[doc = " The fewest features the elimination keeps; more than n_features keeps every feature. Python default: `1`."] min_features_to_select(i64) c"min_features_to_select" => |value| Value::Int(value);
+        #[doc = " None for five folds (stratified for a classifier), an int fold count, or a splitter made by name (KFold, StratifiedKFold, ...). Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " A scorer name from get_scorer_names (or a make_scorer specification), or None for 'accuracy' with a classifier and 'r2' otherwise. It scores every fold's steps and score(). A Python callable is refused: name a scorer. Python default: `None`."] scoring(impl Into<Value>) c"scoring" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
+        #[doc = " The most fits that run at once in each cross-validation: None or -1 every core. The results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead (they are squared). A callable is refused: name the attribute. Python default: `'auto'`."] importance_getter(&str) c"importance_getter" => |value| Value::Text(value.to_owned());
+        #[doc = " Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_RFECV__FIT: MethodCell = MethodCell::new(c"RFECV", c"fit");
+static M_RFECV__PREDICT: MethodCell = MethodCell::new(c"RFECV", c"predict");
+static M_RFECV__PREDICT_PROBA: MethodCell = MethodCell::new(c"RFECV", c"predict_proba");
+static M_RFECV__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"RFECV", c"predict_log_proba");
+static M_RFECV__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"RFECV", c"inverse_transform");
+static M_RFECV__DECISION_FUNCTION: MethodCell = MethodCell::new(c"RFECV", c"decision_function");
+static M_RFECV__SCORE: MethodCell = MethodCell::new(c"RFECV", c"score");
+static M_RFECV__TRANSFORM: MethodCell = MethodCell::new(c"RFECV", c"transform");
+static M_RFECV__FIT_TRANSFORM: MethodCell = MethodCell::new(c"RFECV", c"fit_transform");
+static M_RFECV__GET_SUPPORT: MethodCell = MethodCell::new(c"RFECV", c"get_support");
+static M_RFECV__GET_SUPPORT_INDICES: MethodCell = MethodCell::new(c"RFECV", c"get_support_indices");
+
+impl RFECV {
+    crate::runtime::members! {
+        #[doc = " Choose the number of features by cross-validation and select them: on each fold's training rows the features are eliminated as RFE does down to min_features_to_select, each step's estimator scored on the fold's test rows; the number whose scores sum highest (the fewest among ties) is then selected by RFE on every row (support_, ranking_, estimator_). Returns the selector. Raises ValueError without y.\n [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit` of the Python class: `X`, `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RFECV__FIT.get()?, x.into(), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `feature_importances` (bool, default `False`): A forest estimator's request to compute ``feature_importances_`` in the final fit."] rw fit_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RFECV__FIT.get()?, x.into(), y, Some(options));
+        #[doc = " The final estimator's predict on the kept columns of X. Returns its predictions in its dtype, class labels for a classifier. Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFECV__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFECV__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The final estimator's predict_proba on the kept columns of X. Needs an estimator that has predict_proba.\n `predict_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFECV__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFECV__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The natural log of the final estimator's predict_proba on the kept columns of X.\n `predict_log_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFECV__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFECV__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFECV__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFECV__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " The final estimator's decision_function on the kept columns of X. Needs an estimator that has decision_function.\n `decision_function` of the Python class: `X` -> `F32[n,k]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFECV__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFECV__DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " The final estimator's score on the kept columns of X and on y. Returns a float.\n `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_RFECV__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " Keep the selected columns of X: a float32 array of shape (n_samples, n_features_). Raises NotFittedError before fit and ValueError for another feature count.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RFECV__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RFECV__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit as fit does and return the kept columns of the training X, as transform gives them.\n [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Matrix<f32> = fit_rows(M_RFECV__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit_transform`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `feature_importances` (bool, default `False`): A forest estimator's request to compute ``feature_importances_`` in the final fit."] rw fit_transform_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Matrix<f32> = fit_rows(M_RFECV__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.\n\n Its outputs:\n - `support`: Mask of the selected features (bool).\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`)."] ro get_support() -> Outputs = call_result(M_RFECV__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit.\n\n Its outputs:\n - `indices`: Indices of the selected features, ascending.\n\n `get_support_indices` of the Python class: no input -> its named outputs ([`Outputs`]: `indices`)."] ro get_support_indices() -> Outputs = call_result(M_RFECV__GET_SUPPORT_INDICES.get()?, View::none(), None, None);
+        #[doc = " The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the columns support_ keeps, in order, as an array of str.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The class labels of the final estimator (an RFECV over a classifier only) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " Number of features the cross-validation chose (`scalar`, I64)."] ro n_features_() -> i64 = attribute_i64(c"n_features_");
+        #[doc = " Mask of selected features (`[d]`, BOOL)."] ro support_() -> Matrix<i64> = attribute_matrix(c"support_");
+        #[doc = " Rank of each feature in the final elimination; selected features have rank 1 (`[d]`, I64)."] ro ranking_() -> Matrix<i64> = attribute_matrix(c"ranking_");
+        #[doc = " Estimator fitted on the selected features: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The cross-validation results of each number of features: mean_test_score, std_test_score, split0_test_score, ..., split0_ranking, ..., split0_support, ... and n_features: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
+        #[doc = " The folds, the feature counts, each fold's scores, their means and deviations (`[k]`, F64)."] ro _cv_table() -> Matrix<f64> = attribute_matrix(c"_cv_table");
+        #[doc = " Numeric mode at fit time; transform runs in the same mode (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+    }
+
+    crate::runtime::estimator_members!("RFECV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RFECV", c"RFECV");
+}
+
+crate::runtime::estimator_type! {
+    /// Feature selector that adds (or removes) features one at a time, each chosen by the cross-validated score.
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SequentialFeatureSelector,
+    /// The builder of [`SequentialFeatureSelector`]: one setter per parameter of the Python class `SequentialFeatureSelector`.
+    SequentialFeatureSelectorBuilder, c"SequentialFeatureSelector", plain
+}
+
+impl SequentialFeatureSelectorBuilder {
+    crate::runtime::setters! {
+        #[doc = " A Mojolearn estimator, cross-validated on each candidate set of columns (it needs no coef_ or feature_importances_). Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " ``'auto'`` (n_features - 1 candidates with tol, else half of the features), an int count (less than n_features), or a fraction of the features in ``(0, 1]``. Python default: `'auto'`."] n_features_to_select(impl Into<Value>) c"n_features_to_select" => |value| value.into();
+        #[doc = " With n_features_to_select='auto', the steps stop when the best score gains less than tol. Negative values are allowed only with direction='backward'. Python default: `None`."] tol(Option<f64>) c"tol" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " ``'forward'`` adds the best feature at each step; ``'backward'`` removes the feature whose removal scores best. Python default: `'forward'`."] direction(&str) c"direction" => |value| Value::Text(value.to_owned());
+        #[doc = " A scorer name from get_scorer_names (or a make_scorer specification), or None for the estimator's own score. A Python callable is refused: name a scorer. Python default: `None`."] scoring(impl Into<Value>) c"scoring" => |value| value.into();
+        #[doc = " An int fold count (stratified for a classifier), None for five folds, or a splitter made by name (KFold, StratifiedKFold, ...). Python default: `5`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " The most fits that run at once in each cross-validation: None or -1 every core. The results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SEQUENTIALFEATURESELECTOR__FIT: MethodCell = MethodCell::new(c"SequentialFeatureSelector", c"fit");
+static M_SEQUENTIALFEATURESELECTOR__TRANSFORM: MethodCell = MethodCell::new(c"SequentialFeatureSelector", c"transform");
+static M_SEQUENTIALFEATURESELECTOR__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SequentialFeatureSelector", c"inverse_transform");
+static M_SEQUENTIALFEATURESELECTOR__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SequentialFeatureSelector", c"fit_transform");
+static M_SEQUENTIALFEATURESELECTOR__GET_SUPPORT: MethodCell = MethodCell::new(c"SequentialFeatureSelector", c"get_support");
+static M_SEQUENTIALFEATURESELECTOR__GET_SUPPORT_INDICES: MethodCell = MethodCell::new(c"SequentialFeatureSelector", c"get_support_indices");
+
+impl SequentialFeatureSelector {
+    crate::runtime::members! {
+        #[doc = " Select features greedily: at each step every feature not yet chosen is tried, the candidate set cross-validated with cv and scoring, and the feature with the best mean score chosen (forward: added; backward: removed), until n_features_to_select are kept or, with 'auto' and tol, the gain drops below tol. Returns the selector. y may be None over an estimator that is not a classifier (the candidates are fitted and scored with no y, as cross_val_score does); a classifier given no y raises ValueError.\n `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SEQUENTIALFEATURESELECTOR__FIT.get()?, x.into(), y, None);
+        #[doc = " Keep the selected columns of X: a float32 array of shape (n_samples, n_features_to_select_). Raises NotFittedError before fit and ValueError for another feature count.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SEQUENTIALFEATURESELECTOR__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SEQUENTIALFEATURESELECTOR__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SEQUENTIALFEATURESELECTOR__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SEQUENTIALFEATURESELECTOR__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit as fit does and return the kept columns of the training X, as transform gives them.\n `fit_transform` of the Python class: `X`, `y` -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Matrix<f32> = fit_rows(M_SEQUENTIALFEATURESELECTOR__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None);
+        #[doc = " Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit.\n\n Its outputs:\n - `support`: Mask of the selected features (bool).\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`)."] ro get_support() -> Outputs = call_result(M_SEQUENTIALFEATURESELECTOR__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit.\n\n Its outputs:\n - `indices`: Indices of the selected features, ascending.\n\n `get_support_indices` of the Python class: no input -> its named outputs ([`Outputs`]: `indices`)."] ro get_support_indices() -> Outputs = call_result(M_SEQUENTIALFEATURESELECTOR__GET_SUPPORT_INDICES.get()?, View::none(), None, None);
+        #[doc = " The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the columns support_ keeps, in order, as an array of str.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " Number of features selected (`scalar`, I64)."] ro n_features_to_select_() -> i64 = attribute_i64(c"n_features_to_select_");
+        #[doc = " Mask of selected features (`[d]`, BOOL)."] ro support_() -> Matrix<i64> = attribute_matrix(c"support_");
+        #[doc = " Numeric mode at fit time; transform runs in the same mode (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+    }
+
+    crate::runtime::estimator_members!("SequentialFeatureSelector", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SequentialFeatureSelector", c"SequentialFeatureSelector");
+}
+
+crate::runtime::estimator_type! {
     /// Impute missing values by modeling each feature from the others, round by round.
     ///
     /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -4933,6 +5116,8 @@ impl ARIMA {
         #[doc = " Seasonal AR coefficients (zero-width when P is 0) (`[s,sp]`, F32)."] ro sar_() -> Matrix<f32> = attribute_matrix(c"sar_");
         #[doc = " Seasonal MA coefficients (zero-width when Q is 0) (`[s,sq]`, F32)."] ro sma_() -> Matrix<f32> = attribute_matrix(c"sma_");
         #[doc = " Innovation variance (`[s]`, F32)."] ro sigma2_() -> Matrix<f32> = attribute_matrix(c"sigma2_");
+        #[doc = " The one-step in-sample predictions of every fitted observation, one row per series (statsmodels' ARIMAResults.fittedvalues): the values predict(0, n_obs) returns. This ARIMA fits with simple differencing (cuML's batched ARIMA), so for an integrated model the first d + D * s values are predict's in-sample values there, where statsmodels' default (a diffuse start on the levels) gives its own (`[s,o]`, F32)."] ro fittedvalues_() -> Matrix<f32> = attribute_matrix(c"fittedvalues_");
+        #[doc = " The residuals, y minus fittedvalues_, one row per series (statsmodels' ARIMAResults.resid) (`[s,o]`, F32)."] ro resid_() -> Matrix<f32> = attribute_matrix(c"resid_");
         #[doc = " 1 with an intercept, 0 without (`scalar`, I64)."] ro k_() -> i64 = attribute_i64(c"k_");
         #[doc = " Whether fit had to copy y to reach float32 C order (`scalar`, U8)."] ro input_copied_() -> i64 = attribute_i64(c"input_copied_");
     }
@@ -5194,7 +5379,9 @@ impl ETS {
         #[doc = " [`Self::forecast`] with [`Options`]: the method's keywords, `y` by name, `h` by name, `X` by name, `X_future` by name, `level` by name, `fitted` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (int, default `None`): Forecast horizon, a whole number of at least 0 (a whole float such as 3.0 is taken; 0 gives an empty forecast).\n - `level` (None, default `None`): Prediction intervals are not supported; anything other than None raises NotImplementedError.\n - `fitted` (bool, default `False`): In-sample fitted values are not supported; True raises NotImplementedError."] rw forecast_with['a](y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_ETS__FORECAST.get()?, View::none(), Some(y.into()), Some(options));
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
         #[doc = " Per-series fit summary. Set by `predict` (`[s,10]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
-        #[doc = " Final seasonal states, for seasonal models only (`[s,m]`, F32)."] ro seasonal_states_() -> Matrix<f32> = attribute_matrix(c"seasonal_states_");
+        #[doc = " The fitted initial seasonal states (the m estimated states the recursion starts from, as the fitted values use them), for seasonal models only (`[s,m]`, F32)."] ro seasonal_states_() -> Matrix<f32> = attribute_matrix(c"seasonal_states_");
+        #[doc = " The one-step in-sample forecast of every observation from the fitted model, one row per series (statsmodels' ETSResults.fittedvalues; statsforecast's 'fitted') (`[s,o]`, F32)."] ro fittedvalues_() -> Matrix<f32> = attribute_matrix(c"fittedvalues_");
+        #[doc = " The residuals, y minus fittedvalues_, one row per series (statsmodels' ETSResults.resid) (`[s,o]`, F32)."] ro resid_() -> Matrix<f32> = attribute_matrix(c"resid_");
     }
 
     crate::runtime::estimator_members!("ETS", ["cpu", "gpu"], ["identical", "fast"]);
@@ -5344,6 +5531,8 @@ impl GARCH {
         #[doc = " Fitted conditional volatility (`[s,o]`, F32)."] ro conditional_volatility_() -> Matrix<f32> = attribute_matrix(c"conditional_volatility_");
         #[doc = " Maximized log-likelihood per series (Gaussian, or Student's t) (`[s]`, F32)."] ro loglikelihood_() -> Matrix<f32> = attribute_matrix(c"loglikelihood_");
         #[doc = " Nelder-Mead iterations used per series (`[s]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
+        #[doc = " The residuals of the mean model, y minus the fitted mean (mu of params_ with mean 'Constant', 0 with 'Zero'), one row per series (arch's resid) (`[s,o]`, F32)."] ro resid_() -> Matrix<f32> = attribute_matrix(c"resid_");
+        #[doc = " The standardized residuals, resid_ divided by conditional_volatility_, one row per series (arch's std_resid) (`[s,o]`, F32)."] ro std_resid_() -> Matrix<f32> = attribute_matrix(c"std_resid_");
         #[doc = " The fitted series, one row per series (`[s,o]`, F32)."] ro y_() -> Matrix<f32> = attribute_matrix(c"y_");
         #[doc = " The variance forecast the fit stored, series by horizon (`[s,h]`, F32)."] ro forecast_() -> Matrix<f32> = attribute_matrix(c"forecast_");
     }
@@ -5532,6 +5721,8 @@ impl ExponentialSmoothing {
         #[doc = " Fitted season smoothing parameter per series (`[s]`, F32)."] ro gamma_() -> Matrix<f32> = attribute_matrix(c"gamma_");
         #[doc = " Optimizer iterations per series (`[s]`, I32)."] ro n_iter_() -> Matrix<i32> = attribute_matrix(c"n_iter_");
         #[doc = " Why the optimizer stopped, per series (`[s]`, I32)."] ro criterion_() -> Matrix<i32> = attribute_matrix(c"criterion_");
+        #[doc = " The one-step in-sample predictions of every observation, one row per series (statsmodels' HoltWintersResults.fittedvalues): the values predict(0, n) returns, series by series (`[s,o]`, F32)."] ro fittedvalues_() -> Matrix<f32> = attribute_matrix(c"fittedvalues_");
+        #[doc = " The residuals, endog minus fittedvalues_, one row per series (statsmodels' HoltWintersResults.resid). A model loaded from its file holds no endog and has no resid_ (`[s,o]`, F32)."] ro resid_() -> Matrix<f32> = attribute_matrix(c"resid_");
     }
 
     crate::runtime::estimator_members!("ExponentialSmoothing", ["cpu", "gpu"], ["identical", "fast"]);
@@ -5563,7 +5754,7 @@ static M_AUTOARIMA__FORECAST: MethodCell = MethodCell::new(c"AutoARIMA", c"forec
 impl AutoARIMA {
     crate::runtime::members! {
         #[doc = " Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (several D values, h or truncate other than their defaults).\n `search` of the Python class: no input -> the estimator, fitted in place. `s`, `d`, `D`, `p`, `q`, `P`, `Q`, `fit_intercept`, `ic`, `test`, `seasonal_test`, `h`, `maxiter`, `method`, `truncate` by name in [`Options`]."] rw search() -> () = fit_spec(M_AUTOARIMA__SEARCH.get()?, View::none(), None, None);
-        #[doc = " [`Self::search`] with [`Options`]: the method's keywords, `s` by name, `d` by name, `D` by name, `p` by name, `q` by name, `P` by name, `Q` by name, `fit_intercept` by name, `ic` by name, `test` by name, `seasonal_test` by name, `h` by name, `maxiter` by name, `method` by name, `truncate` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `s` (int|None, default `None`): Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0).\n - `d` (int|list, default `(0, 1, 2)`): Differencing options; a list must be 0, 1, ..., d_max. With one value it is used for every series; otherwise the KPSS test picks d per series.\n - `D` (int|list, default `(0, 1)`): Seasonal differencing; with s set, give one value (the seasonal test over several values is not supported).\n - `p` (int|list, default `(1, 2, 3)`): Non-seasonal AR order options, clipped to \\[0, 4\\] (or \\[0, s - 1\\] when seasonal).\n - `q` (int|list, default `(1, 2, 3)`): Non-seasonal MA order options, clipped to \\[0, 4\\] (or \\[0, s - 1\\] when seasonal).\n - `P` (int|list, default `(0, 1, 2)`): Seasonal AR order options, clipped to \\[0, 4\\] (0 when non-seasonal).\n - `Q` (int|list, default `(0, 1, 2)`): Seasonal MA order options, clipped to \\[0, 4\\] (0 when non-seasonal).\n - `fit_intercept` (bool|str|list, default `'auto'`): Whether candidates include an intercept: \"auto\", a bool, or a list of 0 / 1.\n - `ic` (str, default `'aicc'`): Information criterion: \"aic\", \"aicc\" or \"bic\".\n - `test` (str, default `'kpss'`): Stationarity test that chooses d: \"kpss\".\n - `seasonal_test` (str, default `'seas'`): Only used with several D options, which are not supported.\n - `h` (float, default `1e-08`): Only the default is supported.\n - `maxiter` (int, default `20`): Optimizer iterations per candidate fit.\n - `method` (str, default `'auto'`): Fitting method of the candidates: \"auto\" or \"ml\" (maximum likelihood); \"css\" and \"css-ml\" raise NotImplementedError.\n - `truncate` (int, default `0`): Only 0 is supported."] rw search_with['a](options: &Options<'a>) -> () = fit_spec(M_AUTOARIMA__SEARCH.get()?, View::none(), None, Some(options));
+        #[doc = " [`Self::search`] with [`Options`]: the method's keywords, `s` by name, `d` by name, `D` by name, `p` by name, `q` by name, `P` by name, `Q` by name, `fit_intercept` by name, `ic` by name, `test` by name, `seasonal_test` by name, `h` by name, `maxiter` by name, `method` by name, `truncate` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `s` (int|None, default `None`): Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0).\n - `d` (int|list, default `(0, 1, 2)`): Differencing options; a list must be 0, 1, ..., d_max. With one value it is used for every series; otherwise the KPSS test picks d per series.\n - `D` (int|list, default `(0, 1)`): Seasonal differencing; with s set, give one value (the seasonal test over several values is not supported).\n - `p` (int|list, default `(1, 2, 3)`): Non-seasonal AR order options, clipped to \\[0, 4\\] (or \\[0, s - 1\\] when seasonal).\n - `q` (int|list, default `(1, 2, 3)`): Non-seasonal MA order options, clipped to \\[0, 4\\] (or \\[0, s - 1\\] when seasonal).\n - `P` (int|list, default `(0, 1, 2)`): Seasonal AR order options, clipped to \\[0, 4\\] (0 when non-seasonal).\n - `Q` (int|list, default `(0, 1, 2)`): Seasonal MA order options, clipped to \\[0, 4\\] (0 when non-seasonal).\n - `fit_intercept` (bool|str|list, default `'auto'`): Whether candidates include an intercept: \"auto\", a bool, or a list of 0 / 1.\n - `ic` (str, default `'aicc'`): Information criterion: \"aic\", \"aicc\" or \"bic\".\n - `test` (str, default `'kpss'`): Stationarity test that chooses d: \"kpss\".\n - `seasonal_test` (str, default `'seas'`): Only used with several D options, which are not supported.\n - `h` (float, default `1e-08`): Only the default is supported.\n - `maxiter` (int, default `20`): Optimizer iterations per candidate fit.\n - `method` (str, default `'auto'`): Fitting method of the candidates: \"auto\" or \"ml\" (maximum likelihood); \"css\" and \"css-ml\" raise NotImplementedError.\n - `truncate` (int, default `0`): Only 0 is supported.\n - `trace` (bool, default `False`): Keep the information criterion of every candidate order the search evaluates (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and candidate. False keeps none."] rw search_with['a](options: &Options<'a>) -> () = fit_spec(M_AUTOARIMA__SEARCH.get()?, View::none(), None, Some(options));
         #[doc = " Fit the order search chose for each series by maximum likelihood with maxiter iterations (a model the search already fitted at this maxiter is adopted as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h, truncate or a method other than the defaults.\n `fit` of the Python class: no input -> the estimator, fitted in place. `h`, `maxiter`, `method`, `truncate` by name in [`Options`]."] rw fit() -> () = fit_spec(M_AUTOARIMA__FIT.get()?, View::none(), None, None);
         #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, `h` by name, `maxiter` by name, `method` by name, `truncate` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (float, default `1e-08`): Only the default is supported.\n - `maxiter` (int, default `1000`): Optimizer iterations.\n - `method` (str, default `'ml'`): Maximum likelihood only (\"ml\").\n - `truncate` (int, default `0`): Only 0 is supported."] rw fit_with['a](options: &Options<'a>) -> () = fit_spec(M_AUTOARIMA__FIT.get()?, View::none(), None, Some(options));
         #[doc = " In-sample predictions and forecasts of every series for the time steps start to end - 1 (end None meaning n_obs; steps past the series are forecasts). Returns a float32 array of shape (n_series, end - start). level must be None (prediction intervals are not offered). Raises NotFittedError before fit.\n `predict` of the Python class: no input -> `F32[s,t]`. `start`, `end`, `level` by name in [`Options`]."] ro predict() -> Outputs = call_result(M_AUTOARIMA__PREDICT.get()?, View::none(), None, None);
@@ -5573,6 +5764,7 @@ impl AutoARIMA {
         #[doc = " Differencing order chosen for each series. Set by search (`[s]`, I64)."] ro d_() -> Matrix<i64> = attribute_matrix(c"d_");
         #[doc = " Chosen (p, d, q, P, D, Q, s, k) per series, k 1 with an intercept. Set by search (`[s,c]`, I64)."] ro order_() -> Matrix<i64> = attribute_matrix(c"order_");
         #[doc = " Information criterion of the chosen order. Set by search (`[s]`, F64)."] ro ic_() -> Matrix<f64> = attribute_matrix(c"ic_");
+        #[doc = " With search(..., trace=True): one row per series and candidate order the search evaluated, (series, p, d, q, P, D, Q, s, k, criterion), in the search's order (the series grouped by their differencing order d, ascending; the candidates in the order they were tried; the series of a group ascending). Each series' chosen order is its first candidate of lowest criterion, and that criterion is its ic_. Absent after a search without trace (`[r,10]`, F64)."] ro trace_() -> Matrix<f64> = attribute_matrix(c"trace_");
         #[doc = " The fitted models' series and parameters, model by model, flat (`[m]`, F32)."] ro models_state_() -> Matrix<f32> = attribute_matrix(c"models_state_");
         #[doc = " Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried (`[m,c]`, I64)."] ro models() -> Matrix<i64> = attribute_matrix(c"models");
     }
@@ -7144,6 +7336,7 @@ impl PageRankBuilder {
         #[doc = " Starting vector, normalized to sum to one; None is uniform. Python default: `None`."] nstart(impl Into<Value>) c"nstart" => |value| value.into();
         #[doc = " Use the edge weights. False or None treats every edge as weight 1. Python default: `True`."] weight(Option<bool>) c"weight" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Where the mass of nodes without out-edges goes, normalized to sum to one; None uses the personalization. Python default: `None`."] dangling(impl Into<Value>) c"dangling" => |value| value.into();
+        #[doc = " A Mojolearn parameter networkx does not have: when True, fit keeps each power iteration's change in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -7156,6 +7349,7 @@ impl PageRank {
     crate::runtime::members! {
         #[doc = " Compute the PageRank score of every node of the directed graph `A`, a square matrix with one row and one column per node: dense, where A\\[i, j\\] is the weight of the edge from i to j (0 for none), or sparse, whose stored values are the weights. The scores go to pagerank_ and the number of power iterations to n_iter_. `y` is ignored. Returns the estimator.\n `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_PAGERANK__FIT.get()?, x.into(), y, None);
         #[doc = " PageRank score of each node (`[n]`, F32)."] ro pagerank_() -> Matrix<f32> = attribute_matrix(c"pagerank_");
+        #[doc = " With `store_history=True`, one row per power iteration and one column: the summed absolute change of the scores, which the stopping test compares with `n * tol`. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " Number of iterations run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
     }
 
@@ -7180,6 +7374,7 @@ impl LouvainBuilder {
         #[doc = " Maximum number of levels (a positive integer); None means no limit. Python default: `None`."] max_level(Option<i64>) c"max_level" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for networkx compatibility; unused. Python default: `None`."] seed(Option<i64>) c"seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest community (label 0) down. Python default: `'first'`."] label_order(&str) c"label_order" => |value| Value::Text(value.to_owned());
+        #[doc = " A Mojolearn parameter networkx does not have: when True, fit keeps the modularity each level reached in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -7196,6 +7391,7 @@ impl Louvain {
         #[doc = " Community of each node, numbered as label_order says (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Number of communities (`scalar`, I64)."] ro n_communities_() -> i64 = attribute_i64(c"n_communities_");
         #[doc = " Modularity of the partition (computed in float32) (`scalar`, F64)."] ro modularity_() -> f64 = attribute_f64(c"modularity_");
+        #[doc = " With `store_history=True`, one row per level and two columns: the modularity of that level's graph after its local moving (the value compared with the previous level's plus `threshold`, computed in float32) and the level's index. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " Number of levels run (`scalar`, I64)."] ro n_levels_() -> i64 = attribute_i64(c"n_levels_");
     }
 
@@ -7222,6 +7418,7 @@ impl LeidenBuilder {
         #[doc = " How communities are numbered: 'first' or 'size' (Scanpy's order). Python default: `'first'`."] label_order(&str) c"label_order" => |value| Value::Text(value.to_owned());
         #[doc = " Scanpy's directed: on the symmetric graph every value gives the same partition. Python default: `None`."] directed(Option<bool>) c"directed" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Cluster the weighted graph; False gives every stored edge weight 1. Python default: `True`."] use_weights(bool) c"use_weights" => |value| Value::Bool(value);
+        #[doc = " A Mojolearn parameter leidenalg does not have: when True, fit keeps the quality each iteration reached in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -7238,6 +7435,7 @@ impl Leiden {
         #[doc = " Community of each node, numbered as label_order says (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Number of communities (`scalar`, I64)."] ro n_communities_() -> i64 = attribute_i64(c"n_communities_");
         #[doc = " Value of the objective function for the partition (computed in float32) (`scalar`, F64)."] ro quality_() -> f64 = attribute_f64(c"quality_");
+        #[doc = " With `store_history=True`, one row per iteration and two columns: the quality of the partition the iteration reached (the value compared with the best so far; an iteration that does not raise it ends the run and is not kept in `labels_`) and the iteration's number. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " Number of iterations run (`scalar`, I64)."] ro n_iterations_() -> i64 = attribute_i64(c"n_iterations_");
     }
 
@@ -7743,7 +7941,7 @@ impl SVC {
         #[doc = " Platt sigmoid slope per class pair, when probability=True (`[m]`, F64)."] ro proba_() -> Matrix<f64> = attribute_matrix(c"probA_");
         #[doc = " Platt sigmoid offset per class pair, when probability=True (`[m]`, F64)."] ro probb_() -> Matrix<f64> = attribute_matrix(c"probB_");
         #[doc = " The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64)."] ro _gamma() -> f64 = attribute_f64(c"_gamma");
-        #[doc = " 0 when the fit succeeded (a failed fit raises) (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
+        #[doc = " 1 when `max_iter` is positive and a class pair's solve stopped at it (scikit-learn's \"solver terminated early\"); 0 otherwise (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
         #[doc = " The shape (n_samples, n_features) of the training X (`[2]`, I64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro shape_fit_() -> FunctionOutput = attribute_nested(c"shape_fit_");
         #[doc = " The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None (`[k]`, F64)."] ro class_weight_() -> Matrix<f64> = attribute_matrix(c"class_weight_");
         #[doc = " Number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -7805,7 +8003,7 @@ impl SVR {
         #[doc = " Number of support vectors (`scalar`, I32)."] ro n_support_() -> i64 = attribute_i64(c"n_support_");
         #[doc = " Inner SMO iterations (`scalar`, I32)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64)."] ro _gamma() -> f64 = attribute_f64(c"_gamma");
-        #[doc = " 0 when the fit succeeded (a failed fit raises) (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
+        #[doc = " 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's \"solver terminated early\"); 0 otherwise (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
         #[doc = " The shape (n_samples, n_features) of the training X (`[2]`, I64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro shape_fit_() -> FunctionOutput = attribute_nested(c"shape_fit_");
         #[doc = " Number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
@@ -7838,6 +8036,7 @@ impl KMeansBuilder {
         #[doc = " 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. Python default: `'lloyd'`."] algorithm(&str) c"algorithm" => |value| Value::Text(value.to_owned());
         #[doc = " 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Python default: `2.0`."] oversampling_factor(f64) c"oversampling_factor" => |value| Value::Float(value);
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each Lloyd iteration's centre shift in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
@@ -7871,6 +8070,7 @@ impl KMeans {
         #[doc = " The cluster of each training row, assigned against the final centers (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Weighted sum of distances (under `metric`) from each row to its final center (`scalar`, F64)."] ro inertia_() -> f64 = attribute_f64(c"inertia_");
         #[doc = " Number of iterations run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " With `store_history=True`, one row per Lloyd iteration of every `n_init` restart, in the order they ran (one restart when `init` is an array), and three columns: the iteration's centre shift (the summed squared change of the centres, the value the stopping test compares with `tol` scaled by the data's variance), the restart's index, and that restart's final inertia (the value compared to choose the best restart, whose inertia is `inertia_`; the same on every row of the restart). The loop computes no inertia inside its iterations (as scikit-learn's does not), so the inertia column is the restart's. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The fixed-point accumulator scale of the sums chosen for your data (`scalar`, F64)."] ro sum_scale_() -> f64 = attribute_f64(c"sum_scale_");
         #[doc = " The fixed-point accumulator scale of the weights chosen for your data (`scalar`, F64)."] ro weight_scale_() -> f64 = attribute_f64(c"weight_scale_");
@@ -8015,6 +8215,7 @@ impl LinearSVCBuilder {
         #[doc = " Only False is supported; True raises `NotImplementedError`. Python default: `False`."] penalized_intercept(bool) c"penalized_intercept" => |value| Value::Bool(value);
         #[doc = " Maximum number of line-search steps per iteration. Python default: `100`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
         #[doc = " Number of past updates kept by L-BFGS. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -8036,6 +8237,7 @@ impl LinearSVC {
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts; zeros when `fit_intercept` is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The largest iteration count over the machines (`[1]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
+        #[doc = " With `store_history=True`, one row per solver iteration of each one-vs-rest machine, the machines in the order of `classes_` (one machine, for classes_[1], with two classes), and five columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the loss's own norm: half the squared Euclidean norm for the squared losses, the 1-norm for the absolute-value ones; of the pseudo-gradient with penalty='l1'), the accepted line-search step, the number of objective evaluations the line search made, and the index in `classes_` of the class the machine separates from the rest. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The final objective value of each machine (one for two classes, one per class for more) (`[t]`, F64)."] ro objective_() -> Matrix<f64> = attribute_matrix(c"objective_");
         #[doc = " The solver's return code of each machine, as on `LogisticRegression` (`[t]`, I64)."] ro retcode_() -> Matrix<i64> = attribute_matrix(c"retcode_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -8073,6 +8275,7 @@ impl LinearSVRBuilder {
         #[doc = " Only False is supported; True raises `NotImplementedError`. Python default: `False`."] penalized_intercept(bool) c"penalized_intercept" => |value| Value::Bool(value);
         #[doc = " Maximum number of line-search steps per iteration. Python default: `100`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
         #[doc = " Number of past updates kept by L-BFGS. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -8092,6 +8295,7 @@ impl LinearSVR {
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The fitted intercept; 0.0 when `fit_intercept` is False (`scalar`, F32)."] ro intercept_() -> f64 = attribute_f64(c"intercept_");
         #[doc = " The number of solver iterations run (`[1]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
+        #[doc = " With `store_history=True`, one row per solver iteration and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the loss's own norm: half the squared Euclidean norm for the squared losses, the 1-norm for the absolute-value ones; of the pseudo-gradient with penalty='l1'), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The final value of the minimized objective (`scalar`, F64)."] ro objective_() -> f64 = attribute_f64(c"objective_");
         #[doc = " The solver's return code, as on `LogisticRegression` (`scalar`, I64)."] ro retcode_() -> i64 = attribute_i64(c"retcode_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -8586,13 +8790,15 @@ impl CausalLM {
     ///
     /// Its outputs:
     /// - `ids`: (B, L + n): the prompt then up to max_new_tokens continuation ids.
+    /// - `scores`: With output_scores=True: (n, B, V), each generated token's prediction scores (the logits, without a warper).
+    /// - `logits`: With output_logits=True: (n, B, V), for each generated token the logits of the position it is chosen from.
     ///
     /// `generate` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn generate(&self, ids: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(ids)];
-        Ok(self.inner.call_admit(M_CAUSALLM__GENERATE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+        Ok(self.inner.call_admit(M_CAUSALLM__GENERATE.get()?, &arrays_, None, &["data", "data", "data"], Some(options))?.outputs)
     }
 
     /// Start the continuation generate would make for the prompt `ids`, with the same options, as a GenerationStream: each read(n) returns up to n more ids per row, and the ids do not depend on how the reads are sized. The stream holds the model; the model cannot load new weights while it generates.
@@ -9751,6 +9957,7 @@ impl LogisticRegressionBuilder {
         #[doc = " When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Python default: `50`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
@@ -9783,6 +9990,7 @@ impl LogisticRegression {
         #[doc = " The number of solver iterations run (`[1]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
         #[doc = " The final value of the minimized objective (`scalar`, F64)."] ro objective_() -> f64 = attribute_f64(c"objective_");
         #[doc = " The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments (`scalar`, I64)."] ro retcode_() -> i64 = attribute_i64(c"retcode_");
+        #[doc = " With `store_history=True`, one row per solver iteration (n_iter_ rows) and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the largest absolute value of the gradient, of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Whether `fit` had to copy `X` to float32 C order (`scalar`, U8)."] ro input_copied_() -> i64 = attribute_i64(c"input_copied_");
@@ -9816,6 +10024,7 @@ impl QNRegressorBuilder {
         #[doc = " Number of past updates kept by L-BFGS, a positive integer. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
         #[doc = " Only False is supported (the solver always starts from zero); True raises `NotImplementedError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Whether to divide both penalty strengths by the number of samples. Python default: `True`."] penalty_normalized(bool) c"penalty_normalized" => |value| Value::Bool(value);
+        #[doc = " When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -9838,6 +10047,7 @@ impl QNRegressor {
         #[doc = " The number of solver iterations run (`[1]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
         #[doc = " The final value of the minimized objective (`scalar`, F64)."] ro objective_() -> f64 = attribute_f64(c"objective_");
         #[doc = " The solver's return code, as on `LogisticRegression` (0 means converged) (`scalar`, I64)."] ro retcode_() -> i64 = attribute_i64(c"retcode_");
+        #[doc = " With `store_history=True`, one row per solver iteration and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (half the squared Euclidean norm of the gradient for loss='squared_error', its 1-norm for 'absolute_error'; of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Whether `fit` had to copy `X` to float32 C order (`scalar`, U8)."] ro input_copied_() -> i64 = attribute_i64(c"input_copied_");
     }
@@ -10311,7 +10521,7 @@ impl GaussianMixture {
         #[doc = " Number of EM iterations run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " False when the fit stopped at `max_iter` before reaching `tol` (`scalar`, BOOL)."] ro converged_() -> bool = attribute_bool(c"converged_");
         #[doc = " Lower bound on the log likelihood at the end of the fit (`scalar`, F64)."] ro lower_bound_() -> f64 = attribute_f64(c"lower_bound_");
-        #[doc = " The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values (`[i]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro lower_bounds_() -> FunctionOutput = attribute_nested(c"lower_bounds_");
+        #[doc = " The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values. Saved with the model (`[i]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro lower_bounds_() -> FunctionOutput = attribute_nested(c"lower_bounds_");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -25277,6 +25487,47 @@ impl SimpleImputer {
 }
 
 crate::runtime::estimator_type! {
+    /// Binary indicators of missing values (scikit-learn's MissingIndicator): transform marks each entry of the chosen columns 1.0 where it is missing and 0.0 elsewhere, as a dense float32 array (scikit-learn answers bool; float32 is the dtype every Mojolearn transformer answers, so the indicator joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator SimpleImputer(add_indicator=True) appends is this one.
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MissingIndicator,
+    /// The builder of [`MissingIndicator`]: one setter per parameter of the Python class `MissingIndicator`.
+    MissingIndicatorBuilder, c"MissingIndicator", plain
+}
+
+impl MissingIndicatorBuilder {
+    crate::runtime::setters! {
+        #[doc = " The value that marks a missing entry (NaN by default). Python default: `None`."] missing_values(Option<f64>) c"missing_values" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " 'missing-only' (the default) indicates the columns that had a missing value in fit; 'all' indicates every column. Python default: `'missing-only'`."] features(&str) c"features" => |value| Value::Text(value.to_owned());
+        #[doc = " 'auto' (the default) and False return a dense array; True, a sparse matrix in scikit-learn, raises NotImplementedError: the indicator is returned dense. Python default: `'auto'`."] sparse(impl Into<Value>) c"sparse" => |value| value.into();
+        #[doc = " With features='missing-only', transform raises ValueError when a column with no missing value in fit has one in X. Python default: `True`."] error_on_new(bool) c"error_on_new" => |value| Value::Bool(value);
+        #[doc = " Where the transformer runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MISSINGINDICATOR__FIT: MethodCell = MethodCell::new(c"MissingIndicator", c"fit");
+static M_MISSINGINDICATOR__TRANSFORM: MethodCell = MethodCell::new(c"MissingIndicator", c"transform");
+static M_MISSINGINDICATOR__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MissingIndicator", c"fit_transform");
+
+impl MissingIndicator {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_MISSINGINDICATOR__FIT.get()?, x.into(), None, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,m]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MISSINGINDICATOR__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MISSINGINDICATOR__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,m]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_MISSINGINDICATOR__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " The names of the columns `transform` returns, as an array of str: missingindicator_\\<name> for each column of features_, \\<name> the input feature name (or x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The columns transform indicates: those with a missing value in fit ('missing-only'), or every column ('all') (`[m]`, F32)."] ro features_() -> Matrix<f32> = attribute_matrix(c"features_");
+    }
+
+    crate::runtime::estimator_members!("MissingIndicator", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
     /// Bin continuous features into intervals.
     ///
     /// The X of `fit`, `transform`, `fit_transform`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -25601,6 +25852,53 @@ impl ArcsinhTransformer {
     }
 
     crate::runtime::estimator_members!("ArcsinhTransformer", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Apply one of Mojolearn's element functions to every value of X (scikit-learn's FunctionTransformer). func and inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the identity. The functions are those of mojolearn.special that take one argument, the Session's one-argument element operations and NumPy's square, absolute and rint; transform gives the same float32 values as that function on the same float32 array. kw_args and inv_kw_args pass the function's own numeric parameters (alpha for leaky_relu and elu, alpha and beta for hard_sigmoid, min and max for clip, exponent for pow_scalar). A Python callable is not taken: pass the function's name. The output is always a dense float32 array.
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    FunctionTransformer,
+    /// The builder of [`FunctionTransformer`]: one setter per parameter of the Python class `FunctionTransformer`.
+    FunctionTransformerBuilder, c"FunctionTransformer", plain
+}
+
+impl FunctionTransformerBuilder {
+    crate::runtime::setters! {
+        #[doc = " The name of the function transform applies to every value. The one-argument functions of mojolearn.special: 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma' (or 'psi'), 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0'; the Session's one-argument element operations: 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu' (exact), 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round' (half to even), 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar'; and NumPy's 'square', 'absolute' and 'rint'. None is the identity. scikit-learn takes a callable here; Mojolearn takes the function's name and refuses a callable. Python default: `None`."] func(Option<&str>) c"func" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The name of the function inverse_transform applies, from the same list as func; None is the identity. A callable is refused, as for func. Python default: `None`."] inverse_func(Option<&str>) c"inverse_func" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Accepted for scikit-learn compatibility. X is always checked and converted to a float32 array, as scikit-learn does with validate=True. Python default: `False`."] validate(bool) c"validate" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility. X must be dense: a sparse matrix is refused with TypeError (convert it with X.toarray()). The functions are applied to every value of a dense array; several are not zero at zero (expit, erfc, ndtr, i0, exp, cos), so applying one to a sparse matrix's stored values alone would not give the answer. Python default: `False`."] accept_sparse(bool) c"accept_sparse" => |value| Value::Bool(value);
+        #[doc = " When both func and inverse_func are given, fit checks that inverse_func(func(X)) is close to X (numpy's allclose with rtol 1e-7 and atol 1e-9, in float32) on every max(1, n_samples // 100)-th row, and warns (UserWarning) when it is not. It never raises. Python default: `True`."] check_inverse(bool) c"check_inverse" => |value| Value::Bool(value);
+        #[doc = " 'one-to-one' or None (the default): get_feature_names_out returns the input feature names either way (scikit-learn leaves the method out for None). A callable is refused. Python default: `None`."] feature_names_out(Option<&str>) c"feature_names_out" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric parameters of func, by name: {'alpha': a} for 'leaky_relu' (default 0.01) and 'elu' (default 1.0), {'alpha': a, 'beta': b} for 'hard_sigmoid' (defaults 0.2 and 0.5), {'min': lo, 'max': hi} for 'clip' (each bound optional), {'exponent': p} for 'pow_scalar' (required). Any other key, or a key func does not take, raises TypeError. None or an empty dict passes none. Python default: `None`."] kw_args(impl Into<Value>) c"kw_args" => |value| value.into();
+        #[doc = " The numeric parameters of inverse_func, by name, as kw_args gives func's. Python default: `None`."] inv_kw_args(impl Into<Value>) c"inv_kw_args" => |value| value.into();
+        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_FUNCTIONTRANSFORMER__FIT: MethodCell = MethodCell::new(c"FunctionTransformer", c"fit");
+static M_FUNCTIONTRANSFORMER__TRANSFORM: MethodCell = MethodCell::new(c"FunctionTransformer", c"transform");
+static M_FUNCTIONTRANSFORMER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"FunctionTransformer", c"inverse_transform");
+static M_FUNCTIONTRANSFORMER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"FunctionTransformer", c"fit_transform");
+
+impl FunctionTransformer {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_FUNCTIONTRANSFORMER__FIT.get()?, x.into(), None, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,d]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_FUNCTIONTRANSFORMER__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FUNCTIONTRANSFORMER__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_FUNCTIONTRANSFORMER__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FUNCTIONTRANSFORMER__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,d]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_FUNCTIONTRANSFORMER__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " The input feature names (or x0, x1, ... when the fit saw no names), as an array of str: the names of the columns `transform` returns, one to one, whatever feature_names_out holds (scikit-learn defines the method only when feature_names_out is set). `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("FunctionTransformer", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -26018,21 +26316,21 @@ impl RandomStream {
         #[doc = " The stream's state as a dict {'seed', 'stream', 'counter'}: its seed, its stream id and the number of calls made; `load_state_dict` restores it so the draws that follow repeat.\n\n Its outputs:\n - `seed`: The seed (its 64 bits as an int64).\n - `stream`: The stream id.\n - `counter`: The number of calls made on the stream.\n\n `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `seed`, `stream`, `counter`)."] ro state_dict() -> Outputs = call_result(M_RANDOMSTREAM__STATE_DICT.get()?, View::none(), None, None);
         #[doc = " Restore a state from `state_dict`: the seed, stream id and call counter. Returns None.\n\n Its outputs:\n - `counter`: The call counter now held (Python returns None).\n\n `load_state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `counter`). `state` by name in [`Options`]."] ro load_state_dict() -> Outputs = call_result(M_RANDOMSTREAM__LOAD_STATE_DICT.get()?, View::none(), None, None);
         #[doc = " [`Self::load_state_dict`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (dict|tuple, default `None`): A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64 words of state_dict's result \\[seed, stream, counter\\] (exact for every seed)."] ro load_state_dict_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
-        #[doc = " Beta draws with shape parameters `a` and `b` from the stream, float32 in the shape `size` (size None: the broadcast shape of a and b, one value when both are scalars). a and b are scalars or arrays of at most two dimensions, broadcast against each other and against size as NumPy broadcasts them. The stream is Mojolearn's own counter-based stream, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, only the distribution. A draw is Ga / (Ga + Gb) of two gamma draws, formed from their logarithms so that small a and b never give 0 / 0. Raises ValueError 'a \\<= 0' or 'b \\<= 0' as NumPy does, and for a parameter that is not finite in float32.\n\n Its outputs:\n - `values`: The draws, float32 in the output shape; one value (a scalar in Python) when it is empty.\n\n `beta` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `a`, `b`, `size` by name in [`Options`]."] ro beta() -> Outputs = call_result(M_RANDOMSTREAM__BETA.get()?, View::none(), None, None);
-        #[doc = " [`Self::beta`] with [`Options`]: the method's keywords, `a` by name, `b` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `a` (float|array, default `None`): Alpha, positive: a scalar or an array of at most two dimensions.\n - `b` (float|array, default `None`): Beta, positive: a scalar or an array of at most two dimensions.\n - `size` (int|tuple|None, default `None`): Output shape. None: the broadcast shape of a and b."] ro beta_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__BETA.get()?, View::none(), None, Some(options));
-        #[doc = " Binomial draws of `n` trials with success probability `p` from the stream, int64 in the shape `size` (size None: the broadcast shape of n and p). n (truncated to an integer, as NumPy converts it) and p are scalars or arrays of at most two dimensions, broadcast as NumPy broadcasts them. Draws use inversion of the distribution function when n min(p, 1 - p) is below 10 and Hormann's transformed rejection (BTRS) above, in float32 arithmetic, so n is at most 2**24 here (NumPy allows any int64) and p is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'p \\< 0, p > 1 or p is NaN' (an array: 'contains NaNs'), then 'n \\< 0'.\n\n Its outputs:\n - `values`: The counts, int64 in the output shape.\n\n `binomial` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n`, `p`, `size` by name in [`Options`]."] ro binomial() -> Outputs = call_result(M_RANDOMSTREAM__BINOMIAL.get()?, View::none(), None, None);
-        #[doc = " [`Self::binomial`] with [`Options`]: the method's keywords, `n` by name, `p` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int|array, default `None`): Number of trials, >= 0 and at most 2**24: a scalar or an array of at most two dimensions.\n - `p` (float|array, default `None`): Probability of success, in \\[0, 1\\].\n - `size` (int|tuple|None, default `None`): Output shape. None: the broadcast shape of n and p."] ro binomial_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__BINOMIAL.get()?, View::none(), None, Some(options));
-        #[doc = " Poisson draws with mean `lam` from the stream, int64 in the shape `size` (size None: lam's shape). lam is a scalar or an array of at most two dimensions, broadcast against size as NumPy does. Draws use inversion of the distribution function for lam below 10 and Hormann's transformed rejection (PTRS, the method NumPy uses) above, in float32 arithmetic, so lam is at most 2**24 here (NumPy allows about 9.2e18) and is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'lam \\< 0 or lam is NaN' (an array: 'contains NaNs'), 'lam value too large'.\n\n Its outputs:\n - `values`: The counts, int64 in the output shape.\n\n `poisson` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `lam`, `size` by name in [`Options`]."] ro poisson() -> Outputs = call_result(M_RANDOMSTREAM__POISSON.get()?, View::none(), None, None);
+        #[doc = " Beta draws with shape parameters `a` and `b` from the stream, float32 in the shape `size` (size None: the broadcast shape of a and b, one value when both are scalars). a and b are scalars or arrays of any number of dimensions, broadcast against each other and against size as NumPy broadcasts them. The stream is Mojolearn's own counter-based stream, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, only the distribution. A draw is Ga / (Ga + Gb) of two gamma draws, formed from their logarithms so that small a and b never give 0 / 0. Raises ValueError 'a \\<= 0' or 'b \\<= 0' as NumPy does, and for a parameter that is not finite in float32.\n\n Its outputs:\n - `values`: The draws, float32 in the output shape; one value (a scalar in Python) when it is empty.\n\n `beta` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `a`, `b`, `size` by name in [`Options`]."] ro beta() -> Outputs = call_result(M_RANDOMSTREAM__BETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::beta`] with [`Options`]: the method's keywords, `a` by name, `b` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `a` (float|array, default `None`): Alpha, positive: a scalar or an array.\n - `b` (float|array, default `None`): Beta, positive: a scalar or an array.\n - `size` (int|tuple|None, default `None`): Output shape. None: the broadcast shape of a and b."] ro beta_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__BETA.get()?, View::none(), None, Some(options));
+        #[doc = " Binomial draws of `n` trials with success probability `p` from the stream, int64 in the shape `size` (size None: the broadcast shape of n and p). n (truncated to an integer, as NumPy converts it) and p are scalars or arrays of any number of dimensions, broadcast as NumPy broadcasts them. Draws use inversion of the distribution function when n min(p, 1 - p) is below 10 and Hormann's transformed rejection (BTRS) above, in float32 arithmetic, so n is at most 2**24 here (NumPy allows any int64) and p is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'p \\< 0, p > 1 or p is NaN' (an array: 'contains NaNs'), then 'n \\< 0'.\n\n Its outputs:\n - `values`: The counts, int64 in the output shape.\n\n `binomial` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n`, `p`, `size` by name in [`Options`]."] ro binomial() -> Outputs = call_result(M_RANDOMSTREAM__BINOMIAL.get()?, View::none(), None, None);
+        #[doc = " [`Self::binomial`] with [`Options`]: the method's keywords, `n` by name, `p` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int|array, default `None`): Number of trials, >= 0 and at most 2**24: a scalar or an array.\n - `p` (float|array, default `None`): Probability of success, in \\[0, 1\\].\n - `size` (int|tuple|None, default `None`): Output shape. None: the broadcast shape of n and p."] ro binomial_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__BINOMIAL.get()?, View::none(), None, Some(options));
+        #[doc = " Poisson draws with mean `lam` from the stream, int64 in the shape `size` (size None: lam's shape). lam is a scalar or an array of any number of dimensions, broadcast against size as NumPy does. Draws use inversion of the distribution function for lam below 10 and Hormann's transformed rejection (PTRS, the method NumPy uses) above, in float32 arithmetic, so lam is at most 2**24 here (NumPy allows about 9.2e18) and is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'lam \\< 0 or lam is NaN' (an array: 'contains NaNs'), 'lam value too large'.\n\n Its outputs:\n - `values`: The counts, int64 in the output shape.\n\n `poisson` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `lam`, `size` by name in [`Options`]."] ro poisson() -> Outputs = call_result(M_RANDOMSTREAM__POISSON.get()?, View::none(), None, None);
         #[doc = " [`Self::poisson`] with [`Options`]: the method's keywords, `lam` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lam` (float|array, default `1.0`): Expected number of events, >= 0 and at most 2**24.\n - `size` (int|tuple|None, default `None`): Output shape. None: lam's shape."] ro poisson_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__POISSON.get()?, View::none(), None, Some(options));
         #[doc = " Dirichlet draws with concentrations `alpha` (length k) from the stream, float32 of shape size + (k,) ((k,) when size is None); each row sums to one. A zero concentration gives exactly 0 in its place, as in NumPy; each row is formed from the logarithms of k gamma draws, so small concentrations never give 0 / 0. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'alpha \\< 0' as NumPy does, NumPy's words for an alpha that is not one-dimensional, and for an alpha that is all zeros.\n\n Its outputs:\n - `values`: The draws, float32 of shape size + (k,).\n\n `dirichlet` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `alpha`, `size` by name in [`Options`]."] ro dirichlet() -> Outputs = call_result(M_RANDOMSTREAM__DIRICHLET.get()?, View::none(), None, None);
         #[doc = " [`Self::dirichlet`] with [`Options`]: the method's keywords, `alpha` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `alpha` (array, default `None`): Concentrations, a one-dimensional sequence of k non-negative numbers.\n - `size` (int|tuple|None, default `None`): The rows' shape; the answer is size + (k,)."] ro dirichlet_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__DIRICHLET.get()?, View::none(), None, Some(options));
         #[doc = " Multivariate normal draws with mean vector `mean` (length k) and covariance `cov` (k x k) from the stream, float32 of shape size + (k,) ((k,) when size is None). Each draw is mean + F z with z standard normal and F a factor of cov computed once per call: 'svd' and 'eigh' the symmetric eigendecomposition U sqrt(|w|) (the singular vectors of a symmetric matrix are its eigenvectors), 'cholesky' the lower Cholesky factor. check_valid tests cov as NumPy does ('warn' leaves a RuntimeWarning, 'raise' raises ValueError, 'ignore' skips the test); the decomposition is float32 here, so tol is raised to 64 float32 roundings of the largest entry of cov when it is smaller. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError in NumPy's words for a mean that is not one-dimensional, a cov that is not square or not of mean's length, and LinAlgError for a cov that is not positive definite with method='cholesky'.\n\n Its outputs:\n - `values`: The draws, float32 of shape size + (k,).\n\n `multivariate_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `mean`, `cov`, `size`, `check_valid`, `tol` by name in [`Options`]."] ro multivariate_normal() -> Outputs = call_result(M_RANDOMSTREAM__MULTIVARIATE_NORMAL.get()?, View::none(), None, None);
         #[doc = " [`Self::multivariate_normal`] with [`Options`]: the method's keywords, `mean` by name, `cov` by name, `size` by name, `check_valid` by name, `tol` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `mean` (array, default `None`): Mean of the distribution, a one-dimensional sequence of k numbers.\n - `cov` (array, default `None`): Covariance matrix, k x k, symmetric and positive semidefinite.\n - `size` (int|tuple|None, default `None`): The draws' shape; the answer is size + (k,).\n - `check_valid` (str, default `'warn'`): What a cov that is not positive semidefinite does: 'warn', 'raise' or 'ignore'.\n - `tol` (float, default `1e-08`): Tolerance of the positive-semidefinite test (raised to float32's rounding of cov when smaller).\n - `method` (str, default `'svd'`): The factor of cov: 'svd', 'eigh' or 'cholesky'."] ro multivariate_normal_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__MULTIVARIATE_NORMAL.get()?, View::none(), None, Some(options));
-        #[doc = " A random sample from `a` (an int n means range(n); an array of at most two dimensions is sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With replace=True each element is drawn independently (with probabilities `p`, a one-dimensional sequence of a's length summing to one, else uniformly); with replace=False no element is drawn twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an array a returns its entries as float64 (NumPy keeps a's dtype: an integer array comes back as float64 here). shuffle is accepted: the sample without replacement is in random order either way. a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and IndexError in NumPy's words.\n\n Its outputs:\n - `values`: The sample: int64 indices for an int a, a's entries as float64 for an array a.\n\n `choice` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `a`, `size`, `replace`, `p`, `axis`, `shuffle` by name in [`Options`]."] ro choice() -> Outputs = call_result(M_RANDOMSTREAM__CHOICE.get()?, View::none(), None, None);
-        #[doc = " [`Self::choice`] with [`Options`]: the method's keywords, `a` by name, `size` by name, `replace` by name, `p` by name, `axis` by name, `shuffle` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `a` (int|array, default `None`): An int n (the sample is drawn from range(n)) or an array of at most two dimensions.\n - `size` (int|tuple|None, default `None`): Output shape (of the indices: an array a's other axis is kept).\n - `replace` (bool, default `True`): Whether an element may be drawn more than once.\n - `p` (array|None, default `None`): The probability of each entry of a, a one-dimensional sequence summing to one within float32's tolerance (NumPy's atol for a float32 p, about 3.5e-4); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform.\n - `axis` (int, default `0`): The axis of an array a along which the sample is drawn.\n - `shuffle` (bool, default `True`): Accepted; a sample without replacement is in random order either way."] ro choice_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__CHOICE.get()?, View::none(), None, Some(options));
-        #[doc = " Student's t draws with `df` degrees of freedom from the stream, float32 in the shape `size` (size None: df's shape). df is a scalar or an array of at most two dimensions, broadcast against size as NumPy does. A draw is NumPy's sqrt(df / 2) N / sqrt(G) with G a Gamma(df / 2) draw, formed from G's logarithm. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'df \\<= 0' as NumPy does, and for a df that is not finite in float32.\n\n Its outputs:\n - `values`: The draws, float32 in the output shape.\n\n `standard_t` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `df`, `size` by name in [`Options`]."] ro standard_t() -> Outputs = call_result(M_RANDOMSTREAM__STANDARD_T.get()?, View::none(), None, None);
+        #[doc = " A random sample from `a` (an int n means range(n); an array of any number of dimensions is sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With replace=True each element is drawn independently (with probabilities `p`, a one-dimensional sequence of a's length summing to one, else uniformly); with replace=False no element is drawn twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an array a returns its entries in a's own element type, as NumPy does (integer, unsigned, bool, float32 and float64 arrays; a float16, bfloat16 or complex a raises TypeError). shuffle is accepted: the sample without replacement is in random order either way. a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and IndexError in NumPy's words.\n\n Its outputs:\n - `values`: The sample: int64 indices for an int a, a's entries in a's own element type for an array a.\n\n `choice` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `a`, `size`, `replace`, `p`, `axis`, `shuffle` by name in [`Options`]."] ro choice() -> Outputs = call_result(M_RANDOMSTREAM__CHOICE.get()?, View::none(), None, None);
+        #[doc = " [`Self::choice`] with [`Options`]: the method's keywords, `a` by name, `size` by name, `replace` by name, `p` by name, `axis` by name, `shuffle` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `a` (int|array, default `None`): An int n (the sample is drawn from range(n)) or an array, sampled along axis.\n - `size` (int|tuple|None, default `None`): Output shape (of the indices: an array a's other axis is kept).\n - `replace` (bool, default `True`): Whether an element may be drawn more than once.\n - `p` (array|None, default `None`): The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's tolerance for p's element type (the square root of its machine epsilon, at least float64's: about 1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform.\n - `axis` (int, default `0`): The axis of an array a along which the sample is drawn.\n - `shuffle` (bool, default `True`): Accepted; a sample without replacement is in random order either way."] ro choice_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__CHOICE.get()?, View::none(), None, Some(options));
+        #[doc = " Student's t draws with `df` degrees of freedom from the stream, float32 in the shape `size` (size None: df's shape). df is a scalar or an array of any number of dimensions, broadcast against size as NumPy does. A draw is NumPy's sqrt(df / 2) N / sqrt(G) with G a Gamma(df / 2) draw, formed from G's logarithm. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'df \\<= 0' as NumPy does, and for a df that is not finite in float32.\n\n Its outputs:\n - `values`: The draws, float32 in the output shape.\n\n `standard_t` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `df`, `size` by name in [`Options`]."] ro standard_t() -> Outputs = call_result(M_RANDOMSTREAM__STANDARD_T.get()?, View::none(), None, None);
         #[doc = " [`Self::standard_t`] with [`Options`]: the method's keywords, `df` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `df` (float|array, default `None`): Degrees of freedom, positive.\n - `size` (int|tuple|None, default `None`): Output shape. None: df's shape."] ro standard_t_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__STANDARD_T.get()?, View::none(), None, Some(options));
-        #[doc = " Log-normal draws from the stream: exp of a normal with mean `mean` and standard deviation `sigma`, float32 in the shape `size` (size None: the broadcast shape of mean and sigma). mean and sigma are scalars or arrays of at most two dimensions, broadcast as NumPy broadcasts them. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'sigma \\< 0' as NumPy does, and for a parameter that is not finite in float32.\n\n Its outputs:\n - `values`: The draws, float32 in the output shape.\n\n `lognormal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `mean`, `sigma`, `size` by name in [`Options`]."] ro lognormal() -> Outputs = call_result(M_RANDOMSTREAM__LOGNORMAL.get()?, View::none(), None, None);
+        #[doc = " Log-normal draws from the stream: exp of a normal with mean `mean` and standard deviation `sigma`, float32 in the shape `size` (size None: the broadcast shape of mean and sigma). mean and sigma are scalars or arrays of any number of dimensions, broadcast as NumPy broadcasts them. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'sigma \\< 0' as NumPy does, and for a parameter that is not finite in float32.\n\n Its outputs:\n - `values`: The draws, float32 in the output shape.\n\n `lognormal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `mean`, `sigma`, `size` by name in [`Options`]."] ro lognormal() -> Outputs = call_result(M_RANDOMSTREAM__LOGNORMAL.get()?, View::none(), None, None);
         #[doc = " [`Self::lognormal`] with [`Options`]: the method's keywords, `mean` by name, `sigma` by name, `size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `mean` (float|array, default `0.0`): Mean of the underlying normal.\n - `sigma` (float|array, default `1.0`): Standard deviation of the underlying normal, non-negative.\n - `size` (int|tuple|None, default `None`): Output shape. None: the broadcast shape of mean and sigma."] ro lognormal_with['a](options: &Options<'a>) -> Outputs = call_result(M_RANDOMSTREAM__LOGNORMAL.get()?, View::none(), None, Some(options));
         #[doc = " The seed in use, as its 64 bits (`scalar`, I64)."] ro seed_() -> i64 = attribute_i64(c"seed_");
         #[doc = " The stream index in use (`scalar`, I64)."] ro stream_() -> i64 = attribute_i64(c"stream_");
@@ -26373,6 +26671,242 @@ impl SelectKBest {
 }
 
 crate::runtime::estimator_type! {
+    /// Select the features in the highest ``percentile`` percent of the scores.
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SelectPercentile,
+    /// The builder of [`SelectPercentile`]: one setter per parameter of the Python class `SelectPercentile`.
+    SelectPercentileBuilder, c"SelectPercentile", plain
+}
+
+impl SelectPercentileBuilder {
+    crate::runtime::setters! {
+        #[doc = " The scoring function, given by its name (one of the functions above, called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. Python default: `'f_classif'`."] score_func(&str) c"score_func" => |value| Value::Text(value.to_owned());
+        #[doc = " Percent of the features to keep, ``0 <= percentile <= 100``: the features scoring above numpy's percentile of the scores at ``100 - percentile``, then tied features in input order up to ``int(n_features * percentile / 100)`` (a NaN score counts as the lowest). Python default: `10`."] percentile(f64) c"percentile" => |value| Value::Float(value);
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SELECTPERCENTILE__FIT: MethodCell = MethodCell::new(c"SelectPercentile", c"fit");
+static M_SELECTPERCENTILE__TRANSFORM: MethodCell = MethodCell::new(c"SelectPercentile", c"transform");
+static M_SELECTPERCENTILE__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SelectPercentile", c"inverse_transform");
+static M_SELECTPERCENTILE__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectPercentile", c"fit_transform");
+static M_SELECTPERCENTILE__GET_SUPPORT: MethodCell = MethodCell::new(c"SelectPercentile", c"get_support");
+
+impl SelectPercentile {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTPERCENTILE__FIT.get()?, x.into(), y, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTPERCENTILE__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTPERCENTILE__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTPERCENTILE__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTPERCENTILE__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_SELECTPERCENTILE__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.\n\n Its outputs:\n - `support`: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``.\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`). `indices` by name in [`Options`]."] ro get_support() -> Outputs = call_result(M_SELECTPERCENTILE__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_support`] with [`Options`]: the method's keywords, `indices` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `indices` (bool, default `False`): Return the kept columns' integer indices instead of a boolean mask."] ro get_support_with['a](options: &Options<'a>) -> Outputs = call_result(M_SELECTPERCENTILE__GET_SUPPORT.get()?, View::none(), None, Some(options));
+        #[doc = " The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " Score of each column (`[d]`, F32)."] ro scores_() -> Matrix<f32> = attribute_matrix(c"scores_");
+        #[doc = " p-value of each column, when ``score_func`` returns them (`[d]`, F32)."] ro pvalues_() -> Matrix<f32> = attribute_matrix(c"pvalues_");
+        #[doc = " The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32)."] ro _support_mask() -> Matrix<f32> = attribute_matrix(c"_support_mask");
+    }
+
+    crate::runtime::estimator_members!("SelectPercentile", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Select the features whose p-value is below ``alpha`` (a false positive rate test).
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SelectFpr,
+    /// The builder of [`SelectFpr`]: one setter per parameter of the Python class `SelectFpr`.
+    SelectFprBuilder, c"SelectFpr", plain
+}
+
+impl SelectFprBuilder {
+    crate::runtime::setters! {
+        #[doc = " The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. Python default: `'f_classif'`."] score_func(&str) c"score_func" => |value| Value::Text(value.to_owned());
+        #[doc = " The highest p-value of a kept feature (strictly below), ``0 <= alpha <= 1``. Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SELECTFPR__FIT: MethodCell = MethodCell::new(c"SelectFpr", c"fit");
+static M_SELECTFPR__TRANSFORM: MethodCell = MethodCell::new(c"SelectFpr", c"transform");
+static M_SELECTFPR__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SelectFpr", c"inverse_transform");
+static M_SELECTFPR__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectFpr", c"fit_transform");
+static M_SELECTFPR__GET_SUPPORT: MethodCell = MethodCell::new(c"SelectFpr", c"get_support");
+
+impl SelectFpr {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTFPR__FIT.get()?, x.into(), y, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFPR__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFPR__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFPR__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFPR__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_SELECTFPR__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.\n\n Its outputs:\n - `support`: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``.\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`). `indices` by name in [`Options`]."] ro get_support() -> Outputs = call_result(M_SELECTFPR__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_support`] with [`Options`]: the method's keywords, `indices` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `indices` (bool, default `False`): Return the kept columns' integer indices instead of a boolean mask."] ro get_support_with['a](options: &Options<'a>) -> Outputs = call_result(M_SELECTFPR__GET_SUPPORT.get()?, View::none(), None, Some(options));
+        #[doc = " The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " Score of each column (`[d]`, F32)."] ro scores_() -> Matrix<f32> = attribute_matrix(c"scores_");
+        #[doc = " p-value of each column (`[d]`, F32)."] ro pvalues_() -> Matrix<f32> = attribute_matrix(c"pvalues_");
+        #[doc = " The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32)."] ro _support_mask() -> Matrix<f32> = attribute_matrix(c"_support_mask");
+    }
+
+    crate::runtime::estimator_members!("SelectFpr", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Select the features kept by the Benjamini-Hochberg procedure at false discovery rate ``alpha``.
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SelectFdr,
+    /// The builder of [`SelectFdr`]: one setter per parameter of the Python class `SelectFdr`.
+    SelectFdrBuilder, c"SelectFdr", plain
+}
+
+impl SelectFdrBuilder {
+    crate::runtime::setters! {
+        #[doc = " The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. Python default: `'f_classif'`."] score_func(&str) c"score_func" => |value| Value::Text(value.to_owned());
+        #[doc = " The false discovery rate, ``0 <= alpha <= 1``: with the p-values sorted, the largest one at or below ``alpha / n_features * rank`` is found and every feature whose p-value is at most it is kept. Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SELECTFDR__FIT: MethodCell = MethodCell::new(c"SelectFdr", c"fit");
+static M_SELECTFDR__TRANSFORM: MethodCell = MethodCell::new(c"SelectFdr", c"transform");
+static M_SELECTFDR__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SelectFdr", c"inverse_transform");
+static M_SELECTFDR__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectFdr", c"fit_transform");
+static M_SELECTFDR__GET_SUPPORT: MethodCell = MethodCell::new(c"SelectFdr", c"get_support");
+
+impl SelectFdr {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTFDR__FIT.get()?, x.into(), y, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFDR__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFDR__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFDR__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFDR__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_SELECTFDR__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.\n\n Its outputs:\n - `support`: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``.\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`). `indices` by name in [`Options`]."] ro get_support() -> Outputs = call_result(M_SELECTFDR__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_support`] with [`Options`]: the method's keywords, `indices` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `indices` (bool, default `False`): Return the kept columns' integer indices instead of a boolean mask."] ro get_support_with['a](options: &Options<'a>) -> Outputs = call_result(M_SELECTFDR__GET_SUPPORT.get()?, View::none(), None, Some(options));
+        #[doc = " The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " Score of each column (`[d]`, F32)."] ro scores_() -> Matrix<f32> = attribute_matrix(c"scores_");
+        #[doc = " p-value of each column (`[d]`, F32)."] ro pvalues_() -> Matrix<f32> = attribute_matrix(c"pvalues_");
+        #[doc = " The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32)."] ro _support_mask() -> Matrix<f32> = attribute_matrix(c"_support_mask");
+    }
+
+    crate::runtime::estimator_members!("SelectFdr", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Select the features whose p-value is below ``alpha / n_features`` (a family-wise error rate test).
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SelectFwe,
+    /// The builder of [`SelectFwe`]: one setter per parameter of the Python class `SelectFwe`.
+    SelectFweBuilder, c"SelectFwe", plain
+}
+
+impl SelectFweBuilder {
+    crate::runtime::setters! {
+        #[doc = " The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead. Python default: `'f_classif'`."] score_func(&str) c"score_func" => |value| Value::Text(value.to_owned());
+        #[doc = " The family-wise error rate, ``0 <= alpha <= 1``: a feature is kept when its p-value is below alpha / n_features. Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SELECTFWE__FIT: MethodCell = MethodCell::new(c"SelectFwe", c"fit");
+static M_SELECTFWE__TRANSFORM: MethodCell = MethodCell::new(c"SelectFwe", c"transform");
+static M_SELECTFWE__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"SelectFwe", c"inverse_transform");
+static M_SELECTFWE__FIT_TRANSFORM: MethodCell = MethodCell::new(c"SelectFwe", c"fit_transform");
+static M_SELECTFWE__GET_SUPPORT: MethodCell = MethodCell::new(c"SelectFwe", c"get_support");
+
+impl SelectFwe {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SELECTFWE__FIT.get()?, x.into(), y, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFWE__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFWE__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SELECTFWE__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SELECTFWE__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_SELECTFWE__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.\n\n Its outputs:\n - `support`: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``.\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`). `indices` by name in [`Options`]."] ro get_support() -> Outputs = call_result(M_SELECTFWE__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_support`] with [`Options`]: the method's keywords, `indices` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `indices` (bool, default `False`): Return the kept columns' integer indices instead of a boolean mask."] ro get_support_with['a](options: &Options<'a>) -> Outputs = call_result(M_SELECTFWE__GET_SUPPORT.get()?, View::none(), None, Some(options));
+        #[doc = " The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " Score of each column (`[d]`, F32)."] ro scores_() -> Matrix<f32> = attribute_matrix(c"scores_");
+        #[doc = " p-value of each column (`[d]`, F32)."] ro pvalues_() -> Matrix<f32> = attribute_matrix(c"pvalues_");
+        #[doc = " The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32)."] ro _support_mask() -> Matrix<f32> = attribute_matrix(c"_support_mask");
+    }
+
+    crate::runtime::estimator_members!("SelectFwe", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Univariate feature selector whose rule (percentile, k_best, fpr, fdr or fwe) is a parameter.
+    ///
+    /// The X of `fit`, `transform`, `inverse_transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    GenericUnivariateSelect,
+    /// The builder of [`GenericUnivariateSelect`]: one setter per parameter of the Python class `GenericUnivariateSelect`.
+    GenericUnivariateSelectBuilder, c"GenericUnivariateSelect", plain
+}
+
+impl GenericUnivariateSelectBuilder {
+    crate::runtime::setters! {
+        #[doc = " The scoring function, given by its name (one of the functions above, called as ``score_func(X, y)`` with its defaults; the p-value modes need one that returns p-values). A Python callable is refused: name one of these functions instead. Python default: `'f_classif'`."] score_func(&str) c"score_func" => |value| Value::Text(value.to_owned());
+        #[doc = " The selection rule: 'percentile' (SelectPercentile), 'k_best' (SelectKBest), 'fpr' (SelectFpr), 'fdr' (SelectFdr) or 'fwe' (SelectFwe). Python default: `'percentile'`."] mode(&str) c"mode" => |value| Value::Text(value.to_owned());
+        #[doc = " The parameter of the mode's rule: the percentile (0 to 100), the number of features k (an integer, or 'all') for 'k_best', or alpha for 'fpr', 'fdr' and 'fwe'. Python default: `1e-05`."] param(impl Into<Value>) c"param" => |value| value.into();
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_GENERICUNIVARIATESELECT__FIT: MethodCell = MethodCell::new(c"GenericUnivariateSelect", c"fit");
+static M_GENERICUNIVARIATESELECT__TRANSFORM: MethodCell = MethodCell::new(c"GenericUnivariateSelect", c"transform");
+static M_GENERICUNIVARIATESELECT__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"GenericUnivariateSelect", c"inverse_transform");
+static M_GENERICUNIVARIATESELECT__FIT_TRANSFORM: MethodCell = MethodCell::new(c"GenericUnivariateSelect", c"fit_transform");
+static M_GENERICUNIVARIATESELECT__GET_SUPPORT: MethodCell = MethodCell::new(c"GenericUnivariateSelect", c"get_support");
+
+impl GenericUnivariateSelect {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_GENERICUNIVARIATESELECT__FIT.get()?, x.into(), y, None);
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GENERICUNIVARIATESELECT__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GENERICUNIVARIATESELECT__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GENERICUNIVARIATESELECT__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GENERICUNIVARIATESELECT__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_GENERICUNIVARIATESELECT__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.\n\n Its outputs:\n - `support`: The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``.\n\n `get_support` of the Python class: no input -> its named outputs ([`Outputs`]: `support`). `indices` by name in [`Options`]."] ro get_support() -> Outputs = call_result(M_GENERICUNIVARIATESELECT__GET_SUPPORT.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_support`] with [`Options`]: the method's keywords, `indices` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `indices` (bool, default `False`): Return the kept columns' integer indices instead of a boolean mask."] ro get_support_with['a](options: &Options<'a>) -> Outputs = call_result(M_GENERICUNIVARIATESELECT__GET_SUPPORT.get()?, View::none(), None, Some(options));
+        #[doc = " The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Number of columns seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " Score of each column (`[d]`, F32)."] ro scores_() -> Matrix<f32> = attribute_matrix(c"scores_");
+        #[doc = " p-value of each column, when ``score_func`` returns them (`[d]`, F32)."] ro pvalues_() -> Matrix<f32> = attribute_matrix(c"pvalues_");
+        #[doc = " The kept columns as 1 (kept) / 0 (dropped), one per input column (`[d]`, F32)."] ro _support_mask() -> Matrix<f32> = attribute_matrix(c"_support_mask");
+    }
+
+    crate::runtime::estimator_members!("GenericUnivariateSelect", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
     /// Hidden Markov model with categorical (discrete) emissions.
     ///
     /// The X of `fit`, `score`, `score_samples`, `predict_proba`, `predict`, `decode` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -26572,7 +27106,7 @@ impl ParticleFilterBuilder {
         #[doc = " 'systematic' or 'stratified'. Python default: `'systematic'`."] resampling(&str) c"resampling" => |value| Value::Text(value.to_owned());
         #[doc = " Resample when the effective sample size is below ESSrmin * N (1.0: every step; 0: never). Python default: `0.5`."] essrmin(f64) c"ESSrmin" => |value| Value::Float(value);
         #[doc = " Run the auxiliary particle filter. Python default: `False`."] auxiliary(bool) c"auxiliary" => |value| Value::Bool(value);
-        #[doc = " Must be False. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
+        #[doc = " Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] qmc(bool) c"qmc" => |value| Value::Bool(value);
         #[doc = " Seed of the random stream (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
@@ -26594,6 +27128,8 @@ impl ParticleFilter {
         #[doc = " Weighted variance of the state after each step, (n_filters * T) x dx (`[r,x]`, F64)."] ro vars_() -> Matrix<f64> = attribute_matrix(c"vars_");
         #[doc = " The final particles, (n_filters * N) x dx (`[p,x]`, F64)."] ro x_() -> Matrix<f64> = attribute_matrix(c"X_");
         #[doc = " Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter) (`[s,n]`, F64)."] ro lw_() -> Matrix<f64> = attribute_matrix(c"lw_");
+        #[doc = " With store_history=True: the ancestor of every particle at every step, (n_filters * T) x N, row f * T + t (particles' ParticleHistory.A): particle j of step t was propagated from particle A_[f * T + t, j] of step t - 1; a step that did not resample, and step 0, have j itself (`[r,n]`, I64)."] ro a_() -> Matrix<i64> = attribute_matrix(c"A_");
+        #[doc = " With store_history=True: the genealogy of the final particles, (n_filters * T) x N (particles' ParticleHistory.B after compute_trajectory): B_[f * T + t, j] is the particle of step t that final particle j descends from (the last row of each filter is 0 .. N - 1) (`[r,n]`, I64)."] ro b_() -> Matrix<i64> = attribute_matrix(c"B_");
     }
 
     crate::runtime::estimator_members!("ParticleFilter", ["cpu", "gpu"], ["identical", "fast"]);
@@ -27262,6 +27798,7 @@ impl SGDClassifierBuilder {
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -27293,6 +27830,7 @@ impl SGDClassifier {
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -27335,6 +27873,7 @@ impl SGDRegressorBuilder {
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -27358,6 +27897,7 @@ impl SGDRegressor {
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The fitted intercept (`[1]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -27396,6 +27936,7 @@ impl PerceptronBuilder {
         #[doc = " Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -27421,6 +27962,7 @@ impl Perceptron {
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -27459,6 +28001,7 @@ impl PassiveAggressiveClassifierBuilder {
         #[doc = " Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -27484,6 +28027,7 @@ impl PassiveAggressiveClassifier {
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -27521,6 +28065,7 @@ impl PassiveAggressiveRegressorBuilder {
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -27543,6 +28088,7 @@ impl PassiveAggressiveRegressor {
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The fitted intercept (`[1]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -27577,6 +28123,7 @@ impl SGDOneClassSVMBuilder {
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, None or 'auto' as the build's default, 0 one row at a time, else that many rows. Python default: `None`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
@@ -27605,6 +28152,7 @@ impl SGDOneClassSVM {
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The offset of the decision function (`[1]`, F32)."] ro offset_() -> Matrix<f32> = attribute_matrix(c"offset_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -29106,7 +29654,7 @@ impl KaplanMeierFitter {
 crate::runtime::estimator_type! {
     /// Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
     ///
-    /// The X of `fit`, `predict_partial_hazard`, `predict_log_partial_hazard`, `predict_cumulative_hazard`, `predict_survival_function`, `predict_median`, `predict_percentile`, `predict_expectation` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict_partial_hazard`, `predict_log_partial_hazard`, `predict_cumulative_hazard`, `predict_survival_function`, `predict_median`, `predict_percentile`, `predict_expectation`, `compute_residuals` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     CoxPHFitter,
     /// The builder of [`CoxPHFitter`]: one setter per parameter of the Python class `CoxPHFitter`.
     CoxPHFitterBuilder, c"CoxPHFitter", plain
@@ -29137,6 +29685,7 @@ static M_COXPHFITTER__PREDICT_MEDIAN: MethodCell = MethodCell::new(c"CoxPHFitter
 static M_COXPHFITTER__PREDICT_PERCENTILE: MethodCell = MethodCell::new(c"CoxPHFitter", c"predict_percentile");
 static M_COXPHFITTER__PREDICT_EXPECTATION: MethodCell = MethodCell::new(c"CoxPHFitter", c"predict_expectation");
 static M_COXPHFITTER__LOG_LIKELIHOOD_RATIO_TEST: MethodCell = MethodCell::new(c"CoxPHFitter", c"log_likelihood_ratio_test");
+static M_COXPHFITTER__COMPUTE_RESIDUALS: MethodCell = MethodCell::new(c"CoxPHFitter", c"compute_residuals");
 
 impl CoxPHFitter {
     crate::runtime::members! {
@@ -29157,6 +29706,8 @@ impl CoxPHFitter {
         #[doc = " Each row's expected survival time: the trapezoid integral of its survival function over timeline_; float64 of shape (n,). Raises before fit.\n\n Its outputs:\n - `expectation`: The trapezoid integral of each row's survival over timeline_.\n\n `predict_expectation` of the Python class: `X` -> its named outputs ([`Outputs`]: `expectation`)."] ro predict_expectation['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_COXPHFITTER__PREDICT_EXPECTATION.get()?, x.into(), None, None);
         #[doc = " [`Self::predict_expectation`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `strata` (array|None, default `None`): Stratum of each row."] ro predict_expectation_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_COXPHFITTER__PREDICT_EXPECTATION.get()?, x.into(), None, Some(options));
         #[doc = " Test the fitted model against the model with no covariates: the statistic 2 (log_likelihood_ - log_likelihood_null_), its chi-squared p-value, and the degrees of freedom (the number of covariates). Python returns lifelines' StatisticalResult. Raises before fit.\n\n Its outputs:\n - `test_statistic`: 2 (log_likelihood_ - log_likelihood_null_).\n - `p_value`: The chi-squared tail of the statistic.\n - `degrees_of_freedom`: The number of covariates.\n\n `log_likelihood_ratio_test` of the Python class: no input -> its named outputs ([`Outputs`]: `test_statistic`, `p_value`, `degrees_of_freedom`)."] ro log_likelihood_ratio_test() -> Outputs = call_result(M_COXPHFITTER__LOG_LIKELIHOOD_RATIO_TEST.get()?, View::none(), None, None);
+        #[doc = " Residuals of the fitted model on its training data (lifelines' compute_residuals; the data's columns are given as X, the durations and the keywords). `kind` 'martingale' (event minus the subject's cumulative hazard at its duration) and 'deviance' (its symmetrized form) return a table of three columns: duration, event, residual; 'score' (each subject's contribution to the score, in standardized units, weighted), 'delta_beta' (the approximate change in params_ when the subject is left out: the score residuals times the scaled variance), 'schoenfeld' (each event's covariates minus their risk-set weighted mean, ties as fitted) and 'scaled_schoenfeld' (the Schoenfeld residuals times n_events_ and variance_matrix_, without the coefficients added, as lifelines) return one column per covariate, the Schoenfeld kinds for the event rows only. Rows are in lifelines' order (stratum, duration, censorings before events at a tied duration, row); `index` gives each row's position in X. With `entry` the subject is at risk on (entry, duration\\]. Raises before fit.\n\n Its outputs:\n - `residuals`: One row per subject (per event for the Schoenfeld kinds) in lifelines' order: duration, event and residual for 'martingale' / 'deviance', one column per covariate otherwise.\n - `index`: Each row's position in X (lifelines' DataFrame index).\n\n `compute_residuals` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `residuals`, `index`). `kind`, `event_observed` by name in [`Options`]."] ro compute_residuals['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_COXPHFITTER__COMPUTE_RESIDUALS.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::compute_residuals`] with [`Options`]: the method's keywords, `kind` by name, `event_observed` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `event_observed` (array|None, default `None`): 1 when the event was observed, 0 when censored, as given to fit; None means every event was observed.\n - `kind` (str, default `None`): 'martingale', 'deviance', 'score', 'schoenfeld', 'scaled_schoenfeld' or 'delta_beta'.\n - `strata` (array|None, default `None`): Stratum label of each subject (required when the model was fitted with strata; each label one seen in fit).\n - `weights` (array|None, default `None`): Positive weight of each subject, as given to fit.\n - `entry` (array|None, default `None`): Time each subject entered the study, as given to fit."] ro compute_residuals_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_COXPHFITTER__COMPUTE_RESIDUALS.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The coefficients (`[p]`, F64)."] ro params_() -> Matrix<f64> = attribute_matrix(c"params_");
         #[doc = " exp(params_) (`[p]`, F64)."] ro hazard_ratios_() -> Matrix<f64> = attribute_matrix(c"hazard_ratios_");
         #[doc = " Standard errors (robust when asked) (`[p]`, F64)."] ro standard_errors_() -> Matrix<f64> = attribute_matrix(c"standard_errors_");
@@ -29624,6 +30175,7 @@ impl RandomSurvivalForestBuilder {
         #[doc = " The fewest samples each child of a split must hold. Python default: `3`."] min_samples_leaf(i64) c"min_samples_leaf" => |value| Value::Int(value);
         #[doc = " The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None). Python default: `'sqrt'`."] max_features(impl Into<Value>) c"max_features" => |value| value.into();
         #[doc = " Grow each tree on a bootstrap sample. Python default: `True`."] bootstrap(bool) c"bootstrap" => |value| Value::Bool(value);
+        #[doc = " Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True`. Python default: `False`."] oob_score(bool) c"oob_score" => |value| Value::Bool(value);
         #[doc = " The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None). Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
         #[doc = " The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " The most candidate thresholds per feature (its quantiles). Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
@@ -29656,6 +30208,8 @@ impl RandomSurvivalForest {
         #[doc = " Each node's left child (int32) (`[m]`, I32)."] ro _left() -> Matrix<i32> = attribute_matrix(c"_left");
         #[doc = " The leaves' curves over unique_times_ (float32) (`[c]`, F32)."] ro _curves() -> Matrix<f32> = attribute_matrix(c"_curves");
         #[doc = " The number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True` (`[n]`, F64)."] ro oob_prediction_() -> Matrix<f64> = attribute_matrix(c"oob_prediction_");
+        #[doc = " Harrell's concordance index of oob_prediction_ with the training events and times (scikit-survival's concordance_index_censored, tied_tol 1e-8). Present when fitted with `oob_score=True` (`scalar`, F64)."] ro oob_score_() -> f64 = attribute_f64(c"oob_score_");
     }
 
     crate::runtime::estimator_members!("RandomSurvivalForest", ["cpu", "gpu"], ["identical", "fast"]);
@@ -29926,6 +30480,7 @@ impl TSNEBuilder {
         #[doc = " Accepted and checked as scikit-learn checks it (a float in [0, 1]). The repulsive forces are summed exactly over every pair (scikit-learn's angle=0, its most accurate setting), so angle does not change the result. Python default: `0.5`."] angle(f64) c"angle" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; the work runs on every core. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Learning-rate factor after the early exaggeration. Python default: `1.0`."] post_exaggeration_learning_rate_factor(f64) c"post_exaggeration_learning_rate_factor" => |value| Value::Float(value);
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit records the Kullback-Leibler divergence every 50 steps in `history_` (the cadence at which scikit-learn's optimizer checks its error). With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -29942,6 +30497,7 @@ impl TSNE {
         #[doc = " The names of the embedding's columns, `tsne0`, `tsne1`, ... up to n_components - 1, as an array of str, as scikit-learn names them. `input_features` is only checked against the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " The embedding of the training rows (`[n,c]`, F32)."] ro embedding_() -> Matrix<f32> = attribute_matrix(c"embedding_");
         #[doc = " Kullback-Leibler divergence after optimization (`scalar`, F64)."] ro kl_divergence_() -> f64 = attribute_f64(c"kl_divergence_");
+        #[doc = " With `store_history=True`, one row every 50 optimization steps (max_iter // 50 rows) and two columns: the Kullback-Leibler divergence of the embedding after that step and the number of steps run. When max_iter is a multiple of 50 the last row's divergence is `kl_divergence_`. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The learning rate used, after resolving 'auto' (`scalar`, F64)."] ro learning_rate_() -> f64 = attribute_f64(c"learning_rate_");
         #[doc = " Number of iterations run (always `max_iter`) (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
@@ -29976,6 +30532,7 @@ impl MiniBatchKMeansBuilder {
         #[doc = " Number of rows used for initialization; None uses scikit-learn's rule. Python default: `None`."] init_size(Option<i64>) c"init_size" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Number of initializations; 'auto' means 3 for init='random' and 1 otherwise. Python default: `'auto'`."] n_init(impl Into<Value>) c"n_init" => |value| value.into();
         #[doc = " Controls how often low-count centers are reassigned. Python default: `0.01`."] reassignment_ratio(f64) c"reassignment_ratio" => |value| Value::Float(value);
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps the values its early-stopping test compares at every mini-batch step in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -30012,6 +30569,7 @@ impl MiniBatchKMeans {
         #[doc = " Cluster of each training row (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Sum of squared distances of the training rows to their nearest center (`scalar`, F64)."] ro inertia_() -> f64 = attribute_f64(c"inertia_");
         #[doc = " Number of mini-batch steps run (`scalar`, I64)."] ro n_steps_() -> i64 = attribute_i64(c"n_steps_");
+        #[doc = " With `store_history=True`, one row per mini-batch step after the first (scikit-learn's convergence test skips the first) and three columns: the exponentially weighted average of the batch inertia (the value the `max_no_improvement` test compares with its best), the step's batch inertia per sample, and the squared change of the centers (the value compared with `tol`; 0 when `tol` is 0). None when `store_history` is False or after a `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " Number of passes over the data (set by fit) (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -30043,6 +30601,7 @@ impl BisectingKMeansBuilder {
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_x" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations. Python default: `'lloyd'`."] algorithm(&str) c"algorithm" => |value| Value::Text(value.to_owned());
         #[doc = " Which cluster is split next: the one with the biggest inertia or the largest one. Python default: `'biggest_inertia'`."] bisecting_strategy(&str) c"bisecting_strategy" => |value| Value::Text(value.to_owned());
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per bisection in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -30074,6 +30633,7 @@ impl BisectingKMeans {
         #[doc = " Leaf cluster centers (`[k,d]`, F32)."] ro cluster_centers_() -> Matrix<f32> = attribute_matrix(c"cluster_centers_");
         #[doc = " Cluster of each training row (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Sum of squared distances of the training rows to their cluster center (`scalar`, F64)."] ro inertia_() -> f64 = attribute_f64(c"inertia_");
+        #[doc = " With `store_history=True`, one row per bisection (`n_clusters` - 1 rows, in the order they ran) and three columns: the inertia of the chosen 2-means split (the value its `n_init` restarts compared), the score of the bisected cluster (its inertia, or its size with bisecting_strategy='largest_cluster': the value compared to pick the cluster) and the cluster's row count. Bisecting runs a fixed number of splits and tests no convergence, so these are the values each split chose by. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label (`[m,3]`, I32)."] ro tree_nodes_() -> Matrix<i32> = attribute_matrix(c"tree_nodes_");
         #[doc = " The center of every node of the bisecting tree, in tree_nodes_ order (`[m,d]`, F32)."] ro tree_centers_() -> Matrix<f32> = attribute_matrix(c"tree_centers_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -30301,7 +30861,7 @@ impl BayesianGaussianMixture {
         #[doc = " Wishart degrees of freedom of each component (one value for 'tied') (`[k]`, F32)."] ro degrees_of_freedom_() -> NdArray = attr_array(c"degrees_of_freedom_");
         #[doc = " Prior on the covariances, in the shape of `covariance_type` (`[d,d]`, F32)."] ro covariance_prior_() -> NdArray = attr_array(c"covariance_prior_");
         #[doc = " Lower bound of the best fit's evidence (`scalar`, F64)."] ro lower_bound_() -> f64 = attribute_f64(c"lower_bound_");
-        #[doc = " The lower bound of the evidence at each EM iteration of the best fit, n_iter_ values (`[i]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro lower_bounds_() -> FunctionOutput = attribute_nested(c"lower_bounds_");
+        #[doc = " The lower bound of the evidence at each EM iteration of the best fit, n_iter_ values. Saved with the model (`[i]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro lower_bounds_() -> FunctionOutput = attribute_nested(c"lower_bounds_");
         #[doc = " Iterations of the best fit (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Whether the best fit converged (`scalar`, BOOL)."] ro converged_() -> bool = attribute_bool(c"converged_");
         #[doc = " Component of each training row (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
@@ -30392,6 +30952,7 @@ impl SelfOrganizingMapBuilder {
         #[doc = " Positive weight of each feature. Python default: `None`."] importance(impl Into<Value>) c"importance" => |value| value.into();
         #[doc = " Seed of the row draws; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
         #[doc = " Another name for seed; give one of them. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " A Mojolearn parameter neither FlowSOM nor kohonen has under this name: when True, fit keeps the mean distance of the rows to their nearest code at the start of every training epoch in `history_` (kohonen's `changes`). With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -30413,6 +30974,7 @@ impl SelfOrganizingMap {
         #[doc = " The same as cluster_labels_ (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Distance of each training row to its code, by distf (`[n]`, F32)."] ro distances_() -> Matrix<f32> = attribute_matrix(c"distances_");
         #[doc = " Start radius used (`scalar`, F64)."] ro radius_() -> f64 = attribute_f64(c"radius_");
+        #[doc = " With `store_history=True` and training='batch', one row per epoch of every run (`rlen` x `mst` rows) and two columns: the mean distance of the rows to their nearest code at the start of the epoch, in the training's distance (`distf`; squared for euclidean), and the run's index. Online training updates the codes one drawn row at a time and has no epoch value, so it keeps one row: the mean distance after training and the last run's index. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -30569,6 +31131,7 @@ impl NMFBuilder {
         #[doc = " The L1 share of the regularization. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Randomize the coordinate order of the 'cd' solver. Python default: `False`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps the value each convergence test compared in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -30595,6 +31158,7 @@ impl NMF {
         #[doc = " Number of components (`scalar`, I64)."] ro n_components_() -> i64 = attribute_i64(c"n_components_");
         #[doc = " Number of iterations run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The beta divergence between X and W @ H (`scalar`, F64)."] ro reconstruction_err_() -> f64 = attribute_f64(c"reconstruction_err_");
+        #[doc = " With `store_history=True`: for solver 'cd', one row per sweep and one column, the sweep's violation (the stopping test divides it by the first sweep's and compares the ratio with `tol`); for solver 'mu', one row per error test (every 10 iterations) and two columns, the error the test compared and the iteration it was taken at. A 'mu' fit that tests no error (`tol` 0, or fewer than 10 iterations) keeps no rows (its final error and iteration count are `reconstruction_err_` and `n_iter_`). None when `store_history` is False or no rows were kept (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
@@ -30720,6 +31284,7 @@ impl FastICABuilder {
         #[doc = " Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Python default: `None`."] w_init(impl Into<Value>) c"w_init" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; the whitening uses one solver. Python default: `'svd'`."] whiten_solver(&str) c"whiten_solver" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the initial unmixing matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each fixed-point iteration's change in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -30747,6 +31312,7 @@ impl FastICA {
         #[doc = " The whitening matrix (whitening only) (`[c,d]`, F32)."] ro whitening_() -> Matrix<f32> = attribute_matrix(c"whitening_");
         #[doc = " Per-feature mean (whitening only) (`[d]`, F32)."] ro mean_() -> Matrix<f32> = attribute_matrix(c"mean_");
         #[doc = " The unmixing matrix W of the fit, (n_components, n_components): components_ is W @ whitening_ when whitening (`[c,c]`, F32)."] ro _unmixing() -> Matrix<f32> = attribute_matrix(c"_unmixing");
+        #[doc = " With `store_history=True`, one row per fixed-point iteration. For algorithm 'parallel', one column: the change the iteration made (the largest of ``| |<w_new, w_old>| - 1 |`` over the components), which the stopping test compares with `tol`. For 'deflation', the components are found one after another and each row has two columns: the change of that component's iteration and the component's index. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " Number of iterations run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -31251,6 +31817,7 @@ impl LatentDirichletAllocationBuilder {
         #[doc = " Accepted for scikit-learn compatibility; the work runs on every core. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Seed of the variational initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps the perplexity of each evaluation (every `evaluate_every` passes) in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -31282,6 +31849,7 @@ impl LatentDirichletAllocation {
         #[doc = " Number of passes over the data (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Number of EM steps (`scalar`, I64)."] ro n_batch_iter_() -> i64 = attribute_i64(c"n_batch_iter_");
         #[doc = " The final perplexity score on the training set (`scalar`, F64)."] ro bound_() -> f64 = attribute_f64(c"bound_");
+        #[doc = " With `store_history=True`, one row per perplexity evaluation (every `evaluate_every` passes) and two columns: the perplexity (whose change the stopping test compares with `perp_tol`) and the pass it was computed after. A fit that evaluates nothing (`evaluate_every` 0 or less, the default) keeps no rows (its final bound and iteration count are `bound_` and `n_iter_`). None when `store_history` is False, when no rows were kept, or after a `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The prior of the document-topic distribution used (`scalar`, F64)."] ro doc_topic_prior_() -> f64 = attribute_f64(c"doc_topic_prior_");
         #[doc = " The prior of the topic-word distribution used (`scalar`, F64)."] ro topic_word_prior_() -> f64 = attribute_f64(c"topic_word_prior_");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -31425,6 +31993,7 @@ impl MDSBuilder {
         #[doc = " Dissimilarity metric, or 'precomputed'. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " Extra metric arguments; only {'p': value} is carried. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
         #[doc = " Report the normalized stress; 'auto' does for non-metric MDS. Python default: `'auto'`."] normalized_stress(impl Into<Value>) c"normalized_stress" => |value| value.into();
+        #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each SMACOF iteration's stress in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -31443,6 +32012,7 @@ impl MDS {
         #[doc = " Pairwise dissimilarities of the training rows (`[n,n]`, F32)."] ro dissimilarity_matrix_() -> Matrix<f32> = attribute_matrix(c"dissimilarity_matrix_");
         #[doc = " The embedding of the training rows (`[n,c]`, F32)."] ro embedding_() -> Matrix<f32> = attribute_matrix(c"embedding_");
         #[doc = " Final value of the stress (`scalar`, F64)."] ro stress_() -> f64 = attribute_f64(c"stress_");
+        #[doc = " With `store_history=True`, one row per SMACOF iteration of every start (`n_init` starts, in order; one when `init` is given) and two columns: the raw stress the iteration reached (half the summed squared differences, the value the stopping test compares) and the start's index. `stress_` is the best start's final stress, normalized when `normalized_stress` is set. None when `store_history` is False (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " Number of iterations of the best start (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
@@ -32520,7 +33090,7 @@ impl OneClassSVM {
         #[doc = " Offset (rho) subtracted from the raw scores to give decision_function (`scalar`, F64)."] ro offset_() -> f64 = attribute_f64(c"offset_");
         #[doc = " The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64)."] ro _gamma() -> f64 = attribute_f64(c"_gamma");
         #[doc = " Number of iterations of the solve (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
-        #[doc = " 0 when the fit succeeded (a failed fit raises) (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
+        #[doc = " 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's \"solver terminated early\"); 0 otherwise (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
         #[doc = " Weights of the features in the decision function, only for kernel='linear' (`[1,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Number of support vectors (`scalar`, I64)."] ro n_support_() -> i64 = attribute_i64(c"n_support_");
         #[doc = " The shape (n_samples, n_features) of the training X (`[2]`, I64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro shape_fit_() -> FunctionOutput = attribute_nested(c"shape_fit_");
@@ -32592,6 +33162,44 @@ impl KernelPCA {
     }
 
     crate::runtime::estimator_members!("KernelPCA", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Center a kernel matrix (scikit-learn's KernelCenterer): fit on the n x n kernel K of the training rows; transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space. The centering KernelPCA applies to its kernel.
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    KernelCenterer,
+    /// The builder of [`KernelCenterer`]: one setter per parameter of the Python class `KernelCenterer`.
+    KernelCentererBuilder, c"KernelCenterer", plain
+}
+
+impl KernelCentererBuilder {
+    crate::runtime::setters! {
+        #[doc = " Where the transformer runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_KERNELCENTERER__FIT: MethodCell = MethodCell::new(c"KernelCenterer", c"fit");
+static M_KERNELCENTERER__TRANSFORM: MethodCell = MethodCell::new(c"KernelCenterer", c"transform");
+static M_KERNELCENTERER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"KernelCenterer", c"fit_transform");
+
+impl KernelCenterer {
+    crate::runtime::members! {
+        #[doc = " Fit on the kernel matrix K (X, of shape (n_samples, n_samples)): K_fit_rows_, the mean of each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the estimator.\n `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_KERNELCENTERER__FIT.get()?, x.into(), None, None);
+        #[doc = " Center the kernel K (X, of shape (n_queries, n_samples)): K - K_fit_rows_ - (each row's mean over the n_samples columns) + K_fit_all_, float32 of K's shape.\n `transform` of the Python class: `X` -> `F32[n,d]`. `copy` by name in [`Options`]."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_KERNELCENTERER__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] with [`Options`]: the method's keywords, `copy` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; transform always returns a new array and never changes K."] ro transform_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_KERNELCENTERER__TRANSFORM.get()?, x.into(), Some(options));
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_KERNELCENTERER__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,d]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_KERNELCENTERER__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " The names of the columns `transform` returns, as an array of str: kernelcenterer0, kernelcenterer1, ... (the class name in lower case and the column number), one per training row. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " The mean of each column of the fitted kernel K (`[n]`, F32)."] ro k_fit_rows_() -> Matrix<f32> = attribute_matrix(c"K_fit_rows_");
+        #[doc = " The mean of the fitted kernel K (the mean of K_fit_rows_) (`scalar`, F32)."] ro k_fit_all_() -> f64 = attribute_f64(c"K_fit_all_");
+        #[doc = " Number of columns of the kernel seen at fit (its number of rows) (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("KernelCenterer", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }

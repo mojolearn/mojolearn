@@ -1,0 +1,124 @@
+diff --git a/core/experiment_guards_cluster.mojo b/core/experiment_guards_cluster.mojo
+index 0b87eb46e1..69ee9c7148 100644
+--- a/core/experiment_guards_cluster.mojo
++++ b/core/experiment_guards_cluster.mojo
+@@ -630,9 +630,6 @@ def _check_configuration() -> Bool:
+     # TOMBSTONE: MOJOLEARN_ANN3_DIRECT_OUT (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch; record in docs/TOMBSTONES.md.
+     comptime assert not is_defined["MOJOLEARN_ANN3_DIRECT_OUT"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: the IVF-PQ / IVF-SQ codes reach the caller's array by a plain copy on both arms, the same bytes; the arm only chose a raw pageable copy over the pooled pinned stages); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_DIRECT_OUT.ab-prep.patch"
+-    # TOMBSTONE: MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF (decided: winner promoted, A/B round 3) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF.patch; record in docs/TOMBSTONES.md.
+-    comptime assert not is_defined["MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF"](), "removed 2026-11-23 (lane/ab-prep-classical, decided from A/B round 3 NVIDIA L40S host 2ef132a6de04, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, labels and digests equal: edge-free fit taxi 0.338, taxi 250000 rows 0.519, istella 0.991 of the old route; EXP:4477): the old byte-adjacency route for admitted brute fits is gone; code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF.patch"
+     # ---- end lane ab-prep-classical
+     return True
+ 
+diff --git a/dbscan/checks/dbscan_check.mojo b/dbscan/checks/dbscan_check.mojo
+index ffd82e0302..fa39d301c8 100644
+--- a/dbscan/checks/dbscan_check.mojo
++++ b/dbscan/checks/dbscan_check.mojo
+@@ -890,7 +890,7 @@ def check_dbscan_tiny_budget_agrees() raises:
+     admitted only when `batch < n_rows`, so a many-batch return of exactly 0
+     against a one-batch return above 0 says the budget moved the batch and
+     the runner acted on it. A fit the test does not admit (the ball cover,
+-    or a fast build) keeps the
++    or a build with `MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF`) keeps the
+     strict pass-count assertion. The labels are compared either way.
+     """
+     var ctx = DeviceContext()
+diff --git a/dbscan/impl/brute_edge_free.mojo b/dbscan/impl/brute_edge_free.mojo
+index d58c997b7a..d34fed2da8 100644
+--- a/dbscan/impl/brute_edge_free.mojo
++++ b/dbscan/impl/brute_edge_free.mojo
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+ """Brute-force DBSCAN without a CSR (the default brute route of identical mode since 2026-11-20; was the
+-experiment MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE; its _OFF old route was deleted 2026-11-23).
++experiment MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE; -D MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF builds the old route).
+ 
+ WHERE THE BRUTE TIME GOES (the reference route, `runner.mojo`, with
+ `sparse_rbc_mode` off). `compute_batch_size` clamps the brute batch to
+@@ -86,6 +86,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu.memory import AddressSpace
+ from max.gpu.sync import barrier
+ from std.memory import stack_allocation
++from std.sys.compile import is_defined
+ 
+ from checks.numerics import ftz_simd
+ from dbscan.impl.corepoints.compute import core_points_compute
+@@ -135,9 +136,8 @@ from gemm.checks.gemm_identical import GemmWorkspace
+ from neighbors.impl.ball_cover.scan import rbc_exclusive_scan_launch
+ 
+ 
+-#: The route of identical mode (IDN_DBSCAN_EDGE_FREE) since 2026-11-20. A fit `brute_edge_free_applies` does not
+-#: admit (weights, precomputed, one batch, the ball cover, fast mode) keeps the reference brute route (byte
+-#: adjacency, CSR, weak_cc, merge).
++#: The switch. DEFAULT ON since 2026-11-20; under MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF nothing in this file
++#: is reached and the reference brute route (byte adjacency, CSR, weak_cc, merge) runs.
+ # A/B round 3, 2026-11-20 (lane fx-verdicts5; NVIDIA L40S host 2ef132a6de04, wheel 28a780604c and its B set, base and
+ # arm back to back in one pod job, tag nvc-ab-20261120T063324Z-c630ad; one scored run per arm; labels, quality and
+ # digests equal on every cell). Base -> arm ms, fit: classical/dbscan taxi 1,000,000 x 11 1,040,400 -> 351,860
+@@ -145,10 +145,11 @@ from neighbors.impl.ball_cover.scan import rbc_exclusive_scan_launch
+ # istella 1,000,000 x 220 597,190 -> 591,530 (0.991: no change on that row). PROMOTED.
+ # The mechanism is general (per-batch label work and 2 GB adjacency compactions removed; range sized from free
+ # memory), no shape or dataset key. Not timed: the non-board make_blobs 1,000,000 x 16 case of the EXPERIMENTS row.
+-# The _OFF switch for the admitted fits is gone (decided from this A/B, lane ab-prep-classical).
+-# TOMBSTONE: MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF (decided: winner promoted, A/B round 3) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime DBSCAN_BRUTE_EDGE_FREE = IDN_DBSCAN_EDGE_FREE
++# The old route stays behind _OFF until one more measurement confirms; then it is an owed deletion.
++comptime DBSCAN_BRUTE_EDGE_FREE = (
++    not is_defined["MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF"]()
++    and IDN_DBSCAN_EDGE_FREE
++)
+ 
+ #: One column tile of the reference kernel is one 64-bit word: `EPS_NBLK`
+ #: columns, thread column `acccolid + j * GEMM_ACC_TH_COLS` -> bit `acccolid
+diff --git a/dbscan/impl/dbscan.mojo b/dbscan/impl/dbscan.mojo
+index c60335cf7b..4c3ae3a633 100644
+--- a/dbscan/impl/dbscan.mojo
++++ b/dbscan/impl/dbscan.mojo
+@@ -339,7 +339,7 @@ def dbscan_fit_impl_weighted(
+     # MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE: the runner takes the brute
+     # edge-free route on this same test (a subset of its own: the runner's
+     # brute arm also covers the RBC downgrade) and reads no byte adjacency.
+-    # Always False in a fast build (IDN_DBSCAN_EDGE_FREE).
++    # Always False under MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF.
+     if brute_edge_free_applies(
+         eps_nn_method != EPS_NN_RBC, metric, has_weights, n_rows, batch,
+         min_pts,
+diff --git a/dbscan/impl/runner.mojo b/dbscan/impl/runner.mojo
+index ecbad87b35..4bee894c61 100644
+--- a/dbscan/impl/runner.mojo
++++ b/dbscan/impl/runner.mojo
+@@ -698,12 +698,12 @@ their code branches on is this Bool.
+     # dbscan/impl/brute_edge_free.mojo); the old opt-in name is refused here, in the bindings that compile this
+     # runner (not in a family guard module: lane owed-deletions, 2026-11-16). The route is IDENTICAL only
+     # (IDN_DBSCAN_EDGE_FREE); a fast build never reaches it.
+-    comptime assert not is_defined["MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE"](), "promoted 2026-11-20 (lane/fx-verdicts5, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, labels and digests equal, dbscan taxi 0.338, taxi 250000 rows 0.519, istella 0.991): the brute DBSCAN edge-free route (dbscan/impl/brute_edge_free.mojo) is the default; drop the define (the -D MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF old route was deleted 2026-11-23)"
++    comptime assert not is_defined["MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE"](), "promoted 2026-11-20 (lane/fx-verdicts5, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, labels and digests equal, dbscan taxi 0.338, taxi 250000 rows 0.519, istella 0.991): the brute DBSCAN edge-free route (dbscan/impl/brute_edge_free.mojo) is the default; drop the define, or build the byte-adjacency route with -D MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF"
+     # MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE (dbscan/impl/brute_edge_free.mojo):
+     # a brute fit of more than one batch takes the bit-matrix + union-find
+     # route (no byte adjacency, no CSR, no per-batch label or merge pass);
+     # same labels. `dbscan.mojo` reads the same test and then allocates no
+-    # byte adjacency.
++    # byte adjacency. Under _OFF: never reached.
+     comptime if DBSCAN_BRUTE_EDGE_FREE:
+         if edge_free and brute_edge_free_applies(
+             not sparse_rbc_mode, metric, has_weights, n_rows, batch, min_pts
+diff --git a/tools/test_release_arm_reuse.py b/tools/test_release_arm_reuse.py
+index 6b90e98173..cb584f0bdc 100644
+--- a/tools/test_release_arm_reuse.py
++++ b/tools/test_release_arm_reuse.py
+@@ -267,8 +267,9 @@ class Arms(unittest.TestCase):
+                 self.assertEqual(c.count("--owed-arm"), 1)
+                 self.assertNotIn("--owed-arm=b-two", c[:-2])
+ 
+-    # TOMBSTONE: MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF (decided) deleted 2026-11-23 by lane/ab-prep-classical; the
+-    # test that its owed arm resolves went with it (code recoverable at 4d76a9e16e).
++    def test_the_dbscan_arm_is_owed(self):
++        # the edge-free route was promoted on 2026-11-20 (lane fx-verdicts5): the owed arm is its old path
++        self.assertEqual(RC.resolve_owed("", "dbscan-brute-edge-free-off", "")[1], "MOJOLEARN_DBSCAN_FAST_BRUTE_EDGE_FREE_OFF")
+ 
+ 
+ if __name__ == "__main__":

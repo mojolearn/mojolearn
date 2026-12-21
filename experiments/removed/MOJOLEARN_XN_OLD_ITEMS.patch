@@ -1,0 +1,2017 @@
+diff --git a/bindings/kpca_native_door.mojo b/bindings/kpca_native_door.mojo
+index 8e402de2c8..4d2a3c3859 100644
+--- a/bindings/kpca_native_door.mojo
++++ b/bindings/kpca_native_door.mojo
+@@ -319,9 +319,7 @@ def kpca_transform(model: PythonObject, source: PythonObject, context: PythonObj
+             raise Error("KernelPCA: fitted query buffers do not cover the fitted row count")
+         if not precomputed and fitted.cols != q.cols:
+             raise Error("KernelPCA: query and fitted input feature counts differ")
+-        # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-        # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+-        if q.rows != 0 and count != 0:
++        if q.rows != 0 and count != 0 and not decomp_truth(context["kpca_old_items"], context):
+             dst = _f32(q.rows, count, context)
+             var kind = KPCA_PRECOMPUTED if precomputed else _kind(kernel, context)
+             var options = KPCAKernelOptions(kind, degree, gamma, coef0)
+diff --git a/bindings/neighbors_graph_native_door.mojo b/bindings/neighbors_graph_native_door.mojo
+index f91e682db3..635baa8be8 100644
+--- a/bindings/neighbors_graph_native_door.mojo
++++ b/bindings/neighbors_graph_native_door.mojo
+@@ -996,6 +996,7 @@ def _svgp_query(model: PythonObject, args: PythonObject, kind: Int,
+     var m = Int(py=z.shape[0])
+     var nq = Int(py=q.shape[0])
+     var d = Int(py=q.shape[1])
++    var old_items = _truth(context["family_svc_xn_old_items"])
+     var alpha = _attr(model, "_alpha")
+     var c = _attr(model, "_C")
+     var gamma = _svgp_gamma(model)
+@@ -1010,7 +1011,7 @@ def _svgp_query(model: PythonObject, args: PythonObject, kind: Int,
+         variance = family_array(Python.tuple(nq), "<f4", context)
+         variance_at = _addr(variance)
+     var request = SvgpQueryRequest(_addr(q), _addr(z), _addr(alpha), _addr(c), _addr(mean), variance_at, nq, m, d,
+-                                   gamma, kernel_variance, noise_variance, kind)
++                                   gamma, kernel_variance, noise_variance, kind, old_items)
+     var connection = LofConnection(binding)
+     # RUN
+     with GILReleased(Python()):
+diff --git a/bindings/neighbors_local_native_door.mojo b/bindings/neighbors_local_native_door.mojo
+index bc34a514a3..f33e7591ec 100644
+--- a/bindings/neighbors_local_native_door.mojo
++++ b/bindings/neighbors_local_native_door.mojo
+@@ -9,8 +9,8 @@
+ # binding of the estimator's numeric mode) first in `args`. LOF and NC use
+ # native plans and fixed request envelopes; KNNImputer's typed RUN is
+ # neighbors/knn_imputer_run.mojo. The A/B arms the module
+-# read at import (MOJOLEARN_XN_UNFUSED_KNN, MOJOLEARN_XN_UNCOMPACT_IMPUTE)
+-# are the import-time values in the context
++# read at import (MOJOLEARN_XN_UNFUSED_KNN, MOJOLEARN_XN_UNCOMPACT_IMPUTE,
++# MOJOLEARN_XN_OLD_ITEMS) are the import-time values in the context
+ # (`family_xn_loc_flags`). MOJOLEARN_NC_SPLIT_OPS (the split NearestCentroid fit) was deleted 2026-11-24
+ # (lane ab-outcome-3, LOSER; docs/TOMBSTONES.md). The opt-in lazy output map (MOJOLEARN_XN_LAZY_OUT) is a
+ # memory arm only: outputs are zero-filled Arrays either way, same values.
+@@ -287,10 +287,11 @@ def _lof_fit_unpack(fields: PythonObject, source: PythonObject, context: PythonO
+     lof_check_fit_rows(n, d)
+     var k = lof_fit_neighbors(Int(py=family_call(b.int, family_field(fields, "n_neighbors"))), n)
+     var unfused = _flag(context, "unfused_knn")
++    var old_items = _flag(context, "old_items") if not unfused else False
+     var contamination = family_field(fields, "contamination")
+     var auto = _eq(contamination, PythonObject("auto"))
+     var c = 0.0 if auto else Float64(py=family_call(b.float, contamination))
+-    var request = LofFitRequest(Int(py=classical_address(x)), n, d, k, unfused, auto, c)
++    var request = LofFitRequest(Int(py=classical_address(x)), n, d, k, unfused, old_items, auto, c)
+     var dist = admitted_storage_native([n, k], "<f4", context, as_array=True)
+     var lrd = admitted_storage_native([n], "<f4", context, as_array=True)
+     var score = admitted_storage_native([n], "<f4", context, as_array=True)
+@@ -382,6 +383,7 @@ def _lof_query_unpack(fields: PythonObject, source: PythonObject, context: Pytho
+     var fit_x = family_field(fields, "_fit_X")
+     var nq = _rows(q)
+     var unfused = _flag(context, "unfused_knn")
++    var old_items = _flag(context, "old_items") if not unfused else False
+     var fit_dist = family_field(fields, "_fit_dist")
+     var fit_lrd = family_field(fields, "_lrd")
+     var shift = Float64(0)
+@@ -396,7 +398,7 @@ def _lof_query_unpack(fields: PythonObject, source: PythonObject, context: Pytho
+             shift = Float64(py=family_call(_b().float, family_call(op.neg, offset)))
+     var request = LofQueryRequest(Int(py=classical_address(q)), Int(py=classical_address(fit_x)),
+         Int(py=classical_address(fit_dist)), Int(py=classical_address(fit_lrd)), nq, _rows(fit_x), _cols(q),
+-        k, nf, unfused, result_kind, shift)
++        k, nf, unfused, old_items, result_kind, shift)
+     var result = admitted_storage_native([nq], "<i8" if result_kind == LOF_RESULT_LABELS else "<f4",
+                                          context, as_array=True)
+     request.dst = Int(py=classical_address(result))
+@@ -811,6 +813,9 @@ def _imp_transform(model: PythonObject, args: PythonObject, context: PythonObjec
+     local_check_n_neighbors(k)
+     var distance = _eq(family_field(fields, "weights"), PythonObject("distance"))
+     var uncompact = _flag(context, "uncompact_impute")
++    var old_items = False
++    if not uncompact:
++        old_items = _flag(context, "old_items")
+     var valid = family_field(fields, "_valid")
+     var present = List[Bool]()
+     var true_word = PythonObject(True)
+@@ -829,7 +834,7 @@ def _imp_transform(model: PythonObject, args: PythonObject, context: PythonObjec
+     var result = _out(Python.tuple(n, imp_result_columns(d, keep_empty, columns, len(indicator))), "<f4", context)
+     var request = ImpTransformRequest(Int(py=classical_address(x)), Int(py=classical_address(fit_x)),
+                                       Int(py=classical_address(result)), n, m, d, k, distance, missing[0],
+-                                      missing[1], uncompact, keep_empty)
++                                      missing[1], uncompact, old_items, keep_empty)
+     var connection = LofConnection(binding)
+     # RUN
+     with GILReleased(Python()):
+diff --git a/bindings/neighbors_lp_query_unpack.mojo b/bindings/neighbors_lp_query_unpack.mojo
+index abefcdec00..82acceb889 100644
+--- a/bindings/neighbors_lp_query_unpack.mojo
++++ b/bindings/neighbors_lp_query_unpack.mojo
+@@ -7,7 +7,7 @@ SHAP over a label propagation model (bindings/trees_agnostic_native_door.mojo, t
+ explained output is the public predict_proba's, word for word.
+ 
+ The Python reads are the door's, in its order: `kernel`, `X_`, `n_neighbors` (knn) or `gamma` (rbf), the
+-import-time switches the family context holds (`family_xn_semi_unfused_knn`,
++import-time switches the family context holds (`family_xn_semi_unfused_knn`, `family_svc_xn_old_items`,
+ `family_svc_xn_kernels`), `label_distributions_`, and the image's dense-proba capability."""
+ from std.python import PythonObject
+ from bindings.py_balanced import py_fields
+@@ -71,9 +71,12 @@ def lp_query_unpack(model: PythonObject, binding: PythonObject, want_labels: Boo
+     var kind = 0
+     var gamma = Float64(0.0)
+     var unfused = False
++    var old_items = False
+     if knn:
+         k = xn_semi_knn_k(Int(py=family_call(_lp_b().int, family_field(fields, "n_neighbors"))), n)
+         unfused = _lp_truth(context["family_xn_semi_unfused_knn"])
++        if not unfused:
++            old_items = _lp_truth(context["family_svc_xn_old_items"])
+     else:
+         var kind_word = context["family_svc_xn_kernels"]["rbf"]
+         gamma = Float64(py=family_call(_lp_b().float, family_field(fields, "gamma")))
+@@ -81,5 +84,5 @@ def lp_query_unpack(model: PythonObject, binding: PythonObject, want_labels: Boo
+     var dist = family_field(fields, "label_distributions_")
+     var c = Int(py=dist.shape[1])
+     var request = LpQueryRequest(0, Int(py=classical_address(xfit)), Int(py=classical_address(dist)), 0, 0, 0, n,
+-                                 d, c, knn, k, kind, gamma, fused, want_labels, unfused)
++                                 d, c, knn, k, kind, gamma, fused, want_labels, unfused, old_items)
+     return LpQueryUnpack(request^, xfit, dist)
+diff --git a/bindings/neighbors_native_pack.mojo b/bindings/neighbors_native_pack.mojo
+index e15a84cfaa..1175e3784b 100644
+--- a/bindings/neighbors_native_pack.mojo
++++ b/bindings/neighbors_native_pack.mojo
+@@ -26,6 +26,7 @@ from bindings.neighbors_ann_native_door import neighbors_ann_operation
+ from bindings.fingerprint_native_door import fingerprint_operation
+ from bindings.neighbors_spatial_native_door import neighbors_spatial_operation
+ from bindings.radius_estimators_door import radius_estimators_operation
++from core.env_switches import xn_old_items_on
+ 
+ 
+ from bindings.neighbors_native_unpack import (
+@@ -47,10 +48,9 @@ def _pcs_transform(settings: PythonObject, binding: PythonObject, x: ArrayMetada
+     var bit_hash = _pcs_hash(family_field(settings, "bitHash_"), plan.options.degree, "bitHash_", context, bit_pin)
+     plan.admit_hash_widths(index_hash.source.cols, bit_hash.source.cols)
+     var dst = pcs_output(plan.output_shape(x.source.rows), context)
+-    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
++    var old_items = xn_old_items_on()
+     var request = plan.query(x.source.addr, index_hash.source.addr, bit_hash.source.addr,
+-        Int(py=classical_address(dst)), x.source.rows, gamma, coef0)
++        Int(py=classical_address(dst)), x.source.rows, gamma, coef0, old_items)
+     try:
+         pcs_run_query(binding, request)
+     finally:
+diff --git a/bindings/neighbors_semi_native_door.mojo b/bindings/neighbors_semi_native_door.mojo
+index b414a74aed..aa2470aa55 100644
+--- a/bindings/neighbors_semi_native_door.mojo
++++ b/bindings/neighbors_semi_native_door.mojo
+@@ -12,7 +12,7 @@
+ # typed requests on the image's native descriptor entry, no Python object,
+ # the GIL released once) and PACK (this file: refusals of deferred status
+ # words, publication). Import-time switches the Python module read once
+-# (MOJOLEARN_XN_UNFUSED_KNN) are read from the
++# (MOJOLEARN_XN_OLD_ITEMS, MOJOLEARN_XN_UNFUSED_KNN) are read from the
+ # context, where the module put them at its import.
+ from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments, xn_module, xn_is_module
+ from providers.python.pcs_rng_pyapi_pack import pcs_seed, _pcs_connect
+@@ -549,9 +549,12 @@ def _lp_fit(model: PythonObject, args: PythonObject, context: PythonObject) rais
+     var gamma = Float64(0.0)
+     var raw = False
+     var unfused = False
++    var old_items = False
+     if knn:
+         k = xn_semi_knn_k(_semi_int(family_field(fields, "n_neighbors")), n)
+         unfused = _semi_truth(context["family_xn_semi_unfused_knn"])
++        if not unfused:
++            old_items = _semi_truth(context["family_svc_xn_old_items"])
+     else:
+         if not _semi_eq(kernel, PythonObject("rbf")):
+             raise Error("NotImplementedError: " + String(py_type(model).__name__) + ": kernel=" + family_repr(kernel)
+@@ -563,13 +566,15 @@ def _lp_fit(model: PythonObject, args: PythonObject, context: PythonObject) rais
+         # Laplacian; the raw affinity under the image's classical-normalization switch.
+         var flag = family_call(b.getattr, xn_module(binding), PythonObject("x_neighbors_classical_graph_normalization"), PythonObject(None))
+         raw = flag is not None and _semi_truth(family_call(flag))
++        if spreading and not raw:
++            old_items = _semi_truth(context["family_svc_xn_old_items"])
+     var tol = _semi_float(family_field(fields, "tol"))
+     var max_iter = _semi_int(family_field(fields, "max_iter"))
+     var alpha = _lp_alpha_f32(fields, spreading)
+     var final = _semi_out(Python.tuple(n, nc), "<f4", context)
+     var labels = _semi_out(Python.tuple(n), "<i4", context)
+     var request = LpFitRequest(_semi_at(x), _semi_at(codes), _semi_at(final), _semi_at(labels), n, d, nc, marker,
+-                               spreading, knn, k, kind, gamma, raw, weight, alpha, tol, max_iter, unfused)
++                               spreading, knn, k, kind, gamma, raw, weight, alpha, tol, max_iter, unfused, old_items)
+     var connection = LofConnection(binding)
+     var outcome = LpFitOutcome()
+     # RUN: the label step, the graph and the loop as one resident operation
+diff --git a/bindings/svc_ocsvm_boundary_unpack.mojo b/bindings/svc_ocsvm_boundary_unpack.mojo
+index 97fb56e90b..feacdb8c69 100644
+--- a/bindings/svc_ocsvm_boundary_unpack.mojo
++++ b/bindings/svc_ocsvm_boundary_unpack.mojo
+@@ -28,7 +28,7 @@ from bindings.family_common_pack import (
+ from core.admitted_convert import admitted_convert_vector
+ from bindings.gp_svm_records_door import ocsvm_coef_reused, ocsvm_coef_remember
+ from bindings.gp_svm_gp_state_door import gp_x_known
+-from bindings.svc_common_unpack import svc_builtins, svc_field, svc_float, svc_int
++from bindings.svc_common_unpack import svc_builtins, svc_field, svc_float, svc_int, svc_truthy
+ from svm.svc_ocsvm_native_run import (
+     OcFitRequest, OcQueryRequest, OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR,
+     OC_QUERY_FUSED_LABELS, OC_QUERY_KERNEL_PRODUCT, OC_QUERY_GRAM_PRECOMPUTED, OC_QUERY_GRAM_KERNEL,
+@@ -274,9 +274,7 @@ def oc_query_unpack(model: PythonObject, binding: PythonObject, source: PythonOb
+     var support = OcIndexPin(PythonObject(None), List[Int32](), 0, 0)
+     request.rows = nq
+     request.supports = n_sv
+-    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+-    if not precomputed and n_sv > 0 and nq > 0:
++    if not precomputed and n_sv > 0 and nq > 0 and not svc_truthy(py_item(context, nk[].k_family_svc_xn_old_items)):
+         request.degree = _oc_int(svc_field(fields, nk[].k_degree, "degree"), context)
+         request.gamma = _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context)
+         request.coef0 = _oc_float(svc_field(fields, nk[].k_coef0, "coef0"), context)
+diff --git a/bindings/svm_keys_unpack.mojo b/bindings/svm_keys_unpack.mojo
+index 51805ef2f4..f9b25294f2 100644
+--- a/bindings/svm_keys_unpack.mojo
++++ b/bindings/svm_keys_unpack.mojo
+@@ -87,6 +87,7 @@ struct SvmKeys(Defaultable, Movable):
+     var k_family_svc_native: PythonObject
+     var k_family_svc_native_cache: PythonObject
+     var k_family_svc_xn_kernels: PythonObject
++    var k_family_svc_xn_old_items: PythonObject
+     var k_feature_names_in_: PythonObject
+     var k_fit_intercept: PythonObject
+     var k_fit_status_: PythonObject
+@@ -220,6 +221,7 @@ struct SvmKeys(Defaultable, Movable):
+         self.k_family_svc_native = PythonObject(None)
+         self.k_family_svc_native_cache = PythonObject(None)
+         self.k_family_svc_xn_kernels = PythonObject(None)
++        self.k_family_svc_xn_old_items = PythonObject(None)
+         self.k_feature_names_in_ = PythonObject(None)
+         self.k_fit_intercept = PythonObject(None)
+         self.k_fit_status_ = PythonObject(None)
+@@ -357,6 +359,7 @@ def _svm_keys_fill(nk: UnsafePointer[SvmKeys, MutUntrackedOrigin]) raises:
+     nk[].k_family_svc_native = py_key("family_svc_native")
+     nk[].k_family_svc_native_cache = py_key("family_svc_native_cache")
+     nk[].k_family_svc_xn_kernels = py_key("family_svc_xn_kernels")
++    nk[].k_family_svc_xn_old_items = py_key("family_svc_xn_old_items")
+     nk[].k_feature_names_in_ = py_key("feature_names_in_")
+     nk[].k_fit_intercept = py_key("fit_intercept")
+     nk[].k_fit_status_ = py_key("fit_status_")
+diff --git a/checks/native_tests/core_ne3_fused_entries.mojo b/checks/native_tests/core_ne3_fused_entries.mojo
+index 85fae6757c..c790b52bb6 100644
+--- a/checks/native_tests/core_ne3_fused_entries.mojo
++++ b/checks/native_tests/core_ne3_fused_entries.mojo
+@@ -495,7 +495,7 @@ def _lp_fit(driver: XnDriver, b: Blobs, spreading: Bool, knn: Bool, gamma: Float
+     if knn:
+         dist = List[Float32](length=n * k, fill=0)
+         idx = List[Int32](length=n * k, fill=0)
+-        _op(driver, xn_semi_knn_sq_request(xa, xa, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), n, n, d, k,
++        _op(driver, xn_semi_knn_sq_request(False, xa, xa, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), n, n, d, k,
+                                            Int(status.unsafe_ptr())))
+         cols = List[Int32](length=n * k, fill=0)
+         vals = List[Float32](length=n * k, fill=0)
+diff --git a/checks/native_tests/lof_native.mojo b/checks/native_tests/lof_native.mojo
+index badc7d9392..149b1e4419 100644
+--- a/checks/native_tests/lof_native.mojo
++++ b/checks/native_tests/lof_native.mojo
+@@ -122,7 +122,7 @@ def original_case(driver: XnDriver, unit: Int) raises:
+     var route = unit % 3
+     var source = source_values("fit", 300)
+     var original = source.copy()
+-    var fitted = LofPlan(60, 60, 5, neighbors, True, route == 2)
++    var fitted = LofPlan(60, 60, 5, neighbors, True, route == 2, route == 1)
+     var prefix = String("fit-k") + String(neighbors)
+     var reference_distances = reference_values(prefix + "-distances", 60 * neighbors)
+     var reference_density = reference_values(prefix + "-density", 60)
+@@ -145,7 +145,7 @@ def original_case(driver: XnDriver, unit: Int) raises:
+         else:
+             var query = source_values("query", 125)
+             var before = query.copy()
+-            var request = LofPlan(25, 60, 5, 6, False, route == 2)
++            var request = LofPlan(25, 60, 5, 6, False, route == 2, route == 1)
+             var query_distances = reference_values("query-distances", 150)
+             var query_density = reference_values("query-density", 25)
+             var query_scores = reference_values("query-scores", 25)
+@@ -175,8 +175,8 @@ def analytic_case(driver: XnDriver, route: Int) raises:
+     # follow from points at 0,1,2,9 on a line; no product output is an oracle.
+     var source: List[Float32] = [0, 0, 1, 0, 2, 0, 9, 0]
+     var query: List[Float32] = [0.5, 0, 8, 0]
+-    var fitted = LofPlan(4, 4, 2, 2, True, route == 2)
+-    var request = LofPlan(2, 4, 2, 2, False, route == 2)
++    var fitted = LofPlan(4, 4, 2, 2, True, route == 2, route == 1)
++    var request = LofPlan(2, 4, 2, 2, False, route == 2, route == 1)
+     var distances: List[Float64] = [1, 2, 1, 1, 1, 2, 7, 8]
+     var densities: List[Float64] = [2.0 / 3.0, 0.5, 2.0 / 3.0, 2.0 / 15.0]
+     var scores: List[Float64] = [-0.875, -4.0 / 3.0, -0.875, -4.375]
+@@ -214,7 +214,7 @@ def finite_case(driver: XnDriver, route: Int) raises:
+     var source: List[Float32] = [0, 0, 1, 0, 2, 0, 9, 0]
+     source[0] = bitcast[DType.float32](UInt32(0x7FC00042))
+     var before = source.copy()
+-    var plan = LofPlan(4, 4, 2, 2, True, route == 2)
++    var plan = LofPlan(4, 4, 2, 2, True, route == 2, route == 1)
+     try:
+         require(plan.query_neighbors(driver, Int(source.unsafe_ptr()), Int(source.unsafe_ptr())) == 1, "LOF deferred NaN status across route")
+         unchanged(source, before, "LOF nonfinite source")
+diff --git a/checks/native_tests/lof_plan_contract.mojo b/checks/native_tests/lof_plan_contract.mojo
+index ef8687bea2..e045b09c15 100644
+--- a/checks/native_tests/lof_plan_contract.mojo
++++ b/checks/native_tests/lof_plan_contract.mojo
+@@ -47,7 +47,7 @@ def witness(operation: Int, a: List[Int], p: List[Int], ff: Int, nf: Int) raises
+         square[5] = 9
+         indices[0] = 1
+         indices[5] = 4
+-    elif operation == xn_operation_id("knn_sq_tiled"):  # the fused (tiled) selection
++    elif operation == xn_operation_id("knn_sq") or operation == xn_operation_id("knn_sq_tiled"):  # legacy fused / tiled
+         require(len(a) == 4 and len(p) == 6 and nf == 0, "fused envelope lengths")
+         require(a[0] == 101 and a[1] == 103, "fused query/reference order")
+         require(p[0] == 3 and p[1] == 5 and p[2] == 7 and p[3] == 2 and p[5] != 0, "fused dimensions/status")
+@@ -148,12 +148,15 @@ def refusal_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
+ 
+ 
+ comptime _ROUTE_UNFUSED = 0
++comptime _ROUTE_FUSED = 1
+ comptime _ROUTE_TILED = 2
+ 
+ 
+ def route_operation(route: Int) raises -> Int:
+     if route == _ROUTE_TILED:
+         return xn_operation_id("knn_sq_tiled")
++    if route == _ROUTE_FUSED:
++        return xn_operation_id("knn_sq")
+     return xn_operation_id("sqdist")
+ 
+ 
+@@ -162,14 +165,15 @@ def route_entry[ROUTE: Int, EXCLUDE: Int](operation: Int, aa: Int, na: Int, pp:
+     try:
+         var sqdist = xn_operation_id("sqdist")
+         var select_op = xn_operation_id("knn_select")
++        var fused = xn_operation_id("knn_sq")
+         var tiled = xn_operation_id("knn_sq_tiled")
+         var expected = route_operation(ROUTE)
+-        if operation == sqdist or operation == select_op or operation == tiled:
++        if operation == sqdist or operation == select_op or operation == fused or operation == tiled:
+             require(operation == expected or (expected == sqdist and operation == select_op), "selected neighbor route changed")
+             var p = native_descriptor_words(pp, np)
+             if operation == select_op:
+                 require(np == 4 and p[3] == EXCLUDE, "unfused exclusion flag changed")
+-            elif operation == tiled:
++            elif operation == fused or operation == tiled:
+                 require(np == 6 and p[4] == EXCLUDE, "fused exclusion flag changed")
+         return witness_entry(operation, aa, na, pp, np, ff, nf, result, context, sink)
+     except error:
+@@ -188,15 +192,15 @@ def fixture(unit: Int) raises:
+         if unit == 1:
+             selected = route_entry[_ROUTE_TILED, 1]
+         elif unit == 2:
+-            selected = route_entry[_ROUTE_TILED, 0]  # was the old-items route (MOJOLEARN_XN_OLD_ITEMS deleted 2026-12-02 (lane owed-deletions))
++            selected = route_entry[_ROUTE_FUSED, 0]
+         elif unit == 3:
+-            selected = route_entry[_ROUTE_TILED, 1]
++            selected = route_entry[_ROUTE_FUSED, 1]
+         elif unit == 4:
+             selected = route_entry[_ROUTE_UNFUSED, 0]
+         elif unit == 5:
+             selected = route_entry[_ROUTE_UNFUSED, 1]
+         driver = XnDriver(selected)
+-        var plan = LofPlan(3, 5, 7, 2, unit % 2 == 1, route == 2)
++        var plan = LofPlan(3, 5, 7, 2, unit % 2 == 1, route == 2, route == 1 or unit == 5)
+         require(len(plan.squared) == 0 and len(plan.indices) == 0, "construction must defer scratch")
+         require(plan.select(driver, 101, 103) == 23, "selection status survives native return")
+         var destination = List[Float32](length=6, fill=0)
+diff --git a/checks/native_tests/neighbors_graph_run.mojo b/checks/native_tests/neighbors_graph_run.mojo
+index 6eb5407bd9..fe0d42ae5f 100644
+--- a/checks/native_tests/neighbors_graph_run.mojo
++++ b/checks/native_tests/neighbors_graph_run.mojo
+@@ -337,10 +337,10 @@ def fixture(unit: Int) raises:
+                 and fit.qsqrt == 7 and fit.n == 100 and fit.m == 8 and fit.d == 4 and fit.pick_rows
+                 and fit.gamma == 0.5 and fit.kernel_variance == 1.0 and fit.noise_variance == 0.1
+                 and fit.jitter == 1e-6, "svgp fit request")
+-        var query = SvgpQueryRequest(1, 2, 3, 4, 5, 0, 10, 8, 4, 0.5, 1.0, 0.0, SVGP_VARIANCE_NONE)
++        var query = SvgpQueryRequest(1, 2, 3, 4, 5, 0, 10, 8, 4, 0.5, 1.0, 0.0, SVGP_VARIANCE_NONE, False)
+         require(query.q == 1 and query.z == 2 and query.alpha == 3 and query.c == 4 and query.mean == 5
+                 and query.variance == 0 and query.nq == 10 and query.m == 8 and query.d == 4
+-                and query.kind == SVGP_VARIANCE_NONE, "svgp query request")
++                and query.kind == SVGP_VARIANCE_NONE and not query.old_items, "svgp query request")
+         require(SVGP_VARIANCE_NONE == 0 and SVGP_VARIANCE_LATENT == 1 and SVGP_VARIANCE_NOISY == 2,
+                 "variance kinds")
+     else:
+diff --git a/checks/native_tests/neighbors_local_run.mojo b/checks/native_tests/neighbors_local_run.mojo
+index 28ec81d2ab..5f22ebfd58 100644
+--- a/checks/native_tests/neighbors_local_run.mojo
++++ b/checks/native_tests/neighbors_local_run.mojo
+@@ -81,12 +81,13 @@ def fixture(unit: Int) raises:
+         require(lof_fit_neighbors(20, 10) == 9, "k is capped at n - 1")
+         require(lof_fit_neighbors(3, 10) == 3, "k below the cap is kept")
+     elif unit == 6:
+-        var plan = lof_plan(7, 8, 3, 2, True, False)
++        var plan = lof_plan(7, 8, 3, 2, True, False, True)
+         require(plan.rows == 7 and plan.reference_rows == 8 and plan.features == 3 and plan.neighbors == 2,
+                 "plan shape")
+-        require(plan.exclude_self and not plan.unfused, "fused plan")
+-        var unfused = lof_plan(7, 8, 3, 2, False, True)
+-        require(not unfused.exclude_self and unfused.unfused, "the unfused arm")
++        require(plan.exclude_self and not plan.unfused and plan.old_items, "fused plan keeps old items")
++        var unfused = lof_plan(7, 8, 3, 2, False, True, True)
++        require(not unfused.exclude_self and unfused.unfused and not unfused.old_items,
++                "the unfused arm drops old items")
+     elif unit == 7:
+         try:
+             lof_refuse_fit_predict_novelty()
+@@ -175,7 +176,8 @@ def fixture(unit: Int) raises:
+         require(imp_cells_length(3, 4, False) == 12 and imp_cells_length(0, 4, False) == 1
+                 and imp_cells_length(3, 4, True) == 1, "cell list length")
+         require(imp_colmiss_length(0) == 1 and imp_colmiss_length(5) == 5, "column count length")
+-        require(imp_cells_operation() == "knn_impute_tiled", "cells operation")
++        require(imp_cells_operation(True) == "knn_impute_cells" and imp_cells_operation(False) == "knn_impute_tiled",
++                "cells operation arm")
+     elif unit == 17:
+         var info: List[Int32] = [7]
+         require(imp_read_count(Int(info.unsafe_ptr())) == 7, "info count")
+@@ -214,10 +216,10 @@ def fixture(unit: Int) raises:
+         # column step's decision and the public result's width
+         var fit = ImpFitRequest(1, 0, 3, 4, 0.0, True)
+         require(fit.x == 1 and fit.masked == 0 and fit.rows == 3 and fit.features == 4 and fit.lean, "fit request")
+-        var request = ImpTransformRequest(1, 2, 3, 5, 6, 4, 2, True, True, 0.5, False, True)
++        var request = ImpTransformRequest(1, 2, 3, 5, 6, 4, 2, True, True, 0.5, False, False, True)
+         require(request.x == 1 and request.fit_x == 2 and request.dst == 3 and request.rows == 5
+                 and request.fit_rows == 6 and request.features == 4 and request.neighbors == 2 and request.distance
+-                and request.mask and request.missing == 0.5 and not request.uncompact
++                and request.mask and request.missing == 0.5 and not request.uncompact and not request.old_items
+                 and request.keep_empty, "transform request")
+         var present: List[Bool] = [True, False, True, True]
+         var plan = imp_keep_plan(present)
+diff --git a/checks/native_tests/neighbors_semi_run.mojo b/checks/native_tests/neighbors_semi_run.mojo
+index 603016aa5e..c62d1c1ec0 100644
+--- a/checks/native_tests/neighbors_semi_run.mojo
++++ b/checks/native_tests/neighbors_semi_run.mojo
+@@ -21,7 +21,7 @@ from neighbors.neighbors_semi_run import (
+     XN_SEMI_U_LOG, xn_achi2_negative_check, xn_achi2_fit_negative, xn_achi2_width,
+     xn_achi2_csr_count, xn_achi2_csr_fill, xn_schi2_skew_check, xn_schi2_missing_fit, xn_semi_knn_k, xn_semi_sqdist_request, xn_semi_knn_select_request,
+     xn_semi_knn_sq_request, xn_lp_knn_graph_request, xn_lp_knn_product_request, xn_semi_matmul_request,
+-    xn_semi_rbf_request, xn_semi_row_normalize_request, xn_semi_row_argmax_request, 
++    xn_semi_rbf_request, xn_semi_row_normalize_request, xn_semi_row_argmax_request, xn_lp_laplacian_request,
+     xn_lp_col_degree_request, xn_lp_laplacian_deg_request, xn_lp_alpha_check, xn_lp_static_weight,
+     xn_lp_labels_request, xn_lp_clamp_request, xn_lp_mode, xn_lp_iterate_knn_request, xn_lp_iterate_request,
+     xn_lp_iterations, xn_lp_dense_proba_request,
+@@ -145,8 +145,9 @@ def fixture(unit: Int) raises:
+                 "sqdist request")
+         require(same(xn_semi_knn_select_request(1, 2, 3, 4, 5, 6), "knn_select", [1, 2, 3], [4, 5, 6, 0],
+                      List[Float64]()), "knn_select request")
+-        require(same(xn_semi_knn_sq_request(1, 2, 3, 4, 5, 6, 7, 8, 9), "knn_sq_tiled", [1, 2, 3, 4],
++        require(same(xn_semi_knn_sq_request(False, 1, 2, 3, 4, 5, 6, 7, 8, 9), "knn_sq_tiled", [1, 2, 3, 4],
+                      [5, 6, 7, 8, 0, 9], List[Float64]()), "fused knn request")
++        require(xn_semi_knn_sq_request(True, 1, 2, 3, 4, 5, 6, 7, 8, 9).name == "knn_sq", "old-items knn request")
+     elif unit == 5:
+         require(same(xn_lp_knn_graph_request(1, 2, 3, 4, 5, 6, 2), "lp_knn_graph", [1, 2, 3], [4, 5, 6, 2],
+                      List[Float64]()), "knn graph request")
+@@ -161,6 +162,8 @@ def fixture(unit: Int) raises:
+                 "row_normalize request")
+         require(same(xn_semi_row_argmax_request(1, 2, 3, 4), "row_argmax", [1, 2], [3, 4], List[Float64]()),
+                 "row_argmax request")
++        require(same(xn_lp_laplacian_request(1, 2, 3), "ls_laplacian", [1, 2], [3], List[Float64]()),
++                "laplacian request")
+         require(same(xn_lp_col_degree_request(1, 2, 3), "col_degree", [1, 2], [3], List[Float64]()),
+                 "col_degree request")
+         require(same(xn_lp_laplacian_deg_request(1, 2, 3, 4), "ls_laplacian_deg", [1, 2, 3], [4], List[Float64]()),
+@@ -199,15 +202,16 @@ def fixture(unit: Int) raises:
+         # label propagation RUN (neighbors/label_propagation_run.mojo): the
+         # requests, the outcome's defaults, when the one-session query serves,
+         # and the scratch an empty span still gets
+-        var fit = LpFitRequest(1, 2, 3, 4, 5, 6, 7, 8, True, False, 0, 2, 0.5, False, 0.25, 0.75, 1e-3, 30, False)
++        var fit = LpFitRequest(1, 2, 3, 4, 5, 6, 7, 8, True, False, 0, 2, 0.5, False, 0.25, 0.75, 1e-3, 30, False,
++                               True)
+         require(fit.x == 1 and fit.codes == 2 and fit.final == 3 and fit.labels == 4 and fit.rows == 5
+                 and fit.features == 6 and fit.classes == 7 and fit.marker == 8 and fit.spreading and not fit.knn
+                 and fit.neighbors == 0 and fit.kind == 2 and fit.gamma == 0.5 and not fit.raw
+                 and fit.weight == 0.25 and fit.alpha == 0.75 and fit.tol == 1e-3 and fit.max_iter == 30
+-                and not fit.unfused, "fit request")
++                and not fit.unfused and fit.old_items, "fit request")
+         var outcome = LpFitOutcome()
+         require(outcome.status == 0 and outcome.iterations == 0, "fit outcome default")
+-        var query = LpQueryRequest(1, 2, 3, 4, 0, 5, 6, 7, 8, False, 0, 2, 0.5, True, False, False)
++        var query = LpQueryRequest(1, 2, 3, 4, 0, 5, 6, 7, 8, False, 0, 2, 0.5, True, False, False, False)
+         require(query.q == 1 and query.fit_x == 2 and query.distributions == 3 and query.dst == 4
+                 and query.labels == 0 and query.rows == 5 and query.fit_rows == 6 and query.features == 7
+                 and query.classes == 8 and not query.knn and query.kind == 2 and query.fused
+diff --git a/checks/native_tests/neighbors_split_run.mojo b/checks/native_tests/neighbors_split_run.mojo
+index 59e12197ca..62f3b5485d 100644
+--- a/checks/native_tests/neighbors_split_run.mojo
++++ b/checks/native_tests/neighbors_split_run.mojo
+@@ -129,16 +129,16 @@ def fixture(unit: Int) raises:
+         require(not nc_proba_wide(narrow, False), "float32 probabilities")
+     elif unit == 4:
+         # LocalOutlierFactor requests
+-        var fit = LofFitRequest(21, 9, 4, 3, False, True, 0.0)
++        var fit = LofFitRequest(21, 9, 4, 3, False, True, True, 0.0)
+         require(fit.x == 21 and fit.rows == 9 and fit.features == 4 and fit.neighbors == 3 and not fit.unfused
+-                and fit.auto and fit.distances == 0 and fit.densities == 0 and fit.scores == 0,
++                and fit.old_items and fit.auto and fit.distances == 0 and fit.densities == 0 and fit.scores == 0,
+                 "fit request")
+         var outcome = LofFitOutcome()
+         require(outcome.status == 0 and outcome.offset == LOF_AUTO_OFFSET, "fit outcome default")
+-        var query = LofQueryRequest(1, 2, 3, 4, 5, 9, 4, 3, 9, True, LOF_RESULT_LABELS, 1.5)
++        var query = LofQueryRequest(1, 2, 3, 4, 5, 9, 4, 3, 9, True, False, LOF_RESULT_LABELS, 1.5)
+         require(query.query == 1 and query.fit_x == 2 and query.fit_distances == 3 and query.fit_densities == 4
+                 and query.rows == 5 and query.reference_rows == 9 and query.features == 4 and query.neighbors == 3
+-                and query.fit_rows == 9 and query.unfused
++                and query.fit_rows == 9 and query.unfused and not query.old_items
+                 and query.kind == LOF_RESULT_LABELS and query.shift == 1.5 and query.dst == 0, "query request")
+     elif unit == 5:
+         # RadiusNeighbors request and count
+diff --git a/checks/native_tests/neighbors_svgp.mojo b/checks/native_tests/neighbors_svgp.mojo
+index 90701402f3..6d3f2b45dd 100644
+--- a/checks/native_tests/neighbors_svgp.mojo
++++ b/checks/native_tests/neighbors_svgp.mojo
+@@ -54,7 +54,7 @@ def test_svgp() raises:
+     var variance = List[Float32](length=nq, fill=0)
+     svgp_query_run(driver, SvgpQueryRequest(Int(q.unsafe_ptr()), Int(z.unsafe_ptr()), Int(alpha.unsafe_ptr()),
+         Int(c.unsafe_ptr()), Int(mean.unsafe_ptr()), Int(variance.unsafe_ptr()), nq, m, d, gamma, kv, nv,
+-        SVGP_VARIANCE_LATENT))
++        SVGP_VARIANCE_LATENT, False))
+     for i in range(nq):  # small-loop: twenty query rows
+         var a = Float64(mean[i])
+         require(abs(a - want_mean[i]) <= 2e-3 + 2e-3 * abs(want_mean[i]),
+diff --git a/checks/native_tests/pcs_native.mojo b/checks/native_tests/pcs_native.mojo
+index e5b12809f9..444409f8fb 100644
+--- a/checks/native_tests/pcs_native.mojo
++++ b/checks/native_tests/pcs_native.mojo
+@@ -120,6 +120,7 @@ def polynomial_oracle(source: List[Float32], indices: List[Int32], signs: List[I
+ 
+ def fixture(driver: PCSNativeDriver, unit: Int) raises:
+     var profile = unit // 2
++    var old_items = unit % 2 == 0
+     var rows = 60 if profile == 0 else (0 if profile == 5 else 2)
+     var features = 6 if profile == 0 else (0 if profile == 4 else 2)
+     var degree = 1 if profile == 1 else (2 if profile == 2 or profile == 4 else 3)
+@@ -181,7 +182,7 @@ def fixture(driver: PCSNativeDriver, unit: Int) raises:
+             expected = polynomial_oracle(source, indices, signs, rows, features, plan.augmented,
+                 degree, components, gamma, coef0)
+         driver.query(plan.query(Int(source.unsafe_ptr()), ia, sa, Int(destination.unsafe_ptr()) + 4,
+-            rows, gamma, coef0))
++            rows, gamma, coef0, old_items))
+         close_values(destination, expected, rows * components, 1e-3 if profile == 0 else 0.0,
+             1e-3 if profile == 0 else 0.0, "PCS independent polynomial oracle")
+         guards(destination, "PCS output")
+diff --git a/checks/native_tests/trees_shap.mojo b/checks/native_tests/trees_shap.mojo
+index 43dcee0e6d..c3c22bea73 100644
+--- a/checks/native_tests/trees_shap.mojo
++++ b/checks/native_tests/trees_shap.mojo
+@@ -1988,7 +1988,7 @@ def test_agnostic_label_propagation() raises:
+         dist[2 * j] = a
+         dist[2 * j + 1] = Float32(1.0) - a
+     var request = LpQueryRequest(0, Int(fit.unsafe_ptr()), Int(dist.unsafe_ptr()), 0, 0, 0, _LP_FIT, LR_D, 2, False,
+-                                 0, _LP_RBF, _LP_GAMMA, False, False, False)
++                                 0, _LP_RBF, _LP_GAMMA, False, False, False, False)
+     var driver = XnDriver(xn_native_v1)
+     var x = f.x.copy()
+     var bg = f.bg.copy()
+diff --git a/checks/native_tests/xneighbors_member_im_rows.mojo b/checks/native_tests/xneighbors_member_im_rows.mojo
+index 3547420837..7fbf5cfc59 100644
+--- a/checks/native_tests/xneighbors_member_im_rows.mojo
++++ b/checks/native_tests/xneighbors_member_im_rows.mojo
+@@ -5,7 +5,7 @@ core/xneighbors_member.mojo `_rows_fold_op` for the imputer kind; neighbors/knn_
+ starting their result from the uploaded X, x_neighbors/nan_cells_device.mojo THE FOLD X WORD).
+ 
+ Claims, per column:
+-  device: (case 0, the tiled cell op; case 1, the same cell op since MOJOLEARN_XN_OLD_ITEMS was deleted 2026-12-02; case 2, the missing number 0.5
++  device: (case 0, the tiled cell op; case 1, the old-items `knn_impute_cells`; case 2, the missing number 0.5
+           masked, add_indicator) the fit's column masks over the fold word == over the host-gathered rows; the
+           transform of the test fold with the query AND the fitted rows as slot words == with both as host rows
+           (float32 bits of the whole result, indicator columns included); a test fold with no missing cell
+@@ -111,7 +111,7 @@ def _transform(driver: XnDriver, query: Int, fit: _Fit, nq: Int, nt: Int, which:
+     var width = _D + len(indicator)
+     var out = List[Float32](length=max(nq * width, 1), fill=0.0)
+     var request = ImpTransformRequest(query, fit.rows_word, Int(out.unsafe_ptr()), nq, nt, _D, _K, False, which == 2,
+-                                      0.5 if which == 2 else nan[DType.float64](), False, True)
++                                      0.5 if which == 2 else nan[DType.float64](), False, which == 1, True)
+     imp_transform_run(driver, request, fit.plan, indicator)
+     return out^
+ 
+diff --git a/checks/native_tests/xneighbors_member_label_prop.mojo b/checks/native_tests/xneighbors_member_label_prop.mojo
+index fcc690141f..8b9db12d87 100644
+--- a/checks/native_tests/xneighbors_member_label_prop.mojo
++++ b/checks/native_tests/xneighbors_member_label_prop.mojo
+@@ -7,7 +7,7 @@ mf-entries5) against the family's own public RUN (neighbors/label_propagation_ru
+ 
+ The member is handed the parameter words providers/python/member_xneighbors_boundary_door.mojo `_lp_admit` writes
+ for the estimator's defaults (LabelPropagation kernel='knn', n_neighbors 7, tol 1e-3, max_iter 1000;
+-LabelSpreading kernel='rbf', gamma 20, alpha 0.2, max_iter 30), every arm off (unfused, raw graph,
++LabelSpreading kernel='rbf', gamma 20, alpha 0.2, max_iter 30), every arm off (unfused, old items, raw graph,
+ dense proba). The direct RUN is called with the same words and the marker word = the class count (every row
+ labeled), as the door's fit of the same codes computes it. The rows are a fixed generator's (no fixture).
+ 
+@@ -218,7 +218,7 @@ def _direct(kind: Int, knn: Bool, x: List[Float32], codes: List[Int32], q: List[
+     var driver = XnDriver(xn_native_v1)
+     var request = LpFitRequest(Int(x.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(out.dist.unsafe_ptr()),
+         Int(out.codes.unsafe_ptr()), _N, _D, _C, _C, spreading, knn, k, 0 if knn else _RBF,
+-        0.0 if knn else 20.0, False, words[6], words[7], 0.001, Int(words[9]), False)
++        0.0 if knn else 20.0, False, words[6], words[7], 0.001, Int(words[9]), False, False)
+     var outcome = lp_fit_run(driver, request)
+     require(outcome.status == 0, "the direct fit refused finite rows")
+     out.iterations = outcome.iterations
+@@ -226,7 +226,7 @@ def _direct(kind: Int, knn: Bool, x: List[Float32], codes: List[Int32], q: List[
+     out.proba = List[Float32](length=_Q * _C, fill=Float32(0.0))
+     var query = LpQueryRequest(Int(q.unsafe_ptr()), Int(x.unsafe_ptr()), Int(out.dist.unsafe_ptr()), 0,
+         Int(out.predicted.unsafe_ptr()), _Q, _N, _D, _C, knn, k, 0 if knn else _RBF, 0.0 if knn else 20.0,
+-        False, True, False)
++        False, True, False, False)
+     require(lp_query_run(driver, query) == 0, "the direct predict refused finite rows")
+     query.want_labels = False
+     query.labels = 0
+@@ -360,12 +360,12 @@ def test_lp_member_unlabeled_marker() raises:
+     var driver = XnDriver(xn_native_v1)
+     var request = LpFitRequest(Int(x.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(dist.unsafe_ptr()),
+         Int(trans.unsafe_ptr()), _N, _D, _C, 0, False, True, k, 0, 0.0, False, words[6], words[7], 0.001,
+-        Int(words[9]), False)
++        Int(words[9]), False, False)
+     var outcome = lp_fit_run(driver, request)
+     require(outcome.status == 0, "the direct fit refused finite rows")
+     var predicted = List[Int32](length=_Q, fill=Int32(0))
+     var query = LpQueryRequest(Int(q.unsafe_ptr()), Int(x.unsafe_ptr()), Int(dist.unsafe_ptr()), 0,
+-        Int(predicted.unsafe_ptr()), _Q, _N, _D, _C, True, k, 0, 0.0, False, True, False)
++        Int(predicted.unsafe_ptr()), _Q, _N, _D, _C, True, k, 0, 0.0, False, True, False, False)
+     require(lp_query_run(driver, query) == 0, "the direct predict refused finite rows")
+     var state = _new(words)
+     try:
+diff --git a/checks/native_tests/xneighbors_member_lp_rows.mojo b/checks/native_tests/xneighbors_member_lp_rows.mojo
+index 7527c9f8ca..075730a8e3 100644
+--- a/checks/native_tests/xneighbors_member_lp_rows.mojo
++++ b/checks/native_tests/xneighbors_member_lp_rows.mojo
+@@ -112,7 +112,7 @@ def _fit(driver: XnDriver, x_word: Int, codes: List[Int32], rows: Int, unit: Int
+     var alpha = xn_f32_word(0.2) if spreading else 0.0
+     var request = LpFitRequest(x_word, Int(codes.unsafe_ptr()), Int(fit.dist.unsafe_ptr()),
+         Int(fit.codes.unsafe_ptr()), rows, _D, _C, _MARKER, spreading, knn, fit.k, 0 if knn else _RBF,
+-        0.0 if knn else 20.0, False, weight, alpha, 0.001, 30 if spreading else 1000, False)
++        0.0 if knn else 20.0, False, weight, alpha, 0.001, 30 if spreading else 1000, False, False)
+     var outcome = lp_fit_run(driver, request)
+     require(outcome.status == 0, "the fit refused finite rows")
+     fit.iterations = outcome.iterations
+@@ -128,7 +128,7 @@ def _query(driver: XnDriver, query: Int, fit_x: Int, fit: _Fit, nq: Int, nt: Int
+     var predicted = List[Int32](length=nq, fill=0)
+     var request = LpQueryRequest(query, fit_x, Int(fit.dist.unsafe_ptr()), 0 if labels else Int(proba.unsafe_ptr()),
+         Int(predicted.unsafe_ptr()) if labels else 0, nq, nt, _D, _C, knn, fit.k, 0 if knn else _RBF,
+-        0.0 if knn else 20.0, False, labels, False)
++        0.0 if knn else 20.0, False, labels, False, False)
+     require(lp_query_run(driver, request) == 0, "the query refused finite rows")
+     if not labels:
+         return proba^
+diff --git a/checks/native_tests/xneighbors_member_rows.mojo b/checks/native_tests/xneighbors_member_rows.mojo
+index ecfe3d330f..975555d8cf 100644
+--- a/checks/native_tests/xneighbors_member_rows.mojo
++++ b/checks/native_tests/xneighbors_member_rows.mojo
+@@ -6,7 +6,7 @@
+ 
+ A LocalOutlierFactor fold fit keeps its fold's rows resident in the x_prep store slot it took them into, and every
+ later query reads the fitted rows from that slot (a negative X word). Claims, per column:
+-  device: (case 0, fused tiled k-NN; case 1, the same since MOJOLEARN_XN_OLD_ITEMS deleted 2026-12-02 (lane owed-deletions)) the fit over the fold word == the fit over
++  device: (case 0, fused tiled k-NN; case 1, the old-items `knn_sq`) the fit over the fold word == the fit over
+           the host-gathered rows (root distances, densities, scores bits, offset bits); score_samples and
+           decision_function of the test fold, with the query AND the fitted rows as slot words == with both as
+           host rows (float32 bits); OneClassSVM's support-vector gather over the fold word == the host rows
+@@ -87,10 +87,10 @@ struct _Fit(Movable):
+         self.offset = 0.0
+ 
+ 
+-def _fit(driver: XnDriver, x_word: Int, rows: Int) raises -> _Fit:
++def _fit(driver: XnDriver, x_word: Int, rows: Int, old_items: Bool) raises -> _Fit:
+     """The member's `_lof_fit` RUN (contamination 0.1)."""
+     var fit = _Fit(rows)
+-    var request = LofFitRequest(x_word, rows, _D, _K, False, False, 0.1)
++    var request = LofFitRequest(x_word, rows, _D, _K, False, old_items, False, 0.1)
+     request.distances = Int(fit.distances.unsafe_ptr())
+     request.densities = Int(fit.densities.unsafe_ptr())
+     request.scores = Int(fit.scores.unsafe_ptr())
+@@ -100,12 +100,12 @@ def _fit(driver: XnDriver, x_word: Int, rows: Int) raises -> _Fit:
+     return fit^
+ 
+ 
+-def _query(driver: XnDriver, query: Int, fit_x: Int, fit: _Fit, nq: Int, nt: Int,
++def _query(driver: XnDriver, query: Int, fit_x: Int, fit: _Fit, nq: Int, nt: Int, old_items: Bool,
+            kind: Int) raises -> List[Float32]:
+     """The member's `_lof_query` RUN (score_samples or decision_function)."""
+     var out = List[Float32](length=nq, fill=0.0)
+     var request = LofQueryRequest(query, fit_x, Int(fit.distances.unsafe_ptr()), Int(fit.densities.unsafe_ptr()),
+-        nq, nt, _D, _K, nt, False, kind, 0.0 if kind == LOF_RESULT_SCORES else -fit.offset)
++        nq, nt, _D, _K, nt, False, old_items, kind, 0.0 if kind == LOF_RESULT_SCORES else -fit.offset)
+     request.dst = Int(out.unsafe_ptr())
+     require(lof_query_run(driver, request) == 0, "the query refused finite rows")
+     return out^
+@@ -132,7 +132,7 @@ def _host_case(unit: Int) raises:
+         var taken = List[Float32](length=n * _D, fill=0.0)
+         member_fold_take_f32(Int(x.unsafe_ptr()), Int(index.unsafe_ptr()), n, _D, Int(taken.unsafe_ptr()))
+         _same_f32(taken, _serial(x, index), "host take of the fold")
+-        var fit = _fit(XnDriver(xn_host_v1), Int(taken.unsafe_ptr()), n)
++        var fit = _fit(XnDriver(xn_host_v1), Int(taken.unsafe_ptr()), n, unit == 1)
+         _ = fit^
+         _ = x^
+         _ = taken^
+@@ -141,6 +141,7 @@ def _host_case(unit: Int) raises:
+ def _device_case(unit: Int) raises:
+     comptime if not CPU_COLUMN_BUILD:
+         var driver = XnDriver(xn_device_v1)
++        var old_items = unit == 1
+         var x = _x()
+         var train = _index(True)
+         var test = _index(False)
+@@ -155,15 +156,15 @@ def _device_case(unit: Int) raises:
+         var test_slot = store[].take_rows(store_ctx, base, _D, Int(test.unsafe_ptr()), nq)
+         var failure = String("")
+         try:
+-            var host_fit = _fit(driver, Int(train_rows.unsafe_ptr()), nt)
+-            var fold_fit = _fit(driver, fold_x_word(train_slot), nt)
++            var host_fit = _fit(driver, Int(train_rows.unsafe_ptr()), nt, old_items)
++            var fold_fit = _fit(driver, fold_x_word(train_slot), nt, old_items)
+             _same_fit(fold_fit, host_fit)
+             for kind in range(2):  # small-loop(score_samples, then decision_function)
+                 var which = LOF_RESULT_SCORES if kind == 0 else LOF_RESULT_DECISION
+                 var resident = _query(driver, fold_x_word(test_slot), fold_x_word(train_slot), fold_fit, nq, nt,
+-                                      which)
++                                      old_items, which)
+                 var host = _query(driver, Int(test_rows.unsafe_ptr()), Int(train_rows.unsafe_ptr()), host_fit,
+-                                  nq, nt, which)
++                                  nq, nt, old_items, which)
+                 _same_f32(resident, host, "query over the resident fitted rows")
+             # The export's download: `take_rows` with the identity index over the slot word.
+             var identity = List[Int32](capacity=nt)
+diff --git a/core/env_int_once.mojo b/core/env_int_once.mojo
+index f2e1fea465..c36348b676 100644
+--- a/core/env_int_once.mojo
++++ b/core/env_int_once.mojo
+@@ -6,7 +6,8 @@
+ value) and `env_text_once` (the raw text) read their variable the first time
+ any thread of the process asks and never again. Route switches the UNPACK
+ doors consulted with `String(getenv(...).strip())` at every public call
+-(MOJOLEARN_XPREP_PROFILE, MOJOLEARN_XPREP_R3_OFF, ...)
++(MOJOLEARN_ARENA_RANGES, MOJOLEARN_XPREP_BLOCKED, MOJOLEARN_SCALER_DIRECT,
++MOJOLEARN_XPREP_PROFILE, MOJOLEARN_XPREP_R3_OFF, MOJOLEARN_XN_OLD_ITEMS, ...)
+ use them: tests and A/B tools set a switch in the environment of the process
+ they start (python/mojolearn/tests/_fresh_env.py), never inside a running
+ process (AGENTS.md: verify and its tools never steer the product).
+diff --git a/core/env_switches.mojo b/core/env_switches.mojo
+index 4aa8452aa1..3baef60597 100644
+--- a/core/env_switches.mojo
++++ b/core/env_switches.mojo
+@@ -20,6 +20,10 @@ def xprep_profile_on() -> Bool:
+     return env_is_once["MojolearnEnvXprepProfileOnV1"]("MOJOLEARN_XPREP_PROFILE", "1", False)
+ 
+ 
++def xn_old_items_on() -> Bool:
++    """MOJOLEARN_XN_OLD_ITEMS == "1": the x_neighbors old item lists."""
++    return env_is_once["MojolearnEnvXnOldItemsOnV1"]("MOJOLEARN_XN_OLD_ITEMS", "1", False)
++
+ 
+ def xprep_r3_off_text() -> String:
+     """MOJOLEARN_XPREP_R3_OFF's raw text ("" when unset): the R3 transport names turned off."""
+diff --git a/core/kpca_native_plan.mojo b/core/kpca_native_plan.mojo
+index 6a3ab4f4a1..bba89fba27 100644
+--- a/core/kpca_native_plan.mojo
++++ b/core/kpca_native_plan.mojo
+@@ -155,7 +155,7 @@ struct KPCACenteredQuery(Movable):
+     var centered: KPCAScratch
+ 
+     def __init__(out self, driver: KPCANeighborDriver, r: KPCAQueryRequest) raises:
+-        # The centered query (an empty query or no components). All
++        # The old-items route is retained as its original sequence. All
+         # private host stores are native owners, with unchanged Xn copies.
+         var kernel: Optional[KPCAScratch] = None
+         var address = r.source
+diff --git a/core/lof_plan.mojo b/core/lof_plan.mojo
+index 1d1887b47d..ab4dc7522e 100644
+--- a/core/lof_plan.mojo
++++ b/core/lof_plan.mojo
+@@ -46,6 +46,7 @@ struct LofPlan(Movable):
+     var neighbors: Int
+     var exclude_self: Bool
+     var unfused: Bool
++    var old_items: Bool
+     var squared: List[Float32]
+     var indices: List[Int32]
+     var distances: List[Float32]
+@@ -54,13 +55,14 @@ struct LofPlan(Movable):
+     var decisions: List[Float32]
+ 
+     def __init__(out self, rows: Int, reference_rows: Int, features: Int,
+-        neighbors: Int, exclude_self: Bool, unfused: Bool = False):
++        neighbors: Int, exclude_self: Bool, unfused: Bool = False, old_items: Bool = False):
+         self.rows = rows
+         self.reference_rows = reference_rows
+         self.features = features
+         self.neighbors = neighbors
+         self.exclude_self = exclude_self
+         self.unfused = unfused
++        self.old_items = old_items
+         self.squared = List[Float32]()
+         self.indices = List[Int32]()
+         self.distances = List[Float32]()
+@@ -88,9 +90,7 @@ struct LofPlan(Movable):
+             var a: Array[Int, 4] = [query, reference, lof_f32_address(self.squared), lof_i32_address(self.indices)]
+             var p: Array[Int, 6] = [self.rows, self.reference_rows, self.features,
+                 self.neighbors, Int(self.exclude_self), Int(status.unsafe_ptr())]
+-            # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-            # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+-            _ = driver.run("knn_sq_tiled", a, p, f)
++            _ = driver.run("knn_sq" if self.old_items else "knn_sq_tiled", a, p, f)
+         return Int(status[0])
+ 
+     def roots(mut self, driver: XnDriver, dst: Int) raises:
+diff --git a/core/pcs_native_api.mojo b/core/pcs_native_api.mojo
+index 9f417cdf72..541a6d3a0d 100644
+--- a/core/pcs_native_api.mojo
++++ b/core/pcs_native_api.mojo
+@@ -46,6 +46,7 @@ struct PCSQueryRequest(Copyable, Movable):
+     var degree: Int
+     var gamma: Float32
+     var coef0: Float32
++    var old_items: Bool
+ 
+ 
+ struct PCSFitPlan(Copyable, Movable):
+@@ -76,9 +77,9 @@ struct PCSFitPlan(Copyable, Movable):
+             raise Error("ValueError: PolynomialCountSketch hash tables do not match the fitted features")
+ 
+     def query(self, source: Int, indices: Int, signs: Int, dst: Int, rows: Int,
+-              gamma: Float64, coef0: Float64) -> PCSQueryRequest:
++              gamma: Float64, coef0: Float64, old_items: Bool) -> PCSQueryRequest:
+         return PCSQueryRequest(source, indices, signs, dst, rows, self.features, self.augmented,
+-            self.options.components, self.options.degree, Float32(gamma), Float32(coef0))
++            self.options.components, self.options.degree, Float32(gamma), Float32(coef0), old_items)
+ 
+ 
+ @fieldwise_init
+@@ -104,6 +105,5 @@ struct PCSNativeDriver(Copyable, Movable):
+         var p: Array[Int, 5] = [request.rows, request.features, request.augmented,
+             request.components, request.degree]
+         var f: Array[Float64, 2] = [Float64(request.gamma), Float64(request.coef0)]
+-        # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-        # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+-        _ = self.native.run("pcs_resident", a, p, f)
++        var name = String("pcs") if request.old_items else String("pcs_resident")
++        _ = self.native.run(name, a, p, f)
+diff --git a/core/xneighbors_member.mojo b/core/xneighbors_member.mojo
+index 79f80c8895..0d855bd9c2 100644
+--- a/core/xneighbors_member.mojo
++++ b/core/xneighbors_member.mojo
+@@ -50,8 +50,8 @@ LocalOutlierFactor (kind 1). RUN: neighbors/lof_run.mojo (`lof_fit_run`,
+ (bindings/neighbors_local_native_door.mojo `_lof_fit`, `_lof_query`) runs
+ them. MEMBER_OP_NEW parameters (count 7): [0] kind 1, [1] n_neighbors, [2]
+ novelty (0 / 1), [3] contamination 'auto' (0 / 1), [4] contamination (when
+-not auto), [5] the unfused-kNN switch (the context flag the door reads),
+-[6] reserved, 0 (was the old-items switch, deleted 2026-12-02). Views: X float32 rows x features (host,
++not auto), [5] the unfused-kNN switch, [6] the old-items switch (the two
++context flags the door reads). Views: X float32 rows x features (host,
+ dense; no y, no weights, no index, no device view). FIT with `fit_output =
+ MEMBER_OP_PREDICT` (novelty 0 only: fit_predict) also writes the fit rows'
+ labels to `dst` as int64 (-1 outlier, 1 inlier), rows x 1. With novelty 1:
+@@ -72,7 +72,7 @@ kernel code (the family's `family_svc_xn_kernels` code), [2] nu, [3] degree,
+ features), [6] gamma value, [7] the solve's iteration cap (max_iter, or
+ 10000000 for -1), [8] tol, [9] the solve (svm/svc_ocsvm_native_run.mojo
+ OC_SOLVE_*), [10] the resident solve's fast tier (0 / 1), [11] the image's
+-fused labels (0 / 1), [12] reserved, 0 (was the old-items switch, deleted 2026-12-02),
++fused labels (0 / 1), [12] the old-items switch (`family_svc_xn_old_items`),
+ [13] a precomputed kernel (lane mf-nbr6: X is the square Gram matrix, the
+ Gram solve, no support vectors kept (supports x 0), queries on the support
+ columns, OC_QUERY_GRAM_PRECOMPUTED). Views: X float32
+@@ -94,8 +94,8 @@ the eigensolver image's KernelPCA entry, `third` = that image's reduction
+ entry. MEMBER_OP_NEW parameters (count 11): [0] kind 3, [1] kernel code (the
+ `kpca_kernels` table), [2] n_components (-1 None), [3] eigen_solver 'auto'
+ (0 / 1), [4] the image's resident route (0 / 1), [5] gamma given (0: 1 /
+-features), [6] gamma, [7] degree, [8] coef0, [9] remove_zero_eig, [10]
+-reserved, 0 (was the old-items switch, deleted 2026-12-02). A precomputed kernel is the kernel word
++features), [6] gamma, [7] degree, [8] coef0, [9] remove_zero_eig, [10] the
++old-items switch (`kpca_old_items`). A precomputed kernel is the kernel word
+ KPCA_PRECOMPUTED (lane mf-nbr6): a square X at fit, queries of one column per
+ fitted row, in `kpca_fit` / `kpca_transform`'s words.
+ Views: X float32 rows x features (host, dense; no y, weights, index or
+@@ -115,7 +115,7 @@ bindings/neighbors_native_pack.mojo `_pcs_transform` run them. MEMBER_OP_NEW
+ parameters (count 7): [0] kind 4, [1] degree, [2] n_components, [3] gamma,
+ [4] coef0, [5] the seed word (`pcs_seed_unpack` of the door's `pcs_seed`:
+ an exact int, or ONE native draw from a RandomState / None made at the
+-admission), [6] reserved, 0 (was the old-items switch). Views: fit
++admission), [6] the old-items switch (`MOJOLEARN_XN_OLD_ITEMS`). Views: fit
+ reads only the width of X; transform X float32 rows x features -> float32
+ rows x n_components (host, dense). OUTPUTS answers n_components with no
+ state. Blocks: 64 indexHash int32 degree x augmented, 65 bitHash int32 degree
+@@ -158,7 +158,7 @@ state (the door builds it per transform). MEMBER_OP_NEW parameters (count
+ 10): [0] kind 9, [1] n_neighbors, [2] weights 'distance' (0 / 1), [3]
+ missing_values is a number (0: NaN), [4] that number as a float32 word, [5]
+ keep_empty_features, [6] add_indicator, [7] the uncompact-impute switch, [8]
+-reserved, 0 (was the old-items switch), [9] the image's lean
++the old-items switch (the door's `family_xn_loc_flags`), [9] the image's lean
+ fit entry (`x_neighbors_nc_fit_lean`). An n_neighbors below 1 fits and is
+ refused at transform, as the door. Views: X float32 rows x features
+ (host, dense) -> float32 rows x (kept columns + one indicator column per
+@@ -176,8 +176,8 @@ fit) and `svgp_query_run` (the mean), over the x_neighbors entry, as
+ bindings/neighbors_graph_native_door.mojo `_svgp_fit` / `_svgp_query` run
+ them. MEMBER_OP_NEW parameters (count 10): [0] kind 10, [1] n_inducing, [2]
+ gamma (`_svgp_gamma`: 1 / (2 lengthscale^2)), [3] kernel_variance, [4]
+-noise_variance, [5] jitter, [6] reserved, 0 (was the
+-old-items switch), [7] the address of caller-given inducing points
++noise_variance, [5] jitter, [6] the old-items switch
++(`family_svc_xn_old_items`), [7] the address of caller-given inducing points
+ (float32 C order, admitted and pinned with the plan at UNPACK; 0: the rows
+ are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Views: X float32 rows x features, y float32
+ rows x 1 (host, dense; no weights, index or device view). PREDICT writes the
+@@ -204,7 +204,7 @@ word is the class count (every row labeled). MEMBER_OP_NEW parameters (count
+ raw-graph switch (`x_neighbors_classical_graph_normalization`), [6] the
+ label step's clamp weight (1 for propagation, `xn_lp_static_weight(alpha)`
+ for spreading), [7] alpha as the float32 word (0 for propagation), [8] tol,
+-[9] max_iter, [10] the unfused-kNN arm, [11] reserved, 0 (was the old-items arm), [12] the
++[9] max_iter, [10] the unfused-kNN arm, [11] the old-items arm, [12] the
+ image's dense-proba operation (`lp_dense_available`), [13] the marker code. Views: X float32 rows
+ x features, y int32 codes rows x 1 (host, dense; no weights, index or
+ device view; every class present). PREDICT int32 codes rows x 1;
+@@ -403,6 +403,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+     var auto: Bool
+     var contamination: Float64
+     var unfused: Bool
++    var old_items: Bool
+     var neighbors: Int
+     var offset: Float64
+     var rows_addr: Int
+@@ -431,6 +432,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+     var oc_solve: Int
+     var oc_fast: Bool
+     var oc_labels: Bool
++    var oc_old_items: Bool
+     var oc_precomputed: Bool
+     var oc_gamma: Float64
+     var oc_rho: Float64
+@@ -450,6 +452,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+     var kp_degree: Int
+     var kp_coef0: Float64
+     var kp_remove_zero: Bool
++    var kp_old_items: Bool
+     var kp_gamma: Float64
+     var kp_kept: Int
+     var kp_values: List[Float32]
+@@ -464,6 +467,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+     var pc_gamma: Float64
+     var pc_coef0: Float64
+     var pc_seed: Int
++    var pc_old_items: Bool
+     var pc_augmented: Int
+     var pc_indices: List[Int32]
+     var pc_signs: List[Int32]
+@@ -490,6 +494,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+     var im_keep_empty: Bool
+     var im_indicator: Bool
+     var im_uncompact: Bool
++    var im_old_items: Bool
+     var im_lean: Bool
+     var im_valid: List[Int32]
+     var im_miss: List[Int]
+@@ -501,6 +506,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+     var sv_kernel_variance: Float64
+     var sv_noise_variance: Float64
+     var sv_jitter: Float64
++    var sv_old_items: Bool
+     var sv_given: Int
+     var sv_given_rows: Int
+     var sv_given_cols: Int
+@@ -525,6 +531,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+     var lp_tol: Float64
+     var lp_max_iter: Int
+     var lp_unfused: Bool
++    var lp_old: Bool
+     var lp_fused: Bool
+     var lp_marker: Int
+     var lp_k: Int
+@@ -559,6 +566,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+         self.auto = True
+         self.contamination = 0.0
+         self.unfused = False
++        self.old_items = False
+         self.neighbors = 0
+         self.offset = 0.0
+         self.rows_addr = 0
+@@ -580,6 +588,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+         self.oc_solve = 0
+         self.oc_fast = False
+         self.oc_labels = False
++        self.oc_old_items = False
+         self.oc_precomputed = False
+         self.oc_gamma = 0.0
+         self.oc_rho = 0.0
+@@ -597,6 +606,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+         self.kp_degree = 3
+         self.kp_coef0 = 1.0
+         self.kp_remove_zero = False
++        self.kp_old_items = False
+         self.kp_gamma = 0.0
+         self.kp_kept = 0
+         self.kp_values = List[Float32]()
+@@ -610,6 +620,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+         self.pc_gamma = 1.0
+         self.pc_coef0 = 0.0
+         self.pc_seed = 0
++        self.pc_old_items = False
+         self.pc_augmented = 0
+         self.pc_indices = List[Int32]()
+         self.pc_signs = List[Int32]()
+@@ -631,6 +642,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+         self.im_keep_empty = False
+         self.im_indicator = False
+         self.im_uncompact = False
++        self.im_old_items = False
+         self.im_lean = False
+         self.im_valid = List[Int32]()
+         self.im_miss = List[Int]()
+@@ -641,6 +653,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+         self.sv_kernel_variance = 1.0
+         self.sv_noise_variance = 1.0
+         self.sv_jitter = 0.0
++        self.sv_old_items = False
+         self.sv_given = 0
+         self.sv_given_rows = 0
+         self.sv_given_cols = 0
+@@ -662,6 +675,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
+         self.lp_tol = 0.001
+         self.lp_max_iter = 1000
+         self.lp_unfused = False
++        self.lp_old = False
+         self.lp_marker = -1
+         self.lp_fused = False
+         self.lp_k = 0
+@@ -784,6 +798,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
+             slot[].oc_solve = Int(words[9])
+             slot[].oc_fast = words[10] != 0.0
+             slot[].oc_labels = words[11] != 0.0
++            slot[].oc_old_items = words[12] != 0.0
+             slot[].oc_precomputed = words[13] != 0.0
+         elif slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
+             slot[].kp_kernel = Int(words[1])
+@@ -795,12 +810,14 @@ def _mint(words: _F64P, count: Int) raises -> Int:
+             slot[].kp_degree = Int(words[7])
+             slot[].kp_coef0 = words[8]
+             slot[].kp_remove_zero = words[9] != 0.0
++            slot[].kp_old_items = words[10] != 0.0
+         elif slot[].kind == XNEIGHBORS_KIND_PCS:
+             slot[].pc_degree = Int(words[1])
+             slot[].pc_components = Int(words[2])
+             slot[].pc_gamma = words[3]
+             slot[].pc_coef0 = words[4]
+             slot[].pc_seed = Int(words[5])
++            slot[].pc_old_items = words[6] != 0.0
+         elif slot[].kind == XNEIGHBORS_KIND_ACHI2:
+             slot[].ac_steps = Int(words[1])
+             slot[].ac_interval = words[2]
+@@ -819,6 +836,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
+             slot[].im_keep_empty = words[5] != 0.0
+             slot[].im_indicator = words[6] != 0.0
+             slot[].im_uncompact = words[7] != 0.0
++            slot[].im_old_items = (words[8] != 0.0) and not slot[].im_uncompact
+             slot[].im_lean = words[9] != 0.0
+         elif slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
+             slot[].lp_knn = words[1] != 0.0
+@@ -831,6 +849,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
+             slot[].lp_tol = words[8]
+             slot[].lp_max_iter = Int(words[9])
+             slot[].lp_unfused = words[10] != 0.0
++            slot[].lp_old = words[11] != 0.0
+             slot[].lp_fused = words[12] != 0.0
+             slot[].lp_marker = Int(words[LP_MARKER_WORD])
+         elif slot[].kind == XNEIGHBORS_KIND_SVGP:
+@@ -839,6 +858,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
+             slot[].sv_kernel_variance = words[3]
+             slot[].sv_noise_variance = words[4]
+             slot[].sv_jitter = words[5]
++            slot[].sv_old_items = words[6] != 0.0
+             slot[].sv_given = Int(words[7])
+             slot[].sv_given_rows = Int(words[8])
+             slot[].sv_given_cols = Int(words[9])
+@@ -848,6 +868,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
+             slot[].auto = words[3] != 0.0
+             slot[].contamination = words[4]
+             slot[].unfused = words[5] != 0.0
++            slot[].old_items = (words[6] != 0.0) and not slot[].unfused
+         return slot[].generation * _INDEX_SPAN + index + 1
+     finally:
+         shared_slot_unlock(lock)
+@@ -1380,7 +1401,7 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
+     slot[].distances = List[Float32](length=rows * k, fill=Float32(0.0))
+     slot[].densities = List[Float32](length=rows, fill=Float32(0.0))
+     slot[].scores = List[Float32](length=rows, fill=Float32(0.0))
+-    var request = LofFitRequest(call[].x.data, rows, features, k, slot[].unfused,
++    var request = LofFitRequest(call[].x.data, rows, features, k, slot[].unfused, slot[].old_items,
+         slot[].auto, slot[].contamination)
+     request.distances = Int(slot[].distances.unsafe_ptr())
+     request.densities = Int(slot[].densities.unsafe_ptr())
+@@ -1414,7 +1435,7 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
+         raise Error("ValueError: the result buffer holds one value per row of X")
+     var request = LofQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].distances.unsafe_ptr()),
+         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
+-        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
++        slot[].unfused, slot[].old_items, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
+     request.dst = call[].dst.data
+     var status = lof_query_run(XnDriver(call[].route.entry.call), request)
+     admitted_finite_refuse(status, estimator)
+@@ -1625,7 +1646,7 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
+         request.path = OC_QUERY_GRAM_PRECOMPUTED
+         request.support = Int(slot[].oc_support.unsafe_ptr())
+         request.support_count = len(slot[].oc_support)
+-    elif supports > 0 and rows > 0:
++    elif supports > 0 and rows > 0 and not slot[].oc_old_items:
+         request.path = OC_QUERY_KERNEL_PRODUCT
+         if labels and slot[].oc_labels:
+             request.offset = slot[].oc_rho
+@@ -1802,8 +1823,8 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
+ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
+     """`KernelPCA.transform` (`kpca_transform`): the scaled alphas (computed
+     once per fitted state here; the door recomputes them per call), then the
+-    fused query, or the centered query and its finish (an empty query or no
+-    components)."""
++    fused query, or the centered query and its finish (the old-items switch,
++    an empty query or no components)."""
+     var estimator = _name(slot)
+     if not slot[].fitted:
+         raise Error("NotFittedError: mojolearn: call fit before transform")
+@@ -1829,7 +1850,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
+         slot[].kp_alphas_ready = True
+     var options = KPCAKernelOptions(slot[].kp_kernel, slot[].kp_degree, slot[].kp_gamma, slot[].kp_coef0)
+     var alphas = Int(slot[].kp_alphas.unsafe_ptr())
+-    if rows != 0 and count != 0:
++    if rows != 0 and count != 0 and not slot[].kp_old_items:
+         near.fused_query(KPCAQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].kp_columns.unsafe_ptr()),
+             Int(slot[].kp_total.unsafe_ptr()), alphas, call[].dst.data, rows, slot[].rows, call[].x.cols, count,
+             options^))
+@@ -1973,7 +1994,7 @@ def _pc_transform(slot: _SlotPtr, call: _CallPtr) raises:
+     var plan = _pc_plan(slot)
+     var driver = PCSNativeDriver(XnDriver(call[].route.entry.call))
+     driver.query(plan.query(call[].x.data, Int(slot[].pc_indices.unsafe_ptr()), Int(slot[].pc_signs.unsafe_ptr()),
+-        call[].dst.data, rows, slot[].pc_gamma, slot[].pc_coef0))
++        call[].dst.data, rows, slot[].pc_gamma, slot[].pc_coef0, slot[].pc_old_items))
+ 
+ 
+ def _pc_export(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -2308,7 +2329,7 @@ def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
+         raise Error("ValueError: the transform buffer holds " + String(width) + " columns per row of X")
+     var request = ImpTransformRequest(call[].x.data, slot[].rows_addr, call[].dst.data, rows, slot[].rows, features,
+         slot[].im_k, slot[].im_distance, slot[].im_mask and rows * features != 0, slot[].im_missing,
+-        slot[].im_uncompact, slot[].im_keep_empty)
++        slot[].im_uncompact, slot[].im_old_items, slot[].im_keep_empty)
+     var driver = XnDriver(call[].route.entry.call)
+     if slot[].im_indicator and rows != 0 and len(slot[].im_miss) > 0:
+         imp_transform_run(driver, request, slot[].im_plan, slot[].im_miss)
+@@ -2463,7 +2484,7 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
+         raise Error("ValueError: the prediction buffer holds one column per row of X")
+     svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, Int(slot[].sv_z.unsafe_ptr()),
+         Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, 0, rows, slot[].sv_m,
+-        slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, 0.0, SVGP_VARIANCE_NONE))
++        slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, 0.0, SVGP_VARIANCE_NONE, slot[].sv_old_items))
+ 
+ 
+ def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -2540,6 +2561,15 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
+ # ------------------------------------------------------------ LabelPropagation / LabelSpreading
+ 
+ 
++def _lp_fit_old_items(slot: _SlotPtr) -> Bool:
++    """The fit's old-items arm as the door's `_lp_fit` reads it: the compact
++    kNN graph unless unfused; the RBF graph only for spreading's normalized
++    Laplacian (not raw)."""
++    if slot[].lp_knn:
++        return slot[].lp_old and not slot[].lp_unfused
++    return slot[].lp_old and slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING and not slot[].lp_raw
++
++
+ def _lp_codes_check(codes: Int, rows: Int, classes: Int, marker: Int, estimator: String) raises:
+     """Every code in 0 .. classes-1 and every class but the unlabeled
+     marker (`marker`, -1: none) present in the fit rows: the estimator fits
+@@ -2637,7 +2667,8 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
+     var request = LpFitRequest(call[].x.data, call[].y.data, Int(slot[].lp_dist.unsafe_ptr()),
+         Int(slot[].lp_codes.unsafe_ptr()), rows, features, classes, marker_word,
+         slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING, slot[].lp_knn, k, slot[].lp_kernel, slot[].lp_gamma,
+-        slot[].lp_raw, slot[].lp_weight, slot[].lp_alpha, slot[].lp_tol, slot[].lp_max_iter, slot[].lp_unfused)
++        slot[].lp_raw, slot[].lp_weight, slot[].lp_alpha, slot[].lp_tol, slot[].lp_max_iter, slot[].lp_unfused,
++        _lp_fit_old_items(slot))
+     var outcome = lp_fit_run(XnDriver(call[].route.entry.call), request)
+     if outcome.status != 0:
+         admitted_finite_refuse(outcome.status, estimator)
+@@ -2651,8 +2682,8 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
+ 
+ def _lp_request(slot: _SlotPtr, call: _CallPtr, want_labels: Bool) raises -> LpQueryRequest:
+     """`lp_query_unpack`'s words (bindings/neighbors_lp_query_unpack.mojo)
+-    over the fitted state: the query reads the unfused arm only on the
+-    compact kNN graph, the image's dense-proba operation only
++    over the fitted state: the query reads the old-items arm and the unfused
++    arm only on the compact kNN graph, the image's dense-proba operation only
+     on the RBF kernel. `q`, `dst` / `labels` are set by the caller."""
+     var estimator = _name(slot)
+     if not slot[].fitted:
+@@ -2664,11 +2695,13 @@ def _lp_request(slot: _SlotPtr, call: _CallPtr, want_labels: Bool) raises -> LpQ
+             + " is expecting " + String(slot[].features) + " features as input.")
+     var knn = slot[].lp_knn
+     var unfused = knn and slot[].lp_unfused
++    var old_items = knn and slot[].lp_old and not slot[].lp_unfused
+     var kind = 0 if knn else slot[].lp_kernel
+     var gamma = 0.0 if knn else slot[].lp_gamma
+     var fused = (not knn) and slot[].lp_fused
+     return LpQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].lp_dist.unsafe_ptr()), 0, 0, call[].x.rows,
+-        slot[].rows, slot[].features, slot[].classes, knn, slot[].lp_k, kind, gamma, fused, want_labels, unfused)
++        slot[].rows, slot[].features, slot[].classes, knn, slot[].lp_k, kind, gamma, fused, want_labels, unfused,
++        old_items)
+ 
+ 
+ def _lp_predict(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -3004,7 +3037,7 @@ def _new(call: _CallPtr) raises:
+     elif kind == XNEIGHBORS_KIND_OCSVM:
+         if call[].param_count != 14:
+             raise Error("member ABI: a OneClassSVM member takes fourteen parameters (kind, kernel, nu, degree, "
+-                + "coef0, gamma mode, gamma, max_iter cap, tol, solve, fast, fused labels, reserved, precomputed)")
++                + "coef0, gamma mode, gamma, max_iter cap, tol, solve, fast, fused labels, old_items, precomputed)")
+         if words[13] != 0.0 and words[9] != Float64(OC_SOLVE_GRAM):
+             raise Error("member ABI: a precomputed OneClassSVM member solves on its Gram matrix")
+         if words[5] != 0.0 and words[5] != 1.0 and words[5] != 2.0:
+@@ -3012,11 +3045,11 @@ def _new(call: _CallPtr) raises:
+     elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
+         if call[].param_count != 11:
+             raise Error("member ABI: a KernelPCA member takes eleven parameters (kind, kernel, n_components, "
+-                + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, reserved)")
++                + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, old_items)")
+     elif kind == XNEIGHBORS_KIND_PCS:
+         if call[].param_count != 7:
+             raise Error("member ABI: a PolynomialCountSketch member takes seven parameters (kind, degree, "
+-                + "n_components, gamma, coef0, seed word, reserved)")
++                + "n_components, gamma, coef0, seed word, old_items)")
+         _ = pcs_options(Int(words[1]), Int(words[2]))
+     elif kind == XNEIGHBORS_KIND_ACHI2:
+         if call[].param_count != 5:
+@@ -3029,24 +3062,24 @@ def _new(call: _CallPtr) raises:
+     elif kind == XNEIGHBORS_KIND_IMPUTER:
+         if call[].param_count != 10:
+             raise Error("member ABI: a KNNImputer member takes ten parameters (kind, n_neighbors, distance, "
+-                + "mask, missing value, keep_empty_features, add_indicator, uncompact, reserved, lean)")
++                + "mask, missing value, keep_empty_features, add_indicator, uncompact, old_items, lean)")
+         # n_neighbors below 1 fits and is refused at transform, as the door (lane mf-nbr6).
+     elif kind == XNEIGHBORS_KIND_SVGP:
+         if call[].param_count != 10:
+             raise Error("member ABI: an SVGP member takes ten parameters (kind, n_inducing, gamma, "
+-                + "kernel_variance, noise_variance, jitter, reserved, inducing address, inducing rows, "
++                + "kernel_variance, noise_variance, jitter, old_items, inducing address, inducing rows, "
+                 + "inducing columns)")
+     elif kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING:
+         if call[].param_count != _LP_WORDS:
+             raise Error("member ABI: a LabelPropagation / LabelSpreading member takes fourteen parameters (kind, "
+                 + "knn, n_neighbors, rbf kernel code, gamma, raw graph, clamp weight, alpha, tol, max_iter, "
+-                + "unfused, reserved, dense proba, unlabeled marker)")
++                + "unfused, old_items, dense proba, unlabeled marker)")
+         if words[1] != 0.0 and words[1] != 1.0:
+             raise Error("member ABI: unknown LabelPropagation graph code")
+     else:
+         if call[].param_count != 7:
+             raise Error("member ABI: a LocalOutlierFactor member takes seven parameters (kind, n_neighbors, "
+-                + "novelty, contamination auto, contamination, unfused, reserved)")
++                + "novelty, contamination auto, contamination, unfused, old_items)")
+         local_check_n_neighbors(Int(words[1]))
+     call[].state = _mint(words, call[].param_count)
+ 
+diff --git a/neighbors/knn_imputer_run.mojo b/neighbors/knn_imputer_run.mojo
+index c91fdb5944..b23dba728e 100644
+--- a/neighbors/knn_imputer_run.mojo
++++ b/neighbors/knn_imputer_run.mojo
+@@ -116,8 +116,8 @@ struct ImpTransformRequest(Copyable, Movable):
+     # `x`: the admitted float32 rows; `mask`: cells equal to `missing` become
+     # NaN first. `fit_x`: the fitted rows (`fit_rows` x `features`). `dst`:
+     # the public result, `rows` x `imp_result_columns(...)` float32.
+-    # `uncompact`: the import-time arm MOJOLEARN_XN_UNCOMPACT_IMPUTE.
+-    # `keep_empty`: keep_empty_features.
++    # `uncompact` / `old_items`: the import-time arms MOJOLEARN_XN_UNCOMPACT_IMPUTE
++    # and MOJOLEARN_XN_OLD_ITEMS. `keep_empty`: keep_empty_features.
+     var x: Int
+     var fit_x: Int
+     var dst: Int
+@@ -129,6 +129,7 @@ struct ImpTransformRequest(Copyable, Movable):
+     var mask: Bool
+     var missing: Float64
+     var uncompact: Bool
++    var old_items: Bool
+     var keep_empty: Bool
+ 
+ 
+@@ -197,7 +198,7 @@ def imp_transform_run(driver: XnDriver, request: ImpTransformRequest, columns: I
+         if missing_cells != 0:
+             var a: Array[Int, 4] = [Int(cells.unsafe_ptr()), source, request.fit_x, imputed]
+             var p: Array[Int, 6] = [n, request.fit_rows, d, request.neighbors, distance, missing_cells]
+-            _ = driver.run(imp_cells_operation(), a, p, no_f)
++            _ = driver.run(imp_cells_operation(request.old_items), a, p, no_f)
+         elif count != 0:
+             imp_copy_rows(driver, source, imputed, n, d)
+         _ = cells^
+diff --git a/neighbors/label_propagation_run.mojo b/neighbors/label_propagation_run.mojo
+index 76cb9317a9..f4650a52e4 100644
+--- a/neighbors/label_propagation_run.mojo
++++ b/neighbors/label_propagation_run.mojo
+@@ -16,7 +16,7 @@ from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_
+ from neighbors.neighbors_semi_run import (
+     xn_semi_sqdist_request, xn_semi_knn_select_request, xn_semi_knn_sq_request, xn_lp_knn_graph_request,
+     xn_lp_knn_product_request, xn_semi_matmul_request, xn_semi_rbf_request, xn_semi_row_normalize_request,
+-    xn_semi_row_argmax_request, xn_lp_col_degree_request, xn_lp_laplacian_deg_request,
++    xn_semi_row_argmax_request, xn_lp_laplacian_request, xn_lp_col_degree_request, xn_lp_laplacian_deg_request,
+     xn_lp_labels_request, xn_lp_clamp_request, xn_lp_mode, xn_lp_iterate_knn_request, xn_lp_iterate_request,
+     xn_lp_iterations, xn_lp_loop_ns, xn_lp_dense_proba_request,
+ )
+@@ -35,9 +35,10 @@ def _i32_at(values: List[Int32]) -> Int:
+ 
+ 
+ def lp_knn_indices_run(driver: XnDriver, q: Int, r: Int, n: Int, m: Int, d: Int, k: Int, unfused: Bool,
+-                       status: Int, idx: Int) raises:
++                       old_items: Bool, status: Int, idx: Int) raises:
+     """`_XNeighbors._knn_sq(Q, R, k, False)`'s indices into `idx` (n x k
+-    int32): the fused `knn_sq_tiled`, or `sqdist` then `knn_select` under MOJOLEARN_XN_UNFUSED_KNN. `status`:
++    int32): the fused `knn_sq_tiled` (`knn_sq` under MOJOLEARN_XN_OLD_ITEMS),
++    or `sqdist` then `knn_select` under MOJOLEARN_XN_UNFUSED_KNN. `status`:
+     the address of Q's finite status word, answered by the first operation."""
+     var dist = xn_scratch_f32(n * k)
+     if unfused:
+@@ -46,7 +47,7 @@ def lp_knn_indices_run(driver: XnDriver, q: Int, r: Int, n: Int, m: Int, d: Int,
+         _ = xn_request_run(driver, xn_semi_knn_select_request(_f32_at(dmat), _f32_at(dist), idx, n, m, k))
+         _ = dmat^
+     else:
+-        _ = xn_request_run(driver, xn_semi_knn_sq_request(q, r, _f32_at(dist), idx, n, m, d, k, status))
++        _ = xn_request_run(driver, xn_semi_knn_sq_request(old_items, q, r, _f32_at(dist), idx, n, m, d, k, status))
+     _ = dist^
+ 
+ 
+@@ -61,9 +62,8 @@ struct LpFitRequest(Copyable, Movable):
+     # `gamma`); `raw`: the image keeps the raw affinity (the
+     # classical-normalization switch). `weight`: the clamp weight of the
+     # label step; `alpha`: the float32 word of the loop (0.0 for
+-    # propagation). `unfused`: the import-time arm MOJOLEARN_XN_UNFUSED_KNN.
+-    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
++    # propagation). `unfused` / `old_items`: the import-time arms
++    # MOJOLEARN_XN_UNFUSED_KNN and MOJOLEARN_XN_OLD_ITEMS.
+     var x: Int
+     var codes: Int
+     var final: Int
+@@ -83,6 +83,7 @@ struct LpFitRequest(Copyable, Movable):
+     var tol: Float64
+     var max_iter: Int
+     var unfused: Bool
++    var old_items: Bool
+ 
+ 
+ struct LpFitOutcome(Copyable, Movable):
+@@ -123,7 +124,7 @@ def lp_fit_run(driver: XnDriver, request: LpFitRequest) raises -> LpFitOutcome:
+     if request.knn:
+         var idx = xn_scratch_i32(n * k)
+         lp_knn_indices_run(driver, request.x, request.x, n, n, request.features, k, request.unfused,
+-                           _i32_at(status), _i32_at(idx))
++                           request.old_items, _i32_at(status), _i32_at(idx))
+         outcome.status = Int(status[0])
+         if outcome.status == 0:
+             _ = xn_request_run(driver, xn_lp_knn_graph_request(_i32_at(idx), _i32_at(cols), _f32_at(vals), n, n, k,
+@@ -138,6 +139,8 @@ def lp_fit_run(driver: XnDriver, request: LpFitRequest) raises -> LpFitOutcome:
+             dense = _f32_at(graph)
+             if not request.spreading:
+                 _ = xn_request_run(driver, xn_semi_row_normalize_request(_f32_at(affinity), dense, n, n))
++            elif request.old_items:
++                _ = xn_request_run(driver, xn_lp_laplacian_request(_f32_at(affinity), dense, n))
+             else:
+                 var deg = xn_scratch_f32(n)
+                 _ = xn_request_run(driver, xn_lp_col_degree_request(_f32_at(affinity), _f32_at(deg), n))
+@@ -206,6 +209,7 @@ struct LpQueryRequest(Copyable, Movable):
+     var fused: Bool
+     var want_labels: Bool
+     var unfused: Bool
++    var old_items: Bool
+ 
+ 
+ def lp_query_fused(request: LpQueryRequest) -> Bool:
+@@ -245,7 +249,7 @@ def lp_query_run(driver: XnDriver, request: LpQueryRequest) raises -> Int:
+         var k = request.neighbors
+         var idx = xn_scratch_i32(nq * k)
+         lp_knn_indices_run(driver, request.q, request.fit_x, nq, n, request.features, k, request.unfused,
+-                           _i32_at(status), _i32_at(idx))
++                           request.old_items, _i32_at(status), _i32_at(idx))
+         if status[0] == 0:
+             var cols = xn_scratch_i32(nq * k)
+             var vals = xn_scratch_f32(nq * k)
+diff --git a/neighbors/lof_run.mojo b/neighbors/lof_run.mojo
+index f315128bb2..aa613455f5 100644
+--- a/neighbors/lof_run.mojo
++++ b/neighbors/lof_run.mojo
+@@ -25,10 +25,11 @@ struct LofFitRequest(Copyable, Movable):
+     var features: Int
+     var neighbors: Int
+     var unfused: Bool
++    var old_items: Bool
+     var auto: Bool
+     var contamination: Float64
+ 
+-    def __init__(out self, x: Int, rows: Int, features: Int, neighbors: Int, unfused: Bool,
++    def __init__(out self, x: Int, rows: Int, features: Int, neighbors: Int, unfused: Bool, old_items: Bool,
+                  auto: Bool, contamination: Float64):
+         self.x = x
+         self.distances = 0
+@@ -38,6 +39,7 @@ struct LofFitRequest(Copyable, Movable):
+         self.features = features
+         self.neighbors = neighbors
+         self.unfused = unfused
++        self.old_items = old_items
+         self.auto = auto
+         self.contamination = contamination
+ 
+@@ -58,7 +60,7 @@ def lof_fit_run(driver: XnDriver, request: LofFitRequest) raises -> LofFitOutcom
+     non-zero finite word stops after the root distances, as the door did."""
+     var outcome = LofFitOutcome()
+     var n = request.rows
+-    var plan = lof_plan(n, n, request.features, request.neighbors, True, request.unfused)
++    var plan = lof_plan(n, n, request.features, request.neighbors, True, request.unfused, request.old_items)
+     outcome.status = plan.select(driver, request.x, request.x)
+     plan.roots(driver, request.distances)
+     if outcome.status != 0:
+@@ -96,12 +98,13 @@ struct LofQueryRequest(Copyable, Movable):
+     var neighbors: Int
+     var fit_rows: Int
+     var unfused: Bool
++    var old_items: Bool
+     var kind: Int
+     var shift: Float64
+ 
+     def __init__(out self, query: Int, fit_x: Int, fit_distances: Int, fit_densities: Int, rows: Int,
+                  reference_rows: Int, features: Int, neighbors: Int, fit_rows: Int, unfused: Bool,
+-                 kind: Int, shift: Float64):
++                 old_items: Bool, kind: Int, shift: Float64):
+         self.query = query
+         self.fit_x = fit_x
+         self.fit_distances = fit_distances
+@@ -113,6 +116,7 @@ struct LofQueryRequest(Copyable, Movable):
+         self.neighbors = neighbors
+         self.fit_rows = fit_rows
+         self.unfused = unfused
++        self.old_items = old_items
+         self.kind = kind
+         self.shift = shift
+ 
+@@ -122,7 +126,7 @@ def lof_query_run(driver: XnDriver, request: LofQueryRequest) raises -> Int:
+     `request.kind`, into `request.dst`. Returns the deferred finite word of
+     the neighbor query; on a non-zero word nothing is written."""
+     var plan = lof_plan(request.rows, request.reference_rows, request.features, request.neighbors, False,
+-                        request.unfused)
++                        request.unfused, request.old_items)
+     var status = plan.query_neighbors(driver, request.query, request.fit_x)
+     if status != 0:
+         return status
+diff --git a/neighbors/neighbors_local_run.mojo b/neighbors/neighbors_local_run.mojo
+index bf068814e8..35d07d26d3 100644
+--- a/neighbors/neighbors_local_run.mojo
++++ b/neighbors/neighbors_local_run.mojo
+@@ -69,9 +69,10 @@ def lof_fit_neighbors(n_neighbors: Int, n: Int) -> Int:
+     return min(n_neighbors, n - 1)
+ 
+ 
+-def lof_plan(rows: Int, reference_rows: Int, features: Int, k: Int, fitting: Bool, unfused: Bool) -> LofPlan:
+-    """The staged plan."""
+-    return LofPlan(rows, reference_rows, features, k, fitting, unfused)
++def lof_plan(rows: Int, reference_rows: Int, features: Int, k: Int, fitting: Bool,
++             unfused: Bool, old_items: Bool) -> LofPlan:
++    """The staged plan. The old-items arm applies only to the fused kNN."""
++    return LofPlan(rows, reference_rows, features, k, fitting, unfused, old_items if not unfused else False)
+ 
+ 
+ def lof_refuse_fit_predict_novelty() raises:
+@@ -192,11 +193,9 @@ def imp_check_features(d: Int, fit_features: Int) raises:
+         raise Error("X has a different number of features than during fit")
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+-def imp_cells_operation() -> String:
+-    """The per-missing-cell imputation entry."""
+-    return "knn_impute_tiled"
++def imp_cells_operation(old_items: Bool) -> String:
++    """The per-missing-cell imputation entry of the A/B arm."""
++    return "knn_impute_cells" if old_items else "knn_impute_tiled"
+ 
+ 
+ @fieldwise_init
+diff --git a/neighbors/neighbors_semi_run.mojo b/neighbors/neighbors_semi_run.mojo
+index 1af9066231..954b16beb6 100644
+--- a/neighbors/neighbors_semi_run.mojo
++++ b/neighbors/neighbors_semi_run.mojo
+@@ -85,12 +85,11 @@ def xn_semi_knn_select_request(dmat: Int, dist: Int, idx: Int, n: Int, m: Int, k
+     return XnOpRequest("knn_select", [dmat, dist, idx], [n, m, k, 0], List[Float64]())
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+-def xn_semi_knn_sq_request(q: Int, r: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int,
++def xn_semi_knn_sq_request(old_items: Bool, q: Int, r: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int,
+                            status: Int) -> XnOpRequest:
+-    """The fused `knn_sq_tiled`."""
+-    return XnOpRequest("knn_sq_tiled", [q, r, dist, idx], [n, m, d, k, 0, status], List[Float64]())
++    """The fused `knn_sq_tiled` (`knn_sq` under MOJOLEARN_XN_OLD_ITEMS)."""
++    var name = String("knn_sq") if old_items else String("knn_sq_tiled")
++    return XnOpRequest(name, [q, r, dist, idx], [n, m, d, k, 0, status], List[Float64]())
+ 
+ 
+ def xn_lp_knn_graph_request(idx: Int, cols: Int, vals: Int, n: Int, n_reference: Int, k: Int,
+@@ -122,6 +121,8 @@ def xn_semi_row_argmax_request(m: Int, codes: Int, n: Int, c: Int) -> XnOpReques
+     return XnOpRequest("row_argmax", [m, codes], [n, c], List[Float64]())
+ 
+ 
++def xn_lp_laplacian_request(a: Int, g: Int, n: Int) -> XnOpRequest:
++    return XnOpRequest("ls_laplacian", [a, g], [n], List[Float64]())
+ 
+ 
+ def xn_lp_col_degree_request(a: Int, deg: Int, n: Int) -> XnOpRequest:
+diff --git a/neighbors/svgp_run.mojo b/neighbors/svgp_run.mojo
+index 35bac7d10a..42439a359f 100644
+--- a/neighbors/svgp_run.mojo
++++ b/neighbors/svgp_run.mojo
+@@ -80,6 +80,8 @@ struct SvgpQueryRequest(Copyable, Movable):
+     # `q` (nq x d): the admitted float32 queries; `z` (m x d), `alpha` (m),
+     # `c` (m x m): the fitted arrays. `mean` (nq float32) is always written;
+     # `variance` (nq float32) by `kind` (0 with SVGP_VARIANCE_NONE).
++    # `old_items`: the import-time arm MOJOLEARN_XN_OLD_ITEMS (the operation
++    # chain in place of the fused `svgp_predict`).
+     var q: Int
+     var z: Int
+     var alpha: Int
+@@ -93,6 +95,7 @@ struct SvgpQueryRequest(Copyable, Movable):
+     var kernel_variance: Float64
+     var noise_variance: Float64
+     var kind: Int
++    var old_items: Bool
+ 
+ 
+ def svgp_query_run(driver: XnDriver, request: SvgpQueryRequest) raises:
+@@ -102,9 +105,7 @@ def svgp_query_run(driver: XnDriver, request: SvgpQueryRequest) raises:
+     # the latent variance lands in scratch unless it is the public result
+     var latent_scratch = xn_scratch_f32(0 if request.kind == SVGP_VARIANCE_LATENT else nq)
+     var latent = request.variance if request.kind == SVGP_VARIANCE_LATENT else _f32_at(latent_scratch)
+-    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+-    if nq != 0:
++    if not request.old_items and nq != 0:
+         # the fused chain: Ksu, the mean and the variance per row tile
+         _ = xn_request_run(driver, xn_svgp_predict_request(request.q, request.z, request.alpha, request.c,
+                                                            request.mean, latent, nq, m, request.d, request.gamma,
+diff --git a/providers/python/member_xneighbors_boundary_door.mojo b/providers/python/member_xneighbors_boundary_door.mojo
+index 3a7acedff0..9a0febe735 100644
+--- a/providers/python/member_xneighbors_boundary_door.mojo
++++ b/providers/python/member_xneighbors_boundary_door.mojo
+@@ -38,7 +38,7 @@ ask `xneighbors_kind_reads_marker` then.
+     own helpers on the shared family context (a precomputed kernel is word
+     [13]: the Gram solve, the support-column queries), the solve the door picks for the
+     image (the resident solve's entry in `route.second`), the image's fused
+-    labels; pack = `oc_fit_pack`'s fields.
++    labels and `family_svc_xn_old_items`; pack = `oc_fit_pack`'s fields.
+     KernelPCA: admit = `kpca_fit`'s checks with the door's own helpers on
+     `_expansion_neighbors._KPCA_CONTEXT` (the shared context's
+     `family_xn_kpca_context`) and its resolved decomposition
+@@ -60,12 +60,12 @@ ask `xneighbors_kind_reads_marker` then.
+     transform, as the door; pack = `_imp_fit`'s fields (`_valid`,
+     `_miss_cols`, `_fit_X` as a new Array, `n_features_in_`).
+     SVGP: admit = the door's words (`_svgp_gamma`, the variances, jitter,
+-    n_inducing); caller-given inducing_points are
++    n_inducing, `family_svc_xn_old_items`); caller-given inducing_points are
+     admitted once and pinned with the plan (words [7..9]); pack = `_svgp_fit`'s fields.
+   * `xneighbors_member_state` (UNPACK): a member state from a fitted
+     estimator's arrays (NearestCentroid: the class count is `class_prior_`'s
+     length).
+-  The LocalOutlierFactor A/B arm (`unfused_knn`) is read
++  The LocalOutlierFactor A/B arms (`unfused_knn`, `old_items`) are read
+   where the estimator's own door reads them: `family_xn_loc_flags` of the
+   shared family context (`_native_family_bridge._CONTEXT`), never defaulted.
+ 
+@@ -116,6 +116,7 @@ from core.kpca_native_api import KPCA_NATIVE_COUNT
+ from core.kpca_native_plan import KPCA_PRECOMPUTED
+ from x_decomp.descriptor_schema import XD_OPERATION_COUNT
+ from x_decomp.kpca_descriptor_boundary_run import kpca_near_driver, kpca_decomp_driver, kpca_decomp_reduction, kpca_resident
++from bindings.svc_common_unpack import svc_truthy
+ from core.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
+ from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
+ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+@@ -149,6 +150,7 @@ from neighbors.nearest_centroid_run import NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFOR
+ from providers.python.estimator_binding_pyapi_door import estimator_binding
+ from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit, xn_module
+ from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
++from core.env_switches import xn_old_items_on
+ 
+ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+@@ -239,7 +241,7 @@ def _lof_admit(fields: PythonObject, context: PythonObject, b: PythonObject, mut
+         Float64(Int(py=py_call(b.int, family_field(fields, "n_neighbors")))),
+         1.0 if Bool(py=py_call(b.bool, family_field(fields, "novelty"))) else 0.0,
+         1.0 if auto else 0.0, 0.0 if auto else Float64(py=py_call(b.float, contamination)),
+-        _flag_word(flags, "unfused_knn"), 0.0]
++        _flag_word(flags, "unfused_knn"), _flag_word(flags, "old_items")]
+     owner.plan.params = words^
+ 
+ 
+@@ -268,7 +270,7 @@ def _ocsvm_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
+         _route(model, context, b, owner)
+         var gram_words: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), 0.0, nu, 0.0, 0.0,
+             Float64(OC_GAMMA_VALUE), 0.0, Float64(10000000 if cap < 0 else cap), tolerance, Float64(OC_SOLVE_GRAM),
+-            0.0, 0.0, 0.0, 1.0]
++            0.0, 0.0, 1.0 if svc_truthy(family["family_svc_xn_old_items"]) else 0.0, 1.0]
+         owner.plan.params = gram_words^
+         return True
+     var degree = _oc_int(family_field(fields, "degree"), family)
+@@ -308,9 +310,10 @@ def _ocsvm_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
+         else:
+             solve = OC_SOLVE_DESCRIPTOR
+     var fused_labels = _ocsvm_labels_available(admitted)
++    var old_items = svc_truthy(family["family_svc_xn_old_items"])
+     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), Float64(code), nu, Float64(degree), coef0,
+         Float64(gamma_mode), gamma_value, Float64(10000000 if max_iter < 0 else max_iter), tol, Float64(solve),
+-        1.0 if fast else 0.0, 1.0 if fused_labels else 0.0, 0.0, 0.0]
++        1.0 if fast else 0.0, 1.0 if fused_labels else 0.0, 1.0 if old_items else 0.0, 0.0]
+     owner.plan.params = words^
+     owner.pins = Python.tuple(owner.pins, connection.provider, connection.resident_provider)
+     _ = connection^
+@@ -320,7 +323,7 @@ def _ocsvm_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
+ def _kpca_context() raises -> PythonObject:
+     """The context KernelPCA's own doors are called with:
+     `_expansion_neighbors._KPCA_CONTEXT` (the decomposition owner's public
+-    connection, holding `kpca_kernels`, the route keys),
++    connection, holding `kpca_kernels`, `kpca_old_items`, the route keys),
+     which that module puts in the shared family context at import as
+     `family_xn_kpca_context`."""
+     var family = _family_context()
+@@ -367,6 +370,7 @@ def _kpca_admit(model: PythonObject, fields: PythonObject, b: PythonObject, mut
+     var degree = 0 if precomputed else _kp_int(_kp_field(fields, "degree"), kcontext)
+     var coef0 = 0.0 if precomputed else _kp_float(_kp_field(fields, "coef0"), kcontext)
+     var remove_zero = decomp_truth(_kp_field(fields, "remove_zero_eig"), kcontext)
++    var old_items = decomp_truth(kcontext["kpca_old_items"], kcontext)
+     var vendor_word = decomp_route_expected_vendor(decomp_route.device, kcontext)
+     var vendor = device_vendor_code(vendor_word)
+     if vendor < 0:
+@@ -382,7 +386,7 @@ def _kpca_admit(model: PythonObject, fields: PythonObject, b: PythonObject, mut
+     owner.plan.route = route
+     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_KERNEL_PCA), Float64(code), Float64(requested),
+         1.0 if auto else 0.0, 1.0 if kpca_resident(near) else 0.0, 1.0 if gamma_given else 0.0, gamma,
+-        Float64(degree), coef0, 1.0 if remove_zero else 0.0, 0.0]
++        Float64(degree), coef0, 1.0 if remove_zero else 0.0, 1.0 if old_items else 0.0]
+     owner.plan.params = words^
+     # The connections' providers stay pinned in the process-wide KernelPCA
+     # pin table (bindings/kpca_descriptor_boundary_door.mojo); the context pins its tables.
+@@ -405,8 +409,10 @@ def _pcs_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
+     var gamma = _pcs_real(family_field(fields, "gamma"), "gamma")
+     var word = pcs_seed_unpack(pcs_seed(family_field(fields, "random_state"), _family_context()))
+     _route(model, context, b, owner)
++    # The door reads this switch per transform; the environment is the same place.
++    var old_items = xn_old_items_on()
+     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PCS), Float64(degree), Float64(components), gamma, coef0,
+-        Float64(word), 0.0]
++        Float64(word), 1.0 if old_items else 0.0]
+     owner.plan.params = words^
+     return True
+ 
+@@ -465,6 +471,7 @@ def _imputer_admit(model: PythonObject, fields: PythonObject, context: PythonObj
+     var indicator = _loc_truth(family_field(fields, "add_indicator"))
+     var flags = _loc_flags()
+     var uncompact = _flag_word(flags, "uncompact_impute")
++    var old_items = _flag_word(flags, "old_items")
+     _route(model, context, b, owner)
+     var lean = False
+     var probe = py_call(b.getattr, xn_module(owner.pins[0]), PythonObject("x_neighbors_nc_fit_lean"), PythonObject(None))
+@@ -472,7 +479,7 @@ def _imputer_admit(model: PythonObject, fields: PythonObject, context: PythonObj
+         lean = Int(py=py_call(b.int, py_call(probe))) != 0
+     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_IMPUTER), Float64(k), 1.0 if distance else 0.0,
+         1.0 if missing[0] else 0.0, missing[1], 1.0 if keep_empty else 0.0, 1.0 if indicator else 0.0,
+-        uncompact, 0.0, 1.0 if lean else 0.0]
++        uncompact, old_items, 1.0 if lean else 0.0]
+     owner.plan.params = words^
+     return True
+ 
+@@ -481,7 +488,8 @@ def _svgp_admit(model: PythonObject, fields: PythonObject, context: PythonObject
+     mut owner: MemberOwner) raises -> Bool:
+     """`_svgp_fit` / `_svgp_query`'s words, read with the door's own helpers:
+     n_inducing (`int`), gamma (`_svgp_gamma`, with its zero-lengthscale
+-    refusal), kernel_variance, noise_variance and jitter. Caller-given inducing_points (lane
++    refusal), kernel_variance, noise_variance, jitter, and the old-items arm
++    of the shared family context. Caller-given inducing_points (lane
+     mf-nbr6) are DATA: admitted once here as the door's fit admits them
+     (`admit_family(..., "inducing_points", dense=True)`, C-order float32),
+     pinned with the plan, and handed to the fit by address (words [7] the
+@@ -492,6 +500,7 @@ def _svgp_admit(model: PythonObject, fields: PythonObject, context: PythonObject
+     var noise_variance = _graph_float_of(model, "noise_variance")
+     var jitter = _graph_float_of(model, "jitter")
+     var family = _family_context()
++    var old_items = 1.0 if Bool(py=py_call(b.bool, family["family_svc_xn_old_items"])) else 0.0
+     var given = family_field(fields, "inducing_points")
+     var points = PythonObject(None)
+     var address = 0
+@@ -505,7 +514,7 @@ def _svgp_admit(model: PythonObject, fields: PythonObject, context: PythonObject
+         given_cols = Int(py=points.shape[1])
+     _route(model, context, b, owner)
+     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_SVGP), Float64(inducing), gamma, kernel_variance,
+-        noise_variance, jitter, 0.0, Float64(address), Float64(given_rows), Float64(given_cols)]
++        noise_variance, jitter, old_items, Float64(address), Float64(given_rows), Float64(given_cols)]
+     owner.plan.params = words^
+     if given is not None:
+         # The admitted points stay alive with the plan (the fit reads them by address).
+@@ -583,6 +592,7 @@ def _lp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: Pyt
+                         + " is not implemented ('rbf' or 'knn')")
+         code = _semi_int(family["family_svc_xn_kernels"]["rbf"])
+         gamma = _semi_float(family_field(fields, "gamma"))
++    var old_items = _semi_truth(family["family_svc_xn_old_items"])
+     var tol = _semi_float(family_field(fields, "tol"))
+     var max_iter = _semi_int(family_field(fields, "max_iter"))
+     var alpha = _lp_alpha_f32(fields, spreading)
+@@ -597,7 +607,7 @@ def _lp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: Pyt
+     var dense = (not knn) and lp_dense_available(binding)
+     var words: List[Float64] = [Float64(kind), 1.0 if knn else 0.0, Float64(neighbors), Float64(code), gamma,
+         1.0 if raw else 0.0, weight, alpha, tol, Float64(max_iter), 1.0 if unfused else 0.0,
+-        0.0, 1.0 if dense else 0.0, -1.0]
++        1.0 if old_items else 0.0, 1.0 if dense else 0.0, -1.0]
+     owner.plan.params = words^
+     return True
+ 
+diff --git a/python/mojolearn/_decomp_kernel_pca.py b/python/mojolearn/_decomp_kernel_pca.py
+index b176de020a..c1e9f4168c 100644
+--- a/python/mojolearn/_decomp_kernel_pca.py
++++ b/python/mojolearn/_decomp_kernel_pca.py
+@@ -9,7 +9,7 @@ which imports this module; `_neighbors_common.py` holds the base, the kernel
+ codes and the import-time A/B arm it reads.
+ """
+ from . import _native_family_bridge
+-from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP, _KERNELS, _XNeighbors
++from ._neighbors_common import _NATIVE, _NATIVE_CONTEXT, _OP, _KERNELS, _OLD_ITEMS, _XNeighbors
+ 
+ # Reference: scikit-learn `decomposition/_kernel_pca.py` (1.9.0) with
+ # `preprocessing.KernelCenterer`: the kernel matrix, centered in their
+@@ -216,7 +216,7 @@ class KernelPCA(_XNeighbors):
+ from . import _native_decomp_bridge  # noqa: E402
+ _KPCA_CALL, _KPCA_CONTEXT = _native_decomp_bridge.connect_public(
+     {"KernelPCA": KernelPCA}, neighbors=True,
+-    metadata={"kpca_kernels": dict(_KERNELS)})
++    metadata={"kpca_kernels": dict(_KERNELS), "kpca_old_items": _OLD_ITEMS})
+ # The same context, for KernelPCA's member boundary (providers/python/member_xneighbors_boundary_door.mojo
+ # `_kpca_context`): a member reads the tables and switches the estimator's own doors read.
+ _native_family_bridge.tables(family_xn_kpca_context=_KPCA_CONTEXT)
+diff --git a/python/mojolearn/_expansion_neighbors.py b/python/mojolearn/_expansion_neighbors.py
+index 42640e7c74..a87b46fd9b 100644
+--- a/python/mojolearn/_expansion_neighbors.py
++++ b/python/mojolearn/_expansion_neighbors.py
+@@ -42,7 +42,7 @@ from ._neighbors_common import (  # noqa: F401 - the shared names this door alwa
+     os, struct, Array, addr, addr_ro, empty, zeros, _empty_out, NumericModeMixin, available_if,
+     _native_family_bridge, _native_local_method, _NATIVE, _NATIVE_CONTEXT, _operation_codes, _OP,
+     _KERNELS, _U_EXP, _U_LOG, _U_SQRT, _U_TANH, _U_COS, _U_SIN, _U_IDENTITY, _U_RECIP,
+-    _accuracy, _f32_scalar, _UNFUSED_KNN, _UNCOMPACT_IMPUTE, _label_context,
++    _accuracy, _f32_scalar, _UNFUSED_KNN, _UNCOMPACT_IMPUTE, _OLD_ITEMS, _label_context,
+     _kfeat_flags, _p2m_relabel, _XNeighbors,
+ )
+ 
+diff --git a/python/mojolearn/_neighbors_common.py b/python/mojolearn/_neighbors_common.py
+index a0e2636abd..0c7bfaa4e2 100644
+--- a/python/mojolearn/_neighbors_common.py
++++ b/python/mojolearn/_neighbors_common.py
+@@ -68,13 +68,15 @@ def _f32_scalar(v):
+ _UNFUSED_KNN = os.environ.get("MOJOLEARN_XN_UNFUSED_KNN", "") == "1"
+ #: A/B arm: KNNImputer.transform over every cell instead of the missing ones.
+ _UNCOMPACT_IMPUTE = os.environ.get("MOJOLEARN_XN_UNCOMPACT_IMPUTE", "") == "1"
+-# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm: the one-item forms the tiled, resident and fused
+-# operations replaced) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+-# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
++#: A/B arm: the one-item forms these replaced (PolynomialCountSketch's
++#: per-row `pcs`, LabelSpreading's per-cell-degree `ls_laplacian`, PageRank's
++#: dangling rows in Python).
++_OLD_ITEMS = os.environ.get("MOJOLEARN_XN_OLD_ITEMS", "") == "1"
+ # The A/B arms above as the LocalOutlierFactor / NearestCentroid / KNNImputer
+ # owner reads them (bindings/neighbors_local_native_door.mojo): the import-time values.
+ _native_family_bridge.tables(family_xn_loc_flags={"unfused_knn": _UNFUSED_KNN,
+-                                                  "uncompact_impute": _UNCOMPACT_IMPUTE})
++                                                  "uncompact_impute": _UNCOMPACT_IMPUTE,
++                                                  "old_items": _OLD_ITEMS})
+ # The shared native label, weight and score steps those owners read
+ # (bindings/classical_labels_door.mojo: encode/decode, accuracy, the base helpers).
+ from ._native_labels_bridge import label_context as _label_context  # noqa: E402
+@@ -183,7 +185,7 @@ class _XNeighbors(NumericModeMixin):
+         m = R.shape[0]
+         dist = _empty_out((n, k), "<f4")
+         idx = empty((n, k), "<i4")
+-        self._op("knn_sq_tiled", [(Q, 0), (R, 0), (dist, 1), (idx, 1)],
++        self._op("knn_sq" if _OLD_ITEMS else "knn_sq_tiled", [(Q, 0), (R, 0), (dist, 1), (idx, 1)],
+                  (n, m, d, k, 1 if exclude_self else 0))
+         return dist, idx
+ 
+diff --git a/python/mojolearn/_svm_one_class.py b/python/mojolearn/_svm_one_class.py
+index 6c288bc0cc..dd160d2926 100644
+--- a/python/mojolearn/_svm_one_class.py
++++ b/python/mojolearn/_svm_one_class.py
+@@ -8,7 +8,7 @@ imports this module; `_neighbors_common.py` holds the base, the kernel codes
+ and the import-time A/B arm it reads.
+ """
+ from . import _native_family_bridge
+-from ._neighbors_common import _OP, _KERNELS, _XNeighbors
++from ._neighbors_common import _OP, _KERNELS, _OLD_ITEMS, _XNeighbors
+ 
+ # The family owner, connected once at import with the kernel door (its
+ # `family_svc_*` operations); the same entry and context as every neighbors
+@@ -210,8 +210,8 @@ class OneClassSVM(_XNeighbors):
+ 
+ # OneClassSVM's public methods are one call into the compiled SVM family
+ # owner (bindings/svc_ocsvm_native_door.mojo); it reads this module's x_neighbors
+-# kernel codes.
+-_native_family_bridge.tables(family_svc_xn_kernels=dict(_KERNELS))
++# kernel codes and the MOJOLEARN_XN_OLD_ITEMS arm.
++_native_family_bridge.tables(family_svc_xn_kernels=dict(_KERNELS), family_svc_xn_old_items=_OLD_ITEMS)
+ 
+ 
+ # glue: once at import. The neighbors door holds this class's public name;
+diff --git a/python/mojolearn/tests/_fresh_env.py b/python/mojolearn/tests/_fresh_env.py
+index 701154dbc4..591d80a2fe 100644
+--- a/python/mojolearn/tests/_fresh_env.py
++++ b/python/mojolearn/tests/_fresh_env.py
+@@ -2,17 +2,18 @@
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+ """Run a test under environment switches the product reads once per process.
+ 
+-The product reads its route switches (MOJOLEARN_XPREP_R3_OFF, MOJOLEARN_XPREP_PROFILE, ...)
++The product reads its route switches (MOJOLEARN_ARENA_RANGES, MOJOLEARN_XPREP_BLOCKED,
++MOJOLEARN_SCALER_DIRECT, MOJOLEARN_XPREP_R3_OFF, MOJOLEARN_XPREP_PROFILE, MOJOLEARN_XN_OLD_ITEMS, ...)
+ the first time a call needs them and never again (core/env_int_once.mojo), so a test can no
+ longer flip one with `monkeypatch.setenv` in the middle of a process. These helpers start a
+ fresh interpreter with the switches set instead. When the running process already has the
+ requested values (the usual unset defaults) the work runs in place, with no subprocess.
+ 
+-    if not fresh_node(request, {"MOJOLEARN_XPREP_R3_OFF": "all"}):
++    if not fresh_node(request, {"MOJOLEARN_ARENA_RANGES": "0"}):
+         return                       # the parent: the node ran (and passed) in the child
+     ...                              # the child, or a process that already matches
+ 
+-    value = fresh_value(__name__, "_child_fn", {"MOJOLEARN_XPREP_R3_OFF": "all"}, arg1, arg2)
++    value = fresh_value(__name__, "_child_fn", {"MOJOLEARN_ARENA_RANGES": "0"}, arg1, arg2)
+ """
+ import json
+ import os
+@@ -25,6 +26,7 @@ import pytest
+ _DEFAULTS = {
+     "MOJOLEARN_XPREP_R3_OFF": "",
+     "MOJOLEARN_XPREP_PROFILE": "0",
++    "MOJOLEARN_XN_OLD_ITEMS": "",
+ }
+ _CHILD = "MOJOLEARN_TEST_FRESH_NODE"
+ _RESULT = "@@MOJOLEARN_FRESH_RESULT@@"
+diff --git a/python/mojolearn/tests/_legacy_neighbors_graph.py b/python/mojolearn/tests/_legacy_neighbors_graph.py
+index 2fc3f4d197..1e3757b86c 100644
+--- a/python/mojolearn/tests/_legacy_neighbors_graph.py
++++ b/python/mojolearn/tests/_legacy_neighbors_graph.py
+@@ -2,6 +2,7 @@
+ """Frozen b32103c00 Python paths of PageRank.fit, Louvain.fit/fit_predict,
+ connected_components and SVGP.fit/predict/score, used only as an independent
+ test oracle for their one-call native doors (lane native-neighbors-20261024)."""
++import os
+ import struct
+ 
+ import mojolearn
+@@ -12,6 +13,7 @@ from mojolearn.tests._typed_input import f32_dense as _f32, f32_1d as _f32_1d, i
+ 
+ # Local copies of the product's python/mojolearn/_expansion_neighbors.py helpers and flags.
+ _U_IDENTITY = 6  # position 6 of `_U_EXP, _U_LOG, _U_SQRT, _U_TANH, _U_COS, _U_SIN, _U_IDENTITY, _U_RECIP = range(8)`
++_OLD_ITEMS = os.environ.get("MOJOLEARN_XN_OLD_ITEMS", "") == "1"
+ 
+ 
+ def _take_rows(self, X, rows):
+@@ -478,7 +480,7 @@ def svgp_predict_f(self, X):
+     """
+     Q = _f32(X)
+     M = self.Z_.shape[0]
+-    if Q.shape[0]:
++    if not _OLD_ITEMS and Q.shape[0]:
+         # the fused chain (lane/py-dn-kern): Ksu, the mean and the
+         # variance per row tile on the device (`xn_svgp_predict`)
+         nq = Q.shape[0]
+diff --git a/python/mojolearn/tests/_legacy_neighbors_loc.py b/python/mojolearn/tests/_legacy_neighbors_loc.py
+index 0b37ab41ec..2a77f879ec 100644
+--- a/python/mojolearn/tests/_legacy_neighbors_loc.py
++++ b/python/mojolearn/tests/_legacy_neighbors_loc.py
+@@ -13,6 +13,7 @@ from mojolearn.tests._typed_input import f32_dense as _f32, f32_1d as _f32_1d, i
+ 
+ # Local copies of the product's python/mojolearn/_expansion_neighbors.py A/B flags (import-time values).
+ _UNCOMPACT_IMPUTE = os.environ.get("MOJOLEARN_XN_UNCOMPACT_IMPUTE", "") == "1"
++_OLD_ITEMS = os.environ.get("MOJOLEARN_XN_OLD_ITEMS", "") == "1"
+ 
+ 
+ def _take_cols(self, X, cols):
+@@ -395,7 +396,7 @@ class LegacyKNNImputer(KNNImputer):
+             cells, _, nc = self._nan_cells(X)        # lane/neural-pass71: no Python walk
+             out = X.copy()
+             if nc:
+-                self._op("knn_impute_tiled",
++                self._op("knn_impute_cells" if _OLD_ITEMS else "knn_impute_tiled",
+                          [(cells, 0), (X, 0), (self._fit_X, 0), (out, 1)],
+                          (n, m, d, k, 1 if self.weights == "distance" else 0, nc))
+         keep = [f for f in range(d) if self._valid[f]]  # glue: column masks over the d features
+diff --git a/python/mojolearn/tests/_legacy_neighbors_semi.py b/python/mojolearn/tests/_legacy_neighbors_semi.py
+index af5df1b051..b7b453ded7 100644
+--- a/python/mojolearn/tests/_legacy_neighbors_semi.py
++++ b/python/mojolearn/tests/_legacy_neighbors_semi.py
+@@ -8,7 +8,7 @@ import struct
+ 
+ from mojolearn.tests._oracle_support import addr, addr_ro, empty, empty_out as _empty_out, require_numpy
+ from mojolearn.tests._typed_input import f32_dense as _f32, f32_1d as _f32_1d, i32_1d as _i32
+-from mojolearn.tests._legacy_neighbors_loc import _argmax_labels, _accuracy, _f32_scalar
++from mojolearn.tests._legacy_neighbors_loc import _argmax_labels, _accuracy, _f32_scalar, _OLD_ITEMS
+ 
+ # Local copies of the product's python/mojolearn/_expansion_neighbors.py helpers.
+ _U_LOG = 1  # position 1 of `_U_EXP, _U_LOG, _U_SQRT, _U_TANH, _U_COS, _U_SIN, _U_IDENTITY, _U_RECIP = range(8)`
+@@ -217,9 +217,12 @@ def _build_graph(est, X):
+         return G
+     n = A.shape[0]
+     G = _empty_out((n, n), "<f4")
+-    deg = _empty_out((n,), "<f4")
+-    est._op("col_degree", [(A, 0), (deg, 1)], (n,))
+-    est._op("ls_laplacian_deg", [(A, 0), (deg, 0), (G, 1)], (n,))
++    if _OLD_ITEMS:
++        est._op("ls_laplacian", [(A, 0), (G, 1)], (n,))
++    else:
++        deg = _empty_out((n,), "<f4")
++        est._op("col_degree", [(A, 0), (deg, 1)], (n,))
++        est._op("ls_laplacian_deg", [(A, 0), (deg, 0), (G, 1)], (n,))
+     return G
+ 
+ 
+diff --git a/python/mojolearn/tests/test_kpca_native_boundary.py b/python/mojolearn/tests/test_kpca_native_boundary.py
+index b5fe8bfd7f..03542e752b 100644
+--- a/python/mojolearn/tests/test_kpca_native_boundary.py
++++ b/python/mojolearn/tests/test_kpca_native_boundary.py
+@@ -71,8 +71,9 @@ def _hook(calls, kind="object"):
+     return Hooks() if kind == "object" else Integer(2) if kind == "int" else Text("linear")
+ 
+ 
++@pytest.mark.parametrize("old_items", [False, True])
+ @pytest.mark.parametrize("kernel", ["linear", "rbf", "precomputed"])
+-def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(kernel, monkeypatch):
++def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(old_items, kernel, monkeypatch):
+     from mojolearn import _backend, _decomp_kernel_pca, _expansion_neighbors, _native_decomp_bridge
+ 
+     calls = []
+@@ -85,7 +86,7 @@ def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(kernel, monke
+     decomp = _backend.binding("_mojolearn_x_decomp", "identical")
+     _, context = _native_decomp_bridge.connect(
+         {"KernelPCA": ml.KernelPCA}, neighbors=True,
+-        metadata={"kpca_kernels": dict(_expansion_neighbors._KERNELS)})
++        metadata={"kpca_kernels": dict(_expansion_neighbors._KERNELS), "kpca_old_items": old_items})
+     # The connection above is import-time glue: `_backend.binding` reads the image's mode and vendor getters
+     # to check the tier. The legacy entries are replaced AFTER it, so what this test catches is a public
+     # method's dispatch (lane gs-fix-2: on the GPU install the reconnect read the replaced mode getter).
+@@ -214,7 +215,11 @@ def test_kpca_rebound_short_storage_is_refused_before_kernel_reads(field, shape)
+         model.transform(_data()[:2])
+ 
+ 
+-def test_kpca_rebound_storage_and_borrowed_fit_source_remain_live(monkeypatch):
++@pytest.mark.parametrize("old_items", [False, True])
++def test_kpca_rebound_storage_and_borrowed_fit_source_remain_live(old_items, monkeypatch):
++    from mojolearn._expansion_neighbors import _KPCA_CONTEXT
++
++    monkeypatch.setitem(_KPCA_CONTEXT, "kpca_old_items", old_items)
+     # Public seam: whether fit borrows or copies its source is storage
+     # detail; the fitted model must keep answering after the caller drops it.
+     x = _data()
+diff --git a/python/mojolearn/tests/test_lof_native_state.py b/python/mojolearn/tests/test_lof_native_state.py
+index 7b8fc1776d..c0dd6247ad 100644
+--- a/python/mojolearn/tests/test_lof_native_state.py
++++ b/python/mojolearn/tests/test_lof_native_state.py
+@@ -23,12 +23,13 @@ def _model():
+     return LocalOutlierFactor(n_neighbors=2, novelty=True).fit(_data())
+ 
+ 
+-@pytest.mark.parametrize("unfused", [False, True])
+-def test_lof_runtime_ignores_replaced_legacy_numerical_entries(monkeypatch, unfused):
++@pytest.mark.parametrize("unfused,old_items", [(False, False), (False, True), (True, False)])
++def test_lof_runtime_ignores_replaced_legacy_numerical_entries(monkeypatch, unfused, old_items):
+     _model()
+     context = shared_context()
+     module = context["family_binding_connections"]["_mojolearn_x_neighbors"]["identical"][0]
+     monkeypatch.setitem(context["family_xn_loc_flags"], "unfused_knn", unfused)
++    monkeypatch.setitem(context["family_xn_loc_flags"], "old_items", old_items)
+     called = []
+ 
+     def old_entry(*args):
+diff --git a/python/mojolearn/tests/test_pcs_native_boundary.py b/python/mojolearn/tests/test_pcs_native_boundary.py
+index 7b3137d524..b5b749cf49 100644
+--- a/python/mojolearn/tests/test_pcs_native_boundary.py
++++ b/python/mojolearn/tests/test_pcs_native_boundary.py
+@@ -3,6 +3,7 @@
+ import numpy as np
+ import pytest
+ import mojolearn as ml
++from mojolearn.tests._fresh_env import fresh_node, fresh_value
+ 
+ 
+ def _data():
+@@ -15,9 +16,12 @@ def _model(**options):
+     return ml.PolynomialCountSketch(**settings)
+ 
+ 
+-def test_pcs_public_paths_do_not_call_legacy_python_entries(monkeypatch):
++@pytest.mark.parametrize("old_items", [False, True])
++def test_pcs_public_paths_do_not_call_legacy_python_entries(old_items, monkeypatch, request):
+     from mojolearn import _backend
+ 
++    if not fresh_node(request, {"MOJOLEARN_XN_OLD_ITEMS": "1" if old_items else "0"}):
++        return
+     calls = []
+ 
+     def forbidden(*args, **kwargs):
+@@ -53,7 +57,10 @@ def test_pcs_randomstate_consumes_exactly_one_seed_word():
+     np.testing.assert_array_equal(state.randint(0, 2**31, size=5), reference.randint(0, 2**31, size=5))
+ 
+ 
+-def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(monkeypatch):
++@pytest.mark.parametrize("old_items", [False, True])
++def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(old_items, monkeypatch, request):
++    if not fresh_node(request, {"MOJOLEARN_XN_OLD_ITEMS": "1" if old_items else "0"}):
++        return
+     model = _model().fit(_data())
+     before = np.asarray(model.transform(_data())).copy()
+     indices = np.asarray(model.indexHash_).copy()

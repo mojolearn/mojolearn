@@ -1619,6 +1619,37 @@ func SurvivalCoxElasticNetPathMaxIter(v int64) Option { return With("max_iter", 
 // SurvivalCoxElasticNetPathTies sets ties: Tied event times: Breslow's (scikit-survival's and glmnet's, the default) or Efron's (CoxPHFitter's). One of 'efron', 'breslow'. Default: 'breslow'.
 func SurvivalCoxElasticNetPathTies(v string) Option { return With("ties", Str(v)) }
 
+var fnCalibrationCalibrationCurve = &function{path: "calibration.calibration_curve"}
+
+// CalibrationCalibrationCurve is calibration.calibration_curve: True and predicted probabilities for a calibration curve (scikit-learn's calibration_curve): the [0, 1] interval cut into n_bins bins of equal width ('uniform') or holding equal numbers of samples ('quantile', the bin edges the percentiles of y_prob), then, for every bin holding a sample, the fraction of its samples in the positive class (prob_true) and their mean predicted probability (prob_pred); empty bins are left out, so the arrays may be shorter than n_bins. Example: calibration_curve([0, 0, 0, 0, 1, 1, 1, 1, 1], [0.1, 0.2, 0.3, 0.4, 0.65, 0.7, 0.8, 0.9, 1.0], n_bins=3) gives prob_true [0.0, 0.5, 1.0] and prob_pred [0.2, 0.525, 0.85]. Probabilities are read as float32. Each sample falls in the bin scikit-learn puts it in, also on or next to an edge: the probability is compared exactly with the edges as numpy's searchsorted compares them (float64 edges j / n_bins for 'uniform'; for 'quantile' the float32 percentiles of y_prob, as numpy computes them for float32 input). A bin's sum of probabilities is a float32 sum in one fixed order on every device (scikit-learn's is float64), and the ratios are float64.
+// Its arrays: yTrue (labels); yProb (F32).
+// Its options: CalibrationCalibrationCurvePosLabel, CalibrationCalibrationCurveNBins, CalibrationCalibrationCurveStrategy, CalibrationCalibrationCurveNumericMode, CalibrationCalibrationCurveDevice.
+// It returns the function's outputs by name: prob_true (data), prob_pred (data).
+func CalibrationCalibrationCurve(yTrue Array, yProb Array, opts ...Option) (Outputs, error) {
+	return fnCalibrationCalibrationCurve.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_prob", yProb, rank1or2}}, opts)
+}
+
+// CalibrationCalibrationCurvePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The label of the positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. Default: None.
+func CalibrationCalibrationCurvePosLabel(v Value) Option { return With("pos_label", v) }
+
+// CalibrationCalibrationCurveNBins sets n_bins: The number of bins (an int, at least 1). Default: 5.
+func CalibrationCalibrationCurveNBins(v int64) Option { return With("n_bins", Int(v)) }
+
+// CalibrationCalibrationCurveStrategy sets strategy: 'uniform': bins of equal width; 'quantile': bins holding the same number of samples (their edges y_prob's percentiles). One of 'uniform', 'quantile'. Default: 'uniform'.
+func CalibrationCalibrationCurveStrategy(v string) Option { return With("strategy", Str(v)) }
+
+// CalibrationCalibrationCurveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func CalibrationCalibrationCurveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// CalibrationCalibrationCurveNumericModeNone sets numeric_mode to None.
+func CalibrationCalibrationCurveNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// CalibrationCalibrationCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func CalibrationCalibrationCurveDevice(v string) Option { return With("device", Str(v)) }
+
+// CalibrationCalibrationCurveDeviceNone sets device to None.
+func CalibrationCalibrationCurveDeviceNone() Option { return With("device", None()) }
+
 var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
 
 // CausalComputePropensityScore is causal.compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
@@ -8372,8 +8403,8 @@ var fnMedimgRegisterRigid = &function{path: "medimg.register_rigid"}
 
 // MedimgRegisterRigid is medimg.register_rigid: Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
 // Its arrays: fixed (F32); moving (F32).
-// Its options: MedimgRegisterRigidMetric, MedimgRegisterRigidLearningRate, MedimgRegisterRigidNumberOfIterations, MedimgRegisterRigidShrinkFactors, MedimgRegisterRigidSmoothingSigmas, MedimgRegisterRigidNumericMode, MedimgRegisterRigidDevice.
-// It returns the function's outputs by name: matrix (data), offset (data), metric_values (data).
+// Its options: MedimgRegisterRigidMetric, MedimgRegisterRigidLearningRate, MedimgRegisterRigidNumberOfIterations, MedimgRegisterRigidShrinkFactors, MedimgRegisterRigidSmoothingSigmas, MedimgRegisterRigidReturnHistory, MedimgRegisterRigidNumericMode, MedimgRegisterRigidDevice.
+// It returns the function's outputs by name: matrix (data), offset (data), metric_values (data), metric_history (data).
 func MedimgRegisterRigid(fixed Array, moving Array, opts ...Option) (Outputs, error) {
 	return fnMedimgRegisterRigid.call([]fnArray{{"fixed", fixed, rankAsGiven}, {"moving", moving, rankAsGiven}}, opts)
 }
@@ -8395,6 +8426,9 @@ func MedimgRegisterRigidShrinkFactors(v Value) Option { return With("shrink_fact
 // MedimgRegisterRigidSmoothingSigmas sets smoothing_sigmas (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The Gaussian sigma per level. Default: (2.0, 1.0, 0.0).
 func MedimgRegisterRigidSmoothingSigmas(v Value) Option { return With("smoothing_sigmas", v) }
 
+// MedimgRegisterRigidReturnHistory sets return_history: Also return metric_history, the metric of every step (SimpleITK's per-iteration GetMetricValue). Default: False.
+func MedimgRegisterRigidReturnHistory(v bool) Option { return With("return_history", Bool(v)) }
+
 // MedimgRegisterRigidNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MedimgRegisterRigidNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -8411,8 +8445,8 @@ var fnMedimgRegisterAffine = &function{path: "medimg.register_affine"}
 
 // MedimgRegisterAffine is medimg.register_affine: Affine registration: the matrix and translation that best map fixed onto moving.
 // Its arrays: fixed (F32); moving (F32).
-// Its options: MedimgRegisterAffineMetric, MedimgRegisterAffineLearningRate, MedimgRegisterAffineNumberOfIterations, MedimgRegisterAffineShrinkFactors, MedimgRegisterAffineSmoothingSigmas, MedimgRegisterAffineNumericMode, MedimgRegisterAffineDevice.
-// It returns the function's outputs by name: matrix (data), offset (data), metric_values (data).
+// Its options: MedimgRegisterAffineMetric, MedimgRegisterAffineLearningRate, MedimgRegisterAffineNumberOfIterations, MedimgRegisterAffineShrinkFactors, MedimgRegisterAffineSmoothingSigmas, MedimgRegisterAffineReturnHistory, MedimgRegisterAffineNumericMode, MedimgRegisterAffineDevice.
+// It returns the function's outputs by name: matrix (data), offset (data), metric_values (data), metric_history (data).
 func MedimgRegisterAffine(fixed Array, moving Array, opts ...Option) (Outputs, error) {
 	return fnMedimgRegisterAffine.call([]fnArray{{"fixed", fixed, rankAsGiven}, {"moving", moving, rankAsGiven}}, opts)
 }
@@ -8433,6 +8467,9 @@ func MedimgRegisterAffineShrinkFactors(v Value) Option { return With("shrink_fac
 
 // MedimgRegisterAffineSmoothingSigmas sets smoothing_sigmas (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The Gaussian sigma per level. Default: (2.0, 1.0, 0.0).
 func MedimgRegisterAffineSmoothingSigmas(v Value) Option { return With("smoothing_sigmas", v) }
+
+// MedimgRegisterAffineReturnHistory sets return_history: Also return metric_history, the metric of every step (SimpleITK's per-iteration GetMetricValue). Default: False.
+func MedimgRegisterAffineReturnHistory(v bool) Option { return With("return_history", Bool(v)) }
 
 // MedimgRegisterAffineNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MedimgRegisterAffineNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -10440,6 +10477,115 @@ func MetricsGetScorer(opts ...Option) (Outputs, error) {
 
 // MetricsGetScorerScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score). Required.
 func MetricsGetScorerScoring(v Value) Option { return With("scoring", v) }
+
+var fnMetricsCheckScoring = &function{path: "metrics.check_scoring", forms: []outputForm{{name: "scorer", handle: true, handleFamily: 57, given: "scoring"}}}
+
+// MetricsCheckScoring is metrics.check_scoring: The scorer for an estimator and a scoring argument (scikit-learn's check_scoring): a scorer name (one of get_scorer_names()) or a make_scorer specification gives get_scorer's scorer; None gives the estimator's own score (None, as get_scorer answers it) when the estimator's class has a score method, None again with allow_none=True, and a TypeError otherwise. Several scorers (a list of names) are given to cross_validate or a search's scoring directly. A Python callable is never called.
+// Its options: MetricsCheckScoringEstimator, MetricsCheckScoringScoring, MetricsCheckScoringAllowNone, MetricsCheckScoringRaiseExc.
+// It returns the function's outputs by name: scorer (scalar).
+func MetricsCheckScoring(opts ...Option) (Outputs, error) {
+	return fnMetricsCheckScoring.call(nil, opts)
+}
+
+// MetricsCheckScoringEstimator sets estimator: The estimator to be scored; its class's score method is the scorer when scoring is None. Default: None.
+func MetricsCheckScoringEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
+
+// MetricsCheckScoringEstimatorNone sets estimator to None.
+func MetricsCheckScoringEstimatorNone() Option { return With("estimator", None()) }
+
+// MetricsCheckScoringScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score). A list of names (scikit-learn's multimetric scorer) is refused in words naming cross_validate. Default: None.
+func MetricsCheckScoringScoring(v Value) Option { return With("scoring", v) }
+
+// MetricsCheckScoringAllowNone sets allow_none: With scoring None and an estimator without a score method: True answers None, False raises a TypeError. Default: False.
+func MetricsCheckScoringAllowNone(v bool) Option { return With("allow_none", Bool(v)) }
+
+// MetricsCheckScoringRaiseExc sets raise_exc: scikit-learn's switch for the failing scorers of a multimetric scorer; a single scorer ignores it, as scikit-learn's does. Default: True.
+func MetricsCheckScoringRaiseExc(v bool) Option { return With("raise_exc", Bool(v)) }
+
+var fnMetricsConfusionMatrixAtThresholds = &function{path: "metrics.confusion_matrix_at_thresholds"}
+
+// MetricsConfusionMatrixAtThresholds is metrics.confusion_matrix_at_thresholds: Binary confusion matrix terms at every classification threshold (scikit-learn's confusion_matrix_at_thresholds): tns, fps, fns and tps, the counts (weighted with sample_weight) of the samples whose score is below (tns, fns) or at or above (fps, tps) each threshold, and the thresholds, the distinct scores in decreasing order. The counts are the ones roc_curve folds. Example: confusion_matrix_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) gives tns [2, 1, 1, 0], fps [0, 1, 1, 2], fns [1, 1, 0, 0], tps [1, 1, 2, 2]. Scores are read as float32 and the thresholds are those float32 values widened to float64; weighted counts are float32 sums.
+// Its arrays: yTrue (labels); yScore (F32); sampleWeight (F32, nil: not given).
+// Its options: MetricsConfusionMatrixAtThresholdsPosLabel, MetricsConfusionMatrixAtThresholdsNumericMode, MetricsConfusionMatrixAtThresholdsDevice.
+// It returns the function's outputs by name: tns (data), fps (data), fns (data), tps (data), thresholds (data).
+func MetricsConfusionMatrixAtThresholds(yTrue Array, yScore Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnMetricsConfusionMatrixAtThresholds.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_score", yScore, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// MetricsConfusionMatrixAtThresholdsPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. With more than two classes it must be given. Default: None.
+func MetricsConfusionMatrixAtThresholdsPosLabel(v Value) Option { return With("pos_label", v) }
+
+// MetricsConfusionMatrixAtThresholdsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func MetricsConfusionMatrixAtThresholdsNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// MetricsConfusionMatrixAtThresholdsNumericModeNone sets numeric_mode to None.
+func MetricsConfusionMatrixAtThresholdsNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// MetricsConfusionMatrixAtThresholdsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func MetricsConfusionMatrixAtThresholdsDevice(v string) Option { return With("device", Str(v)) }
+
+// MetricsConfusionMatrixAtThresholdsDeviceNone sets device to None.
+func MetricsConfusionMatrixAtThresholdsDeviceNone() Option { return With("device", None()) }
+
+var fnMetricsMetricAtThresholds = &function{path: "metrics.metric_at_thresholds"}
+
+// MetricsMetricAtThresholds is metrics.metric_at_thresholds: A binary metric at every classification threshold (scikit-learn's metric_at_thresholds): for each distinct score, in decreasing order, the metric of y_true against the predictions y_score >= threshold (1, else 0). metric_func is the NAME of one of this library's metrics: 'accuracy_score', 'balanced_accuracy_score', 'cohen_kappa_score', 'f1_score', 'fbeta_score', 'hamming_loss', 'jaccard_score', 'matthews_corrcoef', 'precision_score', 'recall_score' or 'zero_one_loss', or that function of this library itself (taken by its name); any other callable is refused, never called. metric_params holds the metric's numeric keyword arguments: 'normalize' (accuracy_score, zero_one_loss), 'adjusted' (balanced_accuracy_score), 'beta' (fbeta_score, required), 'zero_division' (0.0, 1.0 or nan) and 'pos_label' (0 or 1, the class scored; default 1) for precision_score, recall_score, f1_score, fbeta_score and jaccard_score. y_true takes values in {0, 1}, the classes of the thresholded predictions: a str y_true is refused in scikit-learn's words ('Mix of label input types'), as are other labels for the binary-average metrics ('Target is multiclass'); the other metrics, which scikit-learn computes as multiclass metrics for other labels, refuse them here too. Example: metric_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8], 'accuracy_score') gives metric_values [0.75, 0.5, 0.75, 0.5] and thresholds [0.8, 0.4, 0.35, 0.1]. Scores are read as float32; every value is computed from the confusion counts at its threshold in float64.
+// Its arrays: yTrue (labels); yScore (F32); sampleWeight (F32, nil: not given).
+// Its options: MetricsMetricAtThresholdsMetricFunc, MetricsMetricAtThresholdsMetricParams, MetricsMetricAtThresholdsNumericMode, MetricsMetricAtThresholdsDevice.
+// It returns the function's outputs by name: metric_values (data), thresholds (data).
+func MetricsMetricAtThresholds(yTrue Array, yScore Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	return fnMetricsMetricAtThresholds.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_score", yScore, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
+}
+
+// MetricsMetricAtThresholdsMetricFunc sets metric_func: The metric: its name as a str, or this library's own metric function (mojolearn.metrics.accuracy_score), which is passed by its name. Any other callable is refused before it is called. One of 'accuracy_score', 'balanced_accuracy_score', 'cohen_kappa_score', 'f1_score', 'fbeta_score', 'hamming_loss', 'jaccard_score', 'matthews_corrcoef', 'precision_score', 'recall_score', 'zero_one_loss'. Required.
+func MetricsMetricAtThresholdsMetricFunc(v string) Option { return With("metric_func", Str(v)) }
+
+// MetricsMetricAtThresholdsMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): The metric's numeric keyword arguments (see the function's description); a key the metric does not take here is refused in words. Default: None.
+func MetricsMetricAtThresholdsMetricParams(v Value) Option { return With("metric_params", v) }
+
+// MetricsMetricAtThresholdsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func MetricsMetricAtThresholdsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// MetricsMetricAtThresholdsNumericModeNone sets numeric_mode to None.
+func MetricsMetricAtThresholdsNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// MetricsMetricAtThresholdsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func MetricsMetricAtThresholdsDevice(v string) Option { return With("device", Str(v)) }
+
+// MetricsMetricAtThresholdsDeviceNone sets device to None.
+func MetricsMetricAtThresholdsDeviceNone() Option { return With("device", None()) }
+
+var fnMetricsConsensusScore = &function{path: "metrics.consensus_score"}
+
+// MetricsConsensusScore is metrics.consensus_score: The similarity of two sets of biclusters (scikit-learn's consensus_score): the Jaccard coefficient of every pair of biclusters, the best one-to-one matching of the two sets (SciPy's linear_sum_assignment of 1 - similarity), then the sum of the matched similarities divided by the size of the larger set. a and b are each a tuple (rows, columns) of indicator arrays, of shapes (n_biclusters, n_rows) and (n_biclusters, n_columns). Example: consensus_score(([[True, False], [False, True]], [[False, True], [True, False]]), ([[False, True], [True, False]], [[True, False], [False, True]])) is 1.0. Indicators are read as float32 (a bool as 0 or 1); a similarity is computed in float64.
+// Its arrays: a (a list of arrays, F32/BOOL); b (a list of arrays, F32/BOOL).
+// Its options: MetricsConsensusScoreSimilarity, MetricsConsensusScoreNumericMode, MetricsConsensusScoreDevice.
+// It returns the function's outputs by name: score (data).
+func MetricsConsensusScore(a []Array, b []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = appendList(arrays_, "a", a, rankAsGiven)
+	arrays_ = appendList(arrays_, "b", b, rankAsGiven)
+	return fnMetricsConsensusScore.call(arrays_, opts)
+}
+
+// MetricsConsensusScoreSimilarity sets similarity: 'jaccard', the Jaccard coefficient of two biclusters (scikit-learn also takes a function of four indicator vectors; a Python callable is never called inside the library). One of 'jaccard'. Default: 'jaccard'.
+func MetricsConsensusScoreSimilarity(v string) Option { return With("similarity", Str(v)) }
+
+// MetricsConsensusScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func MetricsConsensusScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// MetricsConsensusScoreNumericModeNone sets numeric_mode to None.
+func MetricsConsensusScoreNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// MetricsConsensusScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func MetricsConsensusScoreDevice(v string) Option { return With("device", Str(v)) }
+
+// MetricsConsensusScoreDeviceNone sets device to None.
+func MetricsConsensusScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsPairwiseDistances = &function{path: "metrics.pairwise_distances"}
 
@@ -12633,7 +12779,7 @@ var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 // OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
 // Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
 // Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeTol, OptimizeMinimizeOptions, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
-// It returns the function's outputs by name: x (data), jac (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), digest_ (data), training_digest_ (data).
+// It returns the function's outputs by name: x (data), jac (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), digest_ (data), training_digest_ (data).
 func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
 	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"user_objective_int_words", userObjectiveIntWords, rankAsGiven}, {"user_objective_float_words", userObjectiveFloatWords, rankAsGiven}, {"user_objective_parameters", userObjectiveParameters, rankAsGiven}}, opts)
 }
@@ -12682,6 +12828,31 @@ func OptimizeMinimizeDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeMinimizeDeviceNone sets device to None.
 func OptimizeMinimizeDeviceNone() Option { return With("device", None()) }
+
+var fnOptimizeLinearSumAssignment = &function{path: "optimize.linear_sum_assignment"}
+
+// OptimizeLinearSumAssignment is optimize.linear_sum_assignment: Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').
+// Its arrays: costMatrix (F64).
+// Its options: OptimizeLinearSumAssignmentMaximize, OptimizeLinearSumAssignmentNumericMode, OptimizeLinearSumAssignmentDevice.
+// It returns the function's outputs by name: row_ind (data), col_ind (data).
+func OptimizeLinearSumAssignment(costMatrix Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeLinearSumAssignment.call([]fnArray{{"cost_matrix", costMatrix, rankAsGiven}}, opts)
+}
+
+// OptimizeLinearSumAssignmentMaximize sets maximize: Calculate a maximum weight matching if true (SciPy's maximize). Default: False.
+func OptimizeLinearSumAssignmentMaximize(v bool) Option { return With("maximize", Bool(v)) }
+
+// OptimizeLinearSumAssignmentNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own (the answer is the same in both). One of 'fast', 'identical'. Default: None.
+func OptimizeLinearSumAssignmentNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeLinearSumAssignmentNumericModeNone sets numeric_mode to None.
+func OptimizeLinearSumAssignmentNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeLinearSumAssignmentDevice sets device: Accepted for every function of this library; the assignment runs on the CPU for every device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeLinearSumAssignmentDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeLinearSumAssignmentDeviceNone sets device to None.
+func OptimizeLinearSumAssignmentDeviceNone() Option { return With("device", None()) }
 
 var fnParallelTrainingOrderedSumGradients = &function{path: "parallel_training.ordered_sum_gradients", forms: []outputForm{{name: "total", nested: true}}}
 

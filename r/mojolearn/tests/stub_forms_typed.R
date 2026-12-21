@@ -155,6 +155,11 @@ test_that("survival.cox_elastic_net_path", {
   check(last_record(), list(list("function survival.cox_elastic_net_path", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array durations", c("rank=1", "shape=3", "sum=36")), list("array event_observed", c("rank=1", "shape=3", "sum=66")), list("value n_alphas", c("kind=INT", "integer=2")), list("value alpha_min_ratio", c("kind=FLOAT", "number=0.5")), list("value normalize", c("kind=BOOL", "number=1")), list("value ties", c("kind=TEXT", "text=efron"))))
 })
 
+test_that("calibration.calibration_curve", {
+  mojolearn:::calibration$calibration_curve(y_true = typed_array(1, 0), y_prob = typed_array(1, 10), n_bins = 2L, strategy = "quantile")
+  check(last_record(), list(list("function calibration.calibration_curve", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array y_prob", c("rank=1", "shape=3", "sum=36")), list("value n_bins", c("kind=INT", "integer=2")), list("value strategy", c("kind=TEXT", "text=quantile"))))
+})
+
 test_that("causal.trim_propensity", {
   mojolearn:::causal$trim_propensity(propensity = typed_array(1, 0), method = "bounds")
   check(last_record(), list(list("function causal.trim_propensity", character(0)), list("array propensity", c("rank=1", "shape=3", "sum=6")), list("value method", c("kind=TEXT", "text=bounds"))))
@@ -343,11 +348,6 @@ test_that("decomposition.dict_learning_online", {
 test_that("ensemble.catboost_auto_learning_rate", {
   mojolearn:::ensemble$catboost_auto_learning_rate(loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = TRUE, boost_from_average = TRUE)
   check(last_record(), list(list("function ensemble.catboost_auto_learning_rate", character(0)), list("value loss", c("kind=TEXT", "text=a")), list("value n_rows", c("kind=FLOAT", "number=0.5")), list("value iterations", c("kind=FLOAT", "number=0.5")), list("value use_best_model", c("kind=BOOL", "number=1")), list("value boost_from_average", c("kind=BOOL", "number=1"))))
-})
-
-test_that("feature_selection.mutual_info_classif", {
-  mojolearn:::feature_selection$mutual_info_classif(X = typed_array(2, 0), y = typed_array(1, 10), copy = FALSE, n_jobs = 2L)
-  check(last_record(), list(list("function feature_selection.mutual_info_classif", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array y", c("rank=1", "shape=3", "sum=36")), list("value copy", c("kind=BOOL", "number=0")), list("value n_jobs", c("kind=INT", "integer=2"))))
 })
 
 test_that("IVFPQIndex", {

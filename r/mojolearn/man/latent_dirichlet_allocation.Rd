@@ -9,7 +9,7 @@ latent_dirichlet_allocation(n_components = 10, ..., doc_topic_prior = NULL,
     learning_offset = 10.0, max_iter = 10, batch_size = 128, evaluate_every = -1,
     total_samples = 1000000.0, perp_tol = 0.1, mean_change_tol = 0.001,
     max_doc_update_iter = 100, n_jobs = NULL, verbose = 0, random_state = NULL,
-    numeric_mode = NULL, device = NULL)
+    store_history = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of topics (default 10).}
@@ -28,6 +28,7 @@ latent_dirichlet_allocation(n_components = 10, ..., doc_topic_prior = NULL,
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{random_state}{Seed of the variational initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps the perplexity of each evaluation (every `evaluate_every` passes) in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

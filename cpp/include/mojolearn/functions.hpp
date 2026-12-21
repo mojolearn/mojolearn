@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(936307979234710153LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(48282526836267538LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1431,6 +1431,32 @@ inline Outputs cox_elastic_net_path(const Input &X, const Input &durations, cons
 }
 
 } // namespace survival
+
+namespace calibration {
+
+/// The parameters of calibration_curve (Python's names); a field left unset is not sent: the core's default applies.
+struct calibration_curve_params {
+    std::optional<Value> pos_label;  ///< int or bool or str or None, default None: The label of the positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+    std::optional<Value> n_bins;  ///< int, default 5: The number of bins (an int, at least 1).
+    std::optional<Value> strategy;  ///< str, default 'uniform': 'uniform': bins of equal width; 'quantile': bins holding the same number of samples (their edges y_prob's percentiles).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<calibration_curve_params>(*this, false, {{"pos_label", &calibration_curve_params::pos_label}, {"n_bins", &calibration_curve_params::n_bins}, {"strategy", &calibration_curve_params::strategy}, {"numeric_mode", &calibration_curve_params::numeric_mode}, {"device", &calibration_curve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// True and predicted probabilities for a calibration curve (scikit-learn's calibration_curve): the [0, 1] interval cut into n_bins bins of equal width ('uniform') or holding equal numbers of samples ('quantile', the bin edges the percentiles of y_prob), then, for every bin holding a sample, the fraction of its samples in the positive class (prob_true) and their mean predicted probability (prob_pred); empty bins are left out, so the arrays may be shorter than n_bins. Example: calibration_curve([0, 0, 0, 0, 1, 1, 1, 1, 1], [0.1, 0.2, 0.3, 0.4, 0.65, 0.7, 0.8, 0.9, 1.0], n_bins=3) gives prob_true [0.0, 0.5, 1.0] and prob_pred [0.2, 0.525, 0.85]. Probabilities are read as float32. Each sample falls in the bin scikit-learn puts it in, also on or next to an edge: the probability is compared exactly with the edges as numpy's searchsorted compares them (float64 edges j / n_bins for 'uniform'; for 'quantile' the float32 percentiles of y_prob, as numpy computes them for float32 input). A bin's sum of probabilities is a float32 sum in one fixed order on every device (scikit-learn's is float64), and the ratios are float64.
+/// Python: calibration_curve(y_true, y_prob, *, pos_label=None, n_bins=5, strategy='uniform', numeric_mode=None, device=None). Returns the outputs by name: prob_true (data), prob_pred (data).
+inline Outputs calibration_curve(const Input &y_true, const Input &y_prob, const calibration_curve_params &params = calibration_curve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("calibration.calibration_curve");  // found once per process
+    static const char *const names[] = {"y_true", "y_prob"};
+    const Input arrays[] = {y_true, y_prob};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace calibration
 
 namespace causal {
 
@@ -7195,13 +7221,14 @@ struct register_rigid_params {
     std::optional<Value> number_of_iterations;  ///< int, default 100: Iterations per level (non-negative).
     std::optional<Value> shrink_factors;  ///< int or list of numbers or tuple of numbers, default (4, 2, 1): The pyramid's shrink factor per level (1 to 8 levels).
     std::optional<Value> smoothing_sigmas;  ///< int or float or list of numbers or tuple of numbers, default (2.0, 1.0, 0.0): The Gaussian sigma per level.
+    std::optional<Value> return_history;  ///< bool, default False: Also return metric_history, the metric of every step (SimpleITK's per-iteration GetMetricValue).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<register_rigid_params>(*this, false, {{"metric", &register_rigid_params::metric}, {"learning_rate", &register_rigid_params::learning_rate}, {"number_of_iterations", &register_rigid_params::number_of_iterations}, {"shrink_factors", &register_rigid_params::shrink_factors}, {"smoothing_sigmas", &register_rigid_params::smoothing_sigmas}, {"numeric_mode", &register_rigid_params::numeric_mode}, {"device", &register_rigid_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<register_rigid_params>(*this, false, {{"metric", &register_rigid_params::metric}, {"learning_rate", &register_rigid_params::learning_rate}, {"number_of_iterations", &register_rigid_params::number_of_iterations}, {"shrink_factors", &register_rigid_params::shrink_factors}, {"smoothing_sigmas", &register_rigid_params::smoothing_sigmas}, {"return_history", &register_rigid_params::return_history}, {"numeric_mode", &register_rigid_params::numeric_mode}, {"device", &register_rigid_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
-/// Python: register_rigid(fixed, moving, metric='mean_squares', learning_rate=1.0, number_of_iterations=100, shrink_factors=(4, 2, 1), smoothing_sigmas=(2.0, 1.0, 0.0), *, numeric_mode=None, device=None). Returns the outputs by name: matrix (data), offset (data), metric_values (data).
+/// Python: register_rigid(fixed, moving, metric='mean_squares', learning_rate=1.0, number_of_iterations=100, shrink_factors=(4, 2, 1), smoothing_sigmas=(2.0, 1.0, 0.0), *, return_history=False, numeric_mode=None, device=None). Returns the outputs by name: matrix (data), offset (data), metric_values (data), metric_history (data, when given).
 inline Outputs register_rigid(const Input &fixed, const Input &moving, const register_rigid_params &params = register_rigid_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("medimg.register_rigid");  // found once per process
     static const char *const names[] = {"fixed", "moving"};
@@ -7223,13 +7250,14 @@ struct register_affine_params {
     std::optional<Value> number_of_iterations;  ///< int, default 100: Iterations per level (non-negative).
     std::optional<Value> shrink_factors;  ///< int or list of numbers or tuple of numbers, default (4, 2, 1): The pyramid's shrink factor per level (1 to 8 levels).
     std::optional<Value> smoothing_sigmas;  ///< int or float or list of numbers or tuple of numbers, default (2.0, 1.0, 0.0): The Gaussian sigma per level.
+    std::optional<Value> return_history;  ///< bool, default False: Also return metric_history, the metric of every step (SimpleITK's per-iteration GetMetricValue).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<register_affine_params>(*this, false, {{"metric", &register_affine_params::metric}, {"learning_rate", &register_affine_params::learning_rate}, {"number_of_iterations", &register_affine_params::number_of_iterations}, {"shrink_factors", &register_affine_params::shrink_factors}, {"smoothing_sigmas", &register_affine_params::smoothing_sigmas}, {"numeric_mode", &register_affine_params::numeric_mode}, {"device", &register_affine_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<register_affine_params>(*this, false, {{"metric", &register_affine_params::metric}, {"learning_rate", &register_affine_params::learning_rate}, {"number_of_iterations", &register_affine_params::number_of_iterations}, {"shrink_factors", &register_affine_params::shrink_factors}, {"smoothing_sigmas", &register_affine_params::smoothing_sigmas}, {"return_history", &register_affine_params::return_history}, {"numeric_mode", &register_affine_params::numeric_mode}, {"device", &register_affine_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Affine registration: the matrix and translation that best map fixed onto moving.
-/// Python: register_affine(fixed, moving, metric='mean_squares', learning_rate=1.0, number_of_iterations=100, shrink_factors=(4, 2, 1), smoothing_sigmas=(2.0, 1.0, 0.0), *, numeric_mode=None, device=None). Returns the outputs by name: matrix (data), offset (data), metric_values (data).
+/// Python: register_affine(fixed, moving, metric='mean_squares', learning_rate=1.0, number_of_iterations=100, shrink_factors=(4, 2, 1), smoothing_sigmas=(2.0, 1.0, 0.0), *, return_history=False, numeric_mode=None, device=None). Returns the outputs by name: matrix (data), offset (data), metric_values (data), metric_history (data, when given).
 inline Outputs register_affine(const Input &fixed, const Input &moving, const register_affine_params &params = register_affine_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("medimg.register_affine");  // found once per process
     static const char *const names[] = {"fixed", "moving"};
@@ -9065,6 +9093,115 @@ inline double get_scorer(const get_scorer_params &params = get_scorer_params(), 
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.scalar(std::size_t{0});
+}
+
+} // namespace metrics
+
+namespace metrics {
+
+/// The parameters of check_scoring (Python's names); a field left unset is not sent: the core's default applies.
+struct check_scoring_params {
+    std::optional<Value> estimator;  ///< estimator or None, default None: The estimator to be scored; its class's score method is the scorer when scoring is None.
+    std::optional<Value> scoring;  ///< str or estimator or None, default None: A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score). A list of names (scikit-learn's multimetric scorer) is refused in words naming cross_validate.
+    std::optional<Value> allow_none;  ///< bool, default False: With scoring None and an estimator without a score method: True answers None, False raises a TypeError.
+    std::optional<Value> raise_exc;  ///< bool, default True: scikit-learn's switch for the failing scorers of a multimetric scorer; a single scorer ignores it, as scikit-learn's does.
+    detail::Pack pack() const { return detail::pack_fields<check_scoring_params>(*this, false, {{"estimator", &check_scoring_params::estimator}, {"scoring", &check_scoring_params::scoring}, {"allow_none", &check_scoring_params::allow_none}, {"raise_exc", &check_scoring_params::raise_exc}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The scorer for an estimator and a scoring argument (scikit-learn's check_scoring): a scorer name (one of get_scorer_names()) or a make_scorer specification gives get_scorer's scorer; None gives the estimator's own score (None, as get_scorer answers it) when the estimator's class has a score method, None again with allow_none=True, and a TypeError otherwise. Several scorers (a list of names) are given to cross_validate or a search's scoring directly. A Python callable is never called.
+/// Python: check_scoring(estimator=None, scoring=None, *, allow_none=False, raise_exc=True). Returns the number scorer.
+inline double check_scoring(const check_scoring_params &params = check_scoring_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.check_scoring", {}, {{"scorer", false, true, 57, "scoring", false, false}});  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.scalar(std::size_t{0});
+}
+
+} // namespace metrics
+
+namespace metrics {
+
+/// The parameters of confusion_matrix_at_thresholds (Python's names); a field left unset is not sent: the core's default applies.
+struct confusion_matrix_at_thresholds_params {
+    std::optional<Value> pos_label;  ///< int or bool or str or None, default None: The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. With more than two classes it must be given.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<confusion_matrix_at_thresholds_params>(*this, false, {{"pos_label", &confusion_matrix_at_thresholds_params::pos_label}, {"numeric_mode", &confusion_matrix_at_thresholds_params::numeric_mode}, {"device", &confusion_matrix_at_thresholds_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Binary confusion matrix terms at every classification threshold (scikit-learn's confusion_matrix_at_thresholds): tns, fps, fns and tps, the counts (weighted with sample_weight) of the samples whose score is below (tns, fns) or at or above (fps, tps) each threshold, and the thresholds, the distinct scores in decreasing order. The counts are the ones roc_curve folds. Example: confusion_matrix_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) gives tns [2, 1, 1, 0], fps [0, 1, 1, 2], fns [1, 1, 0, 0], tps [1, 1, 2, 2]. Scores are read as float32 and the thresholds are those float32 values widened to float64; weighted counts are float32 sums.
+/// Python: confusion_matrix_at_thresholds(y_true, y_score, *, pos_label=None, sample_weight=None, numeric_mode=None, device=None). Returns the outputs by name: tns (data), fps (data), fns (data), tps (data), thresholds (data).
+inline Outputs confusion_matrix_at_thresholds(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const confusion_matrix_at_thresholds_params &params = confusion_matrix_at_thresholds_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.confusion_matrix_at_thresholds");  // found once per process
+    static const char *const names[] = {"y_true", "y_score", "sample_weight"};
+    const Input arrays[] = {y_true, y_score, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace metrics
+
+namespace metrics {
+
+/// The parameters of metric_at_thresholds (Python's names); a field left unset is not sent: the core's default applies.
+struct metric_at_thresholds_params {
+    std::optional<Value> metric_func;  ///< str, required: The metric: its name as a str, or this library's own metric function (mojolearn.metrics.accuracy_score), which is passed by its name. Any other callable is refused before it is called.
+    std::optional<Value> metric_params;  ///< dict or None, default None: The metric's numeric keyword arguments (see the function's description); a key the metric does not take here is refused in words.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<metric_at_thresholds_params>(*this, false, {{"metric_func", &metric_at_thresholds_params::metric_func}, {"metric_params", &metric_at_thresholds_params::metric_params}, {"numeric_mode", &metric_at_thresholds_params::numeric_mode}, {"device", &metric_at_thresholds_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A binary metric at every classification threshold (scikit-learn's metric_at_thresholds): for each distinct score, in decreasing order, the metric of y_true against the predictions y_score >= threshold (1, else 0). metric_func is the NAME of one of this library's metrics: 'accuracy_score', 'balanced_accuracy_score', 'cohen_kappa_score', 'f1_score', 'fbeta_score', 'hamming_loss', 'jaccard_score', 'matthews_corrcoef', 'precision_score', 'recall_score' or 'zero_one_loss', or that function of this library itself (taken by its name); any other callable is refused, never called. metric_params holds the metric's numeric keyword arguments: 'normalize' (accuracy_score, zero_one_loss), 'adjusted' (balanced_accuracy_score), 'beta' (fbeta_score, required), 'zero_division' (0.0, 1.0 or nan) and 'pos_label' (0 or 1, the class scored; default 1) for precision_score, recall_score, f1_score, fbeta_score and jaccard_score. y_true takes values in {0, 1}, the classes of the thresholded predictions: a str y_true is refused in scikit-learn's words ('Mix of label input types'), as are other labels for the binary-average metrics ('Target is multiclass'); the other metrics, which scikit-learn computes as multiclass metrics for other labels, refuse them here too. Example: metric_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8], 'accuracy_score') gives metric_values [0.75, 0.5, 0.75, 0.5] and thresholds [0.8, 0.4, 0.35, 0.1]. Scores are read as float32; every value is computed from the confusion counts at its threshold in float64.
+/// Python: metric_at_thresholds(y_true, y_score, metric_func, *, sample_weight=None, metric_params=None, numeric_mode=None, device=None). Returns the outputs by name: metric_values (data), thresholds (data).
+inline Outputs metric_at_thresholds(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const metric_at_thresholds_params &params = metric_at_thresholds_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.metric_at_thresholds");  // found once per process
+    static const char *const names[] = {"y_true", "y_score", "sample_weight"};
+    const Input arrays[] = {y_true, y_score, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace metrics
+
+namespace metrics {
+
+/// The parameters of consensus_score (Python's names); a field left unset is not sent: the core's default applies.
+struct consensus_score_params {
+    std::optional<Value> similarity;  ///< str, default 'jaccard': 'jaccard', the Jaccard coefficient of two biclusters (scikit-learn also takes a function of four indicator vectors; a Python callable is never called inside the library).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<consensus_score_params>(*this, false, {{"similarity", &consensus_score_params::similarity}, {"numeric_mode", &consensus_score_params::numeric_mode}, {"device", &consensus_score_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The similarity of two sets of biclusters (scikit-learn's consensus_score): the Jaccard coefficient of every pair of biclusters, the best one-to-one matching of the two sets (SciPy's linear_sum_assignment of 1 - similarity), then the sum of the matched similarities divided by the size of the larger set. a and b are each a tuple (rows, columns) of indicator arrays, of shapes (n_biclusters, n_rows) and (n_biclusters, n_columns). Example: consensus_score(([[True, False], [False, True]], [[False, True], [True, False]]), ([[False, True], [True, False]], [[True, False], [False, True]])) is 1.0. Indicators are read as float32 (a bool as 0 or 1); a similarity is computed in float64.
+/// Python: consensus_score(a, b, *, similarity='jaccard', numeric_mode=None, device=None). Returns the array score (F64 [...]).
+inline AnyArray consensus_score(const std::vector<Input> &a, const std::vector<Input> &b, const consensus_score_params &params = consensus_score_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("metrics.consensus_score");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = a.size() + b.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : a) {
+        names.push_back("a");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    for (const Input &item : b) {
+        names.push_back("b");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
 }
 
 } // namespace metrics
@@ -11132,7 +11269,7 @@ struct minimize_params {
 };
 
 /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
-/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method='L-BFGS-B', jac=None, bounds=None, tol=None, options=None, *, constraints=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), digest_ (data), training_digest_ (data).
+/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method='L-BFGS-B', jac=None, bounds=None, tol=None, options=None, *, constraints=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data, when given), digest_ (data), training_digest_ (data).
 inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.minimize");  // found once per process
     static const char *const names[] = {"x0", "args_0", "args_1", "bounds", "constraints", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"};
@@ -11140,6 +11277,30 @@ inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const In
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 8, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of linear_sum_assignment (Python's names); a field left unset is not sent: the core's default applies.
+struct linear_sum_assignment_params {
+    std::optional<Value> maximize;  ///< bool, default False: Calculate a maximum weight matching if true (SciPy's maximize).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the assignment runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<linear_sum_assignment_params>(*this, false, {{"maximize", &linear_sum_assignment_params::maximize}, {"numeric_mode", &linear_sum_assignment_params::numeric_mode}, {"device", &linear_sum_assignment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').
+/// Python: linear_sum_assignment(cost_matrix, maximize=False, *, numeric_mode=None, device=None). Returns the outputs by name: row_ind (data), col_ind (data).
+inline Outputs linear_sum_assignment(const Input &cost_matrix, const linear_sum_assignment_params &params = linear_sum_assignment_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.linear_sum_assignment");  // found once per process
+    static const char *const names[] = {"cost_matrix"};
+    const Input arrays[] = {cost_matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
     return answer;
 }
 

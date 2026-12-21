@@ -141,7 +141,7 @@ classdef CausalLM < mojolearn.Model
         end
 
         function varargout = generate(obj, varargin)
-            %GENERATE  The Python method generate (keywords: max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. With greedy=True each token is the most likely one (ties to the lowest id); with greedy=False it is sampled with seed (required), after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
+            %GENERATE  The Python method generate (keywords: max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident, output_scores, output_logits, output_attentions, return_dict_in_generate). Continue each row of the prompt `ids` (shape (B, L)) by up to max_new_tokens tokens and return int32 ids of shape (B, L + n): the prompt followed by the continuation. With greedy=True each token is the most likely one (ties to the lowest id); with greedy=False it is sampled with seed (required), after temperature, then top_k, then top_p. A row that produces an id of eos_token_id stops and is padded with pad_token_id; generation ends when every row has stopped. The same seed gives the same ids.
             %   ids: The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
             %     each id below the vocabulary size.
             %   max_new_tokens: At most this many new ids per row (int, required).
@@ -157,7 +157,24 @@ classdef CausalLM < mojolearn.Model
             %   pad_token_id: None: the first EOS id, or zero (int|None, default null).
             %   resident: True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default
             %     (bool, default false).
+            %   output_scores: Also return scores: the prediction scores of each generated token, (n, B, V), Hugging
+            %     Face's scores. Served without a warper (greedy, or temperature 1, top_k 0 and top_p 1), where Hugging
+            %     Face's processed scores are the logits; with temperature, top_k or top_p warping it raises
+            %     NotImplementedError naming output_logits (bool, default false).
+            %   output_logits: Also return logits: for each generated token, the logits of the position it is chosen
+            %     from, (n, B, V) (Hugging Face's logits), computed by one forward of the model over the prompt and the
+            %     generated ids after the decode; asking for them costs that forward, not asking costs nothing (bool,
+            %     default false).
+            %   output_attentions: Must be False: every attention layer runs as one fused kernel that never forms the
+            %     attention weights, so True raises NotImplementedError naming output_logits and output_scores (bool,
+            %     default false).
+            %   return_dict_in_generate: Accepted for Hugging Face's signature: the result always holds ids (Hugging
+            %     Face's sequences) and, when asked, scores and logits (bool, default false).
             %   Returns ids: (B, L + n): the prompt then up to max_new_tokens continuation ids.
+            %   Returns scores: With output_scores=True: (n, B, V), each generated token's prediction scores (the
+            %     logits, without a warper).
+            %   Returns logits: With output_logits=True: (n, B, V), for each generated token the logits of the position
+            %     it is chosen from.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('generate', varargin{:});
         end
 

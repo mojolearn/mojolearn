@@ -1,0 +1,176 @@
+diff --git a/core/weight_epoch.mojo b/core/weight_epoch.mojo
+index fa8b854af0..60ed85e8a8 100644
+--- a/core/weight_epoch.mojo
++++ b/core/weight_epoch.mojo
+@@ -19,6 +19,7 @@ new arrays, which bump at their first use. In-place edits of a frozen weight
+ are refused by the array itself.
+ """
+ from std.atomic import Atomic, Ordering
++from std.sys.compile import is_defined
+ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+ 
+ 
+@@ -284,7 +285,7 @@ struct RegistryKey(Copyable, Movable):
+         `registry_epoch_bump` it replaces took; the stamp and the key are
+         the same word value read under that lock, so a later write by
+         anyone leaves the key not current. Read by the resident train
+-        step (training/samba_resident.mojo `_step_registry_out`, below)."""
++        step (SAMBA_STEP_REGISTRY_RESIDENT, below)."""
+         if addr == 0:
+             return RegistryKey()
+         var slot = _REGISTRY.get_or_create_ptr()
+@@ -306,7 +307,7 @@ struct RegistryKey(Copyable, Movable):
+ 
+ # ---- lane fx-samba-step-resident (2026-11-18), the experiment
+ # MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT, DEFAULT ON since 2026-11-20
+-# (the _OFF old form was deleted 2026-11-23). A Samba resident train step
++# (-D MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF builds the old form). A Samba resident train step
+ # (training/samba_resident.mojo) uploaded the whole registry host -> device
+ # and scanned it for a non-finite weight at every step, although the device
+ # copy it wrote one step earlier holds exactly the bytes it downloaded to the
+@@ -315,7 +316,10 @@ struct RegistryKey(Copyable, Movable):
+ # not current, and after its own download it stamps the registry and keeps
+ # the key (`RegistryKey.stamp_and_take`). The stamp moves from the provider
+ # door (providers/python/samba_resident_pyapi_door.mojo) INTO the step, so
+-# the door no longer stamps after a step.
++# both files read this one constant: an _OFF define must reach every binding of
++# its build (a door without its stamp and a step without the arm would
++# leave other copies stale; a step with the arm under a door that still
++# stamps only re-uploads, i.e. the default behaviour).
+ # A/B round 2, 2026-11-19 (lane fx-verdicts4; NVIDIA L40S host bd9c355c19c0, wheel 0c68d6cd27 and its B set, base and
+ # arm in one pod job, tag nvc-ab-20261119T154232Z-0642a5; digests and quality equal). Base -> arm ms: samba-train-step
+ # 49.61 -> 47.24 (0.952; the row's other base 48.73, so 0.97 against it; the predicted -1 to -2 ms), control
+@@ -331,7 +335,6 @@ struct RegistryKey(Copyable, Movable):
+ # (0.957), 4 x 256 d256 six layers 40.83 -> 39.25 (0.961), 2 x 192 d128 m/m 11.48 -> 10.76 (0.937: round 2's 1.26
+ # was one call); first forward after a step 5.155 -> 4.123 (0.80), 6.303 -> 4.973 (0.79), 2.644 -> 2.307 (0.87).
+ # PROMOTED: faster on the board row and on every driver case in both the step and the forward after it, same bits.
+-# The old form (upload and scan every step, the door stamps) is deleted (owed entry DECIDED on these two rounds).
+-# TOMBSTONE: MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF (old path; promoted winner confirmed: A/B round 2+3 NVIDIA L40S, samba-train-step 0.952 / 0.965, driver 0.979, controls 1.00, digests equal; EXP:4532) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
++# The old form (upload and scan every step, the door stamps) stays behind _OFF until one more measurement.
++comptime SAMBA_STEP_REGISTRY_RESIDENT = not is_defined["MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF"]()
+ 
+diff --git a/providers/python/samba_resident_pyapi_door.mojo b/providers/python/samba_resident_pyapi_door.mojo
+index 7f5b08c380..8d2a71f4cc 100644
+--- a/providers/python/samba_resident_pyapi_door.mojo
++++ b/providers/python/samba_resident_pyapi_door.mojo
+@@ -2,6 +2,7 @@
+ # Resident Samba ownership/admission over the SAME provider used by the other
+ # neural routes. Python objects end here; all model and optimizer work uses the
+ # shared native descriptor table and its original native numerical owners.
++from core.weight_epoch import SAMBA_STEP_REGISTRY_RESIDENT, registry_epoch_bump
+ from std.python import Python, PythonObject
+ from bindings.py_balanced import py_call, py_get, py_setitem
+ from bindings.causal_lm_public_door import _native_function
+@@ -155,13 +156,14 @@ def samba_resident_native_step(fields: PythonObject, config: PythonObject, provi
+     # The written registry's own epoch (core/weight_epoch.mojo), stamped from
+     # the address this step already passed (hot-path audit 2026-11-13: the
+     # public door no longer reads `flat` per call to stamp it)
+-    # Lane fx-samba-step-resident (promoted 2026-11-20): the step stamped the registry itself, after its download,
++    # SAMBA_STEP_REGISTRY_RESIDENT (lane fx-samba-step-resident; default on
++    # since 2026-11-20): the step stamped the registry itself, after its download,
+     # and kept the key of that stamp for its own device copy
+     # (training/samba_resident.mojo `_step_registry_out`); a second stamp here
+     # would make that copy reload. A step that raised reaches neither stamp:
+     # the public door's failed-write stamp covers it, as before.
+-    # TOMBSTONE: MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF (old path; promoted winner confirmed: A/B round 2+3 NVIDIA L40S, samba-train-step 0.952 / 0.965, driver 0.979, controls 1.00, digests equal; EXP:4532) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
++    comptime if not SAMBA_STEP_REGISTRY_RESIDENT:
++        registry_epoch_bump(registry_addr)
+     _ = parameters
+     _ = offsets
+     _ = initialized
+diff --git a/training/samba_resident.mojo b/training/samba_resident.mojo
+index ed7f7d7bf1..94f2058518 100644
+--- a/training/samba_resident.mojo
++++ b/training/samba_resident.mojo
+@@ -70,7 +70,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+ 
+ from core.device_scan import device_classify_nonfinite, device_first_nonfinite
+ from core.identity_trace import IdentityTrace
+-from core.weight_epoch import RegistryKey, registry_epoch_bump
++from core.weight_epoch import RegistryKey, SAMBA_STEP_REGISTRY_RESIDENT, registry_epoch_bump
+ from embedding.checks.embedding_identical import identical_embedding_forward_into
+ from embedding.checks.embedding_oracle import EmbConfig
+ from gemm.contract import OP_NT
+@@ -1052,7 +1052,10 @@ def _step_registry_in(
+     whether the registry went up, i.e. whether the caller must admit it
+     (`_admit_registry`).
+ 
+-    Only when the key is not current, the
++    Under MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF: always (the copy
++    and the scan every step, the default before 2026-11-20).
++
++    SAMBA_STEP_REGISTRY_RESIDENT: only when the key is not current, the
+     forward's own test (`samba_resident_forward`): one atomic load, no pass
+     over the weights. A current key means `param` holds the bytes at
+     `param_ptr` AND that they were admitted: the key is only ever set after
+@@ -1061,9 +1064,9 @@ def _step_registry_in(
+     writer of the registry (another step route, publish, load_weights, a
+     failed write) stamps it, so the key is then not current and the registry
+     is uploaded and scanned here exactly as in the default."""
+-    # TOMBSTONE: MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF (old path; promoted winner confirmed: A/B round 2+3 NVIDIA L40S, samba-train-step 0.952 / 0.965, driver 0.979, controls 1.00, digests equal; EXP:4532) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
+-    var upload = not s.wkey.current(Int(param_ptr))
++    var upload = True
++    comptime if SAMBA_STEP_REGISTRY_RESIDENT:
++        upload = not s.wkey.current(Int(param_ptr))
+     s.wkey = RegistryKey()
+     if upload:
+         s.ctx.enqueue_copy(dst_buf=s.param, src_ptr=param_ptr)
+@@ -1078,7 +1081,7 @@ def _step_registry_out(
+     """A train step's registry transport out: the updated registry device ->
+     host and the step's closing wait.
+ 
+-    The non-finite refusal the next step's
++    SAMBA_STEP_REGISTRY_RESIDENT: the non-finite refusal the next step's
+     upload scan gave is kept by scanning what the optimizer just wrote, on
+     the device, with the answer read at this same wait (no wait of its own:
+     `DeferredNonfiniteScan`, the kernels and the index of
+@@ -1088,21 +1091,22 @@ def _step_registry_out(
+     stamped and the key stays EMPTY, so the next call uploads the same bytes
+     and `_admit_registry` refuses them there with today's message at today's
+     call. The provider door's stamp after the step
+-    (providers/python/samba_resident_pyapi_door.mojo) is not made: it would
+-    leave the key taken here not current."""
++    (providers/python/samba_resident_pyapi_door.mojo) is not made under the
++    define: it would leave the key taken here not current."""
+     s.ctx.enqueue_copy(dst_ptr=param_ptr, src_buf=s.param)
+-    # TOMBSTONE: MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF (old path; promoted winner confirmed: A/B round 2+3 NVIDIA L40S, samba-train-step 0.952 / 0.965, driver 0.979, controls 1.00, digests equal; EXP:4532) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
+-    var written = DeferredNonfiniteScan(s.ctx, s.param, s.n_total)
+-    written.enqueue_readback(s.ctx)
+-    s.ctx.synchronize()
+-    # `written` (its device and host words) is named past the wait
+-    var bad = written.result_after_sync()
+-    if bad < 0:
+-        s.wkey = RegistryKey.stamp_and_take(Int(param_ptr))
++    comptime if SAMBA_STEP_REGISTRY_RESIDENT:
++        var written = DeferredNonfiniteScan(s.ctx, s.param, s.n_total)
++        written.enqueue_readback(s.ctx)
++        s.ctx.synchronize()
++        # `written` (its device and host words) is named past the wait
++        var bad = written.result_after_sync()
++        if bad < 0:
++            s.wkey = RegistryKey.stamp_and_take(Int(param_ptr))
++        else:
++            registry_epoch_bump(Int(param_ptr))
++        _ = written^
+     else:
+-        registry_epoch_bump(Int(param_ptr))
+-    _ = written^
++        s.ctx.synchronize()
+ 
+ 
+ def samba_resident_train_step(
+@@ -1167,8 +1171,8 @@ def samba_resident_train_step(
+     var v = s.vocab
+     # ---- transport in: the registry, the ids, the targets. The step
+     # rewrites `param`; the forward's key is current again only after its
+-    # own upload (the dispatcher bumps the epoch around every step), or
+-    # after this step's own clean
++    # own upload (the dispatcher bumps the epoch around every step), or,
++    # under SAMBA_STEP_REGISTRY_RESIDENT, after this step's own clean
+     # download (`_step_registry_in` / `_step_registry_out`).
+     var uploaded = _step_registry_in(s, param_ptr)
+     _upload_tokens(s, ids_ptr)

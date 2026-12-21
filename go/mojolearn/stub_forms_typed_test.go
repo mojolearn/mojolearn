@@ -162,6 +162,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := SurvivalCoxElasticNetPath(typedArray(2, 0), typedArray(1, 10), typedArray(1, 20), nil, nil, nil, nil, nil, SurvivalCoxElasticNetPathNAlphas(2), SurvivalCoxElasticNetPathAlphaMinRatio(Float(0.5)), SurvivalCoxElasticNetPathNormalize(true), SurvivalCoxElasticNetPathTies("efron"))
 			return err
 		}, []typedLine{{"function survival.cox_elastic_net_path", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array durations", []string{"rank=1", "shape=3", "sum=36"}}, {"array event_observed", []string{"rank=1", "shape=3", "sum=66"}}, {"value n_alphas", []string{"kind=INT", "integer=2"}}, {"value alpha_min_ratio", []string{"kind=FLOAT", "number=0.5"}}, {"value normalize", []string{"kind=BOOL", "number=1"}}, {"value ties", []string{"kind=TEXT", "text=efron"}}}},
+		{"calibration.calibration_curve", func() error {
+			_, err := CalibrationCalibrationCurve(typedArray(1, 0), typedArray(1, 10), CalibrationCalibrationCurveNBins(2), CalibrationCalibrationCurveStrategy("quantile"))
+			return err
+		}, []typedLine{{"function calibration.calibration_curve", nil}, {"array y_true", []string{"rank=1", "shape=3", "sum=6"}}, {"array y_prob", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_bins", []string{"kind=INT", "integer=2"}}, {"value strategy", []string{"kind=TEXT", "text=quantile"}}}},
 		{"causal.trim_propensity", func() error {
 			_, err := CausalTrimPropensity(typedArray(1, 0), CausalTrimPropensityMethod("bounds"))
 			return err
@@ -314,10 +318,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := EnsembleCatboostAutoLearningRate(EnsembleCatboostAutoLearningRateLoss("a"), EnsembleCatboostAutoLearningRateNRows(Float(0.5)), EnsembleCatboostAutoLearningRateIterations(Float(0.5)), EnsembleCatboostAutoLearningRateUseBestModel(true), EnsembleCatboostAutoLearningRateBoostFromAverage(true))
 			return err
 		}, []typedLine{{"function ensemble.catboost_auto_learning_rate", nil}, {"value loss", []string{"kind=TEXT", "text=a"}}, {"value n_rows", []string{"kind=FLOAT", "number=0.5"}}, {"value iterations", []string{"kind=FLOAT", "number=0.5"}}, {"value use_best_model", []string{"kind=BOOL", "number=1"}}, {"value boost_from_average", []string{"kind=BOOL", "number=1"}}}},
-		{"feature_selection.mutual_info_classif", func() error {
-			_, err := FeatureSelectionMutualInfoClassif(typedArray(2, 0), typedArray(1, 10), FeatureSelectionMutualInfoClassifCopy(false), FeatureSelectionMutualInfoClassifNJobs(2))
-			return err
-		}, []typedLine{{"function feature_selection.mutual_info_classif", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array y", []string{"rank=1", "shape=3", "sum=36"}}, {"value copy", []string{"kind=BOOL", "number=0"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

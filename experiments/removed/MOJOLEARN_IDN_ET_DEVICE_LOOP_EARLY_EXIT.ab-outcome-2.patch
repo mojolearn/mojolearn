@@ -1,0 +1,1145 @@
+diff --git b/checks/native_tests/et_device_loop_early_exit_gpu.mojo a/checks/native_tests/et_device_loop_early_exit_gpu.mojo
+new file mode 100644
+index 0000000000..3c74cdeef0
+--- /dev/null
++++ a/checks/native_tests/et_device_loop_early_exit_gpu.mojo
+@@ -0,0 +1,133 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
++"""The ET forest digest of one small fixture, for the two depth-wise arms.
++
++Lane fix-wave2-leftovers (2026-11-14): the ET early-exit device loop
++(`-D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT`) had no equality check. The ET
++route is a compile-time choice (no host-queue hook in the product builder,
++unlike RF's `force_host_queue`), so the comparison spans two binaries, one
++per arm, each printing the same `ET_FOREST_DIGEST` line:
++
++    default                                  the host queue (`_et_run_depthwise_host`)
++    -D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT  the early-exit device loop
++
++(The plain depth-wise device loop, `-D MOJOLEARN_IDN_ET_DEVICE_LOOP`, lost
++A/B ab3 and was deleted 2026-11-18 by lane/fx-verdicts2; it is refused.)
++
++`checks/native_tests/et_device_loop_early_exit_gpu.sh` (pixi task
++`check-native-et-device-loop-early-exit-gpu`) runs both and requires one
++digest. The digest covers every node word (column, threshold bits, metric
++bits, left child, instance count) and every leaf value bit of every tree.
++
++The fixture makes the DEVIATION 205 rescue matter and the early exit fire:
++12 columns, `max_features` 0.25 (k = 3), only columns 0-3 informative and
++columns 4-11 constant, so about one node in four draws only constant columns
++and is rescued; `max_batch_size` 4 keeps batches small, so many batches have
++no node to rescue, which is where the early exit skips the rescue.
++"""
++from std.testing import TestSuite
++
++from max.gpu.host import DeviceContext
++
++from extratrees.impl.decisiontree.decisiontree import DecisionTreeParams
++from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
++from extratrees.impl.decisiontree.batched_levelalgo.builder import (
++    ET_DEVICE_LOOP_EARLY_EXIT,
++    train_forest_classification_device,
++    upload_dataset,
++)
++from extratrees.impl.randomforest.randomforest import class_ids_for_host
++
++comptime N_ROWS = 1200
++comptime N_COLS = 12
++comptime N_INFORMATIVE = 4
++comptime N_CLASSES = 3
++comptime N_TREES = 6
++comptime SEED = UInt64(0xE7_5EED)
++
++
++def _hash01(i: Int, j: Int) -> Float32:
++    """A hashed value in [0, 1), distinct per (row, column)."""
++    var h = UInt32(i * 2654435761 + j * 40503 + 17)
++    h ^= h >> 15
++    h = h * UInt32(2246822519)
++    h ^= h >> 13
++    return Float32(Int(h % UInt32(1000))) / Float32(1000.0)
++
++
++def _fnv(h: UInt64, word: UInt64) -> UInt64:
++    """FNV-1a over the eight bytes of `word`."""
++    var x = h
++    for k in range(8):  # small-loop(the eight bytes of one word)
++        x ^= (word >> UInt64(8 * k)) & UInt64(0xFF)
++        x *= UInt64(0x100000001B3)
++    return x
++
++
++def _arm() -> String:
++    comptime if ET_DEVICE_LOOP_EARLY_EXIT:
++        return String("early-exit device loop")
++    else:
++        return String("host queue")
++
++
++def test_forest_digest() raises:
++    var ctx = DeviceContext()
++    # Column-major X: columns 0-3 hashed, 4-11 constant; the class is two
++    # thresholds on the informative columns plus a hashed 15% flip.
++    var x = List[Float32](length=N_ROWS * N_COLS, fill=Float32(1.0))
++    var y = List[Float32](length=N_ROWS, fill=Float32(0.0))
++    for i in range(N_ROWS):  # fixture setup on the host, not product code
++        for j in range(N_INFORMATIVE):
++            x[j * N_ROWS + i] = _hash01(i, j)
++        var cls = 0
++        if _hash01(i, 0) + Float32(0.3) * _hash01(i, 2) > Float32(0.6):
++            cls += 1
++        if _hash01(i, 1) - Float32(0.2) * _hash01(i, 3) > Float32(0.5):
++            cls = 2
++        if _hash01(i, 99) < Float32(0.15):
++            cls = (cls + 1) % N_CLASSES
++        y[i] = Float32(cls)
++    var class_ids = class_ids_for_host(y, Int32(N_ROWS), Int32(N_CLASSES))
++    var dev = upload_dataset(ctx, x, class_ids, Int32(N_ROWS), Int32(N_COLS), Int32(N_CLASSES))
++    var p = DecisionTreeParams()
++    p.max_depth = 7
++    p.max_features = Float32(0.25)
++    p.max_batch_size = 4
++    var ids = List[Int32]()
++    for t in range(N_TREES):  # fixture setup: the forest's tree ids
++        ids.append(Int32(t))
++    var forest = train_forest_classification_device(ctx, dev, p, ids, SEED)
++    if len(forest) != N_TREES:
++        raise Error("et_device_loop_early_exit: " + String(len(forest)) + " trees, want " + String(N_TREES))
++
++    var h = UInt64(0xCBF29CE484222325)
++    var splits = 0
++    var nodes = 0
++    for t in range(len(forest)):  # check driver: over the forest's trees
++        ref tree = forest[t]
++        h = _fnv(h, UInt64(tree.num_nodes()))
++        for i in range(tree.num_nodes()):  # check driver: over the tree's nodes
++            ref n = tree.sparsetree[i]
++            nodes += 1
++            if n.colid >= Int32(0) and n.left_child_id >= Int32(0):
++                splits += 1
++                if n.colid >= Int32(N_INFORMATIVE):
++                    raise Error("et_device_loop_early_exit: a split landed on a constant column: fixture is wrong")
++            h = _fnv(h, UInt64(Int(n.colid) & 0xFFFFFFFF))
++            h = _fnv(h, UInt64(Int(n.quesval.to_bits())))
++            h = _fnv(h, UInt64(Int(n.best_metric_val.to_bits())))
++            h = _fnv(h, UInt64(Int(n.left_child_id) & 0xFFFFFFFF))
++            h = _fnv(h, UInt64(Int(n.instance_count) & 0xFFFFFFFF))
++        h = _fnv(h, UInt64(len(tree.vector_leaf)))
++        for i in range(len(tree.vector_leaf)):  # check driver: over the tree's leaf values
++            h = _fnv(h, UInt64(Int(tree.vector_leaf[i].to_bits())))
++    if splits < 8 * N_TREES:
++        raise Error("et_device_loop_early_exit: fixture too small: " + String(splits) + " splits")
++    _ = dev^
++    print("et_device_loop_early_exit: arm", _arm(), ",", N_TREES, "trees,", nodes, "nodes,", splits, "splits")
++    print("ET_FOREST_DIGEST", hex(h))
++
++
++def main() raises:
++    TestSuite.discover_tests[__functions_in_module()]().run()
+diff --git b/checks/native_tests/et_device_loop_early_exit_gpu.sh a/checks/native_tests/et_device_loop_early_exit_gpu.sh
+new file mode 100755
+index 0000000000..8ecffd67f9
+--- /dev/null
++++ a/checks/native_tests/et_device_loop_early_exit_gpu.sh
+@@ -0,0 +1,30 @@
++#!/usr/bin/env bash
++# SPDX-License-Identifier: Apache-2.0
++# The ET early-exit device loop grows the host queue's forest, bit for bit
++# (lane fix-wave2-leftovers, 2026-11-14). The route is a compile-time choice,
++# so each arm is its own binary; the two arms build and run in parallel and
++# must print one ET_FOREST_DIGEST. Logs: ${ET_EE_LOG_DIR:-.et-early-exit-logs}.
++set -euo pipefail
++cd "$(dirname "$0")/../.."
++log_dir="${ET_EE_LOG_DIR:-.et-early-exit-logs}"
++mkdir -p "$log_dir"
++src=checks/native_tests/et_device_loop_early_exit_gpu.mojo
++mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "$src" > "$log_dir/host.log" 2>&1 &
++p1=$!
++mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT=1 -I . "$src" > "$log_dir/early_exit.log" 2>&1 &
++p2=$!
++rc=0
++for p in "$p1" "$p2"; do
++    wait "$p" || rc=1
++done
++if [ "$rc" -ne 0 ]; then
++    echo "et_device_loop_early_exit: an arm failed; see $log_dir/*.log" >&2
++    exit 1
++fi
++d1=$(grep -m 1 '^ET_FOREST_DIGEST' "$log_dir/host.log" || true)
++d2=$(grep -m 1 '^ET_FOREST_DIGEST' "$log_dir/early_exit.log" || true)
++if [ -z "$d1" ] || [ "$d1" != "$d2" ]; then
++    echo "et_device_loop_early_exit: digests differ: host [$d1] early-exit [$d2]" >&2
++    exit 1
++fi
++echo "et_device_loop_early_exit: OK, one digest over two arms ($d1)"
+diff --git b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+index ef640032da..b9cf9ceaed 100644
+--- b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -129,6 +129,12 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.et_loop_kernels impo
+     etl_init_kernel,
+     etl_map_kernel,
+     etl_merge_kernel,
++    etl_pop_kernel,
++    etl_push_commit_kernel,
++    etl_push_mark_kernel,
++    etl_push_rank_kernel,
++    etl_push_slot_kernel,
++    etl_push_write_kernel,
+     etl_retry_kernel,
+     etl_scatter_kernel,
+     etl_stage_kernel,
+@@ -5148,10 +5154,10 @@ def search_batch(
+ # queue's (see the kernel module's doc), so the trees equal what the host
+ # queue produced and the host column (`train_tree_exact*`) is unchanged. This
+ # was the default on every vendor in IDENTICAL and FAST from 2026-10-04 to
+-# 2026-11-13; it is now the best-first route only, and depth-wise growth runs
+-# the host queue (`_et_run_depthwise_host`; the plain depth-wise device loop
+-# lost A/B ab3 and the early-exit device loop lost A/B nvc1-0002, see the
+-# tombstones above `_et_search_host`). `NodeQueue` is also the host column's queue
++# 2026-11-13; it is now the best-first route (and the depth-wise route under
++# `-D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT`), and the depth-wise default is
++# the host queue (`_et_run_depthwise_host`, see the block above
++# `ET_DEVICE_QUEUE`; the plain depth-wise device loop arm lost A/B ab3). `NodeQueue` is also the host column's queue
+ # (`host_builder.mojo`, `train_tree_exact`) and the checks'.
+ # =============================================================================
+ 
+@@ -5446,6 +5452,13 @@ struct EtDeviceLoop(Movable):
+     var f_cap: Int
+     var hdr: DeviceBuffer[DType.int32]
+     var h_hdr: HostBuffer[DType.int32]
++    #: `ET_DEVICE_LOOP_EARLY_EXIT`: the device view of `ETL_H_NSUB` and its
++    #: pinned 4-byte landing word (`read_nsub`). Empty (no view, no pinned
++    #: allocation) unless the define is on: the default route allocates
++    #: exactly what it did before the early-exit lane (hot-path audit
++    #: 2026-11-13, BLOCK builder.mojo:5875).
++    var nsub_d: Optional[DeviceBuffer[DType.int32]]
++    var h_nsub: Optional[HostBuffer[DType.int32]]
+     var queue: DeviceBuffer[DType.int32]
+     var g_nodes: DeviceBuffer[DType.uint8]
+     var g_meta: DeviceBuffer[DType.int32]
+@@ -5506,6 +5519,13 @@ struct EtDeviceLoop(Movable):
+         self.f_cap = f_cap
+         self.hdr = ctx.enqueue_create_buffer[DType.int32](ETL_HDR_WORDS)
+         self.h_hdr = ctx.enqueue_create_host_buffer[DType.int32](ETL_HDR_WORDS)
++        self.nsub_d = Optional[DeviceBuffer[DType.int32]]()
++        self.h_nsub = Optional[HostBuffer[DType.int32]]()
++        comptime if ET_DEVICE_LOOP_EARLY_EXIT:
++            self.nsub_d = self.hdr.create_sub_buffer[DType.int32](
++                ETL_H_NSUB, 1
++            )
++            self.h_nsub = ctx.enqueue_create_host_buffer[DType.int32](1)
+         self.queue = ctx.enqueue_create_buffer[DType.int32](cap0 * ETL_Q_INTS)
+         self.g_nodes = ctx.enqueue_create_buffer[DType.uint8](
+             cap0 * size_of[SparseTreeNode[DType.float32]]()
+@@ -5559,6 +5579,22 @@ struct EtDeviceLoop(Movable):
+         self.retired_u8 = List[DeviceBuffer[DType.uint8]]()
+         self.retired_i32 = List[DeviceBuffer[DType.int32]]()
+ 
++    def read_nsub(mut self, ctx: DeviceContext) raises -> Int:
++        """`ET_DEVICE_LOOP_EARLY_EXIT`: the batch's rescue count
++        (`ETL_H_NSUB`, written by `etl_retry_kernel`), read back as ONE
++        4-byte word after a synchronize. Not a header drain: the retired
++        buffers stay alive until the next `drain`."""
++        if not self.h_nsub or not self.nsub_d:
++            raise Error(
++                "EtDeviceLoop.read_nsub: built without"
++                " MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT"
++            )
++        ctx.enqueue_copy(
++            dst_buf=self.h_nsub.value(), src_buf=self.nsub_d.value()
++        )
++        ctx.synchronize()
++        return Int(self.h_nsub.value().unsafe_ptr()[unsafe_offset=0])
++
+     def word(self, w: Int) -> Int:
+         """Header word `w` as of the last drain."""
+         return Int(self.h_hdr.unsafe_ptr()[unsafe_offset=w])
+@@ -5698,6 +5734,30 @@ struct EtDeviceLoop(Movable):
+             self.h_hdr.unsafe_ptr()[unsafe_offset=ETL_H_TAIL] = Int32(live)
+             ctx.enqueue_copy(dst_buf=self.hdr, src_ptr=self.h_hdr.unsafe_ptr())
+ 
++    def enqueue_pop(
++        mut self,
++        ctx: DeviceContext,
++        n_bound: Int,
++        bound_s: Int,
++        tile_s: Int,
++        bound_p: Int,
++        tile_p: Int,
++    ) raises:
++        ctx.enqueue_function[etl_pop_kernel[ETL_TPB]](
++            self.hdr.unsafe_ptr(),
++            self.queue.unsafe_ptr(),
++            self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
++            self.b_slot.unsafe_ptr(),
++            self.b_gpos.unsafe_ptr(),
++            Int32(n_bound),
++            Int32(bound_s),
++            Int32(tile_s),
++            Int32(bound_p),
++            Int32(tile_p),
++            grid_dim=1,
++            block_dim=ETL_TPB,
++        )
++
+     def enqueue_stage(
+         mut self,
+         ctx: DeviceContext,
+@@ -5821,6 +5881,91 @@ struct EtDeviceLoop(Movable):
+             block_dim=ETL_TPB,
+         )
+ 
++    def enqueue_push(
++        mut self, ctx: DeviceContext, params: DecisionTreeParams, n_bound: Int
++    ) raises:
++        """`NodeQueue.push` for every tree of the batch: rank, per-tree
++        offsets, marks, commit, write (see the kernels)."""
++        var chunks = (n_bound + ETL_TPB - 1) // ETL_TPB
++        ctx.enqueue_memset(self.cnt, Int32(0))
++        ctx.enqueue_function[etl_push_rank_kernel[ETL_TPB]](
++            self.hdr.unsafe_ptr(),
++            self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
++            self.b_slot.unsafe_ptr(),
++            self.b_splits.unsafe_ptr().unsafe_bitcast[Split](),
++            self.cnt.unsafe_ptr(),
++            self.p_rank.unsafe_ptr(),
++            self.p_valid.unsafe_ptr(),
++            Int32(n_bound),
++            Int32(self.g),
++            params.min_impurity_decrease,
++            params.min_samples_leaf,
++            grid_dim=chunks,
++            block_dim=ETL_TPB,
++        )
++        ctx.enqueue_function[etl_push_slot_kernel](
++            self.cnt.unsafe_ptr(),
++            self.slot_stat.unsafe_ptr(),
++            self.slot_base.unsafe_ptr(),
++            Int32(chunks),
++            Int32(self.g),
++            params.max_leaves,
++            grid_dim=ceildiv(self.g, ETL_TPB),
++            block_dim=ETL_TPB,
++        )
++        ctx.enqueue_function[etl_push_mark_kernel[ETL_TPB]](
++            self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
++            self.b_slot.unsafe_ptr(),
++            self.b_splits.unsafe_ptr().unsafe_bitcast[Split](),
++            self.cnt.unsafe_ptr(),
++            self.p_rank.unsafe_ptr(),
++            self.p_valid.unsafe_ptr(),
++            self.slot_base.unsafe_ptr(),
++            self.slot_stat.unsafe_ptr(),
++            self.p_left.unsafe_ptr(),
++            self.p_kids.unsafe_ptr(),
++            self.p_aoff.unsafe_ptr(),
++            self.p_eoff.unsafe_ptr(),
++            self.x_chunk.unsafe_ptr(),
++            Int32(n_bound),
++            Int32(self.g),
++            params.max_depth,
++            params.min_samples_split,
++            params.max_leaves,
++            grid_dim=chunks,
++            block_dim=ETL_TPB,
++        )
++        ctx.enqueue_function[etl_push_commit_kernel[ETL_TPB]](
++            self.hdr.unsafe_ptr(),
++            self.x_chunk.unsafe_ptr(),
++            Int32(chunks),
++            Int32(self.node_cap),
++            Int32(self.queue_cap),
++            grid_dim=1,
++            block_dim=ETL_TPB,
++        )
++        ctx.enqueue_function[etl_push_write_kernel[ETL_TPB]](
++            self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
++            self.b_slot.unsafe_ptr(),
++            self.b_gpos.unsafe_ptr(),
++            self.b_splits.unsafe_ptr().unsafe_bitcast[Split](),
++            self.p_left.unsafe_ptr(),
++            self.p_kids.unsafe_ptr(),
++            self.p_aoff.unsafe_ptr(),
++            self.p_eoff.unsafe_ptr(),
++            self.x_chunk.unsafe_ptr(),
++            self.g_nodes.unsafe_ptr().unsafe_bitcast[
++                SparseTreeNode[DType.float32]
++            ](),
++            self.g_meta.unsafe_ptr(),
++            self.queue.unsafe_ptr(),
++            Int32(n_bound),
++            Int32(self.node_cap),
++            Int32(self.queue_cap),
++            grid_dim=chunks,
++            block_dim=ETL_TPB,
++        )
++
+     def enqueue_bf_admit(
+         mut self,
+         ctx: DeviceContext,
+@@ -6140,10 +6285,18 @@ def _et_rescue[
+     compacted into a sub-batch, surveyed over every column, given a column
+     by `rescue_pick_kernel`, searched with `k = 1`, and the rescued splits
+     replace theirs where a column was found. Launched at the batch's bounds;
+-    an empty sub-batch is all dummies and does nothing."""
+-    # TOMBSTONE: MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.06) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++    an empty sub-batch is all dummies and does nothing.
++
++    Under `-D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT` the host reads the
++    sub-batch's count back (one 4-byte word) and skips the rest when it is
++    zero (see the block above `ET_DEVICE_LOOP_EARLY_EXIT`)."""
+     lp.enqueue_retry(ctx, ws, n_bound)
++    comptime if ET_DEVICE_LOOP_EARLY_EXIT:
++        # driver-loop: over rescue rounds -- one per batch; the 4-byte count
++        # decides whether this batch's rescue runs (the host queue's
++        # "rescue only a batch that needs it"), never a loop over rows.
++        if lp.read_nsub(ctx) == 0:
++            return
+     lp.enqueue_stage(
+         ctx, ws, ETL_SRC_SUB, ETL_H_NSUB, n_bound, Int(n_cols), tile_s,
+         tile_p, bound_s, scalar_tree,
+@@ -6206,11 +6359,128 @@ def _et_trace_search[
+         trace.record_device(ctx, tag_pre + "reduce.gain", ws.r_m, n)
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.06) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+-# (with it: `_et_run_depthwise`, the depth-wise device loop driver, and
+-# `EtDeviceLoop.enqueue_pop` / `enqueue_push` and their kernels, which only it
+-# ran; best-first growth never pops or pushes the FIFO.)
++def _et_run_depthwise[
++    IS_CLF: Bool
++](
++    ctx: DeviceContext,
++    mut lp: EtDeviceLoop,
++    mut ws: LevelWorkspace,
++    mut dataset: DeviceDataset,
++    mut d_row_ids: DeviceBuffer[DType.int32],
++    params: DecisionTreeParams,
++    k: Int,
++    n_classes: Int32,
++    n_rows: Int32,
++    n_cols: Int32,
++    seed: UInt64,
++    sabotage: Int32,
++    mut clock: PhaseClock,
++    mut trace: IdentityTrace,
++    gi: Int,
++) raises -> Int:
++    """`Builder::train`'s loop for the whole group, depth-wise: per drain,
++    `ET_LOOP_K` batches of pop, stage, search, rescue, partition, push.
++
++    Batch `j` after a drain holds at most `min(max_batch, Q * 2^j)` items
++    (the FIFO at most doubles per batch) and at most `rows / min_samples_split`
++    (queued items are disjoint ranges of at least `min_samples_split` rows);
++    every batch's rows are a subset of the queued rows `R`, so its block map
++    has at most `1 + n + R / tile` entries. Returns the batch count."""
++    comptime TPB = DEVICE_TPB
++    var tile_s = TPB * SEARCH_ROWS_PER_THREAD
++    var tile_p = TPB * PART_ROWS_PER_THREAD
++    var max_batch = Int(params.max_batch_size)
++    var msp = Int(params.min_samples_split)
++    if msp < 1:
++        msp = 1
++    var scalar = Int32(1) if sabotage == FOREST_SAB_SCALAR_TREE else Int32(0)
++    var k_drain = 1 if trace.enabled else ET_LOOP_K
++    var cyc = 0
++    while True:
++        var head = lp.word(ETL_H_HEAD)
++        var tail = lp.word(ETL_H_TAIL)
++        if head >= tail:
++            break
++        var rows = lp.word(ETL_H_ROWS)
++        var item_cap = rows // msp
++        if item_cap < 1:
++            item_cap = 1
++        var extra = 0
++        var qb = tail - head
++        for _ in range(k_drain):  # small-loop(k_drain: batches per drain): sums per-launch bounds, k_drain <= 8
++            var nb = qb if qb < max_batch else max_batch
++            if nb > item_cap:
++                nb = item_cap
++            extra += 2 * nb
++            if qb < max_batch:
++                qb *= 2
++        lp.ensure(ctx, extra)
++        qb = tail - head
++        for _ in range(k_drain):  # small-loop(k_drain: batches per drain): enqueues one batch each, k_drain <= 8
++            var nb = qb if qb < max_batch else max_batch
++            if nb > item_cap:
++                nb = item_cap
++            if nb < 1:
++                nb = 1
++            var bound_s = 1 + nb + rows // tile_s
++            if bound_s > ws.cap_blocks:
++                bound_s = ws.cap_blocks
++            var bound_p = 1 + nb + rows // tile_p
++            if bound_p > ws.cap_blocks:
++                bound_p = ws.cap_blocks
++            var tag_pre = String("g") + String(gi) + ".c" + String(cyc) + "."
++            lp.enqueue_pop(ctx, nb, bound_s, tile_s, bound_p, tile_p)
++            clock.tick(ctx, PHASE_HOST_QUEUE)
++            lp.enqueue_stage(
++                ctx, ws, ETL_SRC_BATCH, ETL_H_CUR, nb, k, tile_s, tile_p,
++                bound_s, scalar,
++            )
++            clock.tick(ctx, PHASE_STAGE_BATCH)
++            _et_search[IS_CLF](
++                ctx, ws, dataset, d_row_ids, nb, bound_s, k, params,
++                n_classes, n_rows, n_cols, seed, True, False, clock,
++            )
++            lp.enqueue_save_splits(ctx, ws, nb)
++            if trace.enabled:
++                _et_trace_search[IS_CLF](ctx, lp, ws, trace, tag_pre, k)
++            _et_rescue[IS_CLF](
++                ctx, lp, ws, dataset, d_row_ids, params, n_classes, n_rows,
++                n_cols, seed, scalar, nb, bound_s, tile_s, tile_p, clock,
++            )
++            if trace.enabled:
++                lp.drain(ctx)
++                var n_live = lp.word(ETL_H_CUR)
++                if n_live > 0:
++                    trace.record_device(
++                        ctx,
++                        tag_pre + "split.records",
++                        lp.b_splits,
++                        n_live * size_of[Split](),
++                    )
++            lp.enqueue_stage(
++                ctx, ws, ETL_SRC_BATCH, ETL_H_CUR, nb, k, tile_p, tile_p,
++                bound_p, scalar, search_phase=False,
++            )
++            _et_enqueue_partition(
++                ctx, ws, dataset, d_row_ids,
++                lp.b_splits.unsafe_ptr()
++                .unsafe_bitcast[Split]()
++                .unsafe_origin_cast[MutAnyOrigin](),
++                nb, bound_p, params, n_rows,
++                lp.hdr.unsafe_ptr().unsafe_offset(ETL_H_PART_MISMATCH).unsafe_origin_cast[MutAnyOrigin](),
++            )
++            clock.tick(ctx, PHASE_PARTITION)
++            if trace.enabled:
++                trace.record_device(
++                    ctx, tag_pre + "partition.rowids", d_row_ids
++                )
++            lp.enqueue_push(ctx, params, nb)
++            clock.tick(ctx, PHASE_HOST_PUSH)
++            cyc += 1
++            if qb < max_batch:
++                qb *= 2
++        lp.drain(ctx)
++    return cyc
+ 
+ 
+ def _et_run_bestfirst[
+@@ -6336,12 +6606,28 @@ def _et_run_bestfirst[
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ET_DEVICE_LOOP.patch; record in docs/TOMBSTONES.md.
+ # =============================================================================
+ 
+-# TOMBSTONE: MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.06) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+-# (The third form: the depth-wise device loop that read each batch's 4-byte
+-# rescue count back and skipped an empty DEVIATION 205 rescue. Depth-wise
+-# growth runs the host queue; best-first growth runs the device loop with
+-# the rescue launched at its bound, as before the arm.)
++# THIRD FORM (lane fix-rf-et-device-loop-early-exit, 2026-11-13): the device
++# loop that EARLY-EXITS the rescue like the host queue. `-D
++# MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT` (default off; the host queue above
++# stays the depth-wise default; the plain device loop runs best-first only). It
++# decides whether the device loop may skip a batch's DEVIATION 205 rescue
++# when no node needs it. The rescue's first kernel (`etl_retry_kernel`)
++# writes the batch's rescue count into `ETL_H_NSUB`; the host reads that ONE
++# 4-byte word back (`EtDeviceLoop.read_nsub`) and, when it is zero, skips
++# the rest of the rescue: the sub-batch stage, the all-column survey, the
++# pick, the restage, the `k = 1` search and the merge, which over an empty
++# sub-batch are all dummies (the merge stops at `ETL_H_NSUB`, so
++# `b_splits` is unchanged, and the partition's stage rewrites every
++# workspace word the partition reads). SAME BITS as the plain device loop and
++# the host queue. Depth-wise growth runs the device loop under this define;
++# best-first growth (device loop in every arm) skips the empty rescue too.
++# Owed A/B: row `et-device-loop-early-exit` in bench/results/paper_compare/
++# owed-pre0867.json (RUN OWED, NVIDIA + AMD, istella + taxi, fit).
++comptime ET_DEVICE_LOOP_EARLY_EXIT = is_defined[
++    "MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT"
++]()
++# The early-exit form runs the depth-wise group on the device.
++comptime ET_DEVICE_QUEUE = ET_DEVICE_LOOP_EARLY_EXIT
+ 
+ 
+ def _et_search_host[
+@@ -6935,10 +7221,11 @@ def train_forest_classification_device_timed(
+         var f_cap = 0
+         if bestfirst:
+             f_cap = et_bf_frontier_cap(params, slot_rows, bf_sabotage)
+-        # The device loop runs for best-first growth; the depth-wise group
+-        # runs the HOST queues (`_et_run_depthwise_host`) and keeps a one-slot
+-        # stub loop that it never drives.
+-        var use_lp = bestfirst
++        # The device loop runs under `-D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT`
++        # and for best-first growth; the default depth-wise group runs the HOST
++        # queues (`_et_run_depthwise_host`, the block above `ET_DEVICE_QUEUE`)
++        # and keeps a one-slot stub loop that it never drives.
++        var use_lp = bestfirst or ET_DEVICE_QUEUE
+         var lp = EtDeviceLoop(
+             ctx,
+             g if use_lp else 1,
+@@ -6980,6 +7267,11 @@ def train_forest_classification_device_timed(
+                 n_rows, n_cols, seed, bf_sabotage, slot_rows, clock, trace,
+                 gi,
+             )
++        elif use_lp:
++            cyc = _et_run_depthwise[True](
++                ctx, lp, ws, dataset, d_row_ids, params, Int(k), n_classes,
++                n_rows, n_cols, seed, sabotage, clock, trace, gi,
++            )
+         else:
+             cyc = _et_run_depthwise_host[True](
+                 ctx, queues, ws, dataset, d_row_ids, d_mismatch, params,
+@@ -8028,10 +8320,11 @@ def train_forest_regression_device_timed(
+         var f_cap = 0
+         if bestfirst:
+             f_cap = et_bf_frontier_cap(params, slot_rows, bf_sabotage)
+-        # The device loop runs for best-first growth; the depth-wise group
+-        # runs the HOST queues (`_et_run_depthwise_host`) and keeps a one-slot
+-        # stub loop that it never drives.
+-        var use_lp = bestfirst
++        # The device loop runs under `-D MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT`
++        # and for best-first growth; the default depth-wise group runs the HOST
++        # queues (`_et_run_depthwise_host`, the block above `ET_DEVICE_QUEUE`)
++        # and keeps a one-slot stub loop that it never drives.
++        var use_lp = bestfirst or ET_DEVICE_QUEUE
+         var lp = EtDeviceLoop(
+             ctx,
+             g if use_lp else 1,
+@@ -8073,6 +8366,11 @@ def train_forest_regression_device_timed(
+                 n_rows, n_cols, seed, bf_sabotage, slot_rows, clock, trace,
+                 gi,
+             )
++        elif use_lp:
++            cyc = _et_run_depthwise[False](
++                ctx, lp, ws, dataset, d_row_ids, params, Int(k), Int32(1),
++                n_rows, n_cols, seed, sabotage, clock, trace, gi,
++            )
+         else:
+             cyc = _et_run_depthwise_host[False](
+                 ctx, queues, ws, dataset, d_row_ids, d_mismatch, params,
+diff --git b/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo a/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
+index 5339ad26c2..de57732901 100644
+--- b/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
++++ a/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
+@@ -23,16 +23,11 @@ tree is preserved exactly:
+     shared FIFO's per-tree subsequence IS that tree's own FIFO), and
+   * a tree's node ids are assigned in that order: `left = n_nodes(tree) +
+     2 * rank`, rank = valid splits of the SAME tree earlier in the batch
+-    (the push kernels), exactly `NodeQueue.push`'s `len(sparsetree)`.
++    (`etl_push_rank_kernel`), exactly `NodeQueue.push`'s `len(sparsetree)`.
+ So node ids, ranges, draws and the tree are the host queue's, bit for bit,
+ and the host column (`train_tree_exact`, which pushes per tree in the same
+ FIFO order) needs no change.
+ 
+-Since 2026-11-24 the FIFO pop and push kernels are deleted with the
+-depth-wise device loop (it lost two A/Bs; depth-wise growth runs the host
+-queue): the device loop runs best-first growth only, whose frontier kernels
+-live in the builder. The ordering argument above is the one they keep.
+-
+ THE HOST DOES NOT KNOW THE LIVE COUNT. Every per-batch kernel is launched at
+ a bound the host proves from the last header (`n_bound` items, a block-map
+ bound); the pop CLAMPS the batch to both bounds, so a bound only ever costs
+@@ -73,6 +68,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels impo
+     InstanceRange,
+     NodeWorkItem,
+     WorkloadInfo,
++    split_not_valid,
+ )
+ 
+ comptime ETL_TPB = 256
+@@ -222,9 +218,119 @@ def etl_init_kernel(
+         queue[unsafe_offset = q + 5] = Int32(s)
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.06) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+-# (`etl_pop_kernel`: the FIFO pop of the depth-wise device loop, which only that loop ran.)
++def etl_pop_kernel[
++    TPB: Int
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    queue: MutPointer[Int32, MutAnyOrigin],
++    b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    b_slot: MutPointer[Int32, MutAnyOrigin],
++    b_gpos: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    bound_s: Int32,
++    tile_s: Int32,
++    bound_p: Int32,
++    tile_p: Int32,
++):
++    """`NodeQueue.pop` for the shared FIFO. ONE block.
++
++    Takes the longest FIFO prefix of at most `n_bound` items whose search
++    map (tile `tile_s`) and partition map (tile `tile_p`) fit `bound_s` /
++    `bound_p` entries, copies it to the batch arrays, and pads the batch to
++    `n_bound` with dummies. The clamp keeps every later launch inside its
++    bound; the items it leaves stay at the FIFO head for the next batch,
++    which cannot move a tree (see the module doc)."""
++    comptime assert 2 * 4 <= ETL_SHARED_FITS, "pop header page"
++    var tid = Int(thread_idx.x)
++    var sh = stack_allocation[
++        2, Scalar[DType.int32], address_space=AddressSpace.SHARED
++    ]()
++    if tid == 0:
++        sh[unsafe_offset=0] = hdr[unsafe_offset=ETL_H_HEAD]
++        sh[unsafe_offset=1] = hdr[unsafe_offset=ETL_H_TAIL]
++    barrier()
++    var head = Int(sh[unsafe_offset=0])
++    var tail = Int(sh[unsafe_offset=1])
++    var lim = tail - head
++    if lim > Int(n_bound):
++        lim = Int(n_bound)
++    if lim < 0:
++        lim = 0
++    var cur = 0
++    var run_s = 0
++    var run_p = 0
++    var my_rows = 0
++    var c = 0
++    while c < lim:
++        var j = c + tid
++        var cnt = 0
++        var ns = Int32(0)
++        var np = Int32(0)
++        if j < lim:
++            cnt = Int(queue[unsafe_offset = (head + j) * ETL_Q_INTS + 3])
++            ns = Int32(etl_blocks(cnt, Int(tile_s)))
++            np = Int32(etl_blocks(cnt, Int(tile_p)))
++        var ex_s = Int(block_prefix_sum[block_size=TPB, exclusive=True](ns))
++        var ex_p = Int(block_prefix_sum[block_size=TPB, exclusive=True](np))
++        var tot_s = Int(block_sum[block_size=TPB, broadcast=True](ns))
++        var tot_p = Int(block_sum[block_size=TPB, broadcast=True](np))
++        var fits = (
++            j < lim
++            and run_s + ex_s + Int(ns) <= Int(bound_s)
++            and run_p + ex_p + Int(np) <= Int(bound_p)
++        )
++        var nfit = Int(
++            block_sum[block_size=TPB, broadcast=True](
++                Int32(1) if fits else Int32(0)
++            )
++        )
++        if fits:
++            my_rows += cnt
++        cur += nfit
++        run_s += tot_s
++        run_p += tot_p
++        var width = lim - c
++        if width > TPB:
++            width = TPB
++        if nfit < width:
++            break
++        c += TPB
++    var rows = Int(block_sum[block_size=TPB, broadcast=True](Int32(my_rows)))
++    var j2 = tid
++    while j2 < Int(n_bound):
++        if j2 < cur:
++            var q = (head + j2) * ETL_Q_INTS
++            b_items[unsafe_offset=j2] = NodeWorkItem(
++                queue[unsafe_offset=q],
++                queue[unsafe_offset = q + 1],
++                InstanceRange(
++                    queue[unsafe_offset = q + 2], queue[unsafe_offset = q + 3]
++                ),
++            )
++            b_slot[unsafe_offset=j2] = queue[unsafe_offset = q + 4]
++            b_gpos[unsafe_offset=j2] = queue[unsafe_offset = q + 5]
++        else:
++            b_items[unsafe_offset=j2] = etl_dummy_item()
++            b_slot[unsafe_offset=j2] = Int32(0)
++            b_gpos[unsafe_offset=j2] = Int32(-1)
++        j2 += TPB
++    if tid == 0:
++        hdr[unsafe_offset=ETL_H_HEAD] = Int32(head + cur)
++        hdr[unsafe_offset=ETL_H_CUR] = Int32(cur)
++        hdr[unsafe_offset=ETL_H_ROWS] = hdr[unsafe_offset=ETL_H_ROWS] - Int32(
++            rows
++        )
++        hdr[unsafe_offset=ETL_H_STAT_NODES] = hdr[
++            unsafe_offset=ETL_H_STAT_NODES
++        ] + Int32(cur)
++        if cur > 0:
++            hdr[unsafe_offset=ETL_H_STAT_BATCHES] = hdr[
++                unsafe_offset=ETL_H_STAT_BATCHES
++            ] + Int32(1)
++        elif lim > 0:
++            # The head item alone does not fit the host's bound: a host
++            # bound bug. Raised at the next drain rather than spinning.
++            hdr[unsafe_offset=ETL_H_OVERFLOW] = Int32(3)
+ 
+ 
+ def etl_stage_kernel[
+@@ -466,11 +572,342 @@ def etl_merge_kernel(
+     _ = Atomic.fetch_add(hdr.unsafe_offset(ETL_H_STAT_RESCUED), Int32(1))
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT (NOISE: NV L40S 6 cells, median 1.00, 0.99..1.06) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ET_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+-# (`etl_push_rank_kernel`, `etl_push_slot_kernel`, `etl_push_mark_kernel`,
+-# `etl_push_commit_kernel`, `etl_push_write_kernel`: the FIFO push of the
+-# depth-wise device loop, which only that loop ran.)
++def etl_push_rank_kernel[
++    TPB: Int
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    b_slot: MutPointer[Int32, MutAnyOrigin],
++    b_splits: MutPointer[Split, MutAnyOrigin],
++    cnt: MutPointer[Int32, MutAnyOrigin],
++    p_rank: MutPointer[Int32, MutAnyOrigin],
++    p_valid: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    g_in: Int32,
++    min_impurity_decrease: Float32,
++    min_samples_leaf: Int32,
++):
++    """`NodeQueue.push`, step 1: which items split, and each one's rank among
++    the SAME tree's valid items earlier in its chunk of `TPB` batch slots.
++    Block `c` is chunk `c`. The chunk's slots and flags go through
++    threadgroup memory; each valid item also counts itself into
++    `cnt[c * g + slot]` (integer atomics: an exact count in any order), which
++    `etl_push_slot_kernel` turns into the earlier chunks' per-tree offsets.
++    `cnt` must be zero for the launch's chunks."""
++    comptime assert 2 * TPB * 4 <= ETL_SHARED_FITS, "push rank pages"
++    var sh_slot = stack_allocation[
++        TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED
++    ]()
++    var sh_valid = stack_allocation[
++        TPB, Scalar[DType.int32], address_space=AddressSpace.SHARED
++    ]()
++    var c = Int(block_idx.x)
++    var tid = Int(thread_idx.x)
++    var j = c * TPB + tid
++    var g = Int(g_in)
++    var cur = Int(hdr[unsafe_offset=ETL_H_CUR])
++    var valid = Int32(0)
++    var slot = Int32(-1)
++    if j < cur and j < Int(n_bound):
++        var item = b_items[unsafe_offset=j]
++        slot = b_slot[unsafe_offset=j]
++        if item.instances.count > Int32(0) and not split_not_valid(
++            b_splits[unsafe_offset=j],
++            min_impurity_decrease,
++            min_samples_leaf,
++            item.instances.count,
++        ):
++            valid = Int32(1)
++    sh_slot[unsafe_offset=tid] = slot
++    sh_valid[unsafe_offset=tid] = valid
++    barrier()
++    var rank = Int32(0)
++    if valid != Int32(0):
++        for i in range(tid):
++            if (
++                sh_valid[unsafe_offset=i] != Int32(0)
++                and sh_slot[unsafe_offset=i] == slot
++            ):
++                rank += Int32(1)
++        _ = Atomic.fetch_add(
++            cnt.unsafe_offset(c * g + Int(slot)), Int32(1)
++        )
++    if j < Int(n_bound):
++        p_rank[unsafe_offset=j] = rank
++        p_valid[unsafe_offset=j] = valid
++
++
++def etl_push_slot_kernel(
++    cnt: MutPointer[Int32, MutAnyOrigin],
++    slot_stat: MutPointer[Int32, MutAnyOrigin],
++    slot_base: MutPointer[Int32, MutAnyOrigin],
++    n_chunks: Int32,
++    g_in: Int32,
++    max_leaves: Int32,
++):
++    """`NodeQueue.push`, step 2, one thread per tree: the exclusive prefix of
++    the tree's valid counts over the batch's chunks (in place in `cnt`), the
++    tree's counters BEFORE this batch (`slot_base`: nodes, leaves), and the
++    counters after it. cuML's `max_leaves` break (`push`'s `break` once
++    `leaf_counter >= max_leaves`) accepts exactly the first
++    `max_leaves - leaves` valid items of the tree, in batch order."""
++    var s = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    var g = Int(g_in)
++    if s >= g:
++        return
++    var running = Int32(0)
++    for c in range(Int(n_chunks)):
++        var v = cnt[unsafe_offset = c * g + s]
++        cnt[unsafe_offset = c * g + s] = running
++        running += v
++    var bn = slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_NODES]
++    var bl = slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_LEAVES]
++    slot_base[unsafe_offset = 2 * s] = bn
++    slot_base[unsafe_offset = 2 * s + 1] = bl
++    var acc = running
++    if max_leaves != Int32(-1):
++        var room = max_leaves - bl
++        if room < Int32(0):
++            room = Int32(0)
++        if acc > room:
++            acc = room
++    slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_NODES] = (
++        bn + Int32(2) * acc
++    )
++    slot_stat[unsafe_offset = s * ETL_STAT_INTS + ETL_ST_LEAVES] = bl + acc
++
++
++def etl_push_mark_kernel[
++    TPB: Int
++](
++    b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    b_slot: MutPointer[Int32, MutAnyOrigin],
++    b_splits: MutPointer[Split, MutAnyOrigin],
++    cnt: MutPointer[Int32, MutAnyOrigin],
++    p_rank: MutPointer[Int32, MutAnyOrigin],
++    p_valid: MutPointer[Int32, MutAnyOrigin],
++    slot_base: MutPointer[Int32, MutAnyOrigin],
++    slot_stat: MutPointer[Int32, MutAnyOrigin],
++    p_left: MutPointer[Int32, MutAnyOrigin],
++    p_kids: MutPointer[Int32, MutAnyOrigin],
++    p_aoff: MutPointer[Int32, MutAnyOrigin],
++    p_eoff: MutPointer[Int32, MutAnyOrigin],
++    x_chunk: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    g_in: Int32,
++    max_depth: Int32,
++    min_samples_split: Int32,
++    max_leaves: Int32,
++):
++    """`NodeQueue.push`, step 3, block `c` = chunk `c`: for each accepted
++    item its left child's LOCAL id (`n_nodes(tree) + 2 * rank`, push's
++    `len(sparsetree)`), which children are expandable (`is_expandable` with
++    the tree's `leaf_counter` as push sees it right after this split:
++    `leaves + rank + 1`), the depth counter (integer `max`), and the chunk's
++    exclusive prefixes of arena records (2 per accepted item), FIFO entries
++    (expandable children) and FIFO rows."""
++    var c = Int(block_idx.x)
++    var tid = Int(thread_idx.x)
++    var j = c * TPB + tid
++    var g = Int(g_in)
++    var a = Int32(0)
++    var e = Int32(0)
++    var r = Int32(0)
++    var left = Int32(-1)
++    var kids = Int32(0)
++    if j < Int(n_bound) and p_valid[unsafe_offset=j] != Int32(0):
++        var slot = Int(b_slot[unsafe_offset=j])
++        var rank = p_rank[unsafe_offset=j] + cnt[unsafe_offset = c * g + slot]
++        var bl = slot_base[unsafe_offset = 2 * slot + 1]
++        if max_leaves == Int32(-1) or bl + rank < max_leaves:
++            var item = b_items[unsafe_offset=j]
++            var sp = b_splits[unsafe_offset=j]
++            left = slot_base[unsafe_offset = 2 * slot] + Int32(2) * rank
++            var nl = sp.n_left
++            var nr = item.instances.count - nl
++            var d1 = item.depth + Int32(1)
++            var leaf_after = bl + rank + Int32(1)
++            var budget_ok = max_leaves == Int32(-1) or leaf_after < max_leaves
++            var ok_l = d1 < max_depth and nl >= min_samples_split and budget_ok
++            var ok_r = d1 < max_depth and nr >= min_samples_split and budget_ok
++            a = Int32(2)
++            if ok_l:
++                kids |= Int32(1)
++                e += Int32(1)
++                r += nl
++            if ok_r:
++                kids |= Int32(2)
++                e += Int32(1)
++                r += nr
++            Atomic.max(
++                slot_stat.unsafe_offset(slot * ETL_STAT_INTS + ETL_ST_DEPTH),
++                d1,
++            )
++    var ex_a = block_prefix_sum[block_size=TPB, exclusive=True](a)
++    var ex_e = block_prefix_sum[block_size=TPB, exclusive=True](e)
++    var tot_a = block_sum[block_size=TPB, broadcast=True](a)
++    var tot_e = block_sum[block_size=TPB, broadcast=True](e)
++    var tot_r = block_sum[block_size=TPB, broadcast=True](r)
++    if j < Int(n_bound):
++        p_left[unsafe_offset=j] = left
++        p_kids[unsafe_offset=j] = kids
++        p_aoff[unsafe_offset=j] = ex_a
++        p_eoff[unsafe_offset=j] = ex_e
++    if tid == 0:
++        x_chunk[unsafe_offset = 3 * c + 0] = tot_a
++        x_chunk[unsafe_offset = 3 * c + 1] = tot_e
++        x_chunk[unsafe_offset = 3 * c + 2] = tot_r
++
++
++def etl_push_commit_kernel[
++    TPB: Int
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    x_chunk: MutPointer[Int32, MutAnyOrigin],
++    n_chunks: Int32,
++    node_cap: Int32,
++    queue_cap: Int32,
++):
++    """`NodeQueue.push`, step 4, ONE block: each chunk's ABSOLUTE first arena
++    record and first FIFO entry (in place in `x_chunk`), then the header's
++    node count, FIFO tail and FIFO rows. Overflow is flagged for the host
++    (whose capacity growth makes it unreachable) and the writes clip."""
++    comptime assert 3 * 4 <= ETL_SHARED_FITS, "commit header page"
++    var tid = Int(thread_idx.x)
++    var sh = stack_allocation[
++        3, Scalar[DType.int32], address_space=AddressSpace.SHARED
++    ]()
++    if tid == 0:
++        sh[unsafe_offset=0] = hdr[unsafe_offset=ETL_H_NODES]
++        sh[unsafe_offset=1] = hdr[unsafe_offset=ETL_H_TAIL]
++        sh[unsafe_offset=2] = hdr[unsafe_offset=ETL_H_ROWS]
++    barrier()
++    var run_a = Int(sh[unsafe_offset=0])
++    var run_e = Int(sh[unsafe_offset=1])
++    var rows0 = Int(sh[unsafe_offset=2])
++    var run_r = 0
++    var c0 = 0
++    while c0 < Int(n_chunks):
++        var c = c0 + tid
++        var a = Int32(0)
++        var e = Int32(0)
++        var r = Int32(0)
++        if c < Int(n_chunks):
++            a = x_chunk[unsafe_offset = 3 * c + 0]
++            e = x_chunk[unsafe_offset = 3 * c + 1]
++            r = x_chunk[unsafe_offset = 3 * c + 2]
++        var ex_a = Int(block_prefix_sum[block_size=TPB, exclusive=True](a))
++        var ex_e = Int(block_prefix_sum[block_size=TPB, exclusive=True](e))
++        var tot_a = Int(block_sum[block_size=TPB, broadcast=True](a))
++        var tot_e = Int(block_sum[block_size=TPB, broadcast=True](e))
++        var tot_r = Int(block_sum[block_size=TPB, broadcast=True](r))
++        if c < Int(n_chunks):
++            x_chunk[unsafe_offset = 3 * c + 0] = Int32(run_a + ex_a)
++            x_chunk[unsafe_offset = 3 * c + 1] = Int32(run_e + ex_e)
++        run_a += tot_a
++        run_e += tot_e
++        run_r += tot_r
++        c0 += TPB
++    if tid == 0:
++        hdr[unsafe_offset=ETL_H_NODES] = Int32(run_a)
++        hdr[unsafe_offset=ETL_H_TAIL] = Int32(run_e)
++        hdr[unsafe_offset=ETL_H_ROWS] = Int32(rows0 + run_r)
++        if run_a > Int(node_cap) or run_e > Int(queue_cap):
++            hdr[unsafe_offset=ETL_H_OVERFLOW] = Int32(1)
++
++
++def etl_push_write_kernel[
++    TPB: Int
++](
++    b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    b_slot: MutPointer[Int32, MutAnyOrigin],
++    b_gpos: MutPointer[Int32, MutAnyOrigin],
++    b_splits: MutPointer[Split, MutAnyOrigin],
++    p_left: MutPointer[Int32, MutAnyOrigin],
++    p_kids: MutPointer[Int32, MutAnyOrigin],
++    p_aoff: MutPointer[Int32, MutAnyOrigin],
++    p_eoff: MutPointer[Int32, MutAnyOrigin],
++    x_chunk: MutPointer[Int32, MutAnyOrigin],
++    g_nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
++    g_meta: MutPointer[Int32, MutAnyOrigin],
++    queue: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    node_cap: Int32,
++    queue_cap: Int32,
++):
++    """`NodeQueue.push`, step 5, block `c` = chunk `c`: the parent becomes a
++    split node (`CreateSplitNode(colid, quesval, gain, left, count)`), the
++    two children are appended as leaves (`CreateLeafNode(n_left)`,
++    `CreateLeafNode(count - n_left)`, adjacent: right = left + 1) with their
++    ranges carved from the parent's, and the expandable children join the
++    FIFO left before right, in batch order."""
++    var c = Int(block_idx.x)
++    var j = c * TPB + Int(thread_idx.x)
++    if j >= Int(n_bound):
++        return
++    var left = p_left[unsafe_offset=j]
++    if left < Int32(0):
++        return
++    var item = b_items[unsafe_offset=j]
++    var sp = b_splits[unsafe_offset=j]
++    var slot = b_slot[unsafe_offset=j]
++    var gpos = Int(b_gpos[unsafe_offset=j])
++    var kids = p_kids[unsafe_offset=j]
++    var begin = item.instances.begin
++    var count = item.instances.count
++    var nl = sp.n_left
++    var nr = count - nl
++    var d1 = item.depth + Int32(1)
++    var gl = Int(x_chunk[unsafe_offset = 3 * c + 0]) + Int(
++        p_aoff[unsafe_offset=j]
++    )
++    if gl + 2 > Int(node_cap) or gpos < 0:
++        return
++    g_nodes[unsafe_offset=gpos] = SparseTreeNode[
++        DType.float32
++    ].CreateSplitNode(
++        sp.colid,
++        sp.quesval,
++        sp.best_metric_val,
++        Int64(Int(left)),
++        count,
++    )
++    g_nodes[unsafe_offset=gl] = SparseTreeNode[DType.float32].CreateLeafNode(
++        nl
++    )
++    g_meta[unsafe_offset = gl * ETL_META_INTS + 0] = slot
++    g_meta[unsafe_offset = gl * ETL_META_INTS + 1] = left
++    g_meta[unsafe_offset = gl * ETL_META_INTS + 2] = begin
++    g_meta[unsafe_offset = gl * ETL_META_INTS + 3] = nl
++    g_nodes[unsafe_offset = gl + 1] = SparseTreeNode[
++        DType.float32
++    ].CreateLeafNode(nr)
++    g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 0] = slot
++    g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 1] = left + Int32(1)
++    g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 2] = begin + nl
++    g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 3] = nr
++    var q = Int(x_chunk[unsafe_offset = 3 * c + 1]) + Int(
++        p_eoff[unsafe_offset=j]
++    )
++    if (kids & Int32(1)) != Int32(0):
++        if q < Int(queue_cap):
++            var o = q * ETL_Q_INTS
++            queue[unsafe_offset = o + 0] = left
++            queue[unsafe_offset = o + 1] = d1
++            queue[unsafe_offset = o + 2] = begin
++            queue[unsafe_offset = o + 3] = nl
++            queue[unsafe_offset = o + 4] = slot
++            queue[unsafe_offset = o + 5] = Int32(gl)
++        q += 1
++    if (kids & Int32(2)) != Int32(0):
++        if q < Int(queue_cap):
++            var o = q * ETL_Q_INTS
++            queue[unsafe_offset = o + 0] = left + Int32(1)
++            queue[unsafe_offset = o + 1] = d1
++            queue[unsafe_offset = o + 2] = begin + nl
++            queue[unsafe_offset = o + 3] = nr
++            queue[unsafe_offset = o + 4] = slot
++            queue[unsafe_offset = o + 5] = Int32(gl + 1)
+ 
+ 
+ def etl_tree_base_kernel[
+diff --git b/pixi.toml a/pixi.toml
+index 6e859d493d..b14848ce78 100644
+--- b/pixi.toml
++++ a/pixi.toml
+@@ -52,9 +52,10 @@ check-native-gpu = "bash tools/ops/native_testsuite.sh one gpu"
+ # 2026-11-19). Each is the default build's check file: the host words, the oracle and the device follow the define.
+ check-nan-canon-off-cpu = "bash tools/ops/native_testsuite.sh one cpu -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF=1 nan_canon"
+ check-nan-canon-off-gpu = "bash tools/ops/native_testsuite.sh one gpu -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF=1 nan_canon"
+-# The RF device-loop check builds with its route define, so it has its own task. Run any
++# The two device-loop checks build one binary per route define, so they have their own tasks. Run any
+ # other check with `pixi run check-native-cpu <name>` (or check-native-gpu).
+ check-native-rf-device-loop-early-exit-gpu = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT=1 -I . checks/native_tests/rf_device_loop_early_exit_gpu.mojo"
++check-native-et-device-loop-early-exit-gpu = "bash checks/native_tests/et_device_loop_early_exit_gpu.sh"
+ # Lane tmig-lm-1 (2026-11-14): byte LM and embedding tests moved from Python.
+ # Queued split-GEMM workspace growth/reuse, oracle bits and no-wait budget.
+ check-gemm-workspace = "mojo run -j 2 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_STEP_PHASE_TIMERS=1 -I . gemm/checks/gemm_workspace_check.mojo"

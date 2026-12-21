@@ -1,0 +1,296 @@
+diff --git a/autograd/block_step_ops.mojo b/autograd/block_step_ops.mojo
+index b5eea708eb..85367a8697 100644
+--- a/autograd/block_step_ops.mojo
++++ b/autograd/block_step_ops.mojo
+@@ -174,15 +174,19 @@ comptime _MAMBA_X_IN_PLACE = MAMBA_GUARD == 0
+ #: Mamba-2 h_last) arrays are allocated unfilled (bindings/
+ #: causal_lm_public_door.mojo, bindings/neural_block_public_door.mojo,
+ #: mamba/impl/mamba_block_program.mojo). Same kernels, same launch order,
+-#: same input bytes: no output bit moves on any vendor. A poison build
+-#: (MAMBA_GUARD > 0) keeps the per-call stages (its fills cover a body view
+-#: only).
++#: same input bytes: no output bit moves on any vendor.
++#: `-D MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD` restores the per-call
++#: stages, the h_last copy, the host zero state round trip and the
++#: zero-filled door arrays (B arm of the owed A/B,
++#: bench/results/paper_compare/owed-pre0867.json row fix-mamba12-forward-exec;
++#: L40S candidate ba08dac006: mamba1-forward 3.43 -> 3.83 ms, mamba2-forward
++#: 5.57 -> 6.31 ms vs 0.8.55). A poison build (MAMBA_GUARD > 0) keeps the
++#: per-call stages (its fills cover a body view only).
+ # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 449d72a027.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e (per-call stages, the h_last D2D copy, the host zero state round trip and zero-filled door arrays around the same kernels in the same launch order).
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+-comptime _M12_HOLD = _MAMBA_X_IN_PLACE
++comptime IDN_MAMBA12_FORWARD_COPIES_OLD = is_defined["MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD"]()
++comptime _M12_HOLD = not IDN_MAMBA12_FORWARD_COPIES_OLD and _MAMBA_X_IN_PLACE
+ 
+ #: Lane fix-mamba-forward-doors (2026-11-14): what this switch decides is how
+ #: a held Mamba-1/2 stage set (`_M12_HOLD` above) is built and re-zeroed.
+@@ -890,7 +894,7 @@ struct BlockStepScratch(Movable):
+     #: before the next run): `_run_m3` skips the four report copies
+     #: (IDN_MAMBA3_REPORTS_ON_REQUEST). Set per run by the caller.
+     var skip_reports: Bool
+-    #: lane fix-mamba12-forward-exec:
++    #: lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD off):
+     #: the session's Mamba-1/2 L > 1 runs are never read by a backward (a
+     #: recorded run goes through `mamba_step_train_run`, which keeps its own
+     #: tape stack), so `_run_m1` / `_run_m2` keep their stages in the entry
+@@ -1387,7 +1391,7 @@ def _run_m1(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts
+     var x = _view(ex, bufs[0], n)
+     var trace = IdentityTrace.disabled()
+     comptime if _M12_HOLD:
+-        # lane fix-mamba12-forward-exec (`_M12_HOLD`,
++        # lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD,
+         # header): the entry keeps its L > 1 stages; x read in place.
+         if l > 1 and sc.keep_stages:
+             var dims = MambaDims.of(dm)
+@@ -1447,7 +1451,7 @@ def _run_m2(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts
+     # held stages (set below)
+     sc.m2[e].h_in_held = False
+     comptime if _M12_HOLD:
+-        # lane fix-mamba12-forward-exec (`_M12_HOLD`,
++        # lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD,
+         # header): the entry keeps its L > 1 stages, x read in place, and the
+         # h_last report is read from the held stages, not copied.
+         if l > 1 and sc.keep_stages:
+diff --git a/bindings/causal_lm_public_door.mojo b/bindings/causal_lm_public_door.mojo
+index 43c49cdb7e..c7fff2edaa 100644
+--- a/bindings/causal_lm_public_door.mojo
++++ b/bindings/causal_lm_public_door.mojo
+@@ -52,7 +52,7 @@ from bindings.causal_keys_unpack import causal_keys
+ from core.causal_layer_run import (
+     CausalLayerRoute, CausalLayerRequest, CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2,
+ )
+-from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP
++from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP, IDN_MAMBA12_FORWARD_COPIES_OLD
+ from std.memory import unsafe_memcpy, unsafe_memset_zero
+ from core.generation_buffers_impl import generation_bytes_copy
+ from bindings.generation_buffers_door import (
+@@ -990,6 +990,8 @@ def causal_layer_stateless_plan(kind: String, entries: PythonObject) raises -> B
+     door used to allocate a host zero state (Mamba-2: about 2 MB at d_model
+     384) that the call uploaded and downloaded. The host image reads every
+     state address, so it keeps the allocated state.
++    `-D MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD` keeps the allocated state
++    everywhere.
+     Decided ONCE, at plan construction (`NativeBlockPlan.stateless_forward`):
+     the kind, the entry vendor and the Mamba-1 profile are fixed for a plan
+     (hot-path audit 2026-11-13, BLOCK door:824/826: this read two entry
+@@ -998,8 +1000,8 @@ def causal_layer_stateless_plan(kind: String, entries: PythonObject) raises -> B
+     # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at 2e9d66525c.
+     # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.expdel2-02-base.patch; record in docs/TOMBSTONES.md.
+     # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-    # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
++    comptime if IDN_MAMBA12_FORWARD_COPIES_OLD:
++        return False
+     if kind != "mamba1" and kind != "mamba2":
+         return False
+     if Int(py=entries["entry_vendor"]) == 0:
+@@ -1162,7 +1164,8 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+         var failure = py_get(causal_snapshot_fields(mods, st), "_causal_admission_failure")
+         if failure is not None:
+             raise Error(String(failure))
+-    # lane fix-mamba12-forward-exec: a Mamba-1/2 device call writes every
++    # lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD,
++    # autograd/block_step_ops.mojo): a Mamba-1/2 device call writes every
+     # element of y (one download of the block output), so y is allocated
+     # unfilled there; the host image and the Transformer keep the zeros.
+     # Hot-path audit 2026-11-13 (BLOCK door:894): the Mamba table entry and
+@@ -1173,8 +1176,11 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+     if stateless and not device_mamba:
+         raise Error("CausalLM: a stateless layer call needs a device Mamba image")
+     var y: PythonObject
+-    if device_mamba:
+-        y = generation_array_unfilled([b, l, d])
++    comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:
++        if device_mamba:
++            y = generation_array_unfilled([b, l, d])
++        else:
++            y = generation_array([b, l, d])
+     else:
+         y = generation_array([b, l, d])
+     # every layer kind: a state a decode session holds resident is refused by name
+@@ -1313,10 +1319,13 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+             m_addresses.append(_mutable(st.buffer_xbc, [b, 256, cd], keep, copies, "buffer_xbc"))
+             m_addresses.append(_mutable(st.buffer_dtraw, [b, 256, nh], keep, copies, "buffer_dtraw"))
+             m_addresses.append(_addr(y, keep))
+-            # lane fix-mamba12-forward-exec: written whole by the device
+-            # report copy; the host image keeps the zeros
+-            if device_mamba:
+-                last = generation_array_unfilled([b, layer.words.heads, 64, 128])
++            comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:
++                # lane fix-mamba12-forward-exec: written whole by the device
++                # report copy; the host image keeps the zeros
++                if device_mamba:
++                    last = generation_array_unfilled([b, layer.words.heads, 64, 128])
++                else:
++                    last = generation_array([b, layer.words.heads, 64, 128])
+             else:
+                 last = generation_array([b, layer.words.heads, 64, 128])
+             m_addresses.append(_addr(last, keep))
+@@ -1381,8 +1390,11 @@ def _causal_layer_run_owned(mut mods: NativeModules,
+     var mamba1 = route.kind == CAUSAL_LAYER_MAMBA1
+     var device_mamba = route.device_mamba
+     var y: PythonObject
+-    if device_mamba:
+-        y = generation_array_unfilled([b, l, d])
++    comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:
++        if device_mamba:
++            y = generation_array_unfilled([b, l, d])
++        else:
++            y = generation_array([b, l, d])
+     else:
+         y = generation_array([b, l, d])
+     # every layer kind: a state a decode session holds resident is refused by name
+@@ -1468,8 +1480,11 @@ def _causal_layer_run_owned(mut mods: NativeModules,
+             m_addresses.append(causal_state_buffer_address(state.buffers[CAUSAL_STATE_XBC], [b, 256, cd], "buffer_xbc"))
+             m_addresses.append(causal_state_buffer_address(state.buffers[CAUSAL_STATE_DTRAW], [b, 256, nh], "buffer_dtraw"))
+             m_addresses.append(_addr(y, keep))
+-            if device_mamba:
+-                last = generation_array_unfilled([b, nh, 64, 128])
++            comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:
++                if device_mamba:
++                    last = generation_array_unfilled([b, nh, 64, 128])
++                else:
++                    last = generation_array([b, nh, 64, 128])
+             else:
+                 last = generation_array([b, nh, 64, 128])
+             m_addresses.append(_addr(last, keep))
+diff --git a/mamba/host/gen/mamba2.mojo b/mamba/host/gen/mamba2.mojo
+index a19d9cf04a..39002837bf 100644
+--- a/mamba/host/gen/mamba2.mojo
++++ b/mamba/host/gen/mamba2.mojo
+@@ -483,7 +483,7 @@ struct Mamba2DeviceStages(Movable):
+         self.residual_out = mamba_zeros(ctx, m * dm)
+ 
+     def rezero(mut self) raises:
+-        """Lane fix-mamba12-forward-exec:
++        """Lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD off):
+         the held stages made ready for the next forward on the buffers
+         already held (no allocation, no wait). Not for a guarded (poison)
+         build, whose fills cover a body view.
+diff --git a/mamba/host/gen/modeling_mamba.mojo b/mamba/host/gen/modeling_mamba.mojo
+index cde143b962..d9da232289 100644
+--- a/mamba/host/gen/modeling_mamba.mojo
++++ b/mamba/host/gen/modeling_mamba.mojo
+@@ -855,7 +855,7 @@ struct MambaDeviceStages(Movable):
+         ctx.synchronize()
+ 
+     def rezero(mut self) raises:
+-        """Lane fix-mamba12-forward-exec:
++        """Lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD off):
+         the held stages made ready for the next forward on the buffers
+         already held (no allocation, no wait). Not for a guarded (poison)
+         build, whose fills cover a body view.
+diff --git a/mamba/impl/mamba_block_program.mojo b/mamba/impl/mamba_block_program.mojo
+index 6fcb013125..095c10960e 100644
+--- a/mamba/impl/mamba_block_program.mojo
++++ b/mamba/impl/mamba_block_program.mojo
+@@ -53,7 +53,7 @@ from autograd.block_step_ops import (
+     OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE, BLOCK_PART_WORDS,
+     block_weight_sizes, block_state_sizes, block_int_words, block_step_words, block_step_reports_to_host,
+     block_buffer_view, block_part_floats, block_offsets, block_guard, mamba_step_train_run, mamba_step_backward,
+-    mamba_step_run_host, _M12_HOLD,
++    mamba_step_run_host, IDN_MAMBA12_FORWARD_COPIES_OLD, _M12_HOLD,
+ )
+ from core.shared_slot import SharedSlot
+ 
+@@ -137,13 +137,12 @@ struct MambaBlockProgram(Movable):
+         var epoch = weight_epoch()
+         var ex = DeviceExec(neural_ctx[_NEURAL_CTX]())
+         var s = OpsSession[DeviceExec](ex^, False)
+-        # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_COPIES_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+-        # lane fix-mamba12-forward-exec: this program's step runs are
+-        # never read by a backward (`mamba_program_backward` records its
+-        # own run), so the Mamba-1/2 L > 1 runs keep their stages
+-        # (autograd/block_step_ops.mojo `_M12_HOLD`)
+-        s.steps.keep_stages = True
++        comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:
++            # lane fix-mamba12-forward-exec: this program's step runs are
++            # never read by a backward (`mamba_program_backward` records its
++            # own run), so the Mamba-1/2 L > 1 runs keep their stages
++            # (autograd/block_step_ops.mojo IDN_MAMBA12_FORWARD_COPIES_OLD)
++            s.steps.keep_stages = True
+         var ints: List[Int] = [b, dm]
+         var wsizes = block_weight_sizes(code, ints)
+         var w = s.upload_block(code, ints, BLOCK_PART_WEIGHTS, _pieces(weights, wsizes, "mamba weights", False),
+@@ -792,20 +791,22 @@ def mamba_block_call_abi(kind: Int, a: List[Int], b: Int, l: Int, dm: Int, q0: I
+         words.append(q0)
+         words.append(pend)
+     var discard = fresh
+-    # lane fix-mamba12-forward-exec: every state address 0 is the
+-    # stateless forward (the public doors' `forward(x)` with no state,
+-    # bindings/causal_lm_public_door.mojo): a zero state on the device
+-    # (one fill) and nothing read back.
+-    # The carried integers must be zero then (a fresh sequence).
+-    # Hot-path audit 2026-11-13 (FIX mamba_block_program.mojo:769): the
+-    # address-pattern meaning is limited to its one user, the Mamba-1/2
+-    # forward ops (`stateless_forward`, mamba/native_state_dispatch.mojo);
+-    # decode steps and Mamba-3 keep the old rule.
+-    if stateless_forward and (kind == 1 or kind == 2) and not discard and _all_zero(state):
+-        for i in range(len(words)):  # small-loop(at most two carried integers): refusal, no data
+-            if words[i] != 0:
+-                raise Error("mamba" + String(kind) + ": a stateless call (every state address 0) starts a"
+-                            + " fresh sequence; its carried integers must be 0")
+-        discard = True
++    comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:
++        # lane fix-mamba12-forward-exec: every state address 0 is the
++        # stateless forward (the public doors' `forward(x)` with no state,
++        # bindings/causal_lm_public_door.mojo): a zero state on the device
++        # (one fill) and nothing read back, where the door used to allocate a
++        # host zero state per call that this call uploaded and downloaded.
++        # The carried integers must be zero then (a fresh sequence).
++        # Hot-path audit 2026-11-13 (FIX mamba_block_program.mojo:769): the
++        # address-pattern meaning is limited to its one user, the Mamba-1/2
++        # forward ops (`stateless_forward`, mamba/native_state_dispatch.mojo);
++        # decode steps and Mamba-3 keep the old rule.
++        if stateless_forward and (kind == 1 or kind == 2) and not discard and _all_zero(state):
++            for i in range(len(words)):  # small-loop(at most two carried integers): refusal, no data
++                if words[i] != 0:
++                    raise Error("mamba" + String(kind) + ": a stateless call (every state address 0) starts a"
++                                + " fresh sequence; its carried integers must be 0")
++            discard = True
+     var out = mamba_block_call(code, weights, state, words, a[0], y, reports, b, l, dm, fs, discard)
+     return out[0] if len(out) > 0 else 0
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+index a47b275a53..596ee7c655 100644
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -853,7 +853,7 @@ struct MambaDeviceStages(Movable):
+         ctx.synchronize()
+ 
+     def rezero(mut self) raises:
+-        """Lane fix-mamba12-forward-exec:
++        """Lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD off):
+         the held stages made ready for the next forward on the buffers
+         already held (no allocation, no wait). Not for a guarded (poison)
+         build, whose fills cover a body view.
+diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
+index b704214b43..06b24858cd 100644
+--- a/mamba/impl/modules/mamba2.mojo
++++ b/mamba/impl/modules/mamba2.mojo
+@@ -481,7 +481,7 @@ struct Mamba2DeviceStages(Movable):
+         self.residual_out = mamba_zeros(ctx, m * dm)
+ 
+     def rezero(mut self) raises:
+-        """Lane fix-mamba12-forward-exec:
++        """Lane fix-mamba12-forward-exec (IDN_MAMBA12_FORWARD_COPIES_OLD off):
+         the held stages made ready for the next forward on the buffers
+         already held (no allocation, no wait). Not for a guarded (poison)
+         build, whose fills cover a body view.
+diff --git a/tools/test_generation_metadata_boundary.py b/tools/test_generation_metadata_boundary.py
+index 88a94e24da..a494b4dbe2 100644
+--- a/tools/test_generation_metadata_boundary.py
++++ b/tools/test_generation_metadata_boundary.py
+@@ -198,7 +198,7 @@ def test_decode_state_owner_is_native_and_the_layer_run_reads_its_words():
+         assert gone not in owned, gone
+     assert owned.count('causal_state_buffer_address(state.buffers[') == 11
+     # the arms of the bound run are intact in the owned one
+-    assert 'y = generation_array_unfilled([b, l, d])' in owned
++    assert 'comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:' in owned
+     assert 'not TRANSFORMER_LEGACY_SETUP and route.block_session' in owned
+     run = public.split('def _run_snapshot(', 1)[1].split('\ndef ', 1)[0]
+     assert run.index('causal_state_owner(mods, state)') < run.index('for i in range(len(snapshot.layers))')

@@ -5,9 +5,9 @@
 \description{A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). The estimator RandomSurvivalForest of the mojolearn core.}
 \usage{
 random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_split = 6,
-    min_samples_leaf = 3, max_features = "sqrt", bootstrap = TRUE, max_samples = NULL,
-    random_state = NULL, n_bins = 128, max_leaf_nodes = NULL, min_impurity_decrease = 0.0,
-    device = NULL)
+    min_samples_leaf = 3, max_features = "sqrt", bootstrap = TRUE, oob_score = FALSE,
+    max_samples = NULL, random_state = NULL, n_bins = 128, max_leaf_nodes = NULL,
+    min_impurity_decrease = 0.0, device = NULL)
 }
 \arguments{
 \item{n_estimators}{The number of trees (1 to 100000, checked by the member) (default 100).}
@@ -16,6 +16,7 @@ random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_sp
 \item{min_samples_leaf}{The fewest samples each child of a split must hold (default 3).}
 \item{max_features}{The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None) (default "sqrt").}
 \item{bootstrap}{Grow each tree on a bootstrap sample (default TRUE).}
+\item{oob_score}{Compute the out-of-bag estimate during `fit`: `oob_prediction_` (each sample's risk score averaged over the trees whose bootstrap sample left it out) and `oob_score_` (Harrell's concordance index of those predictions with the training data). Requires `bootstrap=True` (default FALSE).}
 \item{max_samples}{The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (default NULL).}
 \item{random_state}{The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_bins}{The most candidate thresholds per feature (its quantiles) (default 128).}
