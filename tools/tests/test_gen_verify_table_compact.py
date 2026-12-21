@@ -51,6 +51,7 @@ def _load(name):
 
 
 table = _load("gen_verify_table")
+VD = _load("verify_data")  # lane w591: the verify's data files' own reader
 
 
 # ---- the independent reader (shares nothing with the generator's PAIR_VALUES / PAIR_HELPER_IMPORT)
@@ -540,23 +541,42 @@ def test_packed_rows_give_the_committed_statement_tables():
         assert len(generated[rel].split("\n")) < len(old_texts[rel].split("\n")) or "_lane_0" not in old_texts[rel], rel
 
 
+def _data_lanes(data):
+    """[(row, pool)] of a generated unit table DATA file (lane w591: tools/ops/verify_data.py, read by its own reader),
+    in lane order."""
+    _kind, _name, _sha, entries = VD.decode(data, "test")
+    pools = [v.decode("utf-8") for t, v in entries if t == "pool"]
+    out = []
+    for t, v in entries:
+        if t == "row":
+            group, row = v.split(b"\n", 1)
+            out.append((row.decode("utf-8"), pools[int(group)]))
+    return out
+
+
 def test_packed_rows_unpack_to_their_statements():
-    # durable: every lane the generator writes now, its statements (the pair form) against its packed row
+    # durable: every lane the generator writes now, its statements (the pair form) against its packed row, read from
+    # the unit's DATA file (lane w591: no table is Mojo source any more)
     generated = _generated()
     packing = table.LanePacking()
-    units = sorted(rel for rel in generated if _is_unit_table(rel))
-    assert units
+    assert not any(_is_unit_table(rel) for rel in generated), "a compiled .mojo unit table is generated again"
     by_table = {}
     for lane in _LANES:
         by_table.setdefault(lane["table"], []).append(lane)
+    assert _UNITS
     for t, unit in enumerate(_UNITS):
-        rel = "src/core/verify_table_%s.mojo" % unit
+        rel = "python_capi/mojolearn_capi/models/verify_table_%s.rows" % unit
         lanes = by_table.get(t, [])
-        text = generated[rel]
-        assert "def _lane_" not in text and "from core.verify_types import" not in text, rel
-        assert "comptime VERIFY_%s_LANE_COUNT = %d" % (unit.upper(), len(lanes)) in text, rel
+        data = generated[rel]
+        kind, name, _sha, entries = VD.decode(data, rel)
+        assert (kind, name) == ("table", unit), rel
+        assert int(VD.one(entries, "lanes", rel)) == len(lanes), rel
+        assert int(VD.one(entries, "layout", rel)) == packing.stamp, rel
         statements = [table.lane_lines(k, dict(lane, expected="")) for k, lane in enumerate(lanes)]
-        _assert_same_lanes(rel, packing, _packed_lanes(text), statements)
+        _assert_same_lanes(rel, packing, _data_lanes(data), statements)
+        # the reuse key's inputs: every class-name literal of the statements is in the table's reach entry
+        reach = set(VD.lines(VD.one(entries, "reach", rel)))
+        assert {n for lines in statements for n in _NAME_LIT.findall("\n".join(lines))} <= reach, rel
         for lines in statements:  # the statement form is still the pair form (one helper call a named value)
             assert not any(_OLD_PAIR.match(x) for x in lines), rel
     decoder = generated["src/core/verify_lane_decode.mojo"]
