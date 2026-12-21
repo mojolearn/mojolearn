@@ -38,8 +38,9 @@ queries 0 filter and 2 loglikelihood. X (dense host float32): one filter of x.ro
 `x.steps` = T, x.rows filters of T steps of x.cols / T components; NaN marks a missing observation. The outputs are
 kept in the state and read by the core's RESULT (core/member_host_door.mojo `member_host_call`). UnobservedComponents:
 MEMBER_OP_FIT with no X; the series is the core's aux lending of endog (MEMBER_SEEDS_LENT, `call.y`: rows x cols;
-1 x nobs or nobs x 1 one series, else n_series x nobs); option words (MEMBER_FIT_OPTIONS) [0] maxiter, [1..3]
-start_params' header, its data after word 3. Its MEMBER_OP_PREDICT, no X: predict(start, end) (plain) and forecast(steps)
+1 x nobs or nobs x 1 one series, else n_series x nobs); option words (MEMBER_FIT_OPTIONS) [0] maxiter, [6..8]
+start_params' header, its data after word 8 ([1..5] the return_* keywords below). Its MEMBER_OP_PREDICT, no X:
+predict(start, end) (plain) and forecast(steps)
 (MEMBER_FAMILY_QUERY block 1), dst series x steps float32 (the section "UnobservedComponents' predict and forecast").
 
 Blocks (MEMBER_OP_EXPORT, by name; float32 unless said): the filters: FAMILY (n_filters * T) x n means / information
@@ -49,6 +50,12 @@ the structural fit: FAMILY n_series x k variances, FAMILY+1 1 x k float64 name c
 FAMILY+4 (n_series * states) x nobs smoothed states, FAMILY+5 (n_series * states^2) x nobs their covariances,
 FAMILY+6 n_series x nobs one-step-ahead predictions,
 SCALARS float64 [n_series, nobs, k, states, one series (1 / 0), period]. A call's blocks hold its last results.
+THE INTERMEDIATE RESULTS (task T10, 2026-12-22; statsmodels' names): a filter's call keywords return_innovations,
+return_gain, return_loglik_terms, return_predicted (option words 0 .. 3) ask forecasts_error, forecasts_error_cov,
+kalman_gain, predicted_state, predicted_state_cov and llf_obs, kept as FAMILY+3 .. FAMILY+8 (`_x_filter_view`);
+UnobservedComponents.fit's same keywords (option words 1 .. 4) and return_smoothed_disturbance (5) keep them and
+smoothed_state_disturbance as FAMILY+7 .. FAMILY+13 (`_x_uc_view`; resid reads FAMILY+7). Not asked: the request's
+addresses stay 0 and RUN stores, copies and downloads nothing more than before.
 A fitted UnobservedComponents walks BY INDEX (SCALARS, then FAMILY .. FAMILY+6) and IMPORTs it back (lane w19-core:
 the core's state blob, pickling and fitted clones); the filters have no fit and no import.
 
