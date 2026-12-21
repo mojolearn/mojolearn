@@ -37,6 +37,7 @@ from checks.numerics import (
 
 from std.memory import bitcast
 from core.row_cells import softmax_row_from_max_f32, sqdist_diff_cell
+from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_div
 from std.sys.info import is_gpu
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -1221,13 +1222,12 @@ def ls_clamp_item(t: Int, ld: FP, ystatic: FP, res: FP, count: Int, alpha: Float
 
 
 def col_degree_item(t: Int, a: FP, res: FP, n: Int):
-    """The in-degree of node t for `ls_laplacian_deg_item`: column t of A
-    summed over the rows k != t, ascending, one `_add` chain."""
-    var dt = Float32(0)
-    for k in range(n):
-        if k != t:
-            dt = _add(dt, a.unsafe_load(k * n + t))
-    res.unsafe_store(t, dt)
+    """The in-degree of node t for `ls_laplacian_deg_item`: column t of A (n x n, dense) through the Laplacian's one
+    body (spectral/lap_cells.mojo, lane w530-t7): the column's degree in THE degree order, the diagonal in the sum,
+    then taken out with the one flushed subtraction (SciPy's `m.sum(axis=0) - m.diagonal()`; the same cells as
+    `sparse.csgraph.laplacian` and the spectral family). Bits change against the old ascending chain over k != t."""
+    var d = lap_degree[DType.float32](a, t, n, n)
+    res.unsafe_store(t, lap_diag_value[DType.float32](d, a.unsafe_load(t * n + t)))
 
 
 # DEVIATION 5214 (row 128)
@@ -1236,18 +1236,17 @@ def ls_laplacian_deg_item(t: Int, a: FP, deg: FP, res: FP, n: Int):
     LabelSpreading._build_graph): degrees are IN-degrees (column sums, scipy's
     default, from `col_degree_item`) with the diagonal excluded, w =
     sqrt(degree) (1 where the degree is 0), entry A_ij / w_j / w_i in scipy's
-    order. t = i*n + j."""
+    order. t = i*n + j. The scale is the Laplacian's one body
+    (spectral/lap_cells.mojo `lap_sqrt_one`, `lap_scale_div`), the public
+    sparse.csgraph.laplacian's own."""
     var i = t // n
     var j = t - i * n
     if i == j:
         res.unsafe_store(t, Float32(0))
         return
-    var di = deg.unsafe_load(i)
-    var dj = deg.unsafe_load(j)
-    var wi = ftz(identical_sqrt(di)) if di != Float32(0) else Float32(1)
-    var wj = ftz(identical_sqrt(dj)) if dj != Float32(0) else Float32(1)
-    var v = ftz(identical_div(ftz(a.unsafe_load(t)), wj))
-    res.unsafe_store(t, ftz(identical_div(v, wi)))
+    var wi = lap_sqrt_one[DType.float32](deg.unsafe_load(i))
+    var wj = lap_sqrt_one[DType.float32](deg.unsafe_load(j))
+    res.unsafe_store(t, lap_scale_div(a.unsafe_load(t), wi, wj))
 
 
 def row_all_zero_item(t: Int, a: IP, res: IP, n: Int, m: Int):
