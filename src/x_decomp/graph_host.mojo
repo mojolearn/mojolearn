@@ -5,7 +5,8 @@
 run row by row on the host, under the address contract of the other
 x_decomp host entries (lane hr2-graph-embed, 2026-10-02)."""
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.host import HostExec
+from x_decomp.host import HostExec, xd_parallel
+from x_neighbors.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node  # lane w530-t7: the one components body
 from x_decomp.graph_cells import (
     knn_select_row,
     knn_dense_row,
@@ -20,51 +21,57 @@ from x_decomp.graph_cells import (
 
 
 def host_components(W: F32Ptr, n: Int, comp: F32Ptr) -> Int:
-    """The min-label fixed point by union-find (each root is the lowest node
-    of its set: the larger root links under the smaller), then the
-    components numbered by their lowest node. The fixed point is unique, so
-    it is the device's hooking result word for word."""
-    var par = List[Int](length=max(n, 1), fill=0)
-    for v in range(n):
-        par[v] = v
+    """The connected components of the dense graph W (W[u, v] nonzero either way: weak) on the CPU column through the
+    one min-label body of every components routine (x_neighbors/cc_label_bodies.mojo `cc_hook_edge` /
+    `cc_jump_node`, lane w530-t7: the device kernels `xg_hook_kernel` / `xg_jump_kernel`, sparse.csgraph
+    .connected_components and the spectral start call it; the serial union-find copy that was here is gone): rounds of
+    a hook over the rows (node tasks) then a jump over the nodes until a round lowers nothing, then the roots numbered
+    in index order. The fixed point is unique (every node labelled by its component's lowest node), so `comp` is the
+    same words as before: components numbered by their lowest node."""
+    var lab = List[Int32](length=max(n, 1), fill=Int32(0))
+    var lp = CcLabelPtr(unsafe_from_address=Int(lab.unsafe_ptr()))
+    var moved = List[Int32](length=max(n, 1), fill=Int32(0))
+    var mp = CcLabelPtr(unsafe_from_address=Int(moved.unsafe_ptr()))
 
-    for u in range(n):
-        for v in range(n):
-            if W.unsafe_load(u * n + v) != Float32(0):
-                var ru = u
-                while par[ru] != ru:
-                    ru = par[ru]
-                var rv = v
-                while par[rv] != rv:
-                    rv = par[rv]
-                if ru != rv:
-                    if ru < rv:
-                        par[rv] = ru
-                    else:
-                        par[ru] = rv
-                # compress u's and v's paths
-                var x = u
-                while par[x] != x:
-                    var nx = par[x]
-                    par[x] = min(ru, rv)
-                    x = nx
-                x = v
-                while par[x] != x:
-                    var nx = par[x]
-                    par[x] = min(ru, rv)
-                    x = nx
-    var rank = List[Int](length=max(n, 1), fill=0)
+    def init(v: Int) {imm lp}:
+        lp.unsafe_store(v, Int32(v))
+
+    xd_parallel(init, n)
+
+    def hook(u: Int) {imm W, imm lp, imm mp, imm n}:
+        var m = Int32(0)
+        for v in range(n):  # row u's entries
+            if W.unsafe_load(u * n + v) != Float32(0) and cc_hook_edge(lp, u, v):
+                m = Int32(1)
+        mp.unsafe_store(u, m)
+
+    def jump(v: Int) {imm lp}:
+        cc_jump_node(lp, v)
+
+    for _ in range(n + 1):  # driver-loop: over label rounds (each changing round lowers a label)
+        xd_parallel(hook, n, n * n)
+        xd_parallel(jump, n)
+        var changed = False
+        for u in range(n):  # the rows' change words (one compare each)
+            if moved[u] != Int32(0):
+                changed = True
+                break
+        if not changed:
+            break
     var c = 0
-    for v in range(n):
-        var r = v
-        while par[r] != r:
-            r = par[r]
-        par[v] = r
-        if r == v:
+    var rank = List[Int](length=max(n, 1), fill=0)
+    for v in range(n):  # the roots numbered in index order (a running count: serial by nature)
+        if Int(lab[v]) == v:
             rank[v] = c
             c += 1
-    for v in range(n):
-        comp.unsafe_store(v, Float32(rank[par[v]]))
+
+    def number(v: Int) {imm lp, imm comp, imm rank}:
+        comp.unsafe_store(v, Float32(rank[Int(lp.unsafe_load(v))]))
+
+    xd_parallel(number, n)
+    _ = len(lab)
+    _ = len(moved)
+    _ = len(rank)
     return c
 
 
