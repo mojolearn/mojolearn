@@ -152,9 +152,18 @@ def special_digamma_pos[SAB: Bool = False](x: Float32) -> Float32:
 
 @always_inline
 def _frac_half(x: Float32) -> Tuple[Float32, Bool]:
-    """(t, flipped) for a finite non-integer x: f = x - floor(x) in (0, 1) (exact: floor is exact and the
-    difference is representable), t = f when f <= 1/2 and 1 - f (exact, Sterbenz) otherwise; `flipped` says which.
-    sin(pi x) has the magnitude of sin(pi t), and cot(pi x) = cot(pi f) = -cot(pi t) when flipped."""
+    """(t, flipped) for a finite non-integer x: f = x - floor(x) in (0, 1), t = f when f <= 1/2 and 1 - f otherwise;
+    `flipped` says which. sin(pi x) has the magnitude of sin(pi t), and cot(pi x) = cot(pi f) = -cot(pi t) when
+    flipped. Every word is exact: for x > 0, f = x - floor(x) is (Sterbenz above 1, x itself below) and 1 - f is
+    (Sterbenz). For x < 0 the fraction is taken of a = -x, g = a - floor(a) (exact the same way), so f = 1 - g and
+    t = 1 - g (g >= 1/2, exact) or g (flipped). Audit w530-t19a: x - floor(x) of a negative x above -1/2 is x + 1
+    rounded, which lost |x| (t = 1 - fl(1 + x) was 0 for x = -1e-10: lgamma +inf, digamma's cot infinite)."""
+    if x < Float32(0):
+        var a = -x
+        var g = _sub(a, floor(a))
+        if g >= Float32(0.5):
+            return (_sub(Float32(1), g), False)
+        return (g, True)
     var f = _sub(x, floor(x))
     if f <= Float32(0.5):
         return (f, False)
