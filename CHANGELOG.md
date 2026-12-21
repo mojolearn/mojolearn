@@ -217,6 +217,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   calibration, stacking, voting, RFE, a Pipeline's steps, at any depth) every fit draws its own seed, as scikit-learn's
   clones do from a shared generator; the result does not depend on the number of workers or devices, and threads may
   share one stream. Bagging and AdaBoost set their members' seeds from their own `random_state`, as scikit-learn does.
+- **More NumPy Generator draws on `RandomStream`.** `beta`, `binomial`, `poisson`, `dirichlet`, `multivariate_normal`
+  (`method='svd'`, `'eigh'` or `'cholesky'`, `check_valid` with NumPy's warning), `choice` (with `replace`, `p`, `axis`,
+  `shuffle`), `standard_t` and `lognormal`, with NumPy's names, signatures, broadcasting of scalar, vector or matrix
+  parameters and refusal words. Each draw gives the same values on the CPU and on Apple, NVIDIA and AMD GPUs for one
+  seed; the stream is Mojolearn's own, so the values follow NumPy's distributions, not its numbers. Draws are float32;
+  `binomial`'s `n` and `poisson`'s `lam` are at most 2**24; `choice` of an array returns its entries as float64.
+  The gamma, Poisson and Dirichlet sampling inside scVI's predictive counts, LatentDirichletAllocation's start and the
+  hidden Markov models' random start now run the same samplers, so their draws change.
 
 ### Data
 
