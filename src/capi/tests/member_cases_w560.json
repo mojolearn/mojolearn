@@ -46,13 +46,13 @@
       "refusal": {"contains": "tuple indices must be integers or slices, not str"}}
    ]},
   {"name": "w560_mvn_tol_str_refused",
-   "fixture": "RandomStream(0).multivariate_normal([0.0], [[1.0]], tol='1e-8'): NumPy's allclose(rtol=tol, atol=tol) multiplies by the str and refuses it in NumPy 2's ufunc words (before: the str was parsed as 1e-8)",
+   "fixture": "RandomStream(0).multivariate_normal([0.0], [[1.0]], tol='1e-8'): NumPy refuses a str tol (a TypeError inside its allclose; its words depend on the NumPy version: numpy 2.5's isclose tests isfinite(atol) first), so the str is refused in our own plain sentence, with the class NumPy raises (before: the str was parsed as 1e-8)",
    "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
    "calls": [
      {"method": "multivariate_normal", "values": [{"key": "mean", "kind": "numbers", "tuple": [0.0]},
                                                   {"key": "cov", "kind": "array", "tuple": [1.0], "cols": 1},
                                                   {"key": "tol", "kind": "str", "text": "1e-8"}],
-      "refusal": {"contains": "did not contain a loop with signature matching types"}}
+      "refusal": {"contains": "TypeError: RandomStream.multivariate_normal: tol must be a real number, not str"}}
    ]}
  ]
 }
