@@ -34,7 +34,10 @@ Fitted-state blocks (EXPORT / IMPORT), in index order: 0
 `MEMBER_BLOCK_INTERCEPT` float32 1 x 1 (export only; 0 without an
 intercept); 2 `MEMBER_BLOCK_SCALARS` float64 [n_iter, objective, retcode];
 3 `MEMBER_BLOCK_FAMILY` float32 1 x (features + fit_intercept), the
-solver's `_w` words. An import needs W and SCALARS.
+solver's `_w` words; then, only when the fit kept one (store_history=True,
+the FIT option word 0; lane w530-t11), 4 `MEMBER_BLOCK_HISTORY` float64
+iterations x 4 [objective, gradient max-norm, step, line-search
+evaluations]. An import needs W and SCALARS.
 
 States minted here carry QN_REGRESSOR_MEMBER_TAG in their handle, so the
 family entry routes them here without a table read. The store's
@@ -51,8 +54,9 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_unsupported,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY, member_unsupported,
 )
+from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
 from glm.linear_score_run import member_r2_score
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
@@ -65,6 +69,10 @@ comptime QN_REGRESSOR_MEMBER_TAG = 1 << 60
 comptime QN_REGRESSOR_MEMBER_KIND = 1
 comptime QN_REGRESSOR_MEMBER_PARAMS = 11
 comptime QN_REGRESSOR_BLOCK_W = MEMBER_BLOCK_FAMILY
+# store_history (lane w530-t11): the FIT option word 0 (core/schema/logistic.json "pack": {"fit_option": 0}), read once
+# per fit; the solver keeps 4 columns a row (glm/impl/qn/qn_solvers.mojo)
+comptime _FIT_OPTION_HISTORY = 0
+comptime _HISTORY_COLUMNS = 4
 comptime _ESTIMATOR = "QNRegressor"
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -81,6 +89,7 @@ struct QnRegressorMemberSlot(Copyable, Movable, Defaultable):
     var intercept: List[Float32]
     # [n_iter, objective, retcode]
     var scalars: List[Float64]
+    var history: FitHistory  # store_history (lane w530-t11): the solver's rows, MEMBER_BLOCK_HISTORY
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -90,6 +99,7 @@ struct QnRegressorMemberSlot(Copyable, Movable, Defaultable):
         self.coef = List[Float32]()
         self.intercept = List[Float32]()
         self.scalars = List[Float64]()
+        self.history = FitHistory()
 
     def forget(mut self):
         self.fitted = False
@@ -98,6 +108,7 @@ struct QnRegressorMemberSlot(Copyable, Movable, Defaultable):
         self.coef = List[Float32]()
         self.intercept = List[Float32]()
         self.scalars = List[Float64]()
+        self.history.clear()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -106,8 +117,8 @@ struct QnRegressorMemberSlot(Copyable, Movable, Defaultable):
 # (store handles stay below the tag bit); every call site passes the store `call[].state - QN_REGRESSOR_MEMBER_TAG`,
 # the untagged word of a tagged handle, and a word <= 0 (no tag) is refused as the old `_lookup` refused it. V3: the
 # store became MemberStoreTable[QnRegressorMemberSlot] (generation / live moved from the slot to the store's cell);
-# name and version moved together.
-comptime _STORE = MemberStore[QnRegressorMemberSlot, "MojolearnQnRegressorMemberStoreV3", 3, "QNRegressor", _CHUNK, _INDEX_SPAN]
+# name and version moved together. V4 (lane w530-t11, 2026-12-20): the slot gained `history` (store_history).
+comptime _STORE = MemberStore[QnRegressorMemberSlot, "MojolearnQnRegressorMemberStoreV4", 4, "QNRegressor", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[QnRegressorMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -195,9 +206,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var coef = List[Float32](length=max(cols, 1), fill=0.0)
     var iterations = List[Int64](length=1, fill=0)
     var status_address = Int(status.unsafe_ptr())
+    # store_history (lane w530-t11): one read of the option per fit; the table sized once for max_iter rows
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        slot[].history.begin(_HISTORY_COLUMNS, Int(p[2]))
+        history = slot[].history.address()
     var request = QnFitRequest(call[].x.data, call[].y.data, Int(w.unsafe_ptr()),
         Int(info.unsafe_ptr()), sw, status_address, rows, cols, 1, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]),
-        p[7], p[8], p[9], p[10], 0.0)
+        p[7], p[8], p[9], p[10], 0.0, False, history)
     var route = call[].route
     var result = qn_door_fit_run(QnDoorFitRequest(route.entry, route.second, False, QnFoldStore(), request^,
         status_address, Int(coef.unsafe_ptr()), Int(iterations.unsafe_ptr())))
@@ -260,17 +276,24 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this QNRegressor member is not fitted yet")
     var block = call[].block
+    var count = 4 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= 4:
-            raise Error("member ABI: a QNRegressor member state has 4 fitted blocks")
+        if block < 0 or block >= count:
+            raise Error("member ABI: a QNRegressor member state has " + String(count) + " fitted blocks")
         if block == 0:
             block = MEMBER_BLOCK_COEF
         elif block == 1:
             block = MEMBER_BLOCK_INTERCEPT
         elif block == 2:
             block = MEMBER_BLOCK_SCALARS
-        else:
+        elif block == 3:
             block = QN_REGRESSOR_BLOCK_W
+        else:
+            block = MEMBER_BLOCK_HISTORY
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
+        call[].out_cols = count
+        return
     if block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(Int(slot[].coef.unsafe_ptr()), 1, slot[].features)
     elif block == MEMBER_BLOCK_INTERCEPT:
@@ -282,14 +305,17 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: a QNRegressor member state holds no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 4
+    call[].out_cols = count
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
     """W (1 x (features + fit_intercept)) and SCALARS [n_iter, objective,
-    retcode], then DONE."""
+    retcode], then DONE. The walk's first block (coef_) forgets a history; a
+    saved one comes last (MEMBER_BLOCK_HISTORY)."""
     var extra = 1 if slot[].params[1] != 0.0 else 0
-    if call[].block == QN_REGRESSOR_BLOCK_W:
+    if call[].block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)
+    elif call[].block == QN_REGRESSOR_BLOCK_W:
         _dense(call[].x, "the W block")
         var count = call[].x.rows * call[].x.cols
         if count < extra:
@@ -310,6 +336,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # 0, 1) are `_split`'s view of the W block, rebuilt at completion; accepted and not read (before, the walk's
         # restore refused them)
         slot[].fitted = False
+        if call[].block == MEMBER_BLOCK_COEF:
+            slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a QNRegressor member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
