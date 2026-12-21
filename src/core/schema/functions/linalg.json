@@ -1,6 +1,6 @@
 {
   "module": "linalg",
-  "source": "lane P3-F3a FN-LINALG (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F3a of 7.1: the 18 public functions of mojolearn.linalg (bindings/mojolearn/linalg.py __all__ less its constants and Cholesky) through the generic C function call. Every row is served by the typed entry gemm/linalg_fn_entry.mojo (mojolearn.linalg.functions.v1), which holds the Python doors' sequences (bindings/linalg_ops_lowbit_door.mojo, bindings/linalg_ops_decomp_door.mojo, bindings/pkpd_native_door.mojo) over the column's own kernel tables. The rows use the call-surface forms of ~/mojolearn-evidence/briefs-20261206/p3-f3a-RESULT.md SHARED NEEDS N1 (bfloat16 / int8 dtypes), N2 (entry outputs, TEXT), N3 (part_of), N4 ({dtype_name}), N7 (dim_select), N9 (any_rank arrays with their shape lent).",
+  "source": "lane w530-t6 (2026-12-20; w522-expose-result.md task T6): the block that ends this file, together: linalg.lu_factor, lu_solve, solve and lstsq (moved here from the top level, functions/decomposition.json, decision D.0 item 2: no alias; their entry is still mojolearn.decomposition.functions.v1 operations 0-3) and scipy.linalg's solve_triangular, cholesky, cho_factor and cho_solve (gemm/linalg_fn_entry.mojo operations 32-35, on the Cholesky estimator's body and the one substitution cell cholesky/trsm_cell.mojo). Task T13 adds its rows after this block. Before: lane P3-F3a FN-LINALG (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F3a of 7.1: the 18 public functions of mojolearn.linalg (bindings/mojolearn/linalg.py __all__ less its constants and Cholesky) through the generic C function call. Every row is served by the typed entry gemm/linalg_fn_entry.mojo (mojolearn.linalg.functions.v1), which holds the Python doors' sequences (bindings/linalg_ops_lowbit_door.mojo, bindings/linalg_ops_decomp_door.mojo, bindings/pkpd_native_door.mojo) over the column's own kernel tables. The rows use the call-surface forms of ~/mojolearn-evidence/briefs-20261206/p3-f3a-RESULT.md SHARED NEEDS N1 (bfloat16 / int8 dtypes), N2 (entry outputs, TEXT), N3 (part_of), N4 ({dtype_name}), N7 (dim_select), N9 (any_rank arrays with their shape lent).",
   "note": "Arrays are taken as given (the entry refuses a dtype, a rank or an empty array in the door's words and order: the generic call refuses only a dtype no row names); a float32 operand is borrowed in place (Python's C-contiguous input is used without a copy). Python's `out=` is the dst of the output `product` (a value given for `out` is refused in words). numeric_mode and device follow the library rule (capi/mojolearn_core.h DEVICE AND NUMERIC MODE).",
   "functions": [
     {
@@ -388,6 +388,203 @@
         {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "(n,) for one matrix and one time, (m, n) for several times, with a leading b for a stack."}
       ],
       "conformance": {"refusal": {"param": "num", "kind": "str", "value": "x", "text": "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got 'x'"}}
+    },
+    {
+      "name": "lu_factor",
+      "python_kept": {"name": "LUPair", "tuple": ["lu", "piv"]},
+      "doc": "LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.",
+      "signature": ["a", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 0, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"n": {"int": 2}, "m": {"int": 3}},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn: a must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: a has a non-numeric dtype", "finite_text": "ValueError: a: input must be finite; NaN/inf are unsupported", "doc": "The square matrix to factor; cast once to float32."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "lu", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "L (unit diagonal not stored) and U in one float32 (n, n) matrix."},
+        {"name": "piv", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The 0-based row interchanges, applied in order, int32 (n,)."},
+        {"name": "singular", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "0, or the 1-based number of the first exactly zero diagonal (Python's RuntimeWarning 'Diagonal number <i> is exactly zero. Singular matrix.'); a rank-0 int64 field."},
+        {"name": "pair", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "What lu_solve computes on the pair, as Python's _LUPair: 0 the plain solve (a plain tuple), 1 the solve with one refinement step on the float32 A; the same on every device of one numeric mode; a rank-0 int64 field."},
+        {"name": "a", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The float32 A the factor came from, when pair is 1 (absent for 0)."}
+      ],
+      "conformance": {"refusal": {"param": "numeric_mode", "kind": "int", "value": "1", "text": "ValueError: numeric_mode must be fast, identical or None"}}
+    },
+    {
+      "name": "lu_solve",
+      "python_required": ["lu_and_piv"],
+      "python_unpack": {"param": "lu_and_piv", "arrays": ["lu", "piv"]},
+      "doc": "Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.",
+      "signature": ["lu_and_piv", "b", "*", "lu", "piv", "a", "pair", "trans", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 1, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"n": {"int": 2}, "m": {"int": 3}, "p": {"int": 4}, "r": null, "k": null},
+      "arrays": [
+        {"name": "lu", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "optional": true, "pack": {"address": 0}, "shape_text": "ValueError: mojolearn: lu must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: lu has a non-numeric dtype", "finite_text": "ValueError: lu: input must be finite; NaN/inf are unsupported", "doc": "A plain pair's lu (with piv, in place of lu_and_piv)."},
+        {"name": "piv", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[p]", "optional": true, "pack": {"address": 1}, "shape_text": "ValueError: mojolearn: piv must be 1-D, got {got}-D", "dtype_text": "TypeError: mojolearn: piv must hold integers", "doc": "A plain pair's piv (int32; int64 cast once; with lu, in place of lu_and_piv)."},
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "optional": true, "pack": {"address": 4}, "shape_text": "ValueError: mojolearn: a must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: a has a non-numeric dtype", "finite_text": "ValueError: a: input must be finite; NaN/inf are unsupported", "doc": "With lu, piv and pair: lu_factor's output a (the float32 A it factored), so the solve refines as lu_factor's kept pair does. The arrays form of the pair in a language that holds lu_factor's outputs and not its result."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,k]", "pack": {"address": 2}, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "shape_text": "ValueError: mojolearn: b must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: b has a non-numeric dtype", "finite_text": "ValueError: b: input must be finite; NaN/inf are unsupported", "doc": "Right-hand side, (n,) or (n, nrhs)."}
+      ],
+      "params": [
+        {"name": "trans", "type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: trans must be 0, 1 or 2", "ValueError: trans must be 0, 1 or 2", "ValueError: trans must be 0, 1 or 2", "ValueError: trans must be 0, 1 or 2", "ValueError: trans must be 0, 1 or 2"], "stage": "construct", "value": "int|float|bool", "doc": "0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair."},
+        {"name": "lu_and_piv", "type": "number", "default": null, "none": 0, "none_flag_word": 18, "pack": {"int": 17}, "kind_texts": ["", "TypeError: cannot unpack non-iterable float object", "TypeError: cannot unpack non-iterable bool object", "TypeError: mojolearn core C API: lu_solve(): lu_and_piv is lu_factor's result handle (an int), or give the arrays lu and piv", ""], "stage": "construct", "value": "int|None", "doc": "lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words."},
+        {"name": "pair", "type": "number", "default": 0, "pack": {"int": 19}, "kind_texts": ["", "TypeError: lu_solve(): pair must be the int lu_factor answered as pair (0 or 1), got {repr}", "TypeError: lu_solve(): pair must be the int lu_factor answered as pair (0 or 1), got {repr}", "TypeError: lu_solve(): pair must be the int lu_factor answered as pair (0 or 1), got {repr}", "TypeError: lu_solve(): pair must be the int lu_factor answered as pair (0 or 1), got None"], "stage": "construct", "value": "int", "doc": "With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, of b's shape."}
+      ],
+      "conformance": {"refusal": {"param": "trans", "kind": "str", "value": "0", "text": "ValueError: trans must be 0, 1 or 2"}}
+    },
+    {
+      "name": "solve",
+      "doc": "Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.",
+      "signature": ["a", "b", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 2, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"n": {"int": 2}, "m": {"int": 3}, "r": null, "k": null},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn: a must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: a has a non-numeric dtype", "finite_text": "ValueError: a: input must be finite; NaN/inf are unsupported", "doc": "The square matrix."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,k]", "pack": {"address": 1}, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "shape_text": "ValueError: mojolearn: b must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: b has a non-numeric dtype", "finite_text": "ValueError: b: input must be finite; NaN/inf are unsupported", "doc": "Right-hand side, (n,) or (n, nrhs)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, of b's shape."},
+        {"name": "singular", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "python_hidden": true, "doc": "0, or the first exactly zero diagonal's number (Python's RuntimeWarning, the call's notice); a rank-0 int64 field. Python returns x alone (numpy.linalg.solve's form)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "lstsq",
+      "doc": "Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.",
+      "signature": ["a", "b", "rcond", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 3, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 2}, "n": {"int": 3}, "r": null, "k": null},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn: a must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: a has a non-numeric dtype", "finite_text": "ValueError: a: input must be finite; NaN/inf are unsupported", "doc": "The (M, N) matrix."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,k]", "pack": {"address": 1}, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "shape_text": "ValueError: mojolearn: b must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: b has a non-numeric dtype", "finite_text": "ValueError: b: input must be finite; NaN/inf are unsupported", "doc": "Right-hand side, (M,) or (M, K)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "rcond", "type": "union", "default": null, "text_read": "float", "forms": [{"accept": "none", "words": {"17": 0}}, {"accept": "number", "words": {"17": 1, "24": "value"}}, {"accept": "bool", "words": {"17": 1, "24": "value"}}], "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"], "stage": "fit_data", "value": "float|None", "doc": "Relative cutoff for small singular values; None is float32 epsilon times max(M, N)."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,) or (N, K)."},
+        {"name": "residuals", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Squared column norms of b - a x when rank == N < M, else empty."},
+        {"name": "rank", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Effective rank of a (a rank-0 int64 field)."},
+        {"name": "s", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Singular values of a, descending."}
+      ],
+      "conformance": {"refusal": {"param": "rcond", "kind": "str", "value": "tiny", "text": "ValueError: could not convert string to float: 'tiny'"}}
+    },
+    {
+      "name": "solve_triangular",
+      "doc": "Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. b is (M,) or (M, N) and x has b's shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].",
+      "signature": ["a", "b", "trans", "lower", "unit_diagonal", "overwrite_b", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 32, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
+      "note": "lane w530-t6 (2026-12-20; w522-expose-result.md T6, AGENTS.md \"What we compute and is useful, we expose\"): searched for an existing public triangular solve (linalg.json, decomposition.json, cholesky.json, every functions/*.json); none: Cholesky.solve, solve and lu_solve solve full systems. ONE body: the substitution cell cholesky/trsm_cell.mojo, which the Cholesky estimator's solve, lu_solve's and QR's substitutions and the family solves call; the column's linalg table op LIN_OP_TRSM (host cholesky/host/trsm_host.mojo, device cholesky/estimator.mojo solve_triangular_device over cholesky/checks/trsm.mojo's kernels).",
+      "dims": {"n": null, "nb": null},
+      "arrays": [
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: solve_triangular(): a of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The triangular matrix (M, M); only the triangle `lower` names is read (and not its diagonal with unit_diagonal)."},
+        {"name": "b", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: solve_triangular(): b of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The right-hand side, (M,) or (M, N)."}
+      ],
+      "params": [
+        {"name": "trans", "type": "union", "default": 0, "forms": [{"accept": "spelling", "spellings": {"N": 0, "T": 1, "C": 2}, "enum_text": "ValueError: mojolearn.linalg.solve_triangular: trans must be 0, 1, 2, 'N', 'T' or 'C', got {repr}", "words": {"0": "code"}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.linalg.solve_triangular: trans must be 0, 1, 2, 'N', 'T' or 'C', got {repr}"}, "max": {"value": 2, "inclusive": true, "text": "ValueError: mojolearn.linalg.solve_triangular: trans must be 0, 1, 2, 'N', 'T' or 'C', got {repr}"}, "words": {"0": "value"}}], "kind_texts": ["", "ValueError: mojolearn.linalg.solve_triangular: trans must be 0, 1, 2, 'N', 'T' or 'C', got {repr}", "ValueError: mojolearn.linalg.solve_triangular: trans must be 0, 1, 2, 'N', 'T' or 'C', got {repr}", "", "ValueError: mojolearn.linalg.solve_triangular: trans must be 0, 1, 2, 'N', 'T' or 'C', got {repr}"], "stage": "construct", "value": "int|str", "doc": "The system: 0 or 'N' a x = b; 1 or 'T' a^T x = b; 2 or 'C' a^H x = b (a^T x = b for a real a)."},
+        {"name": "lower", "type": "truthy", "default": false, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Read a's lower triangle; the default reads the upper one."},
+        {"name": "unit_diagonal", "type": "truthy", "default": false, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Take a's diagonal as ones; it is not read."},
+        {"name": "overwrite_b", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; b is never written (x is a new array)."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a or b before solving."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "doc": "The solution, of b's shape."}
+      ],
+      "conformance": {"refusal": {"param": "trans", "kind": "str", "value": "X", "text": "ValueError: mojolearn.linalg.solve_triangular: trans must be 0, 1, 2, 'N', 'T' or 'C', got 'X'"}}
+    },
+    {
+      "name": "cholesky",
+      "doc": "Cholesky factor of a symmetric positive-definite matrix (scipy.linalg.cholesky): the upper-triangular U with a = U^T U (the default), or the lower-triangular L with a = L L^T when lower is true; the other triangle of the answer is zero. Only the triangle `lower` names is read. A stack (..., M, M) is factored matrix by matrix. The factorization is the Cholesky estimator's, with no ridge added, so it is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_a never writes a, and an infinity or NaN is refused even with check_finite=False. Raises LinAlgError when a matrix is not positive definite, ValueError when its last two extents differ. Example: cholesky([[4, 2], [2, 5]]) is [[2, 1], [0, 2]] and cholesky([[4, 2], [2, 5]], lower=True) is [[2, 0], [1, 2]].",
+      "signature": ["a", "lower", "overwrite_a", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 33, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
+      "note": "lane w530-t6 (2026-12-20; decision D.0 item 4 of w522-expose-result.md, taken in _decisions_expose_sklearn.md): SciPy's function form beside the Cholesky estimator (core/schema/cholesky.json), on its ONE body: the column's linalg table LIN_OP_CHOL_FACTOR (CPU: cholesky/host/chol_oracle.mojo chol_host_factor_run, the estimator's host route; GPU: cholesky/estimator.mojo cholesky_factor_run, the estimator's device route through the GP table). Kept beside the estimator because the two references differ in form (SciPy's users call a function that answers the factor; the estimator keeps a fitted factor for solve, logdet_ and the profile's ridge): AGENTS.md \"Two references, two names, one body\".",
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: cholesky(): a of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The matrix (M, M), or a stack (..., M, M); only the triangle `lower` names is read."}
+      ],
+      "params": [
+        {"name": "lower", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the lower factor L (a = L L^T) from a's lower triangle; the default answers U (a = U^T U) from the upper one."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring (the factor refuses one in the triangle it reads either way)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "c", "kind": "data", "entry": true, "dtype": "F32", "doc": "The upper (or, with lower, lower) triangular factor, a's shape; the other triangle is zero."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "cho_factor",
+      "doc": "Cholesky factor of a symmetric positive-definite matrix for cho_solve (scipy.linalg.cho_factor): returns (c, lower), c holding U (a = U^T U, the default) or L (a = L L^T, lower true) in its triangle. Pass the pair to cho_solve. The factorization is the Cholesky estimator's, with no ridge added. Differences from SciPy: c is float32 and its other triangle is always zero (SciPy's with overwrite_a=False), overwrite_a never writes a, an infinity or NaN is refused even with check_finite=False. Raises LinAlgError when a matrix is not positive definite. Example: cho_factor([[4, 2], [2, 5]]) is ([[2, 1], [0, 2]], False).",
+      "signature": ["a", "lower", "overwrite_a", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 34, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
+      "note": "lane w530-t6 (2026-12-20): linalg.cholesky's body (op 33) plus SciPy's lower flag; a second name because SciPy has both (cho_factor's pair is what cho_solve takes).",
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: cho_factor(): a of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The matrix (M, M), or a stack (..., M, M); only the triangle `lower` names is read."}
+      ],
+      "params": [
+        {"name": "lower", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U)."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "c", "kind": "data", "entry": true, "dtype": "F32", "doc": "The factor in the triangle `lower` names, a's shape; the other triangle is zero."},
+        {"name": "lower", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 when c holds the lower factor, 0 the upper one (SciPy's flag; a rank-0 int64 field)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "cho_solve",
+      "doc": "Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].",
+      "signature": ["c", "b", "lower", "overwrite_b", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 35, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
+      "note": "lane w530-t6 (2026-12-20): SciPy's c_and_lower is the array c and the flag lower (python_tuple: Python folds them back into its one tuple argument). ONE body: the column's linalg table LIN_OP_CHOL_SOLVE, the Cholesky estimator's solve (Cholesky.solve keeps its fitted factor; this takes one as an argument: two references, two names).",
+      "dims": {"n": null, "nb": null},
+      "arrays": [
+        {"name": "c", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "python_tuple": {"param": "c_and_lower", "item": 0}, "dtype_text": "TypeError: mojolearn core C API: cho_solve(): c of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "cho_factor's c (M, M), or a stack (..., M, M): the factor in the triangle `lower` names (the first item of Python's c_and_lower)."},
+        {"name": "b", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: cho_solve(): b of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The right-hand side, (M,) or (..., M, N)."}
+      ],
+      "params": [
+        {"name": "lower", "type": "truthy", "default": false, "pack": {"int": 0}, "python_tuple": {"param": "c_and_lower", "item": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower)."},
+        {"name": "overwrite_b", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; b is never written (x is a new array)."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in b or c before solving."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "doc": "The solution: the broadcast stack's extents, then b's core shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ]
 }
