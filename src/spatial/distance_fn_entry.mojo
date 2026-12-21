@@ -727,9 +727,10 @@ def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool, who: String)
             p = Float32(values[kk])
             given = True
         else:
-            raise Error("TypeError: " + who + ": metric_kwargs takes the number 'p'; '"
-                        + name + "' is not taken here (the metric's arrays are keyword arguments of this function: "
-                        + "w=, V=, VI=)")
+            # scikit-learn's words first (its DistanceMetric's __init__ refuses the key), then what is taken here
+            raise Error("TypeError: __init__() got an unexpected keyword argument '" + name + "' (" + who
+                        + ": metric_kwargs takes the number 'p'; the metric's arrays are keyword arguments of this "
+                        + "function: w=, V=, VI=)")
 
 
 def _metric_values(metric: Int, k: Int, mut pl: _Plan, f: _F64P, q: _I, scipy_fn: Bool, who: String) raises -> Int:
