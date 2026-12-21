@@ -289,6 +289,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Language models and tokenizers** (`CausalLM`, generation streams and checkpoints, `Tokenizer`, `BpeTokenizer`,
   BPE vocabulary training, tokenized corpora) in every language.
 
+### Sparse, multi-task and robust linear models
+
+- **Orthogonal matching pursuit.** `OrthogonalMatchingPursuit`, `OrthogonalMatchingPursuitCV` and the functions
+  `linear_model.orthogonal_mp` and `linear_model.orthogonal_mp_gram` (with `return_path` and `return_n_iter`), with
+  scikit-learn's parameters and attributes, on the pursuit `sparse_encode(algorithm='omp')` runs, which now also stops
+  at a residual tolerance and records its path.
+- **Multi-task models.** `MultiTaskLasso`, `MultiTaskElasticNet`, `MultiTaskLassoCV` and `MultiTaskElasticNetCV`: block
+  coordinate descent with the group penalty, `sample_weight`, the duality-gap stop, and for the CV forms the alpha
+  grid, a list of `l1_ratio` values, `mse_path_` and `alphas_`, with every (l1_ratio, fold) path run at once.
+- **Robust regression.** `RANSACRegressor` (least squares on random subsets, scikit-learn's trial loop and stop rules,
+  `inlier_mask_`, the refit's `coef_` and `intercept_`) and `TheilSenRegressor` (subset least squares and the spatial
+  median by the modified Weiszfeld iteration, `breakdown_`). Their subsets are drawn from Mojolearn's counter-based
+  streams, so a seed gives the same fit on every device; `random_state=None` is a fixed seed.
+- All eight run on the CPU and the GPU, give the same bits on every vendor, and save to a file and load back.
+
 ### Estimators
 
 - **Forests grow best-first.** `max_leaf_nodes` of the random forest and extra-trees classifiers and regressors limits a

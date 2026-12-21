@@ -72,3 +72,54 @@ identical bits: call `mojolearn.set_numeric_mode()` with `"fast"`. See [Numeric 
 - Kernel methods for non-linear fits: `SVC`, `SVR`, `KernelRidge`
 - API reference: [Linear models](../api/linear.rst),
   [Support vector machines and kernel methods](../api/svm_kernels.rst)
+
+## Sparse, multi-task and robust linear models
+
+| Use | Estimators and functions |
+|---|---|
+| A fixed number of nonzero coefficients | `OrthogonalMatchingPursuit`, `OrthogonalMatchingPursuitCV`, `linear_model.orthogonal_mp`, `linear_model.orthogonal_mp_gram` |
+| Several targets that share their features | `MultiTaskLasso`, `MultiTaskElasticNet`, `MultiTaskLassoCV`, `MultiTaskElasticNetCV` |
+| Rows that are outliers | `RANSACRegressor`, `TheilSenRegressor` |
+
+Orthogonal matching pursuit adds one feature at a time, the one most correlated with what is left to explain,
+and refits by least squares after each. Give `n_nonzero_coefs` for a fixed number of features, or `tol` to stop
+once the residual's squared norm is small enough:
+
+```python
+omp = mojolearn.OrthogonalMatchingPursuit(n_nonzero_coefs=3).fit(X, y)
+print(omp.coef_, omp.n_iter_)
+
+coef = mojolearn.linear_model.orthogonal_mp(X, y, n_nonzero_coefs=3)
+```
+
+`OrthogonalMatchingPursuitCV` picks the number of features by cross-validation.
+
+The multi-task models fit several targets at once with a penalty on the norm of each feature's coefficients
+across the targets, so a feature is used by all targets or by none:
+
+```python
+Y = np.stack([y, 2.0 * y], axis=1)
+mt = mojolearn.MultiTaskLasso(alpha=0.1).fit(X, Y)
+print(mt.coef_.shape)  # (2, 8): one row per target
+
+cv = mojolearn.MultiTaskElasticNetCV(l1_ratio=[0.5, 1.0], cv=3).fit(X, Y)
+print(cv.alpha_, cv.l1_ratio_)
+```
+
+`RANSACRegressor` fits least squares to many random subsets of the rows and refits on the largest set of rows
+the best subset model explains (its inliers); `TheilSenRegressor` takes the spatial median of the least-squares
+solutions of small subsets. Both keep a few gross outliers from moving the fit:
+
+```python
+y_bad = y.copy()
+y_bad[:50] += 100.0
+ransac = mojolearn.RANSACRegressor(random_state=0).fit(X, y_bad)
+print(ransac.coef_, ransac.inlier_mask_.sum())
+
+ts = mojolearn.TheilSenRegressor(max_subpopulation=2000, random_state=0).fit(X[:500], y_bad[:500])
+print(ts.coef_, ts.breakdown_)
+```
+
+Their random subsets come from Mojolearn's own counter-based streams: a seed gives the same subsets on every
+device, and `random_state=None` is a fixed seed, so an unseeded fit gives the same answer on every run. These
+eight classes save to a file and load back like the models above.
