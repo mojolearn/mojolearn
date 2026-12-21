@@ -1,0 +1,123 @@
+{
+  "module": "cluster.hierarchy",
+  "source": "lane w530-t9 (2026-12-20; task T9 of the expose list, ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D; AGENTS.md 'What we compute and is useful, we expose'): SciPy 1.18's scipy.cluster.hierarchy linkage, fcluster, cophenet, leaves_list and inconsistent (scipy/cluster/hierarchy/_hierarchy_impl.py, _hierarchy.pyx) through the generic C function call, on the typed entry hierarchy/linkage_fn_entry.mojo (table mojolearn.hierarchy.functions.v1, the cluster unit). ONE BODY: linkage runs x_cluster/agglo.mojo agglo_tree, the merge loop of AgglomerativeClustering's tree route and of scikit-learn's ward_tree / linkage_tree (they fit that class); the tree functions run x_cluster/tree_bodies.mojo per merge, leaf or pair, on the CPU column's cores or a GPU column's kernels.",
+  "note": "NECESSARY BESIDE AgglomerativeClustering (AGENTS.md 'No duplicates', 'Two references, two names, one body'): SciPy has these names, linkage takes another input form (SciPy's condensed distances) and returns another answer (the matrix Z with cluster sizes) and offers SciPy's weighted, centroid and median updates; fcluster, cophenet, leaves_list and inconsistent read a linkage matrix, which no estimator takes. float32 throughout (the cluster family's dtype): float64 input is cast once; Z, R and the cophenetic distances are answered as float64, as SciPy answers them (every float32 value is exact in float64). The tie rule is fixed on every column: the lowest pair, the lowest row then the lowest column on a tie.",
+  "functions": [
+    {
+      "name": "linkage",
+      "doc": "Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].",
+      "note": "operation 0 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo linkage_run over x_cluster/agglo.mojo agglo_tree: metric 6 is the condensed vector, -1 euclidean, -2 sqeuclidean, 1 cityblock, 2 chebyshev, 3 minkowski with SciPy's default p = 2, 4 cosine). Z's sizes column is one pass over the merges; for the five methods SciPy sorts (single, complete, average, weighted, ward) a merge whose float32 height rounds below the one before it is sorted and relabelled as SciPy's label does",
+      "signature": ["y", "method", "metric", "optimal_ordering", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "y", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the observations (2-D, n x m)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "method", "type": "enum", "default": "single", "pack": {"int": 3}, "spellings": {"ward": 0, "complete": 1, "average": 2, "single": 3, "weighted": 4, "centroid": 5, "median": 6}, "enum_text": "ValueError: Invalid method: {repr}", "kind_texts": ["ValueError: Invalid method: {repr}", "ValueError: Invalid method: {repr}", "ValueError: Invalid method: {repr}", "", "ValueError: Invalid method: {repr}"], "stage": "fit_data", "value": "str", "doc": "The linkage: 'single' (nearest point), 'complete' (farthest point), 'average' (UPGMA), 'weighted' (WPGMA), 'centroid' (UPGMC), 'median' (WPGMC) or 'ward' (incremental variance)."},
+        {"name": "metric", "type": "enum", "default": "euclidean", "pack": {"int": 4}, "spellings": {"euclidean": -1, "sqeuclidean": -2, "cityblock": 1, "chebyshev": 2, "minkowski": 3, "cosine": 4}, "enum_text": "NotImplementedError: mojolearn linkage: metric={repr} is refused by name; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'minkowski', 'sqeuclidean'], or pass the condensed distances as y. A callable metric is Python code that is never called.", "kind_texts": ["NotImplementedError: mojolearn linkage: metric={repr} is refused by name; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'minkowski', 'sqeuclidean'], or pass the condensed distances as y. A callable metric is Python code that is never called.", "NotImplementedError: mojolearn linkage: metric={repr} is refused by name; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'minkowski', 'sqeuclidean'], or pass the condensed distances as y. A callable metric is Python code that is never called.", "NotImplementedError: mojolearn linkage: metric={repr} is refused by name; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'minkowski', 'sqeuclidean'], or pass the condensed distances as y. A callable metric is Python code that is never called.", "", "NotImplementedError: mojolearn linkage: metric={repr} is refused by name; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'minkowski', 'sqeuclidean'], or pass the condensed distances as y. A callable metric is Python code that is never called."], "stage": "fit_data", "value": "str", "doc": "The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed."},
+        {"name": "optimal_ordering", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: mojolearn linkage: optimal_ordering=True is refused by name: the optimal leaf ordering is not computed. Use optimal_ordering=False; the merges and their distances are the same, only the left-right order of each merge's two children differs.", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: the optimal leaf ordering is not computed."}
+      ],
+      "outputs": [
+        {"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4: the two merged clusters (lower id first), their distance, the size of the new cluster."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "nearest", "text": "ValueError: Invalid method: 'nearest'"},
+        "verify": {"note": "lane w530-t9: single linkage of the condensed distances of the points 0, 1, 3, 7, 15 (judged in capi/tests/function_conformance_w530_t9.json)", "values": [], "arrays": [{"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0]}]}}
+    },
+    {
+      "name": "fcluster",
+      "doc": "Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].",
+      "note": "operation 1 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo fcluster_run: Z admitted in SciPy's is_valid_linkage words; the per-merge criterion by x_cluster/tree_bodies.mojo tree_walk_cell, the labels by tree_flat_key_cell in SciPy's cluster_monocrit order, maxclust by SciPy's bisection over the merge index); t >= 1 for the maxclust criteria (SciPy reads out of bounds below 1)",
+      "signature": ["Z", "t", "criterion", "depth", "R", "monocrit", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 1, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 0}, "w": {"int": 5}, "rw": {"int": 6}},
+      "arrays": [
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
+        {"name": "R", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,rw]", "optional": true, "pack": {"address": 1}, "finite_text": "ValueError: Inconsistency matrix 'R' contains non-finite values.", "mismatch_text": "ValueError: mojolearn fcluster: R has {got} rows for the {expected} merges of Z", "doc": "The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth."},
+        {"name": "monocrit", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m]", "optional": true, "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn fcluster: monocrit has {got} values for the {expected} merges of Z", "doc": "One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "t", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "The threshold ('inconsistent', 'distance', 'monocrit') or the most clusters ('maxclust', 'maxclust_monocrit')."},
+        {"name": "criterion", "type": "enum", "default": "inconsistent", "pack": {"int": 3}, "spellings": {"inconsistent": 0, "distance": 1, "maxclust": 2, "monocrit": 3, "maxclust_monocrit": 4}, "enum_text": "ValueError: Invalid cluster formation criterion: {repr}", "kind_texts": ["ValueError: Invalid cluster formation criterion: {repr}", "ValueError: Invalid cluster formation criterion: {repr}", "ValueError: Invalid cluster formation criterion: {repr}", "", "ValueError: Invalid cluster formation criterion: {repr}"], "stage": "fit_data", "value": "str", "doc": "'inconsistent', 'distance', 'maxclust', 'monocrit' or 'maxclust_monocrit'."},
+        {"name": "depth", "type": "number", "default": 2, "truncate": true, "text_read": "int", "pack": {"int": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The levels below each merge of the inconsistency calculation (criterion 'inconsistent' without R)."}
+      ],
+      "outputs": [
+        {"name": "T", "kind": "data", "entry": true, "dtype": "I32", "doc": "The flat cluster number of each observation, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "criterion", "kind": "str", "value": "height", "text": "ValueError: Invalid cluster formation criterion: 'height'"},
+        "verify": {"note": "lane w530-t9: SciPy's example Z = ward(pdist(X)) of its fcluster docstring, t 3, criterion 'distance' (judged in capi/tests/function_conformance_w530_t9.json)", "values": [{"key": "t", "kind": "float", "number": 3.0}, {"key": "criterion", "kind": "str", "text": "distance"}], "arrays": [{"key": "Z", "dtype": "F32", "rows": 11, "cols": 4, "data": [0.0, 1.0, 1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 6.0, 7.0, 1.0, 2.0, 9.0, 10.0, 1.0, 2.0, 2.0, 12.0, 1.29099445, 3.0, 5.0, 13.0, 1.29099445, 3.0, 8.0, 14.0, 1.29099445, 3.0, 11.0, 15.0, 1.29099445, 3.0, 16.0, 17.0, 5.77350269, 6.0, 18.0, 19.0, 5.77350269, 6.0, 20.0, 21.0, 8.16496581, 12.0]}]}}
+    },
+    {
+      "name": "cophenet",
+      "doc": "Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.",
+      "note": "operation 2 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo cophenet_run: x_cluster/tree_bodies.mojo tree_cophenet_cell, every pair written once by the merge that joins it; c from five ClusterOps.sum_ff folds finished in float64 with pinned products)",
+      "signature": ["Z", "Y", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 2, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 0}, "w": {"int": 5}, "p": {"int": 4}},
+      "arrays": [
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
+        {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "optional": true, "pack": {"address": 3}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "doc": "The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "c", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "doc": "The cophenetic correlation coefficient (with Y only)."},
+        {"name": "d", "kind": "data", "entry": true, "dtype": "F64", "doc": "The cophenetic distances in condensed form, n (n - 1) / 2 values."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"},
+        "verify": {"note": "lane w530-t9: SciPy's cophenet docstring example, Z = single(pdist(X)) of its 12 corner points (judged in capi/tests/function_conformance_w530_t9.json)", "values": [], "arrays": [{"key": "Z", "dtype": "F32", "rows": 11, "cols": 4, "data": [0.0, 1.0, 1.0, 2.0, 2.0, 12.0, 1.0, 3.0, 3.0, 4.0, 1.0, 2.0, 5.0, 14.0, 1.0, 3.0, 6.0, 7.0, 1.0, 2.0, 8.0, 16.0, 1.0, 3.0, 9.0, 10.0, 1.0, 2.0, 11.0, 18.0, 1.0, 3.0, 13.0, 15.0, 2.0, 6.0, 17.0, 20.0, 2.0, 9.0, 19.0, 21.0, 2.0, 12.0]}]}}
+    },
+    {
+      "name": "leaves_list",
+      "doc": "The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].",
+      "note": "operation 3 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo leaves_list_run: x_cluster/tree_bodies.mojo tree_order_cell, one walk to the root per leaf)",
+      "signature": ["Z", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 3, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 0}, "w": {"int": 5}},
+      "arrays": [
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "leaves", "kind": "data", "entry": true, "dtype": "I32", "doc": "The observation ids left to right, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"},
+        "verify": {"note": "lane w530-t9: SciPy's leaves_list docstring example, Z = ward(pdist(X)) (judged in capi/tests/function_conformance_w530_t9.json)", "values": [], "arrays": [{"key": "Z", "dtype": "F32", "rows": 11, "cols": 4, "data": [0.0, 1.0, 1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 6.0, 7.0, 1.0, 2.0, 9.0, 10.0, 1.0, 2.0, 2.0, 12.0, 1.29099445, 3.0, 5.0, 13.0, 1.29099445, 3.0, 8.0, 14.0, 1.29099445, 3.0, 11.0, 15.0, 1.29099445, 3.0, 16.0, 17.0, 5.77350269, 6.0, 18.0, 19.0, 5.77350269, 6.0, 20.0, 21.0, 8.16496581, 12.0]}]}}
+    },
+    {
+      "name": "inconsistent",
+      "doc": "Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].",
+      "note": "operation 4 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo inconsistent_run: x_cluster/tree_bodies.mojo tree_walk_cell TREE_WALK_STATS, SciPy's post-order walk limited to d levels, one per merge)",
+      "signature": ["Z", "d", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 4, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 0}, "w": {"int": 5}},
+      "arrays": [
+        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "d", "type": "number", "default": 2, "truncate": true, "text_read": "int", "pack": {"int": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The levels below each merge included (a nonnegative integer)."}
+      ],
+      "outputs": [
+        {"name": "R", "kind": "data", "entry": true, "dtype": "F64", "doc": "The inconsistency matrix, (n - 1) x 4: mean, standard deviation, count, inconsistency coefficient."}
+      ],
+      "conformance": {"refusal": {"param": "d", "kind": "int", "value": -1, "text": "ValueError: The second argument d must be a nonnegative integer value."},
+        "verify": {"note": "lane w530-t9: SciPy's inconsistent docstring example (judged in capi/tests/function_conformance_w530_t9.json)", "values": [], "arrays": [{"key": "Z", "dtype": "F32", "rows": 7, "cols": 4, "data": [5.0, 6.0, 0.0, 2.0, 2.0, 7.0, 0.0, 2.0, 0.0, 4.0, 1.0, 2.0, 1.0, 8.0, 1.15470054, 3.0, 9.0, 10.0, 2.12132034, 4.0, 3.0, 12.0, 4.11096096, 5.0, 11.0, 13.0, 14.07183949, 8.0]}]}}
+    }
+  ]
+}
