@@ -50,6 +50,14 @@ struct Case(Movable):
     var cov: List[Float32]
     var ll: List[Float32]
     var status: List[Int32]
+    # the intermediate results (task T10), sized and asked by `ask_extras` (empty: not asked)
+    var x_innov: List[Float32]
+    var x_scov: List[Float32]
+    var x_gain: List[Float32]
+    var x_pmean: List[Float32]
+    var x_pcov: List[Float32]
+    var x_llt: List[Float32]
+    var x_sdist: List[Float32]
 
     def __init__(out self, nf: Int, nt: Int, n: Int, m: Int):
         self.nf = nf
@@ -73,6 +81,13 @@ struct Case(Movable):
         self.cov = zeros(nf * nt * n * n)
         self.ll = zeros(nf)
         self.status = List[Int32](length=nf, fill=Int32(0))
+        self.x_innov = List[Float32]()
+        self.x_scov = List[Float32]()
+        self.x_gain = List[Float32]()
+        self.x_pmean = List[Float32]()
+        self.x_pcov = List[Float32]()
+        self.x_llt = List[Float32]()
+        self.x_sdist = List[Float32]()
 
     def request(mut self, op: Int, kind: Int = SS_KIND_LINEAR) -> KalmanRequest:
         """The request over this case's lists (they stay alive with the case); every model array shared."""
@@ -104,6 +119,31 @@ struct Case(Movable):
         r.p_beta = f32_bits(Float32(2.0))
         r.p_kappa = f32_bits(Float32(0.0))
         return r^
+
+    def ask_extras(mut self, mut r: KalmanRequest, kpd: Int):
+        """Every intermediate result asked on `r` (task T10), into this case's lists sized for it: (B, T, m),
+        (B, T, m, m), (B, T, n, m), (B, T + 1, n), (B, T + 1, n, n), (B, T) and, with kpd > 0 (a structural fit's
+        k_posdef), (B, kpd, T) words, each filled with a word no result takes (-7) so an unwritten one shows."""
+        var nf = self.nf
+        var nt = self.nt
+        var n = self.n
+        var m = self.m
+        var mark = Float32(-7.0)
+        self.x_innov = List[Float32](length=nf * nt * m, fill=mark)
+        self.x_scov = List[Float32](length=nf * nt * m * m, fill=mark)
+        self.x_gain = List[Float32](length=nf * nt * n * m, fill=mark)
+        self.x_pmean = List[Float32](length=nf * (nt + 1) * n, fill=mark)
+        self.x_pcov = List[Float32](length=nf * (nt + 1) * n * n, fill=mark)
+        self.x_llt = List[Float32](length=nf * nt, fill=mark)
+        r.out_innov = Int(self.x_innov.unsafe_ptr())
+        r.out_scov = Int(self.x_scov.unsafe_ptr())
+        r.out_gain = Int(self.x_gain.unsafe_ptr())
+        r.out_pmean = Int(self.x_pmean.unsafe_ptr())
+        r.out_pcov = Int(self.x_pcov.unsafe_ptr())
+        r.out_llt = Int(self.x_llt.unsafe_ptr())
+        if kpd > 0:
+            self.x_sdist = List[Float32](length=nf * kpd * nt, fill=mark)
+            r.out_sdist = Int(self.x_sdist.unsafe_ptr())
 
 
 def static_scalar(nt: Int, r_var: Float32, mu0: Float32, p0: Float32) -> Case:

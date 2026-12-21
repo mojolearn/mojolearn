@@ -26,11 +26,19 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
    observation (0 exactly); step 1 is the first observation filtered under the prior variance 1e6 x the scale,
    y_0 P0 / (P0 + s2_irregular), y_0 within 1e-5 for any fitted variance; every later step is a convex combination
    of 0 and the observations before it (the local level's gain lies in [0, 1]), so it lies within their range.
+10. The intermediate results (task T10: statsmodels' forecasts_error, forecasts_error_cov, kalman_gain,
+   predicted_state, predicted_state_cov, llf_obs) of a scalar random walk over three observations, the last missing,
+   worked by hand; asking them changes no filtered word; the terms' tree sum is loglikelihood's word.
+11. The same results of a batch of constant-velocity tracks against their definitions from the filter's own predicted
+   states (v = z - H x_p, S = H P_p H' + R, G = F P_p H' S^{-1}); the extended and unscented filters, both forms, on
+   that linear model agree with them (their gain is the filtered one: F times it is G).
+12. The structural fit's results (and smoothed_state_disturbance) on check 9's local level series against the fit's
+   own predictions, llf and smoothed level; the irregular-only model's closed forms.
 Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
 """
 from std.math import sqrt, log
 from checks.native_tests.testsuite_cases import require, assert_same_words
-from statespace.arith import SP, tdot, s_atan2, s_atan, SS_PI
+from statespace.arith import SP, tdot, tree_sum, s_atan2, s_atan, SS_PI
 from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, SS_KIND_EKF,
     SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_TM_CT, SS_OM_POS, f32_bits, ss_ws_words, ss_bucket, SS_UC_LEVEL,
@@ -396,6 +404,196 @@ def check_uc_predictions() raises:
                 "prediction " + String(t) + " = " + String(pred[t]) + " lies outside the observations before it")
 
 
+def _tree_sum_of(words: List[Float32]) -> Float32:
+    """The pinned tree sum of `words` (statespace/arith.mojo `tree_sum`), over a copy (the sum is in place)."""
+    var cp = words.copy()
+    var p: SP = cp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var s = tree_sum(p, len(cp))
+    _ = len(cp)  # read through p above
+    return s
+
+
+def check_intermediates_scalar() raises:
+    """Module docstring 10: a scalar random walk (F = H = Q = R = P0 = 1, x0 = 0) over z = 1, 2, NaN, worked by hand.
+    Step 0: x_p 0, P_p 1, v 1, S 2, K 1/2, x_f 1/2, P_f 1/2. Step 1: x_p 1/2, P_p 3/2, v 3/2, S 5/2, K 3/5, x_f 7/5,
+    P_f 3/5. Step 2 (missing): x_p 7/5, P_p 8/5, no update: v NaN, S = P_p + R = 13/5 (statsmodels' fill), gain 0, term
+    0. Past the data: x_p 7/5, P_p 13/5. statsmodels' gain is F K = K here. The terms are -1/2 (log 2 pi + log S +
+    v^2 / S). Asking changes no filtered word, and the terms' tree sum is loglikelihood's word."""
+    var c = Case(1, 3, 1, 1)
+    c.x[0] = Float32(1.0)
+    c.x[1] = Float32(2.0)
+    c.x[2] = Float32(0.0) / Float32(0.0)
+    var r = c.request(SS_OP_FILTER)
+    c.ask_extras(r, 0)
+    ss_run_host(r)
+    _close(Float64(c.x_innov[0]), 1.0, 1.0e-6, "innovation 0")
+    _close(Float64(c.x_innov[1]), 1.5, 1.0e-6, "innovation 1")
+    require(c.x_innov[2] != c.x_innov[2], "the missing step's innovation is NaN: got " + String(c.x_innov[2]))
+    var s_want: List[Float64] = [2.0, 2.5, 2.6]
+    var k_want: List[Float64] = [0.5, 0.6, 0.0]
+    var two_pi = 2.0 * 3.141592653589793
+    var l_want: List[Float64] = [-0.5 * (log(two_pi) + log(2.0) + 0.5), -0.5 * (log(two_pi) + log(2.5) + 0.9), 0.0]
+    for t in range(3):
+        _close(Float64(c.x_scov[t]), s_want[t], 2.0e-6, "innovation variance " + String(t))
+        _close(Float64(c.x_gain[t]), k_want[t], 2.0e-6, "gain " + String(t))
+        _close(Float64(c.x_llt[t]), l_want[t], 2.0e-6, "log-likelihood term " + String(t))
+    require(c.x_gain[2] == Float32(0.0) and c.x_llt[2] == Float32(0.0), "a missing step's gain and term are 0")
+    var pm_want: List[Float64] = [0.0, 0.5, 1.4, 1.4]
+    var pc_want: List[Float64] = [1.0, 1.5, 1.6, 2.6]
+    for t in range(4):
+        _close(Float64(c.x_pmean[t]), pm_want[t], 2.0e-6, "predicted mean " + String(t))
+        _close(Float64(c.x_pcov[t]), pc_want[t], 2.0e-6, "predicted variance " + String(t))
+    var plain = Case(1, 3, 1, 1)
+    plain.x[0] = Float32(1.0)
+    plain.x[1] = Float32(2.0)
+    plain.x[2] = Float32(0.0) / Float32(0.0)
+    ss_run_host(plain.request(SS_OP_FILTER))
+    assert_same_words[DType.float32](c.mean, plain.mean, "asking the intermediate results: filtered means")
+    assert_same_words[DType.float32](c.cov, plain.cov, "asking the intermediate results: filtered covariances")
+    ss_run_host(plain.request(SS_OP_LOGLIK))
+    require(_tree_sum_of(c.x_llt) == plain.ll[0], "the terms' tree sum is loglikelihood's word")
+
+
+def check_intermediates_tracking() raises:
+    """Module docstring 11: a batch of two constant-velocity tracks. The linear filter's results with every one asked:
+    its filtered words unchanged; v = z - H x_p (x_p its predicted mean), S = H P_p H' + R and statsmodels' gain
+    G = F P_p H' S^{-1} from its own predicted covariance, to float32 tolerance; the terms sum to loglikelihood's word.
+    The extended and unscented filters (both forms) on the same linear model: the same predicted states, innovations
+    and their covariances to 2e-4, and F times their filtered gain equal to the linear G."""
+    var lin = tracking(2, 10, Float32(0.5))
+    var r = lin.request(SS_OP_FILTER)
+    lin.ask_extras(r, 0)
+    ss_run_host(r)
+    var plain = tracking(2, 10, Float32(0.5))
+    ss_run_host(plain.request(SS_OP_FILTER))
+    assert_same_words[DType.float32](lin.mean, plain.mean, "tracking with the results asked: filtered means")
+    assert_same_words[DType.float32](lin.cov, plain.cov, "tracking with the results asked: filtered covariances")
+    var n = 4
+    var m = 2
+    var nt = 10
+    for b in range(2):
+        for t in range(nt):
+            var pm = (b * (nt + 1) + t) * n
+            var pc = (b * (nt + 1) + t) * n * n
+            for k in range(m):
+                var hx = 0.0
+                for j in range(n):
+                    hx += Float64(lin.h[k * n + j]) * Float64(lin.x_pmean[pm + j])
+                _close(Float64(lin.x_innov[(b * nt + t) * m + k]), Float64(lin.x[(b * nt + t) * m + k]) - hx, 1.0e-5,
+                       "innovation (" + String(b) + ", " + String(t) + ", " + String(k) + ")")
+            # S = H P_p H' + R; G = F P_p H' S^{-1} (2 x 2 inverse in float64)
+            var hp = List[Float64](length=m * n, fill=0.0)
+            for k in range(m):
+                for j in range(n):
+                    for l in range(n):
+                        hp[k * n + j] += Float64(lin.h[k * n + l]) * Float64(lin.x_pcov[pc + l * n + j])
+            var s = List[Float64](length=m * m, fill=0.0)
+            for k in range(m):
+                for l in range(m):
+                    var acc = Float64(lin.r[k * m + l])
+                    for j in range(n):
+                        acc += hp[k * n + j] * Float64(lin.h[l * n + j])
+                    s[k * m + l] = acc
+                    _close(Float64(lin.x_scov[((b * nt + t) * m + k) * m + l]), acc, 1.0e-4,
+                           "innovation covariance (" + String(b) + ", " + String(t) + ")")
+            var inv = _inv2(s[0], s[1], s[2], s[3])
+            var si: List[Float64] = [inv[0], inv[1], inv[2], inv[3]]
+            for i in range(n):
+                for k in range(m):
+                    var g = 0.0
+                    for j in range(n):
+                        for l in range(m):
+                            g += Float64(lin.f[i * n + j]) * hp[l * n + j] * si[l * m + k]
+                    _close(Float64(lin.x_gain[((b * nt + t) * n + i) * m + k]), g, 1.0e-4,
+                           "gain (" + String(b) + ", " + String(t) + ", " + String(i) + ", " + String(k) + ")")
+    var ll = tracking(2, 10, Float32(0.5))
+    ss_run_host(ll.request(SS_OP_LOGLIK))
+    for b in range(2):
+        var row = List[Float32]()
+        for t in range(nt):
+            row.append(lin.x_llt[b * nt + t])
+        require(_tree_sum_of(row) == ll.ll[b], "track " + String(b) + ": the terms' tree sum is loglikelihood's word")
+    for which in range(3):
+        var other = tracking(2, 10, Float32(0.5))
+        var kind = SS_KIND_EKF if which == 0 else SS_KIND_UKF
+        var sq = 0 if which == 1 else 1
+        var ro = _nl_request(other, SS_OP_FILTER, kind, sq, Float32(0.5))
+        other.ask_extras(ro, 0)
+        ss_run_host(ro)
+        var form = "nonlinear form " + String(which)
+        for i in range(len(lin.x_pmean)):
+            _close(Float64(other.x_pmean[i]), Float64(lin.x_pmean[i]), 2.0e-4, form + " predicted mean " + String(i))
+        for i in range(len(lin.x_pcov)):
+            require(abs(Float64(other.x_pcov[i]) - Float64(lin.x_pcov[i])) <= 2.0e-4 * max(1.0, abs(Float64(
+                lin.x_pcov[i]))), form + " predicted covariance word " + String(i))
+        for i in range(len(lin.x_innov)):
+            _close(Float64(other.x_innov[i]), Float64(lin.x_innov[i]), 2.0e-4, form + " innovation " + String(i))
+        for i in range(len(lin.x_scov)):
+            _close(Float64(other.x_scov[i]), Float64(lin.x_scov[i]), 2.0e-4, form + " innovation covariance " + String(i))
+        for i in range(len(lin.x_llt)):
+            _close(Float64(other.x_llt[i]), Float64(lin.x_llt[i]), 2.0e-4, form + " log-likelihood term " + String(i))
+        for b in range(2):
+            for t in range(nt):
+                for i in range(n):
+                    for k in range(m):
+                        var g = 0.0
+                        for j in range(n):
+                            g += Float64(lin.f[i * n + j]) * Float64(other.x_gain[((b * nt + t) * n + j) * m + k])
+                        _close(g, Float64(lin.x_gain[((b * nt + t) * n + i) * m + k]), 2.0e-4,
+                               form + " F times the filtered gain (" + String(t) + ", " + String(i) + ")")
+
+
+def check_uc_intermediates() raises:
+    """Module docstring 12: the structural fit's results, asked at the body (the host column), on the local level series
+    of check 9: the terms' tree sum is the fitted llf word; each innovation is the observation minus the in-sample
+    prediction the fit writes (the same words: the filter's own form of it); with Z = 1 and T = 1 the predicted state
+    is that prediction, the innovation variance is P_p + s2_irregular and statsmodels' gain is P_p / S; the smoothed
+    level disturbance is the smoothed level's step, 0 at the last step; the prediction past the data is the last
+    smoothed (filtered) level. The irregular-only model's results are closed: the observation, s2_irregular, 0."""
+    var y: List[Float32] = [-0.25, -0.40625, -0.46875, -0.4375, -0.3125, -0.09375, -0.3125, -0.4375, -0.46875,
+                            -0.40625, -0.25, 0.0, -0.1875, -0.28125, -0.28125, -0.1875, 0.0, -0.25, -0.40625,
+                            -0.46875]
+    var nt = len(y)
+    var flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_IRREGULAR
+    var c = Case(1, nt, uc_states(flags, 0), 1)
+    for t in range(nt):
+        c.x[t] = y[t]
+    var k = uc_params(flags, 0)
+    c.ll = zeros(k + UC_EXTRA)
+    var pred = List[Float32](length=nt, fill=Float32(-7.0))
+    var r = uc_request(c, flags, 0, 40)
+    r.out_pred = Int(pred.unsafe_ptr())
+    c.ask_extras(r, 1)
+    ss_run_host(r)
+    require(_tree_sum_of(c.x_llt) == c.ll[k], "the terms' tree sum is the fitted llf word")
+    var s2 = Float64(c.ll[0])  # sigma2.irregular
+    for t in range(nt):
+        _close(Float64(c.x_innov[t]), Float64(y[t]) - Float64(pred[t]), 1.0e-6, "innovation " + String(t))
+        _close(Float64(c.x_pmean[t]), Float64(pred[t]), 1.0e-6, "predicted level " + String(t))
+        _close(Float64(c.x_scov[t]), Float64(c.x_pcov[t]) + s2, 1.0e-5, "innovation variance " + String(t))
+        _close(Float64(c.x_gain[t]), Float64(c.x_pcov[t]) / Float64(c.x_scov[t]), 1.0e-5, "gain " + String(t))
+    for t in range(nt - 1):
+        _close(Float64(c.x_sdist[t]), Float64(c.mean[t + 1]) - Float64(c.mean[t]), 1.0e-6,
+               "smoothed level disturbance " + String(t))
+    require(c.x_sdist[nt - 1] == Float32(0.0), "the last smoothed disturbance is 0")
+    _close(Float64(c.x_pmean[nt]), Float64(c.mean[nt - 1]), 1.0e-6, "the prediction past the data")
+    # the irregular-only model (statsmodels' default UnobservedComponents)
+    var irr = SS_UC_IRREGULAR
+    var d = Case(1, nt, uc_states(irr, 0), 1)
+    for t in range(nt):
+        d.x[t] = y[t]
+    d.ll = zeros(uc_params(irr, 0) + UC_EXTRA)
+    var ri = uc_request(d, irr, 0, 40)
+    d.ask_extras(ri, 0)
+    ss_run_host(ri)
+    for t in range(nt):
+        require(d.x_innov[t] == y[t] and d.x_scov[t] == d.ll[0] and d.x_gain[t] == Float32(0.0),
+                "the irregular-only model's step " + String(t) + ": the observation, s2_irregular and 0")
+    for t in range(nt + 1):
+        require(d.x_pmean[t] == Float32(0.0) and d.x_pcov[t] == Float32(0.0), "its known zero state")
+    require(_tree_sum_of(d.x_llt) == d.ll[1], "the irregular-only terms' tree sum is its llf word")
+
+
 def run_checks() raises:
     check_static_posterior()
     check_missing_step()
@@ -409,3 +607,6 @@ def run_checks() raises:
     check_uc_local_level_likelihood()
     check_uc_fit()
     check_uc_predictions()
+    check_intermediates_scalar()
+    check_intermediates_tracking()
+    check_uc_intermediates()
