@@ -245,8 +245,9 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
                     ew[b * nn + i] = bitcast[DType.uint64](x)
             badp[b] = Int32(0) if ok else Int32(1)
 
-        if n == ne + 1:
-            host_parallelize(gather64, nb, nb * 2 * n)
+        # (audit w530-t8a: every shape, as SciPy's _asarray_validated runs before its shape checks; the `i < nn`
+        # guard keeps a longer e inside the problem's words)
+        host_parallelize(gather64, nb, nb * (n + ne))
     else:
         run.d32 = List[Float32](length=nb * nn, fill=Float32(0.0))
         run.e32 = List[Float32](length=nb * nn, fill=Float32(0.0))
@@ -266,13 +267,12 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
                     ew[b * nn + i] = x
             badp[b] = Int32(0) if ok else Int32(1)
 
-        if n == ne + 1:
-            host_parallelize(gather32, nb, nb * 2 * n)
+        host_parallelize(gather32, nb, nb * (n + ne))
     var finite = True
     for b in range(nb):  # small-loop(the batch's problems: one word each, once per call)
         if bad[b] != 0:
             finite = False
-    if n == ne + 1 and not finite and check_finite:
+    if not finite and check_finite:
         raise Error(_FINITE_TEXT)
     if da.rank() == 0 or ea.rank() == 0:
         raise Error("ValueError: expected a 1-D array")
@@ -342,15 +342,20 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
         elif driver == _DRIVER_STEVD and select != TD_SELECT_ALL and q[_Q_DRIVER] != _DRIVER_AUTO:
             raise Error("ValueError: stevd can only be used when select == \"a\"")
     var given = q[_Q_DRIVER]
-    if given == _DRIVER_STEMR or given == _DRIVER_STERF or given == _DRIVER_STEV or given == _DRIVER_STEVD:
-        raise Error("ValueError: mojolearn.linalg.eigh_tridiagonal: lapack_driver='" + _driver_name(given)
+    var who = String("mojolearn.linalg.eigvalsh_tridiagonal") if operation == TD_OP_EIGVALSH else String(
+        "mojolearn.linalg.eigh_tridiagonal")
+    # (audit w530-t8a: SciPy's quick exit for n = 1 returns d[0] before any LAPACK driver is called, so every driver
+    # name is answered there; the refusal is for n > 1 only, where SciPy would call the named driver)
+    if n > 1 and (given == _DRIVER_STEMR or given == _DRIVER_STERF or given == _DRIVER_STEV
+                  or given == _DRIVER_STEVD):
+        raise Error("ValueError: " + who + ": lapack_driver='" + _driver_name(given)
             + "' is not available: this library computes the eigenvalues by Sturm bisection and the eigenvectors by "
             + "twisted factorization (float32) or inverse iteration (float64), the method of lapack_driver='stebz' "
             + "(and 'auto', which runs it for every select)")
     _ = f[_F_TOL]  # tol: the bisection's default width is within any tol (module note); read for its place only
     if not finite:
         # check_finite=False: SciPy's LAPACK call is undefined on an infinity or NaN; the bisection has no answer
-        raise Error("ValueError: mojolearn.linalg.eigh_tridiagonal: d and e must be finite (check_finite=False skips "
+        raise Error("ValueError: " + who + ": d and e must be finite (check_finite=False skips "
             + "SciPy's check, whose LAPACK answer is then undefined; this library refuses instead)")
     run.nb = nb
     run.n = n
