@@ -28,7 +28,7 @@ estimator (signal/multitaper.mojo, signal/host/mt_host.mojo, signal/device/mt_de
                          weights, the eigenvalues themselves), their logs' squared deviations from their mean summed
                          times (K - 1)^2 / (K (K - 0.5)): the variance of log PSD; the confidence interval PSD
                          exp(-+ q sqrt(var)), q Student's t quantile at 1 - alpha / 2 with K - 1 degrees of freedom
-                         (mcrisk/copula.mojo `t_ppf`, computed once per call), PSD psd_array_multitaper's own words.
+                         (core/tails64.mojo `student_ppf`, the one tail body, computed once per call in float64 and rounded once to float32; lane w530-t2, bits change), PSD psd_array_multitaper's own words.
 
 EVERY OPERATION IN ONE ORDER: the x_prep primitives (flushed, the product rounded before the add), sums ascending; the
 same bodies on the host column and every device.

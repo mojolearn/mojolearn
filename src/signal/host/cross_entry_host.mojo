@@ -11,7 +11,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
-from mcrisk.copula import t_ppf
+from core.tails64 import student_ppf  # lane w530-t2: the one tail body (was mcrisk/copula.mojo t_ppf's float32 bisection)
 from statespace.arith import s_atan2
 from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX
 from signal.host.mt_host import mt_run_host
@@ -210,7 +210,7 @@ def cross_jackknife_host(c: CrossCall, result: Int) raises:
                     + " (raise bandwidth or set low_bias=False)")
     var lam = List[Float32]()
     _ = cross_lambdas(rt, kk, lam)
-    var q = t_ppf(Float32(1.0 - c.alpha / 2.0), Float32(kk - 1))
+    var q = Float32(student_ppf(1.0 - c.alpha / 2.0, Float64(kk - 1)))  # once per call, rounded once to float32
     var yp = _fp(spec)
     var lp = _fp(lam)
     var psd = FP(unsafe_from_address=c.out)

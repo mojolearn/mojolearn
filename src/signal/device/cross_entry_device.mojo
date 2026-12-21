@@ -20,7 +20,7 @@ from core.hostptr import f32_ptr
 from core.transfer import transfer_upload_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_prep.common import FP
-from mcrisk.copula import t_ppf
+from core.tails64 import student_ppf  # lane w530-t2: the one tail body (was mcrisk/copula.mojo t_ppf's float32 bisection)
 from statespace.arith import s_atan2
 from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX
 from signal.device.mt_device import mt_run_device_kept
@@ -288,7 +288,7 @@ def cross_jackknife_device(ctx: DeviceContext, c: CrossCall, result: Int) raises
                     + " (raise bandwidth or set low_bias=False)")
     var lam = List[Float32]()
     _ = cross_lambdas(rt, kk, lam)
-    var q = t_ppf(Float32(1.0 - c.alpha / 2.0), Float32(kk - 1))
+    var q = Float32(student_ppf(1.0 - c.alpha / 2.0, Float64(kk - 1)))  # once per call, rounded once to float32
     var cells = signals * nf
     var dl = _up(ctx, lam)
     var djv = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
