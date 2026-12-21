@@ -2,6 +2,20 @@
 
 - **Public verify**: what any user runs from the installed package (`python -m mojolearn verify` and every verify
   command and function). It is public, whole, and nothing on this page changes it.
+- **The release's verification columns** (`tools/ops/release_targets.py`: `CPU_COLUMNS` and `VERIFY`): every verify
+  test is run once per release on each column, against the same references, and one digest per test across all of
+  them is admitted (`tools/ops/core_verify_admit.py`):
+  - `cpu`: the CPU library on x86-64 Linux, on the release's CPU box. The references are recorded from this column.
+  - `cpu-arm64-macos`: the macOS package's CPU library on Apple Arm, on GitHub's free standard Apple silicon runner
+    (`.github/workflows/cpu-column.yml`, the release step `cpu-runners`): the sealed package installed as a user
+    installs it, checked against the same references and recording none. A test whose Arm digest differs is a failure
+    that names the test.
+  - `metal`, `cuda`, `hip`: one GPU of each vendor (Apple, NVIDIA, AMD).
+
+  Each column's evidence document is written to `docs/tests/latest/release/core-verify/<column>.json.gz` by the
+  release's record step, only the latest, and a column whose library did not change since a green run of the same
+  version is carried by its key, not run again. Tests that exist for the GPU only are `NOT_ON_COLUMN` on both CPU
+  columns.
 - **The release checks**: four things that need files kept outside the repository or a long run are ordinary Mojo
   checks (`tests/native/`) that only the release tier runs. Each is marked
   `# native-check: cpu gpu release` (`tools/ops/native_checks_report.py` RELEASE_WORD): `tools/cpu_central.sh check

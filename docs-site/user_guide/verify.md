@@ -84,7 +84,8 @@ A lane that did not run is never counted as a pass.
 
 A `VERIFIED` result says that this library, on this device, reproduced the recorded bits on every lane it ran.
 Because the same references hold on every vendor's hardware, a matching lane on your machine joins those columns:
-your machine and the recorded NVIDIA, AMD, Apple and CPU results give the same bits there.
+your machine and the NVIDIA, AMD and Apple GPU results and the x86-64 and Apple Arm CPU results that every release
+checks give the same bits there.
 
 It does not:
 

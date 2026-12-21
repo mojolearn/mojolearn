@@ -103,13 +103,16 @@ return the same report as the Python command.
 
 ## Recording the references (maintainers)
 
-References are recorded once per version, from the CPU column, and every GPU column is then checked against them:
+References are recorded once per version, from the CPU column on x86-64 Linux, and every other column is then
+checked against them: the GPU columns and the Apple Arm CPU column (`cpu-arm64-macos`: the macOS package's CPU library,
+which the release runs on GitHub's free Apple silicon runner and which records no references):
 
 ```sh
 pixi run capi-build                                          # the CPU library
 python3 tools/release_core_columns.py record cpu-<host> OUT     # every lane; references recorded from this run
 # commit src/core/verify_references/, src/core/verify_references.json and src/core/verify_table*.mojo
 python3 tools/release_core_columns.py record nvidia-<gpu> OUT   # a GPU column, compared against them
+LIB_DIR=<the macOS package's lib> python3 tools/release_core_columns.py record cpu-arm64-macos OUT   # Apple Arm CPU
 ```
 
 `tools/release_core_columns.py record` (the release's column door, by hand) runs `tools/ops/core_verify_column.sh` on the column's library and, for a `cpu`

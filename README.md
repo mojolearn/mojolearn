@@ -75,8 +75,9 @@ parameters, defaults and error messages in each
 
 ## Check it yourself
 
-The wheel ships the results recorded on Apple, NVIDIA, AMD and the CPU, and a
-verifier that checks your machine against them:
+The wheel ships the results recorded on the CPU, which every release checks on
+x86-64 and Apple Arm CPUs and on Apple, NVIDIA and AMD GPUs, and a verifier
+that checks your machine against them:
 
 ```sh
 mojolearn doctor                      # what the installed wheel supports on this machine
