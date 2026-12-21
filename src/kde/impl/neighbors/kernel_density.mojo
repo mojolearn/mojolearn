@@ -104,6 +104,8 @@ is not this lane's.
 
 from std.math import log, pi, sqrt
 from std.memory import bitcast
+from core.d64_words import D64_HALF, dv, dmul, dfrom_int
+from core.special_d64 import sd_gammaln, sd_round_f32  # lane w530-t1: the one float64 log-gamma
 from core.accelerator_target import TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 # TOMBSTONE: MOJOLEARN_C52_PAIR_ROWS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-19-kernel (non-owner; owner expdel2-07-base); code recoverable at c48de5dbfd.
@@ -667,28 +669,10 @@ def _log_vn_fast(n: Int) -> Float64:
 
 
 def _lgamma_half_fast(two_x: Int) -> Float64:
-    """`lgamma(two_x / 2)` for `two_x >= 1` in float64, WITHOUT the platform
-    libm: `_lgamma_half_identical`'s Gamma recurrence (`Gamma(k) = (k-1)!`;
-    `Gamma(k + 1/2) = sqrt(pi) * prod_{i=1..k}(i-1/2)`) as an ascending
-    float64 sum of `std.math.log`, which Mojo compiles into the binding
-    (no libm import). The FAST normalization is cast to float32 once, and
-    this sum's float64 rounding (about `two_x / 2` roundings of a value near
-    `d log d`) is far below that cast for every `d` this estimator takes."""
-    var acc = Float64(0.0)
-    if two_x % 2 == 0:
-        var k = two_x // 2
-        var i = 2
-        while i <= k - 1:
-            acc += log(Float64(i))
-            i += 1
-        return acc
-    var k = (two_x - 1) // 2
-    acc = 0.5 * log(Float64(pi))
-    var i = 1
-    while i <= k:
-        acc += log(Float64(i) - 0.5)
-        i += 1
-    return acc
+    """`lgamma(two_x / 2)` for `two_x >= 1` in float64: the product's one float64 log-gamma (core/special_d64.mojo
+    `sd_gammaln`, the public `special.gammaln` body; no libm). Lane w530-t1 (2026-12-20): was the ascending float64
+    sum of `std.math.log` over the Gamma recurrence, a second log-gamma of its own."""
+    return dv(sd_gammaln(dmul(dfrom_int(two_x), D64_HALF)))
 
 
 def _log_sn_fast(n: Int) -> Float64:
@@ -697,25 +681,12 @@ def _log_sn_fast(n: Int) -> Float64:
 
 
 def _lgamma_half_identical(two_x: Int) -> Float32:
-    """`lgamma(two_x / 2)` for `two_x >= 1`, as an ascending float32 sum of
-    `identical_log` over the Gamma recurrence (DEVIATION 601):
-    `Gamma(k) = (k-1)!`; `Gamma(k + 1/2) = sqrt(pi) * prod_{i=1..k}(i-1/2)`.
-    """
-    var acc = Float32(0.0)
-    if two_x % 2 == 0:
-        var k = two_x // 2
-        var i = 2
-        while i <= k - 1:
-            acc = ftz(acc + identical_log(Float32(i)))
-            i += 1
-        return acc
-    var k = (two_x - 1) // 2
-    acc = ftz(Float32(0.5) * identical_log(Float32(pi)))
-    var i = 1
-    while i <= k:
-        acc = ftz(acc + identical_log(ftz(Float32(i) - Float32(0.5))))
-        i += 1
-    return acc
+    """`lgamma(two_x / 2)` for `two_x >= 1`: the product's one float64 log-gamma (core/special_d64.mojo `sd_gammaln`,
+    the same bits on every host), rounded once to float32. Lane w530-t1 (2026-12-20; the HAND-OFF in the module note:
+    a portable float64 log-gamma now exists): was the ascending float32 sum of `identical_log` over the Gamma
+    recurrence (DEVIATION 601), about d/2 float32 roundings; the constant now carries float64 precision to its one
+    rounding. Bits change for KernelDensity's exponential, tophat, Epanechnikov, linear and cosine normalizations."""
+    return sd_round_f32(sd_gammaln(dmul(dfrom_int(two_x), D64_HALF)))
 
 
 def _log_vn_identical(n: Int) -> Float32:
