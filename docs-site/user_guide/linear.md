@@ -7,8 +7,9 @@ regression or classification task. They work best on scaled features; see [Prepr
 |---|---|
 | Least squares | `LinearRegression` |
 | Regularized regression | `Ridge`, `Lasso`, `ElasticNet`, `Lars`, `LassoLars` |
-| Regularization chosen by cross-validation | `RidgeCV`, `LassoCV`, `ElasticNetCV` |
-| Classification | `LogisticRegression`, `LogisticRegressionCV`, `RidgeClassifier`, `SGDClassifier`, `Perceptron` |
+| Regularization chosen by cross-validation | `RidgeCV`, `LassoCV`, `ElasticNetCV`, `LarsCV`, `LassoLarsCV` |
+| Regularization chosen by an information criterion | `LassoLarsIC` |
+| Classification | `LogisticRegression`, `LogisticRegressionCV`, `RidgeClassifier`, `RidgeClassifierCV`, `SGDClassifier`, `Perceptron` |
 | Robust and quantile regression | `HuberRegressor`, `QuantileRegressor` |
 | Counts, positive targets and other distributions | `PoissonRegressor`, `GammaRegressor`, `TweedieRegressor` |
 | Bayesian regression | `BayesianRidge`, `ARDRegression` |
@@ -39,6 +40,34 @@ model = mojolearn.RidgeCV(alphas=(0.01, 0.1, 1.0)).fit(X, y)
 print(model.alpha_)
 ```
 
+`LarsCV` and `LassoLarsCV` choose the alpha of the LARS path by cross-validation, and `LassoLarsIC` by the AIC or
+BIC of each step of one path:
+
+```python
+lars = mojolearn.LassoLarsCV(cv=5).fit(X, y)
+print(lars.alpha_, lars.cv_alphas_.shape, lars.mse_path_.shape)
+
+ic = mojolearn.LassoLarsIC(criterion="bic").fit(X, y)
+print(ic.alpha_, ic.criterion_[:3])
+```
+
+## Paths and function forms
+
+The functions of scikit-learn's `linear_model`, `isotonic` and `svm` modules run the code of the class they belong
+to:
+
+```python
+alphas, active, coefs = mojolearn.linear_model.lars_path(X, y, method="lasso")
+alphas, coefs, gaps = mojolearn.linear_model.lasso_path(X, y, alphas=50)
+coef = mojolearn.linear_model.ridge_regression(X, y, alpha=1.0)
+
+fitted = mojolearn.isotonic.isotonic_regression(np.array([5, 3, 1, 2, 8], dtype=np.float32))
+print(mojolearn.isotonic.check_increasing(X[:, 0], y))
+```
+
+`lars_path_gram` takes the Gram matrix and X'y instead of X and y, `enet_path` the elastic net's `l1_ratio`, and
+`svm.l1_min_c(X, labels)` gives the smallest C for which an L1-penalized classifier is not empty.
+
 ## Classification
 
 `LogisticRegression` uses the logistic loss for two classes and the multinomial loss for more. `C` is the
@@ -49,6 +78,14 @@ labels = (X[:, 0] + X[:, 1] > 1.0).astype(np.int64)
 clf = mojolearn.LogisticRegression(C=10.0).fit(X, labels)
 proba = clf.predict_proba(X[:5])
 print(clf.classes_, clf.coef_)
+```
+
+`RidgeClassifierCV` picks the penalty of `RidgeClassifier` by leave-one-out (`cv=None`) or by the accuracy over
+the folds of an integer `cv`:
+
+```python
+rclf = mojolearn.RidgeClassifierCV(alphas=(0.1, 1.0, 10.0)).fit(X, labels)
+print(rclf.alpha_, rclf.best_score_)
 ```
 
 ## Saving a model

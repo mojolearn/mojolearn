@@ -223,6 +223,25 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
+### Linear models
+
+- **`LarsCV`, `LassoLarsCV` and `LassoLarsIC`.** The LARS path's alpha chosen by cross-validation (the mean squared
+  error of the left-out rows along each split's path, on the merged grid of the paths' alphas: `cv_alphas_`,
+  `mse_path_`) or by the AIC or BIC of each step of one LassoLars path (`criterion_`, `noise_variance_`), then the
+  path of all rows down to it (`alphas_`, `coef_path_`, `active_`). They fit with the LARS code Lars and LassoLars
+  use, on the CPU and every GPU.
+- **`RidgeClassifierCV`.** With `cv=None` the efficient leave-one-out of RidgeCV on the {-1, 1} coded classes (one
+  alpha for every class), otherwise the accuracy over the splits (stratified folds for an integer `cv`); then
+  RidgeClassifier at `alpha_`. `cv_results_` (with `store_cv_results=True`) holds the mean leave-one-out squared error
+  of each coded class and alpha.
+- **scikit-learn's functions**: `linear_model.ridge_regression` (Ridge's solve), `linear_model.lars_path` and
+  `lars_path_gram` (the LARS path, from X or from given statistics), `linear_model.lasso_path` and `enet_path` (the
+  warm-started coordinate-descent path LassoCV and ElasticNetCV run, with each alpha's duality gap),
+  `isotonic.isotonic_regression`, `isotonic.check_increasing` and `svm.l1_min_c`, each on the code of the class it
+  belongs to.
+- LassoCV, ElasticNetCV, `lasso_path` and `enet_path` with `positive=True` start their alpha grid at the largest
+  positive correlation, as scikit-learn's: results of a positive fit with the default grid change.
+
 ## 0.9.1
 
 ### Every language, one library
