@@ -16,7 +16,9 @@ Lane w530-t1 (2026-12-20): `d_log_gamma` (Lanczos), `d_upper_gamma_q`, `d_log1p`
 of core/tails64.mojo's and survx/aft.mojo's, are deleted: they are the one float64 bodies of core/special_d64.mojo
 (`sd_gammaln`, `sd_gamma_q_core`, `sd_log1p`, `sd_softplus`: the public `special` functions'), called here and by
 survx/reads.mojo and survx/aft_body.mojo. log1p and softplus keep their words; log Gamma and Q change bits on every
-column together (the one log-gamma is the shift to 15 and Stirling's series).
+column together (the one log-gamma is the shift to 15 and Stirling's series). Lane w530-t1a: the per-row callers take
+the bodies' unchecked forms (`sd_log1p_core`, `sd_softplus_core`, and log Gamma `dlgamma` itself for the positive
+1 +- sigma), the same formulas with no edge test, so a row pays exactly what the deleted ports paid.
 
 Constants are binary64 words (a kernel never holds a Float64; tools/metal_float64_lint.py). No module state, no GPU
 import: the host column compiles this file unchanged.
@@ -24,7 +26,8 @@ import: the host column compiles this file unchanged.
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, dge, deq, dneg,
 )
-from core.special_d64 import sd_gammaln, sd_gamma_q_core, sd_log1p
+from core.special_d64 import sd_gamma_q_core, sd_log1p_core
+from core.d64_math import dlgamma
 
 # survx/aft.mojo's constants, as words
 comptime _INV_SQRT_2PI = UInt64(0x3FD9884533D43651)  # 0.3989422804014327
@@ -71,7 +74,7 @@ def d_log_q(w: D64) -> D64:
         return dsub(dadd(head, dlog(d_mills_series(w))), dlog(w))
     if dge(w, D64_ZERO):
         return dlog(dmul(D64_HALF, d_normal_sf2(w)))
-    return sd_log1p(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))
+    return sd_log1p_core(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))
 
 
 @always_inline
@@ -87,5 +90,5 @@ def d_aft_expectation(kind: Int, eta: D64, log_scale: D64) -> D64:
     if kind == _LOGLOGISTIC:
         if not dlt(sigma, D64_ONE):
             return D64_INF
-        return dexp(dadd(dadd(eta, sd_gammaln(dadd(D64_ONE, sigma))), sd_gammaln(dsub(D64_ONE, sigma))))
-    return dexp(dadd(eta, sd_gammaln(dadd(D64_ONE, sigma))))
+        return dexp(dadd(dadd(eta, dlgamma(dadd(D64_ONE, sigma))), dlgamma(dsub(D64_ONE, sigma))))
+    return dexp(dadd(eta, dlgamma(dadd(D64_ONE, sigma))))

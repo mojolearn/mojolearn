@@ -748,17 +748,27 @@ def sd_betaincinv(a: D64, b: D64, y: D64) -> D64:
 
 
 @always_inline
+def sd_log1p_core(x: D64) -> D64:
+    """Goldberg's log(1 + x) = log(u) x / (u - 1), u = 1 + x rounded, x itself where u == 1, with no edge tests: exact
+    words for every finite x > -1 (the domain of the per-element callers: survx's log survival, softplus's
+    log1p(exp(-|x|)) in [0, 1]); +inf, x <= -1 and NaN are `sd_log1p`'s, which a caller whose argument can be one
+    calls instead (lane w530-t1a: so the per-element callers pay no test they did not pay before)."""
+    var u = dadd(D64_ONE, x)
+    if deq(u, D64_ONE):
+        return x
+    return dmul(dlog(u), ddiv(x, dsub(u, D64_ONE)))
+
+
+@always_inline
 def sd_log1p(x: D64) -> D64:
     """log(1 + x) (Goldberg: log(u) x / (u - 1), u = 1 + x rounded, x itself where u == 1; core/tails64.mojo
-    `log1p64`, survx/dmath.mojo `d_log1p`): -inf at -1, NaN below -1 and for NaN, +inf at +inf."""
+    `log1p64`, survx/dmath.mojo `d_log1p`): -inf at -1, NaN below -1 and for NaN, +inf at +inf. The edges, then
+    `sd_log1p_core` (the one formula)."""
     if disnan(x):
         return D64_NAN
     if x == D64_INF:
         return D64_INF
-    var u = dadd(D64_ONE, x)
-    if deq(u, D64_ONE):
-        return x
-    return dcanon(dmul(dlog(u), ddiv(x, dsub(u, D64_ONE))))
+    return dcanon(sd_log1p_core(x))
 
 
 @always_inline
@@ -812,16 +822,24 @@ def sd_log_expit(x: D64) -> D64:
 
 
 @always_inline
+def sd_softplus_core(x: D64) -> D64:
+    """log(1 + exp(x)): x + log1p(exp(-x)) for x > 0, else log1p(exp(x)), through `sd_log1p_core` (its argument is
+    exp(-|x|), in [0, 1]); no edge test: +inf gives +inf (inf + log1p(0)) and -inf gives 0 by the formula itself, a
+    NaN gives a NaN of unspecified payload. The per-element callers (survx's log-logistic AFT terms and hazards, the
+    xtrees Platt scaling on the host and the GPU) call this: what they paid before (lane w530-t1a: survx/dmath.mojo
+    `d_softplus` and xtrees' `_log1pexp` were this formula with no test)."""
+    if dgt(x, D64_ZERO):
+        return dadd(x, sd_log1p_core(dexp(dneg(x))))
+    return sd_log1p_core(dexp(x))
+
+
+@always_inline
 def sd_softplus(x: D64) -> D64:
-    """log(1 + exp(x)) = logaddexp(0, x) (SciPy's `softplus`; survx/dmath.mojo `d_softplus`): x + log1p(exp(-x)) for
-    x > 0, else log1p(exp(x)); +inf at +inf, 0 at -inf."""
+    """log(1 + exp(x)) = logaddexp(0, x) (SciPy's `softplus`): `sd_softplus_core` with the canonical NaN for NaN;
+    +inf at +inf, 0 at -inf."""
     if disnan(x):
         return D64_NAN
-    if dgt(x, D64_ZERO):
-        if x == D64_INF:
-            return D64_INF
-        return dadd(x, sd_log1p(dexp(dneg(x))))
-    return sd_log1p(dexp(x))
+    return sd_softplus_core(x)
 
 
 @always_inline

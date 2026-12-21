@@ -3,7 +3,7 @@ index 56537d578c..2519c465d7 100644
 --- a/survx/reads.mojo
 +++ b/survx/reads.mojo
 @@ -147,7 +147,7 @@ def aft_read_body(i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int,
-                 cum = sd_softplus(w)
+                 cum = sd_softplus_core(w)
                  surv = dexp(dneg(cum))
              else:
 -                cum = dexp(w)

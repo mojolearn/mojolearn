@@ -47,7 +47,7 @@ from core.soft_f64 import (
 )
 from xtrees.fold_order import FOLD_CHUNK, fold_chunk_size, fold_chunks, fold_tree_device
 from xtrees.ops import PlattSums, platt_drive, platt_targets, samme_alpha, median_total
-from core.special_d64 import sd_softplus  # lane w530-t1: the one softplus
+from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (its unchecked form, as before)
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx
 from xtrees.ops_device_elem import _flags, _gt64, _read_i32, _up_f32, _up_f64, _up_i32
 
@@ -621,8 +621,8 @@ def leaf_newton_device(
 
 @always_inline
 def _log1pexp(x: UInt64) -> UInt64:
-    """`ops._log1pexp` over binary64 words: the one softplus (core/special_d64.mojo `sd_softplus`)."""
-    return sd_softplus(x)
+    """`ops._log1pexp` over binary64 words: the one softplus (core/special_d64.mojo `sd_softplus_core`)."""
+    return sd_softplus_core(x)
 
 
 def platt_count_kernel(y: MutPointer[Int32, MutAnyOrigin], n: Int64, m: Int64, p: MutPointer[Int32, MutAnyOrigin]):

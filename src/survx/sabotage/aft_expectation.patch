@@ -2,9 +2,9 @@ diff --git a/survx/dmath.mojo b/survx/dmath.mojo
 index 3cc72eb29d..cf5d8923df 100644
 --- a/survx/dmath.mojo
 +++ b/survx/dmath.mojo
-@@ -88,4 +88,4 @@ def d_aft_expectation(kind: Int, eta: D64, log_scale: D64) -> D64:
+@@ -89,4 +89,4 @@ def d_aft_expectation(kind: Int, eta: D64, log_scale: D64) -> D64:
          if not dlt(sigma, D64_ONE):
              return D64_INF
-         return dexp(dadd(dadd(eta, sd_gammaln(dadd(D64_ONE, sigma))), sd_gammaln(dsub(D64_ONE, sigma))))
--    return dexp(dadd(eta, sd_gammaln(dadd(D64_ONE, sigma))))
-+    return dexp(dadd(eta, sd_gammaln(dadd(D64_ONE, dmul(D64_HALF, sigma)))))  # SABOTAGE (coverage-survx-aft-expectation)
+         return dexp(dadd(dadd(eta, dlgamma(dadd(D64_ONE, sigma))), dlgamma(dsub(D64_ONE, sigma))))
+-    return dexp(dadd(eta, dlgamma(dadd(D64_ONE, sigma))))
++    return dexp(dadd(eta, dlgamma(dadd(D64_ONE, dmul(D64_HALF, sigma)))))  # SABOTAGE (coverage-survx-aft-expectation)
