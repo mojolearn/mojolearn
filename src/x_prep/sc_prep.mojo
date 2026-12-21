@@ -45,6 +45,11 @@ from autograd.import_ops import (
 )
 from autograd.ops import _unary as nn_unary_value, RELU as NN_RELU, SQRT as NN_SQRT
 from checks.numerics import identical_div
+# audit w550-a1a: special.log_ndtr's element (the special tails' one body: float64 words, rounded once to float32)
+from std.memory import bitcast
+from core.special_tails_eval import tails_eval, ST_LOG_NDTR
+from core.d64_words import D64_ZERO, dcanon
+from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
@@ -434,13 +439,14 @@ def sp_func_unit[CODE: Int](t: Int, f: FP, q: IP):
 #                     two float words (alpha / beta, min / max, the exponent; `ft_words`)
 #   FT_TAPE_BASE + j  the tape's unary op RELU + j (autograd/ops.mojo `_unary`: relu, sigmoid, tanh, exp, log, sqrt)
 #   FT_SQUARE         NumPy's square, x * x (the prep units' own product, `mul`)
+#   FT_LOG_NDTR       special.log_ndtr, the special tails' float64 body (core/special_tails_eval.mojo) of the word,
+#                     rounded once to float32, as special.log_ndtr answers a float32 array
 # The function is ONE run-time word every unit of the stage reads (uniform: no unit takes another branch than its
 # neighbours), as the tape's unary kernel reads its kind (`op_imp_unary_fwd`); the special codes keep their own kinds.
 comptime FT_IMP_BASE = 32
 comptime FT_TAPE_BASE = 64
 comptime FT_SQUARE = 80
-#: every function word is below this (the member's admission bound)
-comptime FT_CODES = 81
+comptime FT_LOG_NDTR = 81
 #: kw_args' key bits (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`: each key's bit in the mask word; alpha, min
 #: and exponent fill the first float word, beta and max the second)
 comptime FT_KEY_ALPHA = 1
@@ -465,7 +471,7 @@ def ft_code_known(code: Int) -> Bool:
         return True
     if code >= FT_TAPE_BASE and code <= FT_TAPE_BASE + (NN_SQRT - NN_RELU):
         return True
-    return code == FT_SQUARE
+    return code == FT_SQUARE or code == FT_LOG_NDTR
 
 
 def ft_keys_taken(code: Int) -> Int:
@@ -518,6 +524,10 @@ def sp_func_nn_unit(t: Int, f: FP, q: IP):
         y = nn_unary_value(NN_RELU + (code - FT_TAPE_BASE), x, Float32(1))
     elif code == FT_SQUARE:
         y = mul(x, x)
+    elif code == FT_LOG_NDTR:
+        var r = dcanon(tails_eval[ST_LOG_NDTR](f32_to_f64_bits(UInt64(bitcast[DType.uint32](x))), D64_ZERO, D64_ZERO,
+                                               D64_ZERO, D64_ZERO))
+        y = bitcast[DType.float32](f64_to_f32_bits(r))
     else:
         y = imp_unary_value(code - FT_IMP_BASE, x, ld(f, p(q, 3)), ld(f, p(q, 3) + 1))
     f.unsafe_store(p(q, 1) + t, y)
