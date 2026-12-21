@@ -1,7 +1,7 @@
 diff --git a/neighbors/impl/distance/detail/distance_ops.mojo b/neighbors/impl/distance/detail/distance_ops.mojo
 --- a/neighbors/impl/distance/detail/distance_ops.mojo
 +++ b/neighbors/impl/distance/detail/distance_ops.mojo
-@@ -904,7 +904,7 @@
+@@ -788,7 +788,7 @@
          return
 
      if metric_is_extra(metric):

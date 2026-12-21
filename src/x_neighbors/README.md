@@ -29,9 +29,9 @@ only moves buffers and keeps exact integer bookkeeping.
 | 5203 | PolynomialCountSketch convolution | summed directly, shift ascending (no FFT) | `checks/sketch_check.mojo`, `5203_pcs_shift_reversed.patch` |
 | 5204 | Louvain | parallel local moving by graph colouring (x_neighbors/graph_par.mojo), the strictly larger gain in ascending community id, so ties go to the lowest community (networkx shuffles by seed) | `checks/graph_check.mojo`, `5204_louvain_tie_high.patch` |
 | 5205 | SVGP | q(u) at its closed-form optimum for the caller's hyperparameters; Cholesky columns left to right (a launch per column, a thread per row), folds ascending; y^T y blocked | none: the op_svgp ops and their check were deleted (4e93405d15, lane/round2-fixes) |
-| 5206 | distances (sqdist, nan_euclidean, L1) | features ascending on the pinned fma; `/present` then `*d` | `checks/dist_check.mojo`, `5206_sqdist_fold_reversed.patch` |
+| 5206 | distances (sqdist, nan_euclidean, L1) | the one distance body (neighbors/impl/distance/detail/distance_cells.mojo, lane w530-t3): features ascending on the pinned fma; `/present` then `*d` | `checks/dist_check.mojo`, `neighbors/sabotage/distance_sqeuclidean_fold_descending.patch` |
 | 5207 | k-NN selection | strict `<` insertion: equal values keep the lower column | `dist_check.mojo`, `5207_select_tie_high.patch` |
-| 5208 | kernel epilogues | the pinned fold, portable exp / tanh / sqrt | `dist_check.mojo`, `5208_rbf_fold_reversed.patch` |
+| 5208 | kernel epilogues | the pinned fold, portable exp / tanh / sqrt; the RBF / Laplacian distances are the one distance body | `dist_check.mojo`, `neighbors/sabotage/distance_sqeuclidean_fold_descending.patch` |
 | 5209 | dense folds (matmul, sums, group means, variance, normalize, softmax) | inner index ascending, one thread per cell; whole-array folds (variance, sum abs difference) blocked by `XN_FOLD_BLOCK`, partials ascending | `checks/fold_check.mojo`, `5209_matmul_fold_reversed.patch` |
 | 5210 | LOF densities | ranks ascending | `fold_check.mojo`, `5210_lrd_ranks_reversed.patch` |
 | 5212 | NearestCentroid std / shrink / discriminant | rows ascending; the distance square-rooted then squared, as theirs | `model_check.mojo`, `5212_nc_std_rows_reversed.patch` |
