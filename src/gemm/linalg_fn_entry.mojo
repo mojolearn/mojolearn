@@ -1594,40 +1594,100 @@ def _f32_words(count: Int) -> List[UInt8]:
     return List[UInt8](unsafe_uninit_length=max(count * 4, 8))
 
 
+def _broadcast_batch(first: List[Int], second: List[Int]) raises -> List[Int]:
+    """numpy's broadcast of two batch shapes (`np.broadcast_shapes`, in its refusal words): the shapes right-aligned,
+    an extent of 1 or a missing axis taking the other's. Once per call (scipy's `_apply_over_batch`)."""
+    var r_out = max(len(first), len(second))
+    var out = List[Int](length=r_out, fill=1)
+    for k in range(r_out):  # small-loop(the batch axes)
+        var fe = first[len(first) - 1 - k] if k < len(first) else 1
+        var se = second[len(second) - 1 - k] if k < len(second) else 1
+        if fe != se and fe != 1 and se != 1:
+            raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is "
+                        + "between arg 0 with shape " + shape_text(first) + " and arg 1 with shape "
+                        + shape_text(second) + ".")
+        out[r_out - 1 - k] = se if fe == 1 else fe
+    return out^
+
+
+def _batch_of(shape: List[Int], core: Int) -> List[Int]:
+    """The leading extents of `shape` before its `core` trailing ones (none when the rank is at most `core`)."""
+    var out = List[Int]()
+    for axis in range(len(shape) - core):  # small-loop(the batch axes)
+        out.append(shape[axis])
+    return out^
+
+
+def _batch_items(fname: String, batched: Bool, out_batch: List[Int]) raises -> Int:
+    """The number of stack items; scipy's `_apply_over_batch` refusal of a zero-size batch, in its words."""
+    var items = 1
+    for k in range(len(out_batch)):  # small-loop(the batch axes)
+        items *= out_batch[k]
+    if batched and items == 0:
+        raise Error("ValueError: `" + fname + "` does not support zero-size batches.")
+    return items
+
+
 def _solve_triangular(a: _IntP, q: _IntP) raises:
     """Op 32 `solve_triangular(a, b, trans=0, lower=False, unit_diagonal=False, overwrite_b=False,
-    check_finite=True, *, device)` (scipy.linalg._basic.solve_triangular): ints 0 trans (0, 1, 2: the schema took
-    'N' / 'T' / 'C' as their codes), 1 lower, 2 unit_diagonal, 3 check_finite; the field `x` (b's shape). SciPy's
-    order: both arrays' finiteness, a square, b's rows, LAPACK trtrs' exact-zero diagonal (not with
-    unit_diagonal), then the solve. trans 2 is trans 1 for a real matrix."""
+    check_finite=True, *, device)` (scipy.linalg._basic.solve_triangular under `_apply_over_batch(('a', 2),
+    ('b', '1|2'))`): ints 0 trans (0, 1, 2: the schema took 'N' / 'T' / 'C' as their codes), 1 lower, 2
+    unit_diagonal, 3 check_finite; the field `x` (the broadcast stack's extents, then b's core shape). a is (..., M,
+    M); b is (..., M) when it has one extent, else (..., M, N); their leading extents broadcast as numpy's do, each
+    item solved by the column's LIN_OP_TRSM (audit w530-t6a: the stacks SciPy takes). SciPy's order: a stack's
+    broadcast and its zero-size refusal, then both arrays' finiteness, a square, b's rows, LAPACK trtrs' exact-zero
+    diagonal of each item (not with unit_diagonal), then the solve. trans 2 is trans 1 for a real matrix."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var ashape = linalg_fn_shape(a, 0)
     var bshape = linalg_fn_shape(a, 1)
     var trans = q[0] != 0
     var lower = q[1] != 0
     var unit = q[2] != 0
+    var a_batch = _batch_of(ashape, 2)
+    var b_batch = _batch_of(bshape, 2 if len(bshape) >= 2 else 1)
+    var batched = len(a_batch) > 0 or len(b_batch) > 0
+    var out_batch = _broadcast_batch(a_batch, b_batch)
+    var items = _batch_items(String("solve_triangular"), batched, out_batch)
     if q[3] != 0:
         _finite_or_refuse(a, 0, linalg_fn_count(ashape))
         _finite_or_refuse(a, 1, linalg_fn_count(bshape))
-    if len(ashape) != 2 or ashape[0] != ashape[1]:
+    var ra = len(ashape)
+    if ra < 2 or ashape[ra - 1] != ashape[ra - 2]:
         raise Error("ValueError: expected square matrix")
-    var n = ashape[0]
-    if len(bshape) < 1 or len(bshape) > 2 or bshape[0] != n:
+    var n = ashape[ra - 1]
+    var core = List[Int]()
+    for axis in range(len(b_batch), len(bshape)):  # small-loop(b's core axes: one or two)
+        core.append(bshape[axis])
+    if len(core) == 0 or core[0] != n:
+        # SciPy's words name the item's shapes: the whole arrays unbatched, (M, M) and b's core in a stack
+        if batched:
+            var square: List[Int] = [n, n]
+            raise Error("ValueError: shapes of a " + shape_text(square) + " and b " + shape_text(core)
+                        + " are incompatible")
         raise Error("ValueError: shapes of a " + shape_text(ashape) + " and b " + shape_text(bshape)
                     + " are incompatible")
-    var nrhs = bshape[1] if len(bshape) == 2 else 1
-    var count = n * nrhs
-    var x = _f32_words(count)
-    if count > 0:
-        if not unit:
-            var ap = _f32_at(a, 0)
-            for i in range(n):  # small-loop(the diagonal: n words, trtrs' singularity refusal, once per call)
-                if ap.unsafe_load(i * n + i) == Float32(0.0):
-                    raise Error("LinAlgError: singular matrix: resolution failed at diagonal " + String(i))
-        var addresses: List[Int] = [a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], Int(x.unsafe_ptr())]
+    var nrhs = core[1] if len(core) == 2 else 1
+    var per = n * nrhs
+    var cells = n * n
+    var x = _f32_words(items * per)
+    if per > 0:
+        var a_at = _f32_at(a, 0)
+        var b_at = _f32_at(a, 1)
+        var x_at = _F32P(unsafe_from_address=Int(x.unsafe_ptr()))
         var params: List[Int] = [n, nrhs, 1 if lower else 0, 1 if trans else 0, 1 if unit else 0]
-        _ = _lin_call(lin, LIN_OP_TRSM, addresses, params)
-    linalg_fn_field(a, String("x"), MEMBER_F32, bshape, x^)
+        for m in range(items):  # driver-loop: over the broadcast stack's items (each solve is parallel in its table)
+            var t_at = a_at + _bcast_index(m, out_batch, a_batch) * cells
+            if not unit:
+                for i in range(n):  # small-loop(the diagonal: n words, trtrs' singularity refusal, once per item)
+                    if t_at.unsafe_load(i * n + i) == Float32(0.0):
+                        raise Error("LinAlgError: singular matrix: resolution failed at diagonal " + String(i))
+            var addresses: List[Int] = [Int(t_at), Int(b_at + _bcast_index(m, out_batch, b_batch) * per),
+                                        Int(x_at + m * per)]
+            _ = _lin_call(lin, LIN_OP_TRSM, addresses, params)
+    var out_shape = out_batch.copy()
+    for k in range(len(core)):  # small-loop(b's core axes)
+        out_shape.append(core[k])
+    linalg_fn_field(a, String("x"), MEMBER_F32, out_shape, x^)
 
 
 def _chol_stack(shape: List[Int], mut batch: Int, mut n: Int) raises -> List[Int]:
@@ -1730,6 +1790,13 @@ def _cho_solve(a: _IntP, q: _IntP) raises:
     var lower = q[0] != 0
     var cshape = linalg_fn_shape(a, 0)
     var bshape = linalg_fn_shape(a, 1)
+    # SciPy's order (audit w530-t6a): `_apply_over_batch` first (the broadcast of the stacks, a zero-size stack's
+    # refusal), then `_cho_solve` on each item: b's and c's finiteness, c square, b's rows
+    var c_batch = _batch_of(cshape, 2)
+    var b_batch = _batch_of(bshape, 2 if len(bshape) >= 2 else 1)
+    var batched = len(c_batch) > 0 or len(b_batch) > 0
+    var out_batch = _broadcast_batch(c_batch, b_batch)
+    var items = _batch_items(String("cho_solve"), batched, out_batch)
     if q[1] != 0:
         _finite_or_refuse(a, 1, linalg_fn_count(bshape))
         _finite_or_refuse(a, 0, linalg_fn_count(cshape))
@@ -1737,35 +1804,12 @@ def _cho_solve(a: _IntP, q: _IntP) raises:
     if rc < 2 or cshape[rc - 1] != cshape[rc - 2]:
         raise Error("ValueError: The factored matrix c is not square.")
     var n = cshape[rc - 1]
-    var rb = len(bshape)
     var core = List[Int]()
-    var b_batch = List[Int]()
-    if rb >= 2:
-        core = [bshape[rb - 2], bshape[rb - 1]]
-        for axis in range(rb - 2):  # small-loop(b's batch axes)
-            b_batch.append(bshape[axis])
-    elif rb == 1:
-        core = [bshape[0]]
-    var c_batch = List[Int]()
-    for axis in range(rc - 2):  # small-loop(c's batch axes)
-        c_batch.append(cshape[axis])
+    for axis in range(len(b_batch), len(bshape)):  # small-loop(b's core axes: one or two)
+        core.append(bshape[axis])
     if len(core) == 0 or core[0] != n:
         var square: List[Int] = [n, n]
         raise Error("ValueError: incompatible dimensions (" + shape_text(square) + " and " + shape_text(core) + ")")
-    # numpy's broadcast of the two batch shapes (np.broadcast_shapes' refusal words)
-    var r_out = max(len(c_batch), len(b_batch))
-    var out_batch = List[Int](length=r_out, fill=1)
-    for k in range(r_out):  # small-loop(the batch axes)
-        var ce = c_batch[len(c_batch) - 1 - k] if k < len(c_batch) else 1
-        var be = b_batch[len(b_batch) - 1 - k] if k < len(b_batch) else 1
-        if ce != be and ce != 1 and be != 1:
-            raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is "
-                        + "between arg 0 with shape " + shape_text(c_batch) + " and arg 1 with shape "
-                        + shape_text(b_batch) + ".")
-        out_batch[r_out - 1 - k] = be if ce == 1 else ce
-    var items = 1
-    for k in range(r_out):  # small-loop(the batch axes)
-        items *= out_batch[k]
     var nrhs = core[1] if len(core) == 2 else 1
     var out_shape = out_batch.copy()
     for k in range(len(core)):  # small-loop(b's core axes)
