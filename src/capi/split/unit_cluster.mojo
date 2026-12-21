@@ -57,6 +57,15 @@ from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_cluster import verify_cluster_answer
 from core.split_unit import SEAM_SCHEMA_HOOK
 from core.split_hooks_cluster import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
+# lane w530-t9: this unit's function table (mojolearn.hierarchy.functions.v1: cluster.hierarchy's linkage, fcluster,
+# cophenet, leaves_list, inconsistent on the agglomerative body this unit compiles), its route (SPLIT_OP_FN_ROUTE) and its
+# functions' packed rows (core/function_schema_rows_cluster.mojo, generated). Lane w520-s3 adds the cluster table
+# (cluster/function_rows_cluster.mojo) to the same seam and route: the two join in `_function_route`.
+from core.split_unit import SPLIT_OP_FN_ROUTE, split_table_at
+from core.split_unit_fn import split_put_function_route
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.function_schema_rows_cluster import function_schema_rows_cluster
+from hierarchy.function_rows_hierarchy import fn_hierarchy_route_serves, fn_hierarchy_route
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -151,6 +160,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                     split_int(pp, np, 3), split_int(pp, np, 4), seed_at[],
                 )
             return
+    if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # lane w530-t9: twice per function per process (its plan's build)
+        schema_rows_put(function_schema_rows_cluster(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
+        return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_cluster(split_int(pp, np, 1)), aa, na)
         return
@@ -177,12 +189,25 @@ def _kmeans_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: I
         raise split_not_here("cluster", "operation " + String(operation))
 
 
+def _function_route(table_at: Int, route_at: Int) raises:
+    """This unit's function tables (lane w530-t9: mojolearn.hierarchy.functions.v1), once per function per process."""
+    var table = split_table_at(table_at)
+    if fn_hierarchy_route_serves(table[]):
+        split_put_function_route(route_at, fn_hierarchy_route(table[]))
+    else:
+        raise split_not_here("cluster", "the function entry table '" + table[] + "'")
+
+
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per public call), before VERIFY and HELLO
         _seam(aa, na, pp, np)
         return
     if operation == SPLIT_OP_VERIFY:
         verify_cluster_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_cluster.mojo)
+        return
+    if operation == SPLIT_OP_FN_ROUTE:  # lane w530-t9: the hierarchy function table
+        _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
+        split_put_result(result, 1)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_CLUSTER, aa, na)

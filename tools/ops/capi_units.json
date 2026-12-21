@@ -104,7 +104,7 @@
    "hook_modules": ["gbdt.gbdt_schema", "extratrees.extra_trees_schema", "xtrees.import_schema"],
    "note": "Forest (ensemble/member_route_rows_forest.mojo), Tree, ExtraTrees, Gbdt, Dart, IsolationForest, Explain (late-bound: publish at HELLO)"},
   {"unit": "cluster", "root": "capi/split/unit_cluster.mojo",
-   "member_rows": ["cluster/member_route_rows_fam2d.mojo", "cluster/member_route_rows_graph.mojo", "cluster/member_route_rows_kmeans.mojo"], "function_rows": [],
+   "member_rows": ["cluster/member_route_rows_fam2d.mojo", "cluster/member_route_rows_graph.mojo", "cluster/member_route_rows_kmeans.mojo"], "function_rows": ["hierarchy/function_rows_hierarchy.mojo"],
    "families": [11, 12, 25, 26, 27, 28, 29, 30, 59, 24], "kind_families": [11, 12, 25, 26, 27, 28, 29, 30], "words_families": [11, 12, 25, 26, 27, 28, 29, 30],
    "hook_modules": ["dbscan.density_schema", "x_cluster.xcluster_schema"],
    "note": "Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral (measured 2.7 GiB); Graph (59, cluster/ code since lane untangle2-map, from the stats unit: lane untangle2-meta, 2026-12-09, O5); KMeans (cluster/member_route_rows_kmeans.mojo, lane untangle2-map O4: the unit that holds the k-means code answers its route)"},
