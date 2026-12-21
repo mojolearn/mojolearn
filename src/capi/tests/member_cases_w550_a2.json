@@ -15,10 +15,11 @@
      {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}], "expect": [{"same_as": "$out"}]}
    ]},
   {"name": "w550_select_fpr_without_pvalues",
-   "fixture": "SelectFpr(score_func='r_regression'): r_regression returns no p-values, so the rule's compare is refused in scikit-learn's words (its pvalues_ is None)",
+   "fixture": "SelectFpr(score_func='r_regression'): r_regression returns no p-values; the fit succeeds (scikit-learn's keeps pvalues_ None) and the mask's compare is refused in scikit-learn's words where it is read, at transform",
    "estimator": "SelectFpr", "construct": [{"param": "score_func", "kind": "str", "value": "r_regression"}],
    "calls": [
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}],
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}],
       "refusal": {"text": "TypeError: '<' not supported between instances of 'NoneType' and 'float'"}}
    ]},
   {"name": "w550_generic_all_without_k_best",
@@ -57,11 +58,12 @@
      {"attribute": "threshold_", "on": "$l", "expect": [{"values": [0.3333333333333333], "tolerance": 1e-12}]}
    ]},
   {"name": "w550_select_from_model_threshold_text",
-   "fixture": "SelectFromModel(threshold='max'): scikit-learn's `_calculate_threshold` words for a text that is neither 'mean', 'median' nor a scaled reference, raised at the fit",
+   "fixture": "SelectFromModel(threshold='max'): the fit succeeds (scikit-learn's fit does not read the threshold); `_calculate_threshold`'s words for a text that is neither 'mean', 'median' nor a scaled reference are raised where the mask is read, at transform",
    "calls": [
      {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$tree"},
      {"make": {"estimator": "SelectFromModel", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "threshold", "kind": "str", "value": "max"}]}, "as": "$s"},
-     {"method": "fit", "on": "$s", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}],
+     {"method": "fit", "on": "$s", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"method": "transform", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}],
       "refusal": {"text": "ValueError: Expected threshold='mean' or threshold='median' got max"}}
    ]},
   {"name": "w550_rfecv_count_and_results",
@@ -71,7 +73,9 @@
      {"make": {"estimator": "RFECV", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$r"},
      {"method": "fit", "on": "$r", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
      {"attribute": "n_features_", "on": "$r", "expect": [{"values": [1]}]},
-     {"attribute": "support_", "on": "$r", "expect": [{"values": [1, 0, 0]}]}
+     {"attribute": "support_", "on": "$r", "expect": [{"values": [1, 0, 0]}]},
+     {"method": "score", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}],
+      "expect": [{"of": "value", "values": [1.0], "tolerance": 0}]}
    ]},
   {"name": "w550_sequential_count_too_large",
    "fixture": "SequentialFeatureSelector(n_features_to_select=3) over three features: scikit-learn's words (the count must be below n_features), raised at the fit",
