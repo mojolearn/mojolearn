@@ -71,6 +71,8 @@ from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL,
 )
 from core.member_schema_cache import schema_estimator_ref
+# lane w612a: LogisticRegression's own penalty rule for its default penalty='deprecated'
+from glm.logistic_schema import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read
 from core.member_state_entry import MemberStatePtr, member_state_find
 from core.result_store import ResultArray
@@ -1205,21 +1207,35 @@ def _model(handle: Int) raises -> _Model:
     var model = _Model()
     var coef = _read_fitted(entry, e, schema_attribute_find(e, "coef_"))
     var penalty = _param_value(record.keys, record.values, names, defaults, "penalty")
-    if penalty.kind != SCHEMA_VALUE_NONE:
+    # lane w612a: penalty='deprecated' (scikit-learn 1.9's LogisticRegression default, lane w520-s1) is the penalty
+    # the member's own rule derives from l1_ratio and C (glm/logistic_schema.mojo `logistic_schema_penalty`): 'l2' for
+    # l1_ratio 0 or None, no penalty for C = inf, else an l1 part. Before, the default fell to "unknown penalty
+    # deprecated", so logistic_inference refused every default LogisticRegression (the bug lane w612 fixed in the
+    # causal nuisance models). Once per call.
+    var penalty_text = penalty.text.copy() if penalty.kind == SCHEMA_VALUE_TEXT else String("")
+    var derived_none = False
+    if penalty.kind == SCHEMA_VALUE_TEXT and penalty.text == "deprecated":
+        var rv = _param_value(record.keys, record.values, names, defaults, "l1_ratio")
+        var c0 = _param_value(record.keys, record.values, names, defaults, "C")
+        var ratio = 0.0 if rv.kind == SCHEMA_VALUE_NONE else rv.number
+        var code = logistic_schema_penalty(LOGISTIC_SCHEMA_PENALTY_FROM_RATIO, ratio, c0.number)
+        derived_none = code == 0  # LOGISTIC_NO_PENALTY (C = inf)
+        penalty_text = String("l2") if code == 2 else String("l1")  # LOGISTIC_L2, else an l1 part
+    if penalty.kind != SCHEMA_VALUE_NONE and not derived_none:
         if penalty.kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: logistic_inference: the estimator's penalty is not a string")
-        if penalty.text == "l2":
+        if penalty_text == "l2":
             var cv = _param_value(record.keys, record.values, names, defaults, "C")
             if cv.kind == SCHEMA_VALUE_NONE or cv.kind == SCHEMA_VALUE_TEXT or cv.kind == SCHEMA_VALUE_BOOL:
                 raise Error("TypeError: logistic_inference: the estimator's C must be a real number")
             if not (cv.number > 0.0):
                 raise Error("ValueError: logistic_inference: the estimator's C must be > 0")
             model.lam = 1.0 / cv.number
-        elif penalty.text == "l1" or penalty.text == "elasticnet":
+        elif penalty_text == "l1" or penalty_text == "elasticnet":
             raise Error("NotImplementedError: logistic_inference: a fit with an l1 part has no observed-information "
                         + "standard errors; refit with penalty='l2' or None")
         else:
-            raise Error("ValueError: logistic_inference: unknown penalty " + penalty.text)
+            raise Error("ValueError: logistic_inference: unknown penalty " + penalty_text)
     var cw = _param_value(record.keys, record.values, names, defaults, "class_weight")
     if cw.kind != SCHEMA_VALUE_NONE:
         raise Error("NotImplementedError: " + fn_name + ": a class-weighted fit is not supported (the information "
