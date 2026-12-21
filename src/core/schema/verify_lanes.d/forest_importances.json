@@ -1,0 +1,24 @@
+{"source": "lane w610a (2026-12-22): feature_importances_ judged against numbers worked by hand for one tiny tree, on the three tree families that fold it from the export's split gains at its first read through the one importance body (ensemble/forest_importance_body.mojo). scikit-learn's definition (sklearn/tree/_tree.pyx compute_feature_importances; forest: the mean of the trees' normalized vectors, normalized): each split's weighted impurity decrease w_n imp_n - w_l imp_l - w_r imp_r, summed per feature and normalized. Each lane's digest is its column's: the same bits on the host column and every device (the identity profile).",
+ "lanes": [
+  {"lane": "identity.forest-importances.tree", "profile": "identity",
+   "note": "DecisionTreeClassifier(max_depth=2) on eight rows of two binary features, so every random or quantile threshold gives the same partitions. BY HAND (gini): the root (8 rows, 3 of class 0) has impurity 1 - (9 + 25) / 64 = 0.46875. Its best split is x0 (left: rows 0-3, three of class 0 and one of class 1, impurity 0.375; right: rows 4-7, pure), decrease 0.46875 - 0.5 * 0.375 = 0.28125, above x1's 0.46875 - 5/8 * 0.48 = 0.16875. The left node splits on x1 (rows 0-2 pure 0, row 3 pure 1), decrease 0.375; the right node is pure. Weighted decreases: x0 8 * 0.28125 = 2.25, x1 4 * 0.375 = 1.5; normalized 2.25 / 3.75 = 0.6 and 1.5 / 3.75 = 0.4 (both exact in the gains: 1/8, 1/4 and 1 are exact reciprocals and 3 * float32(1/3) rounds to 1).",
+   "estimator": "DecisionTreeClassifier", "construct": {"max_depth": 2},
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1]},
+     {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 1, 1, 1, 1]}]},
+   "expect_attributes": [{"of": "feature_importances_", "values": [0.6, 0.4], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}]},
+  {"lane": "identity.forest-importances.forest", "profile": "identity",
+   "note": "RandomForestClassifier(n_estimators=1, bootstrap=False, max_features=None, max_depth=2, random_state=0) on the tree lane's rows: its one tree is that tree (every row, every feature), so its importances are the tree's 0.6 and 0.4 worked by hand there (one tree's normalized vector, normalized again).",
+   "estimator": "RandomForestClassifier", "construct": {"n_estimators": 1, "bootstrap": false, "max_features": null, "max_depth": 2, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1]},
+     {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 1, 1, 1, 1]}]},
+   "expect_attributes": [{"of": "feature_importances_", "values": [0.6, 0.4], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}]},
+  {"lane": "identity.forest-importances.extra-trees", "profile": "identity",
+   "note": "ExtraTreesClassifier(n_estimators=1, max_features=None, max_depth=2, random_state=0) on the tree lane's rows (bootstrap=False, its default): both features are binary, so each drawn threshold in [0, 1) makes the tree lane's partitions; x0 is constant in the left node and skipped there. Its importances are the tree lane's 0.6 and 0.4, from the extra-trees split metric (the same impurity decrease, DEVIATION 183's second form on the device).",
+   "estimator": "ExtraTreesClassifier", "construct": {"n_estimators": 1, "max_features": null, "max_depth": 2, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1]},
+     {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 1, 1, 1, 1]}]},
+   "expect_attributes": [{"of": "feature_importances_", "values": [0.6, 0.4], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}]}
+ ]}
