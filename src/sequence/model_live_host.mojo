@@ -1,0 +1,362 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE BOUND OPTIMIZER'S STEP ON THE CPU COLUMN (lane w605, 2026-12-22): MODEL_LIVE_STEP of the host model entry
+(sequence/model_host_dispatch.mojo), the one body sequence/model_live_step.mojo on the host executor over each
+model's params_ IN PLACE (the host column's session is the model's own arrays: sequence/model_host_dispatch.mojo)
+and the optimizer's block kept here: the same launches on the same words as the GPU column
+(sequence/model_live_device.mojo), so the two columns give the same bits.
+
+The gradient: a host vector (LIVE_GRAD_HOST) is read in place when one model's tensors tile its storage (the clip
+writes it in place, as before w605); copied into the block when packed or negated (maximize never writes the
+caller's gradient); the kept gradient (grads_to_device) is the block's. A device array is refused in words (this
+library reads host arrays). Nothing is transferred; nothing is allocated per step (the block is made at the
+optimizer's first STATE_PUT and freed by RELEASE).
+
+THE BLOCK STORE: one SharedSlot (`_STORE`, named per numeric tier), its lock held for the whole phase (a block's index
+is stable only under it). SECOND BINARY: by name, never moved (core/shared_slot.mojo THE RULE).
+"""
+from std.atomic import Atomic, Ordering
+from std.memory import bitcast, unsafe_memcpy
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.shared_slot import SharedSlot
+from sequence.ops import FP
+from sequence.exec import HostExec
+from sequence.lamb_core import lamb_table
+from sequence.adafactor_update import adafactor_partial_words
+from autograd.ops import ag_fold_block
+from autograd.amp_ops import AMP_CELL_WORDS
+from sequence.model_live_step import (
+    LiveRequest, LiveBufs, live_copy, live_pack, live_clip, live_negate, live_update, live_adafactor_rows_cols,
+)
+from sequence.module_params_words import (
+    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
+    LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_OPT, LIVE_FORM_LAMB,
+    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LS_M_OWNER, LS_M_N, LS_M_PARAMS,
+    LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
+)
+
+# the block's buffers (sequence/model_live_device.mojo's order)
+comptime _B_G = 0
+comptime _B_S1 = 1
+comptime _B_S2 = 2
+comptime _B_S3 = 3
+comptime _B_PF = 4
+comptime _B_PARTS = 5
+comptime _B_CELL = 6
+comptime _B_AMP = 7
+comptime _B_LAMB_U = 8
+comptime _B_LAMB_TAB = 9
+comptime _B_LAMB_A = 10
+comptime _B_LAMB_B = 11
+comptime _B_LAMB_NRM = 12
+comptime _B_LAMB_RATIO = 13
+comptime _B_LAMB_SCAL = 14
+comptime _B_AF_U = 15
+comptime _B_AF_SC = 16
+comptime _B_AF_PARTS = 17
+comptime _BUFFERS = 18
+
+comptime _I64W = MutPointer[Int64, MutUntrackedOrigin]
+comptime _F32W = MutPointer[Float32, MutUntrackedOrigin]
+
+
+@always_inline
+def _pcopy(dst: FP, src: FP, n: Int):
+    """n float32 words from src to dst (a host copy, bit for bit; this module imports no device code)."""
+    if n > 0:
+        unsafe_memcpy(dest=dst, src=src, count=n)
+
+
+struct _LiveHostStore(Defaultable, Movable):
+    var keys: List[Int]
+    var ns: List[Int]
+    var forms: List[Int]
+    var packed: List[Bool]
+    var nparts: List[Int]
+    var folds: List[Int]
+    var lamb_nb: List[Int]
+    var bufs: List[List[Float32]]
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.keys = List[Int]()
+        self.ns = List[Int]()
+        self.forms = List[Int]()
+        self.packed = List[Bool]()
+        self.nparts = List[Int]()
+        self.folds = List[Int]()
+        self.lamb_nb = List[Int]()
+        self.bufs = List[List[Float32]]()
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _LIVE_HOST_STORE_NAME = (
+    "MojolearnSequentialLiveHostBlocksIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialLiveHostBlocksFastV1"
+)
+comptime _STORE = SharedSlot[_LiveHostStore, _LIVE_HOST_STORE_NAME, 1]
+comptime _StoreP = UnsafePointer[_LiveHostStore, MutAnyOrigin]
+
+
+def _store() raises -> _StoreP:
+    return _STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _lock(store: _StoreP):
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    while True:  # driver-loop: spin on the store's lock word (held for one phase)
+        var expected = Int64(0)
+        if Atomic.compare_exchange[
+            success_ordering=Ordering.SEQUENTIAL,
+            failure_ordering=Ordering.RELAXED,
+        ](word, expected, Int64(1)):
+            return
+
+
+def _unlock(store: _StoreP):
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
+
+
+def _find_locked(store: _StoreP, key: Int) -> Int:
+    for i in range(len(store[].keys)):  # driver-loop: over the kept blocks (one an optimizer bound to a model)
+        if store[].keys[i] == key:
+            return i
+    return -1
+
+
+@always_inline
+def _addr(store: _StoreP, i: Int, k: Int) -> Int:
+    return Int(store[].bufs[i * _BUFFERS + k].unsafe_ptr())
+
+
+@always_inline
+def _words(store: _StoreP, i: Int, k: Int) -> Int:
+    return len(store[].bufs[i * _BUFFERS + k])
+
+
+def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
+    """The block of the request's optimizer, made ONCE (sequence/model_live_device.mojo `_make_locked`'s sizes)."""
+    var n = req.n()
+    var form = req.form()
+    var slots = req.slots()
+    var sizes = List[Int](length=_BUFFERS, fill=1)
+    sizes[_B_G] = n
+    var nb = 0
+    var tab = List[Float32]()
+    if form == LIVE_FORM_ADAFACTOR:
+        var rc = live_adafactor_rows_cols(req)
+        sizes[_B_S1] = rc[0]
+        sizes[_B_S2] = max(rc[1], 1)
+        sizes[_B_AF_U] = rc[2]
+        sizes[_B_AF_SC] = 4
+        sizes[_B_AF_PARTS] = adafactor_partial_words(rc[2])
+    else:
+        if (slots & 1) != 0:
+            sizes[_B_S1] = n
+        if (slots & 2) != 0:
+            sizes[_B_S2] = n
+        if (slots & 4) != 0:
+            sizes[_B_S3] = n
+    if form == LIVE_FORM_LAMB:
+        var offs = List[Int](capacity=req.tensors() + 1)
+        for j in range(req.tensors()):  # driver-loop: over the parameter tensors (block creation, once)
+            offs.append(req.tensor(j, 0))
+        offs.append(n)
+        nb = lamb_table(offs, tab)
+        sizes[_B_LAMB_U] = n
+        sizes[_B_LAMB_TAB] = len(tab)
+        sizes[_B_LAMB_A] = nb
+        sizes[_B_LAMB_B] = nb
+        sizes[_B_LAMB_NRM] = req.tensors()
+        sizes[_B_LAMB_RATIO] = req.tensors()
+    if req.packed():
+        sizes[_B_PF] = n
+    var fold = ag_fold_block(n)
+    var nparts = (n + fold - 1) // fold
+    sizes[_B_PARTS] = nparts
+    sizes[_B_CELL] = 2
+    sizes[_B_AMP] = AMP_CELL_WORDS
+    var at = len(store[].keys)
+    var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
+    for k in range(_BUFFERS):  # small-loop(the block's eighteen buffers, made once)
+        bufs[].append(List[Float32](length=max(sizes[k], 1), fill=Float32(0.0)))
+    if form == LIVE_FORM_LAMB:
+        _pcopy(FP(unsafe_from_address=Int(bufs[][at * _BUFFERS + _B_LAMB_TAB].unsafe_ptr())),
+               FP(unsafe_from_address=Int(tab.unsafe_ptr())), len(tab))
+        bufs[][at * _BUFFERS + _B_LAMB_SCAL][0] = Float32(1.0)
+    _ = len(tab)
+    store[].keys.append(req.key())
+    store[].ns.append(n)
+    store[].forms.append(form)
+    store[].packed.append(req.packed())
+    store[].nparts.append(nparts)
+    store[].folds.append(fold)
+    store[].lamb_nb.append(nb)
+    return at
+
+
+def _free_locked(store: _StoreP, i: Int):
+    _ = store[].keys.pop(i)
+    _ = store[].ns.pop(i)
+    _ = store[].forms.pop(i)
+    _ = store[].packed.pop(i)
+    _ = store[].nparts.pop(i)
+    _ = store[].folds.pop(i)
+    _ = store[].lamb_nb.pop(i)
+    for _ in range(_BUFFERS):  # small-loop(the block's buffers)
+        _ = store[].bufs.pop(i * _BUFFERS)
+
+
+def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
+    var b = LiveBufs()
+    b.G = _addr(store, i, _B_G)
+    var form = store[].forms[i]
+    b.S1 = _addr(store, i, _B_S1) if (_words(store, i, _B_S1) > 1 or form != LIVE_FORM_OPT) else 0
+    b.S2 = _addr(store, i, _B_S2) if (_words(store, i, _B_S2) > 1 or form != LIVE_FORM_OPT) else 0
+    b.S3 = _addr(store, i, _B_S3) if _words(store, i, _B_S3) > 1 else 0
+    b.parts = _addr(store, i, _B_PARTS)
+    b.nparts = store[].nparts[i]
+    b.block = store[].folds[i]
+    b.cell = _addr(store, i, _B_CELL)
+    b.amp = _addr(store, i, _B_AMP)
+    b.lamb_U = _addr(store, i, _B_LAMB_U)
+    b.lamb_tab = _addr(store, i, _B_LAMB_TAB)
+    b.lamb_a = _addr(store, i, _B_LAMB_A)
+    b.lamb_b = _addr(store, i, _B_LAMB_B)
+    b.lamb_nrm = _addr(store, i, _B_LAMB_NRM)
+    b.lamb_ratio = _addr(store, i, _B_LAMB_RATIO)
+    b.lamb_scal = _addr(store, i, _B_LAMB_SCAL)
+    b.lamb_nb = store[].lamb_nb[i]
+    b.af_U = _addr(store, i, _B_AF_U)
+    b.af_scales = _addr(store, i, _B_AF_SC)
+    b.af_parts = _addr(store, i, _B_AF_PARTS)
+    return b
+
+
+def _grads_copy(req: LiveRequest, G: Int, into_block: Bool):
+    """The models' host gradients and the block's gradient at G, run by run (host copies)."""
+    if req.packed():
+        for q in range(req.runs()):  # driver-loop: over the runs of adjacent tensors
+            var at_model = req.model(req.run(q, 0), LS_M_GRAD) + 4 * req.run(q, 1)
+            var at_block = G + 4 * req.run(q, 2)
+            if into_block:
+                _pcopy(FP(unsafe_from_address=at_block), FP(unsafe_from_address=at_model), req.run(q, 3))
+            else:
+                _pcopy(FP(unsafe_from_address=at_model), FP(unsafe_from_address=at_block), req.run(q, 3))
+    elif into_block:
+        _pcopy(FP(unsafe_from_address=G), FP(unsafe_from_address=req.model(0, LS_M_GRAD)), req.n())
+    else:
+        _pcopy(FP(unsafe_from_address=req.model(0, LS_M_GRAD)), FP(unsafe_from_address=G), req.n())
+
+
+def _state_io(store: _StoreP, i: Int, req: LiveRequest, put: Bool) raises:
+    """STATE_PUT / STATE_GET: the state entries between the optimizer's host words and the block's slots."""
+    for e in range(req.states()):  # driver-loop: over the state entries (a group's or a tensor's words)
+        var slot = req.state(e, 0)
+        if slot < 0 or slot > 2:
+            raise Error("RuntimeError: mojolearn core: a bound optimizer's state entry names slot " + String(slot))
+        var k = _B_S1 + slot
+        if req.state(e, 1) + req.state(e, 2) > _words(store, i, k):
+            raise Error("RuntimeError: mojolearn core: a bound optimizer's state entry passes its slot")
+        var at = _addr(store, i, k) + 4 * req.state(e, 1)
+        if put:
+            _pcopy(FP(unsafe_from_address=at), FP(unsafe_from_address=req.state(e, 3)), req.state(e, 2))
+        else:
+            _pcopy(FP(unsafe_from_address=req.state(e, 3)), FP(unsafe_from_address=at), req.state(e, 2))
+
+
+def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
+    """One step: the gradient (in place, or into the block), the clip, maximize, the update, the packed words back
+    (sequence/model_live_device.mojo `_step_locked`'s order, on the host executor)."""
+    var ex = HostExec()
+    var b = _bufs_of(store, i)
+    var n = req.n()
+    var packed = req.packed()
+    var grad = req.grad()
+    var ans = _I64W(unsafe_from_address=answer)
+    ans[LIVE_A_FOUND] = 0
+    b.P = _addr(store, i, _B_PF) if packed else req.model(0, LS_M_PARAMS)
+    var caller_g = False
+    if grad == LIVE_GRAD_HOST:
+        if packed:
+            _grads_copy(req, b.G, True)
+        else:
+            b.G = req.model(0, LS_M_GRAD)
+            caller_g = True
+    elif grad != LIVE_GRAD_KEPT:
+        raise Error("TypeError: a device array cannot be read by this library, the CPU library (it reads host arrays "
+                    + "only); copy the gradient to the host first (a PyTorch tensor: .cpu())")
+    if req.scaled():
+        raise Error("RuntimeError: mojolearn core: the CPU column unscales a host gradient on the host")
+    if packed:
+        live_pack(ex, req, b.P, True)
+    if req.clip():
+        live_clip(ex, b, n, req.max_norm())
+        ans[LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[0])))
+        ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[1])))
+        if req.write_back() and grad == LIVE_GRAD_HOST and packed:
+            _grads_copy(req, b.G, False)  # the caller's gradient receives the clip's in-place write
+    if req.negate() and req.form() == LIVE_FORM_OPT:
+        if caller_g:
+            live_copy(ex, _addr(store, i, _B_G), b.G, n)  # never the caller's gradient negated
+            b.G = _addr(store, i, _B_G)
+        live_negate(ex, b.G, n)
+    live_update(ex, req, b)
+    if packed:
+        live_pack(ex, req, b.P, False)
+    ex.sync()
+
+
+def model_live_host(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
+    """MODEL_LIVE_STEP of the host model entry (sequence/model_live_device.mojo `model_live_device`'s words): OPEN
+    has nothing to open (the session is params_ itself); a STEP phase runs on params_ in place. Answers 0 (the
+    binding holds no session on the host column)."""
+    if na < 9 or np < 5 or aa == 0 or pp == 0:
+        raise Error("RuntimeError: mojolearn core: a bound optimizer's call to the model entry packed too few words")
+    var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+    var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+    var op = ints[0]
+    if op == LIVE_OP_OPEN:
+        return 0
+    if op != LIVE_OP_STEP:
+        raise Error("RuntimeError: mojolearn core: unknown bound optimizer call " + String(op))
+    var req = LiveRequest(addresses[5], addresses[6], addresses[7], addresses[8])
+    if req.models() < 1 or req.model(0, LS_M_OWNER) != ints[1] or req.model(0, LS_M_N) != ints[3]:
+        raise Error("RuntimeError: mojolearn core: a bound optimizer's request names another first model")
+    req.set_model(0, LS_M_PARAMS, addresses[1])  # the calling model's params_, stepped in place
+    var phase = req.phase()
+    var store = _store()
+    _lock(store)
+    try:
+        var i = _find_locked(store, req.key())
+        if phase == LIVE_PHASE_RELEASE:
+            if i >= 0:
+                _free_locked(store, i)
+        elif phase == LIVE_PHASE_STATE_PUT:
+            if i < 0:
+                i = _make_locked(store, req)
+            _state_io(store, i, req, True)
+        else:
+            if i < 0:
+                raise Error("RuntimeError: mojolearn core: a bound optimizer stepped before its state was placed "
+                    + "(STATE_PUT)")
+            if store[].ns[i] != req.n() or store[].forms[i] != req.form() or store[].packed[i] != req.packed():
+                raise Error("RuntimeError: mojolearn core: a bound optimizer's request differs from its block")
+            if phase == LIVE_PHASE_STEP:
+                _step_locked(store, i, req, addresses[0])
+            elif phase == LIVE_PHASE_STATE_GET:
+                _state_io(store, i, req, False)
+            elif phase == LIVE_PHASE_GRADS_UP:
+                _grads_copy(req, _addr(store, i, _B_G), True)
+            elif phase == LIVE_PHASE_GRADS_DOWN:
+                _grads_copy(req, _addr(store, i, _B_G), False)
+            elif phase == LIVE_PHASE_UNSCALE:
+                raise Error("RuntimeError: mojolearn core: the CPU column unscales a host gradient on the host")
+            else:
+                raise Error("RuntimeError: mojolearn core: unknown bound optimizer phase " + String(phase))
+    except error:
+        _unlock(store)
+        raise error^
+    _unlock(store)
+    return 0

@@ -28,6 +28,8 @@ from autograd.program_device_execution import program_device_request
 from sequence.exec_device import DeviceExec
 from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.model_plan_device import model_plan_device_execute  # lane dist-train
+from sequence.neural_model_ops import MODEL_LIVE_STEP  # lane w605
+from sequence.model_live_device import model_live_device  # lane w605
 from core.shared_slot import SharedSlot
 
 
@@ -169,6 +171,12 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
                 raise Error("native session: resource belongs to another registry or executor")
             ops_session_close[DeviceExec, OPS_DEVICE](addresses[0])
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = 0
+            return 0
+        if op == MODEL_LIVE_STEP:
+            # lane w605: a standalone optimizer's step of a Sequential's own parameters, in the model's training
+            # session (sequence/model_live_device.mojo); one compare for every operation after it
+            var live = model_live_device(aa, na, pp, np, ff, nf)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = live
             return 0
         if op == CNN_FIT or op == CNN_PREDICT or op == CNN_OPEN:
             # lane x8-cnn-on-executor: CNNClassifier as one captured program
