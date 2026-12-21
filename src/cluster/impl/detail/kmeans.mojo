@@ -125,11 +125,10 @@ from cluster.impl.detail.min_cluster_distance_compute import (
     min_cluster_and_distance_compute_gated,
 )
 from core.device_plan import DevicePlan
-from core.bounded_loop import LoopTimers
+from core.bounded_loop import LoopTimers, LOOP_DONE
 from core.bounded_loop_device import (
     LoopRegisters, LoopStep, bounded_device_loop, loop_criterion_below, loop_lap,
 )
-from core.step_gate import STEP_DONE  # lane w530-t11b: the done word `kmeans_shift_hist_kernel` reads
 from cluster.multi_gpu import assignment_device_count, kmeans_device_plan
 from std.memory import bitcast
 from cluster.impl.kmeans_params import (
@@ -1134,9 +1133,10 @@ def kmeans_shift_hist_kernel(words: MutPointer[Int32, MutAnyOrigin], shift: MutP
     read home with the restart's inertia readback (no wait added)."""
     if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
         return
-    if words[STEP_DONE] != Int32(0):
+    # the bounded loop's own done word (core/bounded_loop.mojo LOOP_DONE), read as `loop_below_kernel` reads it
+    if words.unsafe_load(LOOP_DONE) != Int32(0):
         return
-    hist[Int(it) - 1] = shift[0]
+    hist.unsafe_store(Int(it) - 1, shift.unsafe_load(0))
 
 
 struct LloydStep[HIST: Bool](LoopStep, Movable):
@@ -1920,6 +1920,7 @@ def kmeans_fit_main_traced(
             # store_history (lane w530-t11b): the device form's shift record home in the restart's one wait below
             ctx.enqueue_copy(dst_ptr=h_hist.unsafe_ptr(), src_buf=d_hist)
         ctx.synchronize()
+        _ = d_hist.unsafe_ptr()  # named past the copy the wait above drained (AGENTS.md part 6)
         var iter_cost = Float64(h_cost.unsafe_ptr().unsafe_load(0))
         if keep_history:
             # store_history (lane w530-t11b): one row per Lloyd iteration of this restart [centre shift, restart, the
