@@ -3,7 +3,7 @@
 """THE NORM REDUCTION'S ONE CELL MATH (lane w530-t13, 2026-12-20; AGENTS.md "One body per operation" and "What we
 compute and is useful, we expose"). `linalg.norm` (every vector and matrix order but the singular-value ones) and
 `linalg.cond` (its matrix norms) reduce through the x_decomp table's XD_NORM, whose host executor
-(x_decomp/norm_host.mojo) and device executor (x_decomp/device.mojo `DevExec.norm_reduce`, its two kernels) call
+(x_decomp/host.mojo `norm_reduce_host_run`) and device executor (x_decomp/device.mojo `DevExec.norm_reduce`, its two kernels) call
 these functions for every element, every partial and every output. Nothing here launches, allocates or reads a
 device context: each caller inlines it.
 
