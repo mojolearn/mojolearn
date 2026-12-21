@@ -162,7 +162,7 @@ FAMILIES = [
      ("fft",), ("FFT",), {"fft"}),
     ("distances", "Pairwise distances",
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
-     "family is in metrics.",
+     "family, pairwise kernels and paired distances are in metrics.",
      ("spatial",), (), {"spatial"}),
     ("image", "Images, volumes and medical imaging",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "
