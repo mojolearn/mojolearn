@@ -1,0 +1,136 @@
+{
+  "source": "lane w601 (2026-12-21; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md Task N, steps N1-N3): the Session's PyTorch conventions judged against numbers worked by hand in PyTorch 2.14.1's conventions (torch/nn/functional.py linear, multi_head_attention_forward, cross_entropy; torch.autograd's accumulation into .grad), never run in a test. Each lane's answer is its expectation; its digest is the same-bits check; its fault arm is under autograd/sabotage/ (capi/tests/verify_lane_faults.mojo test_session_torch_conventions).",
+  "lanes": [
+    {"lane": "identity.session-torch.linear-nonsquare", "profile": "identity",
+     "note": "Session.linear(x, weight, bias) as torch.nn.functional.linear: x (2, 3) [[1, 2, 3], [4, 5, 6]], weight (2, 3) in torch's (out_features, in_features) layout [[1, 0, -1], [0.5, 1, 0]], bias (1, 2) [0.5, -1]; y = x weight^T + bias, worked by hand: row 0 (1 - 3 + 0.5, 0.5 + 2 - 1) = (-1.5, 1.5), row 1 (4 - 6 + 0.5, 2 + 5 - 1) = (-1.5, 6); every product and sum exact in float32. The (in, out) reading of the weight refuses this call (3 inputs against 2 weight rows). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [-1.5, 1.5, -1.5, 6.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [1.0, 0.0, -1.0, 0.5, 1.0, 0.0]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}], "as": "$b"},
+       {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.linear-square", "profile": "identity",
+     "note": "Session.linear(x, weight) with a SQUARE weight whose transpose gives another answer: x (2, 2) [[1, 2], [3, 4]], weight (2, 2) [[1, 0], [2, 3]] (torch's (out, in)); y = x weight^T worked by hand: row 0 (1*1 + 2*0, 1*2 + 2*3) = (1, 8), row 1 (3*1 + 4*0, 3*2 + 4*3) = (3, 18). The (in, out) reading (x @ weight) would give (5, 6), (11, 12) with no error: the defect this lane closes. Tamper: x's first word (y[0][0] is it, times 1).",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [1.0, 8.0, 3.0, 18.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 2.0, 3.0]}], "as": "$w"},
+       {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.linear-weight-grad", "profile": "identity",
+     "note": "The weight's gradient of Session.linear in torch's layout: x (1, 3) [[1, 2, 3]], weight (2, 3) [[1, 0, -1], [0.5, 1, 0]] with requires_grad, loss = sum(linear(x, weight)), backward; torch's weight.grad = (dL/dy)^T x with dL/dy ones (1, 2): each row is x, (1, 2, 3), worked by hand (the (in, out) form's gradient x^T dL/dy is (3, 2), in the other layout). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "expect": {"values": [1.0, 2.0, 3.0, 1.0, 2.0, 3.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 3], "data": [1.0, 2.0, 3.0]}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [1.0, 0.0, -1.0, 0.5, 1.0, 0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w"}], "as": "$y"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$y"}], "as": "$l"},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+       {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.mha-torch-weights", "profile": "identity",
+     "note": "Session.multihead_attention with a torch.nn.MultiheadAttention's weights as they are: embed_dim 2, one head, query = key = value = x (1, 2, 2) [[1, 2], [3, 4]] (batch_first); in_proj_weight (6, 2), torch's (3E, E) rows [q; k; v]: q and k rows zero, v rows [[1, 1], [0, 1]]; out_proj.weight (2, 2) [[1, 0], [1, 1]]; no biases. Worked by hand in F.multi_head_attention_forward's conventions: the scores are 0, so each query weighs both keys 1/2; v = x Wv^T = [[3, 2], [7, 4]]; the context (5, 3) on both rows; out = context Wo^T = (5, 8) on both rows. Reading out_proj.weight as (in, out) gives (8, 3), reading the value rows as (in, out) columns (2, 5) before the projection: both silent before lane w601. Tamper: out_proj.weight's first word (each output's first value is 5 times it).",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [5.0, 8.0, 5.0, 8.0], "atol": 1e-6},
+     "calls": [
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [6, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0]}], "as": "$win"},
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 1.0, 1.0]}], "as": "$wo"},
+       {"method": "multihead_attention", "values": [{"key": "query", "ref": "$x"}, {"key": "key", "ref": "$x"}, {"key": "value", "ref": "$x"}, {"key": "num_heads", "kind": "int", "integer": 1}, {"key": "in_proj_weight", "ref": "$win"}, {"key": "in_proj_bias", "kind": "none"}, {"key": "out_proj_weight", "ref": "$wo"}, {"key": "out_proj_bias", "kind": "none"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.ce-class-weight-ignore", "profile": "identity",
+     "note": "Session.cross_entropy(input, target, weight) as torch.nn.functional.cross_entropy with its defaults (ignore_index=-100, reduction='mean'): input (4, 2) [[8, 0], [1, 0], [0, 1], [2, 0]], target [1, 1, -100, 0] (float class codes), weight one per CLASS [1, 3]. Worked by hand: the kept rows' losses -log_softmax at the target, log(1 + e^8) = 8 + log(1 + e^-8) = 8.000335406372896, log(1 + e) = 1.3132616875182228 and log(1 + e^2) - 2 = 0.12692801104297263, weighted by their targets' classes 3, 3, 1, the ignored row out of both sums: (24.001006219118688 + 3.9397850625546684 + 0.12692801104297263) / (3 + 3 + 1) = 4.009674184673761. The weight read per position (4 positions, 2 values) is refused; ignore_index None refuses the -100 at the read. Tamper: input's first word (8: one unit moves the mean by about one float32 unit).",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [4.009674184673761], "atol": 5e-6},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [8.0, 0.0, 1.0, 0.0, 0.0, 1.0, 2.0, 0.0]}], "as": "$z"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, -100.0, 0.0]}], "as": "$t"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$w"},
+       {"method": "cross_entropy", "values": [{"key": "input", "ref": "$z"}, {"key": "target", "ref": "$t"}, {"key": "weight", "ref": "$w"}], "as": "$l"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$l"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.ce-class-weight-none", "profile": "identity",
+     "note": "identity.session-torch.ce-class-weight-ignore with reduction='none': torch's per-position losses, each scaled by its target's class weight and 0 at the ignored position, worked by hand: (3 * 8.000335406372896 = 24.001006219118688, 3 * 1.3132616875182228 = 3.9397850625546684, 0, 0.12692801104297263). Tamper: input's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [24.001006219118688, 3.9397850625546684, 0.0, 0.12692801104297263], "atol": 1e-5},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [8.0, 0.0, 1.0, 0.0, 0.0, 1.0, 2.0, 0.0]}], "as": "$z"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, -100.0, 0.0]}], "as": "$t"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$w"},
+       {"method": "cross_entropy", "values": [{"key": "input", "ref": "$z"}, {"key": "target", "ref": "$t"}, {"key": "weight", "ref": "$w"}, {"key": "reduction", "kind": "str", "text": "none"}], "as": "$l"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$l"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.backward-accumulates", "profile": "identity",
+     "note": "Two Session.backward calls with no zero_grad between add their gradients, as torch's .grad: w (1, 2) [0.5, -1] with requires_grad, a = [3, 4], b = [10, 20]; backward(sum(w * a)) then backward(sum(w * b)); w's gradient a + b = (13, 24), worked by hand (each product exact). Replacing gives (10, 20). Tamper: b's first word (one unit of 10 moves 13 by one unit).",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "expect": {"values": [13.0, 24.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, 4.0]}], "as": "$a"},
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [10.0, 20.0]}], "as": "$b"},
+       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$a"}], "as": "$wa"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$wa"}], "as": "$la"},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$la"}]},
+       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$b"}], "as": "$wb"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$wb"}], "as": "$lb"},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$lb"}]},
+       {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.backward-zero-grad", "profile": "identity",
+     "note": "zero_grad() between the two backwards of identity.session-torch.backward-accumulates clears the first gradient, as torch's: w's gradient is b = (10, 20), worked by hand; keeping the first gives (13, 24). Tamper: b's first word.",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "expect": {"values": [10.0, 20.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, 4.0]}], "as": "$a"},
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [10.0, 20.0]}], "as": "$b"},
+       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$a"}], "as": "$wa"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$wa"}], "as": "$la"},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$la"}]},
+       {"method": "zero_grad"},
+       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$b"}], "as": "$wb"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$wb"}], "as": "$lb"},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$lb"}]},
+       {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.ce-ignore-mean", "profile": "identity",
+     "note": "lane w601a: the DEFAULT Session.cross_entropy(input, target) on the fused class loss with an ignored row: input (3, 2) [[0, 0], [1, 0], [0, 0]], target [0, -100, 1]; the two kept rows' losses are log 2 each (zero logits) and the mean is over the KEPT rows: (log 2 + log 2) / 2 = log 2 = 0.6931471805599453, worked by hand (dividing by all three rows would give 2 log 2 / 3 = 0.46209812037329684; counting the ignored row's loss log(1 + e^-1) = 0.31326168751822286 would give 0.5665186). Tamper: input's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.6931471805599453], "atol": 2e-7},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0]}], "as": "$z"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [0.0, -100.0, 1.0]}], "as": "$t"},
+       {"method": "cross_entropy", "values": [{"key": "input", "ref": "$z"}, {"key": "target", "ref": "$t"}], "as": "$l"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$l"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.ce-all-ignored", "profile": "identity",
+     "note": "lane w601a: every target ignore_index under the default 'mean': torch's NaN (the mean over no kept target, the one quiet NaN word on every device). No input tamper: no logit moves a mean over no row (the expectation's own answer tamper judges it).",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": ["nan"], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.5, -1.0, 2.0, 0.25]}], "as": "$z"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [-100.0, -100.0]}], "as": "$t"},
+       {"method": "cross_entropy", "values": [{"key": "input", "ref": "$z"}, {"key": "target", "ref": "$t"}], "as": "$l"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$l"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.ce-weight-grad", "profile": "identity",
+     "note": "lane w601a: the logits' gradient of the weighted fused class loss with an ignored row: input (3, 2) zeros with requires_grad, target [0, 1, -100], weight [1, 3]; loss = (log 2 + 3 log 2) / 4; torch's dL/dinput row t = w[y_t] / (1 + 3) (softmax - onehot), worked by hand: (-0.125, 0.125), (0.375, -0.375), (0, 0) on the ignored row, every word exact in float32 (the weight per position would give (-0.25, 0.25), (0.75, -0.75); the unweighted mean (-0.25, 0.25), (0.25, -0.25)). Tamper: the weight's second word.",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "expect": {"values": [-0.125, 0.125, 0.375, -0.375, 0.0, 0.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$z"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, -100.0]}], "as": "$t"},
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$w"},
+       {"method": "cross_entropy", "values": [{"key": "input", "ref": "$z"}, {"key": "target", "ref": "$t"}, {"key": "weight", "ref": "$w"}], "as": "$l"},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+       {"method": "grad", "values": [{"key": "h", "ref": "$z"}], "digest": true}
+    ]}
+  ]
+}

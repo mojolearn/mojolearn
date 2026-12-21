@@ -167,9 +167,131 @@ def row_ce_fwd(t: Int, a: Args):
         a.p2.unsafe_store(t, nan[DType.float32]())
         ce_code_flag(a)
         return
+    st(a.p2, t, row_ce_term(a, base, cols, y))
+
+
+@always_inline
+def row_ce_term(a: Args, base: Int, cols: Int, y: Int) -> Float32:
+    """THE ONE BODY of a class code's softmax cross-entropy term, log(sum exp(z - m)) - (z_y - m) over the row of
+    logits p0[base, base + cols) (y a class in [0, cols)): row_ce_fwd's and row_ce_kept_fwd's row on one thread."""
     var m = lse_line_max(a.p0, base, 1, cols)
     var ls = ftz(identical_log(lse_line_expsum(a.p0, base, 1, cols, m)))
-    st(a.p2, t, sub(ls, sub(ld(a.p0, base + y), m)))
+    return sub(ls, sub(ld(a.p0, base + y), m))
+
+
+# ---------------------------------------------------------------- the class-code loss with torch's options
+# (lane w601a, 2026-12-22). torch.nn.functional.cross_entropy over class codes with ignore_index and a per-class
+# weight, as ONE fused row launch, ONE fold and one one-word step (Tape.cross_entropy_classes):
+#   row t kept (code y a class):   p2[t] = w[y] * term_t,  p2[rows + t] = w[y]      (w[y] = 1 with no weight)
+#   row t ignored (code = ignore): p2[t] = +0.0,           p2[rows + t] = +0.0
+#   any other code:                p2[t] = NaN, p2[rows + t] = NaN and the session's code flag (the deferred check)
+# The ignore test sits inside the branch a code outside [0, cols) already takes, so a kept row pays nothing for it
+# (an ignore_index inside [0, cols) is served by the general class loss, autograd/ops_api.mojo). The weight half is
+# the mean's denominator, folded in the same launches as the losses (a (2, rows) fold along the columns).
+# Slots: p0 logits (rows x i1), p1 codes (float values), p2 the 2 x rows terms, p3 / i2 the code flag
+# (ce_code_flag), p4 the class weights (WEIGHTED), i3 ignore_index, i4 = 1 when ignore_index is given, i5 rows.
+
+from std.memory import bitcast
+
+#: the one quiet NaN word (core/nan_canon.mojo NAN_CANON_BITS; autograd/nn_losses3_ops.mojo writes the same constant):
+#: a gradient row of kept targets whose weights sum to 0 is this word, never a computed 0 / 0
+comptime CE_KEPT_NAN_BITS: UInt32 = 0x7FC00000
+
+
+@always_inline
+def ce_kept_ignored(a: Args, code: Float32) -> Bool:
+    """A code outside the classes that equals ignore_index (i3, given when i4 = 1)."""
+    return a.i4 != 0 and code == Float32(a.i3)
+
+
+@always_inline
+def row_ce_kept_fwd[WEIGHTED: Bool](t: Int, a: Args):
+    """OP_LS_CE_KEPT_FWD / OP_LS_CE_KEPT_WFWD on one thread a row (the slots above)."""
+    var cols = a.i1
+    var rows = a.i5
+    var base = t * cols
+    var code = ld(a.p1, t)
+    var y = Int(code)
+    if y < 0 or y >= cols or Float32(y) != code:
+        if ce_kept_ignored(a, code):
+            a.p2.unsafe_store(t, Float32(0))
+            a.p2.unsafe_store(rows + t, Float32(0))
+            return
+        a.p2.unsafe_store(t, nan[DType.float32]())
+        a.p2.unsafe_store(rows + t, nan[DType.float32]())
+        ce_code_flag(a)
+        return
+    var term = row_ce_term(a, base, cols, y)
+    comptime if WEIGHTED:
+        var w = ld(a.p4, y)
+        st(a.p2, t, mul(term, w))
+        st(a.p2, rows + t, w)
+    else:
+        st(a.p2, t, term)
+        a.p2.unsafe_store(rows + t, Float32(1))
+
+
+@always_inline
+def ce_kept_row_scale[WEIGHTED: Bool](a: Args, t: Int, y: Int) -> Float32:
+    """The scale g of a KEPT row's (softmax - onehot) * g: p2 the upstream (i7 = 0 one word a row, reduction
+    'none'; 1 the scalar, 'sum'; 2 the scalar times p5[0], the mean's 1 / (kept weight sum)), times w[y] (WEIGHTED,
+    p4). The mean's word is the quiet NaN when the kept weights sum to 0 (the caller stores that row as NaN)."""
+    var g = ld(a.p2, t if a.i7 == 0 else 0)
+    if a.i7 == 2:
+        g = mul(g, a.p5.unsafe_load(0))
+    comptime if WEIGHTED:
+        g = mul(g, ld(a.p4, y))
+    return g
+
+
+@always_inline
+def ce_kept_zero_weight(a: Args) -> Bool:
+    """The mean of kept targets whose weights sum to 0: its 1 / (weight sum) word is the quiet NaN (OP_LS_CE_KEPT_MEAN)."""
+    if a.i7 != 2:
+        return False
+    var inv = a.p5.unsafe_load(0)
+    return inv != inv
+
+
+@always_inline
+def row_ce_kept_grad[WEIGHTED: Bool](t: Int, a: Args):
+    """OP_LS_CE_KEPT_VJP / OP_LS_CE_KEPT_WVJP on one thread a row: p0 logits, p1 codes, p2 upstream, p3 the logits'
+    gradient (rows x i1), p4 class weights, p5 the mean's word, i1 cols, i7 the upstream's form
+    (ce_kept_row_scale). An ignored row (any code that is not a class: the forward refused the others) is +0.0, a
+    kept row (softmax - onehot) * g (row_ce_grad, the one body), or the quiet NaN word when the kept weights of a
+    mean sum to 0 (torch: -w[y] / 0)."""
+    var cols = a.i1
+    var base = t * cols
+    var code = ld(a.p1, t)
+    var y = Int(code)
+    if y < 0 or y >= cols or Float32(y) != code:
+        for c in range(cols):
+            a.p3.unsafe_store(base + c, Float32(0))
+        return
+    if ce_kept_zero_weight(a):
+        for c in range(cols):
+            a.p3.unsafe_store(base + c, bitcast[DType.float32](CE_KEPT_NAN_BITS))
+        return
+    row_ce_grad(t, a, ce_kept_row_scale[WEIGHTED](a, t, y))
+
+
+@always_inline
+def op_ce_kept_mean(t: Int, a: Args):
+    """OP_LS_CE_KEPT_MEAN, one thread: p0 the fold's two words [sum of the kept terms, sum of the kept weights], p1
+    the loss word = sum * (1 / weight sum), p2 the word 1 / weight sum the backward scales by. A weight sum of 0
+    (every target ignored, or kept targets of weight 0) gives the quiet NaN word in both (torch's mean over no
+    weight; the backward then writes +0.0 on ignored rows and NaN on kept ones), written as a constant. With no
+    weight and no ignored target the sum of the kept weights is the row count exactly, and the loss is the word
+    the unweighted mean made: the same fold and the same factor identical_div(1, rows)."""
+    var wsum = a.p0.unsafe_load(1)
+    if wsum == Float32(0):
+        var nan_word = bitcast[DType.float32](CE_KEPT_NAN_BITS)
+        a.p1.unsafe_store(0, nan_word)
+        a.p2.unsafe_store(0, nan_word)
+        return
+    var inv = identical_div(Float32(1), wsum)
+    a.p2.unsafe_store(0, inv)
+    st(a.p1, 0, mul(ld(a.p0, 0), inv))
 
 
 @always_inline

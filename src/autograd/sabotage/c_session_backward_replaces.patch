@@ -1,0 +1,8 @@
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -911,3 +911,3 @@
+         else:
+-            s[].backward(a.integer(0, "loss", 1), True)
++            s[].backward(a.integer(0, "loss", 1), False)  # SABOTAGE coverage-c-session-backward-replaces (lane w601, 2026-12-21; recut by lane w601a): Session.backward replaces the stored gradients again (every column)
+         return

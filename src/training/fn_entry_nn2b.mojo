@@ -67,8 +67,9 @@ from training.optimizer_config import optimizer_keyword_refusal
 from core.member_schema_text import schema_float_repr
 from training.samba_entry_table import (
     SAMBA_PRIM_EMBEDDING_FORWARD, SAMBA_PRIM_EMBEDDING_BACKWARD, SAMBA_PRIM_RMS_NORM_FORWARD,
-    SAMBA_PRIM_RMS_NORM_BACKWARD, SAMBA_PRIM_LINEAR_FORWARD, SAMBA_PRIM_LINEAR_BACKWARD, SAMBA_PRIM_CE_LOSS,
+    SAMBA_PRIM_RMS_NORM_BACKWARD, SAMBA_PRIM_LINEAR_FORWARD, SAMBA_PRIM_LINEAR_BACKWARD,
 )
+from autograd.ce_classes_call import ce_classes_call  # lane w601a: cross_entropy's one body
 from training.optimizer_native_api import (
     OPT_NATIVE_CLIP, OPT_NATIVE_ACCUMULATE, OPT_NATIVE_RESIDUAL_DROPOUT, OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD,
     OPT_NATIVE_LM_HEAD_LOSS, OPT_NATIVE_LM_HEAD_TRAIN, OPT_NATIVE_MLP_SESSIONS, OptimizerClipCall,
@@ -442,30 +443,48 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raise
                 var w_at = r.alloc(0, List[Int]())
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=w_at)[] = Float64(w_loss)
             return
-    else:
-        if weight.address != 0:
-            optimizer_keyword_refusal("weight", "cross_entropy")
-    # The loss scalar the table writes (the door's one-element array), and the gradient's buffer: dlogits with
-    # return_grad, else the door's one-element scratch.
+    # lane w601a (PyTorch alignment N2, ONE BODY): every other call runs Session.cross_entropy's body on this
+    # library's executor (autograd/ce_classes_call.mojo: Tape.cross_entropy_classes, the fused class-code loss, or
+    # the general class loss for label smoothing), torch's per-class weight= included on every column. Was the
+    # primitive table's host oracle (SAMBA_PRIM_CE_LOSS) and a refusal of weight= in identical libraries. Bits
+    # change for mojolearn.cross_entropy on every column together. Every row ignored under 'mean' is NaN, as
+    # torch (the oracle refused it).
+    if weight.address != 0 and (len(weight.dims) != 1 or weight.dims[0] != vocab):
+        raise Error("ValueError: cross_entropy weight must be a 1-D float32 array of " + String(vocab)
+                    + " class weights, got shape " + fn_shape_text(weight.dims))
+    var num_items = q[_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
+    if num_items < 0:
+        raise Error("ValueError: cross_entropy num_items must be positive, got " + String(num_items))
+    if num_items > 16777216:
+        raise Error("ValueError: cross_entropy num_items " + String(num_items)
+                    + " exceeds 2**24, above which float32 does not hold it exactly")
     var loss = List[Float32](length=1, fill=Float32(0))
-    var scratch = List[Float32](length=1, fill=Float32(0))
     var rows_address = 0
     if reduction == 0:
         r.dtypes[0] = FN_F32
         rows_address = r.alloc(0, [rows])
-    var gradient = Int(scratch.unsafe_ptr())
+    var gradient = 0
     if want_grad:
         gradient = r.alloc(1, [rows, vocab])
-    var divisor = q[_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
-    var ints: List[Int] = [rows, vocab, q[_Q_IGNORE], reduction, divisor, 1 if want_grad else 0]
-    var floats: List[Float64] = [f[_F_SMOOTHING]]
-    _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_CE_LOSS,
-                      [Int(loss.unsafe_ptr()), rows_address, gradient, logits.address, targets.address], ints, floats)
+    # this entry's words: reduction 0 none, 1 sum, 2 mean; the body's: losses.REDUCTION_NONE 3, _SUM 1, _MEAN 0
+    var body_reduction = 3 if reduction == 0 else (1 if reduction == 1 else 0)
+    # each column's executor imported in its own branch (capi/split/unit_nntrain.mojo ONE COLUMN'S FORMS)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        from sequence.exec import HostExec
+        var host_ex = HostExec()
+        ce_classes_call(host_ex, logits.address, targets.address, weight.address, rows, vocab, q[_Q_IGNORE],
+                        body_reduction, num_items, Float32(f[_F_SMOOTHING]), want_grad, Int(loss.unsafe_ptr()),
+                        rows_address, gradient)
+    else:
+        from sequence.exec_device import DeviceExec
+        var device_ex = DeviceExec()
+        ce_classes_call(device_ex, logits.address, targets.address, weight.address, rows, vocab, q[_Q_IGNORE],
+                        body_reduction, num_items, Float32(f[_F_SMOOTHING]), want_grad, Int(loss.unsafe_ptr()),
+                        rows_address, gradient)
     if reduction != 0:
         var at = r.alloc(0, List[Int]())
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(loss[0])
     _ = len(loss)  # read through its address above
-    _ = len(scratch)  # read through its address above
 
 
 # ---------------------------------------------------------------- the optimizer table's training operations

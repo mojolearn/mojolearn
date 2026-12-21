@@ -2753,6 +2753,32 @@ def _ops_outputs(np, loss, grads, updated):
     return out
 
 
+def _linear_out_in(ops, np):
+    """Whether this wheel's Session.linear takes torch's (out, in) weight (lane w601, 0.9.2) or the (in, out) one
+    of the wheels before it (a prior wheel timed on the same box): one probe before the clock, a (1, 2) input and a
+    (1, 2) weight, which only the (out, in) layout accepts."""
+    with ops.Session() as s:
+        try:
+            s.linear(s.tensor(np.ones((1, 2), np.float32)), s.tensor(np.ones((1, 2), np.float32)))
+        except Exception:
+            return False
+    return True
+
+
+def _session_layout(name, a, out_in):
+    """The stored parameter `name` as this wheel's Session.linear takes it: with `out_in` the (in, out) weights
+    w1 / w2 as torch's (out, in), a transposed view (made contiguous once by the caller, before the clock)."""
+    return a.T if out_in and name in ("w1", "w2") else a
+
+
+def _stored_layout(arrays, out_in):
+    """A Session arm's per-parameter arrays (OPS_PARAMS order) back in the stored (in, out) layout: the weights'
+    transposed views, so every arm's outputs and digests read the same layout."""
+    if arrays is None or not out_in:
+        return arrays
+    return [a.T if name in ("w1", "w2") else a for name, a in zip(OPS_PARAMS, arrays)]
+
+
 def _ops_digest(np, grads):
     """The round digest of ops-session-step: sha256 of every gradient's float32 bytes, OPS_PARAMS order."""
     h = hashlib.sha256()
@@ -2784,7 +2810,10 @@ class OursOpsStep(Ours):
                               "has no ops module (%r)" % (getattr(ml, "__version__", "?"),
                                                           getattr(ml, "__file__", "?"), exc))
         w = _weights(data)
-        self.p0 = [np.ascontiguousarray(w[n], dtype=np.float32) for n in OPS_PARAMS]
+        # Session.linear takes torch's (out, in) weight (lane w601): the stored (in, out) w1 / w2 transposed once,
+        # before the clock; outputs() and digest() give the gradients and parameters back in the stored layout
+        self.out_in = _linear_out_in(ops, np)
+        self.p0 = [np.ascontiguousarray(_session_layout(n, w[n], self.out_in), dtype=np.float32) for n in OPS_PARAMS]
         self.X = np.ascontiguousarray(data["X"], dtype=np.float32)
         self.codes = np.ascontiguousarray(data["y_codes"], dtype=np.float32)
         self.lr = float(OPS_SGD["lr"])
@@ -2800,8 +2829,8 @@ class OursOpsStep(Ours):
                                     weight_decay=float(OPS_SGD["weight_decay"]))
         self._uploads = []
         self.loss, self.grads, self.updated = None, None, None
-        d_in, hidden = (int(v) for v in self.p0[0].shape)
-        classes = int(self.p0[2].shape[1])
+        d_in, hidden = (int(v) for v in w["w1"].shape)
+        classes = int(w["w2"].shape[1])
         self.info = _ours_info(ml, getattr(sys.modules[ops.Session.__module__], "__file__", None),
                                ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], session="one Session(record=True) per worker; free + reset "
@@ -2830,10 +2859,11 @@ class OursOpsStep(Ours):
         self._uploads = uploads
 
     def outputs(self):
-        return _ops_outputs(self.np, self.loss, self.grads, self.updated)
+        return _ops_outputs(self.np, self.loss, _stored_layout(self.grads, self.out_in),
+                            _stored_layout(self.updated, self.out_in))
 
     def digest(self):
-        return _ops_digest(self.np, self.grads)
+        return _ops_digest(self.np, _stored_layout(self.grads, self.out_in))
 
 
 # ---------------------------------------------------------------------------
@@ -2866,7 +2896,9 @@ class OursProgramRun(Ours):
             raise ImportError("REFUSED: program-run races Session.capture; this mojolearn (%s) has none"
                               % (getattr(ml, "__version__", "?"),))
         w = _weights(data)
-        self.p0 = [np.ascontiguousarray(w[n], dtype=np.float32) for n in OPS_PARAMS]
+        # Session.linear takes torch's (out, in) weight (lane w601): w1 / w2 transposed once, before the clock
+        out_in = _linear_out_in(ops, np)
+        self.p0 = [np.ascontiguousarray(_session_layout(n, w[n], out_in), dtype=np.float32) for n in OPS_PARAMS]
         self.X = np.ascontiguousarray(data["X"], dtype=np.float32)
         self.s = ops.Session()
         self.ws = [self.s.tensor(p) for p in self.p0]               # driver-loop: over the four parameters
@@ -2880,8 +2912,8 @@ class OursProgramRun(Ours):
             raise RuntimeError("REFUSED: program-run: Program.run's output words differ from the eager session's")
         self._x = x
         self.out = None
-        d_in, hidden = (int(v) for v in self.p0[0].shape)
-        classes = int(self.p0[2].shape[1])
+        d_in, hidden = (int(v) for v in w["w1"].shape)
+        classes = int(w["w2"].shape[1])
         self.info = _ours_info(ml, getattr(sys.modules[ops.Session.__module__], "__file__", None),
                                ml.column()["numeric_mode"], "gpu")
         self.info.update(call=LANE_TEXT[lane][0], words_equal_eager=True,

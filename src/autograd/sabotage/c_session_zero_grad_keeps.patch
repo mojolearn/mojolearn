@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1292,3 +1292,3 @@
+                 if set_to_none:
+-                    self.tape.clear_gradient(leaf)
++                    pass  # SABOTAGE coverage-c-session-zero-grad-keeps (lane w601, 2026-12-21): zero_grad() keeps the stored gradients, so the next backward adds to them (every column)
+                 else:

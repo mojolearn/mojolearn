@@ -228,6 +228,38 @@ def slo_class_loss[E: Exec](
     return nn_mean_over_kept(tape, ex, summed, weight_sum)
 
 
+def slo_cross_entropy_classes[E: Exec](
+    mut tape: Tape, mut ex: E, logits: Tensor, codes: Tensor, codes_are_ids: Bool, reduction: Int, has_ignore: Bool,
+    ignore_index: Int, class_weight: Optional[Tensor], position_weight: Optional[Tensor], smoothing: Float32,
+    code_flag: Int,
+) raises -> Tensor:
+    """cross_entropy over class codes with torch's options, the general form: logits (..., C), one code a position
+    (float class values, or Session.ids), class weights (C), ignore_index, label_smoothing in [0, 1], the session's
+    per-position weight; log_softmax over the classes, then slo_class_loss. Session.cross_entropy and the top-level
+    mojolearn.cross_entropy call it for label smoothing, a position weight, ids codes or an ignore_index that is a
+    class (every other class-code call is Tape.cross_entropy_classes, the fused form). A code that is neither a
+    class nor ignore_index sets the code flag `code_flag` (0 for none; no launch, no wait of its own), refused by
+    value and position at the caller's next read-back (the deferred code check). Moved from
+    autograd/session_ops_rest.mojo sor_cross_entropy_classes (lane w601a), word for word."""
+    var zs = tape.shape_of(logits)
+    var N = zs.rows()
+    var C = zs.cols()
+    if C < 1:
+        raise Error("ValueError: ops: cross_entropy: logits need at least one class")
+    if tape.shape_of(codes).count() != N:
+        raise Error("ValueError: ops: cross_entropy: codes must hold one class code per position of the logits ("
+                    + String(N) + ")")
+    var words = tape.value_of(ex, codes)
+    var ids = words
+    if not codes_are_ids:
+        ids = slo_codes_ids(tape, ex, words, N)
+    var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
+    var z = rn_as_shape(tape, ex, logits, ShapeN.matrix(N, C))
+    var logp = tape.log_softmax(ex, z)
+    return slo_class_loss(tape, ex, logp, ids, N, C, class_weight, ignore, smoothing, reduction, position_weight,
+                          slo_leading_shape(zs), code_flag)
+
+
 def slo_soft_cross_entropy[E: Exec](
     mut tape: Tape, mut ex: E, logits: Tensor, target: Tensor, reduction: Int, position_weight: Optional[Tensor],
     class_weight: Optional[Tensor], smoothing: Float32,

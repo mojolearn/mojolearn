@@ -50,6 +50,8 @@ from sequence.coop import COOP_W, apply_coop
 # lane ag-pass6-rows: the softmax family's coop rows and the AUC in-block sort
 from autograd.ops import OP_AG_SOFTMAX_FWD, OP_AG_SOFTMAX_VJP
 from autograd.loss_ops import OP_LS_CE_FWD, OP_LS_CE_VJP, OP_LS_METRIC_TERM, MT_ARGMAX_EQUAL
+# lane w601a: torch's class-code cross_entropy (ignore_index, class weight), the same rows on a cell
+from autograd.loss_ops import OP_LS_CE_KEPT_FWD, OP_LS_CE_KEPT_WFWD, OP_LS_CE_KEPT_VJP, OP_LS_CE_KEPT_WVJP
 from autograd.pass1_ops import OP_P1_SCE_VJP
 from autograd.row_ops import ROW_COOP, OP_ROW_BITONIC_BLOCK
 from autograd.row_sort import row_bitonic_block_kernel
@@ -1406,11 +1408,15 @@ struct DeviceExec(Exec, Movable):
                 SEQ_LN_COOP and (OP == OP_LN_FWD or OP == OP_LN_BWD_X)) or (
                 SEQ_AF_COOP and (OP == OP_AF_ROW or OP == OP_AF_RMEAN)) or (
                 ROW_COOP and (OP == OP_AG_SOFTMAX_FWD or OP == OP_AG_SOFTMAX_VJP or OP == OP_LS_CE_FWD
-                              or OP == OP_LS_CE_VJP or OP == OP_P1_SCE_VJP or OP == OP_LS_METRIC_TERM)):
+                              or OP == OP_LS_CE_VJP or OP == OP_P1_SCE_VJP or OP == OP_LS_METRIC_TERM
+                              or OP == OP_LS_CE_KEPT_FWD or OP == OP_LS_CE_KEPT_WFWD or OP == OP_LS_CE_KEPT_VJP
+                              or OP == OP_LS_CE_KEPT_WVJP)):
             var coop = True
             comptime if OP == OP_LN_FWD or OP == OP_LN_BWD_X or OP == OP_AF_ROW or OP == OP_AF_RMEAN:
                 coop = a.i0 >= COOP_W
-            elif OP == OP_AG_SOFTMAX_FWD or OP == OP_AG_SOFTMAX_VJP or OP == OP_LS_CE_FWD or OP == OP_LS_CE_VJP or OP == OP_P1_SCE_VJP:
+            elif (OP == OP_AG_SOFTMAX_FWD or OP == OP_AG_SOFTMAX_VJP or OP == OP_LS_CE_FWD or OP == OP_LS_CE_VJP
+                  or OP == OP_P1_SCE_VJP or OP == OP_LS_CE_KEPT_FWD or OP == OP_LS_CE_KEPT_WFWD
+                  or OP == OP_LS_CE_KEPT_VJP or OP == OP_LS_CE_KEPT_WVJP):
                 # lane ag-pass6-rows (MOJOLEARN_IDN_ROW_COOP): a row of at least
                 # one cell's width (i1 = cols) on a cell; a narrower row would
                 # idle lanes and runs one thread a row (row_ops' fold32 twin,

@@ -7,7 +7,7 @@ from std.memory import alloc, unsafe_memcpy
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.ops_api import ops_session, _OpsStore
-from autograd.partition_plan import GraphBytes, partition_plan, column_bytes
+from autograd.partition_plan import GraphBytes, partition_plan, range_bytes
 from autograd.partition_runtime import PartitionedProgram, PartitionEvent
 from autograd.partition_stage import stage_input_bytes
 from autograd.partition_checkpoint import partition_checkpoint, partition_from_checkpoint, restore_partition_state
@@ -122,7 +122,8 @@ def partition_open_native[E: Exec & Movable & Deinitable, KIND: Int](
             s[].ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), ptr, sh.count())
             var state = GraphBytes(sh, words^)
             if d.plan.column_width[j] > 0:
-                state = column_bytes(state, d.plan.column_first[j], d.plan.column_width[j])
+                # lane w601: rows for torch's (out, in) linear weight, else columns (PartitionPlan.split_axis)
+                state = range_bytes(state, d.plan.split_axis[j], d.plan.column_first[j], d.plan.column_width[j])
             var dst = FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) if which == 0 else FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr()))
             unsafe_memcpy(dest=dst + ck.offsets[j], src=state.words.unsafe_ptr(), count=state.shape.count())
         ck.ext_floats[scalar + 3 * j] = st.pw1

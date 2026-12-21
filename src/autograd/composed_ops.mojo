@@ -39,8 +39,11 @@ from autograd.kernels.linear import op_agk_gemm_epi, op_colsum_div
 
 comptime OP_AGC_OPT_FINISH = 2000
 comptime OP_AGC_LINEAR_PAIR = 2001
+#: OP_AGC_LINEAR_PAIR of a node whose weight is torch's (outputs, inputs) (lane w601a; its own code, so the dense
+#: pair's threads make no compare for it)
+comptime OP_AGC_LINEAR_PAIR_T = 2002
 comptime OP_AGC_FIRST = OP_AGC_OPT_FINISH
-comptime OP_AGC_LAST = OP_AGC_LINEAR_PAIR
+comptime OP_AGC_LAST = OP_AGC_LINEAR_PAIR_T
 
 # Parameter tensors one OP_AGC_OPT_FINISH launch covers: two bounds each in
 # the integer slots i4..i11 (op_opt reads i0..i2). A trainer with more
@@ -133,8 +136,9 @@ def op_agc_opt_finish(t: Int, a: Args):
 
 
 @always_inline
-def _agc_dx(t: Int, a: Args):
-    # dX = dz W^T: _gemm(dst, dz, w, rows, fi, fo, fo, 1, 1, fo)
+def _agc_dx[OUT_IN: Bool](t: Int, a: Args):
+    # dX = dz W^T: _gemm(dst, dz, w, rows, fi, fo, fo, 1, 1, fo); OUT_IN (lane w601a, torch's (fo, fi) W,
+    # OP_AGC_LINEAR_PAIR_T): W read as it lies, B strides (fi, 1), _linear_vjp's out_in launch
     var s = Args()
     s.p0 = a.p2
     s.p1 = a.p1
@@ -144,16 +148,20 @@ def _agc_dx(t: Int, a: Args):
     s.i2 = a.i2
     s.i3 = a.i2
     s.i4 = 1
-    s.i5 = 1
-    s.i6 = a.i2
+    comptime if OUT_IN:
+        s.i5 = a.i1
+        s.i6 = 1
+    else:
+        s.i5 = 1
+        s.i6 = a.i2
     s.i8 = a.i1
     op_gemm(t, s)
 
 
 @always_inline
-def _agc_dx_act(t: Int, a: Args):
+def _agc_dx_act[OUT_IN: Bool](t: Int, a: Args):
     # dX = (dz W^T) act'(x): _gemm_epi(dz, w, dst, rows, fi, fo, fo, 1, 1, fo,
-    # EPI_ACT_BWD, x, x_act, 0, 0)
+    # EPI_ACT_BWD, x, x_act, 0, 0); OUT_IN: W's strides as _agc_dx's
     var s = Args()
     s.p0 = a.p2
     s.p1 = a.p1
@@ -164,8 +172,12 @@ def _agc_dx_act(t: Int, a: Args):
     s.i2 = a.i2
     s.i3 = a.i2
     s.i4 = 1
-    s.i5 = 1
-    s.i6 = a.i2
+    comptime if OUT_IN:
+        s.i5 = a.i1
+        s.i6 = 1
+    else:
+        s.i5 = 1
+        s.i6 = a.i2
     s.i8 = a.i1
     s.i9 = EPI_ACT_BWD
     s.i10 = a.i4
@@ -187,6 +199,26 @@ def _agc_dw(t: Int, a: Args):
     s.i5 = a.i2
     s.i6 = 1
     s.i8 = a.i2
+    op_gemm(t, s)
+
+
+@always_inline
+def _agc_dw_out_in(t: Int, a: Args):
+    # torch's (fo, fi) W (lane w601a): dW = dz^T x, _linear_vjp's out_in launch _gemm(dst, dz, x, fo, fi, rows, 1,
+    # fo, fi, 1). The same chain a cell as _agc_dw (k ascending, one fma a term, and fma's product is the same word
+    # with its operands swapped), so the words are the dense layout's dW, transposed
+    var s = Args()
+    s.p0 = a.p2
+    s.p1 = a.p0
+    s.p2 = a.p4
+    s.i0 = a.i2
+    s.i1 = a.i1
+    s.i2 = a.i0
+    s.i3 = 1
+    s.i4 = a.i2
+    s.i5 = a.i1
+    s.i6 = 1
+    s.i8 = a.i1
     op_gemm(t, s)
 
 
@@ -226,8 +258,9 @@ def _agc_db(t: Int, a: Args):
 
 
 @always_inline
-def op_agc_linear_pair(t: Int, a: Args):
-    """One linear node's backward GEMMs and bias sums in one launch.
+def op_agc_linear_pair[OUT_IN: Bool](t: Int, a: Args):
+    """One linear node's backward GEMMs and bias sums in one launch (OUT_IN, OP_AGC_LINEAR_PAIR_T: W is torch's
+    (fo, fi) and dW lands (fo, fi); never with EPI_L2GRAD, which takes the dense layout).
 
     p0 x (rows, fi) values, p1 W (fi, fo), p2 dz (rows, fo), p3 dX
     destination (rows, fi), p4 dW destination (fi, fo), p5 db destination
@@ -240,16 +273,19 @@ def op_agc_linear_pair(t: Int, a: Args):
     var n_dw = a.i1 * a.i2
     if t < n_dx:
         if a.i3 == EPI_ACT_BWD:
-            _agc_dx_act(t, a)
+            _agc_dx_act[OUT_IN](t, a)
         else:
-            _agc_dx(t, a)
+            _agc_dx[OUT_IN](t, a)
         return
     var u = t - n_dx
     if u < n_dw:
-        if a.i5 == EPI_L2GRAD:
-            _agc_dw_l2(u, a)
+        comptime if OUT_IN:
+            _agc_dw_out_in(u, a)
         else:
-            _agc_dw(u, a)
+            if a.i5 == EPI_L2GRAD:
+                _agc_dw_l2(u, a)
+            else:
+                _agc_dw(u, a)
         return
     _agc_db(u - n_dw, a)
 
@@ -259,4 +295,6 @@ def apply_composed[OP: Int](t: Int, a: Args):
     comptime if OP == OP_AGC_OPT_FINISH:
         op_agc_opt_finish(t, a)
     elif OP == OP_AGC_LINEAR_PAIR:
-        op_agc_linear_pair(t, a)
+        op_agc_linear_pair[False](t, a)
+    elif OP == OP_AGC_LINEAR_PAIR_T:
+        op_agc_linear_pair[True](t, a)

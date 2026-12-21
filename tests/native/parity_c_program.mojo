@@ -188,9 +188,9 @@ def _extra_trip() raises:
         sk.put_int("axis", 1)
         var rk = kx("x", op(s, "sum", sk))
         put_ints(rk, "shape", ints2(2, 1))
-        var ck = kw_int("logits", x)
-        ck.put_int("codes", t)
-        ck.put_int("weight", op(s, "reshape", rk))
+        var ck = kw_int("input", x)  # torch's names since lane w601; the per-row weight is position_weight
+        ck.put_int("target", t)
+        ck.put_int("position_weight", op(s, "reshape", rk))
         ck.put_bool("probabilities", True)
         out = op(s, "add", kab(out, op(s, "cross_entropy", ck)))
         var block = Block()
