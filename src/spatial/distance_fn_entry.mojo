@@ -54,7 +54,9 @@ output cell, the output downloaded once; the data-derived parameters (SciPy's V:
 covariance family's own program on this column's transport, covariance/run.mojo `cov_fit_run`) and the widening into
 a float64 `out` (an integer kernel, so Apple's GPU, which has no float64, runs it too) stay on the device. No host
 loop over rows or elements on the GPU path; the admission's finiteness test (scikit-learn's ensure_all_finite) is the
-one host pass every function's admission makes (core/function_call.mojo's finite_text does the same).
+one host pass every function's admission makes (core/function_call.mojo's finite_text does the same). The blocked
+forms (pairwise_distances_argmin(_min), pairwise_distances_chunked) upload the inputs once too and launch per block
+of rows into one device buffer (`_device_blocks`); the argmin reduces each block on the device.
 
 CARE: once per call: the admission (a handful of compares), at most one copy of each input (BOOL inputs widened to
 float32 on their column, the stacked rows of SciPy's default VI), the launches, the output once. A caller who does not
