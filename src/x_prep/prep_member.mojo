@@ -347,8 +347,9 @@ from x_prep.prep_scprep_run import (
     HvgDispersion, HvgV3Loess, HvgV3Select, hvg_dispersion_stage, hvg_v3_loess_stage, col_clipped_stage,
     hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
 )
-from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3, SP_FUNC_CODES
-from core.special_values import sp_arity  # lane w550-a1: FunctionTransformer's function words (admission only)
+from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
+# lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
+from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
@@ -527,14 +528,27 @@ comptime PREP_TARGET_OUT_TABLE_WORDS = 4
 comptime PREP_SC_POINTWISE_PARAM_COUNT = 5
 comptime PREP_SC_LOG1P = 0
 comptime PREP_SC_ASINH = 1
-#: FunctionTransformer (lane w550-a1, 2026-12-22): kind 13's third operation, six words [13, 2, func's operation code,
-#: inverse_func's operation code (x_prep/sc_prep.mojo THE NAMED FUNCTIONS: core/special_values.mojo SP_*, 0 the
-#: identity, scikit-learn's None), the R3 work region word, check_inverse 0 / 1]. Stateless (scikit-learn's
-#: requires_fit False): a transform before any fit reads X's width. FIT records the width and, with check_inverse and
-#: both functions given, runs `func_check_inverse_stage` and leaves MEMBER_NOTICE_FUNC_INVERSE when the round trip is
-#: not np.allclose. TRANSFORM / INVERSE_TRANSFORM: `func_stage` of the dense X (a CSR X is refused).
+#: FunctionTransformer (lane w550-a1, 2026-12-22; audit w550-a1a): kind 13's third operation, twelve words [13, 2,
+#: func's function word, inverse_func's function word (x_prep/sc_prep.mojo THE NAMED FUNCTIONS: a one-argument
+#: special code, a Session element, NumPy's square; 0 the identity, scikit-learn's None), the R3 work region word,
+#: check_inverse 0 / 1, then kw_args [6] key bits, [7] / [8] its two float words, and inv_kw_args [9] / [10] / [11]
+#: (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`)]. Stateless (scikit-learn's requires_fit False): a transform
+#: before any fit reads X's width. FIT records the width and, with check_inverse and both functions given, runs
+#: `func_check_inverse_stage` and leaves MEMBER_NOTICE_FUNC_INVERSE when the round trip is not np.allclose.
+#: TRANSFORM / INVERSE_TRANSFORM: `func_stage` of the dense X (a CSR X is refused).
 comptime PREP_SC_FUNC = 2
-comptime PREP_SC_FUNC_PARAM_COUNT = 6
+comptime PREP_SC_FUNC_PARAM_COUNT = 12
+#: the first word of kw_args (inv_kw_args: three words further)
+comptime _FUNC_KW_WORD = 6
+
+
+def _func_side(words: List[Float64], inverse: Bool) raises -> Tuple[Int, Float64, Float64]:
+    """FunctionTransformer's function word of func (or inverse_func) and its two float words from kw_args (or
+    inv_kw_args), each keyword not given at the Session method's default (`ft_words`). Once per call, host words."""
+    var code = Int(words[3] if inverse else words[2])
+    var at = _FUNC_KW_WORD + (3 if inverse else 0)
+    var ab = ft_words(code, Int(words[at]), words[at + 1], words[at + 2])
+    return (code, ab[0], ab[1])
 #: TotalCountNormalizer (lane pyout-w5-L6, wave 5b; the count-data door's `_rowtotal_fit` / `_rowtotal_transform`).
 # PREP_KIND_SC_ROWTOTAL (14): core/prep_kinds.mojo
 comptime PREP_SC_ROWTOTAL_PARAM_COUNT = 8
@@ -4953,7 +4967,9 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
         _dense(call[].x, "X", estimator)
         var prog = EncProgram(slot[].words[4] != 0.0)
         var x = SpInput(_rows(call), call[].x.cols, False, 0, -1, -1, -1, 0)
-        var flag = func_check_inverse_stage(prog, x, Int(slot[].words[2]), Int(slot[].words[3]))
+        var fw = _func_side(slot[].words, False)
+        var iw = _func_side(slot[].words, True)
+        var flag = func_check_inverse_stage(prog, x, fw[0], fw[1], fw[2], iw[0], iw[1], iw[2])
         var arena = _enc_run(call, prog, 0, 0)
         if _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))[flag] != Float32(0):
             member_notice_add(slot[].notices, MEMBER_NOTICE_FUNC_INVERSE)
@@ -7407,7 +7423,9 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     if op == PREP_SC_FUNC:
         # FunctionTransformer (lane w550-a1): func's (word 2) or inverse_func's (word 3) operation, the state's words
         # (its functions are construction parameters, never a transform's)
-        o = func_stage(prog, x, Int(slot[].words[3] if inverse else slot[].words[2]), region)
+        # and its kw_args (or inv_kw_args) words, once per call
+        var side = _func_side(slot[].words, inverse)
+        o = func_stage(prog, x, side[0], side[1], side[2], region)
     elif op == PREP_SC_ASINH:
         o = asinh_stage(prog, x, w[3], inverse, region)
     else:
@@ -8211,7 +8229,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # their count m, then m words; written by x_prep/prep_schema_hooks.mojo `rowtotal_columns_hook`)
             expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
         if kind == PREP_KIND_SC_POINTWISE and call[].param_count >= 2 and source[1] == Float64(PREP_SC_FUNC):
-            # FunctionTransformer's six words (lane w550-a1; PREP_SC_FUNC's note)
+            # FunctionTransformer's twelve words (lane w550-a1, audit w550-a1a; PREP_SC_FUNC's note)
             expected = PREP_SC_FUNC_PARAM_COUNT
         if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
             # MissingIndicator's thirteen words (lane w550-a1; PREP_MISSING_PARAM_COUNT's note)
@@ -8256,13 +8274,23 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
                         + "function (2)")
         if kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_FUNC):
-            # FunctionTransformer (lane w550-a1): each function word an operation code of x_prep/sc_prep.mojo THE NAMED
-            # FUNCTIONS with one argument (or 0, the identity); the schema's spellings name only those
+            # FunctionTransformer (lane w550-a1; audit w550-a1a): each function word one of x_prep/sc_prep.mojo THE
+            # NAMED FUNCTIONS (or 0, the identity; the schema's spellings name only those), each kw_args key one its
+            # function takes (scikit-learn's func(X, **kw_args) raises TypeError for any other), pow_scalar's exponent
+            # given and clip's min <= max (`ft_words`)
             for w in range(2, 4):  # small-loop(func and inverse_func)
                 var code = Int(source[w])
-                if Float64(code) != source[w] or code < 0 or code >= SP_FUNC_CODES or (code != 0 and sp_arity(code) != 1):
-                    raise Error("member ABI: a FunctionTransformer member's function words are one-argument "
-                                + "operation codes of the special functions' table, or 0")
+                if Float64(code) != source[w] or not ft_code_known(code):
+                    raise Error("member ABI: a FunctionTransformer member's function words are the named functions' "
+                                + "words, or 0")
+                var at = _FUNC_KW_WORD + 3 * (w - 2)
+                var mask = Int(source[at])
+                var side = String("inv_kw_args") if w == 3 else String("kw_args")
+                if (mask & ~ft_keys_taken(code)) != 0:
+                    raise Error("TypeError: FunctionTransformer " + side + " names a keyword its function does not "
+                        + "take: leaky_relu and elu take alpha, hard_sigmoid alpha and beta, clip min and max, "
+                        + "pow_scalar exponent; every other function takes none")
+                _ = ft_words(code, mask, source[at + 1], source[at + 2])
         if kind == PREP_KIND_SC_ROWTOTAL and source[5] < Float64(PREP_SC_COLUMNS_ALL):
             raise Error("member ABI: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
