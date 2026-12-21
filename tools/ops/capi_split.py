@@ -1750,8 +1750,10 @@ _VERSION_LINE_RE = re.compile(r'^comptime PACKAGE_VERSION: StaticString = "[^"\\
 #: reader, in the front), checked over every staged module; (3) the word is used only to refuse, in words, an index
 #: whose sha256 is not it, and in the evidence documents' provenance ("verify_seal"): no lane digest covers it, and a
 #: frozen release's seal equals the index it ships (gen_verify_table.py --check refuses a seal of another index); (4)
-#: every other input of the front stays in every key. So sealing a release, and the first verify edit after it (which
-#: unseals), move no unit's verify key and no verify row. When (1) or (2) fails the module is keyed like any other.
+#: every other input of the front stays in every key. Every closure that compiles the reader (the front, and the evidence
+#: unit: core/multi_gpu_evidence.mojo imports core/core_verify.mojo) is keyed without the word. So sealing a release,
+#: and the first verify edit after it (which unseals), move no verify row (the libraries' BUILD keys do move: the
+#: front's, as the version's does at the freeze, and the evidence unit's). When (1) or (2) fails the module is keyed like any other.
 KEY_SEAL_MODULE = "core/verify_seal.mojo"
 KEY_SEAL_IMPORTER = "core/verify_data.mojo"
 _SEAL_IMPORT_RE = re.compile(r"^\s*(?:from\s+core\.verify_seal\s+import|import\s+core\.verify_seal\b)", re.M)
@@ -2126,15 +2128,18 @@ def verify_keys(m, target, mode, flags=None):
         # parsing the core again at one busy core), then every file of any closure hashed once (`file_digests`)
         workers = max(1, fanout.cores_allowed())
         # audit changed-only (D1): the front is keyed without the version's literal only when its proof holds
-        front_skip = ((KEY_VERSION_MODULE,) if _version_skip_holds(tree) else ()) + (
-            (KEY_SEAL_MODULE,) if _seal_skip_holds(tree) else ())  # audit w591a: the seal's one word, its proof
+        # audit w591a: and every closure without the seal's one word when its proof holds (KEY_SEAL_MODULE): the front
+        # and the evidence unit compile the verify reader (core/multi_gpu_evidence.mojo imports core/core_verify.mojo)
+        seal_skip = (KEY_SEAL_MODULE,) if _seal_skip_holds(tree) else ()
+        front_skip = ((KEY_VERSION_MODULE,) if _version_skip_holds(tree) else ()) + seal_skip
         fast_only = identical_key_skip(tree, mode, flags)
         # (lane w506) walked without following a fast-only file's imports: what only such a file reaches is in no
         # identical key, as the file itself is not (`closure` SKIP)
         rels_of = {name: sorted(p.relative_to(tree).as_posix() for p in order)
                    for name, (order, _missing) in closures(tree, roots, workers, fast_only).items()}
         digests = file_digests(tree, [p for rels in rels_of.values() for p in rels], workers)
-        both = {name: (rels_of[name], _closure_digest(tree, root, fast_only | set(front_skip if name == "front" else ()),
+        both = {name: (rels_of[name], _closure_digest(tree, root,
+                                                      fast_only | set(front_skip if name == "front" else seal_skip),
                                                       rels_of[name], digests))
                 for name, root in roots}
         walked = {name: digest for name, (_rels, digest) in both.items()}
