@@ -451,10 +451,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("min_cluster_size", p.minClusterSize), ("min_samples", p.minSamples), ("cluster_selection_epsilon", p.clusterSelectionEpsilon), ("max_cluster_size", p.maxClusterSize), ("metric", p.metric), ("alpha", p.alpha), ("cluster_selection_method", p.clusterSelectionMethod), ("allow_single_cluster", p.allowSingleCluster), ("prediction_data", p.predictionData), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("min_cluster_size", p.minClusterSize), ("min_samples", p.minSamples), ("cluster_selection_epsilon", p.clusterSelectionEpsilon), ("max_cluster_size", p.maxClusterSize), ("metric", p.metric), ("alpha", p.alpha), ("cluster_selection_method", p.clusterSelectionMethod), ("allow_single_cluster", p.allowSingleCluster), ("prediction_data", p.predictionData), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new HDBSCAN "HDBSCAN"
 
@@ -561,10 +563,12 @@ structure Params where
   computeDistances : Arg := .unset
   /-- Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. Default: `false`. -/
   predictionData : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_clusters", p.nClusters), ("metric", p.metric), ("connectivity", p.connectivity), ("linkage", p.linkage), ("c", p.c), ("memory", p.memory), ("compute_full_tree", p.computeFullTree), ("distance_threshold", p.distanceThreshold), ("compute_distances", p.computeDistances), ("prediction_data", p.predictionData)]
+  #[("n_clusters", p.nClusters), ("metric", p.metric), ("connectivity", p.connectivity), ("linkage", p.linkage), ("c", p.c), ("memory", p.memory), ("compute_full_tree", p.computeFullTree), ("distance_threshold", p.distanceThreshold), ("compute_distances", p.computeDistances), ("prediction_data", p.predictionData), ("devices", p.devices)]
 
 mojolearn_new AgglomerativeClustering "AgglomerativeClustering"
 
@@ -648,10 +652,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and scores. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("max_samples", p.maxSamples), ("max_depth", p.maxDepth), ("max_features", p.maxFeatures), ("bootstrap", p.bootstrap), ("contamination", p.contamination), ("random_state", p.randomState), ("warm_start", p.warmStart), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_estimators", p.nEstimators), ("max_samples", p.maxSamples), ("max_depth", p.maxDepth), ("max_features", p.maxFeatures), ("bootstrap", p.bootstrap), ("contamination", p.contamination), ("random_state", p.randomState), ("warm_start", p.warmStart), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new IsolationForest "IsolationForest"
 
@@ -735,10 +741,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("n_components", p.nComponents), ("random_state", p.randomState), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("n_components", p.nComponents), ("random_state", p.randomState), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new Nystroem "Nystroem"
 
@@ -804,10 +812,14 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the rows of each block of a transform (block r on device r mod the device count); None: 4096. Default: `none`. -/
+  rowsPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("gamma", p.gamma), ("n_components", p.nComponents), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("gamma", p.gamma), ("n_components", p.nComponents), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices), ("rows_per_shard", p.rowsPerShard)]
 
 mojolearn_new RBFSampler "RBFSampler"
 
@@ -873,10 +885,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("kernel_params", p.kernelParams), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("alpha", p.alpha), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("kernel_params", p.kernelParams), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new KernelRidge "KernelRidge"
 
@@ -958,10 +972,12 @@ structure Params where
   outputType : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("C", p.C), ("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("shrinking", p.shrinking), ("probability", p.probability), ("tol", p.tol), ("cache_size", p.cacheSize), ("class_weight", p.classWeight), ("verbose", p.verbose), ("max_iter", p.maxIter), ("decision_function_shape", p.decisionFunctionShape), ("break_ties", p.breakTies), ("random_state", p.randomState), ("nochange_steps", p.nochangeSteps), ("output_type", p.outputType), ("numeric_mode", p.numericMode)]
+  #[("C", p.C), ("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("shrinking", p.shrinking), ("probability", p.probability), ("tol", p.tol), ("cache_size", p.cacheSize), ("class_weight", p.classWeight), ("verbose", p.verbose), ("max_iter", p.maxIter), ("decision_function_shape", p.decisionFunctionShape), ("break_ties", p.breakTies), ("random_state", p.randomState), ("nochange_steps", p.nochangeSteps), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("devices", p.devices)]
 
 mojolearn_new SVC "SVC"
 
@@ -1077,10 +1093,12 @@ structure Params where
   outputType : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("tol", p.tol), ("C", p.C), ("epsilon", p.epsilon), ("shrinking", p.shrinking), ("cache_size", p.cacheSize), ("verbose", p.verbose), ("max_iter", p.maxIter), ("nochange_steps", p.nochangeSteps), ("output_type", p.outputType), ("numeric_mode", p.numericMode)]
+  #[("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("tol", p.tol), ("C", p.C), ("epsilon", p.epsilon), ("shrinking", p.shrinking), ("cache_size", p.cacheSize), ("verbose", p.verbose), ("max_iter", p.maxIter), ("nochange_steps", p.nochangeSteps), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("devices", p.devices)]
 
 mojolearn_new SVR "SVR"
 
@@ -1170,10 +1188,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_clusters", p.nClusters), ("init", p.init), ("n_init", p.nInit), ("max_iter", p.maxIter), ("tol", p.tol), ("random_state", p.randomState), ("init_centroids", p.initCentroids), ("metric", p.metric), ("oversampling_factor", p.oversamplingFactor), ("verbose", p.verbose), ("copy_x", p.copyX), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_clusters", p.nClusters), ("init", p.init), ("n_init", p.nInit), ("max_iter", p.maxIter), ("tol", p.tol), ("random_state", p.randomState), ("init_centroids", p.initCentroids), ("metric", p.metric), ("oversampling_factor", p.oversamplingFactor), ("verbose", p.verbose), ("copy_x", p.copyX), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new KMeans "KMeans"
 
@@ -1258,10 +1278,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("fit_intercept", p.fitIntercept), ("copy_X", p.copyX), ("tol", p.tol), ("n_jobs", p.nJobs), ("positive", p.positive), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("fit_intercept", p.fitIntercept), ("copy_X", p.copyX), ("tol", p.tol), ("n_jobs", p.nJobs), ("positive", p.positive), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new LinearRegression "LinearRegression"
 
@@ -1324,10 +1346,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("fit_intercept", p.fitIntercept), ("copy_X", p.copyX), ("max_iter", p.maxIter), ("tol", p.tol), ("solver", p.solver), ("positive", p.positive), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("alpha", p.alpha), ("fit_intercept", p.fitIntercept), ("copy_X", p.copyX), ("max_iter", p.maxIter), ("tol", p.tol), ("solver", p.solver), ("positive", p.positive), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new Ridge "Ridge"
 
@@ -2874,10 +2898,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("penalty", p.penalty), ("C", p.C), ("l1_ratio", p.l1Ratio), ("dual", p.dual), ("tol", p.tol), ("fit_intercept", p.fitIntercept), ("intercept_scaling", p.interceptScaling), ("class_weight", p.classWeight), ("random_state", p.randomState), ("solver", p.solver), ("max_iter", p.maxIter), ("verbose", p.verbose), ("warm_start", p.warmStart), ("n_jobs", p.nJobs), ("linesearch_max_iter", p.linesearchMaxIter), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("penalty", p.penalty), ("C", p.C), ("l1_ratio", p.l1Ratio), ("dual", p.dual), ("tol", p.tol), ("fit_intercept", p.fitIntercept), ("intercept_scaling", p.interceptScaling), ("class_weight", p.classWeight), ("random_state", p.randomState), ("solver", p.solver), ("max_iter", p.maxIter), ("verbose", p.verbose), ("warm_start", p.warmStart), ("n_jobs", p.nJobs), ("linesearch_max_iter", p.linesearchMaxIter), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new LogisticRegression "LogisticRegression"
 

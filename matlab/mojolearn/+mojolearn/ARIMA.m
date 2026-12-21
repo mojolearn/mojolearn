@@ -14,6 +14,8 @@ classdef ARIMA < mojolearn.Model
 %     output_type: Must be None (cuML's array-type selector is not supported) (None, default null).
 %     numeric_mode: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
+%     series_per_shard: With devices given: the series each device task fits and predicts (whole series ranges); None: 1 (int|None, default null).
 %   Methods: forecast
 %   Fitted attributes (properties): y_, exog_, params_, x_, x0_, llf_, n_iter_, retcode_, aic_, bic_, n_exog_, n_obs_, batch_size_, complexity_, fx_, mu_, beta_, ar_, ma_, sar_, sma_, sigma2_, k_, input_copied_
 %
