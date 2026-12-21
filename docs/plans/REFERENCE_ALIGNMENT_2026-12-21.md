@@ -132,3 +132,9 @@ difference (or a default to align), never an emergency.
 - Every intentional compatibility difference is documented in the public docs, per name.
 - A migration guide lists renamed functions, moved modules and changed defaults (0.9.1 -> 0.9.2).
 
+## Related plan (2026-12-22)
+
+Cross-language GPU buffer interoperability, the data transformations still done in Python, device copies and
+synchronization, and equivalent framework workflows in every language: `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`
+(Andrew: "i do not want to lose this plan"). It follows the alignment defects in the order of work.
+

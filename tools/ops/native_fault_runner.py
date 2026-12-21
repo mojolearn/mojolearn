@@ -31,7 +31,10 @@ Default listings: every tools/identity_lanes/*.checks and coverage_sabotage.tsv 
 Apple GPU column only: pass it with --checks there; a `.tsv` given to --checks is read as the verify-lane arm table).
 A row's column is its driver's `# native-check:` words, or the row's `# column:` note; an arm's is its side
 (`cpu`, `gpu`, `cpu+gpu`). An arm whose old lanes map to no verify lane (tools/identity_lanes/old_to_core_lanes.tsv
-status PROPERTY / UNSERVED / NOLANE) is NO-LANE, a failure.
+status PROPERTY / UNSERVED / NOLANE) is NO-LANE, a failure. A map cell and an arm's `core:` word name FULL verify test
+names only (`map_core_names`: no brace list, `.suffix` shorthand or wildcard); verify refuses a whole selection that
+holds one unknown name, so tools/sabotage_patches_apply_check.py (LANENAME) proves every name against the verify index
+before any build.
 Parallel plan: the `.checks` rows first, one worker per core of this allocation (affinity / cgroup), each with its own
 scratch worktree at HEAD prepared once; rows sorted by driver so a worker builds a driver's clean binary once; one
 compiler thread per unit. Then the verify-lane arms, one worker per --build-gib of available memory (a whole C library
@@ -156,9 +159,13 @@ CORE_PREFIX = "core:"
 
 
 def map_core_names(text):
-    """The verify lane names of one map cell. lane fault-arms (2026-12-09): the map's writers separate names with `,`
-    or `;` and prefix a group with the word ESTIMATOR or FUNCTION (206 rows); a piece that is still prose after the
-    prefix word (it has a space) names no lane and is dropped: an old lane left with none is NO-LANE."""
+    """The verify lane names of one map cell. THE ONE GRAMMAR of a core_lane cell (lane fault-arms, 2026-12-09; lane
+    w598, 2026-12-21): FULL verify test names, as python_capi/mojolearn_capi/models/verify_index.rows lists them,
+    separated by `,` or `;`; a name may carry the word ESTIMATOR or FUNCTION before it; `-` names none; a piece that
+    is still prose after the prefix word (it has a space) names no lane and is dropped: an old lane left with none is
+    NO-LANE. There is no brace list (`x.{a,b}`), no `.suffix` shorthand (`x.a, .b`) and no wildcard (`x.*`): such a
+    piece is no test (lane w598 found 586 of them in 147 rows: verify refused the clean run's whole selection on the
+    first). tools/sabotage_patches_apply_check.py (LANENAME) fails on any name of a cell or an arm that is no test."""
     out = []
     for piece in text.replace(";", ",").split(","):
         name = piece.strip()
@@ -170,18 +177,26 @@ def map_core_names(text):
     return out
 
 
+def lane_map_rows(text):
+    """[(line number, old lane, [verify lanes])] of the map's text: the rows of status EXISTING or NEW, every name of
+    their core_lane cell (`map_core_names`). The one reader of the map: `lane_map` and the LANENAME check use it."""
+    rows = []
+    for n, line in enumerate(text.splitlines(), 1):
+        cols = line.split("\t")
+        if len(cols) < 5 or cols[0] == "old_file" or cols[4] not in ("EXISTING", "NEW"):
+            continue
+        rows.append((n, cols[1], map_core_names(cols[3])))
+    return rows
+
+
 def lane_map(path=LANE_MAP):
     """{old lane: [verify lanes]} from the map (a row's core_lane may name several: `map_core_names`)."""
     out = {}
     if not Path(path).is_file():
         return out
-    for line in Path(path).read_text().splitlines():
-        cols = line.split("\t")
-        if len(cols) < 5 or cols[0] == "old_file" or cols[4] not in ("EXISTING", "NEW"):
-            continue
-        core = map_core_names(cols[3])
+    for _n, old, core in lane_map_rows(Path(path).read_text()):
         if core:
-            out.setdefault(cols[1], []).extend(core)
+            out.setdefault(old, []).extend(core)
     return out
 
 
@@ -191,22 +206,31 @@ def core_lanes_of(old, mapping):
                                              else mapping.get(o, []))})
 
 
-def lane_arms(table, column, text_filter="", mapping=None):
-    """([(arm, patch, verify lanes)], [(arm, patch)] without a verify lane) of the arm table's rows on `column`."""
-    mapping = lane_map() if mapping is None else mapping
-    work, no_lane = [], []
-    for line in Path(table).read_text().splitlines():
+def arm_rows(text):
+    """[(line number, arm, patch, side, [lanes column words])] of the arm table's text (comment and short lines
+    skipped). The one reader of the arm table's rows: `lane_arms` and the LANENAME check use it."""
+    rows = []
+    for n, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         cols = line.split("\t")
         if len(cols) < 5:
             continue
         arm, patch, _bindings, side, lanes = cols[:5]
+        rows.append((n, arm, patch, side, [x for x in lanes.split(",") if x]))
+    return rows
+
+
+def lane_arms(table, column, text_filter="", mapping=None):
+    """([(arm, patch, verify lanes)], [(arm, patch)] without a verify lane) of the arm table's rows on `column`."""
+    mapping = lane_map() if mapping is None else mapping
+    work, no_lane = [], []
+    for _n, arm, patch, side, lanes in arm_rows(Path(table).read_text()):
         if text_filter and text_filter not in arm and text_filter not in patch:
             continue
         if column not in side.split("+"):
             continue
-        core = core_lanes_of([x for x in lanes.split(",") if x], mapping)
+        core = core_lanes_of(lanes, mapping)
         (work if core else no_lane).append((arm, patch, core) if core else (arm, patch))
     return work, no_lane
 
@@ -627,6 +651,16 @@ def run(listings, column, rows_filter, jobs, out, lib_dir=None, whole_core=False
     if not rows and not arms and not no_lane:
         raise Fail(f"no {column} row or arm selected")
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if arms:
+        # lane w598 (2026-12-21): verify refuses a whole selection that holds one unknown test, so the clean run would
+        # write no document and prove no arm; the static check (its LANENAME part) is asked once, before any build.
+        # Unknown names are refused here, never dropped: an arm whose test does not exist cannot fail.
+        sys.path.insert(0, str(ROOT / "tools"))
+        import sabotage_patches_apply_check as sabpatch
+        problems, _counts = sabpatch.lane_name_problems(ROOT, head)
+        if problems:
+            raise Fail(f"{len(problems)} verify test name(s) of the arms are no verify test at {head[:12]} (first: "
+                       f"{problems[0]}); run tools/sabotage_patches_apply_check.py and fix the tables")
     for arm, patch in no_lane:
         print(f"FAULT NO-LANE {arm} {patch}", flush=True)
     verdicts = {}

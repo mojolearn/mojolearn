@@ -24,7 +24,7 @@ from x_cluster.bodies import FPtr, IPtr, lance_williams
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, chebyshev_rows, cosine_rows  # lane w530-t3
 from x_cluster.post_bodies import KEY_NONE, order_key
 from std.memory import bitcast
-from hierarchy.checks.edge_order import weight_order_key, edge_lo, edge_hi, triple_less  # lane w530-t7: THE MST order
+from hierarchy.checks.edge_order import weight_order_key, edge_lo, edge_hi  # lane w530-t7: THE MST order
 from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
 
 # R FlowSOM's `distf` codes
@@ -329,16 +329,25 @@ def fs_prim_relax(c: FPtr, d: Int, u: Int, key: FPtr, parent: IPtr, intree: IPtr
         return
     var w = fs_code_sq(c, u, v, d)
     var p = Int(parent[v])
-    if p < 0 or fs_mst_before(w, u, v, key[v], p, v):
+    # (w570) ONE unsigned compare of two words decides it, no Bool chain (the gfx942 backend's SGPR-copy pass
+    # recursed without end on the triple compare folded into this per-node loop): v has none yet (p < 0: the old
+    # word is KEY_NONE, above every edge word), or `fs_mst_relax_key` of (u, v) is below that of (p, v)
+    var old = KEY_NONE if p < 0 else fs_mst_relax_key(key[v], p)
+    if fs_mst_relax_key(w, u) < old:
         key[v] = w
         parent[v] = Int32(u)
 
 
 @always_inline
-def fs_mst_before(w: Float32, u: Int, v: Int, w0: Float32, u0: Int, v0: Int) -> Bool:
-    """Edge (u, v) of weight w before edge (u0, v0) of weight w0 in THE MST order (`triple_less`)."""
-    return triple_less(weight_order_key(w), edge_lo(Int32(u), Int32(v)), edge_hi(Int32(u), Int32(v)),
-                       weight_order_key(w0), edge_lo(Int32(u0), Int32(v0)), edge_hi(Int32(u0), Int32(v0)))
+def fs_mst_relax_key(w: Float32, other: Int) -> UInt64:
+    """An edge (other, v) of weight w as one word whose unsigned order is THE MST order (`triple_less` on (weight
+    key, lower end, higher end)) among the edges that share the end v: the weight key (its signed order made
+    unsigned, `fs_mst_key_a`'s high word), then the other end. Exact: with v shared and other != v, equal weight
+    keys order (lo, hi) as the other ends ascending (both below v: lo is the other end, hi v; both above: lo v, hi
+    the other end; one each side: the lower end decides and the end below v comes first), and two different edges
+    into v have different other ends. Below KEY_NONE for every edge (other < 2^31)."""
+    var wk = UInt64(bitcast[DType.uint32](weight_order_key(w)) ^ UInt32(0x80000000))
+    return (wk << 32) | UInt64(UInt32(other))
 
 
 @always_inline
