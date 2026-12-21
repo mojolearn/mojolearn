@@ -124,7 +124,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Density | `KernelDensity` |
 | Preprocessing | `StandardScaler`, `MinMaxScaler` |
 | Linear algebra | `Cholesky`, `matmul`, `linalg`, `lowbit` (bf16 and int8 weight storage) |
-| Nearest-neighbor search index | `IVFIndex`, `DistributedIVFIndex` |
+| Nearest-neighbor search index | `IVFIndex` |
 | Resampling | `resample.bootstrap`, `resample.permutation_test`, `resample.monte_carlo_integrate` |
 | Time series | `ARIMA`, `ExponentialSmoothing`, `kpss_test`, `select_d` |
 | Metrics | `metrics` (classification, ranking, regression and clustering scores, `silhouette_score`, `trustworthiness` and more) |
@@ -134,7 +134,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Training | `SGD`, `Adam`, `AdamW`, `clip_grad_norm_`, `cross_entropy`, and the `training` primitives `embedding_forward`, `embedding_backward`, `rms_norm_forward`, `rms_norm_backward`, `linear_forward`, `linear_backward` |
 | Language models | `LanguageModelTrainer` (and its `for_inference`), `LanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
 | Tokenizers | `BpeTokenizer` (the user supplies the vocabulary), `lm_corpus` |
-| Multi-GPU | the `devices` parameter of the estimators above that spread their fit and predictions (for example `LogisticRegression(devices=(0, 1))`), of `resample.bootstrap`, `permutation_test`, `monte_carlo_integrate` and of `model_selection.cross_val_score`; `parallel_ensemble`, `parallel_ivf`, `parallel_neighbors`, `parallel_neighbors_reference`; `device_plan_log` |
+| Multi-GPU | the `devices` parameter of the estimators above that spread their fit and predictions (for example `LogisticRegression(devices=(0, 1))`), of `resample.bootstrap`, `permutation_test`, `monte_carlo_integrate` and of `model_selection.cross_val_score`; the queries of `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor` and `KernelDensity`, the predictions of the forests and the search of `IVFIndex` with `devices`; `CausalLM(devices=...)`, one device per layer; `device_plan_log` |
 | Cross-vendor training (experimental) | `mojolearn.cross_vendor` |
 | Runtime | `numeric_mode`, `set_numeric_mode`, `vendor`, `gpu_arch` |
 
