@@ -1760,3 +1760,30 @@ checks/native_tests/safe_input_import.mojo	tokenizer/sabotage/safe_input_added_f
 # signed difference of its bounds, which wraps (Int64 min .. max counts 0; both columns). Caught by test_safe_input_import
 # (hand case 24)
 checks/native_tests/safe_input_import.mojo	autograd/sabotage/safe_input_onnx_range_wrap.patch
+# ---- lane w530-t9 (2026-12-20): cluster.hierarchy's linkage, fcluster, cophenet, leaves_list and inconsistent, each
+# caught by its own core verify lane (test_cluster_hierarchy_functions); references OWED until the release's record. The
+# C replay (capi/tests/function_conformance_w530_t9.json) judges the same answers on every column.
+# coverage-c-linkage-size-plus-one: hierarchy/linkage_matrix.mojo linkage_matrix's sizes column one too many (every
+# column; AgglomerativeClustering.linkage_matrix_ too); cluster.hierarchy.linkage (lane: Z[:, 3] 2 3 4 5 -> 3 5 7 9)
+capi/tests/verify_lane_faults.mojo	hierarchy/sabotage/c_linkage_size_plus_one.patch	# column: cpu
+# coverage-c-agglo-condensed-row: x_cluster/agglo.mojo agglo_tree reads each row of the condensed vector backwards (host
+# column); cluster.hierarchy.linkage (lane: the single-linkage merges of 0, 1, 3, 7, 15 change)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_agglo_condensed_row.patch	# column: cpu
+# coverage-c-agglo-condensed-mirror-gpu: x_cluster/device_ops.mojo _agg_mirror_kernel reads each condensed row backwards
+# (device only); cluster.hierarchy.linkage on a GPU column against the CPU reference
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_agglo_condensed_mirror_gpu.patch	# column: gpu
+# coverage-c-fcluster-lowest-leader: x_cluster/tree_bodies.mojo tree_flat_key_cell leads a cluster by the LOWEST merge
+# under the cutoff (every column); cluster.hierarchy.fcluster (lane: t 3 'distance', 4 clusters -> 8)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_fcluster_lowest_leader.patch	# column: cpu
+# coverage-c-cophenet-previous-height: x_cluster/tree_bodies.mojo tree_cophenet_cell writes the height of the merge
+# before (every column); cluster.hierarchy.cophenet (lane: the 2s across corners become 1s)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_cophenet_previous_height.patch	# column: cpu
+# coverage-c-cophenet-kernel-skip-first-gpu: x_cluster/device_tree.mojo tree_cophenet_kernel skips each merge's first
+# pair (device only); cluster.hierarchy.cophenet on a GPU column (those pairs read 0)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_cophenet_kernel_skip_first_gpu.patch	# column: gpu
+# coverage-c-leaves-list-mirrored: x_cluster/tree_bodies.mojo tree_order_cell counts the right sibling (every column);
+# cluster.hierarchy.leaves_list (lane: the order mirrored)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_leaves_list_mirrored.patch	# column: cpu
+# coverage-c-inconsistent-ddof0: x_cluster/tree_bodies.mojo tree_walk_cell's standard deviation over n, not n - 1
+# (every column; fcluster's default criterion too); cluster.hierarchy.inconsistent
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_inconsistent_ddof0.patch	# column: cpu

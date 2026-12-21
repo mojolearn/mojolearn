@@ -1,0 +1,15 @@
+diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
+index c849191d49..02299417c4 100644
+--- a/x_cluster/tree_bodies.mojo
++++ b/x_cluster/tree_bodies.mojo
+@@ -129,8 +129,8 @@ def tree_order_cell(leaf: Int, ch: IPtr, par: IPtr, sizes: IPtr, n: Int, pos: IP
+         if p == v:
+             break
+         var u = p - n
+-        if Int(ch[2 * u + 1]) == v:
+-            at += tree_node_size(Int(ch[2 * u]), n, sizes)
++        if Int(ch[2 * u]) == v:  # SABOTAGE coverage-c-leaves-list-mirrored (lane w530-t9, 2026-12-20): the right sibling counted
++            at += tree_node_size(Int(ch[2 * u + 1]), n, sizes)
+         v = p
+     pos[leaf] = Int32(at)
+     order[at] = Int32(leaf)

@@ -182,5 +182,16 @@ def test_dropout_tensor_lane() raises:
     _matched("Generator.dropout_tensor")
 
 
+def test_cluster_hierarchy_functions() raises:
+    # lane w530-t9: SciPy's cluster.hierarchy on the agglomerative body and the merge tree's bodies (their arms:
+    # hierarchy/sabotage/c_linkage_*.patch, x_cluster/sabotage/c_agglo_condensed_*.patch, c_fcluster_*, c_cophenet_*,
+    # c_leaves_list_*, c_inconsistent_*)
+    _matched(String("cluster.hierarchy.linkage"))
+    _matched(String("cluster.hierarchy.fcluster"))
+    _matched(String("cluster.hierarchy.cophenet"))
+    _matched(String("cluster.hierarchy.leaves_list"))
+    _matched(String("cluster.hierarchy.inconsistent"))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,0 +1,13 @@
+diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
+index c849191d49..3c1be15da5 100644
+--- a/x_cluster/tree_bodies.mojo
++++ b/x_cluster/tree_bodies.mojo
+@@ -203,7 +203,7 @@ def tree_flat_key_cell(
+         var p = Int(par[v])
+         if p == v:
+             break
+-        if mc[p - n] <= thr:
++        if mc[p - n] <= thr and lead < 0:  # SABOTAGE coverage-c-fcluster-lowest-leader (lane w530-t9, 2026-12-20)
+             lead = p
+         v = p
+     var key: Int

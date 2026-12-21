@@ -1,0 +1,13 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+index 49e0119aa3..d0188374ba 100644
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -1329,7 +1329,7 @@ def _agg_mirror_kernel[SQUARE: Bool](x: FPtr, dm: FPtr, n: Int32, condensed: Int
+             var hi = j if i < j else i
+             var at = lo * N + hi
+             if condensed != 0:
+-                at = lo * N - (lo * (lo + 1)) // 2 + hi - lo - 1
++                at = lo * N - (lo * (lo + 1)) // 2 + (N - 1 - hi + lo + 1) - lo - 1  # SABOTAGE coverage-c-agglo-condensed-mirror-gpu (lane w530-t9, 2026-12-20): the row read backwards
+             var v = x[at]
+             if not agglo_distance_ok(v):
+                 if i < j:

@@ -1,0 +1,13 @@
+diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
+index c849191d49..499add7a83 100644
+--- a/x_cluster/tree_bodies.mojo
++++ b/x_cluster/tree_bodies.mojo
+@@ -159,7 +159,7 @@ def tree_cophenet_cell(
+     var b = Int(order[r0 + k % sr])
+     var i = a if a < b else b
+     var j = b if a < b else a
+-    dst[n * i - (i * (i + 1)) // 2 + j - i - 1] = hgt[t]
++    dst[n * i - (i * (i + 1)) // 2 + j - i - 1] = hgt[t - 1 if t > 0 else t]  # SABOTAGE coverage-c-cophenet-previous-height (lane w530-t9, 2026-12-20)
+ 
+ 
+ @always_inline

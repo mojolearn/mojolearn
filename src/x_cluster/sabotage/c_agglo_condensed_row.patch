@@ -1,0 +1,13 @@
+diff --git a/x_cluster/agglo.mojo b/x_cluster/agglo.mojo
+index d9fcbdd8e7..5176bf8bfe 100644
+--- a/x_cluster/agglo.mojo
++++ b/x_cluster/agglo.mojo
+@@ -283,7 +283,7 @@ def agglo_tree[O: ClusterOps](
+             # metric 6: row i's run of the condensed vector starts at n i - i (i + 1) / 2 (SciPy's condensed index)
+             var row = i * n if metric == 5 else i * n - (i * (i + 1)) // 2 - i - 1
+             for j in range(i + 1, n):
+-                var v = x[row + j]
++                var v = x[row + n + i - j]  # SABOTAGE coverage-c-agglo-condensed-row (lane w530-t9, 2026-12-20): the row read backwards
+                 v = distance_admitted(v, squared)
+                 dm[i * n + j] = v
+                 dm[j * n + i] = v
