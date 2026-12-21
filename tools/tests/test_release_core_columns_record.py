@@ -31,12 +31,42 @@ def fake(calls, column_rc=0, record_rc=0):
     return run
 
 
+X86 = ("Linux", "x86_64")
+ARM_MAC = ("Darwin", "arm64")
+
+
 def test_labels_name_the_columns():
-    assert [CC.label_column(x) for x in ("cpu-linux", "apple-m2", "metal", "nvidia-ptx", "nvidia-l40s", "amd-mi300x")] \
-        == ["cpu", "metal", "metal", "cuda", "cuda", "hip"]   # one column per vendor: every NVIDIA label is cuda
+    assert [CC.label_column(x) for x in ("cpu-linux", "apple-m2", "metal", "nvidia-ptx", "nvidia-l40s", "amd-mi300x",
+                                         "cpu-arm64-macos-laptop")] \
+        == ["cpu", "metal", "metal", "cuda", "cuda", "hip", "cpu-arm64-macos"]   # every NVIDIA label is cuda
     assert CC.label_column("anything", "gfx942") == "hip" and CC.label_column("x", "host") == "cpu"
     with pytest.raises(ValueError):
         CC.label_column("intel")
+
+
+def test_only_the_x86_linux_cpu_column_records_references(tmp_path, monkeypatch, capsys):
+    # (audit w525a) AGENTS.md "Two CPU architectures at the release": the Arm run records no references. A cpu label (or
+    # TARGET=host) on an Arm Mac is refused in words before anything runs; there the label is cpu-arm64-macos, which
+    # runs against the recorded references and never calls the recorder
+    monkeypatch.setattr(CC.CR, "priors", lambda column: [])
+    monkeypatch.setattr(CC.CR, "store", lambda col, column, rc: None)
+    for argv, env in ((["cpu-laptop", str(tmp_path)], {}), (["anything", str(tmp_path)], {"TARGET": "host"})):
+        calls = []
+        with pytest.raises(SystemExit) as e:
+            CC.record(argv, environ=env, run=fake(calls), machine=ARM_MAC)
+        assert e.value.code == 2 and calls == []
+        err = capsys.readouterr().err
+        assert "REFUSED" in err and "x86-64 Linux" in err and "cpu-arm64-macos" in err and "--record-gpu-only" in err
+    calls = []
+    assert CC.record(["cpu-arm64-macos-laptop", str(tmp_path)], environ={"PYTHON": "/py", "MODELS_DIR": "/pkg/models"},
+                     run=fake(calls), machine=ARM_MAC) == 0
+    assert len(calls) == 1 and "--allow-owed" not in calls[0][0] and calls[0][0][3] == "host"
+    assert calls[0][0][calls[0][0].index("--models-dir") + 1] == "/pkg/models"
+    assert not any("gen_verify_table.py" in " ".join(map(str, c[0])) for c in calls)
+    # and the Arm word on an x86 machine is refused too (it would leave Arm unverified)
+    with pytest.raises(SystemExit):
+        CC.record(["cpu-arm64-macos", str(tmp_path)], environ={}, run=fake([]), machine=X86)
+    assert "the cpu-arm64-macos column is the CPU library on Arm macOS" in capsys.readouterr().err
 
 
 def test_the_cpu_column_records_and_a_gpu_column_only_runs(tmp_path, monkeypatch, capsys):
@@ -45,7 +75,7 @@ def test_the_cpu_column_records_and_a_gpu_column_only_runs(tmp_path, monkeypatch
     monkeypatch.setattr(CC.CR, "store", lambda col, column, rc: stored.append((column, rc)))
     calls = []
     env = {"PYTHON": "/py", "LIB_DIR": "/lib"}
-    assert CC.record(["cpu-box", str(tmp_path)], environ=env, run=fake(calls)) == 0
+    assert CC.record(["cpu-box", str(tmp_path)], environ=env, run=fake(calls), machine=X86) == 0
     column_cmd = calls[0][0]
     assert column_cmd[:6] == ["bash", str(ROOT / RCC.COLUMN_TOOL), "--target", "host", "--mode", "identical"]
     assert "--allow-owed" in column_cmd and "--reuse-unchanged" in column_cmd and "/lib" in column_cmd
