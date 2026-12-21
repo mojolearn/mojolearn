@@ -236,8 +236,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     `verdict_table.py install --unit mltbx`: docs/release/MATLAB.md). Seal
                     release-candidate-<version>-<commit12> with the same assets, the verdicts and the toolbox (the
                     files copied from the gate-inputs release by release-assets.yml). Dispatch release-provenance.yml
-                    with that immutable tag and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
-                    environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
+                    with that immutable tag and the SHA256SUMS digest (core first, then the vendors, then mojolearn;
+                    the Trusted Publisher environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
   published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
                     every file downloaded by its platform tag, sha256 equal; pip install mojolearn==<version>; import;
                     python -m mojolearn verify --quick)
