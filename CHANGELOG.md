@@ -208,6 +208,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
   keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
   `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
+- **Residuals and fitted values of the forecasters.** `ARIMA` has `fittedvalues_` and `resid_`, `ExponentialSmoothing`
+  and `ETS` have statsmodels' `fittedvalues` and `resid`, and `GARCH` has arch's `resid_` and `std_resid_`. Each is
+  made the first time you read it after a fit, by the model's own prediction or filter, and kept until the next fit;
+  nothing is computed for a model whose results you never read.
+- **The order search's trace.** `AutoARIMA.search(..., trace=True)` keeps the information criterion of every
+  candidate order it tried, per series, as `trace_`.
+- **Particle filter ancestry.** `ParticleFilter(store_history=True)` keeps every step's ancestor indices (`A_`) and
+  the genealogy of the final particles (`B_`), as particles' `ParticleHistory` does.
+- **Registration history.** `medimg.register_rigid` and `register_affine` take `return_history=True` and then also
+  return `metric_history`, the metric of every step.
+- **Generation scores.** `CausalLM.generate` takes Hugging Face's `output_scores`, `output_logits` and
+  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`.
 
 ### Reproducible randomness
 

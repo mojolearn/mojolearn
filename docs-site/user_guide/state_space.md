@@ -75,4 +75,8 @@ expectation-maximization; `predict(X)` returns the most likely state of each row
 likelihood. Several sequences go in one array with `lengths=`.
 
 `ParticleFilter(model, N=1000).filter(data)` runs a bootstrap or auxiliary particle filter on a model
-object; `random_state=` seeds its draws.
+object; `random_state=` seeds its draws. With `store_history=True` it also keeps the ancestry of every step, as
+`particles`' `ParticleHistory` does: `A_` holds each step's ancestor indices ((n_filters * T) x N: particle `j` of
+step `t` was propagated from particle `A_[t, j]` of step `t - 1`) and `B_` the genealogy of the final particles
+(`B_[t, j]` is the particle of step `t` that final particle `j` descends from). The filter's other results are the
+same with and without the history.
