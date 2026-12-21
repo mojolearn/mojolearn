@@ -57,6 +57,7 @@ from core.bounded_loop import LoopTimers, fit_epochs_per_read
 from core.bounded_loop_device import LoopOutcome, LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from x_linear.vfold import vscratch
 from x_linear.sgd import LR_INVSCALING
+from x_linear.sgd import SGD_IP_WARM, SGD_IP_T0, SGD_IP_EPOCH_BASE
 from x_linear.sgd import (
     sgd_batch, mb_dot, mb_oc_mode, mb_oc_row, oc_delta, oc_count, oc_count_tie, oc_hinge_at, mb_oc_bias_step,
 )
@@ -65,8 +66,8 @@ from x_linear.sgd import (
 from x_linear.sgd import sgd_mb_on, mb_sub_size, mb_dblk, mb_row, mb_row_dot, mb_rowsq, mb_block_dot, MB_DBLK, LR_PA1, LR_PA2, mb_part, mb_step, mb_bias_step, mb_subs, mb_eta, mb_optimal_init, mb_penalty, LR_OPTIMAL, LR_ADAPTIVE, P_L2, P_L1
 from x_linear.bayes import bayes_wy_part, bayes_wx_part, bayes_wgram_part, bayes_wxty_part, bayes_wvar_part, bayes_coef_one
 from x_linear.bayes import bayes_coef, bayes_step, bayes_finish, _sse_part, bayes_eig_place, bayes_eig_prep, bayes_yvar_part, GRAM_SSE_TRUST, BAYES_EIGH_REFUSAL
-from x_linear.bayes import bayes_posterior_cell, ard_std_row, bayes_factor_std_row
-from x_linear.bayes_words import bayes_out_words
+from x_linear.bayes import bayes_posterior_cell, ard_std_row, bayes_factor_std_row, bayes_score_final
+from x_linear.bayes_words import bayes_out_words, BAYES_FP_WORDS
 from x_decomp.eigh_ops import eigh_op_dense
 from core.step_gate import step_gate_open_word
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
@@ -696,6 +697,25 @@ def _bayes_step_guard_body(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: 
         st(state, 6, trusted)
         st(state, 7, s)
 
+def bayes_score_open_kernel(state: FP):
+    """compute_score's final residual pass (lane w520-s1a): reopens the stop word (state[5]) that gates
+    `bayes_resid_kernel` / `bayes_part_kernel`, after the loop; nothing after reads it."""
+    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
+        st(state, 5, Float32(0))
+
+
+def bayes_score_final_kernel(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: FP, state: FP, iters: Int32,
+                             wf: IP, woff: Int32, nonce: Int32):
+    """One thread: the final coefficients' sse (the nb partials folded blocks ascending, the step kernels' fold) and
+    compute_score's last entry (x_linear/bayes.mojo `bayes_score_final`, the host's statements)."""
+    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
+        var sse = fold_parts(parts, 0, Int(nb))
+        # iters < 0: the count the device-side batches kept in state[8] (`c1_bayes_finish_kernel`'s)
+        var count = Int(iters) if iters >= 0 else Int(ld(state, 8))
+        bayes_score_final(fw, res, Int(d), fp, ld(state, 1), ld(state, 0), sse, ld(state, 3), count)
+    witness_end(wf, woff, nonce)
+
+
 def bayes_finish_kernel(fw: FP, res: FP, d: Int32, fi: Int32, state: FP, iters: Int32, wf: IP, woff: Int32, nonce: Int32):
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
         bayes_finish(fw, res, Int(d), fi != 0, ld(state, 2), ld(state, 0), ld(state, 1), Int(iters))
@@ -1114,6 +1134,35 @@ def sgd_finite_kernel(p: FP, count: Int32, flag: IP, slot: Int32, wf: IP, woff: 
     witness_end(wf, woff, nonce)
 
 
+@fieldwise_init
+struct _SgdWarm(Copyable, Movable):
+    """THE WARM START of an SGD fit on the device (x_linear/sgd.mojo, lane
+    w520-s1): whether the request's word 14 asks for it, the first t, the
+    shuffle's epoch base and the start words' offset in the host target block
+    (behind the labels and the weights)."""
+    var warm: Bool
+    var t0: Int
+    var epoch_base: Int
+    var at: Int
+
+
+def _sgd_warm_of(ip: List[Int32], n: Int, has_sw: Bool) -> _SgdWarm:
+    """The request's warm-start words, once per fit (a 14-word request is cold)."""
+    if len(ip) <= SGD_IP_EPOCH_BASE or Int(ip[SGD_IP_WARM]) == 0:
+        return _SgdWarm(False, 1, 0, 0)
+    return _SgdWarm(True, max(Int(ip[SGD_IP_T0]), 1), max(Int(ip[SGD_IP_EPOCH_BASE]), 0), n * (2 if has_sw else 1))
+
+
+def _sgd_warm_intercept(y: FP, warm: _SgdWarm, problems: Int, d: Int, c: Int, one_class: Bool) -> Float32:
+    """Problem c's start intercept: the kind's when cold (1 for SGDOneClassSVM,
+    else 0), else the start word (SGDOneClassSVM's offset_ o gives 1 - o), the
+    host's `sgd_start_intercept`."""
+    if not warm.warm:
+        return Float32(1) if one_class else Float32(0)
+    var v = ld(y, warm.at + problems * d + c)
+    return fs(Float32(1), v) if one_class else v
+
+
 def _sgd_finite_device(mut ctx: DeviceContext, dxp: FP, n_x: Int, y: FP, n_y: Int) raises:
     """Raises the binding's error when the uploaded X (dxp, n_x words) or the
     host y block (n_y words: labels, then sample weights) holds a NaN or an
@@ -1412,6 +1461,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
     var chunk: Int
     var need_obj: Bool
     var t: Int
+    var epoch_base: Int
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -1521,8 +1571,16 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         ctx.enqueue_copy(dst_buf=self.dcf, src_ptr=hcf.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dstt, src_ptr=hstt.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dact, src_ptr=hact.unsafe_ptr())
-        self.dw.enqueue_fill(Float32(0))
-        self.dbias.enqueue_fill(Float32(0))
+        # THE WARM START (lane w520-s1; one-vs-rest is a classifier's: no one-class offset): the P x d start weights
+        # and the P start intercepts from the host target block
+        var warm = _sgd_warm_of(ip, n, has_sw)
+        if warm.warm:
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y + warm.at)
+            ctx.enqueue_copy(dst_buf=self.dbias, src_ptr=y + warm.at + problems * d)
+        else:
+            self.dw.enqueue_fill(Float32(0))
+            self.dbias.enqueue_fill(Float32(0))
+        self.epoch_base = warm.epoch_base
         var seed = (UInt64(UInt32(ip[9])) << 32) | UInt64(UInt32(ip[8]))
         self.seed_lo = Int32(Int(UInt32(seed & UInt64(0xFFFFFFFF))))
         self.seed_hi = Int32(Int(UInt32(seed >> 32)))
@@ -1559,7 +1617,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         self.tol = tol
         self.chunk = chunk
         self.need_obj = need_obj
-        self.t = 1
+        self.t = warm.t0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -1596,8 +1654,8 @@ struct _SgdOvrEpochs(LoopStep, Movable):
             var t = t_start
             if self.do_shuffle:
                 cx.enqueue_function[sgd_perm_kernel](
-                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(epoch), Int32(0), Int32(problems),
-                    gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
+                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.epoch_base + epoch),
+                    Int32(0), Int32(problems), gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
                 )
             self.dobj.enqueue_fill(Float32(0))
             var start = 0
@@ -1854,6 +1912,10 @@ struct _SgdMbEpochs(LoopStep, Movable):
     var wneg: Float32
     var opt_init: Float32
     var t: Int
+    # THE WARM START (lane w520-s1): the request's words and the address of its
+    # start words [coef (P x d) | intercept (P)] in the host target block (0: cold)
+    var warm: _SgdWarm
+    var warm_block: Int
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -2023,6 +2085,9 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.wneg = Float32(1)
         self.opt_init = Float32(0)
         self.t = 1
+        self.warm = _sgd_warm_of(ip, n, has_sw)
+        # the host target block outlives this step (the caller's words, alive for the whole fit call)
+        self.warm_block = Int(y + self.warm.at) if self.warm.warm else 0
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -2048,12 +2113,20 @@ struct _SgdMbEpochs(LoopStep, Movable):
             self.dy.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(), Int32(self.n), Int32(self.k), Int32(c),
             Int32(1 if self.one_class else 0), grid_dim=_xg_blocks(self.n), block_dim=XG_TPB,
         )
-        self.dw.enqueue_fill(Float32(0))
+        if self.warm.warm:
+            # THE WARM START: problem c's d start weights and its start intercept
+            cx.enqueue_copy(dst_buf=self.dw, src_ptr=FP(unsafe_from_address=self.warm_block) + c * self.d)
+            # (SGDOneClassSVM's start word is its offset_ o: the intercept 1 - o, `_sgd_warm_intercept`)
+            var v = ld(FP(unsafe_from_address=self.warm_block), self.problems * self.d + c)
+            self.hb0[0] = fs(Float32(1), v) if self.one_class else v
+            self.hb0[1] = Float32(0)
+        else:
+            self.dw.enqueue_fill(Float32(0))
         cx.enqueue_copy(dst_buf=self.dbias, src_ptr=self.hb0.unsafe_ptr())
         self.wpos = self.fp[6 + c] if self.has_cw else Float32(1)
         self.wneg = self.fp[6 + self.problems + c] if self.has_cw else Float32(1)
         self.opt_init = mb_optimal_init(self.loss, self.alpha, self.eps) if self.lr == LR_OPTIMAL else Float32(0)
-        self.t = 1
+        self.t = self.warm.t0
         self.hst[0] = Float32(3.0e38)
         self.hst[1] = Float32(0)
         self.hst[2] = self.eta0
@@ -2098,7 +2171,8 @@ struct _SgdMbEpochs(LoopStep, Movable):
             if self.do_shuffle:
                 # the epoch's order on the device (a thread a row; idempotent)
                 cx.enqueue_function[sgd_perm_kernel](
-                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(epoch), Int32(self.c), Int32(1),
+                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.warm.epoch_base + epoch),
+                    Int32(self.c), Int32(1),
                     gate, grid_dim=_xg_blocks(n), block_dim=XG_TPB,
                 )
             # TOMBSTONE: MOJOLEARN_CLASSICAL_SGD_EPOCH_CONTIGUOUS (removed: the per-epoch re-gather of
@@ -3136,6 +3210,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
     var spw: Bool
     var e0: Int
     var r0: Int
+    var epoch_base: Int
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -3217,8 +3292,10 @@ struct _SgdPsEpochs(LoopStep, Movable):
         var seed = (UInt64(UInt32(ip[9])) << 32) | UInt64(UInt32(ip[8]))
         self.seed_lo = Int32(Int(UInt32(seed & UInt64(0xFFFFFFFF))))
         self.seed_hi = Int32(Int(UInt32(seed >> 32)))
+        # THE WARM START (lane w520-s1): the start weights, intercepts and t
+        var warm = _sgd_warm_of(ip, n, has_sw)
         var hps = List[Float32](length=SGD_PS_ST * problems, fill=Float32(0))
-        var hpt = List[Int32](length=problems, fill=Int32(1))
+        var hpt = List[Int32](length=problems, fill=Int32(warm.t0))
         var hact = List[Int32](length=problems, fill=Int32(1))
         var hpf = List[Float32](length=3 * problems, fill=Float32(0))
         # the epoch end's state on the device (x_linear/sgd_end.mojo), parity 0
@@ -3229,7 +3306,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         self.dres = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
         self.dres.enqueue_fill(Float32(0))
         for c in range(problems):  # small-loop(problems: OvR problems): per-problem launch constants and start state, a few words a class
-            hps[SGD_PS_ST * c] = Float32(1) if one_class else Float32(0)
+            hps[SGD_PS_ST * c] = _sgd_warm_intercept(y, warm, problems, d, c, one_class)
             hps[SGD_PS_ST * c + 4] = Float32(1)
             hpf[3 * c] = eta0
             hpf[3 * c + 1] = fp[6 + c] if has_cw else Float32(1)
@@ -3245,7 +3322,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         var r0 = 0
         comptime if SGDOC_FAST_TAIL:
             if (one_class and lr == LR_OPTIMAL and penalty == P_L2 and fi and do_shuffle and not need_obj
-                    and not has_sw and max_iter * n > sgdoc_tail_k(d)):
+                    and not has_sw and not warm.warm and max_iter * n > sgdoc_tail_k(d)):
                 if sgdoc_centered(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n, d):
                     var s0 = max_iter * n - sgdoc_tail_k(d)
                     e0 = s0 // n
@@ -3263,7 +3340,11 @@ struct _SgdPsEpochs(LoopStep, Movable):
         ctx.enqueue_copy(dst_buf=self.dact, src_ptr=hact.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dpf, src_ptr=hpf.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=self.dstt, src_ptr=hst.unsafe_ptr())
-        self.dw.enqueue_fill(Float32(0))
+        if warm.warm:
+            # the P x d start weights from the host target block (THE WARM START)
+            ctx.enqueue_copy(dst_buf=self.dw, src_ptr=y + warm.at)
+        else:
+            self.dw.enqueue_fill(Float32(0))
         self.dq.enqueue_fill(Float32(0))
         ctx.enqueue_function[sgd_iota_kernel](self.didx.unsafe_ptr(), Int32(n), Int32(problems),
                                               grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB)
@@ -3294,6 +3375,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         self.spw = spw
         self.e0 = e0
         self.r0 = r0
+        self.epoch_base = warm.epoch_base
         self.ctx = ctx^
 
     def epoch_launches(self) -> Int:
@@ -3328,8 +3410,8 @@ struct _SgdPsEpochs(LoopStep, Movable):
                 # which problems still run is the device's (dact); every
                 # problem's order is written (a stopped one's is never read)
                 cx.enqueue_function[sgd_perm_kernel](
-                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(epoch), Int32(0), Int32(problems),
-                    gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
+                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.epoch_base + epoch),
+                    Int32(0), Int32(problems), gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
                 )
             var start = self.r0 if epoch == self.e0 else 0
             while start < n:  # driver-loop: over the epoch's sample chunks, one launch each (the samples' order is the algorithm)
@@ -5482,7 +5564,13 @@ def fit_device(
         raise Error("x_linear: no device route for fit " + String(algo) + " at this shape")
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
-    var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(fp), 1))
+    # BayesianRidge's compute_score flag word (x_linear/bayes_words.mojo BAYES_FP_WORDS, lane w520-s1a): a shorter
+    # request (the checks' callers) is padded with 0 so the step kernels' fp[7] read stays in the buffer; once per fit
+    var hfp = fp.copy()
+    if algo == ALGO_BAYES:
+        while len(hfp) < BAYES_FP_WORDS:  # small-loop(at most the one flag word)
+            hfp.append(Float32(0))
+    var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(hfp), 1))
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
     var dfw = ctx.enqueue_create_buffer[DType.float32](max(n_fw, 1))
     var diw = ctx.enqueue_create_buffer[DType.int32](max(n_iw, 1))
@@ -5548,7 +5636,6 @@ def fit_device(
                 hip[4] = Int32(1)
     var dip = ctx.enqueue_create_buffer[DType.int32](max(len(hip), 1))
     var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
-    var hfp = fp.copy()
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
@@ -6012,6 +6099,43 @@ def fit_device(
                 if hst[5] != Float32(0):
                     iters = Int(hst[8])
                     break
+        if len(hfp) > BAYES_FP_WORDS - 1 and hfp[BAYES_FP_WORDS - 1] != Float32(0):
+            # compute_score's final entry (lane w520-s1a; the host's `bayes_ridge_fit` tail): the stop word reopened,
+            # one residual pass of the final coefficients, then the score on one thread; only when asked
+            ctx.enqueue_function[bayes_score_open_kernel](dstate.unsafe_ptr(), grid_dim=1, block_dim=1)
+            var tr = 0
+            while True:
+                var nonce = wit2.begin()
+                ctx.enqueue_function[bayes_resid_kernel](
+                    dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), dfw.unsafe_ptr(), dout.unsafe_ptr(),
+                    dstate.unsafe_ptr(), drows.unsafe_ptr(), wit2.p(), Int32(0), nonce,
+                    grid_dim=_xg_blocks(n), block_dim=XG_TPB,
+                )
+                if c1parts:
+                    ctx.enqueue_function[c1_sq_parts_kernel](
+                        drows.unsafe_ptr(), Int32(n), dstate.unsafe_ptr(), Int32(-1), Int32(0), Int32(0),
+                        dparts.unsafe_ptr(), wit2.p(), Int32(_xg_blocks(n)), nonce,
+                        grid_dim=fold_blocks(n), block_dim=C1_TPB,
+                    )
+                else:
+                    ctx.enqueue_function[bayes_part_kernel](
+                        drows.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(sw), dparts.unsafe_ptr(),
+                        dstate.unsafe_ptr(), wit2.p(), Int32(_xg_blocks(n)), nonce,
+                        grid_dim=_xg_blocks(fold_blocks(n)), block_dim=XG_TPB,
+                    )
+                if wit2.ok(ctx, _xg_blocks(n) + pblocks, "Bayes final residuals"):
+                    break
+                tr += 1
+                if tr >= WITNESS_TRIES:
+                    wit2.fail()
+            var nsc = wit2.begin()
+            ctx.enqueue_function[bayes_score_final_kernel](
+                dfw.unsafe_ptr(), dout.unsafe_ptr(), dfp.unsafe_ptr(), Int32(d), Int32(ynb), dparts.unsafe_ptr(),
+                dstate.unsafe_ptr(), Int32(-1 if dev_iters else iters), wit2.p(), Int32(0), nsc,
+                grid_dim=1, block_dim=1,
+            )
+            if not wit2.ok(ctx, 1, "Bayes final score"):
+                wit2.fail()
         var nf = wit2.begin()
         if dev_iters:
             ctx.enqueue_function[c1_bayes_finish_kernel](

@@ -4233,6 +4233,11 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     calibrators. A failing fit raises the first failing fold's words in
     fold order (GaussianProcessClassifier's one-class words with the label
     suffix its fit door adds, `_cal_fit_words`)."""
+    if call[].weights.rows > 0:
+        # lane w520-s1: scikit-learn's fit(X, y, sample_weight=None) takes the keyword; the weighted fold fits and
+        # weighted calibrators are not implemented, so a given weight is refused, never ignored
+        raise Error("NotImplementedError: mojolearn CalibratedClassifierCV: sample_weight is not implemented; fit "
+            + "without it (each fold's classifier and calibrators are fitted unweighted)")
     var k = call[].classes
     if k < 2:
         raise Error("y has fewer than 2 classes")

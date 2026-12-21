@@ -61,12 +61,14 @@ def _plan(unit: Int) raises -> MemberPlan:
     var intercept = 1.0 if unit % 2 == 0 else 0.0
     if unit < 2:
         plan.kind = 4
-        # [kind 4, fit_intercept, max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, alpha_init None, lambda_init None]
-        plan.params = [4.0, intercept, 300.0, 1e-3, 1e-6, 1e-6, 1e-6, 1e-6, -1.0, -1.0]
+        # [kind 4, fit_intercept, max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, alpha_init None, lambda_init None,
+        #  compute_score False]
+        plan.params = [4.0, intercept, 300.0, 1e-3, 1e-6, 1e-6, 1e-6, 1e-6, -1.0, -1.0, 0.0]
     else:
         plan.kind = 5
-        # [kind 5, fit_intercept, max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, threshold_lambda]
-        plan.params = [5.0, intercept, 300.0, 1e-3, 1e-6, 1e-6, 1e-6, 1e-6, 1e4]
+        # [kind 5, fit_intercept, max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, threshold_lambda,
+        #  compute_score False]
+        plan.params = [5.0, intercept, 300.0, 1e-3, 1e-6, 1e-6, 1e-6, 1e-6, 1e4, 0.0]
     plan.route = route
     var probe = MemberCall(route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)

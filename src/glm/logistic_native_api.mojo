@@ -46,7 +46,6 @@ struct QnFoldResult(Copyable, Movable):
     var range_error: Int
 
 
-@fieldwise_init
 struct QnFitRequest(Copyable, Movable):
     var x: Int
     var y: Int
@@ -68,6 +67,36 @@ struct QnFitRequest(Copyable, Movable):
     var gradient_tolerance: Float64
     var change_tolerance: Float64
     var svr_epsilon: Float64
+    # THE WARM START (lane w520-s1, LogisticRegression's warm_start): the solver starts from the words already at
+    # `coefficients` (its own layout, the previous fit's weight block) instead of zeros. False: the cold start every
+    # caller had (cuML's `solvers/qn.pyx:552-554`).
+    var warm: Bool
+
+    def __init__(out self, x: Int, y: Int, coefficients: Int, info: Int, weights: Int, status: Int, rows: Int,
+                 features: Int, classes: Int, max_iter: Int, linesearch_max_iter: Int, memory: Int, intercept: Bool,
+                 normalized: Bool, loss: Int, l1: Float64, l2: Float64, gradient_tolerance: Float64,
+                 change_tolerance: Float64, svr_epsilon: Float64, warm: Bool = False):
+        self.x = x
+        self.y = y
+        self.coefficients = coefficients
+        self.info = info
+        self.weights = weights
+        self.status = status
+        self.rows = rows
+        self.features = features
+        self.classes = classes
+        self.max_iter = max_iter
+        self.linesearch_max_iter = linesearch_max_iter
+        self.memory = memory
+        self.intercept = intercept
+        self.normalized = normalized
+        self.loss = loss
+        self.l1 = l1
+        self.l2 = l2
+        self.gradient_tolerance = gradient_tolerance
+        self.change_tolerance = change_tolerance
+        self.svr_epsilon = svr_epsilon
+        self.warm = warm
 
 
 @fieldwise_init
@@ -122,7 +151,7 @@ def qn_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     var floats = 0
     if operation == QN_NATIVE_FIT:
         addresses = 6
-        integers = 9
+        integers = 10  # the tenth: THE WARM START (QnFitRequest.warm, lane w520-s1)
         floats = 5
     elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
         addresses = 4
@@ -152,7 +181,7 @@ def qn_native_dispatch[K: QnNativeKernels](operation: Int, aa: Int, na: Int,
         if operation == QN_NATIVE_FIT:
             value = K.fit(QnFitRequest(a[0], a[1], a[2], a[3], a[4], a[5],
                 p[0], p[1], p[2], p[3], p[4], p[5], p[6] != 0, p[7] != 0,
-                p[8], f[0], f[1], f[2], f[3], f[4]))
+                p[8], f[0], f[1], f[2], f[3], f[4], p[9] != 0))
         elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
             K.query(operation, QnQueryRequest(a[0], a[1], a[2], a[3],
                 p[0], p[1], p[2], p[3] != 0, p[4] != 0))
@@ -178,9 +207,9 @@ struct QnNativeDriver(Copyable, Movable):
     def fit(self, request: QnFitRequest) raises -> Int:
         var addresses: Array[Int, 6] = [request.x, request.y,
             request.coefficients, request.info, request.weights, request.status]
-        var ints: Array[Int, 9] = [request.rows, request.features,
+        var ints: Array[Int, 10] = [request.rows, request.features,
             request.classes, request.max_iter, request.linesearch_max_iter,
-            request.memory, Int(request.intercept), Int(request.normalized), request.loss]
+            request.memory, Int(request.intercept), Int(request.normalized), request.loss, Int(request.warm)]
         var floats: Array[Float64, 5] = [request.l1, request.l2,
             request.gradient_tolerance, request.change_tolerance, request.svr_epsilon]
         return native_descriptor_call_fixed(self.entry, QN_NATIVE_FIT, addresses, ints, floats)

@@ -993,6 +993,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # this integer value as their language's None; manifest only). (lane thin7-core: lack-b3 W-DICT's
                   # "dict_keys" / "dict_types_of" are the core's "mapping" container with "item_types_of" now)
                   "none_negative", "state_blocks", "none_sentinel",
+                  # lane w520-s1a: a labels_dict whose kept labels hold their own tables, each table's first two
+                  # extents the rows and columns of the named attribute (SchemaAttribute.label_table_at)
+                  "label_tables_like",
                   # lane integ2 (nn2b2 W2; manifest only, the C reader refuses naming get_params): the construction's
                   # value of that name, the class's constant text
                   "param", "class_value",
@@ -5821,6 +5824,14 @@ def container_lines(e, a, k):
             raise SchemaError("%s.%s: a %s container's keys_from names an attribute of the estimator"
                               % (e["name"], a["name"], a["container"]))
         out.append("    a%d.keys_from_at = %d" % (k, names.index(a["keys_from"])))  # lane thin4-core: its ends
+    if "label_tables_like" in a:
+        # lane w520-s1a: a labels_dict whose kept labels hold their own tables (LogisticRegressionCV.coefs_paths_),
+        # each table's first two extents the rows and columns of the named attribute (core SchemaAttribute
+        # .label_table_at, core/member_container_result.mojo `_labels_tables`)
+        if a.get("container") != "labels_dict" or a["label_tables_like"] not in names:
+            raise SchemaError("%s.%s: label_tables_like goes with a labels_dict container and names an attribute of "
+                              "the estimator" % (e["name"], a["name"]))
+        out.append("    a%d.label_table_at = %d" % (k, names.index(a["label_tables_like"])))
     shape = a.get("csr_shape") or []
     for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
         if src != "rows":

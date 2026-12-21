@@ -52,7 +52,9 @@ vdf-scope-linear4, core/linear_score_run.mojo `member_r2_score_slot`).
 
 Fitted-state blocks (EXPORT / IMPORT), in index order: 0
 `MEMBER_BLOCK_COEF` float32 1 x features; 1 `MEMBER_BLOCK_SCALARS` float64
-[intercept, n_iter]. An import needs both.
+[intercept, n_iter]; 2 `CD_BLOCK_DUAL_GAP` (`MEMBER_BLOCK_FAMILY`) float64 1 x 1, `dual_gap_` (lane w520-s1a:
+scikit-learn's stopping rule, solver/impl/cd.mojo `cd_sweep_candidate`). An import needs the first two; a state
+saved without the third answers AttributeError for dual_gap_.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
@@ -69,6 +71,7 @@ from core.member_abi import (
     MEMBER_GIL_FREE,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_X_F_ORDER,
+    MEMBER_BLOCK_FAMILY,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_CD
@@ -103,6 +106,9 @@ struct CdMemberSlot(Copyable, Movable, Defaultable):
     var coef: List[Float32]
     # [intercept (the float32 info word), n_iter]
     var scalars: List[Float64]
+    # dual_gap_ (lane w520-s1a): the fit's last duality gap over the rows (the second info word), one word after a
+    # fit or an import that brought it; empty for a state saved before it existed
+    var gap: List[Float64]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -110,19 +116,25 @@ struct CdMemberSlot(Copyable, Movable, Defaultable):
         self.features = 0
         self.coef = List[Float32]()
         self.scalars = List[Float64]()
+        self.gap = List[Float64]()
 
     def forget(mut self):
         self.fitted = False
         self.features = 0
         self.coef = List[Float32]()
         self.scalars = List[Float64]()
+        self.gap = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as CdMemberStore /
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
 # freed after the unlock). V3: the store became MemberStoreTable[CdMemberSlot] (generation / live moved from the slot
 # to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[CdMemberSlot, "MojolearnCdMemberStoreV3", 3, "coordinate-descent", _CHUNK, _INDEX_SPAN]
+# V4 (lane w520-s1a): CdMemberSlot gained `gap`; name and version moved together.
+comptime _STORE = MemberStore[CdMemberSlot, "MojolearnCdMemberStoreV4", 4, "coordinate-descent", _CHUNK, _INDEX_SPAN]
+#: dual_gap_ (lane w520-s1a; core/schema/cd.json "block": "FAMILY"): float64 1 x 1, a training record the SAVE walk
+#: carries after COEF and SCALARS; a state saved before it holds none and reading dual_gap_ raises AttributeError
+comptime CD_BLOCK_DUAL_GAP = MEMBER_BLOCK_FAMILY
 comptime _SlotP = MutPointer[CdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -187,7 +199,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var p = slot[].params.copy()
     slot[].forget()
     var coef = List[Float32](length=d, fill=0.0)
-    var info = List[Float32](length=1, fill=0.0)
+    var info = List[Float32](length=2, fill=0.0)  # [intercept, dual_gap_] (solver/estimator.mojo `cd_fit_host`)
     # A C-order design of more than one column is read as it is (the device
     # transposes it); one column is the same words in F order; an F-order
     # design (MEMBER_X_F_ORDER, the public door's copy) is read as F order.
@@ -196,6 +208,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5])
     var n_iter = xl_cd_fit_run(request)
     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
+    slot[].gap = [Float64(info[1])]  # dual_gap_ (lane w520-s1a)
     _ = info^
     slot[].coef = coef^
     slot[].features = d
@@ -278,18 +291,24 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var block = call[].block
+    var count = 3 if len(slot[].gap) == 1 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= 2:
-            raise Error("member ABI: a " + _name(slot) + " member state has 2 fitted blocks")
-        block = MEMBER_BLOCK_COEF if block == 0 else MEMBER_BLOCK_SCALARS
+        if block < 0 or block >= count:
+            raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+        block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else CD_BLOCK_DUAL_GAP)
     if block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(Int(slot[].coef.unsafe_ptr()), 1, slot[].features)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == CD_BLOCK_DUAL_GAP:
+        if len(slot[].gap) != 1:
+            # a state saved before dual_gap_ existed (scikit-learn's words for an attribute a model does not have)
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'dual_gap_'")
+        call[].dst = MemberMatrix(Int(slot[].gap.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = count
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
@@ -309,6 +328,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].fitted = False
         slot[].scalars = List[Float64](length=2, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=2)
+    elif call[].block == CD_BLOCK_DUAL_GAP:
+        # dual_gap_ (lane w520-s1a): optional, one host float64 word as `_export` gives it
+        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
+            raise Error("member ABI: the " + estimator + " dual_gap_ block is 1 host float64 word")
+        slot[].gap = [_F64P(unsafe_from_address=call[].x.data)[0]]
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
