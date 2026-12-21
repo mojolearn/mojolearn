@@ -651,7 +651,7 @@ def _chol_sym_ok(a: List[Float32], n: Int, tol: Float32) -> Bool:
     return True
 
 
-def chol_validate_matrix(a: List[Float32], n: Int, what: String) raises:
+def chol_validate_matrix(a: List[Float32], n: Int, what: String, check_finite: Bool = True) raises:
     """**DEVIATION 1638.** Finite and symmetric, on the HOST, before any
     upload. Names the cell and both values by bits.
 
@@ -679,7 +679,10 @@ def chol_validate_matrix(a: List[Float32], n: Int, what: String) raises:
             + " row-major matrix needs "
             + String(n * n)
         )
-    for i in range(n):
+    # check_finite False (scipy.linalg.cholesky / cho_factor with check_finite=False, audit w530-t6a): no scan; a
+    # non-finite value reaches the factor, whose pivot test reports it as LAPACK potrf does, and a NaN in a result is
+    # written as the one NaN word where it leaves (core/nan_canon.mojo, the publishing pass)
+    for i in range(n if check_finite else 0):
         for j in range(n):
             var v = a[i * n + j]
             if v != v:

@@ -172,7 +172,7 @@ def chol_host_validate_jitter(jitter: Float32) raises:
     # scikit-learn's estimator checks (alpha=0.01) and every user ridge fail.
 
 
-def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
+def chol_host_validate_matrix(a: List[Float32], n: Int, what: String, check_finite: Bool = True) raises:
     """`potrf.mojo::chol_validate_matrix`: finite and symmetric within the
     pinned relative tolerance, naming the cell. Host code on both paths."""
     if n <= 0:
@@ -193,7 +193,9 @@ def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
             + " row-major matrix needs "
             + String(n * n)
         )
-    for i in range(n):
+    # check_finite False (scipy.linalg.cholesky / cho_factor with check_finite=False, audit w530-t6a): no scan; a
+    # NaN or an infinity then reaches the factor, whose pivot test `not (s > 0)` reports it as LAPACK potrf does
+    for i in range(n if check_finite else 0):
         for j in range(n):
             var v = a[i * n + j]
             if v != v:
@@ -251,12 +253,12 @@ def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
                 )
 
 
-def chol_host_potrf(a_in: List[Float32], n: Int, jitter: Float32) raises -> CholHostFactor:
+def chol_host_potrf(a_in: List[Float32], n: Int, jitter: Float32, check_finite: Bool = True) raises -> CholHostFactor:
     """`cholesky/estimator.mojo::cholesky_factor_host`, on the host: validate,
     ridge, factor in `potrf_lower`'s panel order, log-determinant when the
     factorization succeeded. The stage table in this file's header gives
     the device line of every step."""
-    chol_host_validate_matrix(a_in, n, String("the matrix"))
+    chol_host_validate_matrix(a_in, n, String("the matrix"), check_finite)
     chol_host_validate_jitter(jitter)
     return chol_host_factor_lower(a_in, n, jitter)
 
@@ -468,7 +470,7 @@ def chol_host_trsm_upper(
 
 
 def chol_host_solve(
-    factor: CholHostFactor, b: List[Float32], nrhs: Int
+    factor: CholHostFactor, b: List[Float32], nrhs: Int, check_finite: Bool = True
 ) raises -> List[Float32]:
     """`cholesky/estimator.mojo::cholesky_solve_host`: the same three
     refusals in the same order, then `cho_solve` (forward, then back)."""
@@ -501,7 +503,8 @@ def chol_host_solve(
             + " needs "
             + String(n * nrhs)
         )
-    for i in range(len(b)):
+    # check_finite False (scipy.linalg.cho_solve, audit w530-t6a): no scan, a NaN propagates as LAPACK potrs lets it
+    for i in range(len(b) if check_finite else 0):
         var v = b[i]
         if v != v:
             raise Error(
@@ -522,13 +525,14 @@ def chol_host_factor_run(
     jitter: Float32,
     lp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    check_finite: Bool = True,
 ) raises -> Int:
     """The GIL-free half of `cholesky_factor_binding`: `chol_host_potrf`, the factor written to `lp` and
     info, nb, logdet, jitter (the GPU binding's order) to `sp`; returns info. The one body of
     gaussian_process/host/gp_host_fit_entries.mojo `_cholesky_factor_run` and x_decomp/linalg_host_impl.mojo
     `cholesky_factor_host_run`, byte-identical until lane dedup-core (2026-12-10); both import it under those
     names. Once per factor call."""
-    var f = chol_host_potrf(a, n, jitter)
+    var f = chol_host_potrf(a, n, jitter, check_finite)
     for i in range(n * n):
         lp.unsafe_store(i, f.l[i])
     # info, nb, logdet, jitter -- the GPU binding's order.

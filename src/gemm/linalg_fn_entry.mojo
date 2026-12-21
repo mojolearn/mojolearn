@@ -1542,8 +1542,9 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
 # lower one, a stack of matrices one factor each, and SciPy's refusals in its words. Every copy here is a parallel
 # data move over the caller's host words (`_lin_move`); nothing is computed on the host for a GPU column.
 #
-# Differences from SciPy, each stated in the function's doc: float32 results (float64 input is cast once); a
-# non-finite matrix is refused by the factor even with check_finite=False; overwrite_a / overwrite_b are accepted and
+# Differences from SciPy, each stated in the function's doc: float32 results (float64 input is cast once);
+# check_finite=False skips every finite scan, as SciPy's does (a NaN reaching the factor's pivot is its LinAlgError, as
+# LAPACK potrf's; a NaN in an answer is published as the one NaN word); overwrite_a / overwrite_b are accepted and
 # never write the caller's array; cho_factor's unused triangle is zero (SciPy's with overwrite_a=False).
 
 comptime _MOVE_COPY = 0
@@ -1680,7 +1681,9 @@ def _cholesky_into(a: _IntP, q: _IntP, with_lower: Bool) raises:
             else:
                 _lin_move[_MOVE_SYM_UPPER](src + m * cells, sym_at, n)
             var addresses: List[Int] = [Int(sym_at), Int(factor_at), Int(scalars.unsafe_ptr())]
-            var params: List[Int] = [n, no_ridge]
+            # check_finite 0 to the factor (audit w530-t6a): SciPy's scan, when asked for, ran above over the whole of
+            # a, so the factor's own scan of the symmetric copy would be the same probe twice; when not asked for, none
+            var params: List[Int] = [n, no_ridge, 0]
             var info = _lin_call(lin, LIN_OP_CHOL_FACTOR, addresses, params)
             if info != 0:
                 raise Error("LinAlgError: " + String(info) + "-th leading minor of the array is not positive definite")
@@ -1776,8 +1779,9 @@ def _cho_solve(a: _IntP, q: _IntP) raises:
         var c_at = _f32_at(a, 0)
         var b_at = _f32_at(a, 1)
         var x_at = _F32P(unsafe_from_address=Int(x.unsafe_ptr()))
-        # the estimator's solve words: a complete factor (info 0); nb, logdet and jitter are not read by a solve
-        var params: List[Int] = [n, nrhs, 0, 0, 0, 0]
+        # the estimator's solve words: a complete factor (info 0); nb, logdet and jitter are not read by a solve; the
+        # last word, check_finite 0 (audit w530-t6a): SciPy's scan of b and c ran above when asked for, never twice
+        var params: List[Int] = [n, nrhs, 0, 0, 0, 0, 0]
         for m in range(items):  # driver-loop: over the broadcast stack's items (each solve is parallel in its table)
             var l_at = c_at + _bcast_index(m, out_batch, c_batch) * cells
             if not lower:

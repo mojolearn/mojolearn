@@ -183,18 +183,21 @@ def linalg_chol_device_address(op: Int, a: List[Int], p: List[Int]) raises -> In
     if len(a) != 3:
         raise Error("linalg native ABI: invalid " + ("cholesky_factor" if op == 32 else "cholesky_solve") + " address count")
     if op == 32:
-        if len(p) != 2:
-            raise Error("cholesky_factor: params must contain 2 values (n, jitter), got " + String(len(p)))
+        if len(p) != 2 and len(p) != 3:
+            raise Error("cholesky_factor: params must contain 2 values (n, jitter) and an optional check_finite, got "
+                        + String(len(p)))
         var n = p[0]
         if n < 1 or n > 46340:
             raise Error("cholesky_factor: n must be in [1, 46340] so n * n cells stay addressable, got " + String(n))
         var source = read_f32(a[0], n * n)
         var info = cholesky_factor_run(source, n, Float32(bitcast[DType.float64](Int64(p[1]))), f32_ptr(a[1]),
-                                       MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2]))
+                                       MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2]),
+                                       len(p) < 3 or p[2] != 0)  # p[2]: SciPy's check_finite (audit w530-t6a)
         _ = source^
         return info
-    if len(p) != 6:
-        raise Error("cholesky_solve: params must contain 6 values (n, nrhs, info, nb, logdet, jitter), got "
+    if len(p) != 6 and len(p) != 7:
+        raise Error("cholesky_solve: params must contain 6 values (n, nrhs, info, nb, logdet, jitter) and an optional "
+                    + "check_finite, got "
                     + String(len(p)))
     var n = p[0]
     var nrhs = p[1]
@@ -203,7 +206,7 @@ def linalg_chol_device_address(op: Int, a: List[Int], p: List[Int]) raises -> In
     var b = read_f32(a[1], n * nrhs)
     var factor = CholeskyFactor(l^, n, p[2], Float32(bitcast[DType.float64](Int64(p[4]))), p[3],
                                 Float32(bitcast[DType.float64](Int64(p[5]))))
-    cholesky_solve_run(factor, b, nrhs, f32_ptr(a[2]))
+    cholesky_solve_run(factor, b, nrhs, f32_ptr(a[2]), len(p) < 7 or p[6] != 0)  # p[6]: check_finite (audit w530-t6a)
     _ = factor^
     _ = b^
     return 0

@@ -154,6 +154,7 @@ def cholesky_factor_host(
     jitter: Float32,
     panel_tpb: Int = CHOL_PANEL_TPB,
     elem_tpb: Int = CHOL_ELEM_TPB,
+    check_finite: Bool = True,
 ) raises -> CholeskyFactor:
     """`A = L L^T`, host in and host out, one shot.
 
@@ -170,7 +171,7 @@ def cholesky_factor_host(
 
     NO `nb` ARGUMENT. See this file's header, point 3.
     """
-    chol_validate_matrix(a, n, "the matrix")
+    chol_validate_matrix(a, n, "the matrix", check_finite)
     chol_validate_jitter(jitter)
     var nb = chol_nb_for(n, CHOL_NB_PINNED)
 
@@ -421,6 +422,7 @@ def cholesky_solve_host(
     b: List[Float32],
     nrhs: Int,
     solve_tpb: Int = CHOL_SOLVE_TPB,
+    check_finite: Bool = True,
 ) raises -> List[Float32]:
     """`A X = B` given the factor. `b` is `n x nrhs` row-major; the return is
     `X` in the same shape. cuSOLVER's `potrs`.
@@ -458,7 +460,8 @@ def cholesky_solve_host(
             + " needs "
             + String(n * nrhs)
         )
-    for i in range(len(b)):
+    # check_finite False (scipy.linalg.cho_solve, audit w530-t6a): no scan, a NaN propagates as LAPACK potrs lets it
+    for i in range(len(b) if check_finite else 0):
         var v = b[i]
         if v != v:
             raise Error(
@@ -501,10 +504,11 @@ def cholesky_factor_run(
     jitter: Float32,
     lp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    check_finite: Bool = True,
 ) raises -> Int:
     """`cholesky_factor_host`, its factor copied to `lp` and info, nb, logdet, jitter (in that order, each widened
     to float64 exactly) to `sp`; returns info. Once per factor call."""
-    var f = cholesky_factor_host(a, n, jitter)
+    var f = cholesky_factor_host(a, n, jitter, check_finite=check_finite)
     copy_f32(f.l.unsafe_ptr(), lp, n * n)
     sp.unsafe_store(0, Float64(f.info))
     sp.unsafe_store(1, Float64(f.nb))
@@ -518,9 +522,10 @@ def cholesky_solve_run(
     b: List[Float32],
     nrhs: Int,
     xp: MutPointer[Float32, MutUntrackedOrigin],
+    check_finite: Bool = True,
 ) raises:
     """`cholesky_solve_host`, X copied to `xp` (n x nrhs). Once per solve call."""
-    var x = cholesky_solve_host(factor, b, nrhs)
+    var x = cholesky_solve_host(factor, b, nrhs, check_finite=check_finite)
     copy_f32(x.unsafe_ptr(), xp, factor.n * nrhs)
 
 
