@@ -56,20 +56,29 @@ def _release(tmp_path, monkeypatch, **args):
 def _doc(outcomes=None, exit_code=0):
     outcomes = outcomes or {"layer:ssd_scan": "NOT_ON_COLUMN"}
     cells = [dict(kind=1, lane=lane, outcome=outcomes.get(lane, "MATCHED"), digest="%064x" % i,
-                  reference="%064x" % i, ns=10) for i, lane in enumerate(LANES)]
+                  expected="f" * 64 if outcomes.get(lane) == "DIFFERS" else "%064x" % i, ns=10)
+             for i, lane in enumerate(LANES)]
     counts = {"matched": sum(c["outcome"] == "MATCHED" for c in cells),
               "not_on_column": sum(c["outcome"] == "NOT_ON_COLUMN" for c in cells)}
+    # (audit w525a) the column tool's merged document says the machine it ran on (core_verify_merge.py)
     return {"format": "mojolearn.core-verify-evidence.v1", "cells": cells, "counts": counts, "exit": exit_code,
             "verdict": "VERIFIED" if exit_code == 0 else "MISMATCH",
-            "provenance": dict(version=VERSION, numeric_mode="identical", device_code=1, vendor="cpu")}
+            "provenance": dict(version=VERSION, numeric_mode="identical", device_code=1, vendor="cpu"),
+            "machine": {"system": "Darwin", "arch": "arm64"}}
 
 
-def _machine(r, wheel, **more):
+def _machine(r, wheel, token, **more):
     return dict(dict(column=ARM, system="Darwin", arch="arm64", cpu_name="Apple M1 (Virtual)", cores="3",
                      mem_kb=str(7 * 1048576), runner_label="macos-15", imageos="macos15", imageversion="20261215",
-                     ref=COMMIT, release=VERSION, tag=r.gate_tag, wheel_name=WHEEL,
+                     ref=COMMIT, release=VERSION, tag=r.gate_tag, wheel_name=WHEEL, token=token,
                      wheel_sha256=RC.sha256(wheel), lib_file="libmojolearn_core.dylib", lib_sha=LIB_SHA, workers="1",
                      busy="mean 2.8, max 3.0", rc="0"), **more)
+
+
+def _owed(r, token):
+    """The step's record after its dispatch with TOKEN, and the run's whole run-name."""
+    r.state["steps"]["cpu-runners"] = dict(status="owed", line="x", tokens={ARM: token})
+    return "cpu-column %s %s %s %s" % (ARM, VERSION, COMMIT, token)
 
 
 def _gh(monkeypatch, listed, artifact):
@@ -101,7 +110,7 @@ def test_the_arm_column_is_dispatched_once_with_the_sealed_package_and_read_by_i
         r.step_cpu_runners()
     dispatch = calls[-1]
     token = r.state["steps"]["cpu-runners"]["tokens"][ARM]
-    assert dispatch[:4] == ["gh", "workflow", "run", RC.CPU_COLUMN_WORKFLOW] and len(token) == 12
+    assert dispatch[:4] == ["gh", "workflow", "run", RC.CPU_COLUMN_WORKFLOW] and re.fullmatch("[0-9a-f]{16}", token)
     assert dispatch[dispatch.index("--ref") + 1] == r.freeze_branch
     given = dict(dispatch[i + 1].split("=", 1) for i, a in enumerate(dispatch) if a == "-f")
     assert given == dict(column=ARM, runner="macos-15", ref=COMMIT, release=VERSION, tag=r.gate_tag,
@@ -111,14 +120,19 @@ def test_the_arm_column_is_dispatched_once_with_the_sealed_package_and_read_by_i
     for runs, raises, match in (
             ([], RC.Owed, "is not listed yet"),
             ([dict(databaseId=90, displayTitle=title, status="in_progress")], RC.Owed, "run 90 is in_progress"),
+            # (audit w525a) a run that only shares the token as a word, or names another commit, is not this run
+            ([dict(databaseId=89, displayTitle="cpu-column %s %s %s %s" % (ARM, VERSION, "f" * 40, token),
+                   status="completed", conclusion="success"),
+              dict(databaseId=88, displayTitle="other " + token, status="completed", conclusion="success")],
+             RC.Owed, "is not listed yet"),
             ([dict(databaseId=90, displayTitle=title, status="completed", conclusion="success")] * 2, RC.Failed,
-             "2 cpu-column.yml runs carry the token")):
+             "2 cpu-column.yml runs are named")):
         listed.append(runs)
         with pytest.raises(raises, match=match):
             r.step_cpu_runners()
     assert sum(c[:3] == ["gh", "workflow", "run"] for c in calls) == 1   # dispatched once
     listed.append([dict(databaseId=91, displayTitle=title, status="completed", conclusion="success")])
-    artifact.append((_machine(r, wheel), _doc()))
+    artifact.append((_machine(r, wheel, token), _doc()))
     line = r.step_cpu_runners()
     assert line.startswith("%s column verified on Darwin arm64 (Apple M1 (Virtual), 3 cores, 7 GiB" % ARM)
     assert "3 verify tests, 2 matched the recorded references, 1 not on this column (GPU-only)" in line
@@ -148,32 +162,70 @@ def test_an_unchanged_macos_cpu_library_is_carried_and_nothing_is_dispatched(tmp
 
 def test_a_test_that_differs_on_arm_fails_naming_it_and_is_never_kept(tmp_path, monkeypatch):
     r, wheel = _release(tmp_path, monkeypatch)
-    r.state["steps"]["cpu-runners"] = dict(status="owed", line="x", tokens={ARM: "a" * 12})
-    title = "cpu-column %s %s %s %s" % (ARM, VERSION, COMMIT, "a" * 12)
+    title = _owed(r, "a" * 16)
     listed = [[dict(databaseId=92, displayTitle=title, status="completed", conclusion="failure")]]
-    artifact = [(_machine(r, wheel, rc="1"), _doc({"estimator:KMeans": "DIFFERS"}, exit_code=1))]
+    artifact = [(_machine(r, wheel, "a" * 16, rc="1"), _doc({"estimator:KMeans": "DIFFERS"}, exit_code=1))]
     _gh(monkeypatch, listed, artifact)
+    # named with both digests (the first 16 hex: the run's own digest, then the recorded reference)
     with pytest.raises(RC.Failed, match=r"1 of 3 verify tests did not match the recorded references: "
-                                        r"estimator:KMeans \(DIFFERS\)") as e:
+                                        r"estimator:KMeans \(DIFFERS, digest 0{16}, reference f{16}\)") as e:
         r.step_cpu_runners()
     assert e.value.kind == "product"
     assert not (r.rel / "reports" / ("%s.json" % ARM)).exists() and "column:" + ARM not in (r.state.get("carry") or {})
+
+
+@pytest.mark.parametrize("conclusion", ["cancelled", "timed_out", "startup_failure", "skipped", None])
+def test_a_cancelled_or_timed_out_run_is_a_failure_never_green(tmp_path, monkeypatch, conclusion):
+    # (audit w525a) nothing of its artifact is read, even a green-looking one
+    r, wheel = _release(tmp_path, monkeypatch)
+    title = _owed(r, "c" * 16)
+    listed = [[dict(databaseId=94, displayTitle=title, status="completed", conclusion=conclusion)]]
+    calls = _gh(monkeypatch, listed, [(_machine(r, wheel, "c" * 16), _doc())])
+    with pytest.raises(RC.Failed, match="ended %s, not success" % conclusion) as e:
+        r.step_cpu_runners()
+    assert e.value.kind == "infrastructure" and "--retry cpu-runners" in str(e.value)
+    assert not any(c[:3] == ["gh", "run", "download"] for c in calls)
+    assert not (r.rel / "reports" / ("%s.json" % ARM)).exists()
 
 
 @pytest.mark.parametrize("wrong, words", [
     (dict(arch="x86_64"), "arch 'x86_64', not 'arm64'"),
     (dict(system="Linux"), "system 'Linux', not 'Darwin'"),
     (dict(wheel_sha256="0" * 64), "wheel_sha256"),
+    (dict(wheel_name="mojolearn-0.9.2-py3-none-macosx_14_0_arm64.whl"), "wheel_name"),
     (dict(ref="f" * 40), "ref"),
+    (dict(release="0.9.1"), "release '0.9.1', not '0.9.2'"),
+    (dict(tag="gate-inputs-0.9.2-000000000000"), "tag"),
+    (dict(token="d" * 16), "token"),
     (dict(lib_sha="2" * 64),
      "the installed libmojolearn_core.dylib is 222222222222, the sealed package's 111111111111"),
 ])
 def test_a_run_that_is_not_this_column_of_this_package_is_refused(tmp_path, monkeypatch, wrong, words):
     r, wheel = _release(tmp_path, monkeypatch)
-    r.state["steps"]["cpu-runners"] = dict(status="owed", line="x", tokens={ARM: "b" * 12})
-    title = "cpu-column %s %s %s %s" % (ARM, VERSION, COMMIT, "b" * 12)
+    title = _owed(r, "b" * 16)
     listed = [[dict(databaseId=93, displayTitle=title, status="completed", conclusion="success")]]
-    _gh(monkeypatch, listed, [(_machine(r, wheel, **wrong), _doc())])
+    _gh(monkeypatch, listed, [(_machine(r, wheel, "b" * 16, **wrong), _doc())])
+    with pytest.raises(RC.Failed, match=re.escape(words)):
+        r.step_cpu_runners()
+    assert not (r.rel / "reports" / ("%s.json" % ARM)).exists()
+
+
+@pytest.mark.parametrize("change, words", [
+    (dict(machine={"system": "Linux", "arch": "x86_64"}), "ran on Linux x86_64, not the cpu-arm64-macos column's"),
+    (dict(machine=None), "says no machine"),
+    (dict(provenance=dict(version=VERSION, numeric_mode="identical", device_code=3, vendor="metal")),
+     "device_code 3, not the host library's 1"),
+    (dict(provenance=dict(version=VERSION, numeric_mode="fast", device_code=1, vendor="cpu")), "a 'fast' library"),
+    (dict(provenance=dict(version="0.9.1", numeric_mode="identical", device_code=1, vendor="cpu")),
+     "version 0.9.1, not 0.9.2"),
+])
+def test_an_evidence_document_that_is_not_the_arm_columns_is_refused(tmp_path, monkeypatch, change, words):
+    # (audit w525a) the document itself: the host library, identical, this version, on the column's machine
+    r, wheel = _release(tmp_path, monkeypatch)
+    title = _owed(r, "e" * 16)
+    doc = {k: v for k, v in dict(_doc(), **change).items() if v is not None}
+    listed = [[dict(databaseId=95, displayTitle=title, status="completed", conclusion="success")]]
+    _gh(monkeypatch, listed, [(_machine(r, wheel, "e" * 16), doc)])
     with pytest.raises(RC.Failed, match=re.escape(words)):
         r.step_cpu_runners()
     assert not (r.rel / "reports" / ("%s.json" % ARM)).exists()
@@ -189,7 +241,10 @@ def test_the_package_must_be_the_sealed_one_and_the_runner_is_its_tag_floor(tmp_
     wheel.write_bytes(b"other bytes")
     with pytest.raises(RC.Failed, match="is not the bytes sealed on"):
         r.step_cpu_runners()
-    assert RC.Release.runner_label("macos", Path("mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl")) == "macos-26"
+    # (audit w525a) only GitHub's free standard macOS labels: a wheel whose floor is macOS 26 has no such runner
+    with pytest.raises(RC.Failed, match="not one of GitHub's free standard macOS labels"):
+        RC.Release.runner_label("macos", Path("mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl"))
+    assert RC.Release.runner_label("macos", Path("mojolearn-0.9.1-py3-none-macosx_14_0_arm64.whl")) == "macos-14"
     assert RC.Release.runner_label("macos", Path(WHEEL)) == "macos-15"
     with pytest.raises(RC.Failed, match="Intel macOS wheel"):
         RC.Release.runner_label("macos", Path("mojolearn-0.9.2-py3-none-macosx_15_0_x86_64.whl"))
@@ -211,6 +266,28 @@ def test_the_step_and_its_workflow_are_one_mechanism_for_every_github_column():
     assert "bash tools/ops/core_verify_column.sh --target host" in text
     assert "--allow-owed" not in text.split("NO --allow-owed")[-1] and "gen_verify_table" not in text
     assert "inputs.token" in text and "workflow_dispatch:" in text and "\n  push:" not in text
+    # (audit w525a) THE WORKFLOW'S OWN RULES, read from its text (it is never run here)
+    # least privilege: read only, no write anywhere
+    assert "\npermissions:\n  contents: read\n" in text and ": write" not in text
+    # every action pinned by its full commit, as the repository's other workflows pin them
+    uses = re.findall(r"uses:\s*(\S+)", text)
+    assert uses and all(re.fullmatch(r"actions/[a-z-]+@[0-9a-f]{40}", u) for u in uses), uses
+    # the free standard macOS labels only, refused by a Linux guard job BEFORE a macOS job is asked for
+    assert "runs-on: ubuntu-24.04" in text and "macos-15|macos-14) ;;" in text
+    assert "runs-on: ${{ needs.guard.outputs.runner }}" in text and "needs: guard" in text
+    assert set(RC.CPU_COLUMN_RUNNERS) == {"macos-15", "macos-14"}
+    # no runner context in a job's env (GitHub does not give it there)
+    job_env = re.findall(r"\n    env:\n((?:      .*\n)+)", text)
+    assert job_env and not any("runner." in block for block in job_env)
+    # the wheel only by its digest, hashed again; a timeout; the plan from the runner's own memory; the installed
+    # package's models handed over; every test that did not match named with both digests; the contents listed
+    assert 'select(.digest == \\"sha256:$WHEEL_SHA256\\")' in text and "releases/assets/$id" in text
+    assert "shasum -a 256" in text and re.search(r"timeout-minutes: \d+", text.split("  column:")[1])
+    assert "sysctl -n hw.memsize" in text and "MOJOLEARN_COLUMN_MEM_KB" in text and "--workers" not in text
+    assert '--models-dir "$PKG/models"' in text and 'no models directory' in text
+    assert 'digest %s reference %s' in text and "failed.txt" in text and "sys.exit(1 if bad" in text
+    assert "busy cores: $busy of $cores" in text and "CONTENTS.txt" in text
+    assert "if-no-files-found: error" in text
 
 
 def test_the_plan_shows_the_arm_column_running_then_carried(tmp_path, monkeypatch):
@@ -225,7 +302,11 @@ def test_the_plan_shows_the_arm_column_running_then_carried(tmp_path, monkeypatc
     lines = [ln for ln in r.carry_plan() if ln.strip().startswith("%s column" % ARM)]
     assert len(lines) == 1 and "CARRIED:" in lines[0]
     assert "GitHub" in RC.STATUS.MACHINE["cpu-runners"]
-    assert ("toolbox", "cpu-runners", "smoke-macos") in RC.STATUS.OVERLAP
+    # (audit w525a) it starts right after candidate seals the macOS package and overlaps the gates, the toolbox and the
+    # Apple column; only admit and publish come after it
+    assert ("cpu-runners", "gate-nvidia", "gate-amd", "toolbox", "smoke-macos") in RC.STATUS.OVERLAP
+    S = RC.STEPS.index
+    assert S("cpu-runners") == S("candidate") + 1 and S("cpu-runners") < S("toolbox") < S("smoke-macos") < S("admit")
 
 
 def test_after_a_retool_the_workflow_runs_from_a_branch_at_the_checks_commit(tmp_path, monkeypatch):
