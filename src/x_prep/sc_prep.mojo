@@ -35,20 +35,23 @@ from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
 # lane w550-a1: the special functions' element (the one body of special.<name>), FunctionTransformer's named functions
 from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
-# audit w550-a1a: the Session's one-argument element bodies (THE NAMED FUNCTIONS below): the import family's unary
-# kinds (abs, floor, ceil, round, sin, cos, sign, reciprocal, gelu, silu, leaky_relu, elu, hard_sigmoid, hard_swish,
-# clip, pow_scalar, logical_not) and the tape's unary ops (relu, sigmoid, tanh, exp, log, sqrt); both modules are
-# declared leaves of the autograd stack (tools/ops/layering.json), so the prep family links their bodies directly
-from autograd.import_ops import (
-    imp_unary_value, IMP_GELU_ERF, IMP_SILU, IMP_LEAKY_RELU, IMP_ELU, IMP_HARD_SIGMOID, IMP_HARD_SWISH, IMP_CLIP,
-    IMP_ABS, IMP_FLOOR, IMP_CEIL, IMP_ROUND, IMP_SIN, IMP_COS, IMP_SIGN, IMP_RECIPROCAL, IMP_NOT, IMP_POW_SCALAR,
+# audit w550-a1a / w550-a1b: the Session's one-argument element bodies (THE NAMED FUNCTIONS below), the CELLS only:
+# checks/numerics.mojo's activation and transcendental bodies (the ones the tape's `_unary` and the import family's
+# `imp_unary_value` call) and the import family's scalar cells (autograd/nn_extra_bodies.mojo, a declared leaf that
+# imports checks/numerics alone): never autograd/ops.mojo or autograd/import_ops.mojo, whose op kernels and
+# sequence/ops.mojo machinery the prep units have no use for
+from std.math import floor, ceil
+from checks.numerics import (
+    identical_div, identical_tanh, identical_exp, identical_log, identical_sqrt, identical_sigmoid, identical_silu,
+    identical_gelu_erf, identical_leaky_relu, identical_elu, identical_hardsigmoid, identical_hardswish,
+    identical_clamp, identical_sin, identical_cos,
 )
-from autograd.ops import _unary as nn_unary_value, RELU as NN_RELU, SQRT as NN_SQRT
-from checks.numerics import identical_div
-# audit w550-a1a: special.log_ndtr's element (the special tails' one body: float64 words, rounded once to float32)
+from autograd.nn_extra_bodies import identical_round_even, identical_abs, identical_signed_pow, unit_word
+# audit w550-a1a: special.log_ndtr's element (the special tails' one body, core/tails_d64.mojo d_log_ndtr, as
+# core/special_tails_eval.mojo `tails_eval` calls it: float64 words, rounded once to float32)
 from std.memory import bitcast
-from core.special_tails_eval import tails_eval, ST_LOG_NDTR
-from core.d64_words import D64_ZERO, dcanon
+from core.tails_d64 import d_log_ndtr
+from core.d64_words import dcanon
 from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
@@ -435,16 +438,40 @@ def sp_func_unit[CODE: Int](t: Int, f: FP, q: IP):
 
 # THE SESSION'S ELEMENTS (audit w550-a1a): FunctionTransformer's function word above the special functions' codes names
 # one of the Session's one-argument element bodies, the bodies `Session.<name>` runs on every vendor and the host:
-#   FT_IMP_BASE + k   the import family's unary kind k (autograd/import_ops.mojo `imp_unary_value`, IMP_*), with its
-#                     two float words (alpha / beta, min / max, the exponent; `ft_words`)
-#   FT_TAPE_BASE + j  the tape's unary op RELU + j (autograd/ops.mojo `_unary`: relu, sigmoid, tanh, exp, log, sqrt)
-#   FT_SQUARE         NumPy's square, x * x (the prep units' own product, `mul`)
-#   FT_LOG_NDTR       special.log_ndtr, the special tails' float64 body (core/special_tails_eval.mojo) of the word,
-#                     rounded once to float32, as special.log_ndtr answers a float32 array
-# The function is ONE run-time word every unit of the stage reads (uniform: no unit takes another branch than its
-# neighbours), as the tape's unary kernel reads its kind (`op_imp_unary_fwd`); the special codes keep their own kinds.
-comptime FT_IMP_BASE = 32
-comptime FT_TAPE_BASE = 64
+#   32 + k   the import family's unary kind k (autograd/import_ops.mojo IMP_*: the numbers the schema's spellings
+#            hold), with its two float words (alpha / beta, min / max, the exponent; `ft_words`)
+#   64 + j   the tape's unary op RELU + j (autograd/ops.mojo: relu, sigmoid, tanh, exp, log, sqrt)
+#   80       NumPy's square, x * x (the prep units' own product, `mul`)
+#   81       special.log_ndtr, the special tails' float64 body (core/tails_d64.mojo d_log_ndtr) of the word, rounded
+#            once to float32, as special.log_ndtr answers a float32 array
+# Each word runs the BODY the Session's op runs (checks/numerics.mojo identical_*, autograd/nn_extra_bodies.mojo's
+# cells) with the same statements as the Session's dispatch (autograd/ops.mojo `_unary`, autograd/import_ops.mojo
+# `imp_unary_value`); audit w550-a1b: through the cells only, so the prep units compile no op kernel of the tape or of
+# the import family. The function is ONE run-time word every unit of the stage reads (uniform: no unit takes another
+# branch than its neighbours), as the tape's unary kernel reads its kind; the special codes keep their own kinds.
+comptime FT_GELU = 34
+comptime FT_SILU = 37
+comptime FT_LEAKY_RELU = 38
+comptime FT_ELU = 39
+comptime FT_HARD_SIGMOID = 40
+comptime FT_HARD_SWISH = 41
+comptime FT_CLIP = 42
+comptime FT_ABS = 43
+comptime FT_FLOOR = 44
+comptime FT_CEIL = 45
+comptime FT_ROUND = 46
+comptime FT_SIN = 47
+comptime FT_COS = 48
+comptime FT_SIGN = 49
+comptime FT_RECIPROCAL = 50
+comptime FT_NOT = 51
+comptime FT_POW_SCALAR = 52
+comptime FT_RELU = 64
+comptime FT_SIGMOID = 65
+comptime FT_TANH = 66
+comptime FT_EXP = 67
+comptime FT_LOG = 68
+comptime FT_SQRT = 69
 comptime FT_SQUARE = 80
 comptime FT_LOG_NDTR = 81
 #: kw_args' key bits (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`: each key's bit in the mask word; alpha, min
@@ -463,26 +490,22 @@ def ft_code_known(code: Int) -> Bool:
         return True
     if code > 0 and code < SPECIAL_END:
         return sp_arity(code) == 1
-    if code == FT_IMP_BASE + IMP_GELU_ERF or code == FT_IMP_BASE + IMP_SILU or code == FT_IMP_BASE + IMP_NOT:
+    if code == FT_GELU or (code >= FT_SILU and code <= FT_POW_SCALAR):
         return True
-    if code >= FT_IMP_BASE + IMP_LEAKY_RELU and code <= FT_IMP_BASE + IMP_RECIPROCAL:
-        return True
-    if code == FT_IMP_BASE + IMP_POW_SCALAR:
-        return True
-    if code >= FT_TAPE_BASE and code <= FT_TAPE_BASE + (NN_SQRT - NN_RELU):
+    if code >= FT_RELU and code <= FT_SQRT:
         return True
     return code == FT_SQUARE or code == FT_LOG_NDTR
 
 
 def ft_keys_taken(code: Int) -> Int:
     """The kw_args key bits function `code` takes (the Session method's own float parameters, by their names)."""
-    if code == FT_IMP_BASE + IMP_LEAKY_RELU or code == FT_IMP_BASE + IMP_ELU:
+    if code == FT_LEAKY_RELU or code == FT_ELU:
         return FT_KEY_ALPHA
-    if code == FT_IMP_BASE + IMP_HARD_SIGMOID:
+    if code == FT_HARD_SIGMOID:
         return FT_KEY_ALPHA | FT_KEY_BETA
-    if code == FT_IMP_BASE + IMP_CLIP:
+    if code == FT_CLIP:
         return FT_KEY_MIN | FT_KEY_MAX
-    if code == FT_IMP_BASE + IMP_POW_SCALAR:
+    if code == FT_POW_SCALAR:
         return FT_KEY_EXPONENT
     return 0
 
@@ -494,22 +517,22 @@ def ft_words(code: Int, mask: Int, a: Float64, b: Float64) raises -> Tuple[Float
     has no default. Host side, once per call (a few compares)."""
     var x = a
     var y = b
-    if code == FT_IMP_BASE + IMP_LEAKY_RELU:
+    if code == FT_LEAKY_RELU:
         x = a if (mask & FT_KEY_ALPHA) != 0 else 0.01
-    elif code == FT_IMP_BASE + IMP_ELU:
+    elif code == FT_ELU:
         x = a if (mask & FT_KEY_ALPHA) != 0 else 1.0
-    elif code == FT_IMP_BASE + IMP_HARD_SIGMOID:
+    elif code == FT_HARD_SIGMOID:
         x = a if (mask & FT_KEY_ALPHA) != 0 else 0.2
         y = b if (mask & FT_KEY_BETA) != 0 else 0.5
-    elif code == FT_IMP_BASE + IMP_HARD_SWISH:
+    elif code == FT_HARD_SWISH:
         x = Float64(identical_div(Float32(1), Float32(6)))
         y = 0.5
-    elif code == FT_IMP_BASE + IMP_CLIP:
+    elif code == FT_CLIP:
         x = a if (mask & FT_KEY_MIN) != 0 else -Float64.MAX
         y = b if (mask & FT_KEY_MAX) != 0 else Float64.MAX
         if x > y:
             raise Error("ValueError: FunctionTransformer: clip needs kw_args min <= max")
-    elif code == FT_IMP_BASE + IMP_POW_SCALAR and (mask & FT_KEY_EXPONENT) == 0:
+    elif code == FT_POW_SCALAR and (mask & FT_KEY_EXPONENT) == 0:
         raise Error("TypeError: FunctionTransformer: pow_scalar needs its exponent: pass kw_args={'exponent': value}")
     return (x, y)
 
@@ -519,17 +542,69 @@ def sp_func_nn_unit(t: Int, f: FP, q: IP):
     X's word, its two float words at W (ld: the arena's words as the stage put them)."""
     var code = p(q, 2)
     var x = f.unsafe_load(p(q, 0) + t)
-    var y: Float32
-    if code >= FT_TAPE_BASE and code < FT_SQUARE:
-        y = nn_unary_value(NN_RELU + (code - FT_TAPE_BASE), x, Float32(1))
+    var f0 = ld(f, p(q, 3))
+    var f1 = ld(f, p(q, 3) + 1)
+    var y = x
+    if code == FT_RELU:
+        y = x if x > 0 else Float32(0)
+    elif code == FT_SIGMOID:
+        y = ftz(identical_sigmoid(x))
+    elif code == FT_TANH:
+        y = ftz(identical_tanh(x))
+    elif code == FT_EXP:
+        y = ftz(identical_exp(x))
+    elif code == FT_LOG:
+        y = ftz(identical_log(x))
+    elif code == FT_SQRT:
+        y = ftz(identical_sqrt(x))
+    elif code == FT_GELU:
+        y = ftz(identical_gelu_erf(x))
+    elif code == FT_SILU:
+        y = ftz(identical_silu(x))
+    elif code == FT_LEAKY_RELU:
+        y = identical_leaky_relu(x, f0)
+    elif code == FT_ELU:
+        y = identical_elu(x, f0)
+    elif code == FT_HARD_SIGMOID:
+        y = identical_hardsigmoid(x, f0, f1)
+    elif code == FT_HARD_SWISH:
+        y = identical_hardswish(x, f0, f1)
+    elif code == FT_CLIP:
+        y = ftz(identical_clamp(x, f0, f1))
+    elif code == FT_ABS:
+        y = identical_abs(x)
+    elif (code == FT_FLOOR or code == FT_CEIL or code == FT_ROUND) and x != x:
+        y = x  # a NaN passes through as its own word, never a library's NaN
+    elif code == FT_FLOOR:
+        y = floor(x)
+    elif code == FT_CEIL:
+        y = ceil(x)
+    elif code == FT_ROUND:
+        y = identical_round_even(x)
+    elif code == FT_SIN:
+        y = ftz(identical_sin(x))
+    elif code == FT_COS:
+        y = ftz(identical_cos(x))
+    elif code == FT_SIGN:
+        if x != x:
+            y = x
+        elif x > Float32(0):
+            y = Float32(1)
+        elif x < Float32(0):
+            y = Float32(-1)
+        else:
+            y = Float32(0)
+    elif code == FT_RECIPROCAL:
+        y = ftz(identical_div(Float32(1), x))
+    elif code == FT_NOT:
+        y = unit_word(x == Float32(0))
+    elif code == FT_POW_SCALAR:
+        y = identical_signed_pow(x, f0)
     elif code == FT_SQUARE:
         y = mul(x, x)
     elif code == FT_LOG_NDTR:
-        var r = dcanon(tails_eval[ST_LOG_NDTR](f32_to_f64_bits(UInt64(bitcast[DType.uint32](x))), D64_ZERO, D64_ZERO,
-                                               D64_ZERO, D64_ZERO))
+        var r = dcanon(d_log_ndtr(f32_to_f64_bits(UInt64(bitcast[DType.uint32](x)))))
         y = bitcast[DType.float32](f64_to_f32_bits(r))
-    else:
-        y = imp_unary_value(code - FT_IMP_BASE, x, ld(f, p(q, 3)), ld(f, p(q, 3) + 1))
     f.unsafe_store(p(q, 1) + t, y)
 
 
