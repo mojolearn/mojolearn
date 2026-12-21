@@ -883,7 +883,9 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         v[_BOOTSTRAP] = _text("No")
         v[_GROW] = _text("Lossguide")
         v[_MAX_LEAVES] = _int_value(_SK_LEAVES_NONE if _is_none(leaves) else _int_or(leaves, 31))
-        v[_BFA] = _bool_value(True)  # scikit-learn's baseline prediction: the loss's optimal constant
+        # scikit-learn's baseline prediction: the loss's optimal constant; the learner takes no boost_from_average for the
+        # Poisson loss (its refusal), which starts at a raw score of 0 (a prediction of 1), as the docstring says
+        v[_BFA] = _bool_value(not _is(loss, "poisson"))
         var mono = _host_value(e, finals, "monotonic_cst")
         if not _is_none(mono):
             v[_MONO] = mono.copy()
