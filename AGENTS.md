@@ -194,6 +194,27 @@ parameters should be parameters."
 - Existing duplicates are found by audit and merged, one at a time, each with its proof; a merge that changes
   the public interface is listed for Andrew before it is done (the orchestrator's wording, 2026-12-20).
 
+### The interface hierarchy (Andrew, 2026-12-21)
+
+Andrew's rule, verbatim, for every public operation, in this order:
+
+1. One underlying numerical implementation.
+2. One canonical public interface for each operation.
+3. Follow the established reference library's conventions.
+4. Allow additional forms when they serve genuinely different programming workflows.
+5. Keep Mojolearn-specific parameters optional wherever possible.
+
+Caveat (Andrew, 2026-12-21): more divergence from PyTorch is acceptable if warranted.
+
+How it sits with the rules beside it (the orchestrator's notes, not Andrew's words): the reference for classical
+machine learning is scikit-learn, for scientific computing SciPy, for array operations NumPy, each followed as
+closely as our numerical guarantees allow (names, argument order, defaults, shapes, return conventions, refusal
+words: "Parameters are what people expect"); for neural networks PyTorch's familiar syntax and semantics, where a
+model declaration compiles into our native representation and nothing executes a user's Python `forward` ("The core
+is Mojo only"). An additional form under point 4 is a second way to WRITE the same thing: it builds the same native
+representation and calls the one body, it is never a second implementation, an alias or a renamed copy ("No
+duplicates"). The plan and its audits: `docs/plans/REFERENCE_ALIGNMENT_2026-12-21.md`.
+
 ### What we compute and is useful, we expose (Andrew, 2026-12-20)
 
 Andrew's words: "expose what we have that is useful even if not machine learning.... and set up verify commands for
