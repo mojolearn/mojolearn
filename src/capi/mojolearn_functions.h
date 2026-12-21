@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 711
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 450320761679305123LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 714838624908506596LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6083,8 +6083,8 @@
 #define MOJOLEARN_FN_CROSS_ENTROPY "cross_entropy"
 /* cross_entropy: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
  *   devices cpu, gpu, modes identical, fast
- *   array  logits               features   F32 [...]
- *   array  targets              labels     I32 [...]
+ *   array  input                features   F32 [...]
+ *   array  target               labels     I32 [...]
  *   array  weight               parameter  F32 [...] (optional)
  *   value  ignore_index         number                 fit_data  default -100
  *   value  reduction            enum                   construct default "mean"
@@ -6958,52 +6958,6 @@
  *   value  library              ignored                construct default null
  *   value  result_only          truthy                 construct default false
  *   output value                data   U8 [m]
- */
-
-#define MOJOLEARN_FN_RESAMPLE_BOOTSTRAP "resample.bootstrap"
-/* resample.bootstrap: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  data                 data       F32 [n] or [n,d]
- *   value  statistic            union                  fit_data  default "mean"
- *   value  n_resamples          number                 fit_data  default 9999
- *   value  confidence_level     number                 fit_data  default 0.95
- *   value  method               union                  fit_data  default "percentile"
- *   value  alternative          union                  fit_data  default "two-sided"
- *   value  random_state         number                 fit_data  default 0
- *   value  q_or_prop            number                 fit_data  default 0.5
- *   value  r_first              number                 fit_data  default 0
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  paired               truthy                 fit_data  default true
- *   value  device               device                 construct default null
- *   value  devices              int_list               construct default null
- *   output point_estimate       scalar F64 
- *   output distribution         array  F32 [r]
- *   output sorted_distribution  array  F32 [r]
- *   output standard_error       scalar F64 
- *   output confidence_interval  array  F64 [two]
- *   output order_low            scalar I64 
- *   output order_high           scalar I64 
- */
-
-#define MOJOLEARN_FN_RESAMPLE_PERMUTATION_TEST "resample.permutation_test"
-/* resample.permutation_test: Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  x                    data       F32 [nx]
- *   array  y                    data       F32 [ny] (optional)
- *   value  statistic            union                  fit_data  default "diff_means"
- *   value  n_resamples          number                 fit_data  default 9999
- *   value  alternative          union                  fit_data  default "two-sided"
- *   value  random_state         number                 fit_data  default 0
- *   value  r_first              number                 fit_data  default 0
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  permutation_type     enum                   fit       default "independent"
- *   value  device               device                 construct default null
- *   value  devices              int_list               construct default null
- *   output statistic            scalar F64 
- *   output null_distribution    array  F32 [r]
- *   output pvalue               scalar F64 
- *   output count_less           scalar I64 
- *   output count_greater        scalar I64 
  */
 
 #define MOJOLEARN_FN_RESAMPLE_MONTE_CARLO_INTEGRATE "resample.monte_carlo_integrate"
@@ -8058,7 +8012,7 @@
 #define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_NAME_POSITIONS "adapters.single_cell.name_positions"
 /* adapters.single_cell.name_positions: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
  *   devices cpu, gpu, modes identical, fast
- *   array  mask                 data       U8 [...] (optional)
+ *   array  mask                 data       U8/BOOL [...] (optional)
  *   value  index                ignored                construct default null
  *   value  names                ignored                construct default null
  *   value  missing_text         ignored                construct default null
@@ -9261,6 +9215,60 @@
  *   array  scale                data       F64/F32 [...] (optional)
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BOOTSTRAP "stats.bootstrap"
+/* stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  data                 data       F32 [n]
+ *   array  bootstrap_result     data       F32 [p] (optional)
+ *   value  statistic            union                  fit_data  default null
+ *   value  n_resamples          number                 fit_data  default 9999
+ *   value  batch                number                 fit_data  default null
+ *   value  vectorized           ignored                fit_data  default null
+ *   value  paired               truthy                 fit_data  default false
+ *   value  axis                 number                 fit_data  default 0
+ *   value  confidence_level     number                 fit_data  default 0.95
+ *   value  alternative          union                  fit_data  default "two-sided"
+ *   value  method               union                  fit_data  default "BCa"
+ *   value  rng                  number                 fit_data  default null
+ *   value  random_state         number                 fit_data  default null
+ *   value  q_or_prop            number                 fit_data  default 0.5
+ *   value  r_first              number                 fit_data  default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   value  devices              int_list               construct default null
+ *   output confidence_interval  array  F64 [two]
+ *   output bootstrap_distribution data   F32 
+ *   output standard_error       scalar F64 
+ *   output point_estimate       scalar F64 
+ *   output sorted_distribution  data   F32 
+ *   output order_low            scalar I64 
+ *   output order_high           scalar I64 
+ */
+
+#define MOJOLEARN_FN_STATS_PERMUTATION_TEST "stats.permutation_test"
+/* stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  data                 data       F32 [n]
+ *   value  statistic            union                  fit_data  default null
+ *   value  permutation_type     enum                   fit       default "independent"
+ *   value  vectorized           ignored                fit_data  default null
+ *   value  n_resamples          number                 fit_data  default 9999
+ *   value  batch                number                 fit_data  default null
+ *   value  alternative          union                  fit_data  default "two-sided"
+ *   value  axis                 number                 fit_data  default 0
+ *   value  rng                  number                 fit_data  default null
+ *   value  random_state         number                 fit_data  default null
+ *   value  r_first              number                 fit_data  default 0
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   value  devices              int_list               construct default null
+ *   output statistic            scalar F64 
+ *   output pvalue               scalar F64 
+ *   output null_distribution    data   F32 
+ *   output count_less           scalar I64 
+ *   output count_greater        scalar I64 
  */
 
 #define MOJOLEARN_FN_STATS_T_CDF "stats.t.cdf"

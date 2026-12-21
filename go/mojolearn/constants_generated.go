@@ -22,14 +22,14 @@ const AstroREarth = 6378137.0
 // AstroOmegaEarth is astro.OMEGA_EARTH: The Earth's rotation rate (rad / s, WGS-84).
 const AstroOmegaEarth = 7.292115e-05
 
-// ResampleStatistics is resample.STATISTICS: Statistic names accepted by bootstrap and permutation_test, with their integer codes.
-var ResampleStatistics = map[string]int64{"mean": 0, "std": 1, "quantile": 2, "pearson": 3, "diff_means": 4, "trimmed_mean": 5}
+// StatsStatistics is stats.STATISTICS: Statistic names accepted by bootstrap and permutation_test, with their integer codes.
+var StatsStatistics = map[string]int64{"mean": 0, "std": 1, "quantile": 2, "pearson": 3, "diff_means": 4, "trimmed_mean": 5}
 
-// ResampleMethods is resample.METHODS: Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
-var ResampleMethods = map[string]int64{"percentile": 0, "basic": 1, "bca": 2}
+// StatsMethods is stats.METHODS: Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
+var StatsMethods = map[string]int64{"percentile": 0, "basic": 1, "bca": 2}
 
-// ResampleAlternatives is resample.ALTERNATIVES: Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
-var ResampleAlternatives = map[string]int64{"two-sided": 0, "less": 1, "greater": 2}
+// StatsAlternatives is stats.ALTERNATIVES: Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
+var StatsAlternatives = map[string]int64{"two-sided": 0, "less": 1, "greater": 2}
 
 // ResampleIntegrands is resample.INTEGRANDS: Integrands accepted by monte_carlo_integrate, with their codes.
 var ResampleIntegrands = map[string]int64{"const": 0, "sum": 1, "product": 2}

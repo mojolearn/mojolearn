@@ -22,12 +22,6 @@ type OptimizeResult = Outputs
 // PortfolioResult is Python's PortfolioResult: the outputs of portfolio.min_variance by name.
 type PortfolioResult = Outputs
 
-// BootstrapResult is Python's BootstrapResult: the outputs of resample.bootstrap by name.
-type BootstrapResult = Outputs
-
-// PermutationTestResult is Python's PermutationTestResult: the outputs of resample.permutation_test by name.
-type PermutationTestResult = Outputs
-
 // MonteCarloResult is Python's MonteCarloResult: the outputs of resample.monte_carlo_integrate by name.
 type MonteCarloResult = Outputs
 
@@ -48,6 +42,12 @@ type ScorecardKSResult = Outputs
 
 // LogitInferenceResults is Python's LogitInferenceResults: the outputs of logistic_inference by name.
 type LogitInferenceResults = Outputs
+
+// BootstrapResult is Python's BootstrapResult: the outputs of stats.bootstrap by name.
+type BootstrapResult = Outputs
+
+// PermutationTestResult is Python's PermutationTestResult: the outputs of stats.permutation_test by name.
+type PermutationTestResult = Outputs
 
 var fnRefine = &function{path: "refine"}
 
@@ -13081,15 +13081,21 @@ func ClipGradNormForeach(v Value) Option { return With("foreach", v) }
 var fnCrossEntropy = &function{path: "cross_entropy"}
 
 // CrossEntropy is cross_entropy: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-// Its arrays: logits (F32); targets (I32); weight (F32, nil: not given).
-// Its options: CrossEntropyIgnoreIndex, CrossEntropyReduction, CrossEntropyLabelSmoothing, CrossEntropyNumItems, CrossEntropyReturnGrad, CrossEntropyNumericMode, CrossEntropyDevice, CrossEntropySizeAverage, CrossEntropyReduce.
+// Its arrays: input (F32); target (I32); weight (F32, nil: not given).
+// Its options: CrossEntropySizeAverage, CrossEntropyIgnoreIndex, CrossEntropyReduce, CrossEntropyReduction, CrossEntropyLabelSmoothing, CrossEntropyNumItems, CrossEntropyReturnGrad, CrossEntropyNumericMode, CrossEntropyDevice.
 // It returns the function's outputs by name: loss (data), dlogits (data).
-func CrossEntropy(logits Array, targets Array, weight Array, opts ...Option) (Outputs, error) {
-	return fnCrossEntropy.call([]fnArray{{"logits", logits, rankAsGiven}, {"targets", targets, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
+func CrossEntropy(input Array, target Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnCrossEntropy.call([]fnArray{{"input", input, rankAsGiven}, {"target", target, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
-// CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this are ignored. Default: -100.
+// CrossEntropySizeAverage sets size_average (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+func CrossEntropySizeAverage(v Value) Option { return With("size_average", v) }
+
+// CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch. Default: -100.
 func CrossEntropyIgnoreIndex(v int64) Option { return With("ignore_index", Int(v)) }
+
+// CrossEntropyReduce sets reduce (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+func CrossEntropyReduce(v Value) Option { return With("reduce", v) }
 
 // CrossEntropyReduction sets reduction: 'mean', 'sum' or 'none' ('none' has no gradient). One of 'none', 'sum', 'mean'. Default: 'mean'.
 func CrossEntropyReduction(v string) Option { return With("reduction", Str(v)) }
@@ -13097,7 +13103,7 @@ func CrossEntropyReduction(v string) Option { return With("reduction", Str(v)) }
 // CrossEntropyLabelSmoothing sets label_smoothing: Label smoothing in [0, 1). Default: 0.0.
 func CrossEntropyLabelSmoothing(v float64) Option { return With("label_smoothing", Float(v)) }
 
-// CrossEntropyNumItems sets num_items: Divisor of the mean (Hugging Face's num_items_in_batch); None: the non-ignored targets. Default: None.
+// CrossEntropyNumItems sets num_items: Divisor of the summed loss under 'mean' and 'sum' (Hugging Face's num_items_in_batch); None: 'mean' divides by the kept targets' weights (their count with no weight). Default: None.
 func CrossEntropyNumItems(v int64) Option { return With("num_items", Int(v)) }
 
 // CrossEntropyNumItemsNone sets num_items to None.
@@ -13117,12 +13123,6 @@ func CrossEntropyDevice(v string) Option { return With("device", Str(v)) }
 
 // CrossEntropyDeviceNone sets device to None.
 func CrossEntropyDeviceNone() Option { return With("device", None()) }
-
-// CrossEntropySizeAverage sets size_average (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
-func CrossEntropySizeAverage(v Value) Option { return With("size_average", v) }
-
-// CrossEntropyReduce sets reduce (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
-func CrossEntropyReduce(v Value) Option { return With("reduce", v) }
 
 var fnLayerNormForward = &function{path: "layer_norm_forward"}
 
@@ -14617,105 +14617,6 @@ func VerificationRecipeLibraryNone() Option { return With("library", None()) }
 
 // VerificationRecipeResultOnly sets result_only: Answer this column's result record alone (no record written, nothing compared). Default: False.
 func VerificationRecipeResultOnly(v bool) Option { return With("result_only", Bool(v)) }
-
-var fnResampleBootstrap = &function{path: "resample.bootstrap"}
-
-// ResampleBootstrap is resample.bootstrap: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
-// Its arrays: data (a list of arrays, F32).
-// Its options: ResampleBootstrapStatistic, ResampleBootstrapNResamples, ResampleBootstrapConfidenceLevel, ResampleBootstrapMethod, ResampleBootstrapAlternative, ResampleBootstrapRandomState, ResampleBootstrapQOrProp, ResampleBootstrapRFirst, ResampleBootstrapNumericMode, ResampleBootstrapPaired, ResampleBootstrapDevice, ResampleBootstrapDevices.
-// It returns the function's outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
-func ResampleBootstrap(data []Array, opts ...Option) (Outputs, error) {
-	arrays_ := make([]fnArray, 0, 1)
-	arrays_ = appendList(arrays_, "data", data, rank1or2)
-	return fnResampleBootstrap.call(arrays_, opts)
-}
-
-// ResampleBootstrapStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code (an unknown code is the table's refusal). One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'mean'.
-func ResampleBootstrapStatistic(v Value) Option { return With("statistic", v) }
-
-// ResampleBootstrapNResamples sets n_resamples: Number of bootstrap replicates (its range is the table's refusal). Default: 9999.
-func ResampleBootstrapNResamples(v int64) Option { return With("n_resamples", Int(v)) }
-
-// ResampleBootstrapConfidenceLevel sets confidence_level (float|int: give a Value, such as Int, Float, Str, Dict or None): Confidence level of the interval, in (0, 1) (the table's refusal). Default: 0.95.
-func ResampleBootstrapConfidenceLevel(v Value) Option { return With("confidence_level", v) }
-
-// ResampleBootstrapMethod sets method (str|int: give a Value, such as Int, Float, Str, Dict or None): 'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS. One of 'percentile', 'basic', 'bca'. Default: 'percentile'.
-func ResampleBootstrapMethod(v Value) Option { return With("method", v) }
-
-// ResampleBootstrapAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func ResampleBootstrapAlternative(v Value) Option { return With("alternative", v) }
-
-// ResampleBootstrapRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the replicate stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-func ResampleBootstrapRandomState(v Value) Option { return With("random_state", v) }
-
-// ResampleBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise. Default: 0.5.
-func ResampleBootstrapQOrProp(v Value) Option { return With("q_or_prop", v) }
-
-// ResampleBootstrapRFirst sets r_first: Index of the first replicate (a slice equals the same slice of one whole run). Default: 0.
-func ResampleBootstrapRFirst(v int64) Option { return With("r_first", Int(v)) }
-
-// ResampleBootstrapNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ResampleBootstrapNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// ResampleBootstrapNumericModeNone sets numeric_mode to None.
-func ResampleBootstrapNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// ResampleBootstrapPaired sets paired: False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python. Default: True.
-func ResampleBootstrapPaired(v bool) Option { return With("paired", Bool(v)) }
-
-// ResampleBootstrapDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ResampleBootstrapDevice(v string) Option { return With("device", Str(v)) }
-
-// ResampleBootstrapDeviceNone sets device to None.
-func ResampleBootstrapDeviceNone() Option { return With("device", None()) }
-
-// ResampleBootstrapDevices sets devices (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices to spread the replicates over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it. Default: None.
-func ResampleBootstrapDevices(v Value) Option { return With("devices", v) }
-
-var fnResamplePermutationTest = &function{path: "resample.permutation_test"}
-
-// ResamplePermutationTest is resample.permutation_test: Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
-// Its arrays: x (F32); y (F32, nil: not given).
-// Its options: ResamplePermutationTestStatistic, ResamplePermutationTestNResamples, ResamplePermutationTestAlternative, ResamplePermutationTestRandomState, ResamplePermutationTestRFirst, ResamplePermutationTestNumericMode, ResamplePermutationTestPermutationType, ResamplePermutationTestDevice, ResamplePermutationTestDevices.
-// It returns the function's outputs by name: statistic (scalar), null_distribution (array), pvalue (scalar), count_less (scalar), count_greater (scalar).
-func ResamplePermutationTest(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnResamplePermutationTest.call([]fnArray{{"x", x, 1}, {"y", y, 1}}, opts)
-}
-
-// ResamplePermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one). One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'diff_means'.
-func ResamplePermutationTestStatistic(v Value) Option { return With("statistic", v) }
-
-// ResamplePermutationTestNResamples sets n_resamples: Number of permutations. Default: 9999.
-func ResamplePermutationTestNResamples(v int64) Option { return With("n_resamples", Int(v)) }
-
-// ResamplePermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func ResamplePermutationTestAlternative(v Value) Option { return With("alternative", v) }
-
-// ResamplePermutationTestRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the permutation stream. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
-func ResamplePermutationTestRandomState(v Value) Option { return With("random_state", v) }
-
-// ResamplePermutationTestRFirst sets r_first: Index of the first permutation. Default: 0.
-func ResamplePermutationTestRFirst(v int64) Option { return With("r_first", Int(v)) }
-
-// ResamplePermutationTestNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ResamplePermutationTestNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// ResamplePermutationTestNumericModeNone sets numeric_mode to None.
-func ResamplePermutationTestNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// ResamplePermutationTestPermutationType sets permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
-func ResamplePermutationTestPermutationType(v string) Option {
-	return With("permutation_type", Str(v))
-}
-
-// ResamplePermutationTestDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ResamplePermutationTestDevice(v string) Option { return With("device", Str(v)) }
-
-// ResamplePermutationTestDeviceNone sets device to None.
-func ResamplePermutationTestDeviceNone() Option { return With("device", None()) }
-
-// ResamplePermutationTestDevices sets devices (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices to spread the permutations over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it. Default: None.
-func ResamplePermutationTestDevices(v Value) Option { return With("devices", v) }
 
 var fnResampleMonteCarloIntegrate = &function{path: "resample.monte_carlo_integrate"}
 
@@ -16936,7 +16837,7 @@ func AdaptersSingleCellSingleCellPlanContainer(v string) Option { return With("c
 var fnAdaptersSingleCellNamePositions = &function{path: "adapters.single_cell.name_positions"}
 
 // AdaptersSingleCellNamePositions is adapters.single_cell.name_positions: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
-// Its arrays: mask (U8, nil: not given).
+// Its arrays: mask (U8/BOOL, nil: not given).
 // Its options: AdaptersSingleCellNamePositionsIndex, AdaptersSingleCellNamePositionsNames, AdaptersSingleCellNamePositionsMissingText.
 // It returns the function's outputs by name: positions (data).
 func AdaptersSingleCellNamePositions(mask Array, opts ...Option) (Outputs, error) {
@@ -19079,6 +18980,144 @@ func StatsNormLogpdfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsNormLogpdfDeviceNone sets device to None.
 func StatsNormLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBootstrap = &function{path: "stats.bootstrap"}
+
+// StatsBootstrap is stats.bootstrap: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+// Its arrays: data (a list of arrays, F32); bootstrapResult (F32, nil: not given).
+// Its options: StatsBootstrapStatistic, StatsBootstrapNResamples, StatsBootstrapBatch, StatsBootstrapVectorized, StatsBootstrapPaired, StatsBootstrapAxis, StatsBootstrapConfidenceLevel, StatsBootstrapAlternative, StatsBootstrapMethod, StatsBootstrapRng, StatsBootstrapRandomState, StatsBootstrapQOrProp, StatsBootstrapRFirst, StatsBootstrapNumericMode, StatsBootstrapDevice, StatsBootstrapDevices.
+// It returns the function's outputs by name: confidence_interval (array), bootstrap_distribution (data), standard_error (scalar), point_estimate (scalar), sorted_distribution (data), order_low (scalar), order_high (scalar).
+func StatsBootstrap(data []Array, bootstrapResult Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = appendList(arrays_, "data", data, 1)
+	arrays_ = append(arrays_, fnArray{"bootstrap_result", bootstrapResult, 1})
+	return fnStatsBootstrap.call(arrays_, opts)
+}
+
+// StatsBootstrapStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): The statistic, by name: 'mean', 'std' (ddof=1), 'quantile' (q_or_prop the q, the 'linear' rule), 'trimmed_mean' (q_or_prop the proportion cut from each end, as scipy.stats.trim_mean) of one sample; 'pearson' (the correlation of two paired samples) and 'diff_means' (mean of the first sample minus mean of the second) of two. SciPy takes a callable; this library computes the named statistic natively and does not call Python. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Required.
+func StatsBootstrapStatistic(v Value) Option { return With("statistic", v) }
+
+// StatsBootstrapNResamples sets n_resamples: The number of resamples performed to form the bootstrap distribution (0 only with bootstrap_result). Default: 9999.
+func StatsBootstrapNResamples(v int64) Option { return With("n_resamples", Int(v)) }
+
+// StatsBootstrapBatch sets batch: The number of resamples held in memory at once (SciPy's memory bound): None holds them all; a positive int processes them in groups of at most `batch` (on the device the sorted resamples of 'quantile' and 'trimmed_mean', on the CPU one resample per thread in at most `batch` threads). The answer, its bits included, does not depend on it. Default: None.
+func StatsBootstrapBatch(v int64) Option { return With("batch", Int(v)) }
+
+// StatsBootstrapBatchNone sets batch to None.
+func StatsBootstrapBatchNone() Option { return With("batch", None()) }
+
+// StatsBootstrapVectorized sets vectorized: SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the resamples at once (it is always vectorized). Default: None.
+func StatsBootstrapVectorized(v bool) Option { return With("vectorized", Bool(v)) }
+
+// StatsBootstrapVectorizedNone sets vectorized to None.
+func StatsBootstrapVectorizedNone() Option { return With("vectorized", None()) }
+
+// StatsBootstrapPaired sets paired: Whether the statistic treats corresponding elements of the two samples as paired: True resamples the indices of the observations and uses the same indices for both samples (they must have the same length); False resamples each sample independently. One sample ignores it. Default: False.
+func StatsBootstrapPaired(v bool) Option { return With("paired", Bool(v)) }
+
+// StatsBootstrapAxis sets axis: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused). Default: 0.
+func StatsBootstrapAxis(v int64) Option { return With("axis", Int(v)) }
+
+// StatsBootstrapConfidenceLevel sets confidence_level (float|int: give a Value, such as Int, Float, Str, Dict or None): The confidence level of the confidence interval, in (0, 1). Default: 0.95.
+func StatsBootstrapConfidenceLevel(v Value) Option { return With("confidence_level", v) }
+
+// StatsBootstrapAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): 'two-sided', or 'less' (the lower bound -inf) or 'greater' (the upper bound +inf) for a one-sided interval whose other bound is the two-sided interval's at twice the tail. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsBootstrapAlternative(v Value) Option { return With("alternative", v) }
+
+// StatsBootstrapMethod sets method (str|int: give a Value, such as Int, Float, Str, Dict or None): 'BCa' (bias-corrected and accelerated: the bias correction from the share of resamples below the estimate, the acceleration from the jackknife), 'percentile' or 'basic' (the reverse percentile interval), case-insensitive, or its code in METHODS. 'percentile' and 'basic' compute no jackknife. One of 'percentile', 'basic', 'bca'. Default: 'BCa'.
+func StatsBootstrapMethod(v Value) Option { return With("method", v) }
+
+// StatsBootstrapRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the resamples: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same resamples (and the same bits on every vendor) at every call. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsBootstrapRng(v Value) Option { return With("rng", v) }
+
+// StatsBootstrapRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsBootstrapRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): This library's parameter of the named statistic: q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise. Default: 0.5.
+func StatsBootstrapQOrProp(v Value) Option { return With("q_or_prop", v) }
+
+// StatsBootstrapRFirst sets r_first: This library's index of the first resample: with a seeded rng, resamples r_first .. r_first + n_resamples - 1 of one stream, so a slice equals the same slice of one whole run. Default: 0.
+func StatsBootstrapRFirst(v int64) Option { return With("r_first", Int(v)) }
+
+// StatsBootstrapNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func StatsBootstrapNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// StatsBootstrapNumericModeNone sets numeric_mode to None.
+func StatsBootstrapNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// StatsBootstrapDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsBootstrapDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBootstrapDeviceNone sets device to None.
+func StatsBootstrapDeviceNone() Option { return With("device", None()) }
+
+// StatsBootstrapDevices sets devices (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices to spread the resamples over (the first the root); None runs on one device. The answer is the one-device answer. A CPU library runs on its cores and does not read it. Default: None.
+func StatsBootstrapDevices(v Value) Option { return With("devices", v) }
+
+var fnStatsPermutationTest = &function{path: "stats.permutation_test"}
+
+// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+// Its arrays: data (a list of arrays, F32).
+// Its options: StatsPermutationTestStatistic, StatsPermutationTestPermutationType, StatsPermutationTestVectorized, StatsPermutationTestNResamples, StatsPermutationTestBatch, StatsPermutationTestAlternative, StatsPermutationTestAxis, StatsPermutationTestRng, StatsPermutationTestRandomState, StatsPermutationTestRFirst, StatsPermutationTestNumericMode, StatsPermutationTestDevice, StatsPermutationTestDevices.
+// It returns the function's outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
+func StatsPermutationTest(data []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "data", data, 1)
+	return fnStatsPermutationTest.call(arrays_, opts)
+}
+
+// StatsPermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample; with permutation_type='samples', 'diff_means' (two samples) or 'mean' (one). SciPy takes a callable; this library computes the named statistic natively and does not call Python. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Required.
+func StatsPermutationTestStatistic(v Value) Option { return With("statistic", v) }
+
+// StatsPermutationTestPermutationType sets permutation_type: 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions) or 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements), case-insensitive; 'pairings' is refused by name. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
+func StatsPermutationTestPermutationType(v string) Option {
+	return With("permutation_type", Str(v))
+}
+
+// StatsPermutationTestVectorized sets vectorized: SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the rearrangements at once (it is always vectorized). Default: None.
+func StatsPermutationTestVectorized(v bool) Option { return With("vectorized", Bool(v)) }
+
+// StatsPermutationTestVectorizedNone sets vectorized to None.
+func StatsPermutationTestVectorizedNone() Option { return With("vectorized", None()) }
+
+// StatsPermutationTestNResamples sets n_resamples: The number of random rearrangements; when the distinct rearrangements are at most this many, all of them are enumerated instead (the exact test) and the null distribution holds each once. Default: 9999.
+func StatsPermutationTestNResamples(v int64) Option { return With("n_resamples", Int(v)) }
+
+// StatsPermutationTestBatch sets batch: The number of rearrangements held in memory at once (SciPy's memory bound): None holds them all; a positive int holds at most `batch` (on the CPU one rearrangement per thread in at most `batch` threads; on the device no rearrangement is ever materialised: each is computed in place from the samples). The answer, its bits included, does not depend on it. Default: None.
+func StatsPermutationTestBatch(v int64) Option { return With("batch", Int(v)) }
+
+// StatsPermutationTestBatchNone sets batch to None.
+func StatsPermutationTestBatchNone() Option { return With("batch", None()) }
+
+// StatsPermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis: 'less' (the share of the null at or below the observed statistic), 'greater' (at or above) or 'two-sided' (twice the smaller, at most 1); a null value within 100 float32 epsilons of the observed statistic counts as equal, as SciPy's tolerance. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
+func StatsPermutationTestAlternative(v Value) Option { return With("alternative", v) }
+
+// StatsPermutationTestAxis sets axis: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused). Default: 0.
+func StatsPermutationTestAxis(v int64) Option { return With("axis", Int(v)) }
+
+// StatsPermutationTestRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random rearrangements: None draws a new seed from the operating system at every call, as SciPy's; an int gives the same rearrangements (and the same bits on every vendor) at every call; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsPermutationTestRng(v Value) Option { return With("rng", v) }
+
+// StatsPermutationTestRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsPermutationTestRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsPermutationTestRFirst sets r_first: This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates. Default: 0.
+func StatsPermutationTestRFirst(v int64) Option { return With("r_first", Int(v)) }
+
+// StatsPermutationTestNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func StatsPermutationTestNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// StatsPermutationTestNumericModeNone sets numeric_mode to None.
+func StatsPermutationTestNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// StatsPermutationTestDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func StatsPermutationTestDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsPermutationTestDeviceNone sets device to None.
+func StatsPermutationTestDeviceNone() Option { return With("device", None()) }
+
+// StatsPermutationTestDevices sets devices (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices to spread the random rearrangements over (the first the root); None runs on one device. The answer is the one-device answer. The exact test runs on one device. A CPU library runs on its cores and does not read it. Default: None.
+func StatsPermutationTestDevices(v Value) Option { return With("devices", v) }
 
 var fnStatsTCdf = &function{path: "stats.t.cdf"}
 

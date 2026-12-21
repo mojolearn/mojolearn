@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 450320761679305123,
+ "schema_hash": 714838624908506596,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -20690,11 +20690,11 @@
    "path": "cross_entropy",
    "arrays": [
     {
-     "name": "logits",
+     "name": "input",
      "optional": false
     },
     {
-     "name": "targets",
+     "name": "target",
      "optional": false
     },
     {
@@ -22568,56 +22568,6 @@
      "name": "X",
      "kind": "data",
      "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "resample.permutation_test",
-   "arrays": [
-    {
-     "name": "x",
-     "optional": false
-    },
-    {
-     "name": "y",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "statistic",
-     "kind": "scalar",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "null_distribution",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "pvalue",
-     "kind": "scalar",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "count_less",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "count_greater",
-     "kind": "scalar",
-     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
