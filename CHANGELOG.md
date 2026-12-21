@@ -429,6 +429,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gradient takes the new one as
   it is, so code with one backward per step gives the same values. `zero_grad(set_to_none=True)` as PyTorch's;
   `set_to_none=False` sets the gradients to zeros.
+- **One cross-entropy body.** `Session.cross_entropy` over class codes (the default call, with `ignore_index=-100`,
+  and with a per-class `weight`) and `mojolearn.cross_entropy` run one fused class loss: one row launch, one sum
+  and one one-word step forward, one row launch backward; an ignored target contributes no loss and no gradient
+  and is left out of the mean, a weighted mean divides by the kept targets' weights. Label smoothing, class
+  probabilities and `position_weight` take the general class loss. `mojolearn.cross_entropy` accepts `weight=` in
+  every build and on every device (an identical library refused it), gives PyTorch's NaN for a mean over no kept
+  target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
+  for both functions on every device together.
 
 ### Text features
 
