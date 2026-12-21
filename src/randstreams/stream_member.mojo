@@ -678,6 +678,12 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
         member_unsupported(randstream_kind_name(kind), operation)
     var query = call[].block
     if kind == RANDSTREAM_KIND_STREAM:
+        if query != SEED_STREAM_TAKE and len(slot[].notices) > 0:
+            # the notices are the LAST call's (audit w530-t18a: they were cleared by the parameterised draws only, so a
+            # random() after a warned multivariate_normal raised its RuntimeWarning again; an adapter reads the notices
+            # after every call of a kind that keeps them). One length test per call; the seed query, which another
+            # state's call makes from inside its own, touches no buffer of the state
+            slot[].notices = List[Float64]()
         if query >= RS_Q_RANDOM and query <= RS_Q_STANDARD_GAMMA:
             _draw(slot, call, query)
         elif query == RS_Q_INTEGERS:
@@ -691,8 +697,6 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
         elif query == SEED_STREAM_TAKE:
             _seed_take(slot, call)
         elif query >= RS_Q_BETA and query <= RS_Q_LOGNORMAL:
-            if len(slot[].notices) > 0:
-                slot[].notices = List[Float64]()  # the notices are the last call's (one length test)
             if query == RS_Q_BETA:
                 _beta(slot, call)
             elif query == RS_Q_BINOMIAL:
@@ -784,12 +788,13 @@ struct _Tail(Movable):
     var next: Int
 
     def __init__(out self, o: _Options, count_words: List[Int]) raises:
-        self.o = o
+        # (audit w530-t18a: the refusal comes before any field is set, so no partly made self is left by it)
         var total = 0
         for c in range(len(count_words)):  # driver-loop: over the method's tail keywords (a handful)
             total += Int(o.word(count_words[c], 0.0))
         if total < 0 or total > o.count:
             raise Error("member ABI: a RANDSTREAM call's option words are shorter than its arrays")
+        self.o = o
         self.next = o.count - total
 
     def take(mut self, n: Int) raises -> Int:
@@ -983,7 +988,7 @@ def _binomial(slot: _SlotPtr, call: _CallPtr) raises:
     var pa = _arg(o, tail, 4, False, 0.0, who, "p")
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 8, 9, dims)
-    rs_check_unit_interval(pa, "p")
+    rs_check_unit_interval(pa, "p", na.scalar() and pa.scalar())
     var n32 = rs_check_binomial_n(na, who)
     var p32 = rs_arg_finite32(pa, who, "p")
     var shape = rs_draw_shape(sized, dims, _two_shapes(na, pa))

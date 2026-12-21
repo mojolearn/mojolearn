@@ -322,28 +322,33 @@ def rs_check_non_negative(arg: RsArg, name: String) raises:
             raise Error("ValueError: " + name + " < 0")
 
 
-def rs_check_unit_interval(arg: RsArg, name: String) raises:
-    """CONS_BOUNDED_0_1: `p < 0, p > 1 or p is NaN` (scalar) / `... contains NaNs` (array)."""
+def rs_check_unit_interval(arg: RsArg, name: String, scalar_call: Bool) raises:
+    """CONS_BOUNDED_0_1: `p < 0, p > 1 or p is NaN` on NumPy's scalar path / `... contains NaNs` on its array path.
+    `scalar_call`: every parameter of the call is a scalar (NumPy's `is_scalar` of the whole call: binomial(n=[3, 4],
+    p=1.5) takes the array path and its words, audit w530-t18a)."""
     for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
         var v = arg.values[k]
         if not (v >= 0.0) or not (v <= 1.0):
-            var tail = String(" is NaN") if arg.scalar() else String(" contains NaNs")
+            var tail = String(" is NaN") if scalar_call else String(" contains NaNs")
             raise Error("ValueError: " + name + " < 0, " + name + " > 1 or " + name + tail)
 
 
 def rs_check_lam(arg: RsArg, who: String) raises:
-    """CONS_POISSON in NumPy's order (scalar: the sign first; array: the bound first), then this family's bound."""
-    for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
-        var v = arg.values[k]
-        if arg.scalar():
-            if not (v >= 0.0):
-                raise Error("ValueError: lam < 0 or lam is NaN")
-            if not (v <= RS_POISSON_LAM_MAX):
+    """CONS_POISSON in NumPy's order (scalar: the sign first; array: the bound over EVERY element first, then the sign
+    over every element, as NumPy's np.all tests: lam=[-1, 1e19] is 'value too large', audit w530-t18a), then this
+    family's bound."""
+    if arg.scalar():
+        var v = arg.values[0]
+        if not (v >= 0.0):
+            raise Error("ValueError: lam < 0 or lam is NaN")
+        if not (v <= RS_POISSON_LAM_MAX):
+            raise Error("ValueError: lam value too large")
+    else:
+        for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+            if not (arg.values[k] <= RS_POISSON_LAM_MAX):
                 raise Error("ValueError: lam value too large")
-        else:
-            if not (v <= RS_POISSON_LAM_MAX):
-                raise Error("ValueError: lam value too large")
-            if not (v >= 0.0):
+        for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+            if not (arg.values[k] >= 0.0):
                 raise Error("ValueError: lam < 0 or lam contains NaNs")
     for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
         if arg.values[k] > RS_COUNT_LIMIT:
