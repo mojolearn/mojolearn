@@ -34,6 +34,7 @@ Python pass switches the doors to them (p3-f7-RESULT.md "PYTHON PASS SWITCHES").
   19  sparse.csgraph.dijkstra               (the same)                                        csg_shortest_path
   20  sparse.csgraph.minimum_spanning_tree  (the same)                                        csg_minimum_spanning_tree
   21  utils.graph.single_source_shortest_path_length (scikit-learn's)                      csg_shortest_path
+  22  neighbors.sort_graph_by_row_values    (w530-t16; scikit-learn's function)               row_values_sort_run
   (op 0, connected_components, is sparse.csgraph.connected_components since w530-t7: the same op, its module moved)
 
 THE REQUEST (one layout for every op; all words borrowed until return; core/schema/functions/graph.json and ann.json
@@ -82,6 +83,7 @@ from core.member_abi import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U
 from core.member_abi import MEMBER_U64 as _FP_U64, MEMBER_BOOL as _FP_BOOL
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
+from core.member_csr_input import MEMBER_SPARSE_CSR  # audit w530-t16a: sort_graph_by_row_values' CSR test (copy)
 from core.sparse_admit import sparse_densify, sparse_desc_read
 from core.decomp_csr_impl import csr_index_words
 from core.result_store import ResultArray, result_mint
@@ -106,6 +108,7 @@ from neighbors.fp_run import (
     fp_radius_run,
 )
 from neighbors.radius_run import radius_widen_run
+from neighbors.radius_run import row_values_sort_run  # lane w530-t16: sort_graph_by_row_values
 from neighbors.spatial_run import SpatialGraphRequest, SpatialGraphOutcome, spatial_graph_run
 from neighbors.spatial_stats_run import (
     AutocorrRunRequest, AutocorrOutcome, spatial_autocorr_run, RipleyRunRequest, RipleyOutcome, spatial_ripley_run,
@@ -162,12 +165,15 @@ comptime GRAPH_FN_SHORTEST_PATH = 18
 comptime GRAPH_FN_DIJKSTRA = 19
 comptime GRAPH_FN_MST = 20
 comptime GRAPH_FN_SSSPL = 21
-comptime GRAPH_FN_OPERATION_COUNT = 22
+# lane w530-t16: scikit-learn's neighbors.sort_graph_by_row_values on THE segmented row sort radius_neighbors'
+# sort_results reads (neighbors/radius_run.mojo `row_values_sort_run`, one body)
+comptime GRAPH_FN_SORT_GRAPH = 22
+comptime GRAPH_FN_OPERATION_COUNT = 23
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -1455,6 +1461,50 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
     _ = held^
 
 
+# 22 neighbors.sort_graph_by_row_values (ints 0 dtype, 1 rows, 2 cols, 3 copy, 4 warn_when_not_sorted; sink:
+#    sorted_graph (CSR)). scikit-learn's: each row's stored entries by increasing value, ties in stored order (its stable argsort);
+#    the same columns and offsets otherwise. The graph is admitted by THE one CSR admission (a CSC or COO graph
+#    grouped by row, repeated entries summed: scipy's tocsr()) and sorted by THE segmented row sort radius_neighbors'
+#    sort_results reads (`row_values_sort_run`, on this column's x_neighbors entry: device kernels on a GPU column).
+#    scikit-learn's contract (audit w530-t16a; sklearn/neighbors/_base.py:188-264): the graph is a SPARSE matrix (its
+#    validate_params refuses a dense array, in its InvalidParameterError words, a ValueError); a CSC or COO graph is
+#    converted to CSR only with copy=True (else its ValueError, word for word). warn_when_not_sorted is read for
+#    scikit-learn's signature: no EfficiencyWarning is raised (the RESULT's notices have no such category). A CSR graph
+#    with copy=False is sorted in place by scikit-learn; the C interface never writes into a caller's arrays, so the
+#    answer is a new matrix either way (said in the docstring).
+def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
+    comptime who = "sort_graph_by_row_values"
+    var rows = q[1]
+    var cols = q[2]
+    if not _sparse(q[0]):
+        raise Error("ValueError: The 'graph' parameter of sort_graph_by_row_values must be a sparse matrix. Got a "
+            + "dense array of shape (" + String(rows) + ", " + String(cols) + ") instead.")
+    var layout = Int(_I64P(unsafe_from_address=a[0])[0])  # the mojolearn_sparse descriptor's first word
+    if layout != MEMBER_SPARSE_CSR and q[3] == 0:
+        raise Error("ValueError: The input graph is not in CSR format. Use copy=True to allow the conversion to CSR "
+            + "format.")
+    var csr = member_csr_admit(MemberMatrix(a[0], rows, cols, q[0]), who, False)
+    member_csr_offsets_check(csr, who)
+    var nnz = csr.nnz
+    var offsets = List[Int32](unsafe_uninit_length=rows + 1)
+    if not csr_index_words(csr.words[0], 8, 8, True, rows + 1, Int(offsets.unsafe_ptr())):
+        raise Error("TypeError: mojolearn: indptr holds an offset that does not fit <i4")
+    var row_starts = Int(offsets.unsafe_ptr())
+    var ids = csr.words[1]
+    var values = csr.words[2]
+    var sorted_cols = List[Int32](unsafe_uninit_length=max(nnz, 1))
+    var sorted_vals = List[Float32](unsafe_uninit_length=max(nnz, 1))
+    if nnz > 0:
+        row_values_sort_run(_xn(a), row_starts, rows, nnz, ids, values, Int(sorted_cols.unsafe_ptr()),
+                            Int(sorted_vals.unsafe_ptr()))
+    _keep_csr(a, String("sorted_graph"), row_starts, rows, cols, Int(sorted_cols.unsafe_ptr()),
+              Int(sorted_vals.unsafe_ptr()), nnz)
+    _ = len(offsets)  # read through raw addresses above
+    _ = len(sorted_cols)
+    _ = len(sorted_vals)
+    _ = csr^  # the admitted vectors (borrowed or converted) outlive the sort and the result's copies
+
+
 # ---- THE ENTRY
 
 
@@ -1511,6 +1561,8 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _single_source_shortest_path_length(a, q)
         elif operation == GRAPH_FN_RADIUS_NEIGHBORS_GRAPH:
             _radius_neighbors_graph_fn(a, q, ff)
+        elif operation == GRAPH_FN_SORT_GRAPH:
+            _sort_graph_by_row_values(a, q)
         else:
             _neighbors_graph(a, q, ff)
         _ = len(own)  # read through `a` above

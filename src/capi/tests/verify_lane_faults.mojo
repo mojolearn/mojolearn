@@ -232,3 +232,23 @@ def test_cluster_decomposition_step_functions() raises:
     _matched(String("covariance.fast_mcd"))
     # HDBSCAN store_centers (hdbscan/impl/centers.mojo): its existing lane keeps both kinds of center
     _matched(String("identity.x-cluster-hdbscan-epsilon"))
+
+
+def test_neighbors_manifold_intermediates() raises:
+    # lane w530-t16: task T16's intermediates (their arms: umap/sabotage/c_graph_knn_sigmas_are_rhos.patch,
+    # hdbscan/sabotage/c_mst_*.patch, x_decomp/sabotage/c_pca_factor_rows_doubled.patch): UMAP's _knn_indices,
+    # _knn_dists, _sigmas, _rhos in the options lane's state digest; HDBSCAN's minimum_spanning_tree_ in the epsilon
+    # lane's; IncrementalPCA's get_covariance / get_precision (hand-derived answers) and PCA's in the whiten lane
+    _matched(String("identity.x-decomp-umap-options"))
+    _matched(String("identity.x-cluster-hdbscan-epsilon"))
+    _matched(String("identity.x-decomp-ipca.covariance"))
+    _matched(String("identity.x-decomp-ipca.precision"))
+    _matched(String("identity.pca-whiten"))
+    # audit w530-t16a: the two lanes that judge the attributes' VALUES (expect_attributes, worked by hand on the square
+    # fixture): the sigmas-are-rhos arm reads _sigmas [3.66, 3.66, 4.55] for [1, 1, 1], the MST arm the tree's `from`
+    # column [1, 2] for [0, 0]; both answers WRONG, beside the digests above
+    _matched(String("identity.x-decomp-umap-graph-knn"))
+    _matched(String("identity.x-cluster-hdbscan-mst"))
+    # neighbors.sort_graph_by_row_values on THE segmented row sort (x_neighbors/sabotage/c_row_sort_ties_reversed.patch):
+    # its verify test on a CSR graph with two ties (audit w530-t16a: the function takes a sparse graph only)
+    _matched(String("identity.fn-neighbors-sort-graph-by-row-values"))

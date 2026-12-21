@@ -231,6 +231,9 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t16 (2026-12-20): scikit-learn's sort_graph_by_row_values on the segmented row sort
+    ("mojolearn.neighbors.sort_graph_by_row_values", "the segmented row sort radius_neighbors(sort_results=True) "
+     "runs (neighbors/radius_run.mojo row_values_sort_run, one body), timed by the radius-neighbors lane"),
     # lane w530-t8 (2026-12-20): the public forms of the symmetric tridiagonal eigensolver's two bodies
     ("mojolearn.linalg.eigh_tridiagonal", "the public form of the tridiagonal eigensolver's bodies "
      "(x_decomp/eigh_tridiag_cells.mojo float32, core/tridiag64.mojo float64), timed inside the lanes whose fits run "

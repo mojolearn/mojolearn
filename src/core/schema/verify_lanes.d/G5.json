@@ -794,6 +794,18 @@
      "estimator": "IncrementalPCA", "construct": {"n_components": 2, "whiten": true, "batch_size": 5}, "fixture": "shared",
      "call": {"method": "transform"}},
 
+    {"lane": "identity.x-decomp-ipca.covariance", "profile": "identity",
+     "note": "IncrementalPCA(n_components=2).get_covariance() on the two_features fixture (lane w530-t16; scikit-learn's _BasePCA.get_covariance, PCA's factor-model body). THE OUTSIDE VALUE, by hand: with every component kept noise_variance_ is 0 and explained_variance_ is S^2 / (n - 1), so the implied covariance is the sample covariance of X with ddof 1. The twelve rows are (-0.25, 0), (0, 0.25), (0.25, -0.25) and (9.75, 10), (10, 10.25), (10.25, 9.75), each twice; the means are (5, 5); the centred sums are sum x0^2 = sum x1^2 = 2 (75.125 + 75.125) = 300.5 and sum x0 x1 = 2 (74.9375 + 74.9375) = 299.75; over 11: [[27.318181818, 27.25], [27.25, 27.318181818]]. THE TOLERANCE: float32 components and variances of entries near 27 (an ulp is 1.9e-6; the two batches of the default batch_size merge exactly in real arithmetic): 1e-4.",
+     "expect": [{"values": [27.318181818181817, 27.25, 27.25, 27.318181818181817], "atol": 1e-4}],
+     "estimator": "IncrementalPCA", "construct": {"n_components": 2}, "fixture": "two_features",
+     "call": {"method": "get_covariance", "input": "none"}},
+
+    {"lane": "identity.x-decomp-ipca.precision", "profile": "identity",
+     "note": "IncrementalPCA(n_components=2).get_precision() on the two_features fixture (lane w530-t16): the inverse of identity.x-decomp-ipca.covariance's matrix. THE OUTSIDE VALUE, by hand: with a = 300.5 / 11 and b = 299.75 / 11 the determinant is (a - b)(a + b) = (0.75 / 11)(600.25 / 11) = 450.1875 / 121 = 7203 / 1936, so the inverse is (11 / 450.1875) [[300.5, -299.75], [-299.75, 300.5]] = [[52888 / 7203, -52756 / 7203], ...] = [[7.3424962, -7.3241705], [-7.3241705, 7.3424962]]. THE TOLERANCE: the matrix's condition number is 800 (eigenvalues 54.568 and 0.0682), so the float32 inverse carries about 800 ulps of 7.3: 5e-3.",
+     "expect": [{"values": [7.342496182146328, -7.324170484520339, -7.324170484520339, 7.342496182146328], "atol": 5e-3}],
+     "estimator": "IncrementalPCA", "construct": {"n_components": 2}, "fixture": "two_features",
+     "call": {"method": "get_precision", "input": "none"}},
+
     {"lane": "identity.x-decomp-grp", "old_case": "decomp.py:x-decomp-grp", "profile": "identity",
      "note": "GaussianRandomProjection(n_components=8, random_state=11, compute_inverse_components=True): components_ and their pseudo-inverse digested.",
      "estimator": "GaussianRandomProjection", "construct": {"n_components": 8, "random_state": 11, "compute_inverse_components": true}, "fixture": "shared"},
@@ -921,12 +933,20 @@
      "estimator": "TruncatedSVD", "construct": {"n_components": 2, "algorithm": "randomized", "random_state": 1}, "fixture": "shared"},
 
     {"lane": "identity.x-decomp-umap-options", "old_case": "decomp.py:x-decomp-umap-options", "profile": "identity",
-     "note": "UMAP(n_components=3, init='random', metric='manhattan', local_connectivity=1.5, a=1.2, b=0.9, n_neighbors=5, n_epochs=4, random_state=3): the run-time-dimension optimizer, a random start, the manhattan kNN, local connectivity above one and given curve parameters; embedding_ digested.",
+     "note": "UMAP(n_components=3, init='random', metric='manhattan', local_connectivity=1.5, a=1.2, b=0.9, n_neighbors=5, n_epochs=4, random_state=3): the run-time-dimension optimizer, a random start, the manhattan kNN, local connectivity above one and given curve parameters; embedding_ digested, and (lane w530-t16) the fitted state's _knn_indices, _knn_dists, _sigmas and _rhos with it (the state digest reads every attribute: the manhattan k-NN and the interpolated rho of local_connectivity=1.5; their values are judged by hand on the four points of capi/tests/member_cases_w530_t16.json).",
      "estimator": "UMAP", "construct": {"n_components": 3, "init": "random", "metric": "manhattan", "local_connectivity": 1.5, "a": 1.2, "b": 0.9, "n_neighbors": 5, "n_epochs": 4, "random_state": 3}, "fixture": "shared"},
 
     {"lane": "identity.x-decomp-umap-options.multi_component", "old_case": "decomp.py:x-decomp-umap-options (init='multi_component' arm)", "profile": "identity",
      "note": "UMAP(init='multi_component', n_neighbors=5, n_epochs=4, random_state=3) on the shared fixture, whose two groups of six rows share no neighbor at n_neighbors 5 (a disconnected graph): one layout per connected component; embedding_ digested.",
      "estimator": "UMAP", "construct": {"init": "multi_component", "n_neighbors": 5, "n_epochs": 4, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-umap-graph-knn", "profile": "identity",
+     "note": "audit w530-t16a: UMAP(n_neighbors=2, init='random', n_epochs=5, target_metric='l2') on the square fixture (its y [0, 0, 1] an l2 target: the four arrays are of the data's graph, before the target is mixed in), its _knn_indices, _knn_dists, _rhos and _sigmas judged by their values (verify reads each attribute through mojolearn_estimator_attribute: expect_attributes); the model file round trip (mojolearn-umap-2 keeps the graph record and its target) then requires the loaded model to build the same graph. A lane of its own because no UMAP lane runs on data small enough to work the k-NN by hand. THE OUTSIDE VALUE, by hand: the rows [4, 2, 0.4], [2, 5, 1], [0.4, 1, 3] (0.4 the float32 0.4000000059604645), d01 = sqrt(13.36) = 3.6551334, d02 = sqrt(20.72) = 4.5519226, d12 = sqrt(22.56) = 4.7497368; with n_neighbors 2 each row's self-first 2-NN is itself (distance 0) then its nearest other row: 0 -> 1, 1 -> 0, 2 -> 0. rho is the first positive distance: 3.6551334, 3.6551334, 4.5519226. sigma solves sum over the one other neighbor of exp(-max(d - rho, 0) / sigma) = log2(2) = 1: that term is exp(0) = 1 for every sigma, so the bisection from the bracket [0, 1] (the sum at sigma 1 already reaches the target) never lowers its top and ends at 1: 1, 1, 1. THE TOLERANCE: float32 distances of entries near 4 from the expanded squared distance (a few ulps of 20 in d^2): 1e-4; the indices exactly.",
+     "estimator": "UMAP", "construct": {"n_neighbors": 2, "init": "random", "n_epochs": 5, "target_metric": "l2"}, "fixture": "square",
+     "expect_attributes": [{"of": "_knn_indices", "values": [0, 1, 1, 0, 2, 0], "dtype": "I32", "shape": [3, 2]},
+                           {"of": "_knn_dists", "values": [0, 3.6551333764994136, 0, 3.6551333764994136, 0, 4.551922670696417], "tolerance": 1e-4, "dtype": "F32", "shape": [3, 2]},
+                           {"of": "_rhos", "values": [3.6551333764994136, 3.6551333764994136, 4.551922670696417], "tolerance": 1e-4, "dtype": "F32"},
+                           {"of": "_sigmas", "values": [1, 1, 1], "tolerance": 1e-4, "dtype": "F32"}]},
 
     {"lane": "identity.x-decomp-eigh-wide-kpca", "old_case": "decomp.py:x-decomp-eigh-wide-kpca", "profile": "identity",
      "note": "KernelPCA(n_components=4, kernel='rbf', eigen_solver='dense') through fit_transform on 72 samples of two distinct coordinates (r / 8 and ((7 r) mod 13) / 4): the dense eigensolve of the centered 72 x 72 kernel, above n = 64 where the identical eigh takes the tridiagonal solve; the fit output digested. X is listed first: the tamper moves its first word.",
@@ -1050,12 +1070,17 @@
      "estimator": "DBSCAN", "construct": {"eps": 2.0, "min_samples": 2, "metric": "precomputed"}, "fixture": "square"},
 
     {"lane": "identity.x-cluster-hdbscan-epsilon", "old_case": "cluster.py:x-cluster-hdbscan-epsilon", "profile": "identity",
-     "note": "HDBSCAN(min_cluster_size=3, cluster_selection_epsilon=1.0, prediction_data=True): the epsilon search merging clusters below the threshold (eom); labels_ and probabilities_ digested; store_centers='both' (lane w520-s3a: scikit-learn's centroids_ and medoids_, in this existing lane's digest).",
-     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "cluster_selection_epsilon": 1.0, "prediction_data": true, "store_centers": "both"}, "fixture": "shared"},
+     "note": "HDBSCAN(min_cluster_size=3, cluster_selection_epsilon=1.0, prediction_data=True): the epsilon search merging clusters below the threshold (eom); labels_ and probabilities_ digested; store_centers='both' (lane w520-s3a: scikit-learn's centroids_ and medoids_, in this existing lane's digest); gen_min_span_tree=True (lane w530-t16: the hdbscan package's minimum_spanning_tree_, the mutual reachability MST the fit built, in the same digest; its values are judged by hand on the three rows of capi/tests/member_cases_w530_t16.json).",
+     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "cluster_selection_epsilon": 1.0, "prediction_data": true, "store_centers": "both", "gen_min_span_tree": true}, "fixture": "shared"},
 
     {"lane": "identity.x-cluster-hdbscan-epsilon.leaf", "old_case": "cluster.py:x-cluster-hdbscan-epsilon (leaf allow_single_cluster arm)", "profile": "identity",
      "note": "HDBSCAN(min_cluster_size=3, min_samples=2, cluster_selection_method='leaf', allow_single_cluster=True, cluster_selection_epsilon=1.0): the walk's root arm and the labelling's epsilon branch; labels_ digested.",
      "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "min_samples": 2, "cluster_selection_method": "leaf", "allow_single_cluster": true, "cluster_selection_epsilon": 1.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-hdbscan-mst", "profile": "identity",
+     "note": "audit w530-t16a: HDBSCAN(min_cluster_size=2, min_samples=1, allow_single_cluster=True, prediction_data=True, gen_min_span_tree=True) on the square fixture, its minimum_spanning_tree_ judged by its values (verify reads the attribute through mojolearn_estimator_attribute: expect_attributes). A lane of its own because no HDBSCAN lane runs on data small enough to work the tree by hand (the epsilon lane's 12 rows keep the tree in its digest only); prediction_data so the model file round trip (mojolearn-hdbscan-4 keeps the tree) runs. THE OUTSIDE VALUE, by hand: the rows [4, 2, 0.4], [2, 5, 1], [0.4, 1, 3] (0.4 the float32 0.4000000059604645); squared distances d01^2 = 4 + 9 + 0.36 = 13.36, d02^2 = 12.96 + 1 + 6.76 = 20.72, d12^2 = 2.56 + 16 + 4 = 22.56; each core distance (min_samples=1: the nearest other row) 3.6551334, 3.6551334, 4.5519226; the mutual reachability distances max(core_a, core_b, d_ab) are 3.6551334 (0-1), 4.5519226 (0-2), 4.7497368 (1-2); the tree keeps the two smallest, (0, 1) then (0, 2), each row the lower row first. The tree does not depend on min_cluster_size, allow_single_cluster or prediction_data. THE TOLERANCE: float32 distances of entries near 4 read as float64: 1e-4.",
+     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 2, "min_samples": 1, "allow_single_cluster": true, "prediction_data": true, "gen_min_span_tree": true}, "fixture": "square",
+     "expect_attributes": [{"of": "minimum_spanning_tree_", "values": [0, 1, 3.6551333764994136, 0, 2, 4.551922670696417], "tolerance": 1e-4, "dtype": "F64", "shape": [2, 3]}]},
 
     {"lane": "identity.x-cluster-kmeans-init", "old_case": "cluster.py:x-cluster-kmeans-init", "profile": "identity",
      "note": "KMeans(n_clusters=2, init=<two fixture rows>, max_iter=50): explicit centers instead of k-means||; cluster_centers_ and labels_ digested.",

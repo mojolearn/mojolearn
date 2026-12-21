@@ -23,9 +23,15 @@ Written by lane sc-leftovers-1, 2026-11-28; NOT RUN by the lane.
       connectivities of `host_umap_neighbors_graph`.
     * IVF: 400 clustered rows, 8 lists, 2 probes, n_neighbors 6: every
       distances row holds 5 other rows, no self and no repeat, ascending.
+    * GRAPH KNN (lane w530-t16, UMAP's _knn_indices / _knn_dists / _sigmas /
+      _rhos): the nine-address form of `host_umap_fit_graph` answers the same
+      graph as the five-address form, and a self-first ascending k-NN; on the
+      line 0, 1, 3, 7 with n_neighbors 3 the k-NN, rhos and sigmas worked by
+      hand (`_knn_line_checks`).
   device (`run_checks`, a GPU column): `umap_neighbors_graph_device` equals
     the host words (both CSRs), exact and IVF; `umap_fit_graph` equals
-    `host_umap_fit_graph`, unsupervised and categorical.
+    `host_umap_fit_graph`, unsupervised and categorical, and in the
+    nine-address form (graph, k-NN, sigmas, rhos) exact and IVF.
 
     tools/with_identical_mode.sh pixi run mojo run -I . checks/native_tests/umap_neighbors_graph_host_check.mojo
     tools/with_identical_mode.sh pixi run mojo run -I . checks/native_tests/umap_neighbors_graph_check.mojo"""
@@ -36,6 +42,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from spectral.checks.device_io import upload_f32
 from umap.params import UMAPParams, UMAP_NEIGHBORS_IVF
 from umap.graph_out import UmapFitOut, umap_graph_capacity
+from umap.graph_out import UmapKnnOut  # lane w530-t16
 from umap.host.umap_oracle import host_umap_neighbors_graph, host_umap_fit_graph, host_umap_fit_transform
 from umap.sparse_estimator import umap_neighbors_graph_device, umap_fit_graph
 from x_ann.checks.ann_check_fixtures import report
@@ -59,6 +66,42 @@ struct NgCsr(Movable):
 
     def nnz(self) -> Int:
         return Int(self.indptr[len(self.indptr) - 1])
+
+
+struct NgKnn(Movable):
+    """(lane w530-t16) The graph build's own intermediates the checks fill: the self-first k-NN (n x k int32 and
+    float32) and the sigmas and rhos (n float32 each)."""
+    var indices: List[Int32]
+    var dists: List[Float32]
+    var sigmas: List[Float32]
+    var rhos: List[Float32]
+
+    def __init__(out self, n: Int, k: Int):
+        self.indices = List[Int32](length=n * k, fill=Int32(-1))
+        self.dists = List[Float32](length=n * k, fill=Float32(-1.0))
+        self.sigmas = List[Float32](length=n, fill=Float32(-1.0))
+        self.rhos = List[Float32](length=n, fill=Float32(-1.0))
+
+    def dst(self) -> UmapKnnOut:
+        return UmapKnnOut(Int(self.indices.unsafe_ptr()), Int(self.dists.unsafe_ptr()), Int(self.sigmas.unsafe_ptr()),
+                          Int(self.rhos.unsafe_ptr()))
+
+
+def _same_knn(a: NgKnn, b: NgKnn) -> Bool:
+    """Word for word (the float words by their bits)."""
+    if len(a.indices) != len(b.indices) or len(a.rhos) != len(b.rhos):
+        return False
+    for i in range(len(a.indices)):
+        if a.indices[i] != b.indices[i]:
+            return False
+        if bitcast[DType.uint32](a.dists[i]) != bitcast[DType.uint32](b.dists[i]):
+            return False
+    for i in range(len(a.rhos)):
+        if bitcast[DType.uint32](a.rhos[i]) != bitcast[DType.uint32](b.rhos[i]):
+            return False
+        if bitcast[DType.uint32](a.sigmas[i]) != bitcast[DType.uint32](b.sigmas[i]):
+            return False
+    return True
 
 
 def _same_csr(a: NgCsr, b: NgCsr) -> Bool:
@@ -171,9 +214,23 @@ def _fit_graph_checks(mut failed: Int) raises:
         _ = host_umap_fit_transform(x, n, d, params, List[Float32](), target, kind, 1, 0, Float32(0.5),
                                     fo.indptr, fo.indices, fo.data, Int(ab.unsafe_ptr()))
         var built = NgCsr(n, cap)
-        var edges = host_umap_fit_graph(x, n, d, params, target, kind, 1, 0, Float32(0.5), built.dst())
+        var edges = host_umap_fit_graph(x, n, d, params, target, kind, 1, 0, Float32(0.5), built.dst(),
+                                        UmapKnnOut.none())
         var tag = String("categorical") if supervised == 1 else String("unsupervised")
         report("fit_graph." + tag + ".is_the_fit_graph", edges == built.nnz() and _same_csr(built, fitted), failed)
+        # lane w530-t16: the nine-address form answers the same graph, beside its own k-NN, sigmas and rhos
+        var with_knn = NgCsr(n, cap)
+        var knn = NgKnn(n, k)
+        var kedges = host_umap_fit_graph(x, n, d, params, target, kind, 1, 0, Float32(0.5), with_knn.dst(),
+                                         knn.dst())
+        report("fit_graph." + tag + ".knn_form_same_graph", kedges == edges and _same_csr(with_knn, built), failed)
+        var self_first = True
+        for r in range(n):
+            self_first = self_first and Int(knn.indices[r * k]) == r and knn.dists[r * k] == Float32(0.0)
+            for s in range(1, k):
+                self_first = self_first and knn.dists[r * k + s - 1] <= knn.dists[r * k + s]
+            self_first = self_first and knn.sigmas[r] > Float32(0.0) and knn.rhos[r] >= Float32(0.0)
+        report("fit_graph." + tag + ".knn_self_first_ascending", self_first, failed)
         if supervised == 0:
             var dist = NgCsr(n, n * (k - 1))
             var conn = NgCsr(n, cap)
@@ -184,6 +241,36 @@ def _fit_graph_checks(mut failed: Int) raises:
             # `dist` was read through raw addresses by the call above: keep it alive past it.
             _ = dist^
         _ = ab^
+    _ = x^
+
+
+def _knn_line_checks(mut failed: Int) raises:
+    """(lane w530-t16) UMAP's _knn_indices, _knn_dists, _rhos and _sigmas on the four points 0, 1, 3, 7, n_neighbors
+    3, worked by hand: the self-first 3-NN rows (0, 1, 2) / (1, 0, 2) / (2, 1, 0) / (3, 2, 1) at (0, 1, 3) / (0, 1, 2) /
+    (0, 2, 3) / (0, 4, 6); rho the first positive distance 1, 1, 2, 4; sigma = delta / -ln(log2(3) - 1) with delta the
+    gap to the second neighbor (2, 1, 1, 2): 3.7298991, 1.8649496, 1.8649496, 3.7298991 (1e-4)."""
+    var x: List[Float32] = [0.0, 1.0, 3.0, 7.0]
+    var n = 4
+    var k = 3
+    var params = UMAPParams(n_neighbors=k, n_components=2)
+    var graph = NgCsr(n, umap_graph_capacity(n, k, 0, k))
+    var knn = NgKnn(n, k)
+    _ = host_umap_fit_graph(x, n, 1, params, List[Float32](), 0, 1, 0, Float32(0.5), graph.dst(), knn.dst())
+    var want_i: List[Int] = [0, 1, 2, 1, 0, 2, 2, 1, 0, 3, 2, 1]
+    var want_d: List[Float32] = [0.0, 1.0, 3.0, 0.0, 1.0, 2.0, 0.0, 2.0, 3.0, 0.0, 4.0, 6.0]
+    var want_rho: List[Float32] = [1.0, 1.0, 2.0, 4.0]
+    var want_sigma: List[Float64] = [3.7298991, 1.8649496, 1.8649496, 3.7298991]
+    var ok_knn = True
+    for e in range(n * k):
+        ok_knn = ok_knn and Int(knn.indices[e]) == want_i[e] and knn.dists[e] == want_d[e]
+    report("graph_knn.line.knn_by_hand", ok_knn, failed)
+    var ok_rho = True
+    var ok_sigma = True
+    for r in range(n):
+        ok_rho = ok_rho and knn.rhos[r] == want_rho[r]
+        ok_sigma = ok_sigma and abs(Float64(knn.sigmas[r]) - want_sigma[r]) <= 1e-4
+    report("graph_knn.line.rhos_by_hand", ok_rho, failed)
+    report("graph_knn.line.sigmas_by_hand", ok_sigma, failed)
     _ = x^
 
 
@@ -217,6 +304,7 @@ def run_host_checks() raises:
     var failed = 0
     _line_checks(failed)
     _fit_graph_checks(failed)
+    _knn_line_checks(failed)
     _ivf_checks(failed)
     if failed > 0:
         raise Error("neighbors_graph_check (host): FAILED " + String(failed))
@@ -260,11 +348,28 @@ def run_checks() raises:
         var cap = umap_graph_capacity(n, k, kind, k)
         var hb = NgCsr(n, cap)
         var gb = NgCsr(n, cap)
-        var he = host_umap_fit_graph(x, n, d, params, target, kind, 1, 0, Float32(0.5), hb.dst())
-        var ge = umap_fit_graph(ctx, x, n, d, params, target, kind, 1, 0, Float32(0.5), gb.dst())
+        var he = host_umap_fit_graph(x, n, d, params, target, kind, 1, 0, Float32(0.5), hb.dst(), UmapKnnOut.none())
+        var ge = umap_fit_graph(ctx, x, n, d, params, target, kind, 1, 0, Float32(0.5), gb.dst(), UmapKnnOut.none())
         ctx.synchronize()
         var tag = String("categorical") if supervised == 1 else String("unsupervised")
         report("fit_graph." + tag + ".device_is_host", he == ge and _same_csr(gb, hb), failed)
+        # lane w530-t16: the nine-address form, the device column against the host column word for word (the graph,
+        # the k-NN, the sigmas and the rhos), exact and IVF
+        for route in range(2):
+            var kp = UMAPParams(n_neighbors=k, n_components=2, random_seed=UInt64(3))
+            if route == 1:
+                kp = UMAPParams(n_neighbors=k, n_components=2, random_seed=UInt64(3), neighbors=UMAP_NEIGHBORS_IVF,
+                                ivf_lists=8, ivf_probes=2, ivf_seed=17)
+            var hkb = NgCsr(n, cap)
+            var gkb = NgCsr(n, cap)
+            var hk = NgKnn(n, k)
+            var gk = NgKnn(n, k)
+            var hke = host_umap_fit_graph(x, n, d, kp, target, kind, 1, 0, Float32(0.5), hkb.dst(), hk.dst())
+            var gke = umap_fit_graph(ctx, x, n, d, kp, target, kind, 1, 0, Float32(0.5), gkb.dst(), gk.dst())
+            ctx.synchronize()
+            var rtag = String(".ivf") if route == 1 else String(".exact")
+            report("fit_graph." + tag + rtag + ".knn_device_is_host",
+                   hke == gke and _same_csr(gkb, hkb) and _same_knn(gk, hk), failed)
     _ = x^
     if failed > 0:
         raise Error("neighbors_graph_check (device): FAILED " + String(failed))

@@ -159,6 +159,24 @@ def _snapshot_columns(query_driver: HdbscanQueryDriver, request: HdbscanQueryReq
         _ = got_membership
 
 
+def _mst_oracle(fit: HdbscanFitPlan) raises:
+    """(lane w530-t16) The minimum spanning tree a gen_min_span_tree fit keeps, on the two three-point chains (rows 0,
+    1, 2 at 0, 1, 2 and rows 3, 4, 5 at 10, 11, 12; min_samples=2), worked by hand: the core distances are 2, 1, 2
+    on each chain, so the mutual reachability max(core_a, core_b, d) is 2 for every pair inside a chain (a tie of
+    three) and 8 for the bridge 2-3 (every other cross pair is farther). THE MST ORDER (weight, lower row, higher row)
+    keeps 0-1 and 0-2 (1-2 closes the cycle), 3-4 and 3-5, then 2-3: from [0, 0, 3, 3, 2], to [1, 2, 4, 5, 3],
+    distance [2, 2, 2, 2, 8], in that order. Exact: the distances are whole numbers."""
+    ref s = fit.storage[0]
+    var want_from: List[Int32] = [0, 0, 3, 3, 2]
+    var want_to: List[Int32] = [1, 2, 4, 5, 3]
+    var want_d: List[Float32] = [2.0, 2.0, 2.0, 2.0, 8.0]
+    require(len(s.mst_from) == 5 and len(s.mst_to) == 5 and len(s.mst_distance) == 5,
+        "the fit keeps n - 1 minimum spanning tree edges")
+    for e in range(5):  # metadata: the five edges against the hand oracle
+        require(s.mst_from[e] == want_from[e] and s.mst_to[e] == want_to[e] and s.mst_distance[e] == want_d[e],
+            "minimum spanning tree edge " + String(e) + " differs from the hand oracle")
+
+
 def check_flags(flags: List[Int], where: String) raises:
     var failed = 0
     for flag in flags:  # metadata: independent row verdicts
@@ -222,7 +240,12 @@ def fixture(fit_driver: HdbscanFitDriver, query_driver: HdbscanQueryDriver, unit
     var host = fit_driver.metadata(HDBSCAN_FIT_HOST) != 0
     if host:
         fit.capture_host_source(request)
+    if not wide:
+        # lane w530-t16 (gen_min_span_tree): the fit writes the mutual reachability MST it builds into these words
+        fit.storage[0].ask_mst(n)
     var clusters = fit_driver.fit(request, fit)
+    if not wide:
+        _mst_oracle(fit)
     require(clusters == 2 and fit.storage[0].info[0] == 2 and fit.storage[0].info[1] == 0,
         "two separated chains produce two clusters without noise")
     var left = labels[1]

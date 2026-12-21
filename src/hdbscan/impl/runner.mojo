@@ -235,10 +235,20 @@ def fit_hdbscan(
     select_tpb: Int = SELECT_TPB,
     sabotage: Int32 = HDB_SAB_NONE,
     graph: Int = MR_GRAPH_AUTO,
+    mst_from: Int = 0,
+    mst_to: Int = 0,
+    mst_distance: Int = 0,
 ) raises -> HDBSCANOutput:
     """`runner.h:152-234` `_fit_hdbscan`, with their `build_linkage`
     (`:54-150`) inlined at the point their `:170` calls it -- one Mojo
     function for their pair.
+
+    `mst_from` / `mst_to` / `mst_distance` (lane w530-t16, `gen_min_span_tree`;
+    0: not asked): host addresses of n_rows - 1 int32, int32 and float32 words
+    that receive the minimum spanning tree of the mutual reachability graph
+    the linkage was built from, sorted and oriented as the dendrogram reads it
+    (weight, then (lo, hi): DEVIATION 1614 / 1620). Three copies of the
+    device buffers the fit already holds and one wait, only when asked.
     """
     # NOT THEIRS, and it is first on purpose. `build_mr_linkage` refuses
     # `n_rows < 2` too, but only after this function has sized `n_edges =
@@ -320,6 +330,13 @@ def fit_hdbscan(
         core_dists, mst_rows, mst_cols, mst_weights, children, deltas, sizes,
         tile_tpb, mst_tpb, mr_tpb, core_tpb, sabotage, graph,
     )
+    if mst_from != 0:
+        # lane w530-t16 (`gen_min_span_tree`): the MST the linkage was built from, as the fit holds it (no new work)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src_buf=mst_rows)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_to), src_buf=mst_cols)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mst_distance),
+                         src_buf=mst_weights)
+        ctx.synchronize()
 
     if st_on:
         ctx.synchronize()
