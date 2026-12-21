@@ -1784,8 +1784,8 @@ def _refused_mask(kind: Int) -> Int:
                 | MEMBER_CAN_TRANSFORM | MEMBER_GIL_FREE)
     if _classifier_kind(kind):
         mask |= MEMBER_CAN_CLASSIFIER
-    if _multi_kind(kind):
-        mask |= MEMBER_CAN_MULTI_OUTPUT
+    if _multi_kind(kind) or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        mask |= MEMBER_CAN_MULTI_OUTPUT  # (lane w550-a7: a chain's fit reads rows x outputs too)
     return mask
 
 
