@@ -223,8 +223,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   parameters and refusal words. Each draw gives the same values on the CPU and on Apple, NVIDIA and AMD GPUs for one
   seed; the stream is Mojolearn's own, so the values follow NumPy's distributions, not its numbers. Draws are float32;
   `binomial`'s `n` and `poisson`'s `lam` are at most 2**24; `choice` of an array returns its entries as float64.
-  The gamma, Poisson and Dirichlet sampling inside scVI's predictive counts, LatentDirichletAllocation's start and the
-  hidden Markov models' random start now run the same samplers, so their draws change.
+  The gamma, Poisson and Dirichlet sampling inside scVI's predictive counts, LatentDirichletAllocation's start, the
+  hidden Markov models' random start, the Monte Carlo VaR's Student t scenarios and the t and Clayton copulas' samples
+  now run the same samplers, so their draws change.
 
 ### Data
 
