@@ -43,7 +43,9 @@ def trsm_step[flush: Bool = True](l_f: Float32, x_f: Float32, t: Float32) -> Flo
     """`trsm_term` for operands the caller has already flushed (a kernel that loads a matrix entry once and applies
     it to many columns flushes it once): the same instructions as `trsm_term` minus the repeated flushes of a
     flushed value (ftz is idempotent). `flush=False` keeps the result unflushed, ONLY where the hardware's fp32 FMA
-    is measured never to return a subnormal (cholesky/checks/trsm.mojo CHOL_BACK_FMA_NO_FTZ, Apple): the same word."""
+    is measured never to return a subnormal (cholesky/checks/trsm.mojo CHOL_BACK_FMA_NO_FTZ, Apple), or where the
+    caller flushes the result itself in its own spelling of the same word (x_decomp/ops.mojo `fz`, branchless on a
+    GPU): the same word."""
     comptime if flush:
         return ftz(identical_mul_add(-l_f, x_f, t))
     else:
@@ -57,9 +59,13 @@ def trsm_term(l: Float32, x: Float32, t: Float32) -> Float32:
 
 
 @always_inline
-def trsm_div(t: Float32, d_f: Float32) -> Float32:
-    """`trsm_pivot` for a diagonal the caller has already flushed."""
-    return ftz(identical_div(t, d_f))
+def trsm_div[flush: Bool = True](t: Float32, d_f: Float32) -> Float32:
+    """`trsm_pivot` for a diagonal the caller has already flushed (`flush=False`: the caller flushes the quotient in
+    its own spelling of the same word, as `trsm_step`)."""
+    comptime if flush:
+        return ftz(identical_div(t, d_f))
+    else:
+        return identical_div(t, d_f)
 
 
 @always_inline

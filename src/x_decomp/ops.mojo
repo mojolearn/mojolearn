@@ -23,6 +23,8 @@ from checks.numerics import (
     GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL,
 )
 from checks.mode_policy import ROW_FLUSH_OFF
+# lane w530-t6: the one substitution cell (`chol_solve` below)
+from cholesky.trsm_cell import trsm_step, trsm_div
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
 
@@ -487,18 +489,22 @@ def cholesky(a: FP, aoff: Int, m: Int) -> Bool:
 
 
 def chol_solve(l: FP, loff: Int, m: Int, b: FP, boff: Int):
-    """Solve L L^T x = b in place (b <- x)."""
+    """Solve L L^T x = b in place (b <- x). Each step and each diagonal division is the one substitution cell
+    (cholesky/trsm_cell.mojo; lane w530-t6: was a rounded product then a rounded subtraction, `fs(t, fm(..))`, now
+    the fused step every other triangular solve takes: bits change, the same on every column). The flushes stay
+    this family's `fz` (its branchless spelling on a GPU, the same word as the cell's `ftz`): three per step where
+    `fs(t, fm(..))` took six, and one fused multiply-add for a multiply and a subtraction."""
     for i in range(m):
-        var t = ld(b, boff + i)
+        var t = fz(ld(b, boff + i))
         for k in range(i):
-            t = fs(t, fm(ld(l, loff + i * m + k), ld(b, boff + k)))
-        st(b, boff + i, fd(t, ld(l, loff + i * m + i)))
+            t = fz(trsm_step[False](fz(ld(l, loff + i * m + k)), fz(ld(b, boff + k)), t))
+        st(b, boff + i, fz(trsm_div[False](t, fz(ld(l, loff + i * m + i)))))
     var i = m - 1
     while i >= 0:
-        var t = ld(b, boff + i)
+        var t = fz(ld(b, boff + i))
         for k in range(i + 1, m):
-            t = fs(t, fm(ld(l, loff + k * m + i), ld(b, boff + k)))
-        st(b, boff + i, fd(t, ld(l, loff + i * m + i)))
+            t = fz(trsm_step[False](fz(ld(l, loff + k * m + i)), fz(ld(b, boff + k)), t))
+        st(b, boff + i, fz(trsm_div[False](t, fz(ld(l, loff + i * m + i)))))
         i -= 1
 
 
