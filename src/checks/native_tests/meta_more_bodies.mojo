@@ -74,9 +74,13 @@ def test_ovo_vote_tie() raises:
     var flat = List[Float64](length=3, fill=-1.0)
     ovo_vote_host(_pi(codes), _p32(zeros), 1, 3, _p64(flat))
     require(flat[0] == 1.0 and flat[1] == 1.0 and flat[2] == 1.0, "ovo vote: a full tie is one vote each")
-    argmax_rows(_p64(flat), 1, 3, _pi(best))
-    require(best[0] == 0, "ovo vote: a full tie goes to the first class")
-    _ = len(codes) + len(confs) + len(zeros)
+    # (lane w610) a fresh destination: the tie's answer is read from words the second argmax alone wrote (the list
+    # above already held class 2, read once through a borrow, so a reused destination could not tell an unwritten
+    # word from the answer)
+    var tie = List[Int32](length=1, fill=Int32(-1))
+    argmax_rows(_p64(flat), 1, 3, _pi(tie))
+    require(tie[0] == 0, "ovo vote: a full tie goes to the first class, got " + String(tie[0]))
+    _ = len(codes) + len(confs) + len(zeros) + len(flat) + len(best) + len(tie)
 
 
 def test_argmax_first() raises:
