@@ -42,7 +42,6 @@ from x_linear.ridge import (
     _chol_trusted,
     _loo_rows,
     ridge_rhs_at,
-    ridge_loo_slot,
     ridge_loo_mean,
     _ridge_ff_host,
     _ridge_solve_best,
@@ -158,9 +157,6 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
             if not _chol_trusted(okf, fw, mm, gg, d, alpha):
                 # (lane/neural-pass93) no LOO error from an untrusted factor
                 st(res, t_n * d + t_n + 2 + a, BIG_ERR)
-                if t_n > 1:
-                    for tt in range(t_n):  # small-loop(the targets' error words)
-                        st(res, ridge_loo_slot(d, t_n, a_n, tt, a), BIG_ERR)
                 if a == 0:
                     best_err = BIG_ERR
                 continue
@@ -217,8 +213,6 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
                     e_t = fa(e_t, ridge_err_part(fw + la + tt * n, fw + lb + tt * n, lo3, min(FOLD_BLOCK, n - lo3)))
                     lo3 += FOLD_BLOCK
                 e_t = fd(e_t, i2f(n))
-                if t_n > 1:
-                    st(res, ridge_loo_slot(d, t_n, a_n, tt, a), e_t)
                 err = e_t if tt == 0 else fa(err, e_t)
             err = ridge_loo_mean(err, t_n)
             st(res, t_n * d + t_n + 2 + a, err)

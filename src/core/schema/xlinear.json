@@ -374,7 +374,7 @@
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The chosen penalty strength."},
         {"name": "best_score_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The cross-validated score of the chosen alpha."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "cv_results_", "block": "FAMILY+3", "shape": "[a]", "dtype": "F32", "doc": "The leave-one-out errors of each alpha (store_cv_results=True)."}
+        {"name": "cv_results_", "block": "FAMILY+3", "shape": "[n,a]", "dtype": "F32", "doc": "Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) (store_cv_results=True with cv=None)."}
       ]
     },
     {
@@ -689,7 +689,7 @@
         {"name": "best_score_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The score of the estimator with the best alpha (cv=None: the negative mean squared leave-one-out error; otherwise the mean accuracy)."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
-        {"name": "cv_results_", "block": "FAMILY+3", "shape": "[t,a]", "dtype": "F32", "doc": "The mean leave-one-out squared error of each coded target and alpha (store_cv_results=True with cv=None)."}
+        {"name": "cv_results_", "block": "FAMILY+3", "shape_block": "FAMILY+18", "shape": "[n,t,a]", "dtype": "F32", "doc": "Each sample's squared leave-one-out error for each coded target and alpha, shape (n_samples, n_targets, n_alphas): one target for two classes, one per class for more (store_cv_results=True with cv=None)."}
       ]
     }
   ],

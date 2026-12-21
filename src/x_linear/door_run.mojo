@@ -829,6 +829,9 @@ struct XlRidgeCvRequest(Movable):
     #: rows from that slot on the device (`_xl_split_take`). Unresolved
     #: otherwise (host X: the base helper gathers).
     var fold_store: EntryRef
+    #: store_cv_results (cv=None only): the plain fit keeps every sample's leave-one-out error of every alpha after
+    #: its result words (x_linear/ridge.mojo `ridge_cv_at`; `dst` then holds n x A words more). False otherwise.
+    var store: Bool
 
     def __init__(out self, entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
                  fit_intercept: Bool, var alphas: List[Float64], dst: Int, folds: Int, scores: Int, means: Int,
@@ -849,6 +852,7 @@ struct XlRidgeCvRequest(Movable):
         self.r2 = r2
         self.helpers = helpers
         self.fold_store = entry_ref_unresolved()
+        self.store = False
 
 
 def xl_ridge_out(d: Int, grid: Int) -> Int:
@@ -870,21 +874,23 @@ def xl_ridge_singular(dst: Int, d: Int, grid: Int) -> Bool:
 
 
 def _xl_ridge_run(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
-                  fit_intercept: Bool, alphas: List[Float64], dst: Int) raises:
+                  fit_intercept: Bool, alphas: List[Float64], dst: Int, store: Bool = False) raises:
     """`_ridge_run(est, a, n, d, Y, 1, alphas, sample_weight)`: one target,
     the alphas' Gram solves, into the `xl_ridge_out(d, len(alphas))` words
-    at `dst`."""
+    at `dst` (with `store`, store_cv_results: then n x A words more, every
+    sample's leave-one-out error, x_linear/ridge.mojo `ridge_cv_at`)."""
     var grid = len(alphas)
-    var ip: List[Int] = [1, 1 if fit_intercept else 0, grid, 1 if weighted else 0]
+    var ip: List[Int] = [1, 1 if fit_intercept else 0, grid, 1 if weighted else 0, 0, 1 if store else 0]
     var sz = xl_ridge_cv_sizes(n, d, grid)
-    _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, 2 * n if weighted else n, ip, alphas, sz.out, sz.fw, sz.iw,
+    var n_res = sz.out + (n * grid if store else 0)
+    _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, 2 * n if weighted else n, ip, alphas, n_res, sz.fw, sz.iw,
                    dst)
 
 
 def xl_ridge_cv_plain_run(request: XlRidgeCvRequest) raises:
-    """cv=None: one fit over the alpha grid into `request.dst`."""
+    """cv=None: one fit over the alpha grid into `request.dst` (and, with `request.store`, every sample's error)."""
     _xl_ridge_run(request.entry, request.x, request.n, request.d, request.y, request.weighted,
-                  request.fit_intercept, request.alphas, request.dst)
+                  request.fit_intercept, request.alphas, request.dst, request.store)
 
 
 def xl_ridge_cv_kfold_run(request: XlRidgeCvRequest) raises -> Int:

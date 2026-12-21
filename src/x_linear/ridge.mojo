@@ -109,14 +109,6 @@ def _loo_rows[MULTI: Bool](x: FP, y: FP, n: Int, d: Int, fw: FP, ym: Int, xm: In
 
 
 @always_inline
-def ridge_loo_slot(d: Int, t_n: Int, a_n: Int, tt: Int, a: Int) -> Int:
-    """The result word of target tt's mean leave-one-out error at alpha a when T > 1 (lane w550-a3a): after the
-    status word, T x A words (target-major); the A words at T d + T + 2 hold the means over the targets (the choice,
-    scikit-learn's mean over the samples and the targets)."""
-    return t_n * d + t_n + 3 + a_n + tt * a_n + a
-
-
-@always_inline
 def ridge_loo_mean(err_sum: Float32, t_n: Int) -> Float32:
     """The mean over T targets of their errors' `fa` chain (targets ascending): one target's error as it is."""
     return err_sum if t_n == 1 else fd(err_sum, i2f(t_n))
@@ -131,10 +123,11 @@ comptime RIDGE_IP_WORDS = 6
 
 @always_inline
 def ridge_cv_at(d: Int, t_n: Int, a_n: Int) -> Int:
-    """The first result word of the per-sample leave-one-out errors (store_cv_results): after the status word and,
-    with T > 1, the T x A target errors (`ridge_loo_slot`). n x T x A words, (sample, target, alpha) row-major:
-    scikit-learn's cv_results_ of shape (n_samples, n_targets, n_alphas) ((n_samples, n_alphas) for one target)."""
-    return t_n * d + t_n + 3 + a_n + (t_n * a_n if t_n > 1 else 0)
+    """The first result word of the per-sample leave-one-out errors (store_cv_results): after the status word. n x T
+    x A words, (sample, target, alpha) row-major: scikit-learn's cv_results_ of shape (n_samples, n_targets,
+    n_alphas) ((n_samples, n_alphas) for one target). (They replace the T x A target means lane w550-a3a kept there,
+    which only RidgeClassifierCV's cv_results_ read: scikit-learn stores the samples' errors, not their means.)"""
+    return t_n * d + t_n + 3 + a_n
 
 
 @always_inline

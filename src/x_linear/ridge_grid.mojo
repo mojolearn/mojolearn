@@ -32,7 +32,7 @@ from x_linear.ridge import (
     ridge_w_part, ridge_wgram_part, ridge_wxty_part, ridge_err_part, t_ridge_solve_best, _loo_rows,
     _chol_trusted, BIG_ERR,
 )
-from x_linear.ridge import ridge_rhs_at, ridge_loo_slot, ridge_loo_mean  # lane w550-a3a: the multi-target leave-one-out
+from x_linear.ridge import ridge_rhs_at, ridge_loo_mean  # lane w550-a3a: the multi-target leave-one-out
 from x_linear.ridge import RIDGE_IP_STORE, ridge_cv_at, ridge_cv_cell  # store_cv_results' per-sample errors
 
 comptime RG_TPB = 256
@@ -224,17 +224,12 @@ def ra_err_fin_kernel(nb: Int32, nf: Float32, a: Int32, slot: Int32, d: Int32, t
         var nbb = Int(nb)
         if ld(state, RS_TRUST) == Float32(0):
             st(res, Int(slot), BIG_ERR)
-            if tn > 1:
-                for tt in range(tn):
-                    st(res, ridge_loo_slot(Int(d), tn, Int(a_n), tt, ai), BIG_ERR)
             if ai == 0:
                 st(state, RS_BERR, BIG_ERR)
         else:
             var err = Float32(0)
             for tt in range(tn):
                 var e_t = fd(fold_parts(ep, tt * nbb, nbb), nf)
-                if tn > 1:
-                    st(res, ridge_loo_slot(Int(d), tn, Int(a_n), tt, ai), e_t)
                 err = e_t if tt == 0 else fa(err, e_t)
             err = ridge_loo_mean(err, tn)
             st(res, Int(slot), err)
