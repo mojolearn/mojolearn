@@ -2121,7 +2121,7 @@ struct Tape(Movable):
 
     def cross_entropy_classes[E: Exec](
         mut self, mut ex: E, logits: Tensor, codes: Tensor, reduction: Int, has_ignore: Bool, ignore_index: Int,
-        weighted: Bool, weight: FP, code_flag: Int,
+        weighted: Bool, weight: FP, code_flag: Int, sums_dst: Int = 0,
     ) raises -> Tensor:
         """torch.nn.functional.cross_entropy of logits (rows, classes) against class codes (rows, 1, float values)
         with ignore_index and a per-class weight, as one fused node (lane w601a, 2026-12-22): THE ONE BODY of the
@@ -2184,8 +2184,11 @@ struct Tape(Movable):
             saved.i0 = 1
             self._fold(ex, output, terms, rows, 1, AXIS_ALL, Float32(1))
             return self._record(ex, output, 1, 1, LOSS_CE, [logits, codes], saved)
-        # 'mean': the losses and the kept weights, a (2, rows) source folded along its columns in one fold
-        var sums = self._alloc(ex, 2)
+        # 'mean': the losses and the kept weights, a (2, rows) source folded along its columns in one fold. Lane w600a:
+        # with `sums_dst` (a compiled fit's epoch curve, autograd/model.mojo `_model_fit_state`) the fold writes its two
+        # words [kept terms' sum, kept weights' sum] there, the caller's kept buffer, instead of tape storage: no launch
+        # added, nothing per row; 0 (every other caller): tape storage, as before
+        var sums = FP(unsafe_from_address=sums_dst) if sums_dst != 0 else self._alloc(ex, 2)
         self._fold(ex, sums, terms, 2, rows, AXIS_COLS, Float32(1))
         var inv = self._alloc(ex, 1)
         var m = Args()
