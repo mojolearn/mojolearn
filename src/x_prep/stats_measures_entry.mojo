@@ -935,7 +935,7 @@ def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         # each pair's two columns side by side, NaN where either is NaN (SciPy's mstats path, per pair)
         var zp = List[Int](capacity=2 * max(np_, 1))
         for i in range(k):  # driver-loop: over the variable pairs (the table's words, once per call)
-            for j in range(i + 1, k):
+            for j in range(i + 1, k):  # driver-loop: over the second variable of each pair
                 zp.append(i)
                 zp.append(j)
         var zpw = prog.put_ints(zp)
@@ -947,7 +947,7 @@ def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             pairs.append(2 * p + 1)
     else:
         for i in range(k):  # driver-loop: over the variable pairs
-            for j in range(i + 1, k):
+            for j in range(i + 1, k):  # driver-loop: over the second variable of each pair
                 pairs.append(i)
                 pairs.append(j)
     var cs = _col_stats(prog, src, n, width)
@@ -1013,7 +1013,7 @@ def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                 _put(o2, i * k + i, D64_NAN)
         var p = 0
         for i in range(k):  # driver-loop: over the variable pairs
-            for j in range(i + 1, k):
+            for j in range(i + 1, k):  # driver-loop: over the second variable of each pair
                 _put(o0, i * k + j, rho[p])
                 _put(o0, j * k + i, rho[p])
                 _put(o1, i * k + j, pv[p])
