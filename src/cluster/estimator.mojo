@@ -375,8 +375,11 @@ def kmeans_fit(
     lazy_shift: Bool = False,
     transform_out: Optional[MutPointer[Float32, MutUntrackedOrigin]] = None,
     finite_word: Int = 0,
+    history: Int = 0,
 ) raises -> KMeansFitResult:
     """Fit k-means on host-resident row-major data. See THE POLICY CHOICES.
+    `history` (lane w530-t11, store_history): KMeansParams.history, the
+    member state's FitHistory address (one row per restart); 0 keeps none.
 
     `finite_word` (lane a7d-device-x-decomp-cluster): when nonzero, the host
     address of one Int32 that receives X's finite status word
@@ -637,6 +640,7 @@ def _kmeans_fit_tail(
     params.n_init = n_init
     params.oversampling_factor = oversampling_factor
     params.lazy_shift = lazy_shift
+    params.history = history
 
     var result = fit_predict(
         ctx,

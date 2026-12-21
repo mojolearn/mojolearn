@@ -169,6 +169,7 @@ from checks.numerics import ftz, identical_mul_add, identical_sqrt, identical_lo
 from cluster.plus_plus_cells import FPtr, kmeans_plusplus_host_centers  # lane w520-s3a: the one k-means++ body
 from cluster.impl.detail.host_rng import HostRng
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.member_history import history_at
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32
 from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
@@ -1171,9 +1172,12 @@ def host_fit_main_ptr[with_init: Bool = True](
     tag_prefix: String,
     lazy_shift: Bool = False,
     recluster_max_iter: Int = 0,
+    history: Int = 0,
 ) raises -> KMeansHostFit:
     """`kmeans_fit_main_traced` (module docstring). `centroids` is in-out:
-    read as the start on INIT_ARRAY, the best restart on return.
+    read as the start on INIT_ARRAY, the best restart on return. `history`
+    (lane w530-t11, store_history): the device's KMeansParams.history, one
+    row [inertia, Lloyd iterations] per restart; 0 keeps none.
 
     `lazy_shift` is the caller's `KMeansParams.lazy_shift`: under
     `KMEANS_LAZY_SHIFT_IDN` (lane gap-ivf, 2026-10-08) an untraced fit tests
@@ -1315,6 +1319,9 @@ def host_fit_main_ptr[with_init: Bool = True](
         host_assign_ptr(x, n, x_norm, cur, k, c_norm, d, is_sqrt, labels, min_dist)
         var cost32 = host_sum_device(min_dist, weights, n, SUM_MODE_PRODUCT)
         var iter_cost = Float64(cost32)
+        if history != 0:
+            # store_history (lane w530-t11): this restart's row, as the device column's; once per restart
+            history_at(history)[].add(iter_cost, Float64(min(n_current_iter, max_iter)))
         trace.record_u32(restart_tag + "final.labels", labels)
         trace.record_f32(restart_tag + "final.centroids", cur)
         trace.record_scalar_f32(restart_tag + "final.inertia", cost32)
@@ -1463,10 +1470,11 @@ def host_kmeans_fit(
     metric: Int,
     oversampling_factor: Float64 = DEFAULT_OVERSAMPLING,
     lazy_shift: Bool = False,
+    history: Int = 0,
 ) raises -> KMeansHostResult:
     """`host_kmeans_fit_ptr` over an X List the caller keeps alive (one body)."""
     return host_kmeans_fit_ptr(host_list_ptr(x), n, d, k, centroids, labels, weights_in, n_weights, max_iter, tol,
-                               seed, n_init, init, metric, oversampling_factor, lazy_shift)
+                               seed, n_init, init, metric, oversampling_factor, lazy_shift, history)
 
 
 def host_kmeans_fit_ptr(
@@ -1486,11 +1494,13 @@ def host_kmeans_fit_ptr(
     metric: Int,
     oversampling_factor: Float64 = DEFAULT_OVERSAMPLING,
     lazy_shift: Bool = False,
+    history: Int = 0,
 ) raises -> KMeansHostResult:
     """`kmeans_fit` then `fit_predict` (module docstring). `centroids` is
     `k x d`, read first on INIT_ARRAY; `labels` is `n`, the assignment
     against the FINAL centroids. `lazy_shift`: the device caller's
-    `KMeansParams.lazy_shift` (`host_fit_main`)."""
+    `KMeansParams.lazy_shift` (`host_fit_main`). `history`: its
+    KMeansParams.history (lane w530-t11)."""
     comptime assert NORM_TPB == lib_block_size_for[K_LIB_ROW_NORM, COLUMN_APPLE](), (
         "kmeans host: the row norm fold width differs from the Apple column's"
     )
@@ -1549,7 +1559,7 @@ def host_kmeans_fit_ptr(
     var result = host_fit_main_ptr(
         x, n, d, weights, k, centroids, labels, init, seed, n_init, max_iter,
         tol, metric, oversampling_factor, Float32(sum_scale),
-        Float32(weight_scale), trace, String(""), lazy_shift,
+        Float32(weight_scale), trace, String(""), lazy_shift, 0, history,
     )
 
     # `host_fit_main` ends EVERY restart with this exact assignment against

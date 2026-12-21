@@ -55,7 +55,6 @@ struct KMeansFoldStore(ImplicitlyCopyable, Movable):
         return self.base >= 0 and self.indices >= 0
 
 
-@fieldwise_init
 struct KMeansFitRequest(Copyable, Movable):
     var source: Int
     var centers: Int
@@ -75,6 +74,34 @@ struct KMeansFitRequest(Copyable, Movable):
     var tolerance: Float64
     var oversampling: Float64
     var fold: KMeansFoldStore
+    # THE FIT HISTORY (lane w530-t11, store_history): the host address of the member state's core FitHistory
+    # (core/member_history.mojo); each restart appends one row [its final inertia, its Lloyd iterations] after its
+    # own inertia readback. 0 (every other caller) keeps none.
+    var history: Int
+
+    def __init__(out self, source: Int, centers: Int, labels: Int, weights: Int, distances: Int, rows: Int,
+                 features: Int, clusters: Int, weight_count: Int, max_iter: Int, seed: Int, n_init: Int, init: Int,
+                 metric: Int, test_finite: Bool, tolerance: Float64, oversampling: Float64, fold: KMeansFoldStore,
+                 history: Int = 0):
+        self.source = source
+        self.centers = centers
+        self.labels = labels
+        self.weights = weights
+        self.distances = distances
+        self.rows = rows
+        self.features = features
+        self.clusters = clusters
+        self.weight_count = weight_count
+        self.max_iter = max_iter
+        self.seed = seed
+        self.n_init = n_init
+        self.init = init
+        self.metric = metric
+        self.test_finite = test_finite
+        self.tolerance = tolerance
+        self.oversampling = oversampling
+        self.fold = fold
+        self.history = history
 
 
 @fieldwise_init
@@ -171,13 +198,14 @@ def kmeans_native_dispatch[K: KMeansNativeKernels](operation: Int,
                 raise Error("KMeans native ABI: metadata takes no arguments")
             value = K.mode() if operation == KMEANS_MODE else K.capabilities()
         elif operation == KMEANS_FIT:
-            if na != 6 or np != 15 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("KMeans native ABI: fit requires 6 addresses, 15 integers and 2 floats")
+            if na != 7 or np != 15 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("KMeans native ABI: fit requires 7 addresses, 15 integers and 2 floats")
             if a[5] == 0:
                 raise Error("KMeans native ABI: missing fit output span")
+            # address 6: THE FIT HISTORY (KMeansFitRequest.history, lane w530-t11; 0: none)
             var answer = K.fit(KMeansFitRequest(a[0], a[1], a[2], a[3], a[4],
                 p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9] != 0,
-                f[0], f[1], KMeansFoldStore(p[10], p[11], p[12], p[13], p[14] != 0)))
+                f[0], f[1], KMeansFoldStore(p[10], p[11], p[12], p[13], p[14] != 0), a[6]))
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[5])
             dst[0] = bitcast[DType.int64](answer.inertia)
             dst[1] = Int64(answer.iterations)
@@ -238,7 +266,8 @@ struct KMeansNativeDriver(Copyable, Movable):
 
     def fit(self, r: KMeansFitRequest) raises -> KMeansFitResult:
         var words = List[Int64](length=9, fill=0)
-        var a: Array[Int, 6] = [r.source, r.centers, r.labels, r.weights, r.distances, Int(words.unsafe_ptr())]
+        var a: Array[Int, 7] = [r.source, r.centers, r.labels, r.weights, r.distances, Int(words.unsafe_ptr()),
+            r.history]
         var p: Array[Int, 15] = [r.rows, r.features, r.clusters, r.weight_count, r.max_iter,
             r.seed, r.n_init, r.init, r.metric, Int(r.test_finite), r.fold.base, r.fold.rows, r.fold.indices,
             r.fold.weights, Int(r.fold.host_weights)]

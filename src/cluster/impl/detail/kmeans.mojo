@@ -116,6 +116,7 @@ from cluster.impl.detail.kmeans_common import (
     metric_is_sqrt,
 )
 from core.identity_trace import IdentityTrace
+from core.member_history import history_at
 from checks.fixed_point import choose_scale
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_NVIDIA, TARGET_COLUMN
 from cluster.impl.detail.min_cluster_distance_compute import (
@@ -1857,6 +1858,9 @@ def kmeans_fit_main_traced(
         ctx.enqueue_copy(dst_ptr=h_cost.unsafe_ptr(), src_buf=d_cost)
         ctx.synchronize()
         var iter_cost = Float64(h_cost.unsafe_ptr().unsafe_load(0))
+        if params.history != 0:
+            # store_history (lane w530-t11): this restart's row, from the readback just made; once per restart
+            history_at(params.history)[].add(iter_cost, Float64(min(n_current_iter, params.max_iter)))
         if trace.enabled:
             trace.record_device(
                 ctx, restart_tag + "final.labels", labels, n_samples

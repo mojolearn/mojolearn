@@ -36,10 +36,12 @@ def kmeans_fit_host(
     ii: Int,
     mm: Int,
     ovs: Float64,
+    history: Int = 0,
 ) raises -> Tuple[Float64, Int, Float64, Float64, Int, Int]:
     """Fit k-means on the host; writes the centroids and labels and returns
     (inertia, n_iter, sum_scale, weight_scale, loop_iterations, loop_ns):
-    the last two are the fit loop (`host_fit_main`'s two clock reads)."""
+    the last two are the fit loop (`host_fit_main`'s two clock reads).
+    `history` (lane w530-t11, store_history): one row per restart; 0 none."""
     host_kmeans_validate(ns, nf, nc, nw)
     var x = read_f32(x_address, ns * nf)
     var centroids: List[Float32]
@@ -53,7 +55,7 @@ def kmeans_fit_host(
     var labels = List[UInt32](length=ns, fill=UInt32(0))
     var r = host_kmeans_fit(
         x, ns, nf, nc, centroids, labels, weights, nw, mi, tl, sd,
-        ninit, ii, mm, ovs,
+        ninit, ii, mm, ovs, False, history,
     )
     var cp = f32_ptr(centroids_address)
     for i in range(nc * nf):

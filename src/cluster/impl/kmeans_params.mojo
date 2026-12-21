@@ -143,6 +143,11 @@ struct KMeansParams(Copyable, ImplicitlyCopyable, Movable):
     # this many Lloyd iterations instead of `KMeansParams.default()`'s 300.
     # 0 (the default, every caller but the IVF builds) leaves it uncapped.
     var recluster_max_iter: Int
+    # Not a cuVS field (lane w530-t11, store_history): the host address of the member state's core FitHistory
+    # (core/member_history.mojo); each restart appends [its final inertia, its Lloyd iterations] after the inertia
+    # readback it already makes (cluster/impl/detail/kmeans.mojo, cluster/host/kmeans_oracle.mojo). 0 (the default,
+    # and every inner fit: the k-means|| recluster builds its own default params) keeps none.
+    var history: Int
 
     @staticmethod
     def default() -> Self:
@@ -170,6 +175,7 @@ struct KMeansParams(Copyable, ImplicitlyCopyable, Movable):
             inertia_check=False,
             lazy_shift=False,
             recluster_max_iter=0,
+            history=0,
         )
 
     def uses_scalable_plus_plus(self) -> Bool:
