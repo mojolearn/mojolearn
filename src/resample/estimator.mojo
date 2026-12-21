@@ -131,6 +131,7 @@ from resample.resample_intervals import (
     bca_interval,
     bca_validate,
     distribution_standard_error,
+    jackknife_rows_kernel,
     jackknife_stat_kernel,
     narrow_for_alternative,
     percentile_interval,
@@ -156,6 +157,7 @@ from resample.resample_statistics import (
     order_stat_kernel,
     perm_observed_chunks_kernel,
     perm_observed_fold_kernel,
+    perm_exact_stat_kernel,
     perm_select_stat_kernel,
     perm_stat_kernel,
     quantile_of_sorted_host,
@@ -862,7 +864,7 @@ def _launch_jackknife_at[
             grid_dim=(n, 1, 1),
             block_dim=(tpb, 1, 1),
         )
-    else:
+    elif stat == STAT_DIFF_MEANS:
         comptime kern3 = jackknife_stat_kernel[STAT_DIFF_MEANS, tpb]
         ctx.enqueue_function[kern3](
             theta_i.unsafe_ptr(),
@@ -872,8 +874,99 @@ def _launch_jackknife_at[
             grid_dim=(n, 1, 1),
             block_dim=(tpb, 1, 1),
         )
+    elif stat == STAT_PEARSON:
+        # lane w602 (T2): BCa, SciPy's default method, for the paired correlation
+        comptime kern4 = jackknife_stat_kernel[STAT_PEARSON, tpb]
+        ctx.enqueue_function[kern4](
+            theta_i.unsafe_ptr(),
+            x.unsafe_ptr(),
+            Int32(n),
+            Int32(n_features),
+            grid_dim=(n, 1, 1),
+            block_dim=(tpb, 1, 1),
+        )
+    else:
+        raise Error(
+            "bootstrap: the jackknife of statistic '" + stat_name(stat) + "' reads the sorted sample "
+            + "(_jackknife_order_device), not a fold arm"
+        )
     _ = theta_i.unsafe_ptr()
     _ = x.unsafe_ptr()
+
+
+def _jackknife_order_device[
+    tpb: Int
+](
+    ctx: DeviceContext,
+    mut theta_i: DeviceBuffer[DType.float32],
+    mut dx: DeviceBuffer[DType.float32],
+    n: Int,
+    n_features: Int,
+    stat: Int,
+    q_or_prop: Float32,
+) raises:
+    """The order statistics' leave-one-out values (lane w602, T2: BCa is SciPy's default method): column 0 flushed
+    and sorted once on the device (`point_estimate_device`'s lines), the n jackknife rows written from it
+    (`jackknife_rows_kernel`: row j the sorted sample without its j-th value, already ascending), then
+    `order_stat_kernel`, the bootstrap's own quantile / trimmed-mean body, over the n rows of n - 1 values.
+    `theta_i[j]` is the statistic without the j-th smallest value; the host column
+    (resample/host/resample_host.mojo `host_jackknife`) answers the same order. Paid only by method='BCa'."""
+    var m = n - 1
+    if m < 1:
+        raise Error("bootstrap: the jackknife needs at least 2 observations; got n=" + String(n))
+    if n * m > RESAMPLE_MAX_SORT_CELLS:
+        raise Error(
+            "bootstrap: the jackknife of statistic '" + stat_name(stat) + "' holds n * (n - 1) = "
+            + String(n * m) + " sorted values, above RESAMPLE_MAX_SORT_CELLS = " + String(RESAMPLE_MAX_SORT_CELLS)
+        )
+    var col = ctx.enqueue_create_buffer[DType.float32](max(2 * n, 1))
+    var sorted_col = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var rows = ctx.enqueue_create_buffer[DType.float32](n * m)
+    var cp = col.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[pe_map_kernel](
+        cp, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(n_features), cp, Int32(0),
+        grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+    )
+    var a_col = col.create_sub_buffer[DType.float32](0, n)
+    _sort_segments(ctx, a_col, sorted_col, 1, n)
+    ctx.enqueue_function[jackknife_rows_kernel](
+        rows.unsafe_ptr(), sorted_col.unsafe_ptr(), Int32(n),
+        grid_dim=(ceildiv(n * m, 256), 1, 1), block_dim=(256, 1, 1),
+    )
+    ctx.synchronize()
+    _launch_order_stat_at[tpb](ctx, theta_i, rows, n, m, q_or_prop, stat)
+    ctx.synchronize()
+    _ = a_col^
+    _ = col^
+    _ = sorted_col^
+    _ = rows^
+
+
+def _launch_jackknife(
+    ctx: DeviceContext,
+    mut theta_i: DeviceBuffer[DType.float32],
+    mut dx: DeviceBuffer[DType.float32],
+    n: Int,
+    n_features: Int,
+    stat: Int,
+    q_or_prop: Float32,
+    tpb: Int,
+) raises:
+    """The jackknife of any statistic at the launch's block width (lane w602, T2): the fold arms
+    (`_launch_jackknife_at`) or the order statistics' sorted rows (`_jackknife_order_device`)."""
+    if stat_needs_sort(stat):
+        if tpb == 256:
+            _jackknife_order_device[256](ctx, theta_i, dx, n, n_features, stat, q_or_prop)
+        elif tpb == 128:
+            _jackknife_order_device[128](ctx, theta_i, dx, n, n_features, stat, q_or_prop)
+        else:
+            _jackknife_order_device[64](ctx, theta_i, dx, n, n_features, stat, q_or_prop)
+    elif tpb == 256:
+        _launch_jackknife_at[256](ctx, theta_i, dx, n, n_features, stat)
+    elif tpb == 128:
+        _launch_jackknife_at[128](ctx, theta_i, dx, n, n_features, stat)
+    else:
+        _launch_jackknife_at[64](ctx, theta_i, dx, n, n_features, stat)
 
 
 # ===========================================================================
@@ -1340,9 +1433,20 @@ def bootstrap_host_into(
     map_tpb: Int = RESAMPLE_MAP_TPB,
     plan: Optional[DevicePlan] = None,
     x_slot: Int = -1,
+    prior_at: Int = 0,
+    n_prior: Int = 0,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x,), statistic, n_resamples=..., rng=seed,
     method=..., confidence_level=..., alternative=...)`, one shot.
+
+    BOOTSTRAP_RESULT (lane w602, T2; SciPy's `bootstrap_result`): `n_prior`
+    float32 words at `prior_at` are a previous bootstrap distribution; they
+    are the first `n_prior` values of this call's distribution and the
+    `n_resamples` new replicates follow them (SciPy's concatenation), so the
+    interval, the standard error and the BCa bias read all `n_prior +
+    n_resamples` values; `n_resamples` may then be 0 (the interval re-read
+    without resampling). `dist_out` holds `n_prior + n_resamples` slots.
+    `n_prior = 0` is the call as before, instruction for instruction.
 
     `x` is row major, `n x n_features`. The resample draws a ROW, so a
     two-column sample keeps its pairing -- SciPy's `paired=True` -- which is
@@ -1370,12 +1474,16 @@ def bootstrap_host_into(
     the kernels read it in place and nothing is uploaded. The host words at
     `xp` are still the refusal checks' and the multi-device split's source.
     """
-    validate_positions(n_resamples, n)
+    # lane w602: n_resamples 0 re-reads a given distribution (n_prior > 0); every other count is the map's
+    if n_resamples != 0 or n_prior <= 0:
+        validate_positions(n_resamples, n)
     if r_first < 0:
         raise Error(
             "bootstrap: r_first must be non-negative; got " + String(r_first)
         )
-    validate_positions(r_first + n_resamples, n)
+    if n_resamples > 0:
+        validate_positions(r_first + n_resamples, n)
+    var total = n_prior + n_resamples
     if n_features < stat_columns_needed(statistic):
         raise Error(
             "bootstrap: statistic '"
@@ -1464,55 +1572,72 @@ def bootstrap_host_into(
     # x_slot >= 0 (a resident() scope): the store's copy of the caller's
     # sample, read in place; else the one upload (`_resample_input`).
     var dx = _resample_input(ctx, xp, n * n_features, x_slot)
-    var theta = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    # lane w602: `total` = the given distribution (bootstrap_result, first) + the new replicates
+    var theta = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
+    if n_prior > 0:
+        var head = theta.create_sub_buffer[DType.float32](0, n_prior)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
+        ctx.synchronize()
+        _ = head^
 
     # The index map, recorded on a bounded window so the card stays a fixed
     # size whatever `n_resamples` is (rule 3 of core/identity_trace.mojo:
     # hash the logical buffer, and here the logical buffer is the WINDOW the
-    # card is defined over).
+    # card is defined over). No new replicate (a re-read of bootstrap_result):
+    # no map.
     var win_r = 4 if n_resamples > 4 else n_resamples
     var win_i = 32 if n > 32 else n
-    var idx_buf = ctx.enqueue_create_buffer[DType.int32](win_r * win_i)
+    var idx_buf = ctx.enqueue_create_buffer[DType.int32](max(win_r * win_i, 1))
     ctx.synchronize()
-    ctx.enqueue_function[bootstrap_index_kernel](
-        idx_buf.unsafe_ptr(),
-        key_lo(key),
-        key_hi(key),
-        Int32(r_first),
-        Int32(win_r),
-        Int32(n),
-        Int32(win_i),
-        grid_dim=(ceildiv(win_r * win_i, map_tpb), 1, 1),
-        block_dim=(map_tpb, 1, 1),
-    )
-    _ = idx_buf.unsafe_ptr()
-    ctx.synchronize()
-    trace.record_device(ctx, "resample.index_map", idx_buf, win_r * win_i)
+    if win_r > 0:
+        ctx.enqueue_function[bootstrap_index_kernel](
+            idx_buf.unsafe_ptr(),
+            key_lo(key),
+            key_hi(key),
+            Int32(r_first),
+            Int32(win_r),
+            Int32(n),
+            Int32(win_i),
+            grid_dim=(ceildiv(win_r * win_i, map_tpb), 1, 1),
+            block_dim=(map_tpb, 1, 1),
+        )
+        _ = idx_buf.unsafe_ptr()
+        ctx.synchronize()
+        trace.record_device(ctx, "resample.index_map", idx_buf, win_r * win_i)
 
     var dplan = _resample_plan(plan)
     var owners = resample_device_count(dplan)
-    bootstrap_theta_dispatch(
-        dplan, owners, ctx, theta, dx, xp, n * n_features, key, r_first,
-        n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb,
-    )
-    trace.record_device(ctx, "resample.theta", theta, n_resamples)
-    _download_f32_into(ctx, theta, dist_out, n_resamples)
+    if n_resamples > 0 and n_prior > 0:
+        var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
+        bootstrap_theta_dispatch(
+            dplan, owners, ctx, tail, dx, xp, n * n_features, key, r_first,
+            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb,
+        )
+        _ = tail^
+    elif n_resamples > 0:
+        bootstrap_theta_dispatch(
+            dplan, owners, ctx, theta, dx, xp, n * n_features, key, r_first,
+            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb,
+        )
+    trace.record_device(ctx, "resample.theta", theta, total)
+    _download_f32_into(ctx, theta, dist_out, total)
 
-    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
     # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_RANK_SORT (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1; code
     # recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_RANK_SORT.patch.
-    _sort_segments(ctx, theta, sorted_buf, 1, n_resamples)
-    trace.record_device(ctx, "resample.sorted", sorted_buf, n_resamples)
-    var sorted_dist = _download_f32_list(ctx, sorted_buf, n_resamples)
+    _sort_segments(ctx, theta, sorted_buf, 1, total)
+    trace.record_device(ctx, "resample.sorted", sorted_buf, total)
+    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
 
     var theta_hat = point_estimate_device(ctx, dx, n, n_features, statistic, q_or_prop)
     trace.record_scalar_f32("resample.point", theta_hat)
 
     # BCa (DEVIATION 1699, closed by 5410) needs the bias percentile and the
     # jackknife BEFORE the interval; the diagnostics record the same values
-    # below, where they always were on the card.
+    # below, where they always were on the card. 'percentile' and 'basic'
+    # compute neither (need_jack False: no count, no jackknife launch).
     var need_jack = with_bca_diagnostics or method == METHOD_BCA
     var jack = ctx.enqueue_create_buffer[DType.float32](n if need_jack else 1)
     var z0p = Float32(0.0)
@@ -1520,15 +1645,11 @@ def bootstrap_host_into(
     if need_jack:
         # the bias percentile's counts and the jackknife moments on the
         # device (resample/device_post.mojo)
-        var cz = device_counts(ctx, sorted_buf, n_resamples, theta_hat, theta_hat, 1)
-        z0p = bca_bias_of_counts(cz[0], cz[1], n_resamples)
+        var cz = device_counts(ctx, sorted_buf, total, theta_hat, theta_hat, 1)
+        z0p = bca_bias_of_counts(cz[0], cz[1], total)
         ctx.synchronize()
-        if tpb == 256:
-            _launch_jackknife_at[256](ctx, jack, dx, n, n_features, statistic)
-        elif tpb == 128:
-            _launch_jackknife_at[128](ctx, jack, dx, n, n_features, statistic)
-        else:
-            _launch_jackknife_at[64](ctx, jack, dx, n, n_features, statistic)
+        # lane w602: every statistic's jackknife (the fold arms, or the order statistics' sorted rows)
+        _launch_jackknife(ctx, jack, dx, n, n_features, statistic, q_or_prop, tpb)
         var mom = device_bca_moments(ctx, jack, n)
         ahat = bca_accel_of(mom.num, mom.den)
 
@@ -1537,28 +1658,28 @@ def bootstrap_host_into(
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
     if method == METHOD_BASIC:
-        interval = basic_interval(sorted_dist, n_resamples, alpha, theta_hat)
+        interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
-        var ends = bca_interval(sorted_dist, n_resamples, alpha, z0p, ahat)
+        var ends = bca_interval(sorted_dist, total, alpha, z0p, ahat)
         interval = ends.interval
         lvl_lo = ends.alpha_1
         lvl_hi = ends.alpha_2
     else:
-        interval = percentile_interval(sorted_dist, n_resamples, alpha)
+        interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
 
     # The two order-statistic POSITIONS the interval read, recorded because a
     # cross-vendor difference in an endpoint is either a different position
     # or a different value at the same position, and those have different
     # causes and different fixes.
-    var h_lo = Float32(n_resamples - 1) * lvl_lo
-    var h_hi = Float32(n_resamples - 1) * lvl_hi
+    var h_lo = Float32(total - 1) * lvl_lo
+    var h_hi = Float32(total - 1) * lvl_hi
     var pos_lo = Int(h_lo)
     var pos_hi = Int(h_hi)
     var pos_words: List[Int32] = [Int32(pos_lo), Int32(pos_hi)]
     trace.record_list_i32("resample.order_pos", pos_words)
 
-    var se = device_standard_error(ctx, theta, n_resamples)
+    var se = device_standard_error(ctx, theta, total)
     trace.record_scalar_f32("resample.se", se)
     var ends: List[Float32] = [interval.low, interval.high]
     trace.record_list_f32("resample.interval", ends)
