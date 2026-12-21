@@ -461,7 +461,7 @@ def _copy_words(dst: Int, arena: Int, off: Int, words: Int):
                       count=words)
 
 
-def _mint(result: Int, mut fields: FnResult):
+def _mint(result: Int, mut fields: FnResult) raises:
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
