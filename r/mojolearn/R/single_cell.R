@@ -150,7 +150,9 @@
     if (identical(op[["in"]], "features")) {
       # the genes' positions, from 1 as R counts (the core gives name_positions' answer in R's index base and takes
       # spatial_autocorr's genes from it: nothing is added or subtracted here)
-      mask <- if (is.null(op$mask)) NULL else as.raw(as.logical(.sce_slot_get(x, op$mask$slot, op$mask$key)))
+      # (the column as R's logical, lent as it is: the core takes a boolean mask and makes R's 4-byte logical one-byte
+      # bools once, an NA refused in words; lane w603: was as.raw here, which turned an NA into 00 with a warning)
+      mask <- if (is.null(op$mask)) NULL else as.logical(.sce_slot_get(x, op$mask$slot, op$mask$key))
       at <- adapters_single_cell$name_positions(as.character(rownames(x)), names = names, mask = mask,
                                                 missing_text = op$text)
     } else {

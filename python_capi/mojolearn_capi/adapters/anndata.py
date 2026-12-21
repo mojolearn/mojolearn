@@ -215,8 +215,9 @@ def _read(adata, op, objects):
                  else _slot_get(adata, where["slot"], where["categories"]).cat.categories)
         mask = None
         if op["mask"] is not None:
-            # the same bytes as 0 / 1
-            mask = _slot_get(adata, op["mask"]["slot"], op["mask"]["key"]).to_numpy(dtype=bool).view(_np.uint8)
+            # the column as NumPy's bool array (the frame's own host array); the core takes a boolean mask as it is
+            # (lane w603: was viewed as uint8 here, a conversion the core now owns for every language)
+            mask = _slot_get(adata, op["mask"]["slot"], op["mask"]["key"]).to_numpy(dtype=bool)
         names = op["names"]
         names = None if names is None else [str(n) for n in names]  # as texts
         if where == "features":
