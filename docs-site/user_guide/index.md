@@ -50,6 +50,8 @@ medical_images
 autograd
 custom_models
 compose_any_language
+meta_estimators
+inspection
 model_import
 import_formats
 verified_models*

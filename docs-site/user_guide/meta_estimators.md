@@ -1,0 +1,82 @@
+# Meta-estimators: multiclass, multi-output, self-training and decision thresholds
+
+A meta-estimator takes another estimator and fits copies of it. Each copy is fitted and asked through the core like
+the estimator on its own, on the CPU or on the GPU, and the meta-estimator's own step between them (a vote, a code,
+a threshold) runs in a fixed order. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD
+GPUs.
+
+## Several classes from binary classifiers
+
+`OneVsOneClassifier` fits one copy of a binary classifier per pair of classes, on the rows of those two classes, and
+predicts the class with the most votes (the summed confidences break a tie). `OutputCodeClassifier` gives each class
+a random binary code of `int(n_classes * code_size)` bits, fits one copy per bit and predicts the class whose code is
+nearest to the copies' answers.
+
+```python
+from mojolearn import LogisticRegression, OneVsOneClassifier, OutputCodeClassifier
+
+ovo = OneVsOneClassifier(LogisticRegression()).fit(X, y)
+scores = ovo.decision_function(X)     # (n_samples, n_classes)
+ecoc = OutputCodeClassifier(LogisticRegression(), code_size=2.0, random_state=0).fit(X, y)
+ecoc.code_book_                        # one code per class
+```
+
+`OneVsOneClassifier.partial_fit` trains on batches: each pair's copy takes its own `partial_fit` on the batch's rows
+of its two classes.
+
+## Several outputs along a chain
+
+`ClassifierChain` and `RegressorChain` fit one copy per output; the copy at position j of `order` reads X and the
+outputs before it. With `cv=None` those are the true values; with a `cv` they are cross-validated answers, so the
+chain does not learn from targets it will not have at predict time.
+
+```python
+from mojolearn import ClassifierChain, RegressorChain, Ridge
+
+chain = ClassifierChain(LogisticRegression(), cv=3, chain_method="predict_proba").fit(X, Y)
+chain.predict(X)                       # each output's label, (n_samples, n_outputs)
+RegressorChain(Ridge(), order="random", random_state=0).fit(X, Y).order_
+```
+
+## Unlabelled rows
+
+`SelfTrainingClassifier` takes a y where `-1` marks an unlabelled row. Each round fits the estimator on the labelled
+rows and labels the unlabelled rows it is confident about (`criterion='threshold'` or `'k_best'`), until every row
+is labelled, `max_iter` rounds ran or a round labels nothing.
+
+```python
+from mojolearn import SelfTrainingClassifier
+
+st = SelfTrainingClassifier(LogisticRegression(), threshold=0.8).fit(X, y_with_minus_one)
+st.transduction_, st.labeled_iter_, st.termination_condition_
+```
+
+## Decision thresholds
+
+`FixedThresholdClassifier` turns a binary classifier's probability (or decision value) into a class at the threshold
+you give. `TunedThresholdClassifierCV` chooses the threshold by cross-validation: it scores the labels each candidate
+threshold gives on held-out rows with a scorer of labels (`'balanced_accuracy'`, `'f1'`, `'recall'`, ...) and keeps
+the best.
+
+```python
+from mojolearn import FixedThresholdClassifier, TunedThresholdClassifierCV
+
+FixedThresholdClassifier(LogisticRegression(), threshold=0.3).fit(X, y).predict(X)
+tuned = TunedThresholdClassifierCV(LogisticRegression(), scoring="f1", cv=5).fit(X, y)
+tuned.best_threshold_, tuned.best_score_
+```
+
+## A fitted estimator that stays fitted
+
+`FrozenEstimator` wraps a fitted estimator: its `fit` does nothing, so a meta-estimator or a search that fits it
+leaves it as it is, and every other method is the estimator's.
+
+```python
+from mojolearn import FrozenEstimator
+
+frozen = FrozenEstimator(LogisticRegression().fit(X_train, y_train))
+frozen.predict_proba(X)
+```
+
+The random draws (`OutputCodeClassifier`'s code book, a chain's `order='random'`) come from Mojolearn's own random
+stream, so they are the same on every device and differ from scikit-learn's for the same `random_state`.
