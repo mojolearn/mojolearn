@@ -31,6 +31,9 @@ from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, F
 from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
 # lane F2a: stats, preprocessing functions
 from metricsfn.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
+from core.function_rows_special_tails import (  # lane w530-t2: scipy.special tails, scipy.stats distributions
+    fn_special_tails_route_serves, fn_special_tails_route, FN_SPECIAL_TAILS_ROUTE_TABLES,
+)
 # lane F2b: survival functions, scorecard
 from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
 # lane F3a: linalg, linalg_fast
@@ -124,6 +127,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
     # the second batch (W2-CAPI): one compare chain per table, once per function per process (at its plan)
     if fn_f1_route_serves(table):
         return fn_f1_route(table)
+    if fn_special_tails_route_serves(table):
+        return fn_special_tails_route(table)
     if fn_f2a_route_serves(table):
         return fn_f2a_route(table)
     if fn_f2b_route_serves(table):
@@ -195,7 +200,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
-        + FN_F1_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES
+        + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES
         + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "

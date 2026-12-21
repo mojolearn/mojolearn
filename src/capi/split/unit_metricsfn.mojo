@@ -21,6 +21,7 @@ from core.split_unit_fn import split_put_function_route
 from metricsfn.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
 from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route
 from metricsfn.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route
+from core.function_rows_special_tails import fn_special_tails_route_serves, fn_special_tails_route  # lane w530-t2
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route
 from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route
 # the host door's composed score (core/seam_metrics.mojo, seams-a: SPLIT_OP_SEAM ids 33-36), answered directly
@@ -76,6 +77,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_metrics_route(table[]))
     elif fn_f1_route_serves(table[]):
         split_put_function_route(route_at, fn_f1_route(table[]))
+    elif fn_special_tails_route_serves(table[]):
+        split_put_function_route(route_at, fn_special_tails_route(table[]))
     elif fn_f2a_route_serves(table[]):
         split_put_function_route(route_at, fn_f2a_route(table[]))
     elif fn_f8_route_serves(table[]):
