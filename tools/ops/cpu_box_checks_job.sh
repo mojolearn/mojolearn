@@ -790,7 +790,7 @@ bytes_replan() {  # THE SECOND PLAN, BY THE BUILT LIBRARY'S BYTES (header): call
     fi
 }
 sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes and the link unit is done
-    local name=$1 rc=$2 n s est i lines
+    local name=$1 rc=$2 n s est i lines u line   # (u, line: the AFTER_LIB loop; sched_loop has its own `line`)
     if [ "$name" = lib-cpu ]; then
         # THE COMPILATION BOARD of this library build (tools/ops/compile_board.py, lane w57-board): one table per build,
         # read from the stage's own log, its /usr/bin/time report and the busy cores so far; stored with the job's

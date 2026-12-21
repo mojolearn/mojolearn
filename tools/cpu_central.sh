@@ -467,7 +467,8 @@ check)
                 f="${2:?--filter GLOBS}"; f="NC_FILTER=${f//\*/%}"
                 env_kv_ok "$f" || die "--filter ${2}: globs of letters, digits and _ . , : / @ + = - * only (no spaces or quotes)"
                 filtered=1; jenv+=(--env "$f"); shift 2 ;;
-            --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--timeout S"; jenv+=(--env "NC_TIMEOUT=$2"); shift 2 ;;            --record-references)
+            --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--timeout S"; jenv+=(--env "NC_TIMEOUT=$2"); shift 2 ;;
+            --record-references)
                 # THE RECORDED REFERENCE of the release checks (tests/native/release_common.mojo): the CPU column's
                 # recording run, MOJOLEARN_RELEASE_RECORD=1 in the job's environment; each named check writes its
                 # reference into its results (native/logs/<check>.kept/<name>.tsv) and ends red, "RECORDED"
