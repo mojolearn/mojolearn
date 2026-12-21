@@ -1,10 +1,10 @@
 diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
-index 2e89efdd4d..fd378b3765 100644
+index 8492015..7998f55 100644
 --- a/x_cluster/bodies.mojo
 +++ b/x_cluster/bodies.mojo
-@@ -694,12 +694,9 @@ def lance_williams[LINK: Int](
-     each scaling exact. centroid and median, like ward, always from both (the squared matrix is complete; no caller
-     gives them a connectivity graph) and clamped at +0 (the subtraction can round below zero)."""
+@@ -696,12 +696,9 @@ def lance_williams[LINK: Int](
+     +0 (the subtraction can round below zero). Every column runs these statements through this one body (the host
+     loop's `_lw_row`, the device's `_agg_lw_kernel`), so the heights are the same words on every column."""
      comptime if LINK == LINK_WARD:
 -        var t1 = identical_mul(ftz(na + nk), ftz(dak))
 -        var t2 = identical_mul(ftz(nb + nk), ftz(dbk))
@@ -17,8 +17,8 @@ index 2e89efdd4d..fd378b3765 100644
 +        return ftz(w) if w > Float32(0) else Float32(0)
      elif LINK == LINK_CENTROID:
          var s = ftz(na + nb)
-         var c1 = ftz(identical_div(ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk)))), s))
-@@ -722,8 +719,8 @@ def lance_williams[LINK: Int](
+         var lin = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+@@ -724,6 +721,6 @@ def lance_williams[LINK: Int](
          elif LINK == LINK_WEIGHTED:
              return ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
          else:
@@ -27,5 +27,3 @@ index 2e89efdd4d..fd378b3765 100644
 +            var v = na / (na + nb) * dak + nb / (na + nb) * dbk
 +            return ftz(v)
  
- 
- @always_inline

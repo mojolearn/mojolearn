@@ -404,13 +404,14 @@ def oracle_agglo(
                 v = w if w > Float32(0) else Float32(0)
             elif linkage == 5:
                 # lane w530-t9: centroid on SQUARED dissimilarities, SciPy's `_centroid` squared out:
-                # (na dak + nb dbk) / (na + nb) - na nb dab / (na + nb)^2, written out here from the definition
+                # ((na dak + nb dbk) - na nb dab / (na + nb)) / (na + nb), `_centroid`'s radicand in its order of
+                # operations, written out here from the definition (audit w530-t9a: was the two-quotient form)
                 var s5 = ftz(na + nb)
                 var u1 = ftz(identical_mul(na, dak))
                 var u2 = ftz(identical_mul(nb, dbk))
-                var q1 = ftz(identical_div(ftz(u1 + u2), s5))
-                var q2 = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), ftz(identical_mul(s5, s5))))
-                var w5 = ftz(q1 - q2)
+                var nab = ftz(identical_mul(na, nb))
+                var q2 = ftz(identical_div(ftz(identical_mul(nab, ftz(dab))), s5))
+                var w5 = ftz(identical_div(ftz(ftz(u1 + u2) - q2), s5))
                 v = w5 if w5 > Float32(0) else Float32(0)
             elif linkage == 6:
                 # lane w530-t9: median on SQUARED dissimilarities, SciPy's `_median` squared out: (dak + dbk) / 2 - dab / 4

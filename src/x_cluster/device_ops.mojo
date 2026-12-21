@@ -2412,10 +2412,28 @@ struct DeviceOps(ClusterOps):
             self._fp(codes), Int32(d), self._ip(idx), Int32(ms), Int32(reps), Int32(1 if linkage == LINK_WARD else 0),
             self._fp(dm), grid_dim=_grid(reps * ms * ms), block_dim=TPB,
         )
-        self.ctx.enqueue_function[fs_cc_merge_kernel](
-            self._fp(dm), Int32(ms), Int32(k), Int32(linkage), Int32(reps), self._ip(lab), self._fp(size),
-            grid_dim=reps, block_dim=FS_TPB,
-        )
+        # the Lance-Williams variant picked once per call (AGENTS.md part 6: no run-time formula code in a kernel);
+        # any code but ward, complete and single is average, as the run-time choice this replaces had it
+        if linkage == LINK_WARD:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_WARD]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        elif linkage == LINK_COMPLETE:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_COMPLETE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        elif linkage == LINK_SINGLE:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_SINGLE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        else:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_AVERAGE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
         self.ctx.enqueue_function[fs_cc_consensus_kernel](
             self._ip(pos), self._ip(lab), Int32(reps), Int32(ms), Int32(m), self._fp(cons), self._fp(dist),
             grid_dim=_grid(m * m), block_dim=TPB,

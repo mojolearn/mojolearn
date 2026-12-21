@@ -66,7 +66,7 @@ from x_cluster.harmony_bodies import (
 from x_cluster.bgmm_device import bgmm_host_step
 # FlowSOM (lane flowsom-1, 2026-11-29): the bodies of the HostOps.fs_* methods
 from checks.numerics import identical_sqrt
-from x_cluster.bodies import LINK_WARD
+from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size,
@@ -1047,10 +1047,28 @@ struct HostOps(ClusterOps):
 
         host_cells(body_d, reps * ms * ms, 3 * d)
 
-        def body_m(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k, imm linkage}:
-            fs_cc_merge_rep(pdm, ms, k, linkage, pl, psz, t)
+        # the Lance-Williams variant picked once per call, as the device column picks its kernel (any code but ward,
+        # complete and single is average, as the run-time choice this replaces had it)
+        def body_mw(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_WARD](pdm, ms, k, pl, psz, t)
 
-        host_cells(body_m, reps, ms * ms * ms)
+        def body_mc(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_COMPLETE](pdm, ms, k, pl, psz, t)
+
+        def body_ms(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_SINGLE](pdm, ms, k, pl, psz, t)
+
+        def body_ma(t: Int) {imm pdm, imm pl, imm psz, imm ms, imm k}:
+            fs_cc_merge_rep[LINK_AVERAGE](pdm, ms, k, pl, psz, t)
+
+        if linkage == LINK_WARD:
+            host_cells(body_mw, reps, ms * ms * ms)
+        elif linkage == LINK_COMPLETE:
+            host_cells(body_mc, reps, ms * ms * ms)
+        elif linkage == LINK_SINGLE:
+            host_cells(body_ms, reps, ms * ms * ms)
+        else:
+            host_cells(body_ma, reps, ms * ms * ms)
 
         def body_c(t: Int) {imm pp, imm pl, imm pcons, imm pdist, imm reps, imm ms, imm m}:
             fs_cc_consensus_cell(pp, pl, reps, ms, m, pcons, pdist, t)

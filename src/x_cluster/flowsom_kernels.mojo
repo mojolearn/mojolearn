@@ -264,7 +264,7 @@ def fs_cc_dist_kernel(codes: FPtr, d: Int32, idx: IPtr, ms: Int32, reps: Int32, 
         fs_cc_dist_cell(codes, Int(d), idx, Int(ms), squared != 0, dm, t)
 
 
-def fs_cc_merge_kernel(dm: FPtr, ms: Int32, k: Int32, linkage: Int32, reps: Int32, lab: IPtr, size: FPtr):
+def fs_cc_merge_kernel[LINK: Int](dm: FPtr, ms: Int32, k: Int32, reps: Int32, lab: IPtr, size: FPtr):
     """ONE BLOCK PER REPETITION (grid = reps, FS_TPB threads; lane devices-gaps-b, 2026-11-29: it was one thread per
     repetition walking every merge's ms^2 pairs alone): `fs_cc_merge_rep`'s merges in order, each one's rows (the
     pick: the block minimum of `fs_cc_row_key`, the host column's serial first minimum) and columns (the
@@ -296,7 +296,7 @@ def fs_cc_merge_kernel(dm: FPtr, ms: Int32, k: Int32, linkage: Int32, reps: Int3
         var na = size[lb + bi]
         var nb = size[lb + bj]
         for q in range(t, M, FS_TPB):
-            fs_cc_merge_update(dm, M, Int(linkage), size, lb, base, bi, bj, na, nb, q)
+            fs_cc_merge_update[LINK](dm, M, size, lb, base, bi, bj, na, nb, q)
         for q in range(t, M, FS_TPB):
             fs_cc_merge_relabel(lab, lb, bi, bj, q)
         # every thread read na, nb and the live sizes above before the sizes change

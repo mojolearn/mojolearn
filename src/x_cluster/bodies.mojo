@@ -688,11 +688,13 @@ def lance_williams[LINK: Int](
 
     lane w530-t9 (SciPy's `_hierarchy_distance_update.pxi`, the squared forms of `_centroid` and `_median`):
     weighted (WPGMA) (dak + dbk) / 2, the sum rounded once and halved exactly; centroid (UPGMC, on SQUARED
-    dissimilarities) (na dak + nb dbk) / (na + nb) - na nb dab / (na + nb)^2, the squared distance of the two
-    centroids: the two pinned products summed, one quotient, then na nb dab pinned left to right over the squared
-    size pinned, one quotient, subtracted last; median (WPGMC, on SQUARED dissimilarities) (dak + dbk) / 2 - dab / 4,
-    each scaling exact. centroid and median, like ward, always from both (the squared matrix is complete; no caller
-    gives them a connectivity graph) and clamped at +0 (the subtraction can round below zero)."""
+    dissimilarities) ((na dak + nb dbk) - na nb dab / (na + nb)) / (na + nb), the squared distance of the two
+    centroids in SciPy's own order of operations (`_centroid`'s radicand): the two pinned products summed, minus
+    (na nb pinned, times dab pinned) over s = na + nb, then one quotient by s; median (WPGMC, on SQUARED
+    dissimilarities) (dak + dbk) / 2 - dab / 4 (`_median`'s radicand), each scaling exact. centroid and median, like
+    ward, always from both (the squared matrix is complete; no caller gives them a connectivity graph) and clamped at
+    +0 (the subtraction can round below zero). Every column runs these statements through this one body (the host
+    loop's `_lw_row`, the device's `_agg_lw_kernel`), so the heights are the same words on every column."""
     comptime if LINK == LINK_WARD:
         var t1 = identical_mul(ftz(na + nk), ftz(dak))
         var t2 = identical_mul(ftz(nb + nk), ftz(dbk))
@@ -702,9 +704,9 @@ def lance_williams[LINK: Int](
         return w if w > Float32(0) else Float32(0)
     elif LINK == LINK_CENTROID:
         var s = ftz(na + nb)
-        var c1 = ftz(identical_div(ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk)))), s))
-        var c2 = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), ftz(identical_mul(s, s))))
-        var w = ftz(c1 - c2)
+        var lin = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+        var cross = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), s))
+        var w = ftz(identical_div(ftz(lin - cross), s))
         return w if w > Float32(0) else Float32(0)
     elif LINK == LINK_MEDIAN:
         var h = ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
@@ -725,20 +727,3 @@ def lance_williams[LINK: Int](
             var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
             return ftz(identical_div(s, ftz(na + nb)))
 
-
-@always_inline
-def lance_williams_rt(
-    linkage: Int, dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32, has_a: Bool,
-    has_b: Bool,
-) -> Float32:
-    """`lance_williams` with the linkage read at run time, for FlowSOM's consensus merges (x_cluster/flowsom_bodies.mojo
-    `fs_cc_merge_update`), which choose among the four scikit-learn linkages per call: the same four formulas it
-    chose among before (lane w530-t9: the SciPy-only codes are not reachable here; any other code is average, as
-    before). The agglomerative loop itself picks a compile-time variant once per step or launch."""
-    if linkage == LINK_WARD:
-        return lance_williams[LINK_WARD](dak, dbk, dab, na, nb, nk, has_a, has_b)
-    if linkage == LINK_COMPLETE:
-        return lance_williams[LINK_COMPLETE](dak, dbk, dab, na, nb, nk, has_a, has_b)
-    if linkage == LINK_SINGLE:
-        return lance_williams[LINK_SINGLE](dak, dbk, dab, na, nb, nk, has_a, has_b)
-    return lance_williams[LINK_AVERAGE](dak, dbk, dab, na, nb, nk, has_a, has_b)
