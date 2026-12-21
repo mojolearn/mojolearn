@@ -1,26 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE ASK OF A UNIT'S VERIFY TABLE (lane w55-fn-verify-tables, 2026-12-13; `VerifyAsk`, the ask words and the
-request's address readers moved unchanged out of core/split_verify.mojo): what the FRONT asks of the unit that holds a
-verify lane's packed row (VERIFY_ASK_LANE: row `at` of core/verify_table_<unit>.mojo), and what the unit answers, in
-either build.
+"""THE FRONT'S ASK OF ONE VERIFY LANE (lane w55-fn-verify-tables, 2026-12-13; `VerifyAsk`, the ask words and the
+request's address readers moved unchanged out of core/split_verify.mojo). Verify is started and judged through the
+exported C functions (`mojolearn_verify_run`); these are the words the front's runner (core/core_verify.mojo) hands
+its lane run (core/verify_run.mojo `verify_run_lane`).
 
-THE REQUEST (core/split_unit.mojo SPLIT_OP_VERIFY, and the single library's direct call: the same words). addresses:
-  [0] a VerifyAsk    (in)   the operation and the row's number in the unit's table (`at`); the other fields are the
-                            front's own run words (core/split_verify.mojo THE REQUEST)
-  [1] a VerifyAnswer (out)  core/split_verify.mojo's; a unit never writes it
-  [2] a PackedText   (out)  the row: the address and byte count of the row's string constant and of its pool
-                            (core/packed_rows.mojo), constants of the answering library, alive while it is loaded
-The unit DECODES NOTHING: its table is constants and one answer function, and it compiles this module and
-core/packed_rows.mojo only (before: the verify's types, core/split_verify.mojo and 52,000 lines of lane statements
-across 21 units). The front decodes the row with its own decoder (core/verify_lane_decode.mojo); both sides compile
-this module from the same source, so the ask has one layout (a unit of another build is refused at HELLO,
-core/split_unit.mojo), and each row starts with its layout's stamp, which the decoder checks in words.
+THE REQUEST (core/split_verify.mojo THE REQUEST). addresses:
+  [0] a VerifyAsk    (in)   the operation, the lane (`which` in the whole table, `at` in its unit's table) and the
+                            front's own run words
+  [1] a VerifyAnswer (out)  core/split_verify.mojo's
+  [2] an extra value (out)  VERIFY_ASK_LANE a VerifyLane, VERIFY_ASK_INPUT a List[UInt8]
+Lane w591 (2026-12-21): no unit answers an ask any more. A lane's packed row was asked of the unit compiling its table
+(SPLIT_OP_VERIFY, retired); the tables are run-time data now and the front reads the row itself
+(core/verify_data.mojo `verify_table_row`), so nothing of the verify is compiled into a family unit.
 
-COST. One ask per verify lane per run: a direct call in the single library, one acquire load and one indirect call
-through the unit's entry in the split library. No allocation on the unit's side. No state. Imports no family and
-nothing of the verify's types."""
-from core.packed_rows import PackedText
+COST. None on any product path. No state. Imports no family and nothing of the verify's types."""
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -29,7 +23,7 @@ comptime VERIFY_ASK_RUN = 1
 #: a pool task's lane (core/verify_run.mojo `_pool_outcome`): run here when its kind is GIL_FREE, else left to the serial
 #: pass (`deferred`), its unfitted state handed over in `kept`
 comptime VERIFY_ASK_POOL = 2
-#: the lane itself: the unit answers its packed row (addresses[2]: a PackedText); the front decodes and runs it
+#: the lane itself, built from its row, into the VerifyLane at addresses[2] (core/verify_run.mojo `verify_run_lane`)
 comptime VERIFY_ASK_LANE = 3
 #: the lane's input bytes (addresses[2]: a List[UInt8]; core/verify_run.mojo `verify_input_bytes`), the front's own
 comptime VERIFY_ASK_INPUT = 4
@@ -79,19 +73,6 @@ def verify_ask_at(aa: Int, na: Int) raises -> MutPointer[VerifyAsk, MutUntracked
     return MutPointer[VerifyAsk, MutUntrackedOrigin](unsafe_from_address=verify_address(aa, na, 0))
 
 
-def verify_put_packed(aa: Int, na: Int, row: PackedText) raises:
-    """A UNIT'S ANSWER: the packed row its table holds for the ask, into the PackedText at addresses[2] (four words:
-    no allocation, nothing decoded). Once per ask."""
-    MutPointer[PackedText, MutUntrackedOrigin](unsafe_from_address=verify_address(aa, na, 2))[] = row
-
-
-def verify_no_row(table: StaticString, what: StaticString, at: Int, count: Int) -> Error:
-    """The refusal of a row number outside a unit's table, in the verify's words (was each generated table's own)."""
-    return Error("ValueError: " + _WORDS + String(what) + " " + String(at) + " is not one of the " + String(count)
-        + " " + String(what) + "s of the " + String(table) + " table")
-
-
-def verify_no_ask(table: StaticString, op: Int) -> Error:
-    """The refusal of an ask a unit's table does not answer (the front runs every lane: a unit answers rows only)."""
-    return Error("RuntimeError: " + _WORDS + "the " + String(table) + " unit's verify table answers VERIFY_ASK_LANE ("
-        + String(VERIFY_ASK_LANE) + ") only, the front runs the lane; asked " + String(op))
+# `verify_put_packed`, `verify_no_row`, `verify_no_ask` (a unit's answer to SPLIT_OP_VERIFY and its two refusals) are
+# deleted with the compiled unit tables that called them (lane w591, 2026-12-21: the tables are run-time data read by
+# the front, core/verify_data.mojo `verify_table_row`, which refuses a row outside a table in the same words).

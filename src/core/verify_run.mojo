@@ -3,9 +3,9 @@
 """THE CORE VERIFY'S LANE RUN (sub-lane split-verify, 2026-12-08: moved unchanged out of core/core_verify.mojo, which
 keeps the front: the lane index, the runner, the comparison's report and the documents). This module runs ONE lane on
 this library's column: its construction, fit, calls and digest. Lane verify-parts (2026-12-09): it is compiled into the
-FRONT (core/core_verify.mojo `_ask` calls `verify_run_lane`), and the unit that owns the lane's table only BUILDS the
-lane (core/verify_table_<unit>.mojo `verify_<unit>_answer`, VERIFY_ASK_LANE through SPLIT_OP_VERIFY:
-core/split_verify.mojo `verify_serve`); before, every unit compiled this module and its hubs (about 1,300 modules). The
+FRONT (core/core_verify.mojo `_ask` calls `verify_run_lane`), and the lane is decoded from its table's row, which
+since lane w591 (2026-12-21) is run-time data (core/verify_data.mojo; was compiled into the unit owning the table and
+asked through SPLIT_OP_VERIFY); before, every unit compiled this module and its hubs (about 1,300 modules). The
 module note of core/core_verify.mojo is the verify's whole description; what a lane does is below (unchanged).
 
 ONE LANE per served estimator (its conformance case: capi/tests/conformance.cases, the schema's tiny fixture, a few
@@ -146,7 +146,7 @@ from core.verify_types import VERIFY_INPUT_X  # lane verify-in-core: `_batch_che
 from core.sha256 import sha256_hex_text  # lane verify-in-core: `_refusal_digest`
 # sub-lane split-verify: the conformance fixtures (generated beside the per-unit tables), the request's layout and the
 # outcome (core/split_verify.mojo); the lanes themselves are built by the unit's table and handed to `verify_run_lane`
-from core.verify_fixtures import verify_fixture
+from core.verify_data import verify_fixture  # lane w591: run-time data (was the generated core/verify_fixtures.mojo)
 from core.split_verify import VerifyOutcome, VerifyAnswer
 # lane w55-fn-verify-tables: the ask and its words are core/verify_ask.mojo's (a unit's table compiles them alone)
 from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT
