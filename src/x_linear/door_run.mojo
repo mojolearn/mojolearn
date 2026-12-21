@@ -22,6 +22,13 @@ from x_linear.linear_entry_table_ext import (
     XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
 )
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY  # lane w550-a3a
+# lane w611a: the requests' sizes are the admission's own counts (fixed arrays: a literal of another length does not
+# compile)
+from x_linear.linear_entry_table_ext import (
+    XL_SPEARMAN_ADDRESSES, XL_SPEARMAN_INTS, XL_RESIDUE_ADDRESSES, XL_RESIDUE_INTS, XL_HITS_ADDRESSES, XL_HITS_INTS,
+    XL_CODED_XTY_ADDRESSES, XL_CODED_XTY_INTS,
+)
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from solver.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
@@ -525,26 +532,29 @@ def xl_bayes_std_run(request: XlBayesStdRequest) raises:
 def xl_residue_run(entry: NativeDescriptorCall, x: Int, wb: Int, y: Int, n: Int, d: Int, k: Int, dst: Int) raises:
     """The 2k residue sums of k path steps (wb: k x (d + 1) [coef | intercept] rows) over n rows into `dst` (2k
     float32 words: sum r_t^2, then sum r_t r_(t+1)). X and y: host words, or fold X words on a GPU column."""
-    var addresses: List[Int] = [x, wb, y, dst]
-    var ints: List[Int] = [n, d, k]
-    _ = native_descriptor_call(entry, XL_OP_RESIDUE, addresses, ints, List[Float64]())
+    var addresses: Array[Int, XL_RESIDUE_ADDRESSES] = [x, wb, y, dst]
+    var ints: Array[Int, XL_RESIDUE_INTS] = [n, d, k]
+    var floats: Array[Float64, 0] = []
+    _ = native_descriptor_call_fixed(entry, XL_OP_RESIDUE, addresses, ints, floats)
 
 
 def xl_hits_run(entry: NativeDescriptorCall, x: Int, wb: Int, truth: Int, n: Int, d: Int, k: Int, strict: Bool,
                 below: Int, above: Int, status: Int) raises -> Int:
     """The rows whose class code of the decision block equals the int32 `truth` code (host words, or a fold X word
     on a GPU column). An integer count. `status`: X's deferred finite word (0: X was tested)."""
-    var addresses: List[Int] = [x, wb, truth]
-    var ints: List[Int] = [n, d, k, 1 if strict else 0, below, above, status]
-    return native_descriptor_call(entry, XL_OP_HITS, addresses, ints, List[Float64]())
+    var addresses: Array[Int, XL_HITS_ADDRESSES] = [x, wb, truth]
+    var ints: Array[Int, XL_HITS_INTS] = [n, d, k, 1 if strict else 0, below, above, status]
+    var floats: Array[Float64, 0] = []
+    return native_descriptor_call_fixed(entry, XL_OP_HITS, addresses, ints, floats)
 
 
 def xl_coded_xty_run(entry: NativeDescriptorCall, x: Int, codes: Int, n: Int, d: Int, cols: Int, shift: Int,
                      dst: Int) raises:
     """cols x d float32 words into `dst`: sum_i x_ij s_ic, s_ic = 1 where codes_i == c + shift, else -1."""
-    var addresses: List[Int] = [x, codes, dst]
-    var ints: List[Int] = [n, d, cols, shift]
-    _ = native_descriptor_call(entry, XL_OP_CODED_XTY, addresses, ints, List[Float64]())
+    var addresses: Array[Int, XL_CODED_XTY_ADDRESSES] = [x, codes, dst]
+    var ints: Array[Int, XL_CODED_XTY_INTS] = [n, d, cols, shift]
+    var floats: Array[Float64, 0] = []
+    _ = native_descriptor_call_fixed(entry, XL_OP_CODED_XTY, addresses, ints, floats)
 
 
 def xl_bayes_sigma_run(v: Int, ev: Int, d: Int, alpha: Float64, lam: Float64, dst: Int):
@@ -658,9 +668,10 @@ def xl_isotonic_fit_run(request: XlFitRequest, auto: Bool, targets: Int) raises 
     if not auto:
         _ = xl_fit_run(request)
         return request.ip[0] != 0
-    var columns: List[Int] = [request.x, targets]
-    var count: List[Int] = [request.n]
-    var sign = native_descriptor_call(request.entry, XL_OP_SPEARMAN, columns, count, List[Float64]())
+    var columns: Array[Int, XL_SPEARMAN_ADDRESSES] = [request.x, targets]
+    var count: Array[Int, XL_SPEARMAN_INTS] = [request.n]
+    var no_floats: Array[Float64, 0] = []
+    var sign = native_descriptor_call_fixed(request.entry, XL_OP_SPEARMAN, columns, count, no_floats)
     var ip = request.ip.copy()
     ip[0] = 1 if sign >= 0 else 0
     _ = xl_run_fit(request.entry, request.algo, request.x, request.x_size, request.n, request.d, request.y,
