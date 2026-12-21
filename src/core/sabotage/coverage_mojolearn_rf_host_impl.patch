@@ -41,13 +41,17 @@ index eb6b02d4fd..759a6895bc 100644
  
  
  def _apply_min_weight_fraction(
-@@ -222,9 +232,12 @@ def rf_host_export_into(
+@@ -227,13 +237,16 @@ def rf_host_export_into(
          op[t] = model.offsets[t]
      for i in range(model.n_nodes()):
          cp[i] = model.colid[i]
 -        tp[i] = model.quesval[i]
 +        tp[i] = _cov_sab_f32(model.quesval[i])
          lp[i] = model.left_child[i]
+         if gains_addr != 0:
+             # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
+             MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[i] = (
+                 UInt64(0) if model.left_child[i] == -1 else forest_export_gain(model.metrics[i], Int(model.counts[i])))
      copy_forest_export_leaves(model.leaves, leaves_addr, 0)
 +    var sab_lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=leaves_addr)
 +    for i in range(len(model.leaves)):
