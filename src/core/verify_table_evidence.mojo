@@ -16,21 +16,33 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 #: REACH LINES (read by tools/ops/capi_split.py TABLE_NAME_RE; tools/ops/gen_verify_table.py `reach_lines`):
 #: the names this table's lanes hold as String literals in their statement form.
 # reach: String("DistributedIVFIndex.from_index") String("IVFIndex") String("KNeighborsClassifier")
-# reach: String("KernelDensity") String("NearestNeighbors") String("ParallelForestPredictor")
-# reach: String("ParallelQueries") String("ParallelQueries.radius_self") String("RandomForestClassifier")
-# reach: String("ReferenceShardedNeighbors") String("algorithm") String("bandwidth") String("brute")
-# reach: String("devices") String("distances") String("estimator") String("euclidean") String("index")
-# reach: String("inference_engine") String("kneighbors") String("method") String("metric") String("n_estimators")
-# reach: String("n_lists") String("n_neighbors") String("n_probes") String("parallel_groves") String("predict")
-# reach: String("predict_proba") String("query") String("query_rows_per_shard") String("radius")
-# reach: String("radius_neighbors") String("random_state") String("reference_rows_per_shard")
-# reach: String("rows_per_shard") String("score_samples") String("search")
+# reach: String("KernelDensity") String("MonteCarloMethod") String("NearestNeighbors")
+# reach: String("ParallelForestPredictor") String("ParallelQueries") String("ParallelQueries.radius_self")
+# reach: String("PermutationMethod") String("RandomForestClassifier") String("ReferenceShardedNeighbors")
+# reach: String("a") String("algorithm") String("alphac_bonf") String("alphac_sidak") String("alternative")
+# reach: String("asymp") String("asymptotic") String("axis") String("b") String("bandwidth") String("brute")
+# reach: String("by") String("confidence_level") String("data1") String("data2") String("devices") String("df")
+# reach: String("distances") String("equal_var") String("estimate") String("estimator") String("euclidean")
+# reach: String("false_discovery_control") String("greater") String("high") String("holm")
+# reach: String("identity.cover2.mannwhitneyu.permutation") String("identity.cover2.wilcoxon.permutation")
+# reach: String("index") String("inference_engine") String("kneighbors") String("ks_2samp") String("less")
+# reach: String("low") String("mannwhitneyu") String("method") String("metric") String("min")
+# reach: String("multipletests") String("n_estimators") String("n_lists") String("n_neighbors") String("n_probes")
+# reach: String("n_resamples") String("nan_policy") String("omit") String("parallel_groves") String("popmean")
+# reach: String("predict") String("predict_proba") String("ps") String("ps_adjusted") String("pvals")
+# reach: String("pvals_corrected") String("pvalue") String("query") String("query_rows_per_shard") String("radius")
+# reach: String("radius_neighbors") String("random_state") String("rankdata") String("ranks") String("ranksums")
+# reach: String("reference_rows_per_shard") String("reject") String("rng") String("rows_per_shard")
+# reach: String("score_samples") String("search") String("standard_error") String("statistic")
+# reach: String("statistic_location") String("statistic_sign") String("trim") String("ttest_1samp")
+# reach: String("ttest_confidence_interval") String("ttest_ind") String("ttest_rel") String("use_continuity")
+# reach: String("wilcoxon") String("x") String("y")
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_EVIDENCE_LANE_COUNT = 8
+comptime VERIFY_EVIDENCE_LANE_COUNT = 28
 #: the rows' layout (core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT: first in every row)
 comptime VERIFY_EVIDENCE_LANE_LAYOUT = 2709344683
-comptime _P0: StaticString = "s12:n_estimatorss12:random_states16:inference_engines15:parallel_grovess7:devicess9:estimators7:predicts11:n_neighborss14:rows_per_shards10:kneighborss9:distancess9:algorithms24:reference_rows_per_shards20:query_rows_per_shards7:n_listss8:n_probess15:ParallelQueriess16:radius_neighborss9:euclideans30:DistributedIVFIndex.from_indexs9:bandwidths13:score_sampless25:ReferenceShardedNeighborss13:predict_proba"
+comptime _P0: StaticString = "s12:n_estimatorss12:random_states16:inference_engines15:parallel_grovess7:devicess9:estimators7:predicts11:n_neighborss14:rows_per_shards10:kneighborss9:distancess9:algorithms24:reference_rows_per_shards20:query_rows_per_shards7:n_listss8:n_probess15:ParallelQueriess16:radius_neighborss9:euclideans30:DistributedIVFIndex.from_indexs9:bandwidths13:score_sampless25:ReferenceShardedNeighborss13:predict_probah32:0000000000000000000000000000004000000000000008400000000000000040h12:0000803f0000004000004040h12:000080400000a0400000c040s9:statistics18:statistic_locations14:statistic_signh40:0000000000003340000000000000364000000000000030400000000000003d400000000000003840h32:0000000000003440000000000000264000000000000031400000000000002840s11:alternativeh24:000000000000f03f00000000000000400000000000000840h24:000000000000104000000000000014400000000000001840h120:000000000000184000000000000020400000000000002c400000000000003040000000000000374000000000000038400000000000003c400000000000003d40000000000080444000000000000048c000000000008048400000000000004c400000000000004e400000000000c050c00000000000c05240s8:estimates14:standard_errorh32:000000000000144000000000000018400000000000001c400000000000002240h32:00000000000010400000000000001a4000000000000014400000000000001c40h40:66666666666614409a99999999991340666666666666164033333333333317400000000000001840s7:popmeanh32:7b14ae47e17a843f7b14ae47e17aa43fb81e85eb51b89e3f000000000000e03fs11:ps_adjustedh24:7b14ae47e17a843f7b14ae47e17a943f333333333333d33fs15:pvals_correcteds12:alphac_sidaks11:alphac_bonfs8:rankdatas10:nan_policyh96:000000000000e03f9a9999999999c93f000000000000f87f00000000000000809a9999999999c93f666666666666e63f0000000000000000000000000000e03f666666666666e63f000000000000e03f9a9999999999b93f9a9999999999c93fs8:ks_2samph40:0000803e0000003f0000003f0000803f0000a03f0000403f0000003f000000400000c03f00000000h32:0000003f0000803f0000803f0000e03f000010400000c03e0000c03f00002040s12:mannwhitneyus14:use_continuitys10:asymptotich96:000000000000e03f333333333333f33f333333333333f33f00000000000000409a9999999999e93fcdcccccccccc08400000000000000040000000000000f83f000000000000e03f9a99999999990540666666666666fe3f333333333333f33fh80:666666666666f63f9a999999999901409a999999999901400000000000000840cdccccccccccec3f0000000000000c40cdcccccccccc0440333333333333fb3f00000000000000406666666666660a40s9:ttest_inds9:equal_vars7:greaterh80:000000000000d03f000000000000e0bf000000000000f03f000000000000e83f000000000000f43f000000000000d0bf000000000000e03f000000000000f83f0000000000000000000000000000ec3fh72:000000000000e8bf000000000000e03f000000000000f0bf000000000000d03f000000000000c03f000000000000e0bf0000000000000000000000000000d0bf000000000000d83fs23:false_discovery_controlh96:7b14ae47e17a843f9a9999999999c93fb81e85eb51b89e3f000000000000e03f7b14ae47e17aa43ffca9f1d24d62503f333333333333e33f7b14ae47e17a943f333333333333d33f9a9999999999a93ffca9f1d24d62803fcdccccccccccec3fs25:ttest_confidence_intervals16:confidence_levels9:two-sidedh24:00000000000022400000000000002d400000000000003e40h24:000000000000e03f000000000000d03f000000000000f43fh24:000000000000f03f000000000000e0bf0000000000000040s11:n_resamplesh20:0000f03f00004840000018400000b44000008840h16:0000f03f0000003f000010400000903fs8:wilcoxonh32:0000c03f0000c0bf0000104000006040000040bf0000203f0000384000008440h24:0000803f00002040000050400000403f000000400000c03fh20:0000304000006040000088400000404000001040"
 comptime _R0: StaticString = "i2709344683;s23:ParallelForestPredictori0;s0:i1;i0;i0;i14;s22:RandomForestClassifieri1;t0;i2;i0;i4;i1;t16;i2;i0;i0;i1;t32;i2;i3;t52;i4;i1;.i13;s0:i7;t71;i8;i5;i1;d0;i15;t81;i0;i1;i0;i0;i17;t93;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
 comptime _R1: StaticString = "i2709344683;s15:ParallelQueriesi0;s0:i0;i0;i0;i14;s16:NearestNeighborsi1;t103;i2;i0;i2;i4;i1;.i13;s0:i7;t71;i8;i5;i1;d0;i7;t118;i8;i0;i5;i15;t81;i0;i1;i0;i0;i17;s5:queryi18;i1;i60;i1;i19;s6:methodi20;i3;t136;i44;t150;i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;t150;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
 comptime _R2: StaticString = "i2709344683;s25:ReferenceShardedNeighborsi0;s0:i0;i0;i0;i14;s20:KNeighborsClassifieri1;t103;i2;i0;i3;i1;t162;i2;i3;s5:brutei4;i1;.i13;s0:i7;t71;i8;i5;i1;d0;i7;t174;i8;i0;i5;i7;t202;i8;i0;i4;i15;t81;i0;i1;i0;i0;i17;t93;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
@@ -39,6 +51,26 @@ comptime _R4: StaticString = "i2709344683;s27:ParallelQueries.radius_selfi0;s0:i
 comptime _R5: StaticString = "i2709344683;s24:identity.ivf-distributedi0;s0:i1;i0;i0;i14;s8:IVFIndexi1;t226;i2;i0;i2;i1;t236;i2;i0;i2;i1;t103;i2;i0;i3;i1;s6:metrici2;i3;t286;i4;i1;.i12;t298;i13;s0:i7;t71;i8;i5;i1;d0;i15;s5:indexi0;i1;i0;i0;i17;s6:searchi18;i1;i60;i1;i44;t150;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i2;i51;i12;i51;i-1;."
 comptime _R6: StaticString = "i2709344683;s24:identity.psd-queries-kdei0;s0:i0;i0;i0;i14;s13:KernelDensityi1;t332;i2;i1;x3fe6666666666666i4;i1;.i12;t247;i13;s0:i7;t71;i8;i5;i1;d0;i7;t118;i8;i0;i5;i15;t81;i0;i1;i0;i0;i17;s5:queryi18;i1;i60;i1;i19;s6:methodi20;i3;t344;i44;t150;i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;t150;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
 comptime _R7: StaticString = "i2709344683;s28:identity.psd-reference-probai0;s0:i0;i0;i0;i14;s20:KNeighborsClassifieri1;t103;i2;i0;i3;i1;t162;i2;i3;s5:brutei4;i1;.i12;t361;i13;s0:i7;t71;i8;i5;i1;d0;i7;t174;i8;i0;i5;i7;t202;i8;i0;i4;i15;t81;i0;i1;i0;i0;i17;t390;i18;i1;i60;i1;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i128;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R8: StaticString = "i2709344683;s8:rankdatai1;s0:i0;i0;i0;i11;s1:ai1;i1;i4;i1;i1;t407;i44;s5:ranksi45;i1;i46;i4;i43;d1;i43;x4004000000000000i43;d4;i43;x4004000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s5:ranksi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R9: StaticString = "i2709344683;s8:ks_2sampi1;s0:i0;i0;i0;i11;s5:data1i0;i1;i3;i1;i1;t475;i11;s5:data2i0;i1;i3;i1;i1;t503;i44;t531;i45;i1;i46;i1;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i1;i46;i1;i43;x3fb999999999999ai47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;t543;i45;i1;i46;i1;i43;d3;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t565;i45;i1;i46;i1;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t543;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t565;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R10: StaticString = "i2709344683;s12:mannwhitneyui1;s0:i0;i0;i0;i11;s1:xi1;i1;i5;i1;i1;t583;i11;s1:yi1;i1;i4;i1;i1;t667;i44;t531;i45;i1;i46;i1;i43;d17;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i1;i46;i1;i43;x3fbc71c71c71c71ci47;x3d719799812dea11i48;s0:i49;i-1;i50;i-1;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R11: StaticString = "i2709344683;s8:ranksumsi1;s0:i0;i0;i0;i7;t735;i8;i3;s4:lessi11;s1:xi1;i1;i3;i1;i1;t750;i11;s1:yi1;i1;i3;i1;i1;t802;i44;t531;i45;i1;i46;i1;i43;xbfff6c6261db0fc0i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R12: StaticString = "i2709344683;s8:wilcoxoni1;s0:i0;i0;i0;i11;s1:xi1;i1;i15;i1;i1;t854;i44;t531;i45;i1;i46;i1;i43;d24;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i1;i46;i1;i43;x3fa5200000000000i47;x3d719799812dea11i48;s0:i49;i-1;i50;i-1;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R13: StaticString = "i2709344683;s9:ttest_indi1;s0:i0;i0;i0;i7;t735;i8;i3;s4:lessi11;s1:ai1;i1;i4;i1;i1;t667;i11;s1:bi1;i1;i5;i1;i1;t583;i44;s2:dfi45;i1;i46;i1;i43;d7;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i1;i46;i1;i43;d-7;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dfi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1110;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R14: StaticString = "i2709344683;s9:ttest_reli1;s0:i0;i0;i0;i11;s1:ai1;i1;i4;i1;i1;t1128;i11;s1:bi1;i1;i4;i1;i1;t1196;i44;s2:dfi45;i1;i46;i1;i43;d3;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i1;i46;i1;i43;x3ff2000000000000i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dfi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1110;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R15: StaticString = "i2709344683;s11:ttest_1sampi1;s0:i0;i0;i0;i11;s1:ai1;i1;i5;i1;i1;t1264;i11;t1348;i1;i1;i1;i1;i0;h8:0000000000001440i44;s2:dfi45;i1;i46;i1;i43;d4;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dfi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1110;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R16: StaticString = "i2709344683;s23:false_discovery_controli1;s0:i0;i0;i0;i11;s2:psi1;i1;i4;i1;i1;t1358;i44;t1426;i45;i1;i46;i4;i43;x3fa47ae147ae147bi43;x3fab4e81b4e81b4fi43;x3fab4e81b4e81b4fi43;x3fe0000000000000i47;x3d719799812dea11i48;s0:i49;i-1;i50;i-1;i44;t1426;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R17: StaticString = "i2709344683;s13:multipletestsi1;s0:i0;i0;i0;i7;s6:methodi8;i3;s4:holmi11;s5:pvalsi1;i1;i3;i1;i1;t1441;i44;s6:rejecti45;i1;i46;i3;i43;d1;i43;d1;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1493;i45;i1;i46;i3;i43;x3f9eb851eb851eb8i43;x3fa47ae147ae147bi43;x3fd3333333333333i47;x3d719799812dea11i48;s0:i49;i-1;i50;i-1;i44;t1512;i45;i1;i46;i1;i43;x3f915bfa26cd1e56i47;x3e112e0be826d695i48;s0:i49;i-1;i50;i-1;i44;t1528;i45;i1;i46;i1;i43;x3f91111111111111i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:rejecti45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i3;i44;t1493;i45;i48;i46;i0;i47;d0;i48;s0:i49;i1;i50;i1;i51;i3;i44;t1493;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1512;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t1512;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1528;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t1528;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R18: StaticString = "i2709344683;s20:identity.fn-rankdatai1;s0:i0;i0;i0;i58;t1543;i7;s6:methodi8;i3;s3:mini7;s4:axisi8;i0;i0;i7;t1554;i8;i3;s4:omiti11;s1:ai1;i2;i4;i3;i1;i1;t1568;i44;s5:ranksi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R19: StaticString = "i2709344683;s20:identity.fn-ks-2sampi1;s0:i0;i0;i0;i58;t1764;i7;s6:methodi8;i3;s5:asympi11;s5:data1i0;i1;i10;i1;i1;t1775;i11;s5:data2i0;i1;i8;i1;i1;t1859;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t543;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t565;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R20: StaticString = "i2709344683;s22:identity.fn-stats-ranki1;s0:i0;i0;i0;i58;t1927;i7;t1943;i8;i2;i0;i7;t735;i8;i3;s4:lessi7;s6:methodi8;i3;t1961;i11;s1:xi1;i1;i12;i1;i1;t1975;i11;s1:yi1;i1;i10;i1;i1;t2171;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R21: StaticString = "i2709344683;s23:identity.fn-stats-ttesti1;s0:i0;i0;i0;i58;t2335;i7;s4:trimi8;i1;x3fc999999999999ai7;t2347;i8;i2;i0;i7;t735;i8;i3;t2359;i11;s1:ai1;i1;i10;i1;i1;t2369;i11;s1:bi1;i1;i9;i1;i1;t2533;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dfi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1110;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R22: StaticString = "i2709344683;s21:identity.fn-stats-fdri1;s0:i0;i0;i0;i58;t2681;i7;s4:axisi8;i0;i1;i7;s6:methodi8;i3;s2:byi11;s2:psi1;i2;i3;i4;i1;i1;t2708;i44;t1426;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R23: StaticString = "i2709344683;s41:identity.cover2.ttest-confidence-intervali1;s0:i0;i0;i0;i58;t2904;i7;t2933;i8;i1;x3feccccccccccccdi7;t735;i8;i3;t2953;i11;s2:dfi1;i1;i3;i1;i1;t2965;i11;t1110;i1;i1;i3;i1;i1;t3017;i11;t1099;i1;i1;i3;i1;i1;t3069;i44;s3:lowi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:highi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R24: StaticString = "i2709344683;s40:identity.cover2.mannwhitneyu.permutationi1;s0:i0;i0;i0;i58;t1927;i14;s17:PermutationMethodi1;t3121;i2;i0;i99;i1;s3:rngi2;i0;i0;.i15;s6:methodi0;i1;i0;i0;i11;s1:xi0;i1;i5;i1;i1;t3136;i11;s1:yi0;i1;i4;i1;i1;t3180;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R25: StaticString = "i2709344683;s36:identity.cover2.wilcoxon.permutationi1;s0:i0;i0;i0;i58;t3216;i14;s17:PermutationMethodi1;t3121;i2;i0;i99;i1;t16;i2;i0;i0;.i15;s6:methodi0;i1;i0;i0;i11;s1:xi0;i1;i8;i1;i1;t3227;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R26: StaticString = "i2709344683;s37:identity.cover2.ttest-ind.permutationi1;s0:i0;i0;i0;i58;t2335;i14;s17:PermutationMethodi1;t3121;i2;i0;i99;i1;s3:rngi2;i0;i0;.i15;s6:methodi0;i1;i0;i0;i11;s1:ai0;i1;i6;i1;i1;t3295;i11;s1:bi0;i1;i5;i1;i1;t3347;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dfi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1110;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R27: StaticString = "i2709344683;s37:identity.cover2.ttest-ind.monte-carloi1;s0:i0;i0;i0;i58;t2335;i14;s16:MonteCarloMethodi1;t3121;i2;i0;i99;i1;s3:rngi2;i0;i0;.i15;s6:methodi0;i1;i0;i0;i11;s1:ai0;i1;i6;i1;i1;t3295;i11;s1:bi0;i1;i5;i1;i1;t3347;i44;t531;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:pvaluei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s2:dfi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1110;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1099;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
 
 
 def _rows_0(at: Int) raises -> PackedText:
@@ -58,13 +90,53 @@ def _rows_0(at: Int) raises -> PackedText:
         return packed_text(_R6, _P0)
     if at == 7:
         return packed_text(_R7, _P0)
+    if at == 8:
+        return packed_text(_R8, _P0)
+    if at == 9:
+        return packed_text(_R9, _P0)
+    if at == 10:
+        return packed_text(_R10, _P0)
+    if at == 11:
+        return packed_text(_R11, _P0)
+    if at == 12:
+        return packed_text(_R12, _P0)
+    if at == 13:
+        return packed_text(_R13, _P0)
+    if at == 14:
+        return packed_text(_R14, _P0)
+    if at == 15:
+        return packed_text(_R15, _P0)
+    if at == 16:
+        return packed_text(_R16, _P0)
+    if at == 17:
+        return packed_text(_R17, _P0)
+    if at == 18:
+        return packed_text(_R18, _P0)
+    if at == 19:
+        return packed_text(_R19, _P0)
+    if at == 20:
+        return packed_text(_R20, _P0)
+    if at == 21:
+        return packed_text(_R21, _P0)
+    if at == 22:
+        return packed_text(_R22, _P0)
+    if at == 23:
+        return packed_text(_R23, _P0)
+    if at == 24:
+        return packed_text(_R24, _P0)
+    if at == 25:
+        return packed_text(_R25, _P0)
+    if at == 26:
+        return packed_text(_R26, _P0)
+    if at == 27:
+        return packed_text(_R27, _P0)
     raise verify_no_row("evidence", "lane", at, VERIFY_EVIDENCE_LANE_COUNT)
 
 
 def verify_evidence_row(at: Int) raises -> PackedText:
     """Row `at` of this table: the addresses and byte counts of its row and of its group's pool (four words;
     nothing is decoded or allocated here)."""
-    if at >= 0 and at < 8:
+    if at >= 0 and at < 28:
         return _rows_0(at)
     raise verify_no_row("evidence", "lane", at, VERIFY_EVIDENCE_LANE_COUNT)
 
