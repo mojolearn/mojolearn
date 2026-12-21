@@ -230,7 +230,14 @@ def pairwise_distances(
     )
 
     # `:157-160` pairwise_distance_kmeans(X, X, data, metric): the expanded
-    # identity over precomputed row norms.
+    # identity over precomputed row norms. ONE BODY'S EXCEPTION (AGENTS.md "One
+    # body per operation"; lane w530-t3): this is ||x||^2 + ||y||^2 - 2 x.y, a
+    # different formula from the by-difference rows of
+    # neighbors/impl/distance/detail/distance_cells.mojo (the body of
+    # spatial.distance.cdist / metrics.pairwise_distances), kept because the
+    # direct (x - y)^2 tile lost its A/B (MOJOLEARN_GRAPH_DIRECT_DISTANCE, below);
+    # its epilogue is distance_ops.mojo `l2_exp_epilog`, shared with the k-NN
+    # tile, and hierarchy/checks/ compares the tile with its float64 reference.
     ctx.enqueue_function[row_norm_kernel](
         norms.unsafe_ptr(),
         x.unsafe_ptr(),
