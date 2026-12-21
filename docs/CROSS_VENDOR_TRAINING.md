@@ -88,6 +88,13 @@ schedule, pass a `LearningRateTable` with one rate per absolute training step.
 
 ## Evidence
 
+A one-time test trains a small transformer language model this way on an
+NVIDIA GPU and an AMD GPU at the same time and holds both workers to each
+machine's one-GPU run after every step
+(`docs/verification/CROSS_VENDOR_ONCE.md`). Its record, written only by a
+passing run, is `docs/verification/cross-vendor-training.json`; no other text
+states its result.
+
 The 2026-09-21 records of the live runs (`bench/results/live_xvendor/`) and of the one-process columns they are held
 to (`bench/results/par_lm_xvendor/`) are in git history at a5e8f19730 (removed from the tree 2026-12-13: only the
 latest evidence is kept in the repository).

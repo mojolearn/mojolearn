@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE ONE-TIME CROSS-VENDOR TEST'S PROGRAM (lane w507, 2026-12-19; not a native check: no `# native-check` line, so no
 tier plans it and no release runs it). Started by tools/ops/cross_vendor_once_job.sh, once per role, on an NVIDIA and an
-AMD machine (docs/verification/CROSS_VENDOR_ONCE.md): one call of the library's internal C function
+AMD machine training one causal transformer language model together (lane w604; or on one machine's CPU library by
+`tools/ops/cross_vendor_once.sh rehearse`; docs/verification/CROSS_VENDOR_ONCE.md): one call of the library's internal C function
 `mojolearn_verify_multi_gpu` with the role's document path (MOJOLEARN_XV_OUT) and words (MOJOLEARN_XV_MODE), then the
 process ends; a refusal prints the core's words and exits non-zero. Every verdict is the core's
 (src/core/multi_gpu_evidence.mojo, judged behind the C function); this program only starts it. Linked against the
