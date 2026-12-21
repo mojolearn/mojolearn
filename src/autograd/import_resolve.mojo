@@ -917,6 +917,16 @@ def _r_gather_nd(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var k = si[len(si) - 1]
     if k < 1 or k > len(s):
         raise Error("GatherND index depth " + String(k) + " for a tensor of rank " + String(len(s)))
+    # audit w527a (2026-12-20): constant indices are checked here and refused in words, as Gather and GatherElements
+    # refuse theirs (computed ones are refused by the gather when the program runs); component j of each index
+    # tuple names a position on axis j, a negative one counting from the end. One pass at import.
+    var iv = c.maybe_ints(g, _in(n, 1))
+    if iv.ok:
+        for i in range(len(iv.v)):  # cpu-route: model file parsing (folded shape integers)
+            var j = i % k
+            if not (-s[j] <= iv.v[i] and iv.v[i] < s[j]):
+                raise Error("constant indices [" + String(iv.v[i]) + "] out of range for axis " + String(j)
+                            + " of size " + String(s[j]))
     var res = List[ROut]()
     res.append(_out(_cat(_slice(si, 0, len(si) - 1), _slice(s, k, len(s))), c.dtype(_in(n, 0))))
     return res^
