@@ -673,19 +673,20 @@ def tdd_wout_kernel(lam: T64W, w: T64W, plan: I32Ptr, n: Int64, m: Int64, total:
         _d_wout_unit(t, Int(n), Int(m), lam, w, plan)
 
 
+# (w570: the borrowed buffer's pointer made mutable, as decomposition/estimator.mojo:399 and pca_fold.mojo:191 do)
 @always_inline
 def _dfp(buf: DeviceBuffer[DType.float32]) -> F32Ptr:
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline
 def _dip(buf: DeviceBuffer[DType.int32]) -> I32Ptr:
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 @always_inline
 def _dwp(buf: DeviceBuffer[DType.uint64]) -> T64W:
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:

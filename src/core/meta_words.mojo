@@ -82,7 +82,7 @@ comptime META_PARAM_COUNT = 6
 #: NEW does not read it.
 comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
-#: THE ADOPTION (audit w550-a7a; core/member_host_params.mojo `member_host_adopt`, at a construction by name and at
+#: THE ADOPTION (audit w550-a7a; core/member_host_params.mojo `member_host_adopt_fitted`, at a construction by name and at
 #: set_params(estimator=...)): IMPORT int64 1 x 1, the C state handle of a FITTED estimator, whose state the META member
 #: copies ONCE as its own (core/meta_fitted_copy.mojo `meta_fitted_copy_late`, the one walk of every fitted copy; the
 #: caller's handle stays the caller's): a FrozenEstimator's estimator (its one unit, MEMBER_BLOCK_SCALARS and

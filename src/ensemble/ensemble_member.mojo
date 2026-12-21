@@ -9270,7 +9270,7 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var weighted = call[].weights.rows > 0
         if classifier:
             var y = _F32P(unsafe_from_address=call[].y.data)
-            var w = _F32P(unsafe_from_address=call[].weights.data) if weighted else _F32P(unsafe_from_address=0)
+            var w = _F32P(unsafe_from_address=call[].weights.data if weighted else 0)  # (w570: no literal null pointer)
             var right = Float64(0.0)
             var total = Float64(0.0)
             for r in range(n):  # native data loop (the rows in order: subset accuracy)
@@ -11911,7 +11911,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].more_words.append(words[i])
     elif call[].block == META_BLOCK_ADOPT and (slot[].kind == META_FROZEN or slot[].kind == META_TUNED_THRESHOLD):
         # audit w550-a7a, THE ADOPTION (core/meta_words.mojo META_BLOCK_ADOPT; core/member_host_params.mojo
-        # `member_host_adopt`): the C state handle of a fitted estimator, copied ONCE here as this state's own by the
+        # `member_host_adopt_fitted`): the C state handle of a fitted estimator, copied ONCE here as this state's own by the
         # one walk of every fitted copy; a FrozenEstimator's one unit (its scalars and DONE follow), a
         # TunedThresholdClassifierCV(cv='prefit')'s kept copy (`more_prefit`, the estimator_ each fit copies)
         if call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:

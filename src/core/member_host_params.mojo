@@ -82,7 +82,7 @@ from core.seam_meta import (
 from core.meta_words import (
     MetaNested, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP, meta_admit_search_serves,
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR,  # lane w25-pipeline: a Pipeline record takes its last step's role
-    META_FROZEN, META_BLOCK_ADOPT,  # audit w550-a7a: THE ADOPTION (`member_host_adopt`)
+    META_FROZEN, META_BLOCK_ADOPT,  # audit w550-a7a: THE ADOPTION (`member_host_adopt_fitted`)
 )
 from core.member_held_block import MEMBER_BLOCK_HELD  # audit iterimp-save: a conformal class's carried held states
 from core.member_held_block import MEMBER_HELD_CARRY  # audit r8-core: the carry form of that walk
@@ -118,7 +118,7 @@ from core.meta_make_names import meta_make_serves, meta_make_values  # lane w28-
 from core.meta_make_names import meta_columns_tree, meta_columns_value  # lane w28-compose: ColumnTransformer entries
 
 
-def member_host_adopt(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys: List[String],
+def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord, keys: List[String],
                       values: List[SchemaValue], frozen: Bool) raises -> Bool:
     """THE ADOPTION of a fitted estimator by a META state (lane w550-a7; audit w550-a7a made it ONE body for the
     construction by name, core/member_state_ops.mojo, and set_params(estimator=...), `_set_plain`): the `estimator`
@@ -1215,10 +1215,10 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
     if (made.plan.family == MEMBER_FAMILY_ENSEMBLE and len(made.plan.params) > 0
             and Int(made.plan.params[0]) == META_FROZEN and _at(given_keys, String("estimator")) >= 0):
         # audit w550-a7a: scikit-learn's FrozenEstimator.set_params(estimator=other) REPLACES the estimator: the new
-        # state adopts the new one (THE ADOPTION, `member_host_adopt`: its fitted copy, role, labels and shape), and
+        # state adopts the new one (THE ADOPTION, `member_host_adopt_fitted`: its fitted copy, role, labels and shape), and
         # nothing of the old frozen state is carried (it was kept before). One compare chain for every other set_params
         try:
-            _ = member_host_adopt(made.plan, made.state, made.record, merged_keys, merged_values, True)
+            _ = member_host_adopt_fitted(made.plan, made.state, made.record, merged_keys, merged_values, True)
         except error:
             _free_made(made)
             raise error^
