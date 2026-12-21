@@ -32,6 +32,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **`identical` Monte Carlo risk:** the Frank copula's sampling and its conditional keep their value over the whole
   float32 range of their argument. Their bits change, on every device together.
+- **Graph algorithms with SciPy's names.** `sparse.csgraph.laplacian`, `shortest_path`, `dijkstra` and
+  `minimum_spanning_tree` are new, and `connected_components` moved from the top level to
+  `sparse.csgraph.connected_components` (the top-level name is gone); scikit-learn's
+  `utils.graph.single_source_shortest_path_length` is new beside them. They run on the CPU and every GPU with the
+  same bits, ties fixed (the lower node wins a shortest-path tie; a spanning tree's ties go by weight, then the nodes).
+  SpectralClustering, LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
+  and FlowSOM results change where weights tie or round differently.
 
 ## 0.9.1
 

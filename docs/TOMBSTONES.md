@@ -27299,3 +27299,18 @@ each marker now live. Nothing here was deleted or rewritten.
 - Why: "Parameters are what people expect" (AGENTS.md part 2): the reference's names, no extra spelling.
 - Bits: none move (each was ignored or refused).
 - Recoverable at: `064887f131` (the branch base of lane/w520-s5). No patch: not an experiment.
+
+## PUBLIC PATH moved to SciPy's module: connected_components (2026-12-20, lane w530-t7)
+
+- What it was: the top-level `mojolearn.connected_components(A, directed, connection, return_labels)`. It now lives
+  only in `mojolearn.sparse.csgraph` as `connected_components(csgraph, directed, connection, return_labels)`, where
+  a SciPy user imports it (its array named `csgraph` as SciPy names it). Every language package follows (the C path
+  string becomes `sparse.csgraph.connected_components`).
+- Why (Andrew, 2026-12-20, "I DO NOT WANT DUPLICATES"; ~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md
+  D.0 item 2): one public name per operation, in the reference's module. No alias is kept.
+- Same entry and operation (mojolearn.graph.functions.v1 0, x_neighbors/graph_fn_entry.mojo); the schema row moved
+  from core/schema/functions/graph.json to csgraph.json, its conformance case from
+  capi/tests/function_conformance_graph.json to function_conformance_csgraph.json.
+- Bits: none move. The verify lane is renamed with the path (function:sparse.csgraph.connected_components): RECORD
+  OWED for that name at the next record.
+- Recoverable at: `7c3ddd6e0a` (the branch base of lane/w530-t7). No patch: not an experiment.
