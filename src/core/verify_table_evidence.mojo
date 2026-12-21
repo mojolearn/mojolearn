@@ -15,17 +15,57 @@ from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, ver
 
 #: REACH LINES (read by tools/ops/capi_split.py TABLE_NAME_RE; tools/ops/gen_verify_table.py `reach_lines`):
 #: the names this table's lanes hold as String literals in their statement form.
+# reach: String("DistributedIVFIndex.from_index") String("IVFIndex") String("KNeighborsClassifier")
+# reach: String("KernelDensity") String("NearestNeighbors") String("ParallelForestPredictor")
+# reach: String("ParallelQueries") String("ParallelQueries.radius_self") String("RandomForestClassifier")
+# reach: String("ReferenceShardedNeighbors") String("algorithm") String("bandwidth") String("brute")
+# reach: String("devices") String("distances") String("estimator") String("euclidean") String("index")
+# reach: String("inference_engine") String("kneighbors") String("method") String("metric") String("n_estimators")
+# reach: String("n_lists") String("n_neighbors") String("n_probes") String("parallel_groves") String("predict")
+# reach: String("predict_proba") String("query") String("query_rows_per_shard") String("radius")
+# reach: String("radius_neighbors") String("random_state") String("reference_rows_per_shard")
+# reach: String("rows_per_shard") String("score_samples") String("search")
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_EVIDENCE_LANE_COUNT = 0
+comptime VERIFY_EVIDENCE_LANE_COUNT = 8
 #: the rows' layout (core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT: first in every row)
 comptime VERIFY_EVIDENCE_LANE_LAYOUT = 2709344683
-comptime _P0: StaticString = ""
+comptime _P0: StaticString = "s12:n_estimatorss12:random_states16:inference_engines15:parallel_grovess7:devicess9:estimators7:predicts11:n_neighborss14:rows_per_shards10:kneighborss9:distancess9:algorithms24:reference_rows_per_shards20:query_rows_per_shards7:n_listss8:n_probess15:ParallelQueriess16:radius_neighborss9:euclideans30:DistributedIVFIndex.from_indexs9:bandwidths13:score_sampless25:ReferenceShardedNeighborss13:predict_proba"
+comptime _R0: StaticString = "i2709344683;s23:ParallelForestPredictori0;s0:i1;i0;i0;i14;s22:RandomForestClassifieri1;t0;i2;i0;i4;i1;t16;i2;i0;i0;i1;t32;i2;i3;t52;i4;i1;.i13;s0:i7;t71;i8;i5;i1;d0;i15;t81;i0;i1;i0;i0;i17;t93;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R1: StaticString = "i2709344683;s15:ParallelQueriesi0;s0:i0;i0;i0;i14;s16:NearestNeighborsi1;t103;i2;i0;i2;i4;i1;.i13;s0:i7;t71;i8;i5;i1;d0;i7;t118;i8;i0;i5;i15;t81;i0;i1;i0;i0;i17;s5:queryi18;i1;i60;i1;i19;s6:methodi20;i3;t136;i44;t150;i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;t150;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R2: StaticString = "i2709344683;s25:ReferenceShardedNeighborsi0;s0:i0;i0;i0;i14;s20:KNeighborsClassifieri1;t103;i2;i0;i3;i1;t162;i2;i3;s5:brutei4;i1;.i13;s0:i7;t71;i8;i5;i1;d0;i7;t174;i8;i0;i5;i7;t202;i8;i0;i4;i15;t81;i0;i1;i0;i0;i17;t93;i18;i1;i60;i1;i44;s0:i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i12;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R3: StaticString = "i2709344683;s30:DistributedIVFIndex.from_indexi0;s0:i1;i0;i0;i14;s8:IVFIndexi1;t226;i2;i0;i2;i1;t236;i2;i0;i2;i1;t103;i2;i0;i3;i4;i1;.i13;s0:i7;t71;i8;i5;i1;d0;i15;s5:indexi0;i1;i0;i0;i17;s6:searchi18;i1;i60;i1;i44;t150;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i2;i51;i12;i51;i-1;."
+comptime _R4: StaticString = "i2709344683;s27:ParallelQueries.radius_selfi0;s0:i0;i0;i0;i14;s16:NearestNeighborsi1;s6:radiusi2;i1;d1;i4;i1;.i12;t247;i13;s0:i7;t71;i8;i5;i1;d0;i7;t118;i8;i0;i5;i15;t81;i0;i1;i0;i0;i22;s5:queryi2;s6:methodi3;i3;t266;i2;s6:radiusi3;i1;d1;i8;i1;.i23;i0;i44;t150;i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;t150;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i0;i52;i0;."
+comptime _R5: StaticString = "i2709344683;s24:identity.ivf-distributedi0;s0:i1;i0;i0;i14;s8:IVFIndexi1;t226;i2;i0;i2;i1;t236;i2;i0;i2;i1;t103;i2;i0;i3;i1;s6:metrici2;i3;t286;i4;i1;.i12;t298;i13;s0:i7;t71;i8;i5;i1;d0;i15;s5:indexi0;i1;i0;i0;i17;s6:searchi18;i1;i60;i1;i44;t150;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i2;i51;i12;i51;i-1;."
+comptime _R6: StaticString = "i2709344683;s24:identity.psd-queries-kdei0;s0:i0;i0;i0;i14;s13:KernelDensityi1;t332;i2;i1;x3fe6666666666666i4;i1;.i12;t247;i13;s0:i7;t71;i8;i5;i1;d0;i7;t118;i8;i0;i5;i15;t81;i0;i1;i0;i0;i17;s5:queryi18;i1;i60;i1;i19;s6:methodi20;i3;t344;i44;t150;i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;t150;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+comptime _R7: StaticString = "i2709344683;s28:identity.psd-reference-probai0;s0:i0;i0;i0;i14;s20:KNeighborsClassifieri1;t103;i2;i0;i3;i1;t162;i2;i3;s5:brutei4;i1;.i12;t361;i13;s0:i7;t71;i8;i5;i1;d0;i7;t174;i8;i0;i5;i7;t202;i8;i0;i4;i15;t81;i0;i1;i0;i0;i17;t390;i18;i1;i60;i1;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i128;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;."
+
+
+def _rows_0(at: Int) raises -> PackedText:
+    if at == 0:
+        return packed_text(_R0, _P0)
+    if at == 1:
+        return packed_text(_R1, _P0)
+    if at == 2:
+        return packed_text(_R2, _P0)
+    if at == 3:
+        return packed_text(_R3, _P0)
+    if at == 4:
+        return packed_text(_R4, _P0)
+    if at == 5:
+        return packed_text(_R5, _P0)
+    if at == 6:
+        return packed_text(_R6, _P0)
+    if at == 7:
+        return packed_text(_R7, _P0)
+    raise verify_no_row("evidence", "lane", at, VERIFY_EVIDENCE_LANE_COUNT)
 
 
 def verify_evidence_row(at: Int) raises -> PackedText:
     """Row `at` of this table: the addresses and byte counts of its row and of its group's pool (four words;
     nothing is decoded or allocated here)."""
+    if at >= 0 and at < 8:
+        return _rows_0(at)
     raise verify_no_row("evidence", "lane", at, VERIFY_EVIDENCE_LANE_COUNT)
 
 

@@ -47213,9 +47213,9 @@ func (e *ParallelQueries) Query(x Array, opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(parallelQueriesQueryMethod, x, nil, opts)
 }
 
-// LastShards returns the fitted attribute last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts). Python's records as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
-func (e *ParallelQueries) LastShards() (Output, error) {
-	return attributeNested(modelOf(e), "last_shards_")
+// LastShards returns the fitted attribute last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).
+func (e *ParallelQueries) LastShards() (*Matrix[int64], error) {
+	return attributeAs[int64](modelOf(e), "last_shards_")
 }
 
 var parallelQueriesInfo = &estimatorInfo{name: "ParallelQueries", params: paramsOf[ParallelQueriesParams], wrap: wrapAs[ParallelQueries], fit: nil, methods: []*methodInfo{parallelQueriesQueryMethod}, attributes: []string{"last_shards_"}}
@@ -47283,9 +47283,9 @@ func (e *ReferenceShardedNeighbors) Kneighbors(x Array, opts ...CallOption) (r0 
 	return
 }
 
-// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device. Python's records as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
-func (e *ReferenceShardedNeighbors) LastShards() (Output, error) {
-	return attributeNested(modelOf(e), "last_shards_")
+// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
+func (e *ReferenceShardedNeighbors) LastShards() (*Matrix[int64], error) {
+	return attributeAs[int64](modelOf(e), "last_shards_")
 }
 
 var referenceShardedNeighborsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
