@@ -1,7 +1,7 @@
 diff --git a/x_prep/order_quantile.mojo b/x_prep/order_quantile.mojo
 --- a/x_prep/order_quantile.mojo
 +++ b/x_prep/order_quantile.mojo
-@@ -140,7 +140,7 @@ def order_quantile(f: FP, S: Int, n: Int, qb: UInt64, method: Int) -> Float32:
+@@ -164,7 +164,7 @@ def order_pick(n: Int, qb: UInt64, method: Int) -> OrderPick:
      var vi: UInt64
      if method == ORDER_LINEAR:
          # numpy prefers (n - 1) * q to the equivalent alpha = beta = 1 form "to avoid some rounding issues"

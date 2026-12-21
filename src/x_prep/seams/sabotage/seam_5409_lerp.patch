@@ -1,6 +1,6 @@
 --- a/x_prep/prims.mojo
 +++ b/x_prep/prims.mojo
-@@ -215,5 +215,5 @@
+@@ -216,5 +216,5 @@
      plain-array quantile's float64 one rounded once), so this body is the one place the two products are formed."""
      var diff = sub(b, a)
 -    if upper:

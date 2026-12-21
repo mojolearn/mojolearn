@@ -204,7 +204,8 @@ def quantile_unit(t: Int, f: FP, q: IP):
 # THE ORDER-STATISTIC BODIES (lane w530-t20, 2026-12-22; AGENTS.md "One body per operation"): the interpolation between
 # two order statistics and the median of a sorted run, written ONCE and called by every x_prep unit that computes them
 # (quantile_unit: QuantileTransformer and RobustScaler; x_prep/sc_prep.mojo sp_percentiles_unit, sp_median_pos_unit,
-# sp_seg_median_unit; x_prep/kbins.mojo's quantile methods) and by the plain-array quantile, percentile and median
+# sp_seg_median_unit; x_prep/kbins.mojo's quantile strategies; x_prep/fastprep2.mojo's select quantile;
+# x_prep/scorecard.mojo's quantile bins) and by the plain-array quantile, percentile and median
 # family (x_prep/order_quantile.mojo, the public top-level functions). Every operand flushed, every product rounded
 # (`mul`: identical_mul), no fused multiply-add: the same word on the host and on every GPU vendor.
 @always_inline
@@ -221,8 +222,9 @@ def quantile_lerp(a: Float32, b: Float32, g: Float32, omg: Float32, upper: Bool)
 
 @always_inline
 def quantile_lerp_frac(a: Float32, b: Float32, g: Float32) -> Float32:
-    """quantile_lerp for a caller holding a float32 fraction g (quantile_unit, x_prep/kbins.mojo's quantile methods,
-    x_prep/sc_prep.mojo sp_percentiles_unit): the upper form from g >= 0.5 with its own float32 1 - g, formed only
+    """quantile_lerp for a caller holding a float32 fraction g (quantile_unit, x_prep/kbins.mojo's quantile strategies,
+    x_prep/sc_prep.mojo sp_percentiles_unit, x_prep/fastprep2.mojo's select quantile, x_prep/scorecard.mojo's quantile
+    bins): the upper form from g >= 0.5 with its own float32 1 - g, formed only
     there, so each caller runs the statements its own branch ran before the body was shared."""
     if g >= Float32(0.5):
         return quantile_lerp(a, b, g, sub(Float32(1), g), True)
