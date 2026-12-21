@@ -120,14 +120,17 @@ comptime LS_T = 15          # the one-based step (LAMB, Adafactor)
 comptime LS_LAMB_FLAGS = 16  # LAMB's flags (sequence/lamb_core.mojo)
 comptime LS_STATES = 17     # E state entries (STATE_GET / STATE_PUT; LS_STATE_WORDS each)
 comptime LS_HEAD = 18
-#: per model (M of them): its session owner word, its session token, its params_ floats, the host address of its
-#: params_ (the CPU column steps it in place), its gradient's address (host or device; 0 for the kept gradient)
-comptime LS_MODEL_WORDS = 5
+#: per model (M of them): its session owner word, its session token, its params_ floats, the address of its storage
+#: (the CPU column: params_, stepped in place; a GPU column writes its session buffer's address here), its gradient's
+#: address (host or device; 0 for the kept gradient), the layout key it was bound under (the called model refuses a
+#: step when its key or its float count changed: its layers or its input width did)
+comptime LS_MODEL_WORDS = 6
 comptime LS_M_OWNER = 0
 comptime LS_M_TOKEN = 1
 comptime LS_M_N = 2
 comptime LS_M_PARAMS = 3
 comptime LS_M_GRAD = 4
+comptime LS_M_KEY = 5
 #: per packing run: [model, offset in its params_ (floats), offset in the block (floats), floats]
 comptime LS_RUN_WORDS = 4
 #: per update range: [block offset lo, hi, op_opt kind, flags, op_opt's step word]; its scalars at LF_RANGE + 8 r
