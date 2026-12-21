@@ -120,10 +120,9 @@ from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
     XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_r2_run, xl_slot_x_held, xl_run_status_refuse,
 )
-from x_decomp.ops import FP
+from x_decomp.ops import FP, flog
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop
 from x_linear.sgd import sgd_batch, sgd_mb_on
-from std.math import log
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -745,7 +744,9 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
-    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == SGD_QUERY_LOG:
+    # (a query code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py)
+    var log_query = call[].block == SGD_QUERY_LOG
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and log_query:
         # predict_log_proba (lane w520-s1; core/schema/sgd.json "query": 1): scikit-learn's np.log(predict_proba),
         # -inf where a probability is exactly 0; one parallel pass over the rows
         _log_rows(call[].dst.data, call[].x.rows * width)
@@ -761,7 +762,7 @@ def _log_rows(address: Int, count: Int):
         var begin = worker * chunk
         var end = min(begin + chunk, count)
         for r in range(begin, end):
-            words[r] = log(words[r])
+            words[r] = flog(words[r])  # (the pinned float32 log: checks/numerics.mojo identical_log)
 
     host_parallelize(task, tasks)
 

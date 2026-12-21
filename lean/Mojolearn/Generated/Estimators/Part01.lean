@@ -946,10 +946,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_components", p.nComponents), ("copy", p.copy), ("whiten", p.whiten), ("svd_solver", p.svdSolver), ("tol", p.tol), ("iterated_power", p.iteratedPower), ("n_oversamples", p.nOversamples), ("power_iteration_normalizer", p.powerIterationNormalizer), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_components", p.nComponents), ("copy", p.copy), ("whiten", p.whiten), ("svd_solver", p.svdSolver), ("tol", p.tol), ("iterated_power", p.iteratedPower), ("n_oversamples", p.nOversamples), ("power_iteration_normalizer", p.powerIterationNormalizer), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new PCA "PCA"
 
@@ -1036,10 +1038,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_components", p.nComponents), ("algorithm", p.algorithm), ("n_iter", p.nIter), ("n_oversamples", p.nOversamples), ("power_iteration_normalizer", p.powerIterationNormalizer), ("random_state", p.randomState), ("tol", p.tol), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_components", p.nComponents), ("algorithm", p.algorithm), ("n_iter", p.nIter), ("n_oversamples", p.nOversamples), ("power_iteration_normalizer", p.powerIterationNormalizer), ("random_state", p.randomState), ("tol", p.tol), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new TruncatedSVD "TruncatedSVD"
 
@@ -1192,10 +1196,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("eps", p.eps), ("min_samples", p.minSamples), ("metric", p.metric), ("algorithm", p.algorithm), ("max_mbytes_per_batch", p.maxMbytesPerBatch), ("max_iterations", p.maxIterations), ("prediction_data", p.predictionData), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("eps", p.eps), ("min_samples", p.minSamples), ("metric", p.metric), ("algorithm", p.algorithm), ("max_mbytes_per_batch", p.maxMbytesPerBatch), ("max_iterations", p.maxIterations), ("prediction_data", p.predictionData), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new DBSCAN "DBSCAN"
 
@@ -2910,7 +2916,7 @@ structure Params where
   cv : Arg := .unset
   /-- The most folds fitted at once. None uses every core; -1 every core, -k every core but k - 1. The result does not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows. Default: `true`. -/
+  /-- 'auto' (the default, scikit-learn 1.9's) is True here: scikit-learn gives False only for a frozen estimator, which is not offered. True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows. One of: "auto". Default: `"auto"`. -/
   ensemble : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2924,8 +2930,8 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 mojolearn_new CalibratedClassifierCV "CalibratedClassifierCV"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : CalibratedClassifierCV) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 301 "fit" (Option.some X) (Option.some y) Option.none kwargs
+def fit (m : CalibratedClassifierCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 301 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : CalibratedClassifierCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=

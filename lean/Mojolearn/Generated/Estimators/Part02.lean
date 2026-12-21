@@ -60,10 +60,14 @@ structure Params where
   inferenceEngine : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: `none`. -/
+  treesPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
+  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode), ("devices", p.devices), ("trees_per_shard", p.treesPerShard)]
 
 mojolearn_new ExtraTreesClassifier "ExtraTreesClassifier"
 
@@ -194,10 +198,14 @@ structure Params where
   inferenceEngine : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: `none`. -/
+  treesPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
+  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode), ("devices", p.devices), ("trees_per_shard", p.treesPerShard)]
 
 mojolearn_new ExtraTreesRegressor "ExtraTreesRegressor"
 
@@ -535,10 +543,14 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: `none`. -/
+  seriesPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("order", p.order), ("seasonal_order", p.seasonalOrder), ("trend", p.trend), ("method", p.method), ("maxiter", p.maxiter), ("verbose", p.verbose), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("order", p.order), ("seasonal_order", p.seasonalOrder), ("trend", p.trend), ("method", p.method), ("maxiter", p.maxiter), ("verbose", p.verbose), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices), ("series_per_shard", p.seriesPerShard)]
 
 mojolearn_new ARIMA "ARIMA"
 
@@ -1323,10 +1335,14 @@ structure Params where
   initializationMethod : Arg := .unset
   /-- Where the model is fitted and forecasts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: `none`. -/
+  seriesPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("endog", p.endog), ("seasonal", p.seasonal), ("seasonal_periods", p.seasonalPeriods), ("start_periods", p.startPeriods), ("ts_num", p.tsNum), ("eps", p.eps), ("initialization_method", p.initializationMethod), ("device", p.device)]
+  #[("endog", p.endog), ("seasonal", p.seasonal), ("seasonal_periods", p.seasonalPeriods), ("start_periods", p.startPeriods), ("ts_num", p.tsNum), ("eps", p.eps), ("initialization_method", p.initializationMethod), ("device", p.device), ("devices", p.devices), ("series_per_shard", p.seriesPerShard)]
 
 mojolearn_new ExponentialSmoothing "ExponentialSmoothing"
 
@@ -1593,10 +1609,14 @@ structure Params where
   inferenceEngine : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: `none`. -/
+  treesPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
+  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode), ("devices", p.devices), ("trees_per_shard", p.treesPerShard)]
 
 mojolearn_new RandomForestClassifier "RandomForestClassifier"
 
@@ -1744,10 +1764,14 @@ structure Params where
   inferenceEngine : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: `none`. -/
+  treesPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
+  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode), ("devices", p.devices), ("trees_per_shard", p.treesPerShard)]
 
 mojolearn_new RandomForestRegressor "RandomForestRegressor"
 
@@ -1938,10 +1962,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("loss", p.loss), ("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("random_state", p.randomState), ("loss_alpha", p.lossAlpha), ("loss_q", p.lossQ), ("loss_delta", p.lossDelta), ("loss_variance_power", p.lossVariancePower), ("loss_border", p.lossBorder), ("leaf_estimation_method", p.leafEstimationMethod), ("leaf_estimation_iterations", p.leafEstimationIterations), ("bootstrap_type", p.bootstrapType), ("bagging_temperature", p.baggingTemperature), ("subsample", p.subsample), ("cat_features", p.catFeatures), ("one_hot_features", p.oneHotFeatures), ("od_type", p.odType), ("od_pvalue", p.odPvalue), ("od_wait", p.odWait), ("use_best_model", p.useBestModel), ("best_model_min_trees", p.bestModelMinTrees), ("score_function", p.scoreFunction), ("nan_mode", p.nanMode), ("random_strength", p.randomStrength), ("use_pointwise_searcher", p.usePointwiseSearcher), ("boost_from_average", p.boostFromAverage), ("border_build_max_samples", p.borderBuildMaxSamples), ("class_weights", p.classWeights), ("permutation_count", p.permutationCount), ("ctr_estimation_permutation_id", p.ctrEstimationPermutationId), ("grow_policy", p.growPolicy), ("max_leaves", p.maxLeaves), ("min_data_in_leaf", p.minDataInLeaf), ("min_split_gain", p.minSplitGain), ("min_child_hessian", p.minChildHessian), ("feature_fraction", p.featureFraction), ("feature_border_type", p.featureBorderType), ("boosting_type", p.boostingType), ("fold_len_multiplier", p.foldLenMultiplier), ("fold_permutation_block", p.foldPermutationBlock), ("max_ctr_complexity", p.maxCtrComplexity), ("monotone_constraints", p.monotoneConstraints), ("interaction_constraints", p.interactionConstraints), ("reg_alpha", p.regAlpha), ("max_delta_step", p.maxDeltaStep), ("scale_pos_weight", p.scalePosWeight), ("monotone_constraints_method", p.monotoneConstraintsMethod), ("monotone_penalty", p.monotonePenalty), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("loss", p.loss), ("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("random_state", p.randomState), ("loss_alpha", p.lossAlpha), ("loss_q", p.lossQ), ("loss_delta", p.lossDelta), ("loss_variance_power", p.lossVariancePower), ("loss_border", p.lossBorder), ("leaf_estimation_method", p.leafEstimationMethod), ("leaf_estimation_iterations", p.leafEstimationIterations), ("bootstrap_type", p.bootstrapType), ("bagging_temperature", p.baggingTemperature), ("subsample", p.subsample), ("cat_features", p.catFeatures), ("one_hot_features", p.oneHotFeatures), ("od_type", p.odType), ("od_pvalue", p.odPvalue), ("od_wait", p.odWait), ("use_best_model", p.useBestModel), ("best_model_min_trees", p.bestModelMinTrees), ("score_function", p.scoreFunction), ("nan_mode", p.nanMode), ("random_strength", p.randomStrength), ("use_pointwise_searcher", p.usePointwiseSearcher), ("boost_from_average", p.boostFromAverage), ("border_build_max_samples", p.borderBuildMaxSamples), ("class_weights", p.classWeights), ("permutation_count", p.permutationCount), ("ctr_estimation_permutation_id", p.ctrEstimationPermutationId), ("grow_policy", p.growPolicy), ("max_leaves", p.maxLeaves), ("min_data_in_leaf", p.minDataInLeaf), ("min_split_gain", p.minSplitGain), ("min_child_hessian", p.minChildHessian), ("feature_fraction", p.featureFraction), ("feature_border_type", p.featureBorderType), ("boosting_type", p.boostingType), ("fold_len_multiplier", p.foldLenMultiplier), ("fold_permutation_block", p.foldPermutationBlock), ("max_ctr_complexity", p.maxCtrComplexity), ("monotone_constraints", p.monotoneConstraints), ("interaction_constraints", p.interactionConstraints), ("reg_alpha", p.regAlpha), ("max_delta_step", p.maxDeltaStep), ("scale_pos_weight", p.scalePosWeight), ("monotone_constraints_method", p.monotoneConstraintsMethod), ("monotone_penalty", p.monotonePenalty), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new GradientBoosting "GradientBoosting"
 
@@ -2113,10 +2139,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("random_state", p.randomState), ("leaf_estimation_method", p.leafEstimationMethod), ("leaf_estimation_iterations", p.leafEstimationIterations), ("bootstrap_type", p.bootstrapType), ("bagging_temperature", p.baggingTemperature), ("subsample", p.subsample), ("od_type", p.odType), ("od_pvalue", p.odPvalue), ("od_wait", p.odWait), ("use_best_model", p.useBestModel), ("best_model_min_trees", p.bestModelMinTrees), ("score_function", p.scoreFunction), ("nan_mode", p.nanMode), ("random_strength", p.randomStrength), ("use_pointwise_searcher", p.usePointwiseSearcher), ("boost_from_average", p.boostFromAverage), ("border_build_max_samples", p.borderBuildMaxSamples), ("class_weights", p.classWeights), ("grow_policy", p.growPolicy), ("max_leaves", p.maxLeaves), ("min_data_in_leaf", p.minDataInLeaf), ("min_split_gain", p.minSplitGain), ("min_child_hessian", p.minChildHessian), ("feature_fraction", p.featureFraction), ("feature_border_type", p.featureBorderType), ("boosting_type", p.boostingType), ("fold_len_multiplier", p.foldLenMultiplier), ("fold_permutation_block", p.foldPermutationBlock), ("monotone_constraints", p.monotoneConstraints), ("interaction_constraints", p.interactionConstraints), ("reg_alpha", p.regAlpha), ("max_delta_step", p.maxDeltaStep), ("scale_pos_weight", p.scalePosWeight), ("monotone_constraints_method", p.monotoneConstraintsMethod), ("monotone_penalty", p.monotonePenalty), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("random_state", p.randomState), ("leaf_estimation_method", p.leafEstimationMethod), ("leaf_estimation_iterations", p.leafEstimationIterations), ("bootstrap_type", p.bootstrapType), ("bagging_temperature", p.baggingTemperature), ("subsample", p.subsample), ("od_type", p.odType), ("od_pvalue", p.odPvalue), ("od_wait", p.odWait), ("use_best_model", p.useBestModel), ("best_model_min_trees", p.bestModelMinTrees), ("score_function", p.scoreFunction), ("nan_mode", p.nanMode), ("random_strength", p.randomStrength), ("use_pointwise_searcher", p.usePointwiseSearcher), ("boost_from_average", p.boostFromAverage), ("border_build_max_samples", p.borderBuildMaxSamples), ("class_weights", p.classWeights), ("grow_policy", p.growPolicy), ("max_leaves", p.maxLeaves), ("min_data_in_leaf", p.minDataInLeaf), ("min_split_gain", p.minSplitGain), ("min_child_hessian", p.minChildHessian), ("feature_fraction", p.featureFraction), ("feature_border_type", p.featureBorderType), ("boosting_type", p.boostingType), ("fold_len_multiplier", p.foldLenMultiplier), ("fold_permutation_block", p.foldPermutationBlock), ("monotone_constraints", p.monotoneConstraints), ("interaction_constraints", p.interactionConstraints), ("reg_alpha", p.regAlpha), ("max_delta_step", p.maxDeltaStep), ("scale_pos_weight", p.scalePosWeight), ("monotone_constraints_method", p.monotoneConstraintsMethod), ("monotone_penalty", p.monotonePenalty), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new GradientBoostingClassifier "GradientBoostingClassifier"
 
@@ -2275,10 +2303,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("random_state", p.randomState), ("leaf_estimation_method", p.leafEstimationMethod), ("leaf_estimation_iterations", p.leafEstimationIterations), ("bootstrap_type", p.bootstrapType), ("bagging_temperature", p.baggingTemperature), ("subsample", p.subsample), ("od_type", p.odType), ("od_pvalue", p.odPvalue), ("od_wait", p.odWait), ("use_best_model", p.useBestModel), ("best_model_min_trees", p.bestModelMinTrees), ("score_function", p.scoreFunction), ("nan_mode", p.nanMode), ("random_strength", p.randomStrength), ("use_pointwise_searcher", p.usePointwiseSearcher), ("boost_from_average", p.boostFromAverage), ("border_build_max_samples", p.borderBuildMaxSamples), ("class_weights", p.classWeights), ("grow_policy", p.growPolicy), ("max_leaves", p.maxLeaves), ("min_data_in_leaf", p.minDataInLeaf), ("min_split_gain", p.minSplitGain), ("min_child_hessian", p.minChildHessian), ("feature_fraction", p.featureFraction), ("feature_border_type", p.featureBorderType), ("boosting_type", p.boostingType), ("fold_len_multiplier", p.foldLenMultiplier), ("fold_permutation_block", p.foldPermutationBlock), ("monotone_constraints", p.monotoneConstraints), ("interaction_constraints", p.interactionConstraints), ("reg_alpha", p.regAlpha), ("max_delta_step", p.maxDeltaStep), ("scale_pos_weight", p.scalePosWeight), ("monotone_constraints_method", p.monotoneConstraintsMethod), ("monotone_penalty", p.monotonePenalty), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("random_state", p.randomState), ("leaf_estimation_method", p.leafEstimationMethod), ("leaf_estimation_iterations", p.leafEstimationIterations), ("bootstrap_type", p.bootstrapType), ("bagging_temperature", p.baggingTemperature), ("subsample", p.subsample), ("od_type", p.odType), ("od_pvalue", p.odPvalue), ("od_wait", p.odWait), ("use_best_model", p.useBestModel), ("best_model_min_trees", p.bestModelMinTrees), ("score_function", p.scoreFunction), ("nan_mode", p.nanMode), ("random_strength", p.randomStrength), ("use_pointwise_searcher", p.usePointwiseSearcher), ("boost_from_average", p.boostFromAverage), ("border_build_max_samples", p.borderBuildMaxSamples), ("class_weights", p.classWeights), ("grow_policy", p.growPolicy), ("max_leaves", p.maxLeaves), ("min_data_in_leaf", p.minDataInLeaf), ("min_split_gain", p.minSplitGain), ("min_child_hessian", p.minChildHessian), ("feature_fraction", p.featureFraction), ("feature_border_type", p.featureBorderType), ("boosting_type", p.boostingType), ("fold_len_multiplier", p.foldLenMultiplier), ("fold_permutation_block", p.foldPermutationBlock), ("monotone_constraints", p.monotoneConstraints), ("interaction_constraints", p.interactionConstraints), ("reg_alpha", p.regAlpha), ("max_delta_step", p.maxDeltaStep), ("scale_pos_weight", p.scalePosWeight), ("monotone_constraints_method", p.monotoneConstraintsMethod), ("monotone_penalty", p.monotonePenalty), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new GradientBoostingRegressor "GradientBoostingRegressor"
 
@@ -2353,10 +2383,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("border_count", p.borderCount), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new OrderedRMSE "OrderedRMSE"
 
@@ -2444,10 +2476,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("sources", p.sources), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("sources", p.sources), ("learning_rate", p.learningRate), ("l2_leaf_reg", p.l2LeafReg), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new ExperimentalTwoLevelFeatureFreq "ExperimentalTwoLevelFeatureFreq"
 
@@ -3007,10 +3041,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel", p.kernel), ("alpha", p.alpha), ("optimizer", p.optimizer), ("n_restarts_optimizer", p.nRestartsOptimizer), ("normalize_y", p.normalizeY), ("copy_X_train", p.copyXTrain), ("n_targets", p.nTargets), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("kernel", p.kernel), ("alpha", p.alpha), ("optimizer", p.optimizer), ("n_restarts_optimizer", p.nRestartsOptimizer), ("normalize_y", p.normalizeY), ("copy_X_train", p.copyXTrain), ("n_targets", p.nTargets), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new GaussianProcessRegressor "GaussianProcessRegressor"
 
@@ -3127,10 +3163,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel", p.kernel), ("optimizer", p.optimizer), ("n_restarts_optimizer", p.nRestartsOptimizer), ("max_iter_predict", p.maxIterPredict), ("warm_start", p.warmStart), ("copy_X_train", p.copyXTrain), ("random_state", p.randomState), ("multi_class", p.multiClass), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("kernel", p.kernel), ("optimizer", p.optimizer), ("n_restarts_optimizer", p.nRestartsOptimizer), ("max_iter_predict", p.maxIterPredict), ("warm_start", p.warmStart), ("copy_X_train", p.copyXTrain), ("random_state", p.randomState), ("multi_class", p.multiClass), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new GaussianProcessClassifier "GaussianProcessClassifier"
 

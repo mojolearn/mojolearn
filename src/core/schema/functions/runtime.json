@@ -259,6 +259,23 @@
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "n * 8", "count": "result", "doc": "The converted elements' bytes (n elements of the target dtype, host byte order); the caller views them as the target dtype in the array's shape."}],
       "conformance": {"refusal": {"param": "dtype", "kind": "str", "value": "complex64", "text": "TypeError: Array.astype: unsupported dtype 'complex64' (one of '<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1')"}},
       "note": "Lane thin4-core (2026-12-09; D1 (h) of the fourth adapter pass): the conversion the Python adapter's Array.astype did in Python (tolist, map(int, ...) and the array / struct modules), moved into the core with the same semantics (core/array_reduce.mojo `array_astype_into`: NOT NumPy's wrapping cast; out-of-range, NaN and infinity to an integer are refused as the old method refused them), the elements converted in fixed chunks across the host's cores. The array is host memory on every column: every column converts it on the host the same way. Bits unchanged against the old method (each element the same value)."
+    },
+    {
+      "name": "device_plan_log",
+      "doc": "The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two.",
+      "signature": [],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.parallel.plan_log.v1", "operation": 0, "host": "parallel/parallel_devices_entry.mojo parallel_plan_log_entry_v1", "layout": "descriptor", "addresses": 1, "ints": 1, "floats": 0},
+      "entry_result": true,
+      "dims": {},
+      "arrays": [], "params": [],
+      "outputs": [
+        {"name": "plan_sizes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The number of devices of each plan bound since the last call, in order."},
+        {"name": "plan_devices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The devices of those plans, concatenated: plan i is the next plan_sizes[i] entries."},
+        {"name": "ranks", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of distinct devices (logical or physical) that received work under a plan since the last call, rank 0."}
+      ],
+      "note": "Lane old-python-tools G4 (2026-12-08): the old binding modules' device_plan_log() -> (plans, ranks), served by the core over core/device_plan.mojo device_plan_ranks_take / device_plan_log_take. Lane w520-d2 (NO_DUPLICATES section 2.1, 2026-12-20): moved here, at the top level beside runtime_report, from parallel_classical (its module is gone: the multi-device functions became the estimators' `devices` parameter); its entry is parallel/parallel_devices_entry.mojo parallel_plan_log_entry_v1 (table mojolearn.parallel.plan_log.v1). The plan table is one per library, so it covers every multi-device fit and call. The CPU library binds no plan and answers an empty record.",
+      "conformance": {"verify_none": "It reads and clears process state (the placement record of earlier calls): two equal calls answer differently."}
     }
   ]
 }

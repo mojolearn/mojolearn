@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 552
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 776765880862964402LL
+#define MOJOLEARN_FUNCTION_COUNT 513
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 738100804776405596LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4115,6 +4115,7 @@
  *   value  pre_dispatch         ignored                construct default "2*n_jobs"
  *   value  error_score          union                  construct default null
  *   value  device               device                 construct default null
+ *   value  devices              int_list               construct default null
  *   output scores               data   F64 [...]
  */
 
@@ -4872,438 +4873,6 @@
  *   output training_digest_     data   TEXT 
  */
 
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_LOGISTIC "parallel_classical.fit_logistic"
-/* parallel_classical.fit_logistic: Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels [ny] or [ny,t]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_EXPONENTIAL_SMOOTHING "parallel_classical.fit_exponential_smoothing"
-/* parallel_classical.fit_exponential_smoothing: Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  series_per_shard     number                 fit       default 1
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_GRAM_ESTIMATOR "parallel_classical.fit_gram_estimator"
-/* parallel_classical.fit_gram_estimator: Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels [ny] or [ny,t] (optional)
- *   array  sample_weight        weights    F32 [nw] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_ARIMA "parallel_classical.fit_arima"
-/* parallel_classical.fit_arima: Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  y                    data       labels [ny] or [ny,t]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  exog                 refuse_unless_default  construct default null
- *   value  series_per_shard     number                 fit       default 1
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_KMEANS "parallel_classical.fit_kmeans"
-/* parallel_classical.fit_kmeans: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  sample_weight        weights    F32 [nw] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_COORDINATE_DESCENT "parallel_classical.fit_coordinate_descent"
-/* parallel_classical.fit_coordinate_descent: Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels [ny] or [ny,t]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_SVM "parallel_classical.fit_svm"
-/* parallel_classical.fit_svm: Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels [ny] or [ny,t]
- *   array  sample_weight        weights    F32 [nw] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_PREDICT_SVM "parallel_classical.predict_svm"
-/* parallel_classical.predict_svm: Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns ('decision_function' for SVC only).
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  method               enum                   fit_data  default "predict"
- *   output result               data   entry [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_PROCESS "parallel_classical.fit_gaussian_process"
-/* parallel_classical.fit_gaussian_process: Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels [ny] or [ny,t]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_PROCESS "parallel_classical.predict_gaussian_process"
-/* parallel_classical.predict_gaussian_process: Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  return_std           truthy                 fit_data  default false
- *   output mean                 data   F32 [...]
- *   output std                  data   F32 [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_DBSCAN "parallel_classical.fit_dbscan"
-/* parallel_classical.fit_dbscan: Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  sample_weight        weights    F32 [nw] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_MIXTURE "parallel_classical.fit_gaussian_mixture"
-/* parallel_classical.fit_gaussian_mixture: Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_MIXTURE "parallel_classical.predict_gaussian_mixture"
-/* parallel_classical.predict_gaussian_mixture: Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  method               enum                   fit_data  default "predict"
- *   output result               data   entry [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_BOOTSTRAP "parallel_classical.bootstrap"
-/* parallel_classical.bootstrap: resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  data                 data       F32 [n] or [n,d]
- *   value  devices              int_list               construct default [0]
- *   value  statistic            union                  fit_data  default "mean"
- *   value  n_resamples          number                 fit_data  default 9999
- *   value  confidence_level     number                 fit_data  default 0.95
- *   value  method               union                  fit_data  default "percentile"
- *   value  alternative          union                  fit_data  default "two-sided"
- *   value  random_state         number                 fit_data  default 0
- *   value  q_or_prop            number                 fit_data  default 0.5
- *   value  r_first              number                 fit_data  default 0
- *   value  numeric_mode         enum                   fit_data  default null
- *   value  paired               truthy                 fit_data  default true
- *   output point_estimate       scalar F64 
- *   output distribution         array  F32 [r]
- *   output sorted_distribution  array  F32 [r]
- *   output standard_error       scalar F64 
- *   output confidence_interval  array  F64 [two]
- *   output order_low            scalar I64 
- *   output order_high           scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_PERMUTATION_TEST "parallel_classical.permutation_test"
-/* parallel_classical.permutation_test: resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  x                    data       F32 [nx]
- *   array  y                    data       F32 [ny]
- *   value  devices              int_list               construct default [0]
- *   value  statistic            union                  fit_data  default "diff_means"
- *   value  n_resamples          number                 fit_data  default 9999
- *   value  alternative          union                  fit_data  default "two-sided"
- *   value  random_state         number                 fit_data  default 0
- *   value  r_first              number                 fit_data  default 0
- *   value  numeric_mode         enum                   fit_data  default null
- *   value  permutation_type     enum                   fit       default "independent"
- *   output statistic            scalar F64 
- *   output null_distribution    array  F32 [r]
- *   output pvalue               scalar F64 
- *   output count_less           scalar I64 
- *   output count_greater        scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_MONTE_CARLO_INTEGRATE "parallel_classical.monte_carlo_integrate"
-/* parallel_classical.monte_carlo_integrate: resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   value  integrand            union                  fit_data  default null
- *   value  lower                number_list            fit_data  default null
- *   value  upper                number_list            fit_data  default null
- *   value  n_samples            number                 fit_data  default null
- *   value  devices              int_list               construct default [0]
- *   value  random_state         number                 fit_data  default 0
- *   value  i_first              number                 fit_data  default 0
- *   value  numeric_mode         enum                   fit_data  default null
- *   output integral             scalar F64 
- *   output mean                 scalar F64 
- *   output volume               scalar F64 
- *   output closed_form          scalar F64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_HDBSCAN "parallel_classical.fit_hdbscan"
-/* parallel_classical.fit_hdbscan: Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_CHOLESKY "parallel_classical.fit_cholesky"
-/* parallel_classical.fit_cholesky: Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  A                    x          F32 [n,m]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_SOLVE_CHOLESKY "parallel_classical.solve_cholesky"
-/* parallel_classical.solve_cholesky: Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  B                    x          F32 [n] or [n,r]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output x                    data   entry [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_FIT_KERNEL_METHOD "parallel_classical.fit_kernel_method"
-/* parallel_classical.fit_kernel_method: Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    labels     labels [ny] or [ny,t] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_APPLY_KERNEL_METHOD "parallel_classical.apply_kernel_method"
-/* parallel_classical.apply_kernel_method: KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output result               data   entry [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_TRANSFORM_RBF_SAMPLER "parallel_classical.transform_rbf_sampler"
-/* parallel_classical.transform_rbf_sampler: RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  rows_per_shard       number                 fit       default 4096
- *   output result               data   F32 [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_CLASSICAL_DEVICE_PLAN_LOG "parallel_classical.device_plan_log"
-/* parallel_classical.device_plan_log: The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
- *   devices cpu, gpu, modes identical, fast
- *   output plan_sizes           data   I64 [...]
- *   output plan_devices         data   I64 [...]
- *   output ranks                data   I64 []
- */
-
-#define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_BOOSTING "parallel_ensemble.fit_boosting"
-/* parallel_ensemble.fit_boosting: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32/F64/I32/I64 [n]
- *   array  sample_weight        weights    F32 [n] (optional)
- *   array  eval_X               x          F32 [m,d] (optional)
- *   array  eval_y               y          F32/F64/I32/I64 [m] (optional)
- *   array  eval_group_id        groups     I32/I64 [m] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_FOREST "parallel_ensemble.fit_forest"
-/* parallel_ensemble.fit_forest: Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          labels/text/F32/F64/I32/I64/BOOL [n] or [n,t]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  trees_per_shard      number                 construct default 1
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_ISOLATION_FOREST "parallel_ensemble.fit_isolation_forest"
-/* parallel_ensemble.fit_isolation_forest: Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  sample_weight        weights    F32 [n] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_ENSEMBLE_SCORE_ISOLATION_FOREST "parallel_ensemble.score_isolation_forest"
-/* parallel_ensemble.score_isolation_forest: Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  method               enum                   construct default "score_samples"
- *   output value                data   entry [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_ORDERED_RMSE "parallel_ensemble.fit_ordered_rmse"
-/* parallel_ensemble.fit_ordered_rmse: Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32/F64/I32/I64 [n]
- *   array  permutation          permutation I64 [n]
- *   array  sample_weight        weights    F32 [n] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_FEATURE_FREQ "parallel_ensemble.fit_feature_freq"
-/* parallel_ensemble.fit_feature_freq: Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32/F64/I32/I64 [n]
- *   array  sample_weight        weights    F32 [n] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_FORECASTING_PREDICT_ARIMA "parallel_forecasting.predict_arima"
-/* parallel_forecasting.predict_arima: Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  exog                 exog       F32 [r,e] (optional)
- *   value  estimator            estimator              construct default null
- *   value  start                number                 construct default 0
- *   value  end                  number                 construct default null
- *   value  devices              int_list               construct default [0]
- *   value  series_per_shard     number                 construct default 1
- *   output value                data   F32 [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_FORECASTING_FORECAST_ARIMA "parallel_forecasting.forecast_arima"
-/* parallel_forecasting.forecast_arima: Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  exog                 exog       F32 [r,e] (optional)
- *   value  estimator            estimator              construct default null
- *   value  steps                number                 construct default null
- *   value  devices              int_list               construct default [0]
- *   value  series_per_shard     number                 construct default 1
- *   output value                data   F32 [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_FORECASTING_PREDICT_EXPONENTIAL_SMOOTHING "parallel_forecasting.predict_exponential_smoothing"
-/* parallel_forecasting.predict_exponential_smoothing: Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   value  estimator            estimator              construct default null
- *   value  start                number                 construct default null
- *   value  end                  number                 construct default null
- *   value  index                number                 construct default null
- *   value  devices              int_list               construct default [0]
- *   value  series_per_shard     number                 construct default 1
- *   output value                data   F32 [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_FORECASTING_FORECAST_EXPONENTIAL_SMOOTHING "parallel_forecasting.forecast_exponential_smoothing"
-/* parallel_forecasting.forecast_exponential_smoothing: Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   value  estimator            estimator              construct default null
- *   value  h                    number                 construct default 1
- *   value  index                number                 construct default null
- *   value  devices              int_list               construct default [0]
- *   value  series_per_shard     number                 construct default 1
- *   output value                data   F32 [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_GAUSSIAN_PROCESS_FIT_GAUSSIAN_PROCESS_CLASSIFIER "parallel_gaussian_process.fit_gaussian_process_classifier"
-/* parallel_gaussian_process.fit_gaussian_process_classifier: Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32/F64/I32/I64 [n]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_GAUSSIAN_PROCESS_PREDICT_GAUSSIAN_PROCESS_CLASSIFIER "parallel_gaussian_process.predict_gaussian_process_classifier"
-/* parallel_gaussian_process.predict_gaussian_process_classifier: Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  method               enum                   construct default "predict"
- *   output value                data   entry [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_GRAPH_FIT_GRAPH "parallel_graph.fit_graph"
-/* parallel_graph.fit_graph: Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_GRAPH_TRANSFORM_UMAP "parallel_graph.transform_umap"
-/* parallel_graph.transform_umap: Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
- *   devices gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   output value                data   entry [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_MODEL_SELECTION_CROSS_VAL_SCORE "parallel_model_selection.cross_val_score"
-/* parallel_model_selection.cross_val_score: Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32/F64/I32/I64 [n]
- *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default null
- *   value  cv                   cv                     construct default null
- *   value  scoring              scorer                 construct default null
- *   value  error_score          union                  construct default "raise"
- *   output scores               data   F64 [...]
- */
-
-#define MOJOLEARN_FN_PARALLEL_PREPROCESSING_FIT_SCALER "parallel_preprocessing.fit_scaler"
-/* parallel_preprocessing.fit_scaler: Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   array  sample_weight        weights    F32 [n] (optional)
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  columns_per_shard    number                 construct default 16
- *   output estimator            scalar I64 
- */
-
-#define MOJOLEARN_FN_PARALLEL_PREPROCESSING_TRANSFORM_SCALER "parallel_preprocessing.transform_scaler"
-/* parallel_preprocessing.transform_scaler: Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
- *   array  X                    x          F32 [n,d]
- *   value  estimator            estimator              construct default null
- *   value  devices              int_list               construct default [0]
- *   value  columns_per_shard    number                 construct default 16
- *   value  inverse              truthy                 construct default false
- *   output value                data   F32 [...]
- */
-
 #define MOJOLEARN_FN_PARALLEL_TRAINING_ORDERED_SUM_GRADIENTS "parallel_training.ordered_sum_gradients"
 /* parallel_training.ordered_sum_gradients: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
  *   devices cpu, gpu, modes identical, fast
@@ -6040,6 +5609,7 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  paired               truthy                 fit_data  default true
  *   value  device               device                 construct default null
+ *   value  devices              int_list               construct default null
  *   output point_estimate       scalar F64 
  *   output distribution         array  F32 [r]
  *   output sorted_distribution  array  F32 [r]
@@ -6062,6 +5632,7 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  permutation_type     enum                   fit       default "independent"
  *   value  device               device                 construct default null
+ *   value  devices              int_list               construct default null
  *   output statistic            scalar F64 
  *   output null_distribution    array  F32 [r]
  *   output pvalue               scalar F64 
@@ -6080,6 +5651,7 @@
  *   value  i_first              number                 fit_data  default 0
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
+ *   value  devices              int_list               construct default null
  *   output integral             scalar F64 
  *   output mean                 scalar F64 
  *   output volume               scalar F64 
@@ -6236,6 +5808,14 @@
  *   array  a                    data       F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL [n]
  *   value  dtype                enum                   construct default null
  *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_DEVICE_PLAN_LOG "device_plan_log"
+/* device_plan_log: The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two.
+ *   devices cpu, gpu, modes identical, fast
+ *   output plan_sizes           data   I64 [...]
+ *   output plan_devices         data   I64 [...]
+ *   output ranks                data   I64 []
  */
 
 #define MOJOLEARN_FN_MODELS_SAFETENSORS_WIDEN_F16 "models.safetensors.widen_f16"

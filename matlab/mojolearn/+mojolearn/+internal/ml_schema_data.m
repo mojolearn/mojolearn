@@ -1769,11 +1769,12 @@ s.name = 'ElasticNet';
 s.role = 'regressor';
 s.family = 'CD';
 s.construct_input = '';
-s.param_names = {'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'solver', 'selection', 'precompute', 'copy_X', ...
-    'warm_start', 'positive', 'random_state', 'numeric_mode'};
-s.param_types = {'float', 'float', 'bool', 'int', 'float', 'str', 'str', 'bool', 'bool', 'bool', 'bool', 'int|None', 'str|None'};
+s.param_names = {'alpha', 'l1_ratio', 'fit_intercept', 'precompute', 'max_iter', 'copy_X', 'tol', 'warm_start', 'positive', ...
+    'random_state', 'selection', 'numeric_mode', 'devices'};
+s.param_types = {'float', 'float', 'bool', 'bool', 'int', 'bool', 'float', 'bool', 'bool', 'int|None', 'str', 'str|None', ...
+    'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_', 'fortran_copied_'};
+s.attributes = {'coef_', 'intercept_', 'n_iter_', 'dual_gap_', 'n_features_in_', 'input_copied_', 'fortran_copied_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -1795,7 +1796,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'predict', 'score'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'check_input'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'sample_weight', 'check_input'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
@@ -1809,12 +1810,12 @@ s.name = 'Lasso';
 s.role = 'regressor';
 s.family = 'CD';
 s.construct_input = '';
-s.param_names = {'alpha', 'fit_intercept', 'max_iter', 'tol', 'solver', 'selection', 'precompute', 'copy_X', 'warm_start', ...
-    'positive', 'random_state', 'numeric_mode'};
-s.param_types = {'float', 'bool', 'int', 'float', 'str', 'str', 'bool', 'bool', 'bool', 'bool', 'int|None|estimator', ...
-    'str|None'};
+s.param_names = {'alpha', 'fit_intercept', 'precompute', 'copy_X', 'max_iter', 'tol', 'warm_start', 'positive', 'random_state', ...
+    'selection', 'numeric_mode', 'devices'};
+s.param_types = {'float', 'bool', 'bool', 'bool', 'int', 'float', 'bool', 'bool', 'int|None|estimator', 'str', 'str|None', ...
+    'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_', 'fortran_copied_'};
+s.attributes = {'coef_', 'intercept_', 'n_iter_', 'dual_gap_', 'n_features_in_', 'input_copied_', 'fortran_copied_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -1836,7 +1837,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'predict', 'score'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'check_input'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'sample_weight', 'check_input'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
@@ -1850,9 +1851,9 @@ s.name = 'Cholesky';
 s.role = 'transformer';
 s.family = 'CHOLESKY';
 s.construct_input = '';
-s.param_names = {'jitter', 'numeric_mode', 'device'};
-s.param_types = {'float|None', 'str|None', 'str|None'};
-s.readings = {'', '', ''};
+s.param_names = {'jitter', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'float|None', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', ''};
 s.attributes = {'L_', 'n_', 'info_', 'nb_', 'logdet_', 'jitter_'};
 s.states = cell(1, 0);
 s.as_names = {'n_', 'info_', 'nb_'};
@@ -3122,10 +3123,10 @@ s.role = 'transformer';
 s.family = 'DECOMPOSITION';
 s.construct_input = '';
 s.param_names = {'n_components', 'copy', 'whiten', 'svd_solver', 'tol', 'iterated_power', 'n_oversamples', ...
-    'power_iteration_normalizer', 'random_state', 'numeric_mode', 'device'};
+    'power_iteration_normalizer', 'random_state', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int|float|str|None', 'bool', 'bool', 'str', 'float', 'int|str', 'int', 'str', 'int|None|estimator', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'input_copied_', 'components_', 'mean_', 'explained_variance_', 'explained_variance_ratio_', ...
     'singular_values_', 'noise_variance_', 'n_components_', 'n_samples_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -3166,9 +3167,10 @@ s.role = 'transformer';
 s.family = 'DECOMPOSITION';
 s.construct_input = '';
 s.param_names = {'n_components', 'algorithm', 'n_iter', 'n_oversamples', 'power_iteration_normalizer', 'random_state', 'tol', ...
-    'numeric_mode', 'device'};
-s.param_types = {'int|None', 'str', 'int|str', 'int', 'str', 'int|None|estimator', 'float', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+    'numeric_mode', 'device', 'devices'};
+s.param_types = {'int|None', 'str', 'int|str', 'int', 'str', 'int|None|estimator', 'float', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'input_copied_', 'components_', 'explained_variance_', 'explained_variance_ratio_', 'singular_values_', ...
     'n_components_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -3250,9 +3252,9 @@ s.role = 'clusterer';
 s.family = 'DENSITY';
 s.construct_input = '';
 s.param_names = {'eps', 'min_samples', 'metric', 'algorithm', 'max_mbytes_per_batch', 'max_iterations', 'prediction_data', ...
-    'numeric_mode', 'device'};
-s.param_types = {'float', 'int', 'str', 'str', 'int|None', 'int|None', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+    'numeric_mode', 'device', 'devices'};
+s.param_types = {'float', 'int', 'str', 'str', 'int|None', 'int|None', 'bool', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'core_sample_indices_', 'components_', 'n_iter_', 'n_samples_fit_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -4068,7 +4070,7 @@ s.role = 'classifier';
 s.family = 'ENSEMBLE';
 s.construct_input = '';
 s.param_names = {'estimator', 'method', 'cv', 'n_jobs', 'ensemble', 'numeric_mode', 'device'};
-s.param_types = {'estimator|None', 'str', 'int|estimator|None', 'int|None', 'bool', 'str|None', 'str|None'};
+s.param_types = {'estimator|None', 'str', 'int|estimator|None', 'int|None', 'str|bool', 'str|None', 'str|None'};
 s.readings = {'estimator', '', 'cv', '', '', '', ''};
 s.attributes = {'classes_', 'n_features_in_', 'calibrated_classifiers_', 'calibrators_'};
 s.states = {'calibrated_classifiers_'};
@@ -4092,7 +4094,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'predict', 'predict_proba', 'score'};
 s.method_info = cell(1, 4);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
@@ -4347,11 +4349,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', ...
-    'inference_engine', 'numeric_mode'};
+    'inference_engine', 'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
     'None', 'int|None|estimator', 'int', 'bool', 'str|dict|list|None', 'float', 'int|float|None', 'None', ...
-    'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'n_features_in_', 'fit_loop_', 'inference_engine_', 'n_classes_', 'classes_', 'n_classes_per_output_'};
 s.states = cell(1, 0);
@@ -4434,10 +4436,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', ...
-    'numeric_mode'};
+    'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
-    'None', 'int|None|estimator', 'int', 'bool', 'float', 'int|float|None', 'None', 'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'None', 'int|None|estimator', 'int', 'bool', 'float', 'int|float|None', 'None', 'str|None', 'str', 'str|None', ...
+    'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'n_features_in_', 'fit_loop_', 'inference_engine_'};
 s.states = cell(1, 0);
@@ -4663,9 +4666,11 @@ s.name = 'ARIMA';
 s.role = 'forecaster';
 s.family = 'FORECAST';
 s.construct_input = '';
-s.param_names = {'order', 'seasonal_order', 'trend', 'method', 'maxiter', 'verbose', 'output_type', 'numeric_mode', 'device'};
-s.param_types = {'tuple', 'tuple', 'str|None', 'str', 'int', 'bool', 'None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+s.param_names = {'order', 'seasonal_order', 'trend', 'method', 'maxiter', 'verbose', 'output_type', 'numeric_mode', 'device', ...
+    'devices', 'series_per_shard'};
+s.param_types = {'tuple', 'tuple', 'str|None', 'str', 'int', 'bool', 'None', 'str|None', 'str|None', 'list|tuple|None', ...
+    'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'y_', 'exog_', 'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', 'bic_', 'n_exog_', 'n_obs_', ...
     'batch_size_', 'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', ...
     'input_copied_'};
@@ -5172,9 +5177,10 @@ s.name = 'ExponentialSmoothing';
 s.role = 'forecaster';
 s.family = 'FORECAST_X';
 s.construct_input = '';
-s.param_names = {'endog', 'seasonal', 'seasonal_periods', 'start_periods', 'ts_num', 'eps', 'initialization_method', 'device'};
-s.param_types = {'array', 'str', 'int', 'int', 'int', 'float', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', ''};
+s.param_names = {'endog', 'seasonal', 'seasonal_periods', 'start_periods', 'ts_num', 'eps', 'initialization_method', 'device', ...
+    'devices', 'series_per_shard'};
+s.param_types = {'array', 'str', 'int', 'int', 'int', 'float', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'level_', 'trend_', 'season_', 'sse_', 'alpha_', 'beta_', 'gamma_', 'n_iter_', 'criterion_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -5261,11 +5267,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', ...
-    'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode'};
+    'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
     'None', 'int|None|estimator', 'int', 'bool', 'str|dict|list|None', 'float', 'float|None', 'None', 'int', 'int', ...
-    'int', 'int', 'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'int', 'int', 'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', ...
     'n_classes_per_output_', 'oob_score_', 'oob_decision_function_'};
@@ -5349,11 +5355,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', ...
-    'max_batch_size', 'device', 'inference_engine', 'numeric_mode'};
+    'max_batch_size', 'device', 'inference_engine', 'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
     'None', 'int|None|estimator', 'int', 'bool', 'float', 'float|None', 'None', 'int', 'int', 'int', 'int', ...
-    'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'oob_score_', 'oob_prediction_'};
 s.states = cell(1, 0);
@@ -5440,16 +5446,16 @@ s.param_names = {'loss', 'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_
     'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', ...
     'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'max_ctr_complexity', ...
     'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', ...
-    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device'};
+    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'str', 'int|None', 'int|None', 'float|None', 'float|None', 'int', 'int|estimator', 'float|None', 'float|None', ...
     'float|None', 'float|None', 'float|None', 'str|None', 'int|None', 'str|None', 'float', 'float|None', ...
     'array|tuple|None|positions', 'array|tuple|None|positions', 'str|None', 'float|None', 'int|None', 'bool|None', ...
     'int', 'str|None', 'str', 'float|None', 'bool', 'bool|None', 'int', 'array|tuple|None', 'int|None', 'int|None', ...
     'str|None', 'int|None', 'int', 'float|None', 'float|None', 'float', 'str', 'str|None', 'float', 'int|None', ...
     'int|None', 'array|tuple|dict|str|None', 'array|str|None|positions', 'float|None', 'float|None', 'float|None', ...
-    'str|None', 'float', 'str|None', 'str|None'};
+    'str|None', 'float', 'str|None', 'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
-    '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'learning_rate_', ...
     'loss_curve_', 'test_loss_curve_', 'boosting_type_', 'fit_loop_', 'model_', 'approx_dim_', 'n_classes_', ...
     'n_trees', 'model_sha256'};
@@ -5535,15 +5541,15 @@ s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'b
     'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', ...
     'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', ...
     'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', ...
-    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device'};
+    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int|None', 'int|None', 'float|None', 'float|None', 'int', 'int|estimator', 'str|None', 'int|None', 'str|None', ...
     'float', 'float|None', 'str|None', 'float|None', 'int|None', 'bool|None', 'int', 'str|None', 'str', ...
     'float|None', 'bool', 'bool|None', 'int', 'array|tuple|None', 'str|None', 'int|None', 'int', 'float|None', ...
     'float|None', 'float', 'str', 'str|None', 'float', 'int|None', 'array|tuple|dict|str|None', ...
     'array|str|None|positions', 'float|None', 'float|None', 'float|None', 'str|None', 'float', 'str|None', ...
-    'str|None'};
+    'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
-    '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'n_classes_', 'classes_', 'feature_importances_', 'best_iteration_', 'stopped_early_', ...
     'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_'};
 s.states = cell(1, 0);
@@ -5590,15 +5596,15 @@ s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'b
     'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', ...
     'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', ...
     'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', ...
-    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device'};
+    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int|None', 'int|None', 'float|None', 'float|None', 'int', 'int|estimator', 'str|None', 'int|None', 'str|None', ...
     'float', 'float|None', 'str|None', 'float|None', 'int|None', 'bool|None', 'int', 'str|None', 'str', ...
     'float|None', 'bool', 'bool|None', 'int', 'array|tuple|None', 'str|None', 'int|None', 'int', 'float|None', ...
     'float|None', 'float', 'str', 'str|None', 'float', 'int|None', 'array|tuple|dict|str|None', ...
     'array|str|None|positions', 'float|None', 'float|None', 'float|None', 'str|None', 'float', 'str|None', ...
-    'str|None'};
+    'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
-    '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', ...
     'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_'};
 s.states = cell(1, 0);
@@ -5636,9 +5642,10 @@ s.name = 'OrderedRMSE';
 s.role = 'regressor';
 s.family = 'GBDT';
 s.construct_input = '';
-s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'numeric_mode', 'device'};
-s.param_types = {'int', 'int', 'float', 'float', 'int', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', ''};
+s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'numeric_mode', 'device', ...
+    'devices'};
+s.param_types = {'int', 'int', 'float', 'float', 'int', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'stopped_early_', 'best_iteration_', 'boosting_type_', ...
     'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'model_'};
 s.states = cell(1, 0);
@@ -5679,9 +5686,9 @@ s.name = 'ExperimentalTwoLevelFeatureFreq';
 s.role = 'regressor';
 s.family = 'GBDT';
 s.construct_input = '';
-s.param_names = {'sources', 'learning_rate', 'l2_leaf_reg', 'random_state', 'numeric_mode', 'device'};
-s.param_types = {'array|tuple|positions', 'float', 'float', 'int|estimator', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', ''};
+s.param_names = {'sources', 'learning_rate', 'l2_leaf_reg', 'random_state', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'array|tuple|positions', 'float', 'float', 'int|estimator', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'boosting_type_', ...
     'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'model_'};
 s.states = cell(1, 0);
@@ -5932,10 +5939,10 @@ s.role = 'regressor';
 s.family = 'GP';
 s.construct_input = '';
 s.param_names = {'kernel', 'alpha', 'optimizer', 'n_restarts_optimizer', 'normalize_y', 'copy_X_train', 'n_targets', ...
-    'random_state', 'numeric_mode', 'device'};
+    'random_state', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'estimator|None', 'float', 'str|None', 'int', 'bool', 'bool', 'None', 'int|None|estimator', 'str|None', ...
-    'str|None'};
-s.readings = {'estimator', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'list|tuple|None'};
+s.readings = {'estimator', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', '_y_train_mean', ...
     '_y_train_std', 'alpha_used_', 'optimizer_runs_', 'n_features_in_', 'clamped_', 'n_clamped_', 'kernel_', ...
     'input_copied_'};
@@ -5979,10 +5986,10 @@ s.role = 'classifier';
 s.family = 'GP';
 s.construct_input = '';
 s.param_names = {'kernel', 'optimizer', 'n_restarts_optimizer', 'max_iter_predict', 'warm_start', 'copy_X_train', ...
-    'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device'};
+    'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'estimator|None', 'None', 'int', 'int', 'bool', 'bool', 'int|None|estimator', 'str', 'int|None', 'str|None', ...
-    'str|None'};
-s.readings = {'estimator', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'list|tuple|None'};
+s.readings = {'estimator', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'n_classes_', 'X_train_', 'log_marginal_likelihood_value_', 'n_iter_', 'nb_', 'n_features_in_', ...
     'y_train_', 'L_', 'pi_', 'W_sr_', 'kernel_', 'estimators_', 'input_copied_'};
 s.states = {'kernel_', 'estimators_'};
@@ -6505,9 +6512,10 @@ s.role = 'clusterer';
 s.family = 'HDBSCAN';
 s.construct_input = '';
 s.param_names = {'min_cluster_size', 'min_samples', 'cluster_selection_epsilon', 'max_cluster_size', 'metric', 'alpha', ...
-    'cluster_selection_method', 'allow_single_cluster', 'prediction_data', 'numeric_mode', 'device'};
-s.param_types = {'int', 'int|None', 'float', 'int', 'str|int', 'float', 'str|int', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'cluster_selection_method', 'allow_single_cluster', 'prediction_data', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'int', 'int|None', 'float', 'int', 'str|int', 'float', 'str|int', 'bool', 'bool', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'core_distances_', 'probabilities_', 'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', ...
     'n_condensed_clusters_', 'n_features_in_', '_raw_data', 'condensed_parents_', 'condensed_lambdas_', ...
     'exemplars_', 'deaths_', 'selected_clusters_', 'exemplar_label_offsets_', 'index_into_children_'};
@@ -6549,9 +6557,10 @@ s.role = 'clusterer';
 s.family = 'HIERARCHY';
 s.construct_input = '';
 s.param_names = {'n_clusters', 'metric', 'connectivity', 'linkage', 'c', 'memory', 'compute_full_tree', 'distance_threshold', ...
-    'compute_distances', 'prediction_data'};
-s.param_types = {'int|None', 'str', 'str|array|None', 'str', 'int', 'str|None', 'str|bool', 'float|None', 'bool', 'bool'};
-s.readings = {'', '', '', '', '', '', '', '', '', ''};
+    'compute_distances', 'prediction_data', 'devices'};
+s.param_types = {'int|None', 'str', 'str|array|None', 'str', 'int', 'str|None', 'str|bool', 'float|None', 'bool', 'bool', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', ...
     'n_leaves_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6590,10 +6599,10 @@ s.role = 'outlier_detector';
 s.family = 'ISOLATION_FOREST';
 s.construct_input = '';
 s.param_names = {'n_estimators', 'max_samples', 'max_depth', 'max_features', 'bootstrap', 'contamination', 'random_state', ...
-    'warm_start', 'n_jobs', 'verbose', 'output_type', 'numeric_mode', 'device'};
+    'warm_start', 'n_jobs', 'verbose', 'output_type', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int', 'str|int|float', 'int|None', 'int|float', 'bool', 'str|float', 'int|None|estimator', 'bool', 'None', ...
-    'bool', 'None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'bool', 'None', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'_offsets', '_feature', '_threshold', '_left', '_right', 'offset_', 'max_samples_', 'n_features_in_', ...
     'fit_loop_'};
 s.states = cell(1, 0);
@@ -6633,9 +6642,11 @@ s.name = 'Nystroem';
 s.role = 'transformer';
 s.family = 'KERNEL_APPROX';
 s.construct_input = '';
-s.param_names = {'kernel', 'gamma', 'degree', 'coef0', 'n_components', 'random_state', 'n_jobs', 'numeric_mode', 'device'};
-s.param_types = {'str', 'float|None', 'int', 'float', 'int', 'int|estimator', 'int|None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+s.param_names = {'kernel', 'gamma', 'degree', 'coef0', 'n_components', 'random_state', 'n_jobs', 'numeric_mode', 'device', ...
+    'devices'};
+s.param_types = {'str', 'float|None', 'int', 'float', 'int', 'int|estimator', 'int|None', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'components_', 'component_indices_', 'normalization_', 'eigenvalues_', 'eigenvectors_', 'sweeps_', ...
     'n_features_in_'};
 s.states = cell(1, 0);
@@ -6674,9 +6685,9 @@ s.name = 'RBFSampler';
 s.role = 'transformer';
 s.family = 'KERNEL_APPROX';
 s.construct_input = '';
-s.param_names = {'gamma', 'n_components', 'random_state', 'numeric_mode', 'device'};
-s.param_types = {'float|str', 'int', 'int|estimator', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', ''};
+s.param_names = {'gamma', 'n_components', 'random_state', 'numeric_mode', 'device', 'devices', 'rows_per_shard'};
+s.param_types = {'float|str', 'int', 'int|estimator', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'random_weights_', 'random_offset_', 'sigma_', 'scale_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -6714,9 +6725,9 @@ s.name = 'KernelRidge';
 s.role = 'regressor';
 s.family = 'KERNEL_RIDGE';
 s.construct_input = '';
-s.param_names = {'alpha', 'kernel', 'gamma', 'degree', 'coef0', 'numeric_mode', 'device'};
-s.param_types = {'float', 'str', 'float|None', 'int', 'float', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', ''};
+s.param_names = {'alpha', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'float', 'str', 'float|None', 'int', 'float', 'dict|None', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', ''};
 s.attributes = {'dual_coef_', 'X_fit_', 'info_', 'n_features_in_', 'n_targets_'};
 s.states = cell(1, 0);
 s.as_names = {'info_'};
@@ -6755,10 +6766,10 @@ s.family = 'KERNEL_SVM';
 s.construct_input = '';
 s.param_names = {'C', 'kernel', 'degree', 'gamma', 'coef0', 'shrinking', 'probability', 'tol', 'cache_size', 'class_weight', ...
     'verbose', 'max_iter', 'decision_function_shape', 'break_ties', 'random_state', 'nochange_steps', ...
-    'output_type', 'numeric_mode'};
+    'output_type', 'numeric_mode', 'devices'};
 s.param_types = {'float', 'str', 'int', 'str|float', 'float', 'bool', 'bool', 'float', 'float', 'str|dict|None', 'bool', 'int', ...
-    'str', 'bool', 'int|None|estimator', 'int', 'None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str', 'bool', 'int|None|estimator', 'int', 'None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', ...
     'probA_', 'probB_', '_gamma', 'fit_status_', 'shape_fit_', 'class_weight_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6800,10 +6811,10 @@ s.role = 'regressor';
 s.family = 'KERNEL_SVM';
 s.construct_input = '';
 s.param_names = {'kernel', 'degree', 'gamma', 'coef0', 'tol', 'C', 'epsilon', 'shrinking', 'cache_size', 'verbose', 'max_iter', ...
-    'nochange_steps', 'output_type', 'numeric_mode'};
+    'nochange_steps', 'output_type', 'numeric_mode', 'devices'};
 s.param_types = {'str', 'int', 'str|float', 'float', 'float', 'float', 'float', 'bool', 'float', 'bool', 'int', 'int', 'None', ...
-    'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', '_gamma', ...
     'fit_status_', 'shape_fit_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6842,10 +6853,10 @@ s.role = 'clusterer';
 s.family = 'KMEANS';
 s.construct_input = '';
 s.param_names = {'n_clusters', 'init', 'n_init', 'max_iter', 'tol', 'random_state', 'init_centroids', 'metric', ...
-    'oversampling_factor', 'verbose', 'copy_x', 'numeric_mode', 'device'};
+    'oversampling_factor', 'verbose', 'copy_x', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int', 'str|array', 'int', 'int', 'float', 'int|estimator', 'array|None', 'str', 'float', 'int', 'bool', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'cluster_centers_', 'labels_', 'inertia_', 'n_iter_', 'fit_loop_', 'sum_scale_', 'weight_scale_', ...
     'n_features_in_'};
 s.states = cell(1, 0);
@@ -6887,9 +6898,9 @@ s.name = 'LinearRegression';
 s.role = 'regressor';
 s.family = 'LINEAR';
 s.construct_input = '';
-s.param_names = {'fit_intercept', 'numeric_mode', 'device'};
-s.param_types = {'bool', 'str|None', 'str|None'};
-s.readings = {'', '', ''};
+s.param_names = {'fit_intercept', 'copy_X', 'tol', 'n_jobs', 'positive', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'bool', 'bool', 'float', 'int|None', 'bool', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_features_in_', 'input_copied_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -6926,10 +6937,12 @@ s.name = 'Ridge';
 s.role = 'regressor';
 s.family = 'LINEAR';
 s.construct_input = '';
-s.param_names = {'alpha', 'solver', 'fit_intercept', 'normalize', 'numeric_mode', 'device'};
-s.param_types = {'float', 'str', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'solver_', 'n_features_in_', 'input_copied_'};
+s.param_names = {'alpha', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'solver', 'positive', 'random_state', 'numeric_mode', ...
+    'device', 'devices'};
+s.param_types = {'float', 'bool', 'bool', 'int|None', 'float', 'str', 'bool', 'int|None|estimator', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+s.attributes = {'coef_', 'intercept_', 'solver_', 'n_iter_', 'n_features_in_', 'input_copied_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
@@ -8238,11 +8251,12 @@ s.name = 'LogisticRegression';
 s.role = 'classifier';
 s.family = 'LOGISTIC';
 s.construct_input = '';
-s.param_names = {'penalty', 'tol', 'C', 'fit_intercept', 'class_weight', 'max_iter', 'linesearch_max_iter', 'l1_ratio', ...
-    'solver', 'numeric_mode', 'device'};
-s.param_types = {'str|None', 'float', 'float', 'bool', 'dict|str|None', 'int', 'int', 'float|None', 'str', 'str|None', ...
-    'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+s.param_names = {'penalty', 'C', 'l1_ratio', 'dual', 'tol', 'fit_intercept', 'intercept_scaling', 'class_weight', ...
+    'random_state', 'solver', 'max_iter', 'verbose', 'warm_start', 'n_jobs', 'linesearch_max_iter', 'numeric_mode', ...
+    'device', 'devices'};
+s.param_types = {'str|None', 'float', 'float|None', 'bool', 'float', 'bool', 'float', 'dict|str|None', 'int|None|estimator', ...
+    'str', 'int', 'int', 'bool', 'int|None', 'int', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_', 'input_copied_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_', 'retcode_'};
@@ -8326,11 +8340,11 @@ s.construct_input = '';
 s.param_names = {'n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', ...
     'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', ...
     'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_weight', 'densmap', 'output_metric', ...
-    'neighbors', 'numeric_mode', 'device'};
+    'neighbors', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int', 'int', 'float', 'float', 'int|None', 'int|estimator', 'float', 'float', 'str', 'str|array', 'float', ...
     'float', 'int', 'float|None', 'float|None', 'dict|None', 'int', 'str', 'float', 'bool', 'str', 'str', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'embedding_', '_raw_data', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_'};
 s.states = cell(1, 0);
 s.as_names = {'_n_neighbors'};
@@ -8723,10 +8737,10 @@ s.family = 'MIXTURE';
 s.construct_input = '';
 s.param_names = {'n_components', 'covariance_type', 'tol', 'reg_covar', 'max_iter', 'n_init', 'init_params', 'weights_init', ...
     'means_init', 'precisions_init', 'random_state', 'warm_start', 'verbose', 'verbose_interval', 'numeric_mode', ...
-    'device'};
+    'device', 'devices'};
 s.param_types = {'int', 'str', 'float', 'float', 'int', 'int', 'str', 'array|None', 'array|None', 'array|None', ...
-    'int|None|estimator', 'bool', 'int', 'int', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'int|None|estimator', 'bool', 'int', 'int', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'weights_', 'means_', 'covariances_', 'precisions_cholesky_', 'precisions_', 'log_det_chol_', 'log_constants_', ...
     'n_iter_', 'converged_', 'lower_bound_', 'lower_bounds_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -9000,8 +9014,8 @@ s.construct_input = '';
 s.param_names = {'alpha', 'force_alpha', 'fit_prior', 'class_prior', 'norm', 'device'};
 s.param_types = {'float', 'bool', 'bool', 'list|None', 'bool', 'str|None'};
 s.readings = {'', '', '', '', '', ''};
-s.attributes = {'classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', ...
-    'numeric_mode_'};
+s.attributes = {'classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_all_', 'feature_log_prob_', ...
+    'n_features_in_', 'numeric_mode_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
@@ -13579,10 +13593,10 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'predict', 'transform', 'inverse_transform', 'score', 'fit_transform', 'get_feature_names_out'};
 s.method_info = cell(1, 7);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'Y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'Y', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {{'x_reconstructed', 'y_reconstructed'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'Y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {{'x_reconstructed', 'y_reconstructed'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{6} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{7} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
@@ -13625,8 +13639,8 @@ s.method_names = {'fit', 'predict', 'transform', 'inverse_transform', 'score', '
 s.method_info = cell(1, 7);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'Y', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {{'x_reconstructed', 'y_reconstructed'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'Y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {{'x_reconstructed', 'y_reconstructed'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{6} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{7} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
@@ -13669,8 +13683,8 @@ s.method_names = {'fit', 'predict', 'transform', 'inverse_transform', 'score', '
 s.method_info = cell(1, 7);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'Y', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {{'x_reconstructed', 'y_reconstructed'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'Y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {{'copy'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'y', 'copy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {{'x_reconstructed', 'y_reconstructed'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{6} = struct('call', 'result', 'outputs', {{'x_scores', 'y_scores'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{7} = struct('call', 'names', 'outputs', {cell(1, 0)}, 'param_names', {{'input_features'}}, 'param_types', {{'list|None'}}, 'positional', {{'input_features'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
@@ -14751,9 +14765,9 @@ s.name = 'StandardScaler';
 s.role = 'transformer';
 s.family = 'SCALER';
 s.construct_input = '';
-s.param_names = {'copy', 'with_mean', 'with_std', 'numeric_mode', 'device'};
-s.param_types = {'bool', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', ''};
+s.param_names = {'copy', 'with_mean', 'with_std', 'numeric_mode', 'device', 'devices', 'columns_per_shard'};
+s.param_types = {'bool', 'bool', 'bool', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'mean_', 'var_', 'scale_', 'n_samples_seen_', 'numeric_mode_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -14793,9 +14807,9 @@ s.name = 'MinMaxScaler';
 s.role = 'transformer';
 s.family = 'SCALER';
 s.construct_input = '';
-s.param_names = {'feature_range', 'copy', 'clip', 'numeric_mode', 'device'};
-s.param_types = {'tuple', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', ''};
+s.param_names = {'feature_range', 'copy', 'clip', 'numeric_mode', 'device', 'devices', 'columns_per_shard'};
+s.param_types = {'tuple', 'bool', 'bool', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'n_samples_seen_', 'data_min_', 'data_max_', 'data_range_', 'scale_', 'min_', 'clip_', ...
     'feature_range_', 'numeric_mode_'};
 s.states = cell(1, 0);
@@ -15576,13 +15590,13 @@ s.name = 'SGDClassifier';
 s.role = 'classifier';
 s.family = 'SGD';
 s.construct_input = '';
-s.param_names = {'loss', 'penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'epsilon', ...
-    'random_state', 'learning_rate', 'eta0', 'power_t', 'early_stopping', 'n_iter_no_change', 'class_weight', ...
-    'average', 'warm_start', 'batch_size', 'verbose', 'n_jobs', 'numeric_mode', 'device'};
-s.param_types = {'str', 'str|None', 'float', 'float', 'bool', 'int', 'float|None', 'bool', 'float', 'int|None|estimator', 'str', ...
-    'float', 'float', 'bool', 'int', 'dict|str|None', 'bool|int', 'bool', 'int|str|None', 'int', 'int|None', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+s.param_names = {'loss', 'penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'verbose', 'epsilon', ...
+    'n_jobs', 'random_state', 'learning_rate', 'eta0', 'power_t', 'early_stopping', 'validation_fraction', ...
+    'n_iter_no_change', 'class_weight', 'warm_start', 'average', 'batch_size', 'numeric_mode', 'device'};
+s.param_types = {'str', 'str|None', 'float', 'float', 'bool', 'int', 'float|None', 'bool', 'int', 'float', 'int|None', ...
+    'int|None|estimator', 'str', 'float', 'float', 'bool', 'float', 'int', 'dict|str|None', 'bool', 'bool|int', ...
+    'int|str|None', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_iter_', 't_', 'fit_loop_', 'classes_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -15603,13 +15617,15 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'decision_function', 'predict', 'predict_proba', 'score'};
-s.method_info = cell(1, 5);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_names = {'fit', 'partial_fit', 'decision_function', 'predict', 'predict_proba', 'predict_log_proba', 'score'};
+s.method_info = cell(1, 7);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'coef_init', 'intercept_init', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'X', 'y', 'coef_init', 'intercept_init', 'sample_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'coef_init', 'intercept_init'}}, 'array_variadic', logical([0, 0]), 'array_optional', logical([1, 1]), 'array_dtypes', {{{'F32', 'F64'}, {'F32', 'F64'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'fit'}}, 'out_kinds', {{'self'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'classes'}}, 'param_types', {{'integers|array'}}, 'positional', {{'X', 'y', 'classes', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{7} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_SGDRegressor()
@@ -15621,12 +15637,12 @@ s.name = 'SGDRegressor';
 s.role = 'regressor';
 s.family = 'SGD';
 s.construct_input = '';
-s.param_names = {'loss', 'penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'epsilon', ...
-    'random_state', 'learning_rate', 'eta0', 'power_t', 'early_stopping', 'n_iter_no_change', 'average', ...
-    'warm_start', 'batch_size', 'verbose', 'numeric_mode', 'device'};
-s.param_types = {'str', 'str|None', 'float', 'float', 'bool', 'int', 'float|None', 'bool', 'float', 'int|None|estimator', 'str', ...
-    'float', 'float', 'bool', 'int', 'bool|int', 'bool', 'int|str|None', 'int', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+s.param_names = {'loss', 'penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'verbose', 'epsilon', ...
+    'random_state', 'learning_rate', 'eta0', 'power_t', 'early_stopping', 'validation_fraction', ...
+    'n_iter_no_change', 'warm_start', 'average', 'batch_size', 'numeric_mode', 'device'};
+s.param_types = {'str', 'str|None', 'float', 'float', 'bool', 'int', 'float|None', 'bool', 'int', 'float', 'int|None|estimator', ...
+    'str', 'float', 'float', 'bool', 'float', 'int', 'bool', 'bool|int', 'int|str|None', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_iter_', 't_', 'fit_loop_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -15647,11 +15663,12 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'predict', 'score'};
-s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_names = {'fit', 'partial_fit', 'predict', 'score'};
+s.method_info = cell(1, 4);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'coef_init', 'intercept_init', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'X', 'y', 'coef_init', 'intercept_init', 'sample_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'coef_init', 'intercept_init'}}, 'array_variadic', logical([0, 0]), 'array_optional', logical([1, 1]), 'array_dtypes', {{{'F32', 'F64'}, {'F32', 'F64'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'fit'}}, 'out_kinds', {{'self'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_Perceptron()
@@ -15689,12 +15706,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'decision_function', 'predict', 'score'};
-s.method_info = cell(1, 4);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_names = {'fit', 'partial_fit', 'decision_function', 'predict', 'score'};
+s.method_info = cell(1, 5);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'coef_init', 'intercept_init', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'X', 'y', 'coef_init', 'intercept_init', 'sample_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'coef_init', 'intercept_init'}}, 'array_variadic', logical([0, 0]), 'array_optional', logical([1, 1]), 'array_dtypes', {{{'F32', 'F64'}, {'F32', 'F64'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'fit'}}, 'out_kinds', {{'self'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'classes'}}, 'param_types', {{'integers|array'}}, 'positional', {{'X', 'y', 'classes', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_PassiveAggressiveClassifier()
@@ -15732,12 +15750,13 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'decision_function', 'predict', 'score'};
-s.method_info = cell(1, 4);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_names = {'fit', 'partial_fit', 'decision_function', 'predict', 'score'};
+s.method_info = cell(1, 5);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'coef_init', 'intercept_init'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'X', 'y', 'coef_init', 'intercept_init'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'coef_init', 'intercept_init'}}, 'array_variadic', logical([0, 0]), 'array_optional', logical([1, 1]), 'array_dtypes', {{{'F32', 'F64'}, {'F32', 'F64'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'fit'}}, 'out_kinds', {{'self'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'classes'}}, 'param_types', {{'integers|array'}}, 'positional', {{'X', 'y', 'classes'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_PassiveAggressiveRegressor()
@@ -15775,11 +15794,12 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'predict', 'score'};
-s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_names = {'fit', 'partial_fit', 'predict', 'score'};
+s.method_info = cell(1, 4);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'coef_init', 'intercept_init'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'X', 'y', 'coef_init', 'intercept_init'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'coef_init', 'intercept_init'}}, 'array_variadic', logical([0, 0]), 'array_optional', logical([1, 1]), 'array_dtypes', {{{'F32', 'F64'}, {'F32', 'F64'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'fit'}}, 'out_kinds', {{'self'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_SGDOneClassSVM()
@@ -15816,12 +15836,14 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'decision_function', 'score_samples', 'predict'};
-s.method_info = cell(1, 4);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_names = {'fit', 'partial_fit', 'fit_predict', 'decision_function', 'score_samples', 'predict'};
+s.method_info = cell(1, 6);
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'coef_init', 'offset_init', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {struct('order', {{'X', 'y', 'coef_init', 'offset_init', 'sample_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'coef_init', 'offset_init'}}, 'array_variadic', logical([0, 0]), 'array_optional', logical([1, 1]), 'array_dtypes', {{{'F32', 'F64'}, {'F32', 'F64'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'fit'}}, 'out_kinds', {{'self'}}, 'out_classes', {{''}}, 'out_texts', {{''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)}, 'unused', {{'y'}})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_Pelt()
@@ -15915,10 +15937,10 @@ s.family = 'SPECTRAL';
 s.construct_input = '';
 s.param_names = {'n_clusters', 'n_components', 'random_state', 'n_neighbors', 'n_init', 'eigen_tol', 'affinity', ...
     'assign_labels', 'eigen_solver', 'gamma', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', ...
-    'prediction_data'};
+    'prediction_data', 'devices'};
 s.param_types = {'int', 'int|None', 'int|None|estimator', 'int', 'int', 'float', 'str', 'str', 'str|None', 'float|None', ...
-    'float|None', 'float|None', 'dict|None', 'int|None', 'bool', 'bool'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'float|None', 'float|None', 'dict|None', 'int|None', 'bool', 'bool', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'embedding_', '_fit_X', 'eigenvalues_', 'eigenvectors_', 'degrees_', 'centroids_', 'n_components_', ...
     'n_iter_assign_', 'affinity_matrix_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -18916,7 +18938,7 @@ s.param_names = {'max_iter', 'tol', 'alpha_1', 'alpha_2', 'lambda_1', 'lambda_2'
 s.param_types = {'int', 'float', 'float', 'float', 'float', 'float', 'float|None', 'float|None', 'bool', 'bool', 'bool', 'bool', ...
     'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'alpha_', 'lambda_', 'n_iter_', 'n_features_in_', 'X_offset_', 'sigma_', ...
+s.attributes = {'coef_', 'intercept_', 'alpha_', 'lambda_', 'n_iter_', 'scores_', 'n_features_in_', 'X_offset_', 'sigma_', ...
     'posterior_factor_', 'X_scale_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -18959,7 +18981,8 @@ s.param_names = {'max_iter', 'tol', 'alpha_1', 'alpha_2', 'lambda_1', 'lambda_2'
 s.param_types = {'int', 'float', 'float', 'float', 'float', 'float', 'bool', 'float', 'bool', 'bool', 'bool', 'str|None', ...
     'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'alpha_', 'n_iter_', 'n_features_in_', 'lambda_', 'sigma_', 'X_offset_', 'X_scale_'};
+s.attributes = {'coef_', 'intercept_', 'alpha_', 'n_iter_', 'scores_', 'n_features_in_', 'lambda_', 'sigma_', 'X_offset_', ...
+    'X_scale_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -18999,7 +19022,7 @@ s.param_names = {'fit_intercept', 'verbose', 'precompute', 'n_nonzero_coefs', 'e
     'random_state', 'numeric_mode', 'device'};
 s.param_types = {'bool', 'bool', 'bool|str', 'int', 'float', 'bool', 'bool', 'float|None', 'int|None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'n_iter_', 'alpha_', 'n_features_in_', 'active_'};
+s.attributes = {'coef_', 'intercept_', 'n_iter_', 'alpha_', 'n_features_in_', 'active_', 'alphas_', 'coef_path_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -19021,7 +19044,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'predict', 'score'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'Xy'}}, 'param_types', {{'array|None'}}, 'positional', {{'X', 'y', 'Xy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
@@ -19040,7 +19063,7 @@ s.param_names = {'alpha', 'fit_intercept', 'verbose', 'precompute', 'max_iter', 
 s.param_types = {'float', 'bool', 'bool', 'bool|str', 'int', 'float', 'bool', 'bool', 'bool', 'float|None', 'int|None', ...
     'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'n_iter_', 'alpha_', 'n_features_in_', 'active_'};
+s.attributes = {'coef_', 'intercept_', 'n_iter_', 'alpha_', 'n_features_in_', 'active_', 'alphas_', 'coef_path_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -19062,7 +19085,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'predict', 'score'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'Xy'}}, 'param_types', {{'array|None'}}, 'positional', {{'X', 'y', 'Xy'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
@@ -19120,7 +19143,7 @@ s.param_names = {'alpha', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'class_w
 s.param_types = {'float', 'bool', 'bool', 'int|None', 'float', 'dict|str|None', 'str', 'bool', 'int|None', 'str|None', ...
     'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'classes_', 'n_features_in_'};
+s.attributes = {'coef_', 'intercept_', 'classes_', 'n_features_in_', 'n_iter_', 'solver_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
@@ -19197,12 +19220,12 @@ s.name = 'LassoCV';
 s.role = 'regressor';
 s.family = 'XLINEAR';
 s.construct_input = '';
-s.param_names = {'eps', 'n_alphas', 'alphas', 'fit_intercept', 'precompute', 'max_iter', 'tol', 'copy_X', 'cv', 'verbose', ...
-    'n_jobs', 'positive', 'random_state', 'selection', 'numeric_mode', 'device'};
-s.param_types = {'float', 'int|str', 'int|array|None', 'bool', 'bool|str', 'int', 'float', 'bool', 'int|estimator|None', ...
-    'bool|int', 'int|None', 'bool', 'int|None', 'str', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', 'cv', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'alpha_', 'n_iter_', 'n_features_in_', 'alphas_', 'mse_path_'};
+s.param_names = {'eps', 'alphas', 'fit_intercept', 'precompute', 'max_iter', 'tol', 'copy_X', 'cv', 'verbose', 'n_jobs', ...
+    'positive', 'random_state', 'selection', 'numeric_mode', 'device'};
+s.param_types = {'float', 'int|array|None', 'bool', 'bool|str', 'int', 'float', 'bool', 'int|estimator|None', 'bool|int', ...
+    'int|None', 'bool', 'int|None', 'str', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', 'cv', '', '', '', '', '', '', ''};
+s.attributes = {'coef_', 'intercept_', 'alpha_', 'n_iter_', 'n_features_in_', 'alphas_', 'mse_path_', 'dual_gap_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -19238,12 +19261,12 @@ s.name = 'ElasticNetCV';
 s.role = 'regressor';
 s.family = 'XLINEAR';
 s.construct_input = '';
-s.param_names = {'l1_ratio', 'eps', 'n_alphas', 'alphas', 'fit_intercept', 'precompute', 'max_iter', 'tol', 'cv', 'copy_X', ...
-    'verbose', 'n_jobs', 'positive', 'random_state', 'selection', 'numeric_mode', 'device'};
-s.param_types = {'float|array', 'float', 'int|str', 'int|array|None', 'bool', 'bool|str', 'int', 'float', 'int|estimator|None', ...
-    'bool', 'bool|int', 'int|None', 'bool', 'int|None', 'str', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', 'cv', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'alpha_', 'l1_ratio_', 'n_iter_', 'n_features_in_', 'alphas_', 'mse_path_'};
+s.param_names = {'l1_ratio', 'eps', 'alphas', 'fit_intercept', 'precompute', 'max_iter', 'tol', 'cv', 'copy_X', 'verbose', ...
+    'n_jobs', 'positive', 'random_state', 'selection', 'numeric_mode', 'device'};
+s.param_types = {'float|array', 'float', 'int|array|None', 'bool', 'bool|str', 'int', 'float', 'int|estimator|None', 'bool', ...
+    'bool|int', 'int|None', 'bool', 'int|None', 'str', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', 'cv', '', '', '', '', '', '', '', ''};
+s.attributes = {'coef_', 'intercept_', 'alpha_', 'l1_ratio_', 'n_iter_', 'n_features_in_', 'alphas_', 'mse_path_', 'dual_gap_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -19279,12 +19302,14 @@ s.name = 'LogisticRegressionCV';
 s.role = 'classifier';
 s.family = 'XLINEAR';
 s.construct_input = '';
-s.param_names = {'Cs', 'fit_intercept', 'cv', 'dual', 'penalty', 'scoring', 'solver', 'tol', 'max_iter', 'class_weight', ...
-    'n_jobs', 'verbose', 'refit', 'intercept_scaling', 'random_state', 'l1_ratios', 'numeric_mode', 'device'};
-s.param_types = {'int|array', 'bool', 'int|estimator|None', 'bool', 'str', 'str|None', 'str', 'float', 'int', 'dict|str|None', ...
-    'int|None', 'int', 'bool', 'float', 'int|None', 'array|None', 'str|None', 'str|None'};
-s.readings = {'', '', 'cv', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'C_', 'n_iter_', 'classes_', 'n_features_in_', 'scores_', 'Cs_'};
+s.param_names = {'Cs', 'l1_ratios', 'fit_intercept', 'cv', 'dual', 'penalty', 'scoring', 'solver', 'tol', 'max_iter', ...
+    'class_weight', 'n_jobs', 'verbose', 'refit', 'intercept_scaling', 'random_state', 'use_legacy_attributes', ...
+    'numeric_mode', 'device'};
+s.param_types = {'int|array', 'str|array|None', 'bool', 'int|estimator|None', 'bool', 'str', 'str|None', 'str', 'float', 'int', ...
+    'dict|str|None', 'int|None', 'int', 'bool', 'float', 'int|None', 'str|bool', 'str|None', 'str|None'};
+s.readings = {'', '', '', 'cv', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+s.attributes = {'coef_', 'intercept_', 'C_', 'n_iter_', 'classes_', 'n_features_in_', 'scores_', 'coefs_paths_', 'Cs_', ...
+    'l1_ratio_', 'l1_ratios_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -19304,13 +19329,14 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'decision_function', 'predict', 'predict_proba', 'score'};
-s.method_info = cell(1, 5);
+s.method_names = {'fit', 'decision_function', 'predict', 'predict_proba', 'predict_log_proba', 'score'};
+s.method_info = cell(1, 6);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_IsotonicRegression()

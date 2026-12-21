@@ -6,7 +6,7 @@
 \usage{
 arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0),
     trend = NULL, method = "ml", maxiter = 1000, verbose = FALSE, output_type = NULL,
-    numeric_mode = NULL, device = NULL)
+    numeric_mode = NULL, device = NULL, devices = NULL, series_per_shard = NULL)
 }
 \arguments{
 \item{order}{Non-seasonal AR order, differencing and MA order (default c(1.0, 0.0, 0.0)).}
@@ -18,6 +18,8 @@ arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0
 \item{output_type}{Must be None (cuML's array-type selector is not supported) (default NULL).}
 \item{numeric_mode}{Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
+\item{series_per_shard}{With devices given: the series each device task fits and predicts (whole series ranges); None: 1 (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

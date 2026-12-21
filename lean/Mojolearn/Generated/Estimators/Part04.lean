@@ -143,10 +143,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_neighbors", p.nNeighbors), ("n_components", p.nComponents), ("min_dist", p.minDist), ("spread", p.spread), ("n_epochs", p.nEpochs), ("random_state", p.randomState), ("set_op_mix_ratio", p.setOpMixRatio), ("local_connectivity", p.localConnectivity), ("metric", p.metric), ("init", p.init), ("learning_rate", p.learningRate), ("repulsion_strength", p.repulsionStrength), ("negative_sample_rate", p.negativeSampleRate), ("a", p.a), ("b", p.b), ("metric_kwds", p.metricKwds), ("target_n_neighbors", p.targetNNeighbors), ("target_metric", p.targetMetric), ("target_weight", p.targetWeight), ("densmap", p.densmap), ("output_metric", p.outputMetric), ("neighbors", p.neighbors), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_neighbors", p.nNeighbors), ("n_components", p.nComponents), ("min_dist", p.minDist), ("spread", p.spread), ("n_epochs", p.nEpochs), ("random_state", p.randomState), ("set_op_mix_ratio", p.setOpMixRatio), ("local_connectivity", p.localConnectivity), ("metric", p.metric), ("init", p.init), ("learning_rate", p.learningRate), ("repulsion_strength", p.repulsionStrength), ("negative_sample_rate", p.negativeSampleRate), ("a", p.a), ("b", p.b), ("metric_kwds", p.metricKwds), ("target_n_neighbors", p.targetNNeighbors), ("target_metric", p.targetMetric), ("target_weight", p.targetWeight), ("densmap", p.densmap), ("output_metric", p.outputMetric), ("neighbors", p.neighbors), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new UMAP "UMAP"
 
@@ -747,10 +749,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_components", p.nComponents), ("covariance_type", p.covarianceType), ("tol", p.tol), ("reg_covar", p.regCovar), ("max_iter", p.maxIter), ("n_init", p.nInit), ("init_params", p.initParams), ("weights_init", p.weightsInit), ("means_init", p.meansInit), ("precisions_init", p.precisionsInit), ("random_state", p.randomState), ("warm_start", p.warmStart), ("verbose", p.verbose), ("verbose_interval", p.verboseInterval), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("n_components", p.nComponents), ("covariance_type", p.covarianceType), ("tol", p.tol), ("reg_covar", p.regCovar), ("max_iter", p.maxIter), ("n_init", p.nInit), ("init_params", p.initParams), ("weights_init", p.weightsInit), ("means_init", p.meansInit), ("precisions_init", p.precisionsInit), ("random_state", p.randomState), ("warm_start", p.warmStart), ("verbose", p.verbose), ("verbose_interval", p.verboseInterval), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new GaussianMixture "GaussianMixture"
 
@@ -1352,7 +1356,7 @@ end BernoulliNB
 
 /-- Complement naive Bayes classifier, suited to imbalanced text data.
 
-Make it with `ComplementNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureLogProb_`, `nFeaturesIn_`, `numericMode_`. -/
+Make it with `ComplementNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureAll_`, `featureLogProb_`, `nFeaturesIn_`, `numericMode_`. -/
 mojolearn_model ComplementNB
 
 namespace ComplementNB
@@ -1417,6 +1421,9 @@ def classLogPrior_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "c
 
 /-- Sum of each feature per class. (Python's `feature_count_`, shape [k,d].) -/
 def featureCount_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "feature_count_" 0
+
+/-- Sum of each feature over every class (feature_count_ summed over its rows). (Python's `feature_all_`, shape [d].) -/
+def featureAll_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "feature_all_" 0
 
 /-- Class weights computed from the complement counts. (Python's `feature_log_prob_`, shape [k,d].) -/
 def featureLogProb_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "feature_log_prob_" 0

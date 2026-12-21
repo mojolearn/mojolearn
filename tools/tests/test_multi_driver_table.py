@@ -79,6 +79,22 @@ def _lists(lane):
     return out
 
 
+def _driver_classes():
+    """The classes with the drivers' `devices` (src/core/member_devices.mojo `member_devices_class`): a param of that
+    name that is an int list packing nothing."""
+    names = set()
+    for path in sorted(SCHEMA.glob("*.json")):
+        try:
+            data = json.loads(path.read_text())
+        except ValueError:
+            continue
+        for e in data.get("estimators") or [] if isinstance(data, dict) else []:
+            for p in e.get("params") or []:
+                if p.get("name") == "devices" and p.get("type") == "int_list" and "pack" not in p:
+                    names.add(e.get("name"))
+    return names
+
+
 def fact(lane, host=False):
     """The table's answer for a lane, restated: "" rerun, else the row."""
     lists = _lists(lane)
@@ -103,6 +119,12 @@ def fact(lane, host=False):
             return "row 2"
     if host:
         owner = lane.get("estimator") or lane["lane"]
+        # (lane w520-d2a) an estimator's own devices, or a make's: the CPU library does not read them
+        if lane.get("estimator") and "devices" in (lane.get("construct") or {}) and owner in _driver_classes():
+            return "row 3"
+        for make in lane.get("make") or []:
+            if "devices" in (make.get("construct") or {}) and make.get("estimator") in _driver_classes():
+                return "row 3"
         for who, method, values in lists:
             if "devices" in values and (method in ("distribute", "partition", "load_distributed", "load_partitioned")
                                         or who in ("DistributedProgram", "PartitionedProgram", "Sequential")
@@ -165,12 +187,15 @@ def test_the_table_is_in_the_core_and_no_refusal_is_read_after_the_run():
     rule = (ROOT / "src" / "parallel" / "parallel_plan_run.mojo").read_text()
     assert "def plan_one_gpu_admits(devices: List[Int]) -> Bool:" in rule
     assert 'if vendor == "metal" and not plan_one_gpu_admits(devices):' in rule
+    # (lane w520-d2: the estimators' devices, resample's and cross_val_score's: the drivers' entry, the resample entry
+    # and the cross-validation tool hold the doors the deleted function entries held)
     assert "if not plan_one_gpu_admits(found):" in (
-        ROOT / "src" / "parallel" / "parallel_classical_fn_entry.mojo").read_text()
-    assert 'if vendor == "metal" and not plan_one_gpu_admits(devices):' in (
-        ROOT / "src" / "parallel" / "parallel_fn_entry.mojo").read_text()
-    for path in ("src/parallel/parallel_plan_run.mojo", "src/parallel/parallel_classical_fn_entry.mojo",
-                 "src/parallel/parallel_fn_entry.mojo"):
+        ROOT / "src" / "parallel" / "parallel_devices_entry.mojo").read_text()
+    assert "if not plan_one_gpu_admits(devices):" in (ROOT / "src" / "resample" / "fn_entry.mojo").read_text()
+    assert 'if par_vendor_name() == "metal" and not plan_one_gpu_admits(devices):' in (
+        ROOT / "src" / "model_selection" / "msel_cv_entry.mojo").read_text()
+    for path in ("src/parallel/parallel_plan_run.mojo", "src/parallel/parallel_devices_entry.mojo",
+                 "src/resample/fn_entry.mojo", "src/model_selection/msel_cv_entry.mojo"):
         assert "!= 1 or devices[0] != 0" not in (ROOT / path).read_text(), path
         assert "!= 1 or found[0] != 0" not in (ROOT / path).read_text(), path
     # both ranks of the optimizer's logical plan are device 0: the plan is bound, so a rank is never a device id
@@ -187,39 +212,22 @@ def test_row_four_and_the_second_mac_run():
     id; two the k-means split copying a whole centroid buffer into a rank's `n_clusters` rows."""
     table = (ROOT / "src" / "core" / "verify_devices.mojo").read_text()
     for words in ("THE LANE'S OWN REQUEST LIES UNDER ITS COOPERATIVE DRIVER'S SPLIT", "WHOLE PACKED",
-                  "A SCORE RUNS OVER THE DEVICES ITS STATE WAS FITTED", "SINGLE-LINKAGE SOLVER ROUTE ONLY",
-                  "A TRANSFORM OF THE FITTED ROWS ANSWERS THE STORED EMBEDDING", "def _split_fact(lane: VerifyLane, "
-                  "ranks: Int) -> String:", "comptime _GBDT_SMALLEST_GROUP = 4"):
+                  "SINGLE-LINKAGE SOLVER ROUTE ONLY", "A TRANSFORM OF THE FITTED ROWS ANSWERS THE STORED EMBEDDING",
+                  "def _split_fact(lane: VerifyLane, ranks: Int) -> String:", "comptime _GBDT_SMALLEST_GROUP = 4"):
         assert words in table, words
+    # (lane w520-d2: the drivers are the estimators' own calls with devices; row 4 reads the lane's estimator, and 4b,
+    # a score over a plainly fitted state, cannot arise: the fit of an estimator with devices is the multi-device fit)
+    split = table[table.index("def _split_fact("):table.index("def _first_device(")]
+    assert '"parallel_' not in split and "function_path" not in split
+    for owner in ("GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq",
+                  "AgglomerativeClustering", "UMAP"):
+        assert '"%s"' % owner in split, owner
     # each fact is the family's own code
     shards = (ROOT / "src" / "gbdt" / "methods" / "pointwise_multi_gpu.mojo").read_text()
     assert "var group = 32 if policy == 0 else (8 if policy == 1 else 4)" in shards
     assert "var count = min(requested, groups)" in shards
     assert "the same-input reuse of the fitted embedding" in (ROOT / "src" / "umap" / "manifold_member.mojo").read_text()
-    assert "The member asks no thread plan" in " ".join(
-        (ROOT / "src" / "isolation_forest" / "isolation_forest_member.mojo").read_text().split())
     assert "x_cluster tree route" in (ROOT / "src" / "hierarchy" / "hierarchy_member.mojo").read_text()
-    # the six lanes' case: eight rows of two features, a plain prefit, the default linkage, the fitted rows again
-    cases = json.loads((ROOT / "src" / "capi" / "tests" / "function_estimator_cases_p1b.json").read_text())
-    assert cases["fixtures"]["X"]["cols"] == 2 and cases["fixtures"]["codes"]["cols"] == 2
-    by = {}
-
-    def walk(node):
-        if isinstance(node, dict):
-            if isinstance(node.get("function"), str) and "make" in node:
-                by.setdefault(node["function"], node)
-            for v in node.values():
-                walk(v)
-        elif isinstance(node, list):
-            for v in node:
-                walk(v)
-    walk(cases)
-    assert "prefit" in by["parallel_ensemble.score_isolation_forest"]
-    graph = by["parallel_graph.fit_graph"]["make"]
-    assert graph["estimator"] == "AgglomerativeClustering"
-    assert not any(c["param"] == "linkage" for c in graph["construct"])
-    umap = by["parallel_graph.transform_umap"]
-    assert umap["prefit"]["arrays"] == [{"key": "X", "fixture": "X"}] == umap["arrays"]
     # the boosting driver's own lane is over the split (three groups of four): it stays rerun
     drivers = (SCHEMA / "verify_lanes.d" / "multi_gpu_drivers.json").read_text()
     assert '"shape": [64, 12]' in drivers
@@ -243,41 +251,75 @@ def test_every_split_row_four_names_has_a_lane_over_it():
     lanes = {x["lane"]: x for x in json.loads(
         (SCHEMA / "verify_lanes.d" / "multi_gpu_drivers.json").read_text())["lanes"]}
 
-    def x_of(lane):
-        return next(a for a in lane["verify"]["arrays"] if a["key"] == "X")
+    # (lane w520-d2: every driver lane is the estimator's own calls with `devices` in its construction)
+    def x_of(lane, method="fit"):
+        call = next(c for c in lane["calls"] if c["method"] == method)
+        return next(a for a in call["arrays"] if a["key"] == "X")
     # 4a: at least two packed feature groups under every packing (32, 8 or 4 features a group)
-    for name, function in (("distributed.driver_ordered_rmse", "parallel_ensemble.fit_ordered_rmse"),
-                           ("distributed.driver_feature_freq", "parallel_ensemble.fit_feature_freq")):
+    for name, owner in (("distributed.driver_ordered_rmse", "OrderedRMSE"),
+                        ("distributed.driver_feature_freq", "ExperimentalTwoLevelFeatureFreq")):
         lane = lanes[name]
-        assert lane["function"] == function and -(-x_of(lane)["shape"][1] // 32) >= RANKS, name
+        assert lane["estimator"] == owner and -(-x_of(lane)["shape"][1] // 32) >= RANKS, name
     assert -(-x_of(lanes["distributed.driver_boosting"])["shape"][1] // 4) >= RANKS
-    perm = next(a for a in lanes["distributed.driver_ordered_rmse"]["verify"]["arrays"] if a["key"] == "permutation")
-    assert sorted(perm["data"]) == list(range(64)) and perm["rows"] == 64          # a bijection of the row ids
-    # 4b: the forest is fitted THROUGH the driver (no plain fit of the make), then scored
-    score = lanes["distributed.driver_isolation_forest_score"]["verify"]
-    assert lanes["distributed.driver_isolation_forest_score"]["function"] == "parallel_ensemble.score_isolation_forest"
-    assert not score["makes"][0].get("fit")
-    assert [c["function"] for c in score["calls"]] == ["parallel_ensemble.fit_isolation_forest"]
-    assert any(v["key"] == "devices" for v in score["calls"][0]["values"])
-    assert score["makes"][0]["construct"]["n_estimators"] >= RANKS                 # a tree for every rank
+    fit = next(c for c in lanes["distributed.driver_ordered_rmse"]["calls"] if c["method"] == "fit")
+    perm = next(v for v in fit["values"] if v["key"] == "permutation")
+    assert sorted(perm["integers"]) == list(range(64))                              # a bijection of the row ids
+    # the forest is fitted with devices (its trees on every rank), and that ONE fit is scored by its rider (lane
+    # w520-d2a: w520-v1's "digests" form, B5; the score lane's own fit was the whole fit lane)
+    forest = lanes["distributed.driver_isolation_forest"]
+    assert forest["estimator"] == "IsolationForest" and forest["construct"]["devices"] == [0]
+    assert "calls" not in forest and forest["construct"]["n_estimators"] >= RANKS   # a tree for every rank
+    riders = [d["lane"] for d in forest["digests"]]
+    assert riders == ["distributed.driver_isolation_forest_score"]
+    assert forest["digests"][0]["call"]["method"] == "score_samples"
+    # (lane w520-d2a, item 6) no lane here repeats another's fit with the same inputs before its digested call: a
+    # second digest of one fit is a rider of the lane that makes it
+    fits = {}
+    for name, lane in lanes.items():
+        if "calls" not in lane or "estimator" not in lane:
+            continue
+        fit = next((c for c in lane["calls"] if c["method"] == "fit"), None)
+        if fit is None:
+            continue
+        plain = {k: v for k, v in fit.items() if k != "digest"}
+        key = json.dumps([lane["estimator"], lane.get("construct"), plain], sort_keys=True)
+        fits.setdefault(key, []).append(name)
+    for names in fits.values():
+        if len(names) > 1:
+            # a lane whose one call is the digested fit would repeat the fit another lane makes before its call
+            fit_only = [n for n in names if len(lanes[n]["calls"]) == 1]
+            assert not fit_only, names
+    # the seven fitted-state digests of the deleted fit-only tests ride the one fit of the test that makes it (lane
+    # w520-d2a: a multi-call owner's rider, "digest_call" 0, under its old name)
+    riders = {d["lane"]: (owner, d) for owner, lane in lanes.items() for d in lane.get("digests") or []}
+    for rider, owner in (("distributed.driver_svm", "distributed.driver_svm_predict"),
+                         ("distributed.driver_gaussian_process", "distributed.driver_gaussian_process_predict"),
+                         ("distributed.driver_gaussian_mixture", "distributed.driver_gaussian_mixture_predict"),
+                         ("distributed.driver_cholesky", "distributed.driver_cholesky_solve"),
+                         ("distributed.driver_gpc", "distributed.driver_gpc_predict"),
+                         ("distributed.driver_arima_fit", "distributed.driver_arima_predict"),
+                         ("distributed.driver_exponential_smoothing_fit",
+                          "distributed.driver_exponential_smoothing_forecast")):
+        assert rider not in lanes and riders[rider][0] == owner, rider
+        assert riders[rider][1]["digest_call"] == 0 and lanes[owner]["calls"][0]["method"] == "fit", rider
+    # the nested estimator's devices: a Pipeline step (item 2)
+    nested = lanes["distributed.driver_nested_pipeline"]
+    assert nested["estimator"] == "Pipeline" and nested["make"][1]["construct"]["devices"] == [0]
+    assert fact(nested) == "" and fact(nested, host=True) == "row 3"
     # 4c: the single-linkage route, at least a row for every rank
-    graph = lanes["distributed.driver_graph_single"]["verify"]
-    assert graph["makes"][0]["estimator"] == "AgglomerativeClustering"
-    assert graph["makes"][0]["construct"]["linkage"] == "single" and x_of(lanes["distributed.driver_graph_single"])[
-        "shape"][0] >= RANKS
+    graph = lanes["distributed.driver_graph_single"]
+    assert graph["estimator"] == "AgglomerativeClustering"
+    assert graph["construct"]["linkage"] == "single" and x_of(graph)["shape"][0] >= RANKS
     # 4d: new rows (not the fitted ones), at least a query row for every rank
-    umap = lanes["distributed.driver_umap_transform"]["verify"]
-    fitted = umap["makes"][0]["fit_arrays"][0]
-    asked = x_of(lanes["distributed.driver_umap_transform"])
-    assert umap["makes"][0]["fit"] is True and (fitted["shape"], fitted["gen"]) != (asked["shape"], asked["gen"])
+    umap = lanes["distributed.driver_umap_transform"]
+    fitted, asked = x_of(umap), x_of(umap, "transform")
+    assert (fitted["shape"], fitted["gen"]) != (asked["shape"], asked["gen"])
     assert asked["shape"][0] >= RANKS and asked["shape"][1] == fitted["shape"][1]
     # light: under the fixture budget of tools/ops/verify_fixture_cost.py (4096 values a lane)
     for name in ("distributed.driver_graph_single", "distributed.driver_umap_transform",
-                 "distributed.driver_isolation_forest_score", "distributed.driver_ordered_rmse",
-                 "distributed.driver_feature_freq"):
-        v = lanes[name]["verify"]
-        arrays = list(v["arrays"]) + [a for m in v["makes"] for a in m.get("fit_arrays", [])] + [
-            a for c in v.get("calls", []) for a in c.get("arrays", [])]
+                 "distributed.driver_ordered_rmse", "distributed.driver_feature_freq"):
+        lane = lanes[name]
+        arrays = [a for c in lane["calls"] for a in c.get("arrays", [])]
         total = 0
         for a in arrays:
             n = 1
@@ -285,7 +327,7 @@ def test_every_split_row_four_names_has_a_lane_over_it():
                 n *= e
             total += n
         assert total <= 4096, (name, total)
-        assert all(val["integers"] == [0] for val in v["values"] if val["key"] == "devices"), name
+        assert lane["construct"]["devices"] == [0], name
 
 
 def test_a_command_is_stopped_at_its_deadline_without_gnu_timeout(tmp_path):

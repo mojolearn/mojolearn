@@ -115,19 +115,18 @@
    ]},
 
   {"name": "predict_gaussian_process_return_std",
-   "fixture": "parallel_classical.predict_gaussian_process on a GaussianProcessRegressor fitted on six rows (GPU only, as the function): return_std left False answers the mean and no std; return_std=True answers both, six values each",
+   "fixture": "GaussianProcessRegressor(devices [0]) fitted on six rows (lane w520-d2: was parallel_classical.predict_gaussian_process, GPU only as the function; `devices` is the estimator's parameter now): predict answers the mean alone; predict_std (the return_std form) answers both the std and the mean, six values each, both under the device plan",
    "column": "gpu",
    "calls": [
-    {"make": {"estimator": "GaussianProcessRegressor"}, "as": "$gp"},
+    {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "devices", "kind": "integers", "value": [0]}]}, "as": "$gp"},
     {"method": "fit", "on": "$gp", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 3, 4, 5]},
                                              {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [0, 1, 4, 9, 16, 25]}]},
-    {"function": "parallel_classical.predict_gaussian_process", "values": [{"key": "estimator", "ref": "$gp"}],
+    {"method": "predict", "on": "$gp",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 3, 4, 5]}],
-     "expect": [{"of": "mean", "count": 6}, {"of": "mean", "finite": true}, {"of": "std", "absent": true}]},
-    {"function": "parallel_classical.predict_gaussian_process",
-     "values": [{"key": "estimator", "ref": "$gp"}, {"key": "return_std", "kind": "bool", "integer": 1}],
+     "expect": [{"count": 6}]},
+    {"method": "predict_std", "on": "$gp",
      "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 3, 4, 5]}],
-     "expect": [{"of": "mean", "count": 6}, {"of": "std", "count": 6}, {"of": "std", "finite": true}]}
+     "expect": [{"of": "std", "count": 6}, {"of": "std", "finite": true}, {"of": "mean", "count": 6}]}
    ]},
 
   {"name": "layer_norm_backward_weight_and_bias",

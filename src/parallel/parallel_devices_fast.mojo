@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The multi-GPU classical drivers' mode rule in a `fast` library. Moved unchanged out of
-parallel/parallel_classical_fn_entry.mojo, which names it only inside its `comptime if MEMBER_ROUTE_MODE != 1`
-branches (`MEMBER_ROUTE_MODE` is the kernel form, 1 in every identical build and in a fast-rows build). Imports only
-the two core modules the words come from, never parallel/parallel_classical_fn_entry.mojo."""
+"""The multi-device drivers' mode rule in a `fast` library (the estimator's `devices`). Moved unchanged out of the
+deleted parallel/parallel_classical_fn_entry.mojo (was parallel/parallel_classical_fn_entry_fast.mojo; lane w520-d2
+renamed it with its one importer, parallel/parallel_devices_entry.mojo, which names it only inside its
+`comptime if MEMBER_ROUTE_MODE != 1` branches: `MEMBER_ROUTE_MODE` is the kernel form, 1 in every identical build and
+in a fast-rows build). Imports only the two core modules the words come from, never parallel/parallel_devices_entry.mojo."""
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_route_rule import MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT
 
