@@ -54,8 +54,10 @@ print(prob_true, prob_pred)    # [0.  0.5 1. ] [0.2   0.525 0.85 ]
 
 `strategy="uniform"` cuts [0, 1] into bins of equal width; `strategy="quantile"` puts the bin edges at the
 percentiles of `y_prob`, so each bin holds about the same number of samples. Bins without a sample are left out.
-The probabilities are read as float32: a bin's probabilities are summed in float32 (scikit-learn sums in float64),
-and a probability that lies within float32 rounding of a bin edge may fall in the neighbouring bin.
+The probabilities are read as float32, and each one falls in the bin scikit-learn puts it in, also when it lies on
+or next to an edge: it is compared exactly with the edges, `j / n_bins` in float64 for `"uniform"` and the float32
+percentiles for `"quantile"`, as numpy's `searchsorted` compares them. A bin's probabilities are summed in float32,
+in one fixed order on every device (scikit-learn sums in float64).
 
 ## Consensus of two biclusterings
 

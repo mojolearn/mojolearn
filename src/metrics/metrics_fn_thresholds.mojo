@@ -399,6 +399,9 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
     # `_check_pos_label_consistency` (roc_curve's words), then the probabilities' range, then at most two labels
     var pos = _curve_pos(lab.classes, q, a)
     var probs = _F32P(unsafe_from_address=a[FA_PRED])
+    if n <= 0:
+        # `y_prob.min()` of no sample (audit w550-a6a: numpy's words; was a program over no row)
+        raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
     if (not host_all_finite_f32(probs, n) or family_min_f32(probs, n) < Float32(0.0)
             or family_max_f32(probs, n) > Float32(1.0)):
         raise Error("ValueError: y_prob has values outside [0, 1].")
@@ -415,8 +418,15 @@ def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
     var plan = MetricProgramPlan()
     var Y = plan.input(n)
     var POS = plan.input(n)
-    # the edges: numpy's linspace(0, 1, n_bins + 1) (j * (1 / n_bins), the last 1.0), or np.percentile of y_prob at
-    # those quantiles times 100 (percentile divides by 100 again: q_j = (lin_j * 100) / 100), numpy's 'linear' method
+    # the edges: numpy's linspace(0, 1, n_bins + 1) (j * (1 / n_bins) + 0.0, the last 1.0), or np.percentile of y_prob
+    # at those quantiles times 100 (percentile divides by 100 again: q_j = (lin_j * 100) / 100), numpy's 'linear'
+    # method. BIN MEMBERSHIP IS EXACT (audit w550-a6a, the rule stated): scikit-learn's np.searchsorted(bins[1:-1],
+    # y_prob) compares each probability with the edges in the edges' dtype; here each float32 probability is widened
+    # exactly to binary64 and compared with (uniform) these binary64 edges, each one correctly rounded product with the
+    # product pinned (identical_mul64) and one correctly rounded division, as numpy's float64 linspace computes them, or
+    # (quantile) the float32 percentiles widened exactly, as numpy's float32 percentile and float32 searchsorted compare
+    # them (x_metrics/thresholds.mojo cal_bin_unit, soft binary64 on every column): a probability on or next to an edge
+    # lands in scikit-learn's bin on every column.
     var step = Float64(1.0) / Float64(nb)
     var lin = List[Float64](capacity=nb + 1)
     for j in range(nb + 1):  # driver-loop: over the bin edges (n_bins + 1: a parameter)
