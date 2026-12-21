@@ -24,12 +24,13 @@ the same bodies, so the words are the Session's on every column:
            each product sequence/ops.mojo `mul` (identical_mul, flushed): the body the Session's step runs through
            autograd/ops.mojo `_bin_value`. Here one launch (one host split) per step, two buffers in turn; the
            Session records each step as a pad and a multiply of its tensors, the same words.
-Both compute in float32 with subnormals flushed (numpy keeps the input's dtype: int64 sums of integers, float64 of
-float64); the docstrings say so.
+Both compute in float32 with subnormals flushed; numpy's exact integer and float64 running sums are not built, so
+those inputs are refused (audit w530-t20a), and the docstrings say where the order differs from numpy's.
 
 THE OPERATIONS: 0 cumsum, 1 cumprod.
 THE REQUEST (descriptor; every word borrowed for the call):
-  addresses (CUM_FN_ADDRESSES): 0 a (float32 words, C order: the call casts any numeric array once)
+  addresses (CUM_FN_ADDRESSES): 0 a (float32 words, C order: a float16 array widened once; an integer or float64
+    array is refused by the call in the schema's words, numpy's exact running sums of those not being built)
   ints (CUM_FN_INTS): 0 a's rank, 1 .. 8 its extents, 9 axis given (the schema's none_flag_word: 0 for None), 10 axis,
     11 dtype (0 None, 1 float32: read by nothing more, the answer is float32 either way)
   floats (CUM_FN_FLOATS): none read
