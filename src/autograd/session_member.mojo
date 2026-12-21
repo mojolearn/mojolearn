@@ -900,7 +900,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         sink.value = Float64(s[].scalar(session_h(a, 0)))
         return
     if query == _SOP_BACKWARD:
-        # lane w601 (PyTorch alignment N3): (loss, create_graph=False, *, accumulate=None). The gradients ADD to
+        # lane w601 (PyTorch alignment N3): (loss, *, create_graph=False, accumulate=None). The gradients ADD to
         # the stored ones by default, as torch's .grad (zero_grad or reset clears them; a leaf with no stored
         # gradient takes its first contribution in place, so single-backward code keeps its bits);
         # accumulate=False replaces them. create_graph=True records the gradients, replacing the stored ones
