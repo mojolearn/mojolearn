@@ -13,8 +13,12 @@ tail body, core/tails_d64.mojo, which the statistics tests and every family that
 THE C FORM. Every argument is an array of any rank (a Python number is a rank-0 array), float64 or float32 as given
 (every other numeric dtype cast once to float64 by the core's admission, before this entry), BROADCAST as NumPy
 broadcasts a ufunc's operands; the result has the broadcast shape (rank 0 for an all-scalar call: Python's float).
-scipy.special returns float32 when every operand is float32 (its 'f' loops: the float64 body rounded once, to nearest
-even), else float64; scipy.stats always float64. `out` (optional) is NumPy's: an array of the broadcast shape (the
+scipy.special returns float32 when its 'f' loop runs (the float64 body on the exactly widened operands, rounded once,
+to nearest even), else float64, by NumPy 2's promotion: the loop is float32 when every operand of rank 1 or more is
+float32 (a Python number, a rank-0 operand, does not widen it, and is cast to float32 first, as NumPy casts it), or in
+an all-scalar call when every operand is float32. The C interface does not tell a Python number from a NumPy rank-0
+array, so a rank-0 float64 NumPy array counts as a Python number here (NumPy would widen to float64 for it); the rule
+is lane w530-t1's entry's too (core/special_fn_entry.mojo), one for the module. scipy.stats always float64. `out` (optional) is NumPy's: an array of the broadcast shape (the
 operands broadcast to it), float64 or float32, written in place; the call then keeps no RESULT (Python returns `out`).
 
 THE OPERATION WORD: the table's code (core/special_tails_eval.mojo ST_*).
@@ -42,6 +46,7 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_mint
+from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
 from core.special_tails_eval import (
     tails_op_known, TAILS_PLAN_WORDS, TAILS_OPERANDS, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OUT_F32, TP_OPS,
     TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_DEFAULT, TP_COUNT, TP_STRIDES, TM_ABSENT, TM_ONE, TM_SAME, TM_BROADCAST,
@@ -247,7 +252,12 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     var plan = List[UInt64](length=TAILS_PLAN_WORDS, fill=UInt64(0))
     var shapes = List[List[Int]]()
     var present = List[Int]()
-    var all_f32 = True
+    # NumPy 2's promotion (NEP 50): a Python number (a rank-0 operand) does not widen an array's dtype. The loop is
+    # float32 when every operand of rank 1 or more is float32 (and there is one), or, in an all-scalar call, when
+    # every operand is float32.
+    var arrays_f32 = True
+    var any_array = False
+    var scalars_f32 = True
     for k in range(TAILS_OPERANDS):  # driver-loop: over the five operand slots
         var base = TP_OPS + k * TP_OP_WORDS
         if not _slot_used(op, k):
@@ -264,13 +274,20 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         if dtype != MEMBER_F64 and dtype != MEMBER_F32:
             raise Error("TypeError: ufunc '" + where + "' not supported for the input types (dtype code "
                         + String(dtype) + ")")
-        if dtype != MEMBER_F32:
-            all_f32 = False
-        shapes.append(f5_rank_shape(q, _I_RANK + k, _I_EXTENTS + 8 * k))
+        var shape = f5_rank_shape(q, _I_RANK + k, _I_EXTENTS + 8 * k)
+        if len(shape) == 0:
+            if dtype != MEMBER_F32:
+                scalars_f32 = False
+        else:
+            any_array = True
+            if dtype != MEMBER_F32:
+                arrays_f32 = False
+        shapes.append(shape^)
         present.append(k)
     var result_shape = _broadcast(shapes)
     var dst = a[_A_OUT]
-    var out_f32 = all_f32 and op < ST_SPECIAL_COUNT and len(present) > 0
+    var loop_f32 = op < ST_SPECIAL_COUNT and len(present) > 0 and (arrays_f32 if any_array else scalars_f32)
+    var out_f32 = loop_f32
     if dst != 0:
         var given = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
         var with_out = shapes.copy()
@@ -289,7 +306,18 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         raise Error("ValueError: " + where + ": the result has " + String(len(result_shape))
                     + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
     for j in range(len(present)):  # driver-loop: over the present operands
-        _put_operand(plan, present[j], shapes[j], q[_I_DTYPE + present[j]], result_shape)
+        var k = present[j]
+        if loop_f32 and len(shapes[j]) == 0 and q[_I_DTYPE + k] != MEMBER_F32:
+            # a Python number in a float32 loop is cast to float32 first, as NumPy casts it (round to nearest even):
+            # its one word goes in the plan (the operand reads no memory)
+            var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[k])[0]
+            var base = TP_OPS + k * TP_OP_WORDS
+            plan[base + TP_MODE] = UInt64(TM_ABSENT)
+            plan[base + TP_DTYPE] = UInt64(TD_F64)
+            plan[base + TP_COUNT] = UInt64(1)
+            plan[base + TP_DEFAULT] = f32_to_f64_bits(UInt64(f64_to_f32_bits(w)))
+            continue
+        _put_operand(plan, k, shapes[j], q[_I_DTYPE + k], result_shape)
     var n = f5_count(result_shape)
     plan[TP_N] = UInt64(n)
     plan[TP_RANK] = UInt64(len(result_shape))
