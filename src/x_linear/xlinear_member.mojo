@@ -2709,8 +2709,20 @@ def _stratified_sides(codes: Int, n: Int, k: Int, folds: Int) raises -> MselSide
     order)."""
     var words = List[Float32](length=max(2 * n, 1), fill=0.0)
     var src = _I32P(unsafe_from_address=codes)
-    for i in range(n):  # the codes as the fold body's float32 labels (index bookkeeping)
+    var counts = List[Int](length=max(k, 1), fill=0)
+    for i in range(n):  # the codes as the fold body's float32 labels, and the class counts (index bookkeeping)
         words[i] = Float32(src[i])
+        var c = Int(src[i])
+        if c >= 0 and c < k:
+            counts[c] += 1
+    # scikit-learn's StratifiedKFold refusal: every class smaller than the fold count
+    var any_large = False
+    for c in range(k):  # driver-loop: over the classes (model structure)
+        if counts[c] >= folds:
+            any_large = True
+    if not any_large:
+        raise Error("ValueError: n_splits=" + String(folds) + " cannot be greater than the number of members in each "
+            + "class.")
     var ip: List[Int32] = [Int32(0), Int32(0), Int32(k), Int32(0), Int32(folds)]
     logcv_fold_ids(FP(unsafe_from_address=Int(words.unsafe_ptr())), n, IP(unsafe_from_address=Int(ip.unsafe_ptr())))
     var sides = MselSides()
