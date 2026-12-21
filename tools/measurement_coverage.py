@@ -246,8 +246,17 @@ NOT_MEASURED = (
      "the k-NN lanes"),
     ("mojolearn.metrics.nan_euclidean_distances", "the nan-euclidean metric of the one distance body, timed inside "
      "KNNImputer's lane"),
-    ("mojolearn.metrics.pairwise.*_distances", "scikit-learn's manhattan, cosine and haversine distances on the one "
-     "pairwise distance body, timed inside the k-NN lanes that run those metrics"),
+    ("mojolearn.metrics.pairwise.*_distances", "scikit-learn's manhattan, cosine and haversine distances and its "
+     "paired distances (lane w530-t4) on the one pairwise distance body, timed inside the k-NN lanes that run those "
+     "metrics"),
+    # lane w530-t4: scikit-learn's pairwise kernels (metrics_pairwise.json pairwise_kernels, metrics_pairwise_named.json);
+    # their arithmetic is the one pairwise kernel body the timed kernel-estimator lanes run
+    ("mojolearn.metrics.pairwise_kernels", "scikit-learn's pairwise_kernels on the one pairwise kernel body "
+     "(kernel_methods/kernel_cells.mojo), timed inside the SVC, KernelRidge and Nystroem lanes that run that body"),
+    ("mojolearn.metrics.pairwise.*_kernel", "scikit-learn's linear, polynomial, sigmoid, rbf, laplacian, chi2 and "
+     "additive chi2 kernels on the one pairwise kernel body, timed inside the SVC, KernelRidge and Nystroem lanes"),
+    ("mojolearn.metrics.pairwise.cosine_similarity", "the cosine similarity of the one distance body (the cosine "
+     "distances' fold and quotient), timed inside the KernelRidge cosine and k-NN cosine lanes"),
 )
 
 
