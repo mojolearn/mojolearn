@@ -75,6 +75,10 @@ kept in every scope where any unit changed (a miss would skip a case the change 
         --unit-reach: the unit (verify) keys and the seam reach verdict_table.py keys already computed for this
         checkout (not computed twice)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
+    units --since SHA [--sha S]
+        one comma line: the library units (front included) whose staged closure holds a file changed since SHA
+        (cmd_units; every unit when a build input changed). The orchestrator's local compile check builds exactly
+        those (tools/ops/capi_split.py header, THE LAPTOP'S PART). Compiles nothing
 (`ran` and `last`, a ledger of every check's runs on the box that only grew, and `latest` and `gate`, a table written
 from release runs only, went with THE EVIDENCE TABLE, lane w26-evidence 2026-12-12: tools/ops/verdict_table.py
 update / last / write / gate.)
@@ -1708,6 +1712,49 @@ def cmd_fast(a) -> int:
 
 # ---- the box's last release run (the affected tier's <since>) -----------------------------------------------------
 
+def changed_units(changed: list[str], closures_by_unit: dict[str, set[str]], overlay_dir: str = "src/capi/split/front/"
+                  ) -> tuple[list[str], str]:
+    """(the library units whose staged closure holds a changed file, why) for `units --since` (lane w590). `changed`:
+    repository paths; `closures_by_unit`: {unit (front included): its staged closure, tree-relative}. A build step,
+    the unit map or the toolchain pin (LIBRARY_BUILD) changed: every unit. A file of the front overlay
+    (src/capi/split/front/X) is staged as X; any other src/ file as its path under src/."""
+    names = sorted(closures_by_unit)
+    lib = library_changed(changed)
+    build = sorted(p for p in lib if _under(p, LIBRARY_BUILD))
+    if build:
+        return names, "a build input changed (%s): every unit" % " ".join(build[:3])
+    staged = set()
+    for p in lib:
+        if p.startswith(overlay_dir):
+            staged.add(p[len(overlay_dir):])
+        elif p.startswith("src/"):
+            staged.add(p[len("src/"):])
+    hit = [u for u in names if closures_by_unit[u] & staged]
+    return hit, "%d changed library files reach %d of %d units" % (len(staged), len(hit), len(names))
+
+
+def cmd_units(a) -> int:
+    """THE UNITS A CHANGE REBUILDS, for the orchestrator's local compile check (lane w590; tools/ops/capi_split.py
+    header THE LAPTOP'S PART): one comma line of the units (front included) whose staged closure holds a file changed
+    in `git diff <since> <sha>`, then the reason on stderr. The closures are read from THIS checkout's staging
+    (capi_split.stage into a temporary directory, capi_split.closures across the cores): run it in a checkout at <sha>
+    whose build-written sources exist (bash tools/ops/write_build_sources.sh). Compiles nothing."""
+    import tempfile
+    import capi_split
+    repo = Path(a.repo).resolve()
+    changed = changed_files(repo, a.since, a.sha)
+    m = capi_split.load_map()
+    with tempfile.TemporaryDirectory(prefix="check_tiers_units_") as tmp:
+        tree = Path(tmp)
+        roots = capi_split.stage(m, tree)
+        walked = capi_split.closures(tree, roots, max(1, capi_split.fanout.cores_allowed()))
+        sets = {name: {p.relative_to(tree).as_posix() for p in walked[name][0]} for name, _ in roots}
+    units, why = changed_units(changed, sets)
+    print(",".join(units) if units else "none")
+    print("check_tiers units: %s (since %s)" % (why, a.since[:10]), file=sys.stderr)
+    return 0
+
+
 def cmd_since(a) -> int:
     path = Path(a.store) / "last-release.json"
     if a.set:
@@ -1764,9 +1811,12 @@ def main(argv=None) -> int:
     s.add_argument("--sha", default="", help="also decide whether the change since --since reaches a fast program "
                                              "(OUT/fast-reach.txt; tools/ops/cpu_box_checks_job.sh, lane w503)")
     s.add_argument("--since", default="")
+    s = sub.add_parser("units", help="the library units a change since --since reaches (cmd_units; compiles nothing)")
+    s.add_argument("--since", required=True)
+    s.add_argument("--sha", default="HEAD")
     a = p.parse_args(argv)
     return {"select": cmd_select, "tools": cmd_tools, "lib": cmd_lib, "since": cmd_since,
-            "cases": cmd_cases, "fast": cmd_fast}[a.cmd](a)
+            "cases": cmd_cases, "fast": cmd_fast, "units": cmd_units}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -686,10 +686,15 @@ build)
         fi
     fi
     start=$(date +%s)
+    # THE LIBRARY IS RED (lane w590; native_testsuite_groups.py LibraryRed): NC_TS_LIB_RED names the file the box job
+    # writes when a library unit failed; the programs that could not run are taken off the queue and their members
+    # listed in TS_SKIPPED_LIB (the box job reports them NOT RUN, never failed)
+    TS_SKIPPED_LIB="$out/logs/testsuite-skipped-lib-$column.txt"; : > "$TS_SKIPPED_LIB"
     # every group and every planned single side by side (independent compiles; native_testsuite_groups.py cmd_compile:
     # longest first, up to the cores, each admitted by its measured peak through the box's memory gate, busy cores of
     # total every minute)
     $PY tools/ops/native_testsuite_groups.py compile --gen "$gen" --cores "$cores" --workers "$jobs" --state "$TS_STATE" \
+        ${NC_TS_LIB_RED:+--lib-red "$NC_TS_LIB_RED"} --skipped "$TS_SKIPPED_LIB" \
         | tee "$out/logs/testsuite-units-$column.txt"
     sched_rc=${PIPESTATUS[0]}  # (the scheduler's own error, not a compile's: the build ends red, below)
     # a group that did not compile: its files compiled one at a time IN THE SAME PASS, queued the moment the group failed
@@ -716,9 +721,10 @@ build)
         [ -n "$LNK_LIB" ] || echo "testsuite: no lib$LNK_NAME in $LNK_DIR yet: the $(grep -c '^units ' "$gen/plan.txt") front programs that open the built units run once it is there"
     fi
     link_after
-    failed=$(awk '{print $1}' "$list" | while read -r x; do [ -x "$bindir/ts/$x" ] || printf '%s ' "$x"; done)
+    # (a file taken off the queue because the library is red was not compiled: it is not a compile failure)
+    failed=$(awk '{print $1}' "$list" | while read -r x; do [ -x "$bindir/ts/$x" ] || grep -qx -F "$x" "$TS_SKIPPED_LIB" || printf '%s ' "$x"; done)
     regrouped=$(awk '{print $2}' "$out/logs/testsuite-regroup-$column.txt" | wc -l)
-    echo "testsuite: $n files built in $(( $(date +%s) - start ))s ($ng groups, $ns planned singles, $regrouped files of failed groups rebuilt alone, $(grep -c ' reused ' "$out/logs/testsuite-units-$column.txt") units reused from the cache); failed to compile: ${failed:-none}"
+    echo "testsuite: $n files built in $(( $(date +%s) - start ))s ($ng groups, $ns planned singles, $regrouped files of failed groups rebuilt alone, $(grep -c ' reused ' "$out/logs/testsuite-units-$column.txt") units reused from the cache); failed to compile: ${failed:-none}; not compiled, the library red: $(grep -c . "$TS_SKIPPED_LIB")"
     # THE CACHE IN ONE LINE (rel-fix-1, 2026-11-26), the last line of the build: units planned, keyed, hits (from the
     # box's directory, from R2), misses (keyed units that compiled), compiles (every `mojo build` this build ran,
     # failed groups' files included) and R2 uploads. A second box proving the R2 path reads hits=N r2=N compiles=0.

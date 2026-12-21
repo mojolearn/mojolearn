@@ -1,8 +1,35 @@
-                # (the store keys files written beside the pack went with lane w506: no gate carries a row of the pass)
 #!/bin/bash
 # tools/ops/cpu_box_checks_job.sh <sha> <suite> -- the native checks and the tool tests of one commit on the
 # rented CPU box (tools/cpu_central.sh check), every group at once across all the box's cores (lane fx-cpu-box-checks,
 # 2026-11-19; Andrew: "why are we waiting on things? we use runpod?": a GitHub run waited 40 minutes for runners).
+# (Line 1 was a stray copy of a comment of THE PRE-FREEZE GPU PASS's LIBRARIES above `#!/bin/bash`; lane w590 put the
+# interpreter line first again.)
+#
+# THE STAGE ORDER (lane w590, 2026-12-21; Andrew: "do we appropriately separate out compile and verify ... should we
+# separate, untangle"). Job cpc1-0001 at e7142351c7: every failing library unit had failed within 165 s and the last
+# passing one ended at 990 s, yet the job ran 2,630 s compiling 61 groups of check programs that could not run (737
+# checks need the library; most stopped on the library's own first error, core/member_state_ops.mojo:93, 104 times)
+# and the two fast libraries, which stopped on the host library's errors. The stages, each gated on the one before:
+#   compile       the library units (unit lib-cpu: host identical); the fast GPU libraries (fastlib-<target>, main)
+#                 and the fast check programs (fastchecks-<target>) are queued only once the host library is green
+#   native checks the check programs and their runs. When the library is red, a program that opens the built units or
+#                 whose import closure holds a module that failed in the library build is not compiled (it reads
+#                 "not run: library red", native_testsuite_groups.py compile --lib-red); the others still run
+#   adapters      the C runner over the built library: only after a green library (sched_on_done lib-cpu)
+#   verify smoke  inside the adapters unit (MOJOLEARN_VERIFY_UNITS), `main` and `affected` only; the release's
+#                 cross-vendor verification is never in a tier
+# TIER `compile` (tools/cpu_central.sh check <sha> compile): the library units only, every unit's compiler log kept
+# (THE UNIT LOGS below), then STOP: no selection, no check program, no adapter, no verify smoke, no evidence-table
+# update. Its summary lists every failed unit with its first error. This is what a red integration branch gets.
+# SERIAL BY NATURE (AGENTS.md hard rule): one library unit is ONE compiler process at one thread (`mojo build -j 1`,
+# AGENTS.md "One compiler thread per unit"); the units, the fast libraries and the check programs run side by side.
+# The tail of a library build is its longest unit alone (series 989 s, nnseq 669 s, stats 547 s in cpc1-0001) and is
+# filled by the check programs that do not wait on it; a `compile` tier run idles the rest of the box in that tail.
+#
+# THE UNIT LOGS (lane w590): every library unit's whole compiler log (failed AND passed), of the host library and of
+# each fast library, is copied into the results as lib/<target>-<mode>/<unit>.log (a log over 4,000 lines keeps its
+# first and last 2,000 and says so in its first line) and pinned whole in the R2 upload. Before, only the few error
+# lines capi_split.py prints reached logs/lib-cpu.log; the logs stayed on the box.
 #
 #   suite native  the CPU column's native checks: one build of the column's TestSuite group programs, then every check
 #         tools   tools/run_tool_tests.sh, every tool test file
@@ -151,10 +178,10 @@ BASE=${CPU_CHECKS_HOME:-/root/cpu-checks}
 SRC=$BASE/src
 PRE=0; [ "${1:-}" = --preflight ] && { PRE=1; shift; }
 SHA=${1:-${CPU_CHECK_SHA:-}}; SUITE=${2:-${CPU_CHECK_SUITE:-all}}; TIER=${3:-${CPU_CHECK_TIER:-suite}}
-usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [native|tools|all] [suite|affected|main|release]" >&2; exit 2; }
+usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [native|tools|all] [suite|compile|affected|main|release]" >&2; exit 2; }
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || usage
 case "$SUITE" in native|tools|all) ;; *) usage ;; esac
-case "$TIER" in suite) ;; affected|main|release) SUITE=all ;; *) usage ;; esac
+case "$TIER" in suite) ;; affected|main|release) SUITE=all ;; compile) SUITE=native ;; *) usage ;; esac
 SINCE=${CPU_CHECK_SINCE:-}
 [ -z "$SINCE" ] || [[ "$SINCE" =~ ^[0-9a-f]{7,40}$ ]] || usage
 export PATH="/root/.pixi/bin:$PATH"

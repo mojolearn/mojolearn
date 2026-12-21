@@ -1047,6 +1047,95 @@ class LibraryFirst:
         return True
 
 
+class LibraryRed:
+    """THE LIBRARY IS RED: COMPILE NO PROGRAM THAT CANNOT RUN (lane w590, 2026-12-21; tools/ops/cpu_box_checks_job.sh
+    THE STAGE ORDER). Box job cpc1-0001 (e7142351c7): the library build had failed units within 165 s, yet build-cpu
+    compiled 61 groups of programs for 25 more minutes, 737 of whose checks open the built units and could not run, and
+    most of the rest stopped on the library's own first error (core/member_state_ops.mojo:93, 104 times).
+
+    The box job writes `path` (--lib-red) as soon as a library unit has failed: line 1 the reason, then one line per
+    module named by a failed unit's errors (src-relative, `core/member_state_ops.mojo`). From then on a waiting unit is
+    taken off the queue, not compiled, when its program opens the built unit libraries (the plan's `units <id>`, or a
+    member of such a group, as native_testsuite.sh unit_loads reads it) or its import closure (the program key's
+    `source` fields, gen/keys.txt and gen/keys/<key>.json, when the build keyed its units) holds such a module. Its
+    members are written to --skipped and the box job reports them NOT RUN (never failed: the next job runs them). A
+    program already compiling finishes. The file is read by one stat per decision; the queue is scanned again only when
+    the file changed."""
+
+    def __init__(self, path: str, gen: Path):
+        self.path = Path(path) if path else None
+        self.gen = Path(gen)
+        self.stamp = None
+        self.modules: tuple[str, ...] = ()
+        self.reason_line = ""
+        self.loads: set[str] | None = None
+        self.groups: dict[str, list[str]] = {}
+        self.keys: dict[tuple[str, str], str] = {}
+        self.sources: dict[str, tuple[str, ...]] = {}
+
+    def changed(self) -> bool:
+        """True when the file exists and changed since the last call (its modules re-read)."""
+        if self.path is None:
+            return False
+        try:
+            st = self.path.stat()
+        except OSError:
+            return False
+        stamp = (st.st_mtime_ns, st.st_size)
+        if stamp == self.stamp:
+            return False
+        self.stamp = stamp
+        lines = self.path.read_text(errors="replace").splitlines()
+        self.reason_line = lines[0].strip() if lines else "the library build failed"
+        self.modules = tuple(sorted({s.strip() for s in lines[1:] if s.strip().endswith(".mojo")}))
+        return True
+
+    def _plan(self) -> None:
+        if self.loads is not None:
+            return
+        self.loads = set()
+        plan = self.gen / "plan.txt"
+        for line in (plan.read_text().splitlines() if plan.is_file() else []):
+            f = line.split()
+            if len(f) >= 2 and f[0] == "units":
+                self.loads.add(f[1])
+            elif len(f) >= 3 and f[0] == "group":
+                self.groups[f[1]] = f[2:]
+        keys = self.gen / "keys.txt"
+        for line in (keys.read_text().splitlines() if keys.is_file() else []):
+            f = line.split()
+            if len(f) == 3:
+                self.keys[(f[0], f[1])] = f[2]
+
+    def members(self, kind: str, ident: str) -> list[str]:
+        self._plan()
+        return list(self.groups.get(ident, [])) if kind == "group" else [ident]
+
+    def _closure(self, kind: str, ident: str) -> tuple[str, ...]:
+        key = self.keys.get((kind, ident))
+        if key is None:
+            return ()
+        if key not in self.sources:
+            try:
+                src = json.loads((self.gen / "keys" / f"{key}.json").read_text()).get("source", {})
+                self.sources[key] = tuple(src) if isinstance(src, dict) else ()
+            except (OSError, ValueError, AttributeError):
+                self.sources[key] = ()
+        return self.sources[key]
+
+    def why(self, kind: str, ident: str) -> str:
+        """The reason this unit is not compiled, or "" (compile it)."""
+        self._plan()
+        if ident in self.loads or (kind == "single" and any(g in self.loads and ident in m
+                                                             for g, m in self.groups.items())):
+            return "it opens the built unit libraries"
+        for p in self._closure(kind, ident):
+            for mod in self.modules:
+                if p == mod or p.endswith("/" + mod):
+                    return f"its import closure holds {mod}, which did not compile in the library build"
+        return ""
+
+
 def cmd_compile(a) -> int:
     """THE COMPILES SIDE BY SIDE (lane w30-groups, 2026-12-12; AGENTS.md hard rules: 100 percent of rented CPU, parallel
     by default). Every unit is one `compile_unit <kind> <id>` (tools/ops/native_testsuite.sh, exported to this process's
@@ -1095,6 +1184,33 @@ def cmd_compile(a) -> int:
     state = {"running": 0, "done": 0, "total": len(units)}
     stop = threading.Event()
     retried: set[str] = set()   # the singles compiled once more after an out-of-memory kill (OOM_RETRY_FACTOR)
+    red = LibraryRed(getattr(a, "lib_red", ""), Path(a.gen))   # THE LIBRARY IS RED (LibraryRed)
+    skipped_out = getattr(a, "skipped", "")
+    red_dirty = [False]   # a failed group's files were queued after the last scan (they are scanned too)
+
+    def drop_red():  # under cond: the waiting units LibraryRed takes off the queue, once per change of its file
+        if not red.changed() and not (red.stamp is not None and red_dirty[0]):
+            return
+        red_dirty[0] = False
+        keep, lines, notes = [], [], []
+        for unit in pending:
+            why = red.why(unit[0], unit[1])
+            if not why:
+                keep.append(unit)
+                continue
+            members = red.members(unit[0], unit[1])
+            lines.extend(members)
+            notes.append(f"testsuite build {unit[0]} {unit[1]} not compiled: library red ({red.reason_line}): {why}")
+            state["done"] += 1
+        if not notes:
+            return
+        pending[:] = keep
+        publish()
+        if skipped_out:
+            with open(skipped_out, "a") as fh:
+                fh.write("".join(m + "\n" for m in lines))
+        with out_lock:
+            print("\n".join(notes), flush=True)
 
     def publish():  # under cond: the running count for the box job (docstring)
         if a.state:
@@ -1121,6 +1237,7 @@ def cmd_compile(a) -> int:
                 print(line, flush=True)
 
     def take():  # under cond: the first waiting unit that fits now (docstring THE FIRST UNIT THAT FITS), or None
+        drop_red()
         refused_kb = math.inf
         for i, unit in enumerate(pending):
             if gate.n >= workers:
@@ -1185,6 +1302,7 @@ def cmd_compile(a) -> int:
                         state["total"] += len(extra)
                         pending.extend(extra)
                         pending.sort(key=lambda u: (-u[2], u[1]))
+                        red_dirty[0] = True
                     publish()
                     cond.notify_all()
             if failed:
@@ -1228,6 +1346,8 @@ def main() -> int:
     c.add_argument("--state", default="", help="rewrite `running N done N of N` here at every start and end")
     c.add_argument("--no-regroup", action="store_true",
                    help="a group that fails leaves its files unbuilt (default: they compile alone in the same pass)")
+    c.add_argument("--lib-red", default="", help="the box job's library-red file (LibraryRed): watched, may not exist")
+    c.add_argument("--skipped", default="", help="append the members of every unit LibraryRed took off the queue here")
     pl = sub.add_parser("plan")
     pl.add_argument("--column", required=True, choices=("cpu", "gpu"))
     pl.add_argument("--list", required=True, help="the core-compiled checks this run runs (`<name> <path>`)")
