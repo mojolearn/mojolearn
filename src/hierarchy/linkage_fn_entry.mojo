@@ -8,10 +8,11 @@ compile time), so the GPU path is GPU only. No estimator is made.
 
   op 0 linkage       addresses 0 y (float32: the condensed distances, rank 1, or the observations, rank 2); ints 0
                      y's rows (its length when rank 1), 1 its columns, 2 its rank, 3 method (x_cluster/bodies.mojo
-                     LINK_*), 4 metric (hierarchy/linkage_fn.mojo LINKAGE_METRIC_* / `bodies.pdist_cell` codes), 5
-                     optimal_ordering. Field Z (float64, (n - 1) x 4)
+                     LINK_*), 4 metric (hierarchy/linkage_fn.mojo LINKAGE_METRIC_* / `bodies.pdist_cell` codes)
+                     (optimal_ordering is refused by the function row unless False). Field Z (float64, (n - 1) x 4)
   op 1 fcluster      addresses 0 Z (float32 m x 4), 1 R (float32 m x 4; 0 None), 2 monocrit (float32 m; 0 None); ints
-                     0 m, 2 depth, 3 criterion (linkage_fn FCLUSTER_*); floats 0 t. Field T (int32, n)
+                     0 m, 2 depth, 3 criterion (linkage_fn FCLUSTER_*), 5 Z's columns, 6 R's; floats 0 t. Field T
+                     (int32, n)
   op 2 cophenet      addresses 0 Z, 3 Y (float32, n (n - 1) / 2; 0 None); ints 0 m, 4 Y's length. Fields c (float64
                      scalar, with Y only), d (float64, n (n - 1) / 2)
   op 3 leaves_list   addresses 0 Z; ints 0 m. Field leaves (int32, n)
@@ -50,9 +51,6 @@ comptime HIERARCHY_FN_OPERATIONS = "0 linkage linkage_run;1 fcluster fcluster_ru
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-
-#: optimal_ordering=True's refusal (SciPy's optimal leaf ordering is not computed)
-comptime LINKAGE_OPTIMAL_ORDERING_TEXT = "NotImplementedError: mojolearn linkage: optimal_ordering=True is refused by name: the optimal leaf ordering (Bar-Joseph et al.) is not computed. Use optimal_ordering=False; the merges and heights are the same, only the left-right order of each merge's two children differs."
 
 
 def _f64_matrix(var name: String, words: List[Float64], rows: Int, cols: Int) -> ResultArray:
@@ -96,8 +94,6 @@ def _f64_scalar(var name: String, value: Float64) -> ResultArray:
 def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """One operation on this column's ops."""
     if operation == HIERARCHY_FN_LINKAGE:
-        if q[5] != 0:
-            raise Error(LINKAGE_OPTIMAL_ORDERING_TEXT)
         var rows = q[0]
         var cols = q[1]
         var condensed = q[2] == 1
@@ -108,9 +104,13 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         fields.append(_f64_matrix(String("Z"), z, len(z) // 4, 4))
         return
     var m = q[0]
+    if q[5] != 4:
+        raise Error("ValueError: Linkage matrix 'Z' must have 4 columns.")
     var tree = linkage_admit(read_f32(a[0], 4 * m), m)
     var n = m + 1
     if operation == HIERARCHY_FN_FCLUSTER:
+        if a[1] != 0 and q[6] != 4:
+            raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
         var r = read_f32(a[1], 4 * m) if a[1] != 0 else List[Float32]()
         var monocrit = read_f32(a[2], m) if a[2] != 0 else List[Float32]()
         var labels = fcluster_run(ops, tree, f[0], q[3], q[2], r, monocrit)
