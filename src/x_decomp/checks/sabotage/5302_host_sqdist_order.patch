@@ -2,7 +2,7 @@ diff --git a/x_decomp/host_simd.mojo b/x_decomp/host_simd.mojo
 index 40e7dc537e..d436668029 100644
 --- a/x_decomp/host_simd.mojo
 +++ b/x_decomp/host_simd.mojo
-@@ -277,7 +277,8 @@ def sqdist_task(t: Int, a: F32Ptr, bt: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d:
+@@ -292,7 +292,8 @@ def sqdist_task(t: Int, a: F32Ptr, bt: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d:
      while j0 < nb:
          var cols = min(NR, nb - j0)
          var acc = Array[V, MR * NV](fill=V(0))

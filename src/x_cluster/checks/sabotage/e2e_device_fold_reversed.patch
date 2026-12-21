@@ -2,15 +2,6 @@ diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
 index 710e6dedd0..38ae64240a 100644
 --- a/x_cluster/device_ops.mojo
 +++ b/x_cluster/device_ops.mojo
-@@ -163,7 +163,7 @@ def _tid() -> Int:
- def _sqdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst: FPtr):
-     var t = _tid()
-     if t < Int(na) * Int(nb):
--        sqdist_cell(a, Int(na), b, Int(nb), Int(d), dst, t)
-+        sqdist_cell[True](a, Int(na), b, Int(nb), Int(d), dst, t)
- 
- 
- 
 @@ -231,7 +231,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst:
              sa[u] = ftz(a[min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
              sb[u] = ftz(b[min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
@@ -21,15 +12,6 @@ index 710e6dedd0..38ae64240a 100644
              var av = SIMD[DType.float32, SQT_R]()
              var bv = SIMD[DType.float32, SQT_R]()
              comptime for q in range(SQT_R):
-@@ -253,7 +254,7 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst:
- def _nearest_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, labels: IPtr, dist: FPtr):
-     var t = _tid()
-     if t < Int(na):
--        nearest_row(a, b, Int(nb), Int(d), labels, dist, t)
-+        nearest_row[True](a, b, Int(nb), Int(d), labels, dist, t)
- 
- 
- def _sqrt_kernel(x: FPtr, n: Int32):
 @@ -335,7 +336,7 @@ def _meanshift_kernel(
  ):
      var t = _tid()
@@ -66,12 +48,3 @@ index 710e6dedd0..38ae64240a 100644
  
  
  def _resp_kernel(q: FPtr, c: FPtr, n: Int32, kc: Int32, lpn: FPtr):
-@@ -1128,7 +1129,7 @@ def _moms_final_kernel(
- def _pdist_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, metric: Int32, p: Float32, dst: FPtr):
-     var t = _tid()
-     if t < Int(na) * Int(nb):
--        pdist_cell(a, Int(na), b, Int(nb), Int(d), Int(metric), p, dst, t)
-+        pdist_cell[True](a, Int(na), b, Int(nb), Int(d), Int(metric), p, dst, t)
- 
- 
- def _descend_kernel(x: FPtr, n: Int32, d: Int32, centers: FPtr, nodes: IPtr, labels: IPtr):

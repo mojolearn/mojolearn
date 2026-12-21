@@ -1,7 +1,8 @@
 # the cluster lane's per-seam check drivers and their sabotage arms (pass 2; x_cluster/README.md)
 # lane cluster-cpu (2026-09-28): the host fast spellings (selection, moments, gemm_oracle leaves, Prim linkage), each against its oracle
-x_cluster/checks/dist_check.mojo	x_cluster/checks/sabotage/5100_dist_fold.patch
-x_cluster/checks/dist_check.mojo	x_cluster/checks/sabotage/5101_dist_contract.patch
+# lane w530-t3 (2026-12-20): the lane's distances are the one body neighbors/impl/distance/detail/distance_cells.mojo; its arms (5100 fold, 5101 contraction, 5100 host, 5111 pdist) are recut onto that file and shared with x_decomp and x_neighbors (the old patches are deleted; git history holds them)
+x_cluster/checks/dist_check.mojo	x_cluster/checks/sabotage/e2e_device_fold_reversed.patch
+x_cluster/checks/dist_check.mojo	neighbors/sabotage/distance_l2_product_rounded.patch
 x_cluster/checks/nearest_check.mojo	x_cluster/checks/sabotage/5102_argmin_tie.patch
 # 5103_kth.patch (bodies.kth_smallest_row's bisection) is retired: since lane cluster-cpu
 # (2026-09-28) the host selects over the magnitude bits (5103_host_select.patch) and the device
@@ -14,7 +15,7 @@ x_cluster/checks/descend_check.mojo	x_cluster/checks/sabotage/5107_descend_tie.p
 x_cluster/checks/gauss_check.mojo	x_cluster/checks/sabotage/5108_gauss_fold.patch
 x_cluster/checks/gauss_check.mojo	x_cluster/checks/sabotage/5109_lse_order.patch
 x_cluster/checks/moments_check.mojo	x_cluster/checks/sabotage/5110_gemm_reg_order.patch
-x_cluster/checks/pdist_check.mojo	x_cluster/checks/sabotage/5111_pdist_fold.patch
+x_cluster/checks/pdist_check.mojo	neighbors/sabotage/distance_metric_folds_descending.patch
 x_cluster/checks/kth_check.mojo	x_cluster/checks/sabotage/5103_host_select.patch
 cluster/checks/host_gemm_check.mojo	cluster/checks/sabotage/host_gemm_leaf_order.patch
 cluster/checks/host_gemm_check.mojo	cluster/checks/sabotage/host_gemm_flush.patch
@@ -23,7 +24,7 @@ hierarchy/checks/linkage_host_check.mojo	hierarchy/checks/sabotage/linkage_host_
 x_cluster/checks/moments_check.mojo	x_cluster/checks/sabotage/5110_host_gemm_copy.patch
 x_cluster/checks/gauss_check.mojo	x_cluster/checks/sabotage/5108_host_gauss_fold.patch
 x_cluster/checks/ap_check.mojo	x_cluster/checks/sabotage/5106_host_ap_colfold.patch
-x_cluster/checks/dist_check.mojo	x_cluster/checks/sabotage/5100_host_dist_fold.patch
+x_cluster/checks/dist_check.mojo	neighbors/sabotage/distance_l2_simd_product_rounded.patch
 x_cluster/checks/agglo_check.mojo	x_cluster/checks/sabotage/5117_lance_williams.patch
 x_cluster/checks/agglo_check.mojo	x_cluster/checks/sabotage/5118_merge_tie.patch
 x_cluster/checks/spectral_assign_check.mojo	x_cluster/checks/sabotage/5119_svd_fold.patch

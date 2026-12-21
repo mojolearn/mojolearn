@@ -1,0 +1,12 @@
+--- a/neighbors/impl/distance/detail/distance_cells.mojo
++++ b/neighbors/impl/distance/detail/distance_cells.mojo
+@@ -205,7 +205,8 @@
+ def sqeuclidean_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
+     """||x - y||^2 by difference, features ascending, one fused multiply-add per term."""
+     var acc = Float32(0)
+-    for f in range(k):
++    for ff in range(k):
++        var f = k - 1 - ff  # SABOTAGE distance-fold (lane w530-t3; was 5100 / 5302 / 5206): the features folded descending, both columns
+         acc = l2_unexp_core(acc, ftz(x.unsafe_load(xo + f)), ftz(y.unsafe_load(yo + f)))
+     return acc
+ 
