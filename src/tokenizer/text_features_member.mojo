@@ -68,8 +68,9 @@ from tokenizer.text_features import (
     TextAnalyzer, TextVocab, TextCsr, DocTerms, TextRecords, text_analyzer_build, text_doc_terms, text_vocabulary,
     text_limit_features, text_csr_from_terms, text_csr_transform, text_hash_documents, text_hash_row,
     text_csr_of_sums, text_records_read, dict_vectorizer_features, TF_SAMPLE_DICT, TF_SAMPLE_LIST, TF_SAMPLE_TEXT,
-    TF_ITEM_ENTRY, TF_ITEM_ELEMENT, TF_VALUE_NUMBER, TF_VALUE_TEXT,
+    TF_ITEM_ENTRY, TF_ITEM_ELEMENT, TF_VALUE_NUMBER, TF_VALUE_TEXT, TF_VALUE_NONE, TF_VALUE_TEXTS,
 )
+from core.host_parallel import host_parallelize
 from tokenizer.text_features_schema import (
     TF_WORDS, TF_TAIL_ENCODING, TF_TAIL_PATTERN, TF_TAIL_STOP_KIND, TF_TAIL_STOP_COUNT, TF_TAIL_VOCAB_KIND,
     TF_TAIL_VOCAB_COUNT, TF_TAIL_FIRST,
@@ -708,39 +709,60 @@ def _hasher_transform(slot: _SlotPtr, call: _CallPtr) raises:
     if input_type == 2 and r.kinds[0] == TF_SAMPLE_TEXT:
         raise Error("ValueError: Samples can not be a single string. The input must be an iterable over iterables "
             + "of strings.")
-    var row_cols = List[List[Int]]()
-    var row_sums = List[List[Float64]]()
-    for s in range(n):  # the samples, in order (each one's hashing is the row body)
-        var feats = List[String]()
-        var vals = List[Float64]()
-        for i in range(r.starts[s], r.starts[s + 1]):  # the sample's items
-            ref it = r.items[i]
-            if input_type == 2:
-                if it.tag != TF_ITEM_ELEMENT or it.vkind != TF_VALUE_TEXT:
-                    raise Error("TypeError: feature names must be strings")
-                feats.append(it.text.copy())
-                vals.append(1.0)
-            else:
-                if it.tag != TF_ITEM_ENTRY or (input_type == 0 and r.kinds[s] != TF_SAMPLE_DICT):
-                    raise Error("TypeError: FeatureHasher(input_type=" + ("'dict'" if input_type == 0 else "'pair'")
-                        + ") takes " + ("dicts" if input_type == 0 else "(feature, value) pairs") + " as samples")
-                if it.vkind == TF_VALUE_TEXT:
-                    feats.append(it.key + "=" + it.text)
-                    vals.append(1.0)
-                elif it.vkind == TF_VALUE_NUMBER:
-                    feats.append(it.key.copy())
-                    vals.append(it.number)
-                else:
-                    # Cython's `cdef double value = v` (_hashing_fast.pyx) refuses any other value in these words
-                    var tname = String("NoneType") if it.vkind == TF_VALUE_NONE else (
-                        String("list") if it.vkind == TF_VALUE_TEXTS else it.text.copy())
-                    raise Error("TypeError: must be real number, not " + tname)
-        var cols = List[Int]()
-        var sums = List[Float64]()
-        text_hash_row(feats, vals, n_features, alternate, cols, sums)
-        row_cols.append(cols^)
-        row_sums.append(sums^)
+    var row_cols = List[List[Int]](length=n, fill=List[Int]())
+    var row_sums = List[List[Float64]](length=n, fill=List[Float64]())
+    var errors = List[String](length=n, fill=String(""))
+    var r_at = UnsafePointer(to=r)
+    var cols_at = Int(row_cols.unsafe_ptr())
+    var sums_at = Int(row_sums.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+
+    # the samples on the host's cores (audit w550-a17a: was one serial loop), each into its own row; the first refusal
+    # in sample order is raised, as the serial walk raised it
+    def _sample(s: Int) {imm r_at, imm cols_at, imm sums_at, imm errors_at, imm input_type, imm n_features,
+                         imm alternate}:
+        try:
+            var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at) + s
+            var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at) + s
+            _hasher_sample(r_at[], s, input_type, n_features, alternate, mc[], ms[])
+        except error:
+            (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + s)[] = String(error)
+
+    host_parallelize(_sample, n, len(r.items))
+    for s in range(n):  # the first refusal, in sample order
+        if errors[s].byte_length() > 0:
+            raise Error(errors[s])
     _put_csr(slot, text_csr_of_sums(row_cols, row_sums, n_features, False))
+
+
+def _hasher_sample(r: TextRecords, s: Int, input_type: Int, n_features: Int, alternate: Bool, mut cols: List[Int],
+                   mut sums: List[Float64]) raises:
+    """One FeatureHasher sample's (feature, value) entries by input_type, hashed into its row (`text_hash_row`)."""
+    var feats = List[String]()
+    var vals = List[Float64]()
+    for i in range(r.starts[s], r.starts[s + 1]):  # the sample's items
+        ref it = r.items[i]
+        if input_type == 2:
+            if it.tag != TF_ITEM_ELEMENT or it.vkind != TF_VALUE_TEXT:
+                raise Error("TypeError: feature names must be strings")
+            feats.append(it.text.copy())
+            vals.append(1.0)
+        else:
+            if it.tag != TF_ITEM_ENTRY or (input_type == 0 and r.kinds[s] != TF_SAMPLE_DICT):
+                raise Error("TypeError: FeatureHasher(input_type=" + ("'dict'" if input_type == 0 else "'pair'")
+                    + ") takes " + ("dicts" if input_type == 0 else "(feature, value) pairs") + " as samples")
+            if it.vkind == TF_VALUE_TEXT:
+                feats.append(it.key + "=" + it.text)
+                vals.append(1.0)
+            elif it.vkind == TF_VALUE_NUMBER:
+                feats.append(it.key.copy())
+                vals.append(it.number)
+            else:
+                # Cython's `cdef double value = v` (_hashing_fast.pyx) refuses any other value in these words
+                var tname = String("NoneType") if it.vkind == TF_VALUE_NONE else (
+                    String("list") if it.vkind == TF_VALUE_TEXTS else it.text.copy())
+                raise Error("TypeError: must be real number, not " + tname)
+    text_hash_row(feats, vals, n_features, alternate, cols, sums)
 
 
 def _dict_vocab(slot: _SlotPtr, feats: List[List[String]]):

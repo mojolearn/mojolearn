@@ -828,10 +828,28 @@ def text_csr_of_sums(row_cols: List[List[Int]], row_sums: List[List[Float64]], c
     m.indptr = List[Int64](length=n + 1, fill=Int64(0))
     for k in range(n):  # the row starts (a scan)
         m.indptr[k + 1] = m.indptr[k] + Int64(len(row_cols[k]))
-    for k in range(n):  # the rows in order (a copy of their pairs)
-        for j in range(len(row_cols[k])):  # one row's pairs
-            m.indices.append(Int32(row_cols[k][j]))
-            m.data.append(1.0 if binary else row_sums[k][j])
+    var nnz = Int(m.indptr[n])
+    m.indices = List[Int32](length=nnz, fill=Int32(0))
+    m.data = List[Float64](length=nnz, fill=0.0)
+    var ind_at = Int(m.indices.unsafe_ptr())
+    var dat_at = Int(m.data.unsafe_ptr())
+    var ptr_at = Int(m.indptr.unsafe_ptr())
+    var rc = UnsafePointer(to=row_cols)
+    var rs = UnsafePointer(to=row_sums)
+
+    # the rows written in place on the host's cores (audit w550-a17a: was one serial copy), as `_csr_join` does
+    def _place(k: Int) {imm ind_at, imm dat_at, imm ptr_at, imm rc, imm rs, imm binary}:
+        var at = Int(_I64P(unsafe_from_address=ptr_at)[k])
+        var ind = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ind_at)
+        var dat = _F64P(unsafe_from_address=dat_at)
+        ref cs = rc[][k]
+        ref vs = rs[][k]
+        for j in range(len(cs)):  # one row's pairs
+            ind[at + j] = Int32(cs[j])
+            dat[at + j] = 1.0 if binary else vs[j]
+
+    if n > 0:
+        host_parallelize(_place, n, nnz)
     return m^
 
 
