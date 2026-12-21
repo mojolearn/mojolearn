@@ -17,6 +17,7 @@ position is decided in integer arithmetic.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st, canonical_nan, is_nan
 from x_prep.prims import add, sub, mul, div
+from x_prep.prims import quantile_lerp  # lane w530-t20: the one interpolation between two order statistics
 
 comptime KMEANS_MAX_ITER = 300
 
@@ -88,10 +89,9 @@ def _method_quantile(f: FP, S: Int, n: Int, nb: Int, i: Int, strat: Int) -> Floa
     var g = div(Float32(N % M), Float32(M))
     var a = ld(f, S + k)
     var b = ld(f, S + k + 1)
-    var diff = sub(b, a)
-    if g >= Float32(0.5):
-        return sub(b, mul(diff, sub(Float32(1), g)))
-    return add(a, mul(diff, g))
+    # lane w530-t20: x_prep/prims.mojo quantile_lerp, the one body (this method's exact rational fraction g, its float32
+    # 1 - g); one flushed subtraction per edge more than the branch formed
+    return quantile_lerp(a, b, g, sub(Float32(1), g), g >= Float32(0.5))
 
 
 def kbins_edges_unit(t: Int, f: FP, q: IP):
