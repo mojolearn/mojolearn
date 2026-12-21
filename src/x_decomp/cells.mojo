@@ -37,6 +37,8 @@ from checks.numerics import (
     identical_sqrt,
     identical_tanh,
 )
+# lane w530-t6: the one substitution cell (trsm_row, lu_update_elem)
+from cholesky.trsm_cell import trsm_step, trsm_term
 from core.philox import philox4x32_10
 from core.row_cells import sqdist_diff_cell
 from core.special_scalar import special_lgamma_pos, special_digamma_pos
@@ -1417,7 +1419,9 @@ def lu_update_elem(a: F32Ptr, scal: F32Ptr, k: Int, i: Int, j: Int, n: Int):
     """a[i, j] = -l[i] a[k, j] + a[i, j], one fused multiply-add (i, j > k)."""
     if scal.unsafe_load(1) != Float32(0):
         var l = a.unsafe_load(i * n + k)
-        a.unsafe_store(i * n + j, ftz(identical_mul_add(-l, ftz(a.unsafe_load(k * n + j)), ftz(a.unsafe_load(i * n + j)))))
+        # the substitution cell's step (cholesky/trsm_cell.mojo `trsm_step`, lane w530-t6), the same words as before: the
+        # multiplier l is passed as stored (LU's statement never flushed it), u and the running value flushed
+        a.unsafe_store(i * n + j, trsm_step(l, ftz(a.unsafe_load(k * n + j)), ftz(a.unsafe_load(i * n + j))))
 
 
 def lu_serial(a: F32Ptr, piv: I32Ptr, n: Int, info: F32Ptr):
@@ -1720,7 +1724,10 @@ def trsm_row(A: F32Ptr, R: F32Ptr, Q: F32Ptr, i: Int, l: Int):
     for j in range(l):
         var acc = ftz(A.unsafe_load(i * l + j))
         for t in range(j):
-            acc = ftz(identical_mul_add(-ftz(Q.unsafe_load(i * l + t)), ftz(R.unsafe_load(t * l + j)), acc))
+            # the one substitution cell (cholesky/trsm_cell.mojo, lane w530-t6): the same words as before
+            acc = trsm_term(Q.unsafe_load(i * l + t), R.unsafe_load(t * l + j), acc)
+        # (the pivot stays `div0`: a zero diagonal of a rank-deficient R gives 0, QR's own contract, where the cell's
+        # trsm_pivot would divide)
         Q.unsafe_store(i * l + j, div0(acc, R.unsafe_load(j * l + j)))
 
 

@@ -29,6 +29,7 @@ from x_decomp.classical_device import contrast_kernel
 from core.blocked_moments import bm_centered_gram_panels
 from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add
+from cholesky.trsm_cell import trsm_step  # lane w530-t6: the substitution cell (the LU panel's U rows)
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from x_decomp.lu_fast import LU_FAST_STEP1, lfs_blocks, lu_fast_panel
 # TOMBSTONE: MOJOLEARN_IDN_LU_NB128 (DELETE-slower: grid g50ebe26a5 lu-solve synthetic NV L40S 352.1 -> 541.4 ms, AMD MI325X
@@ -790,7 +791,8 @@ def lu_trsm_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32):
             for kp in range(Int(k0), k):
                 if act.unsafe_load(kp) != Float32(0):
                     var l = a.unsafe_load(k * nn + kp)
-                    acc = ftz(identical_mul_add(-l, ftz(a.unsafe_load(kp * nn + j)), ftz(acc)))
+                    # the substitution cell's step (lane w530-t6), `lu_update_elem`'s words
+                    acc = trsm_step(l, ftz(a.unsafe_load(kp * nn + j)), ftz(acc))
             a.unsafe_store(k * nn + j, acc)
 
 
@@ -967,7 +969,8 @@ def lu_swaps_trsm_kernel(a: F32Ptr, piv: I32Ptr, act: F32Ptr, k0: Int32, k1: Int
             for kp in range(Int(k0), k):
                 if act.unsafe_load(kp) != Float32(0):
                     var l = a.unsafe_load(k * nn + kp)
-                    acc = ftz(identical_mul_add(-l, ftz(a.unsafe_load(kp * nn + j)), ftz(acc)))
+                    # the substitution cell's step (lane w530-t6), `lu_update_elem`'s words
+                    acc = trsm_step(l, ftz(a.unsafe_load(kp * nn + j)), ftz(acc))
             a.unsafe_store(k * nn + j, acc)
 
 
