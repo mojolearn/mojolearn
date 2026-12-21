@@ -50,3 +50,30 @@ schema, so an alignment fix is made once, in the schema.
    order is cheaper to fix now than after 1.0.
 4. New capabilities in the capability audit's priority order, each as a parameter or variant of an existing body
    where one fits, each with its verify lane and fault arm, each landing in one library unit.
+
+## Additions of 2026-12-21 (Andrew, second review: "Approved. Continue with this plan ... Do not rush the release")
+
+Three things are judged separately for every operation, never merged into one word:
+
+- **Reference correctness:** the mathematically right answer, consistent with the reference.
+- **Cross-hardware identity:** the same bits on every supported vendor within a release (in verify, with a fault arm).
+- **API compatibility:** existing code migrates by changing the import.
+
+The alignment audits therefore check, beyond names and signatures: data types and promotion, broadcasting, NaN and
+infinity handling, boundary conditions, numerical accuracy, convergence and stopping behaviour, fitted attributes and
+result fields, error types. Matching error wording has the lowest priority; numerical correctness the highest.
+
+Model construction (PyTorch audit): useful existing construction interfaces are preserved where they compile to the
+same native representation at no added run-time cost. The option under study beside A, B and C is D: both styles
+kept as native front ends to one model representation, with ONE canonical documented style; the preliminary
+preference is PyTorch-style declarations as the primary Python interface and the builder for C++, Rust, Go and the
+other compiled languages. A working builder is not removed merely to resemble PyTorch.
+
+Verification's tables as data (lane w591) are accepted on four conditions, each proven by a run before the merge is
+kept: every one of the 4,087 lanes survives with its inputs, expected results and checks; integrity is independent
+(a trusted release manifest, not a digest the table itself carries); tables load only when verification is
+requested (no cost to import, training or inference); a missing, corrupted, incompatible or substituted table fails
+in words. A measured demonstration shows that changing one verify fixture rebuilds no product library. The verify
+runner stays in the front library for now; it moves only if it measurably raises installed size, import latency,
+memory or product compile time.
+
