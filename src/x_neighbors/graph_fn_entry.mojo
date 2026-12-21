@@ -1460,8 +1460,8 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
     _ = held^
 
 
-# 22 neighbors.sort_graph_by_row_values (ints 0 dtype, 1 rows, 2 cols, 3 copy, 4 warn_when_not_sorted; sink: graph
-#    (CSR)). scikit-learn's: each row's stored entries by increasing value, ties in stored order (its stable argsort);
+# 22 neighbors.sort_graph_by_row_values (ints 0 dtype, 1 rows, 2 cols, 3 copy, 4 warn_when_not_sorted; sink:
+#    sorted_graph (CSR)). scikit-learn's: each row's stored entries by increasing value, ties in stored order (its stable argsort);
 #    the same columns and offsets otherwise. The graph is admitted by THE one CSR admission (a CSC or COO graph
 #    grouped by row, repeated entries summed: scipy's tocsr()) and sorted by THE segmented row sort radius_neighbors'
 #    sort_results reads (`row_values_sort_run`, on this column's x_neighbors entry: device kernels on a GPU column).
@@ -1500,8 +1500,8 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
     if nnz > 0:
         row_values_sort_run(_xn(a), row_starts, rows, nnz, ids, values, Int(sorted_cols.unsafe_ptr()),
                             Int(sorted_vals.unsafe_ptr()))
-    _keep_csr(a, String("graph"), row_starts, rows, cols, Int(sorted_cols.unsafe_ptr()), Int(sorted_vals.unsafe_ptr()),
-              nnz)
+    _keep_csr(a, String("sorted_graph"), row_starts, rows, cols, Int(sorted_cols.unsafe_ptr()),
+              Int(sorted_vals.unsafe_ptr()), nnz)
     _ = len(offsets)  # read through raw addresses above
     _ = len(sorted_cols)
     _ = len(sorted_vals)

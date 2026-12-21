@@ -1861,3 +1861,7 @@ capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_device_from_is_to.patc
 # column: one body for PCA and IncrementalPCA); IncrementalPCA.get_covariance / get_precision (lanes
 # identity.x-decomp-ipca.covariance / .precision: their hand-derived answers move by 4x) and PCA's (identity.pca-whiten)
 capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_pca_factor_rows_doubled.patch	# column: cpu
+# coverage-c-row-sort-ties-reversed: x_neighbors/py2mojo_items.mojo:252 the segmented row sort breaks a value tie by
+# the LATER position (every column: one item body for the host and device drivers); neighbors.sort_graph_by_row_values
+# (its lane's first case holds two ties: their columns swap) and radius_neighbors(sort_results=True)
+capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_row_sort_ties_reversed.patch	# column: cpu

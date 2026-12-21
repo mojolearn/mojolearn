@@ -221,3 +221,5 @@ def test_neighbors_manifold_intermediates() raises:
     _matched(String("identity.x-decomp-ipca.covariance"))
     _matched(String("identity.x-decomp-ipca.precision"))
     _matched(String("identity.pca-whiten"))
+    # neighbors.sort_graph_by_row_values on THE segmented row sort (x_neighbors/sabotage/c_row_sort_ties_reversed.patch)
+    _matched(String("neighbors.sort_graph_by_row_values"))

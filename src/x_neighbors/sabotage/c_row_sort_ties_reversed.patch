@@ -1,0 +1,9 @@
+diff --git a/x_neighbors/py2mojo_items.mojo b/x_neighbors/py2mojo_items.mojo
+--- a/x_neighbors/py2mojo_items.mojo
++++ b/x_neighbors/py2mojo_items.mojo
+@@ -249,4 +249,4 @@
+         return True
+     if vb < va:
+         return False
+-    return a < b
++    return a > b  # SABOTAGE coverage-c-row-sort-ties-reversed (lane w530-t16)
