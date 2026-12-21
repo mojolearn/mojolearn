@@ -554,6 +554,12 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
         # bindings/mojolearn/tests/test_native_full_reset_params.py:97)
         var cut = given_keys[i].find("__")
         var head = String(given_keys[i][byte=0:cut]) if cut >= 0 else given_keys[i].copy()
+        if cut >= 0 and schema.name == "FrozenEstimator":
+            # lane w550-a7: scikit-learn's FrozenEstimator.set_params refuses every key but `estimator` (fit has no
+            # effect, so its inner estimator's parameters are not set through it); one compare per nested key
+            raise Error("ValueError: You cannot set parameters of the inner estimator in a frozen estimator since "
+                + "calling `fit` has no effect. You can use `frozenestimator.estimator.set_params` to set parameters "
+                + "of the inner estimator.")
         if not _has_param(schema, head) and _member_value(schema, base_keys, base_values, head) < 0:
             raise Error("ValueError: Invalid parameter '" + head + "' for estimator " + schema.name
                 + ". Valid parameters are: " + _sorted_param_names(schema) + ".")
