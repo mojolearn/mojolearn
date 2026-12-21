@@ -74,6 +74,16 @@
        {"attribute": "alpha_", "expect": [{"values": [0.1], "tolerance": 1e-12}]},
        {"attribute": "best_score_", "expect": [{"values": [1.0], "tolerance": 0}]}
      ]},
+    {"name": "w550_a4a_lars_ic_positive_noise_nnls",
+     "fixture": "worked by hand: LassoLarsIC(positive=True, fit_intercept=False, max_iter=0) on X = [[1], [2], [3], [4]], y = [1, 2, 3, 5]: scikit-learn's noise variance is LinearRegression(positive=True)'s, the non-negative least squares w = X'y / X'X = 34 / 30 = 17 / 15 > 0, RSS = 39 - (17 / 15) 34 = 7 / 15, over n - d = 3: 7 / 45 (max_iter=0 stops the criterion's own path at its start, whose RSS 39 would give 13)",
+     "estimator": "LassoLarsIC",
+     "construct": [{"param": "positive", "kind": "bool", "value": true}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "max_iter", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 2, 3, 4]},
+                   {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 5]}]},
+       {"attribute": "noise_variance_", "expect": [{"values": [0.15555556], "tolerance": 1e-5}]}
+     ]},
     {"name": "w550_a4a_ridge_cv_store_cv_results",
      "fixture": "worked by hand: X = [[0], [1], [2]], y = [0, 1, 2], alphas [1, 2], fit_intercept: xc = [-1, 0, 1], Sxx = 2, Sxy = 2; alpha 1: w = 2 / 3, e = yc - xc w = [-1/3, 0, 1/3], h = 1/3 + xc^2 / 3 = [2/3, 1/3, 2/3], loo = e / (1 - h) = [-1, 0, 1]; alpha 2: w = 1/2, e = [-1/2, 0, 1/2], h = [7/12, 1/3, 7/12], loo = [-1.2, 0, 1.2]; cv_results_ (n_samples, n_alphas) = [[1, 1.44], [0, 0], [1, 1.44]] (row 0 checked by refitting without it: the line through (1, 1), (2, 2) shrunk to w = 1/3 predicts 1 at x = 0); alpha_ 1, best_score_ -2/3",
      "estimator": "RidgeCV",

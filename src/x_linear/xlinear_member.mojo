@@ -1542,11 +1542,13 @@ def _path_cap(d: Int, max_iter: Int, lasso: Bool) -> Int:
 
 
 def _lars_path_request(call: _CallP, x: Int, n: Int, d: Int, y: Int, max_iter: Int, intercept: Int, lasso: Bool,
-                       positive: Bool, alpha_min: Float64, record_b: Bool) raises -> List[Float32]:
+                       positive: Bool, alpha_min: Float64, record_b: Bool, keep_path: Bool = True) raises -> List[Float32]:
     """ONE LARS fit request on X words `x` (host words, or a fold word on a GPU route) of n rows and the n float32
     targets at `y`: ip [max_iter, fit_intercept, lasso, positive, capacity, flags, 0], fp [alpha_min]; the path
-    recorded and, with `record_b`, each step's intercept. Returns the result words (x_linear/lars.mojo layout)."""
-    var cap = _path_cap(d, max_iter, lasso)
+    recorded and, with `record_b`, each step's intercept (`keep_path` False: capacity 0, only the final coefficients,
+    intercept and n_iter, LassoLarsIC's non-negative least squares). Returns the result words (x_linear/lars.mojo
+    layout)."""
+    var cap = _path_cap(d, max_iter, lasso) if keep_path else 0
     var ip: List[Int] = [max_iter, intercept, 1 if lasso else 0, 1 if positive else 0, cap,
                          LARS_RECORD_B if record_b else 0, 0]
     var fp: List[Float64] = [alpha_min]
@@ -1964,8 +1966,8 @@ def _lars_ic_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
     modification, each step's intercept recorded), the residual sum of squares of every step over the rows
     (`_residue_sums` on the decision of each step), the degrees of freedom (the coefficients above float32's eps), the
     noise variance (given, or the residual sum of squares of the least squares fit over n - d - fit_intercept: the
-    ridge solve at alpha 0, `xl_ridge_cv_plain_run`, on the same rows; with positive=True the path's end at alpha 0,
-    the non-negative least squares), then criterion_ = n log(2 pi sigma^2) + RSS / sigma^2 + c df (c = 2 for 'aic',
+    ridge solve at alpha 0, `xl_ridge_cv_plain_run`, on the same rows; with positive=True the non-negative least
+    squares: the positive lasso path run to its end, this fit's own when max_iter did not cut it), then criterion_ = n log(2 pi sigma^2) + RSS / sigma^2 + c df (c = 2 for 'aic',
     log n for 'bic'), the first least criterion's step kept as coef_, intercept_ and alpha_. Words: [1] fit_intercept,
     [2] max_iter, [3] criterion (0 aic, 1 bic), [4] positive, [5] noise_variance given, [6] noise_variance."""
     var estimator = _name(slot)
@@ -1994,9 +1996,36 @@ def _lars_ic_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
                 + "not possible. Provide an estimate of the noise variance in the constructor.")
         var ols_rss = 0.0
         if positive:
-            # scikit-learn's LinearRegression(positive=True): the path's end at alpha 0 (the lasso path with the
-            # positive constraint ends at the non-negative least squares)
-            ols_rss = rss[steps - 1] if steps > 0 else 0.0
+            # scikit-learn 1.9.1 _estimate_noise_variance(positive=True): LinearRegression(positive=True,
+            # fit_intercept=False) on the centred data, the NON-NEGATIVE LEAST SQUARES, whatever max_iter is. The
+            # positive lasso path that runs to its end (alpha 0, or no positive correlation left) ends at that
+            # solution (its stationarity conditions are the NNLS ones; the intercept, unconstrained, is the centring).
+            # So: this fit's own path when it ended before max_iter (no extra work, the common case); otherwise one
+            # path of the same body with a larger iteration budget, doubled until it ends (once per fit, only when
+            # max_iter cut the path; audit of the merge of w550-a3 / w550-a4: the path's last step was used, which
+            # is not the NNLS fit when max_iter stopped it early)
+            if steps > 0 and Int(result[d + 1]) < max_iter:
+                ols_rss = rss[steps - 1]
+            else:
+                var budget = max(2 * max(max_iter, d), 16)
+                var end = List[Float32]()
+                while True:  # driver-loop: over the doubled iteration budgets (model structure; ends when the path does)
+                    end = _lars_path_request(call, call[].x.data, n, d, call[].y.data, budget, intercept, True, True,
+                                             0.0, False, False)
+                    if Int(end[d + 1]) < budget:
+                        break
+                    if budget >= (1 << 24):
+                        raise Error("mojolearn LassoLarsIC: the non-negative least squares path did not end within "
+                            + String(budget) + " iterations; provide noise_variance")
+                    budget *= 2
+                var nn_coef = List[Float32](length=max(d, 1), fill=0.0)
+                for j in range(d):  # small-loop(the non-negative least squares coefficients)
+                    nn_coef[j] = end[j]
+                var nn_b: List[Float32] = [end[d]]
+                var nn_s0 = List[Float64]()
+                var nn_s1 = List[Float64]()
+                _residue_sums(call, call[].x.data, n, d, call[].y.data, nn_coef, nn_b, 1, nn_s0, nn_s1)
+                ols_rss = nn_s0[0]
         else:
             var none = entry_ref_unresolved()
             var zero: List[Float64] = [0.0]
