@@ -24,12 +24,13 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import _nd_nan, _nd_inf
 from pmx.words import (
     PF, PI, PU, PMX_DECORR_CHOLESKY, PMX_DECORR_INVERSE,
-    pmx_cholesky, pmx_inverse_sqrt, pmx_pd_value, pmx_npde_subject, pmx_subject_scratch, pmx_lgamma,
+    pmx_cholesky, pmx_inverse_sqrt, pmx_pd_value, pmx_npde_subject, pmx_subject_scratch,
     pmx_chi2_cdf, pmx_t_two_sided, pmx_bin_of, pmx_tests_finish,
     PMX_SUM_X, PMX_SUM_D2, PMX_SUM_MTM, PMX_SUM_AY, PMX_SUM_SLOTS, PMX_TEST_SLOTS, PMX_TEST_W, PMX_TEST_P_NORMALITY,
     pmx_sw_term, pmx_moment_terms, pmx_sw_pvalue,
 )
 from pmx.host import pmx_segq_host
+from core.special_scalar import special_lgamma  # lane w530-t1: pmx_lgamma deleted; the one float32 log-gamma
 
 comptime PMX_UNITS = 5
 
@@ -119,7 +120,7 @@ def _unit_npde() raises:
 
 
 def _unit_tests() raises:
-    _near(Float64(pmx_lgamma(Float32(5))), log(24.0), 2e-5, "lgamma(5)")
+    _near(Float64(special_lgamma(Float32(5))), log(24.0), 2e-5, "lgamma(5)")
     _near(Float64(pmx_chi2_cdf(Float32(2), 2)), 1.0 - exp(-1.0), 2e-5, "chi2 cdf")
     _near(Float64(pmx_t_two_sided(Float32(2), 10)), 0.0733880, 2e-5, "t two-sided")
     # Shapiro-Wilk of 1, 2, 4 from the fold sums the columns compute
