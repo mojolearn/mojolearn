@@ -147,6 +147,10 @@ comptime _A_GROWTH_FACTOR = _COMPILE_PARAMS + 3
 comptime _A_BACKOFF_FACTOR = _COMPILE_PARAMS + 4
 comptime _A_GROWTH_INTERVAL = _COMPILE_PARAMS + 5
 comptime _AMP_PARAMS = 6
+# lane w600 (S2, PYTORCH_ALIGNMENT_2026-12-21 F3): torch's per-class `weight` of cross_entropy / nll, after the
+# mixed-precision options (keyword-only, last): accepted by name, refused when given (the compiled fit reads no
+# per-class weight). A schema without it compiles as before.
+comptime _W_WEIGHT = _COMPILE_PARAMS + _AMP_PARAMS
 
 
 def _text(v: SchemaValue) -> String:
@@ -334,9 +338,15 @@ def _amp_words(o: List[SchemaValue], opt: Int) raises -> List[Float64]:
 
 def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     """compile's checks and words (module note) from its 68 parameters' final values in the signature's order."""
-    if len(o) != _COMPILE_PARAMS and len(o) != _COMPILE_PARAMS + _AMP_PARAMS:
-        raise Error("RuntimeError: mojolearn core: Sequential.compile reads " + String(_COMPILE_PARAMS) + " or "
-            + String(_COMPILE_PARAMS + _AMP_PARAMS) + " parameters, got " + String(len(o)))
+    if len(o) != _COMPILE_PARAMS and len(o) != _COMPILE_PARAMS + _AMP_PARAMS and len(o) != _W_WEIGHT + 1:
+        raise Error("RuntimeError: mojolearn core: Sequential.compile reads " + String(_COMPILE_PARAMS) + ", "
+            + String(_COMPILE_PARAMS + _AMP_PARAMS) + " or " + String(_W_WEIGHT + 1) + " parameters, got "
+            + String(len(o)))
+    if len(o) > _W_WEIGHT and o[_W_WEIGHT].kind != SCHEMA_VALUE_NONE:
+        # lane w600 (S2): torch's per-class weight, refused in words, never ignored
+        raise Error("NotImplementedError: Sequential.compile(weight=...): a compiled fit does not weight its "
+            + "classes; leave weight=None (every class weighs 1), or train with the Session's cross_entropy, "
+            + "which takes one weight per class")
     var loss_name = _text(o[_O_LOSS])
     var optimizer = _text(o[_O_OPTIMIZER])
     var schedule = _text(o[_O_SCHEDULE])
@@ -523,7 +533,11 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     var p_f = seq_py_float(margin_p)
     nn_loss_admit(ignore_f, p_f)
     var token_mask = 0
-    if ignore.kind != SCHEMA_VALUE_NONE and loss_name == "token_cross_entropy":
+    # lane w600 (S2): ignore_index's default is torch's -100 now (was None, read as -100): -100 asks for no token mask,
+    # because a target of -100 lies outside every vocabulary and the fit finds it itself (autograd/model.mojo
+    # `_token_ids`: the masked head for that fit only), so a default compile keeps its words and its unmasked head
+    if (ignore.kind != SCHEMA_VALUE_NONE and loss_name == "token_cross_entropy"
+            and ignore_f != Float64(NN_IGNORE_INDEX_DEFAULT)):
         token_mask = 1
     if ignore_f != Float64(NN_IGNORE_INDEX_DEFAULT) or p_f != Float64(NN_MARGIN_P_DEFAULT) or token_mask != 0:
         w[SEQ_C_LOSS_WORDS] = 1.0
@@ -576,8 +590,9 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     w[SEQ_C_TOL] = seq_py_float(o[_O_TOL])
     w[SEQ_C_NO_CHANGE] = Float64(seq_py_int(o[_O_NO_CHANGE]))
     # lane mixed-precision: autocast and the GradScaler, admitted here and at the fit (autograd/amp.mojo), stored after
-    # the compile words behind NN_AMP_MARK (before any group words) only when one is on
-    if len(o) == _COMPILE_PARAMS + _AMP_PARAMS:
+    # the compile words behind NN_AMP_MARK (before any group words) only when one is on (lane w600: a schema with
+    # `weight` after them reads them the same)
+    if len(o) >= _COMPILE_PARAMS + _AMP_PARAMS:
         var amp = _amp_words(o, opt)
         if len(amp) > 0:
             # audit-amp: lane mixed-precision2 trains autocast with param_groups (the loop's grouped AMP instances).
