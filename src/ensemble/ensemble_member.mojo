@@ -242,6 +242,8 @@ from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
+# lane w550-a2: RFECV's cv_results_ means and deviations by the search's own bodies
+from model_selection.msel_search_stats_run import msel_row_means, msel_row_stds
 # the seed of every fit and of every nested fit (core/seed_fit_words.mojo)
 from core.seed_fit_words import (
     SeedFitWords, SeedSpec, SeedSource, seed_unit_words, seed_keys_given, seed_derived, SEED_QUERY_TOP,
