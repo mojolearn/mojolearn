@@ -521,18 +521,28 @@ def sd_digamma(x: D64) -> D64:
 #   c_j = (s)_(2j-1) / A_j,  A_j = (2j)! / B_2j  (12, -720, 30240, ...: Cephes' A[]),  (s)_m the rising factorial.
 # The direct terms are added in increasing k (z += 1 each step); the bracket is Horner in 1/w^2 from the last term.
 # K: the shift while z < W, where
-#   * 2 s <= W0 (W0 = 10 here, 6 in float32): W = W0 and the tail follows, M = 12 terms (6 at s = 2 suffice; the
-#     remainder of the twelfth is below 1e-20 of the tail for s <= 5 at w = 10);
+#   * 2 s <= W0 (W0 = 10 here, 6 in float32): W = W0 and the tail follows, M = 12 terms;
 #   * otherwise W = 2 s, so w / s >= 2 keeps the asymptotic tail convergent to M terms, unless the terms beyond
-#     W_n = q e^(L / s) are already below the last bit (L = 40 here, 20 in float32: (q / w)^s (1 + w / (s - 1)) <=
-#     e^-L 4.5): then K stops at max(W_n, q + 1) and no tail is added. K <= 2 L + 1 in this regime (the module note's
-#     bound: at most 81 terms; the loop also stops at _ZETA_KCAP), so the cost of one element is bounded for every s.
+#     W_n = q e^(L / s) are already below the last bit (L = 40 here, 20 in float32): then K stops at max(W_n, q + 1)
+#     and no tail is added. K <= 2 L + 1 in this regime (the loop also stops at _ZETA_KCAP), so the cost of one
+#     element is bounded for every s.
+# THE TRUNCATION BOUND (worked by hand, audit w530-t19a). The tail's first omitted term is c_(M+1) / w^(2M+2) w^(1-s);
+# its ratio to the tail grows with s and shrinks with w, so the worst admitted argument is the regime boundary s = 5,
+# w = 10 (q >= 10, where the tail is the whole result): (5)_25 B_26 / 26! 10^-30 = 3.68e29 * 3.53e-21 * 1e-30 =
+# 1.3e-21 against zeta(5, 10) = 3.04e-5, a relative 4.3e-17 < 2^-54 (half an ulp); at w = 2 s > 10 the ratio tends
+# to 2 / (4 pi)^26 = 5e-29. In float32 (M = 4) the worst is s = 3, w = 6: (3)_9 B_10 / 10! 6^-12 = 1.9e-10 against
+# zeta(3, 6) = 0.0164, a relative 1.2e-8 < 2^-25. Without a tail the remainder over the first term is at most
+# (q / K)^s (1 + K / (s - 1)) <= e^-L (1 + (2 s + 2) / (s - 1)): e^-40 * 4 = 1.7e-17 (s > 5) and, in float32,
+# e^-20 * 5 = 1.0e-8 (s > 3), both below half an ulp.
 # The direct term z^-s is 1 / z^s by binary powers with pinned products when s is a whole number up to 64 (the
 # polygamma orders: no exp or log), else `dpow`. 1/(s-1) and w^(1-s) use `sm1` = s - 1 given by the caller, so the
 # Riemann zeta near s = 1 (1/(s-1) ~ 1e10) keeps every digit of its pole.
 # THE NEGATIVE AXIS. zeta(s, q) for q < 0 is defined for a whole-number s (SciPy: NaN otherwise, +inf at q = 0, -1,
-# ...): with r = q - floor(q) in (0, 1) (exact), N = -floor(q), the terms k < N are the reflected sum
+# ...): with r = q - floor(q) in (0, 1), N = -floor(q), the terms k < N are the reflected sum
 #   sum_{m=1..N} (r - m)^-s = (-1)^s [ zeta(s, 1 - r) - zeta(s, 1 - q) ],
+# where 1 - r is taken as (floor(q) + 1) - q, which is exact for every non-integer q (Sterbenz), and r = q - floor(q)
+# is exact for q <= -1/2 (for -1/2 < q < 0 it is q + 1 rounded once, in (1/2, 1), far from the pole at 0). Computing
+# 1 - r as 1 - fl(q + 1) would lose the term (-q)^-s of a tiny q (zeta(2, -1e-20) is 1e40, not +inf; audit w530-t19a).
 # so zeta(s, q) = zeta(s, r) + (-1)^s [zeta(s, 1 - r) - zeta(s, 1 - q)]: three positive-argument sums of the same body,
 # whatever |q| (Cephes adds the N terms one by one). The Riemann zeta below 0 is the functional equation
 #   zeta(x) = 2 sin(pi x / 2) (2 pi)^(x-1) Gamma(1 - x) zeta(1 - x),
@@ -543,12 +553,15 @@ def sd_digamma(x: D64) -> D64:
 # cancel by up to a factor 20 near 0); x < 0 (Riemann), the exponential of a log-gamma: a relative error of about
 # |x log |x|| units in the last place; q < 0, the conditioning of the three-sum identity (absolute error a few units
 # of the largest of the three). A result below the smallest normal float64 may come out 0 (1 / z^s overflows first).
-# polygamma: n! is the product 2 * 3 * ... * n in that order (exact to 22!, +inf above 170!, SciPy's `gamma(n + 1)`
-# overflows there too: +-inf, or NaN where zeta underflows to 0, as SciPy gives).
+# polygamma: n! is the product 2 * 3 * ... * n in that order (exact to 22!, whose odd part is below 2^53; above it at
+# most n - 22 roundings, a relative error below (n - 22) 2^-53, 1.6e-14 at 170!; +inf above 170!, where SciPy's
+# `gamma(n + 1)` overflows too: +-inf, or NaN where zeta underflows to 0, as SciPy gives).
+# SciPy differs in one limit: its zeta(+inf, q) for 1 < q <= 1e8 runs Cephes' summation on 0 / 0 and returns NaN, while
+# for q > 1e8 its asymptotic branch returns 0; this body returns the true limit 0 for every q > 1.
 
 #: the threshold of the small-order regime (2 s <= W0: the shift to 10, as `_psi_pos`)
 comptime _ZETA_W0 = _TEN
-#: L of the large-order regime: e^-40 * 4.5 is below 2^-55 (module note)
+#: L of the large-order regime: e^-40 * 4 = 1.7e-17 is below 2^-54 (module note, THE TRUNCATION BOUND)
 comptime _ZETA_L = bitcast[DType.uint64](Float64(40.0))
 #: the bound of the large-order regime's loop: 2 L + W0 + 2 terms (the bound of the module note is 2 L + 1)
 comptime _ZETA_KCAP = 92
@@ -567,12 +580,15 @@ comptime _ZETA_A9 = bitcast[DType.uint64](Float64(1.1646782814350067249e14))
 comptime _ZETA_A10 = bitcast[DType.uint64](Float64(-4.5979787224074726105e15))
 comptime _ZETA_A11 = bitcast[DType.uint64](Float64(1.8152105401943546773e17))
 comptime _ZETA_A12 = bitcast[DType.uint64](Float64(-7.1661652561756670113e18))
-#: log(2 pi), rounded once
-comptime _LOG_2PI = bitcast[DType.uint64](Float64(1.8378770664093454835606594728112))
+#: log(2 pi) = 1.83787706640934548356..., given to 32 digits so the literal rounds once to the nearest double: the
+#: word 0x3FFD67F1C864BEB5 (mantissa 3773462844063412.65 * 2^-52 rounded up; worked by hand, audit w530-t19a), twice
+#: core/d64_math.mojo `_HALF_LOG_2PI` (0x3FED67F1C864BEB5) exactly; written as the word, as that constant is
+comptime _LOG_2PI = UInt64(0x3FFD67F1C864BEB5)  # 1.8378770664093454835606594728112
 #: the exponent above which exp(L) is taken as exp(L / 2)^2 (log of the largest float64 is 709.78)
 comptime _ZETA_EXP_SPLIT = bitcast[DType.uint64](Float64(709.0))
-#: |x| below 2^-54: zeta(x) = -1/2 - x log(2 pi) / 2 + ... rounds to -1/2
-comptime _ZETA_TINY = bitcast[DType.uint64](Float64(5.551115123125783e-17))
+#: |x| below 2^-55: zeta(x) = -1/2 - x log(2 pi) / 2 + ... rounds to -1/2 (0.919 |x| < 2^-55, half an ulp of the values
+#: just above -1/2; at 2^-54, the lane's bound, x < 0 would round to -1/2 + 2^-54: audit w530-t19a)
+comptime _ZETA_TINY = bitcast[DType.uint64](Float64(2.7755575615628914e-17))
 #: the largest n whose n! is finite in float64
 comptime _N170 = bitcast[DType.uint64](Float64(170.0))
 
@@ -729,9 +745,11 @@ def _zd_sum(s: D64, sm1: D64, q: D64) -> D64:
     var r = D64_ZERO
     var count = 1
     if negative:
-        r = dsub(q, dfloor(q))
+        var fl = dfloor(q)
+        r = dsub(q, fl)
         qa = r
-        qb = dsub(D64_ONE, r)
+        # 1 - r as (floor(q) + 1) - q: exact (module note), where 1 - fl(q + 1) loses a tiny q
+        qb = dsub(dadd(fl, D64_ONE), q)
         qc = dsub(D64_ONE, q)
         count = 3
     var a = D64_ZERO
@@ -750,11 +768,12 @@ def _zd_sum(s: D64, sm1: D64, q: D64) -> D64:
         return a
     if _sd_is_integer(dmul(D64_HALF, s)):
         return dsub(dadd(a, b), c)
-    # odd s: the pair r^-s and (1 - r)^-s cancel; both overflowing, the smaller base wins (equal: they cancel)
+    # odd s: the pair r^-s and (1 - r)^-s cancel; both overflowing, the smaller base wins (equal: they cancel). The
+    # bases compared are the two the sums started from (qa = r, qb = 1 - r exact).
     if _sd_is_inf(a) and _sd_is_inf(b):
-        if deq(r, D64_HALF):
+        if deq(r, qb):
             return c
-        return D64_INF if dlt(r, D64_HALF) else D64_NEG_INF
+        return D64_INF if dlt(r, qb) else D64_NEG_INF
     return dadd(dsub(a, b), c)
 
 
