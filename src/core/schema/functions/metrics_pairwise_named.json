@@ -119,7 +119,7 @@
     },
     {
       "name": "sigmoid_kernel",
-      "doc": "Compute the sigmoid kernel between X and Y (scikit-learn's sigmoid_kernel): K(x, y) = tanh(gamma <x, y> + coef0) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. Example: sigmoid_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7615942, 0.7615942], [0.8700645, 0.9311096]].",
+      "doc": "Compute the sigmoid kernel between X and Y (scikit-learn's sigmoid_kernel): K(x, y) = tanh(gamma <x, y> + coef0) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. Example: sigmoid_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7615942, 0.7615942], [0.8700617, 0.9311096]].",
       "note": "lane w530-t4: operation 15 of mojolearn.spatial.distance.v1 (`_kernels`, PK_SIGMOID: kernel_methods/kernel_cells.mojo tanh_epilogue_cell on kernel_dot_rows, the epilogue of the SVM's and kernel ridge's sigmoid kernel).",
       "signature": ["X", "Y", "gamma", "coef0", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
