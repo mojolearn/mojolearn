@@ -306,18 +306,18 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         raise Error("ValueError: " + where + ": the result has " + String(len(result_shape))
                     + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
     for j in range(len(present)):  # driver-loop: over the present operands
-        var k = present[j]
-        if loop_f32 and len(shapes[j]) == 0 and q[_I_DTYPE + k] != MEMBER_F32:
+        var slot = present[j]
+        if loop_f32 and len(shapes[j]) == 0 and q[_I_DTYPE + slot] != MEMBER_F32:
             # a Python number in a float32 loop is cast to float32 first, as NumPy casts it (round to nearest even):
             # its one word goes in the plan (the operand reads no memory)
-            var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[k])[0]
-            var base = TP_OPS + k * TP_OP_WORDS
-            plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            plan[base + TP_DTYPE] = UInt64(TD_F64)
-            plan[base + TP_COUNT] = UInt64(1)
-            plan[base + TP_DEFAULT] = f32_to_f64_bits(UInt64(f64_to_f32_bits(w)))
+            var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[slot])[0]
+            var at = TP_OPS + slot * TP_OP_WORDS
+            plan[at + TP_MODE] = UInt64(TM_ABSENT)
+            plan[at + TP_DTYPE] = UInt64(TD_F64)
+            plan[at + TP_COUNT] = UInt64(1)
+            plan[at + TP_DEFAULT] = f32_to_f64_bits(UInt64(f64_to_f32_bits(w)))
             continue
-        _put_operand(plan, k, shapes[j], q[_I_DTYPE + k], result_shape)
+        _put_operand(plan, slot, shapes[j], q[_I_DTYPE + slot], result_shape)
     var n = f5_count(result_shape)
     plan[TP_N] = UInt64(n)
     plan[TP_RANK] = UInt64(len(result_shape))
