@@ -165,6 +165,7 @@ def test_self_select() raises:
     var every = List[Int]()
     var every_codes = List[Int32]()
     self_select(Int(proba.unsafe_ptr()), 3, 2, 1, 0.75, 5, every, every_codes)
+    _ = len(proba)  # lane w611a: read through its address by the call above (the last-use rule)
     require(len(every) == 3, "self_select k_best above the rows: every row")
 
 
