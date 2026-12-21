@@ -120,6 +120,7 @@ from model_selection.meta_admit_select import meta_admit_select_serves, meta_adm
 from ensemble.meta_admit_pipeline import meta_admit_pipeline_serves, meta_admit_pipeline
 from ensemble.meta_admit_union import meta_admit_union_serves, meta_admit_union
 from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr
+from ensemble.meta_admit_more import meta_admit_more_serves, meta_admit_more  # lane w550-a7
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_encode
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
 from core.member_notice_text import (
@@ -1887,6 +1888,8 @@ def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values:
         plan = meta_admit_union(ne, keys, values, made)
     elif meta_admit_ttr_serves(ne):
         plan = meta_admit_ttr(ne, keys, values, made)
+    elif meta_admit_more_serves(ne):
+        plan = meta_admit_more(ne, keys, values, made)  # lane w550-a7: OneVsOne .. FrozenEstimator in a grid
     else:
         raise Error(_META_GRID_PENDING)
     var nested = MetaNested(MemberPlan(), 0)

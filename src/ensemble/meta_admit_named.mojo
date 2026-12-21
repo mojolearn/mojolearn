@@ -54,6 +54,8 @@ from ensemble.meta_admit_union import meta_columns_renew, meta_nested_columns_re
 from core.meta_words import meta_columns_renews, meta_pipe_renews, meta_nested_names_renews
 from ensemble.meta_admit_pipeline import meta_pipe_renew  # lane w28-compose
 from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr  # lane w25-pipeline
+from ensemble.meta_admit_more import meta_admit_more_serves, meta_admit_more, meta_more_renew  # lane w550-a7
+from core.meta_words import meta_more_renews  # lane w550-a7: the threshold classifiers' labels at fit
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 # lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
 from core.meta_words import meta_rfe_renews, meta_admit_handle
@@ -85,7 +87,9 @@ comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassi
     + "OneVsRestClassifier, CalibratedClassifierCV, MultiOutputClassifier, MultiOutputRegressor, BaggingClassifier, "
     + "BaggingRegressor, AdaBoostClassifier, AdaBoostRegressor, GridSearchCV, RandomizedSearchCV, RFE, "
     + "IterativeImputer, LogisticRegressionPropensityModel, IPWEstimator, DRLearner, NearestNeighborMatch, SLearner, "
-    + "TLearner, XLearner, Pipeline, FeatureUnion, ColumnTransformer, TransformedTargetRegressor")
+    + "TLearner, XLearner, Pipeline, FeatureUnion, ColumnTransformer, TransformedTargetRegressor, OneVsOneClassifier, "
+    + "OutputCodeClassifier, ClassifierChain, RegressorChain, SelfTrainingClassifier, FixedThresholdClassifier, "
+    + "TunedThresholdClassifierCV, FrozenEstimator")
 
 
 def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -112,6 +116,8 @@ def meta_admit_named(e: SchemaEstimator, keys: List[String], values: List[Schema
         return _carrier_marked(meta_admit_union(e, keys, values, nested), nested)
     if meta_admit_ttr_serves(e):  # lane w25-pipeline: TransformedTargetRegressor
         return _carrier_marked(meta_admit_ttr(e, keys, values, nested), nested)
+    if meta_admit_more_serves(e):  # lane w550-a7: OneVsOne .. FrozenEstimator
+        return _carrier_marked(meta_admit_more(e, keys, values, nested), nested)
     raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is a meta-estimator whose admission the C "
         + "path does not serve yet (served: "
         + META_ADMIT_SERVED + ")")
@@ -174,6 +180,8 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
         return meta_carrier_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
     if meta_columns_renews(entry[].plan) or meta_pipe_renews(entry[].plan) or meta_nested_names_renews(entry[].plan):
         return _composition_renew(entry, y, classes)  # lane w28-compose
+    if meta_more_renews(entry[].plan):
+        return meta_more_renew(entry, y, classes)  # lane w550-a7: a threshold classifier's labels
     return meta_vote_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
 
 
