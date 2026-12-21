@@ -375,6 +375,10 @@ def init_random(
 # pp_copy_best_kernel) went with that port: k-means++ is the one seeding body now (`kmeans_plus_plus` below). The
 # no-sync schedule it won (lane/gap-nv-classical2: the IVF coarse quantizer's k - 1 picks without a readback) is owed
 # an NVIDIA A/B against the one body's two readbacks per pick (the IVF builds, k = 1024 lists).
+# TOMBSTONE: MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY (unmeasured opt-in Apple-only gate) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 879a63ceab.
+# Restore: git apply experiments/removed/MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: MOJOLEARN_KMEANS_FAST_PP_NOSYNC_OFF (old path, EXP:1517 default kept) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at af1f49acbe.
+# Restore: git apply experiments/removed/MOJOLEARN_KMEANS_FAST_PP_NOSYNC_OFF.patch; record in docs/TOMBSTONES.md.
 
 
 # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
