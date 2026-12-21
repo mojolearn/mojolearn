@@ -72,6 +72,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_find_cached
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
+from core.member_route_rule import MEMBER_ROUTE_MODE  # audit w540-p4a: a fast library's inference_engine='auto'
 from core.member_convert import member_convert
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
@@ -198,9 +199,19 @@ def devices_forest_predict(entry: MemberStatePtr, handle: Int, operation: Int, m
         raise Error("ValueError: " + name + " predicts over at most " + String(_FOREST_MAX_DEVICES) + " devices")
     var engine = devices_param(entry, "inference_engine")
     var engine_text = engine.text.copy() if engine.kind == SCHEMA_VALUE_TEXT else String("auto")
-    if engine_text != "parallel_groves":
+    var grove_engine = engine_text == "parallel_groves"
+    comptime if MEMBER_ROUTE_MODE == 0:
+        # (audit w540-p4a) a fast library's 'auto' IS 'parallel_groves' (core/schema/forest.json fast_spellings, the
+        # engine word core/member_schema.mojo packs), so its predict spreads as the explicit spelling does
+        grove_engine = grove_engine or engine_text == "auto"
+    if not grove_engine:
         # (ParallelForestPredictor refused the same: "requires inference_engine='parallel_groves'") the sequential
-        # engine keeps one fold order of the trees, which one device runs
+        # engine keeps one fold order of the trees, which one device runs. WHY devices does not SELECT the grove engine
+        # (audit w540-p4a, item 6): the groves' fixed 32-grove fold (ensemble/forest_inference_pool.mojo: "not
+        # equivalence to legacy host prediction") gives other bits than the sequential engine, so choosing it here
+        # would make this forest's predict with devices differ from its predict with devices=None, against the
+        # parameter's contract ("the answers are the one-device answers"); running the sequential engine on the root
+        # alone would ignore the devices the caller named. The refusal names both ways out
         raise Error("NotImplementedError: " + name + " predicts over several devices with inference_engine="
             + "'parallel_groves' (its groves are dealt to the devices); this forest's inference_engine is '"
             + engine_text + "': set inference_engine='parallel_groves', or pass devices=None to predict on one device")
