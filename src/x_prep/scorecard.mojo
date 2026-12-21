@@ -41,7 +41,8 @@ from std.math import nan
 from checks.numerics import ftz, portable_log1pf, identical_ndtri
 from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
-from x_prep.stats import gammaincc, F32_MAX
+from x_prep.stats import F32_MAX
+from core.special_d64 import sd_gammaincc_f32  # lane w530-t1: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
 from x_prep.markers import _f32
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dfrom_f32, dfrom_int, dto_int, dfloor, dceil_int, dge, dle, dlt, dgt,
@@ -2071,7 +2072,7 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         out_vec[a] = b_
         out_vec[k + a] = se
         out_vec[2 * k + a] = zv
-        out_vec[3 * k + a] = gammaincc(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
+        out_vec[3 * k + a] = sd_gammaincc_f32(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
         var lh = sc_logit_bounds(b_, se, qz)
         out_vec[4 * k + a] = lh[0]
         out_vec[5 * k + a] = lh[1]
@@ -2092,7 +2093,7 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     var llr = mul(Float32(2), sub(llf, llnull))
     var llr_p = nan[DType.float32]()
     if df_model > 0:
-        llr_p = gammaincc(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
+        llr_p = sd_gammaincc_f32(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
     sc[1] = llnull
     sc[2] = llr
     sc[3] = llr_p

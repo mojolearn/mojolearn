@@ -7,9 +7,8 @@ model (x_prep/common.mojo).
 Reference: scikit-learn 1.9 `sklearn/feature_selection/_univariate_selection.py`
 (`f_oneway` / `f_classif`, `chi2`, `r_regression` / `f_regression` with
 force_finite). The p-values are scipy's `fdtrc` and `chdtrc`, here the
-regularized incomplete beta (continued fraction, Numerical Recipes 3rd ed.
-6.4 `betacf`) and incomplete gamma (6.2 `gser` / `gcf`) in float32, with
-lgamma by recurrence plus Stirling's series. The ANOVA sums are the two-pass
+regularized incomplete beta and gamma of the product (core/special_d64.mojo:
+float64 bodies, rounded once to float32; lane w530-t1). The ANOVA sums are the two-pass
 spelling (within-class squares about each class mean, between-class squares
 of the means), not the reference's sum-of-squares-minus-square-of-sums,
 which cancels catastrophically in float32. A score the reference returns as
@@ -24,8 +23,8 @@ p-value 0 for an infinite F) only when asked.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st, canonical_nan, RUN, run_block
 from checks.numerics import ftz
-from core.special_scalar import special_lgamma_pos
-from x_prep.prims import add, acc_add, sub, mul, div, logf, expf
+from core.special_d64 import sd_betainc_f32, sd_gammaincc_f32
+from x_prep.prims import add, acc_add, sub, mul, div
 
 comptime F32_MAX = Float32(3.4028235e38)
 
@@ -33,114 +32,22 @@ comptime F32_MAX = Float32(3.4028235e38)
 @always_inline
 def pos_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
-comptime SF_ITERS = 300
-comptime SF_EPS = Float32(3.0e-7)
-comptime SF_TINY = Float32(1.0e-30)
 
 
-def lgammaf(x_in: Float32) -> Float32:
-    """log Gamma(x) for x > 0: core/special_scalar.mojo special_lgamma_pos.
-    Lane scvi-2 (2026-11-29, BITS CHANGE for the test statistics' p-values on every column together): the one
-    body of the product (shift to 6 as one product and one log, Stirling to 1/(1260 x^5), full float32
-    constants) replaced this family's shift to 8 with a log a factor and 8-digit constants. Its sums no longer go
-    through this family's `add`, so X_PREP_HOST_SABOTAGE no longer perturbs lgamma itself (the sums around it
-    still carry it)."""
-    return special_lgamma_pos(ftz(x_in))
-
-
-def _betacf(a: Float32, b: Float32, x: Float32) -> Float32:
-    var qab = add(a, b)
-    var qap = add(a, Float32(1))
-    var qam = sub(a, Float32(1))
-    var c = Float32(1)
-    var d = sub(Float32(1), div(mul(qab, x), qap))
-    if abs(d) < SF_TINY:
-        d = SF_TINY
-    d = div(Float32(1), d)
-    var h = d
-    for m in range(1, SF_ITERS + 1):
-        var fm = Float32(m)
-        var m2 = mul(Float32(2), fm)
-        var aa = div(mul(mul(fm, sub(b, fm)), x), mul(add(qam, m2), add(a, m2)))
-        d = add(Float32(1), mul(aa, d))
-        if abs(d) < SF_TINY:
-            d = SF_TINY
-        c = add(Float32(1), div(aa, c))
-        if abs(c) < SF_TINY:
-            c = SF_TINY
-        d = div(Float32(1), d)
-        h = mul(h, mul(d, c))
-        aa = div(sub(Float32(0), mul(mul(add(a, fm), add(qab, fm)), x)), mul(add(a, m2), add(qap, m2)))
-        d = add(Float32(1), mul(aa, d))
-        if abs(d) < SF_TINY:
-            d = SF_TINY
-        c = add(Float32(1), div(aa, c))
-        if abs(c) < SF_TINY:
-            c = SF_TINY
-        d = div(Float32(1), d)
-        var del_ = mul(d, c)
-        h = mul(h, del_)
-        if abs(sub(del_, Float32(1))) < SF_EPS:
-            break
-    return h
-
-
-def betainc(a: Float32, b: Float32, x: Float32) -> Float32:
-    """The regularized incomplete beta I_x(a, b), 0 <= x <= 1."""
-    if x <= Float32(0):
-        return Float32(0)
-    if x >= Float32(1):
-        return Float32(1)
-    var lbt = add(sub(sub(lgammaf(add(a, b)), lgammaf(a)), lgammaf(b)),
-                  add(mul(a, logf(x)), mul(b, logf(sub(Float32(1), x)))))
-    var bt = expf(lbt)
-    if x < div(add(a, Float32(1)), add(add(a, b), Float32(2))):
-        return div(mul(bt, _betacf(a, b, x)), a)
-    return sub(Float32(1), div(mul(bt, _betacf(b, a, sub(Float32(1), x))), b))
-
-
-def gammaincc(a: Float32, x: Float32) -> Float32:
-    """The regularized upper incomplete gamma Q(a, x)."""
-    if x <= Float32(0):
-        return Float32(1)
-    var gln = lgammaf(a)
-    if x < add(a, Float32(1)):
-        var ap = a
-        var s = div(Float32(1), a)
-        var del_ = s
-        for _ in range(SF_ITERS):
-            ap = add(ap, Float32(1))
-            del_ = mul(del_, div(x, ap))
-            s = add(s, del_)
-            if abs(del_) < mul(abs(s), SF_EPS):
-                break
-        return sub(Float32(1), mul(s, expf(sub(sub(mul(a, logf(x)), x), gln))))
-    var b = add(sub(x, a), Float32(1))
-    var c = div(Float32(1), SF_TINY)
-    var d = div(Float32(1), b)
-    var h = d
-    for i in range(1, SF_ITERS + 1):
-        var an = mul(sub(Float32(0), Float32(i)), sub(Float32(i), a))
-        b = add(b, Float32(2))
-        d = add(mul(an, d), b)
-        if abs(d) < SF_TINY:
-            d = SF_TINY
-        c = add(b, div(an, c))
-        if abs(c) < SF_TINY:
-            c = SF_TINY
-        d = div(Float32(1), d)
-        var del_ = mul(d, c)
-        h = mul(h, del_)
-        if abs(sub(del_, Float32(1))) < SF_EPS:
-            break
-    return mul(expf(sub(sub(mul(a, logf(x)), x), gln)), h)
+# TOMBSTONE-NOTE (lane w530-t1, 2026-12-20): `lgammaf` (a forward to core/special_scalar.mojo), `_betacf`, `betainc` and
+# `gammaincc` (Numerical Recipes' float32 incomplete beta and gamma) are deleted: the p-values below and the callers
+# that imported them (x_prep/scorecard.mojo, x_neighbors/spatial_autocorr.mojo, mcrisk/copula.mojo) call the
+# product's ONE incomplete beta and gamma, core/special_d64.mojo `sd_betainc_f32` / `sd_gammaincc_f32` (the public
+# `special.betainc` / `gammaincc` bodies in float64, rounded once to float32), on every column. Bits change for every
+# F and chi-square p-value; the tail digits a float32 continued fraction lost come back. Code recoverable at
+# c031103f36.
 
 
 def f_sf(dfn: Float32, dfd: Float32, fv: Float32) -> Float32:
-    """scipy.special.fdtrc: P(F > fv)."""
+    """scipy.special.fdtrc: P(F > fv) = I_{dfd / (dfd + dfn fv)}(dfd / 2, dfn / 2)."""
     if fv <= Float32(0):
         return Float32(1)
-    return betainc(mul(Float32(0.5), dfd), mul(Float32(0.5), dfn), div(dfd, add(dfd, mul(dfn, fv))))
+    return sd_betainc_f32(mul(Float32(0.5), dfd), mul(Float32(0.5), dfn), div(dfd, add(dfd, mul(dfn, fv))))
 
 
 def f_classif_unit(t: Int, f: FP, q: IP):
@@ -285,4 +192,4 @@ def chi2_unit(t: Int, f: FP, q: IP):
         st(f, p(q, 6) + c, canonical_nan())
         return
     st(f, p(q, 5) + c, chi)
-    st(f, p(q, 6) + c, gammaincc(mul(Float32(0.5), Float32(K - 1)), mul(Float32(0.5), chi)))
+    st(f, p(q, 6) + c, sd_gammaincc_f32(mul(Float32(0.5), Float32(K - 1)), mul(Float32(0.5), chi)))

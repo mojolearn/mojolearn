@@ -8,7 +8,7 @@ One test, test_scvi_samplers, runs four independent units across host cores (eac
   - unit 0, core/special_scalar.mojo against float64 references at 0.5, 1, 2, 3.5, 7.5, 40: lgamma within 4e-6
     absolute plus 4e-7 relative, digamma within 2e-6 absolute plus 1e-6 relative, trigamma within 2e-6 absolute
     plus 2e-6 relative; the `_pos` and checked forms give the same words on (0, inf); the decomposition and
-    preprocessing families' entries (x_decomp/cells.mojo lgamma / digamma, x_prep lgammaf / digammaf) give the
+    preprocessing families' entries (x_decomp/cells.mojo lgamma / digamma, x_prep digammaf) give the
     checked form's words, and 0 for x <= 0 in the decomposition family.
   - unit 1, gamma_sample: 4096 draws at (alpha, rate) = (0.4, 2), (3, 0.5) and (40, 1) have means within 5 % and
     variances within 15 % of alpha / rate and alpha / rate^2; the same (seed, counter) gives the same words.
@@ -34,7 +34,6 @@ from core.special_scalar import (
     special_lgamma, special_digamma, special_trigamma, special_lgamma_pos, special_digamma_pos,
 )
 from x_decomp.cells import lgamma as decomp_lgamma, digamma as decomp_digamma
-from x_prep.stats import lgammaf
 from x_prep.mutual_info import digammaf
 from autograd.tape import Tape
 from autograd.rankn import ShapeN
@@ -111,7 +110,7 @@ def run_scalars() raises -> List[Float32]:
         _close("trigamma(" + String(pts[k]) + ")", tg, _trigamma64(pts[k]), 2e-6, 2e-6)
         _require(special_lgamma_pos(x) == lg and special_digamma_pos(x) == dg, "the _pos and checked forms differ")
         _require(decomp_lgamma(x) == lg and decomp_digamma(x) == dg, "the decomposition family's entries differ")
-        _require(lgammaf(x) == lg and digammaf(x) == dg, "the preprocessing family's entries differ")
+        _require(digammaf(x) == dg, "the preprocessing family's digamma differs")  # lane w530-t1: lgammaf deleted
         out.append(lg)
         out.append(dg)
         out.append(tg)

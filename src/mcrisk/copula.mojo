@@ -56,7 +56,7 @@ from mcrisk.streams import (
 from mcrisk.sampling import mc_gamma, mc_exponential, GAMMA_FREE_AT
 from checks.numerics import ftz, identical_sin, identical_exp64
 from core.special_scalar import special_lgamma
-from x_prep.stats import betainc
+from core.special_d64 import sd_betainc_f32  # lane w530-t1: the one incomplete beta (x_prep/stats.mojo betainc deleted)
 
 comptime COP_GAUSS = 0
 comptime COP_T = 1
@@ -172,7 +172,7 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
 @always_inline
 def t_cdf(x: Float32, df: Float32) -> Float32:
     var z = mc_q(df, mc_a(df, mc_m(x, x)))
-    var tail = mc_m(Float32(0.5), betainc(mc_m(Float32(0.5), df), Float32(0.5), z))
+    var tail = mc_m(Float32(0.5), sd_betainc_f32(mc_m(Float32(0.5), df), Float32(0.5), z))
     return mc_s(Float32(1), tail) if x > Float32(0) else tail
 
 

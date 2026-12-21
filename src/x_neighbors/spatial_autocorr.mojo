@@ -51,7 +51,7 @@ from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
 from x_neighbors.spatial_psort import ps_sort_pairs, PS_FILL_REPLICATES
 from x_prep.common import key
 from x_prep.prims import add, sub, mul, div, sqrtf
-from x_prep.stats import gammaincc
+from core.special_d64 import sd_gammaincc_f32  # lane w530-t1: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
 from x_prep.markers import _f32, rg_bh_part_unit, rg_bh_scan_unit, rg_adjust_unit, rg_bh_blocks, RG_ADJ_BONFERRONI
 from core.resample_index_map import draw_permutation_key, permutation_key_lt, resample_key, key_join, key_lo, key_hi
 from resample.resample_intervals import permutation_bounds, permutation_pvalue_of_counts
@@ -519,11 +519,11 @@ def _sa_acc(t: Int, g: GA):
 def _sa_tail(z: Float32, alt: Int, doubled: Bool) -> Float32:
     """The normal p-value of z. Squidpy's rule (alt < 0): the tail on z's side, `1 - Phi(z)` for z > 0 else
     `Phi(z)`, doubled when `two_tailed`; else 'two-sided', 'less' (Phi(z)), 'greater' (1 - Phi(z)). The tail
-    beyond |z| is Q(1/2, z^2 / 2) / 2 (x_prep/stats.mojo `gammaincc`, as x_prep/markers.mojo's normal p-value),
+    beyond |z| is Q(1/2, z^2 / 2) / 2 (core/special_d64.mojo `sd_gammaincc_f32`, the one incomplete gamma, as x_prep/markers.mojo's normal p-value),
     so no tail is formed by a subtraction from 1. NaN in, NaN out."""
     if z != z:
         return _nan()
-    var beyond = mul(Float32(0.5), gammaincc(Float32(0.5), mul(Float32(0.5), mul(z, z))))
+    var beyond = mul(Float32(0.5), sd_gammaincc_f32(Float32(0.5), mul(Float32(0.5), mul(z, z))))
     var p: Float32
     if alt == SA_ALT_TWO_SIDED:
         p = add(beyond, beyond)
