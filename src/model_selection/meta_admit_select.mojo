@@ -640,6 +640,12 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     n_features_to_select, tol and direction. Once per admission."""
     var tail: List[Float64] = [Float64(mode)]
     if mode == RFE_MODE_FROM_MODEL:
+        # prefit=True stays refused, in words naming the supported form (lane w550-a2a, audited): a META kind holds no
+        # fitted nested state handed in by the caller. The one copy of a fitted state into a new nested state is the
+        # saved-model save body then its load body (core/archive_member_*.mojo), which no META kind runs today:
+        # ensemble/meta_admit.mojo "PREFIT ... IS NOT HERE" (CalibratedClassifierCV's cv='prefit' and StackingClassifier's
+        # are refused the same way). The conformal wrappers' prefit (conformal/conformal_member.mojo
+        # `_conformalize_estimator`) holds a C state of its own, a different owner, not the META plan store.
         if _truthy(_given(e, keys, values, String("prefit"))):
             raise Error("NotImplementedError: mojolearn: SelectFromModel(prefit=True) is not supported: fit the "
                         + "selector with prefit=False (it fits a clone of the estimator on the data given to fit)")
