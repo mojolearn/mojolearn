@@ -1,0 +1,175 @@
+diff --git a/bindings/causal_lm_public_door.mojo b/bindings/causal_lm_public_door.mojo
+index 82b9268001..e16238255d 100644
+--- a/bindings/causal_lm_public_door.mojo
++++ b/bindings/causal_lm_public_door.mojo
+@@ -61,7 +61,7 @@ from bindings.generation_buffers_door import (
+ )
+ from bindings.native_array_snapshot_door import native_array_slots, NativeArrayAdmission
+ from core.generation_policy_impl import GenerationSamplingScratch
+-from core.generation_kv_policy import GenerationReadControl, GENERATION_NATIVE_ENGINE_FORCE
++from core.generation_kv_policy import GenerationReadControl, GENERATION_NATIVE_ENGINE_FORCE, GENERATION_NATIVE_ENGINE_OFF
+ from core.hostptr import f32_ptr, i32_ptr
+ from core.sha256 import Sha256
+ from core.native_archive_write import NativeArchiveMember, archive_owned, archive_text_bytes
+@@ -1847,12 +1847,12 @@ def _use_native_generation_engine(mut mods: NativeModules, words: CausalModelWor
+     # Select once at a public operation boundary, never in the token/layer
+     # loop. No failed native admission/execution is caught and retried through
+     # the object route: a selected engine keeps its original refusal semantics.
+-    # -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE (was the run-time
+-    # MOJOLEARN_GENERATION_NATIVE_ENGINE=1, default auto).
++    # -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE / _OFF (was the run-time
++    # MOJOLEARN_GENERATION_NATIVE_ENGINE=1 / 0, default auto).
+     comptime if GENERATION_NATIVE_ENGINE_FORCE:
+         return True
+-    # TOMBSTONE: MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 070015d016.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF.ab-outcome-2.patch
++    comptime if GENERATION_NATIVE_ENGINE_OFF:
++        return False
+     # TOMBSTONE: MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF (removed without measurement: plumbing, rule 2026-11-22; the by-name CPython entry calls ran the same compiled entries with the same words) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NEURAL_NATIVE_DISPATCH_OFF.patch; record in docs/TOMBSTONES.md.
+     # The model half is typed (`causal_engine_candidate`: a local fp32 model
+diff --git a/core/generation_kv_policy.mojo b/core/generation_kv_policy.mojo
+index e545f2ddec..932f49e04c 100644
+--- a/core/generation_kv_policy.mojo
++++ b/core/generation_kv_policy.mojo
+@@ -12,6 +12,7 @@ from std.sys.compile import is_defined
+ #   -D MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT  route resident
+ #   -D MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE  route native_engine
+ #   -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE         engine "1" (was ENGINE=1)
++#   -D MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF           engine "0" (was ENGINE=0)
+ comptime EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE = is_defined["MOJOLEARN_EXPERIMENT_SAMPLING_KV_UPLOAD_REUSE"]()
+ comptime _ROUTE_RESIDENT = is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT"]()
+ comptime _ROUTE_NATIVE_ENGINE = is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE"]()
+@@ -23,9 +24,10 @@ comptime EXPERIMENT_GENERATION_ROUTE: StaticString = (
+     )
+ )
+ comptime GENERATION_NATIVE_ENGINE_FORCE = is_defined["MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE"]()
+-# TOMBSTONE: MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 070015d016.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF.ab-outcome-2.patch
+-comptime GENERATION_NATIVE_ENGINE: StaticString = "1" if GENERATION_NATIVE_ENGINE_FORCE else "auto"
++comptime GENERATION_NATIVE_ENGINE_OFF = is_defined["MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF"]()
++comptime GENERATION_NATIVE_ENGINE: StaticString = (
++    "1" if GENERATION_NATIVE_ENGINE_FORCE else ("0" if GENERATION_NATIVE_ENGINE_OFF else "auto")
++)
+ 
+ 
+ struct GenerationKVUploadPolicy(Copyable, Movable):
+@@ -76,5 +78,8 @@ struct GenerationReadControl(Copyable, Movable):
+         comptime assert Int(_ROUTE_RESIDENT) + Int(_ROUTE_NATIVE_ENGINE) <= 1, (
+             "at most one MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_* define"
+         )
++        comptime assert not (GENERATION_NATIVE_ENGINE_FORCE and GENERATION_NATIVE_ENGINE_OFF), (
++            "MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE and _OFF are exclusive"
++        )
+         self.engine_setting = String(GENERATION_NATIVE_ENGINE)
+         self.route = String(EXPERIMENT_GENERATION_ROUTE)
+diff --git a/python/mojolearn/tests/test_generation_engine_admission.py b/python/mojolearn/tests/test_generation_engine_admission.py
+index 695fb03973..606d34f5e4 100644
+--- a/python/mojolearn/tests/test_generation_engine_admission.py
++++ b/python/mojolearn/tests/test_generation_engine_admission.py
+@@ -5,14 +5,13 @@ import hashlib
+ import numpy as np
+ import pytest
+ from mojolearn.tests.test_generation_native import load_fixture, DEVICE
+-from mojolearn.tests._build_arms import two_build_compare
++from mojolearn.tests._build_arms import built_with, two_build_compare
+ 
+ # The generation switches are build defines since lane envgate-neural-lm
+ # (2026-11-15). The engine arms are the default wheel ("auto") and -D
+-# MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE ("1"), compared with each other
+-# through MOJOLEARN_TWO_BUILD_RECORD / _REFERENCE (python/mojolearn/tests/_build_arms.py).
+-# TOMBSTONE: MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 070015d016.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF.ab-outcome-2.patch
++# MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE ("1"), and the reference is the -D
++# MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF wheel, compared through
++# MOJOLEARN_TWO_BUILD_RECORD / _REFERENCE (python/mojolearn/tests/_build_arms.py).
+ # On a GPU the resident forward takes this fixture, so the engine admission is
+ # checked on the CPU install.
+ # TOMBSTONE: MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 1e8aa88da1.
+@@ -31,6 +30,11 @@ def _words(logits, tokens):
+ def test_default_dispatch_constructs_native_engine_owners(tmp_path):
+     model = load_fixture(tmp_path, "llama")
+     prompt = np.array([[1, 3]], dtype="i4")
++    if built_with("MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF"):
++        expected_logits = np.asarray(model.forward(prompt)).copy()
++        expected_tokens = np.asarray(model.stream(prompt, 2).read(2)).copy()
++        two_build_compare("generation_engine_admission", _words(expected_logits, expected_tokens))
++        return
+     state = model.allocate_state(1, 5)
+     actual = np.asarray(model.forward(prompt, state)).copy()
+     assert state.positions == 2
+diff --git a/python/mojolearn/tests/test_resident_sampling_policy.py b/python/mojolearn/tests/test_resident_sampling_policy.py
+index 3da64c22d0..19f0ece7ed 100644
+--- a/python/mojolearn/tests/test_resident_sampling_policy.py
++++ b/python/mojolearn/tests/test_resident_sampling_policy.py
+@@ -3,9 +3,11 @@
+ 
+ These compare candidate routes, never the old FP64 sequence. The routes are
+ build defines since lane envgate-neural-lm (2026-11-15), so the candidate is a
+-wheel built with -D MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32 (engine
+-"auto"), and the host-policy reference (engine "1") is a second wheel that
+-adds -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE. Run this file on both with
++wheel built with -D MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32 and
++-D MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF (what the former autouse fixture set
++in the environment), and the host-policy reference (engine "1") is a second
++wheel that swaps in -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE. Run this file
++on both with
+ MOJOLEARN_TWO_BUILD_RECORD / _REFERENCE (python/mojolearn/tests/_build_arms.py).
+ Compile-only delivery leaves execution and cross-vendor identity pending.
+ """
+@@ -29,15 +31,13 @@ pytestmark = [
+ ]
+ # TOMBSTONE: MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 1e8aa88da1.
+ # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF.ab-outcome-2.patch
+-# TOMBSTONE: MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 070015d016.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF.ab-outcome-2.patch
+ 
+ 
+ @pytest.mark.parametrize("uniform,temperature,top_k,top_p", [
+     (False, 0.7, 0, 0.83), (False, 1.3, 17, 0.95), (True, 1.0, 4, 0.75),
+     (False, 1e-45, 0, 1e-320),
+ ])
+-@requires_build(FP32)
++@requires_build(FP32, "MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF")
+ def test_candidate_matches_host_policy_and_chunk_checkpoint(
+         tmp_path, uniform, temperature, top_k, top_p):
+     model = load_fixture(tmp_path, "llama", uniform=uniform)
+@@ -83,7 +83,7 @@ def test_legacy_checkpoint_does_not_adopt_enabled_policy(tmp_path):
+     np.testing.assert_array_equal(np.asarray(resumed.read(3)), expected)
+ 
+ 
+-@requires_build(FP32)
++@requires_build(FP32, "MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF")
+ def test_candidate_failure_releases_lease_and_preserves_completed_count(tmp_path):
+     model = load_fixture(tmp_path, "llama", uniform=True)
+     stream = model.stream(np.array([[33, 34]], dtype="i4"), 5,
+@@ -103,7 +103,7 @@ def test_candidate_failure_releases_lease_and_preserves_completed_count(tmp_path
+                         greedy=False, seed=7, top_k=4).read(2).shape == (1, 2)
+ 
+ 
+-@requires_build(FP32)
++@requires_build(FP32, "MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF")
+ @pytest.mark.parametrize("temperature,top_p", [(0.8, 0.83), (1e-45, 1e-320)])
+ def test_exposed_parameter_fallback_keeps_candidate_policy(tmp_path, temperature, top_p):
+     model = load_fixture(tmp_path, "llama", uniform=False)
+@@ -119,7 +119,7 @@ def test_exposed_parameter_fallback_keeps_candidate_policy(tmp_path, temperature
+     assert stream.state_dict()["sampling_policy"] == "mojolearn.sampling.fp32-compensated.v1"
+ 
+ 
+-@requires_build(FP32)
++@requires_build(FP32, "MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF")
+ def test_candidate_eos_and_padding_match_host_policy(tmp_path):
+     # The host words are the -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE wheel's
+     # run of this test (two_build_compare); within a build, eos and padding hold.
+@@ -139,8 +139,9 @@ def test_candidate_eos_and_padding_match_host_policy(tmp_path):
+ @requires_build(FP32)
+ @pytest.mark.parametrize("temperature,top_p", [(0.7, 0.83), (1e-45, 1e-320)])
+ def test_candidate_native_engine_uses_same_policy(tmp_path, temperature, top_p):
+-    # Engine "auto" against engine "1": the FP32 wheel and the FP32 wheel with
+-    # -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE record and compare the same words.
++    # Engine "0" against engine "1": the -D MOJOLEARN_GENERATION_NATIVE_ENGINE_OFF
++    # and -D MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE wheels (both with FP32)
++    # record and compare the same words.
+     model = load_fixture(tmp_path, "llama", uniform=False)
+     prompt = np.array([[1, 3], [2, 4]], dtype="i4")
+     options = dict(greedy=False, seed=123, top_k=17, top_p=top_p, temperature=temperature)

@@ -1,0 +1,199 @@
+diff --git a/checks/mode_policy.mojo b/checks/mode_policy.mojo
+index 699a3a2313..fd47012f3b 100644
+--- a/checks/mode_policy.mojo
++++ b/checks/mode_policy.mojo
+@@ -86,9 +86,8 @@ The matrix-units route (the default of `fast` on NVIDIA and AMD)
+   (base 2.4e-7, expected of TF32 operands). NVIDIA only (AGENTS.md part 8); AMD takes the same source untimed
+   (Andrew, 2026-11-20: a win on NVIDIA is the default on every vendor without its own measurement). Sample: one
+   run per arm. Limits: no AMD or Apple timing; the size rule's constants are reasoned, not measured.
+-  The old `fast` route (every product on the exact FP32 kernels, row off; `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`)
+-  was deleted 2026-11-25 (lane fable-followups; A/B job nvc1-0005, NVIDIA L40S: median 1.00 over 13 cells, not a
+-  winner; docs/TOMBSTONES.md). `identical` builds are untouched: the row is False under the
++  The old `fast` route (every product on the exact FP32 kernels, row off) is
++  `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`. `identical` builds are untouched: the row is False under the
+   contract on every column and the route is not compiled.
+ 
+   TOMBSTONES (2026-11-20, lane fx-verdicts6, the same A/B; docs/TOMBSTONES.md "A/B abf2 verdicts"):
+@@ -209,10 +208,10 @@ comptime POLICY_COLUMN = _policy_column()
+ # The contract: does this build promise the same bits on every vendor?
+ comptime CONTRACT_IDENTICAL = POLICY_BUILD == POLICY_BUILD_IDENTICAL
+ 
+-# The old `fast` route of the matrix-units row (every product on the exact FP32 kernels, the row's bit cleared):
+-# TOMBSTONE: MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF (NOT A WINNER: the old exact-FP32 route of a fast build, arm fast-matrix-units-off, A/B job nvc1-0005 NVIDIA L40S, wheel 0becfc8f6b33, one run per arm: median 1.00 over 13 cells, 4 faster / 4 flat / 5 slower, 0.88..1.37; the route arm fast-rows 0.94 on the same base) deleted 2026-11-25 by lane/fable-followups; code recoverable at b3be410e92.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF.patch; record in docs/TOMBSTONES.md.
+-# The define is refused in core/experiment_guards_neural.mojo.
++# The old `fast` route of the matrix-units row: `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF` keeps every product on
++# the exact FP32 kernels and clears the row's bit (the B arm of the promotion; the numbers are in the module
++# docstring). It relaxes nothing, so it is legal in every build and is not a row define.
++comptime _GEMM_MATRIX_UNITS_OFF = is_defined["MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF"]()
+ # The columns of the route: MAX `linalg.matmul` has NVIDIA (sm80 / sm90 / sm100: TF32 operands for fp32 inputs
+ # unless `use_tf32=False`), AMD CDNA (MFMA 16x16x4 for fp32) and Apple backends (max.modular.com,
+ # api/mojo/linalg/matmul/gpu, read 2026-11-19). The route is TAKEN on NVIDIA and AMD. On Apple the products
+@@ -250,14 +249,18 @@ comptime ROW_FLUSH_OFF = _row(POLICY_ROW_FLUSH_OFF, is_defined["MOJOLEARN_MODE_F
+ comptime ROW_VENDOR_MATH = _row(POLICY_ROW_VENDOR_MATH, is_defined["MOJOLEARN_MODE_FAST_VENDOR_MATH"]())
+ # Matrix units: the large neural products on the vendor's matrix unit (TF32 operands on NVIDIA, fp32 MFMA on
+ # AMD). The default of a fast-rows build on those two columns (`policy_row_default`); the row define sets the
+-# bit on any column of a fast build. (The `_OFF` define that cleared the default is deleted: TOMBSTONE above.)
+-comptime ROW_MATRIX_UNITS = _row(POLICY_ROW_MATRIX_UNITS, is_defined["MOJOLEARN_MODE_FAST_MATRIX_UNITS"]())
++# bit on any column of a fast build; `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF` clears the default.
++comptime _MATRIX_UNITS_ROW_DEFINED = is_defined["MOJOLEARN_MODE_FAST_MATRIX_UNITS"]()
++comptime ROW_MATRIX_UNITS = _row(POLICY_ROW_MATRIX_UNITS, _MATRIX_UNITS_ROW_DEFINED) and (
++    _MATRIX_UNITS_ROW_DEFINED or not _GEMM_MATRIX_UNITS_OFF
++)
+ # The route of the row (the table in the module docstring): True in a fast-rows build (never the legacy fast
+ # set, whose products are the old vendor arms, and never under the contract, where the row is False) on the
+-# NVIDIA or AMD column. gemm/fast_matrix_units.mojo imports it;
++# NVIDIA or AMD column, unless the `_OFF` define keeps the old route. gemm/fast_matrix_units.mojo imports it;
+ # no other module reads a define of the row. Resolved once, at compile time: no call pays a lookup.
+ comptime ROUTE_GEMM_MATRIX_UNITS = (
+     POLICY_BUILD == POLICY_BUILD_FAST_ROWS and ROW_MATRIX_UNITS and _MATRIX_UNITS_COLUMN
++    and not _GEMM_MATRIX_UNITS_OFF
+ )
+ # Waits: only the waits whose removal can move a bit.
+ comptime ROW_WAITS_ELIDED = _row(POLICY_ROW_WAITS_ELIDED, is_defined["MOJOLEARN_MODE_FAST_WAITS_ELIDED"]())
+diff --git a/checks/native_tests/gemm_matrix_units.mojo b/checks/native_tests/gemm_matrix_units.mojo
+index 91ea62ddab..e4b39f6e83 100644
+--- a/checks/native_tests/gemm_matrix_units.mojo
++++ b/checks/native_tests/gemm_matrix_units.mojo
+@@ -14,7 +14,7 @@ route closed, which the route never reaches):
+ 
+ plus a neighbouring non-square shape, a product under the size rule and a bias column sum.
+ 
+-IN A BUILD WITH THE ROUTE (a `fast` build on NVIDIA or AMD), for a
++IN A BUILD WITH THE ROUTE (a `fast` build on NVIDIA or AMD, without `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`), for a
+ product the size rule takes:
+   1. every cell is within `matrix_units_cell_bound(sum_k |a_k b_k|, k)` of the FP32 cell: both operands of
+      every term truncated to TF32 (2 * 2^-10 + 2^-20 of the absolute sum) plus the FP32 fold allowance;
+diff --git a/core/experiment_guards_neural.mojo b/core/experiment_guards_neural.mojo
+index 79dce3cc13..ecf15c3f81 100644
+--- a/core/experiment_guards_neural.mojo
++++ b/core/experiment_guards_neural.mojo
+@@ -1220,19 +1220,14 @@ def _check_configuration() -> Bool:
+     # ---- end lane fx-verdicts5
+     # ---- lane fx-verdicts6 (2026-11-20): verdicts of A/B abf2 (NVIDIA L40S host 79f003b8e8ae, wheel e41b5148b24d, job nvc-ab-20261120T224801Z-458a59)
+     # MOJOLEARN_GEMM_FAST_MATRIX_UNITS=<kind> (gemm/fast_matrix_units.mojo, checks/mode_policy.mojo): kind 3 (every neural-dispatch caller) is the default route of a fast-rows build on NVIDIA and AMD; the tiers are deleted (TOMBSTONE beside the route constant, experiments/removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS.tiers.patch). The old opt-in name is refused so a stale build line does not silently mean a tier.
+-    comptime assert not is_defined["MOJOLEARN_GEMM_FAST_MATRIX_UNITS"](), "promoted 2026-11-20 (lane/fx-verdicts6, A/B abf2 NVIDIA L40S, wheel e41b5148b24d, job nvc-ab-20261120T224801Z-458a59, one run per arm, arm fast-matrix-units-tf32-all: 12 of 13 cells faster, 0 slower, median 0.93, mlp fit 0.96-0.97, lm-train-step 0.82, quality equal): the matrix-units route is the default of a fast build (-D MOJOLEARN_MODE_FAST_ROWS) on NVIDIA and AMD and has no tiers (value 1, median 0.96, is deleted); drop the define (the old exact route, MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF, is deleted too: 2026-11-25, see docs/TOMBSTONES.md)"
++    comptime assert not is_defined["MOJOLEARN_GEMM_FAST_MATRIX_UNITS"](), "promoted 2026-11-20 (lane/fx-verdicts6, A/B abf2 NVIDIA L40S, wheel e41b5148b24d, job nvc-ab-20261120T224801Z-458a59, one run per arm, arm fast-matrix-units-tf32-all: 12 of 13 cells faster, 0 slower, median 0.93, mlp fit 0.96-0.97, lm-train-step 0.82, quality equal): the matrix-units route is the default of a fast build (-D MOJOLEARN_MODE_FAST_ROWS) on NVIDIA and AMD and has no tiers (value 1, median 0.96, is deleted); drop the define, or build the old exact route with -D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF"
+     # TOMBSTONE: MOJOLEARN_GEMM_FAST_BF16_UNITS (DOMINATED, A/B abf2 NVIDIA L40S, wheel e41b5148b24d, job nvc-ab-20261120T224801Z-458a59, one run per arm: median 0.96 but mlp-clf/taxi infer 8.49 -> 15.82 ms, 1.86, gemm max_rel_err 2.2e-3; slower than the TF32 route on every cell) deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
+     # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch; record in docs/TOMBSTONES.md.
+     comptime assert not is_defined["MOJOLEARN_GEMM_FAST_BF16_UNITS"](), "removed 2026-11-20 (lane/fx-verdicts6, A/B abf2 NVIDIA L40S, wheel e41b5148b24d, job nvc-ab-20261120T224801Z-458a59, one run per arm; DOMINATED: median 0.96 but mlp-clf/taxi infer 8.49 -> 15.82 ms, 1.86, gemm max_rel_err 2.2e-3; slower than the TF32 route on every cell): the bf16 matrix-unit products of a fast build; the TF32 matrix-units route is the default; see docs/TOMBSTONES.md"
+     # ---- end lane fx-verdicts6
+     # ---- lane inv-bf16-kernel (2026-11-20): MOJOLEARN_GEMM_FAST_BF16_RESIDENT (gemm/fast_bf16_resident.mojo: bf16 matrix-unit products over resident bf16 operands; default off, A/B owed on the kernel-clock rows) is a relaxation of `fast` only.
+-    comptime assert (not is_defined["MOJOLEARN_GEMM_FAST_BF16_RESIDENT"]()) or (is_defined["MOJOLEARN_MODE_FAST_ROWS"]()), "MOJOLEARN_GEMM_FAST_BF16_RESIDENT is legal only in a fast build with the matrix-units route (-D MOJOLEARN_MODE_FAST_ROWS); a build that promises identical bits never takes bf16 operands"
++    comptime assert (not is_defined["MOJOLEARN_GEMM_FAST_BF16_RESIDENT"]()) or (is_defined["MOJOLEARN_MODE_FAST_ROWS"]() and not is_defined["MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF"]()), "MOJOLEARN_GEMM_FAST_BF16_RESIDENT is legal only in a fast build with the matrix-units route (-D MOJOLEARN_MODE_FAST_ROWS, without MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF); a build that promises identical bits never takes bf16 operands"
+     # ---- end lane inv-bf16-kernel
+-    # ---- lane fable-followups (2026-11-25): the old exact route of the matrix-units row
+-    # TOMBSTONE: MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF (NOT A WINNER: the old exact-FP32 route of a fast build, arm fast-matrix-units-off, A/B job nvc1-0005 NVIDIA L40S, wheel 0becfc8f6b33, one run per arm: median 1.00 over 13 cells, 4 faster / 4 flat / 5 slower, 0.88..1.37; the route arm fast-rows 0.94 on the same base) deleted 2026-11-25 by lane/fable-followups; code recoverable at b3be410e92.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF.patch; record in docs/TOMBSTONES.md.
+-    comptime assert not is_defined["MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF"](), "removed 2026-11-25 (lane/fable-followups, A/B job nvc1-0005 NVIDIA L40S, wheel 0becfc8f6b33, one run per arm, arm fast-matrix-units-off: median 1.00 over 13 cells, 4 faster / 4 flat / 5 slower, 0.88..1.37; not a winner against the matrix-units route, arm fast-rows 0.94 on the same base): the exact FP32 route of a fast build; the matrix-units route is the only fast form; see docs/TOMBSTONES.md"
+-    # ---- end lane fable-followups
+     # ---- lane fx-verdicts7 (2026-11-21): verdicts of A/B abn9 (NVIDIA L40S host 79f003b8e8ae, wheel 3880db30a6af, job nvc-ab-20261121T003518Z-d38466)
+     # TOMBSTONE: MOJOLEARN_PROGRAM_RUN_ENTRY (LOSER, A/B abn9 NVIDIA L40S, wheel 3880db30a6af, job nvc-ab-20261121T003518Z-d38466, one run per arm: neural/program-run 0.551 -> 0.603 ms, 1.10 arm/base) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
+     # Restore: git apply experiments/removed/MOJOLEARN_PROGRAM_RUN_ENTRY.fx-verdicts7.patch; record in docs/TOMBSTONES.md.
+diff --git a/gemm/fast_bf16_resident.mojo b/gemm/fast_bf16_resident.mojo
+index d91604d408..543412776f 100644
+--- a/gemm/fast_bf16_resident.mojo
++++ b/gemm/fast_bf16_resident.mojo
+@@ -5,7 +5,7 @@
+ EXPERIMENT `-D MOJOLEARN_GEMM_FAST_BF16_RESIDENT`, default OFF, A/B owed with quality beside every time
+ (docs/apple-fast/EXPERIMENTS.md; arm `fast-bf16-resident` of bench/results/paper_compare/owed-pre0867.json, rows
+ `kernel-clock-units-*`). Legal only in a `fast` build with the matrix-units route (`-D MOJOLEARN_MODE_FAST_ROWS` on
+-the NVIDIA or AMD column): in a build that promises identical bits the
++the NVIDIA or AMD column, no `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`): in a build that promises identical bits the
+ define is a compile error (here and in core/experiment_guards_neural.mojo).
+ 
+ WHY A NEW ARM. The deleted arm `MOJOLEARN_GEMM_FAST_BF16_UNITS` (docs/TOMBSTONES.md, A/B abf2: median 0.96, dominated by
+@@ -64,7 +64,7 @@ def _bf16_resident_checked() -> Bool:
+     """The compile-time refusal outside a fast build with the matrix-units route. True when the arm is on."""
+     comptime assert (
+         (not _BF16_RESIDENT_DEFINED) or GEMM_FAST_MATRIX_UNITS
+-    ), "MOJOLEARN_GEMM_FAST_BF16_RESIDENT is legal only in a fast build with the matrix-units route (-D MOJOLEARN_MODE_FAST_ROWS on the NVIDIA or AMD column); never in a build that promises identical bits"
++    ), "MOJOLEARN_GEMM_FAST_BF16_RESIDENT is legal only in a fast build with the matrix-units route (-D MOJOLEARN_MODE_FAST_ROWS on the NVIDIA or AMD column, without MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF); never in a build that promises identical bits"
+     return _BF16_RESIDENT_DEFINED
+ 
+ 
+diff --git a/gemm/fast_matrix_units.mojo b/gemm/fast_matrix_units.mojo
+index 834e8457cf..535d516be3 100644
+--- a/gemm/fast_matrix_units.mojo
++++ b/gemm/fast_matrix_units.mojo
+@@ -4,8 +4,7 @@
+ (lane fx-fast-matrix-units, 2026-11-19; the default of `fast` since 2026-11-20, lane fx-verdicts6).
+ 
+ DEFAULT ON in a `fast` build (`-D MOJOLEARN_MODE_FAST_ROWS`) on the NVIDIA and AMD columns; the old route (every
+-product on the exact FP32 kernels, `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`) was deleted 2026-11-25 (lane
+-fable-followups, A/B job nvc1-0005: median 1.00 over 13 cells, not a winner; TOMBSTONE in checks/mode_policy.mojo).
++product on the exact FP32 kernels) is `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`. One switch, on or off.
+ 
+ PROMOTED on A/B abf2 (2026-11-20, NVIDIA L40S host 79f003b8e8ae, base wheel e41b5148b24d, base and arm back to
+ back in one job nvc1-0001, R2 tag nvc-ab-20261120T224801Z-458a59, one run per arm, full datasets; arm
+@@ -99,8 +98,7 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
+ 
+ #: The route: matrix-unit products for the large neural FP32 GEMMs of a `fast` build on NVIDIA and AMD. One
+ #: compile-time constant, the row's route in checks/mode_policy.mojo (default on there since A/B abf2, the numbers
+-#: in the module docstring; the `_OFF` define of the old exact route is deleted, TOMBSTONE in checks/mode_policy.mojo).
+-#: False under the
++#: in the module docstring; `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF` keeps the exact FP32 route). False under the
+ #: contract, in the legacy fast set, on Apple and on the host.
+ comptime GEMM_FAST_MATRIX_UNITS = ROUTE_GEMM_MATRIX_UNITS
+ 
+diff --git a/gemm/neural_dispatch.mojo b/gemm/neural_dispatch.mojo
+index 5873bc3976..d43bcf525f 100644
+--- a/gemm/neural_dispatch.mojo
++++ b/gemm/neural_dispatch.mojo
+@@ -25,8 +25,8 @@ from gemm.experiments.neural_profile import (
+ )
+ from gemm.experiments.neural_switches import ROLE_PROJECTION,ROLE_HEAD,ROLE_WGRAD
+ # The matrix-units route of a `fast` build on NVIDIA and AMD (gemm/fast_matrix_units.mojo: DEFAULT there since
+-# 2026-11-20, A/B abf2, median 0.93 over 13 cells, quality equal; the `_OFF` define of the
+-# old exact route is deleted 2026-11-25, TOMBSTONE in checks/mode_policy.mojo). False on every other build, identical builds included.
++# 2026-11-20, A/B abf2, median 0.93 over 13 cells, quality equal; -D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF keeps the
++# exact route). False on every other build, identical builds included.
+ from gemm.fast_matrix_units import (
+     GEMM_FAST_MATRIX_UNITS,matrix_units_takes,matrix_units_workspace_floats,matrix_units_gemm_into,
+ )
+diff --git a/sequence/exec_device.mojo b/sequence/exec_device.mojo
+index 8a65916bd4..e5ff594c13 100644
+--- a/sequence/exec_device.mojo
++++ b/sequence/exec_device.mojo
+@@ -1445,8 +1445,8 @@ struct DeviceExec(Exec, Movable):
+         # recoverable at 06d1e8ff34.
+         # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch
+         # The matrix-units route (DEFAULT in a `fast` build on NVIDIA and AMD since 2026-11-20: A/B abf2, mlp fits
+-        # 0.96-0.97, infers 0.85-0.95, quality equal; the `_OFF` define of the old exact route is deleted
+-        # 2026-11-25, TOMBSTONE in checks/mode_policy.mojo; never compiled in an identical build): a large plain dense product with row-major operands runs
++        # 0.96-0.97, infers 0.85-0.95, quality equal; -D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF keeps the exact
++        # route; never compiled in an identical build): a large plain dense product with row-major operands runs
+         # the matrix-unit product, FP32 accumulation (sequence/gemm_matrix_units_route.mojo: the rule, what is not
+         # routed, the error bound). An epilogue opcode then runs its follower in FP32 as OP_GEMM_EPI_TAIL on the
+         # stored words, the launch pair of the packed route below. After the split-K and coop tests above, which
+diff --git a/sequence/gemm_matrix_units_route.mojo b/sequence/gemm_matrix_units_route.mojo
+index 24128a457a..4e18de5f07 100644
+--- a/sequence/gemm_matrix_units_route.mojo
++++ b/sequence/gemm_matrix_units_route.mojo
+@@ -6,7 +6,7 @@ The sequence executor's side of the matrix-units route of a `fast` build on NVID
+ (gemm/fast_matrix_units.mojo: what the route is, where it is compiled, the error bound, the size rule). DEFAULT
+ there since 2026-11-20 (lane fx-verdicts6, A/B abf2 on the NVIDIA L40S, arm fast-matrix-units-tf32-all: the MLP
+ rows that run through this executor, mlp-clf and mlp-reg fit 0.96-0.97 and infer 0.85-0.95, quality equal);
+-the `_OFF` define of the old exact route is deleted (2026-11-25, TOMBSTONE in checks/mode_policy.mojo). Where the route constant is False (every
++`-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF` keeps the exact route. Where the route constant is False (every
+ identical build) nothing here is compiled into a launch and `DeviceExec._launch` is unchanged.
+ 
+ WHAT MOVES. A plain dense GEMM launch of the executor (OP_GEMM, OP_GEMM_EPI, OP_AGK_GEMM_EPI: the forward and
+diff --git a/tools/test_measure_owed.py b/tools/test_measure_owed.py
+index 9a39200576..4fa9c8f4d3 100644
+--- a/tools/test_measure_owed.py
++++ b/tools/test_measure_owed.py
+@@ -558,10 +558,9 @@ class CommittedOwed(unittest.TestCase):
+         # relaxation of `fast` names MOJOLEARN_MODE_FAST_ROWS with it (checks/mode_policy.mojo `_row`)
+         from release_github_build import normalize_defines
+         doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
+-        # lane fx-verdicts6, 2026-11-20: the matrix-units route is the default of the fast set. Its old path
+-        # (MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF), the one family name that meant something only in a fast set, was
+-        # deleted 2026-11-25 (lane fable-followups, docs/TOMBSTONES.md); only the row defines are left here.
+-        rows = ("MOJOLEARN_MODE_FAST_",)
++        # lane fx-verdicts6, 2026-11-20: the matrix-units route is the default of the fast set; its old path
++        # (MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF) is the one family name left, and means something only in a fast set
++        rows = ("MOJOLEARN_MODE_FAST_", "MOJOLEARN_GEMM_FAST_MATRIX_UNITS")
+         for name, arm in doc["b_arms"].items():
+             if arm["owed"] != "RUN" or arm.get("env"):
+                 continue

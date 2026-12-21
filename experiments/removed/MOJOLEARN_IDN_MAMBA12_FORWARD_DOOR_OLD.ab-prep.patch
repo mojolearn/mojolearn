@@ -1,0 +1,297 @@
+diff --git a/autograd/block_step_ops.mojo b/autograd/block_step_ops.mojo
+index 85367a8697..44edc7f9f7 100644
+--- a/autograd/block_step_ops.mojo
++++ b/autograd/block_step_ops.mojo
+@@ -204,13 +204,20 @@ comptime _M12_HOLD = not IDN_MAMBA12_FORWARD_COPIES_OLD and _MAMBA_X_IN_PLACE
+ #: every stage: no output bit moves on any vendor or the host column. The
+ #: same switch also decides the stateless forward's door
+ #: (bindings/causal_lm_public_door.mojo `causal_mamba_stateless_run`: one
+-#: direct call from the neural door with a held table entry). Every held
+-#: set (`_M12_HOLD`) is an arena set.
++#: direct call from the neural door with a held table entry).
++#: `-D MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD` keeps lane
++#: fix-mamba12-forward-exec's form (B arm of the owed A/B,
++#: bench/results/paper_compare/owed-pre0867.json row fix-mamba-forward-doors):
++#: separately allocated stages (Mamba-1: one wait when built), one fill per
++#: stage on reuse, the word upload and write on every fresh call, and the
++#: neural door -> causal layer door -> table chain. L40S candidate
++#: ba08dac006 vs 0.8.55: mamba1-forward 3.83 vs 3.43 ms, mamba2-forward
++#: 6.31 vs 5.57 ms (before that lane).
+ # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at ddf9b022e1.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD (removed without measurement: plumbing, rule 2026-11-22; lane fix-mamba12-forward-exec's held form: separately allocated stages, one fill per stage on reuse, the word upload and write on every fresh call, the four-hop door chain; same kernels, same launch order, same zeros) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
++comptime IDN_MAMBA12_FORWARD_DOOR_OLD = is_defined["MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD"]()
++comptime _M12_HELD_ARENA = _M12_HOLD and not IDN_MAMBA12_FORWARD_DOOR_OLD
+ 
+ #: Lane fx-mamba-decode-arena (2026-11-18, ideas-neural-speed ideas 2 and 7):
+ #: what this switch decides is whether a Mamba-2 / Mamba-3 decode token (an
+@@ -534,7 +541,7 @@ struct _M1Block(Movable):
+     #: with the constructor's zeros (`_m1_held_take`), and their float count
+     var held: Optional[MambaDeviceStages]
+     var held_n: Int
+-    #: lane fix-mamba-forward-doors: the one
++    #: lane fix-mamba-forward-doors (IDN_MAMBA12_FORWARD_DOOR_OLD off): the one
+     #: arena `held`'s stages are views of (re-zeroed with one fill)
+     var held_arena: Optional[MambaArena]
+     #: lane x56d: the last RECORDED run (`mamba_step_train_run`): its token
+@@ -901,7 +908,7 @@ struct BlockStepScratch(Movable):
+     #: (`held`) for the next run of the same shape. Set by the per-call
+     #: block programs (mamba/impl/mamba_block_program.mojo).
+     var keep_stages: Bool
+-    #: lane fix-mamba-forward-doors: the
++    #: lane fix-mamba-forward-doors (IDN_MAMBA12_FORWARD_DOOR_OLD off): the
+     #: current run is a fresh (discard-state) per-call forward whose caller
+     #: rewrites the carried words before any reader (`zero_state` /
+     #: `load_state`, mamba/impl/mamba_block_program.mojo), so a held
+@@ -1252,31 +1259,37 @@ def _m1_held_take(ctx: DeviceContext, mut sc: BlockStepScratch, e: Int, b: Int,
+     with the constructor's zeros in stream order (no allocation, no wait),
+     else a new set (a held set of another shape is parked, not freed, while
+     the stream may still read it). Lane fix-mamba-forward-doors
+-    (header): the set is views of one held
++    (IDN_MAMBA12_FORWARD_DOOR_OLD off, header): the set is views of one held
+     arena, built with one allocation and one fill and re-zeroed with one
+     fill (0.8.55's `_mamba1_run_arena`)."""
+     if sc.m1[e].held:
+         var prev = sc.m1[e].held.take()
+         sc.m1[e].held_n = 0
+         if prev.b == b and prev.l == l:
+-            if sc.m1[e].held_arena:
+-                # ONE fill: every stage view's zeros (the arena's own
+-                # constructor fill), in stream order, no wait
+-                sc.m1[e].held_arena.value().base.enqueue_fill(Float32(0.0))
++            comptime if _M12_HELD_ARENA:
++                if sc.m1[e].held_arena:
++                    # ONE fill: every stage view's zeros (the arena's own
++                    # constructor fill), in stream order, no wait
++                    sc.m1[e].held_arena.value().base.enqueue_fill(Float32(0.0))
++                else:
++                    prev.rezero()
+             else:
+                 prev.rezero()
+             return prev^
+         sc.make_room(ctx)
+         sc.parked_m1.append(prev^)
+-    # a previous set's arena (another shape, or a run that failed between
+-    # take and hold) is parked, not freed, while the stream may read it
+-    if sc.m1[e].held_arena:
+-        sc.make_room(ctx)
+-        sc.parked_arena.append(sc.m1[e].held_arena.take())
+-    var arena = MambaArena(ctx, MambaArena.total(_m1_stage_sizes(b, l, dims), MAMBA_GUARD), MAMBA_GUARD)
+-    var fresh = MambaDeviceStages(ctx, b, l, dims, arena)
+-    sc.m1[e].held_arena = arena^
+-    return fresh^
++    comptime if _M12_HELD_ARENA:
++        # a previous set's arena (another shape, or a run that failed between
++        # take and hold) is parked, not freed, while the stream may read it
++        if sc.m1[e].held_arena:
++            sc.make_room(ctx)
++            sc.parked_arena.append(sc.m1[e].held_arena.take())
++        var arena = MambaArena(ctx, MambaArena.total(_m1_stage_sizes(b, l, dims), MAMBA_GUARD), MAMBA_GUARD)
++        var fresh = MambaDeviceStages(ctx, b, l, dims, arena)
++        sc.m1[e].held_arena = arena^
++        return fresh^
++    else:
++        return MambaDeviceStages(ctx, b, l, dims)
+ 
+ 
+ def _m2_held_take(ctx: DeviceContext, mut sc: BlockStepScratch, e: Int, b: Int, l: Int, q0: Int,
+@@ -1288,22 +1301,28 @@ def _m2_held_take(ctx: DeviceContext, mut sc: BlockStepScratch, e: Int, b: Int,
+         sc.m2[e].held_n = 0
+         sc.m2[e].h_in_held = False
+         if prev.b == b and prev.l == l and prev.q0 == q0:
+-            if sc.m2[e].held_arena:
+-                # ONE fill for the 28 stage views (fix-mamba-forward-doors)
+-                sc.m2[e].held_arena.value().base.enqueue_fill(Float32(0.0))
++            comptime if _M12_HELD_ARENA:
++                if sc.m2[e].held_arena:
++                    # ONE fill for the 28 stage views (fix-mamba-forward-doors)
++                    sc.m2[e].held_arena.value().base.enqueue_fill(Float32(0.0))
++                else:
++                    prev.rezero()
+             else:
+                 prev.rezero()
+             return prev^
+         sc.make_room(ctx)
+         sc.parked_m2.append(prev^)
+-    # lane fix-mamba-forward-doors: one arena (0.8.55's `_mamba2_run_arena`)
+-    if sc.m2[e].held_arena:
+-        sc.make_room(ctx)
+-        sc.parked_arena.append(sc.m2[e].held_arena.take())
+-    var arena = MambaArena(ctx, MambaArena.total(_m2_stage_sizes(b, l, q0, dims), MAMBA_GUARD), MAMBA_GUARD)
+-    var fresh = Mamba2DeviceStages(ctx, b, l, q0, dims, arena)
+-    sc.m2[e].held_arena = arena^
+-    return fresh^
++    comptime if _M12_HELD_ARENA:
++        # lane fix-mamba-forward-doors: one arena (0.8.55's `_mamba2_run_arena`)
++        if sc.m2[e].held_arena:
++            sc.make_room(ctx)
++            sc.parked_arena.append(sc.m2[e].held_arena.take())
++        var arena = MambaArena(ctx, MambaArena.total(_m2_stage_sizes(b, l, q0, dims), MAMBA_GUARD), MAMBA_GUARD)
++        var fresh = Mamba2DeviceStages(ctx, b, l, q0, dims, arena)
++        sc.m2[e].held_arena = arena^
++        return fresh^
++    else:
++        return Mamba2DeviceStages(ctx, b, l, q0, dims)
+ 
+ 
+ def _m2_call_stages(ctx: DeviceContext, mut blk: _M2Block, b: Int, l: Int, dims: Mamba2Dims) raises -> Mamba2DeviceStages:
+@@ -1461,9 +1480,13 @@ def _run_m2(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts
+             ref hb = sc.m2[e]
+             mamba2_block_forward(ctx, held, hb.st, hb.w, x, b, l, fs[0], fs[1], trace, String("ops.step"))
+             _block_out(ctx, ex, y_out, y_host, held.residual_out, n)
+-            # lane fix-mamba-forward-doors: a fresh per-call forward's
+-            # caller rewrites the word before any reader (`skip_words`)
+-            if not skip_words:
++            comptime if _M12_HELD_ARENA:
++                # lane fix-mamba-forward-doors: a fresh per-call forward's
++                # caller rewrites the word before any reader (`skip_words`)
++                if not skip_words:
++                    var held_words: List[Int] = [hb.st.buf_len]
++                    _write_words(ex, bufs[3], held_words)
++            else:
+                 var held_words: List[Int] = [hb.st.buf_len]
+                 _write_words(ex, bufs[3], held_words)
+             hb.held_n = _sum_floats(_m2_stage_sizes(b, l, q0, dims))
+diff --git a/bindings/causal_lm_public_door.mojo b/bindings/causal_lm_public_door.mojo
+index c7fff2edaa..7264d2a926 100644
+--- a/bindings/causal_lm_public_door.mojo
++++ b/bindings/causal_lm_public_door.mojo
+@@ -52,7 +52,7 @@ from bindings.causal_keys_unpack import causal_keys
+ from core.causal_layer_run import (
+     CausalLayerRoute, CausalLayerRequest, CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2,
+ )
+-from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP, IDN_MAMBA12_FORWARD_COPIES_OLD
++from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP, IDN_MAMBA12_FORWARD_COPIES_OLD, IDN_MAMBA12_FORWARD_DOOR_OLD
+ from std.memory import unsafe_memcpy, unsafe_memset_zero
+ from core.generation_buffers_impl import generation_bytes_copy
+ from bindings.generation_buffers_door import (
+@@ -1021,11 +1021,13 @@ def causal_layer_stateless_plan(kind: String, entries: PythonObject) raises -> B
+ #: fields dict check, the state-namespace and `_resident_session` getattr
+ #: probes of a None state, the (tier, vendor) dict reads and table read).
+ #: The same addresses and words reach the same table call: no bit moves.
++#: `-D MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD` (autograd/block_step_ops.mojo,
++#: the one Mamba-1/2 switch of this lane) keeps the four-hop chain (B arm of
++#: the owed A/B, bench/results/paper_compare/owed-pre0867.json row
++#: fix-mamba-forward-doors).
+ # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at f1c5239d24.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.expdel2-02-base.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD (removed without measurement: plumbing, rule 2026-11-22; the four-hop neural door -> causal_layer_run_fields -> _causal_layer_run_bound -> table chain to the same table call) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+ 
+ 
+ def causal_mamba_entry(entries: PythonObject) raises -> EntryRef:
+@@ -1036,7 +1038,7 @@ def causal_mamba_entry(entries: PythonObject) raises -> EntryRef:
+ 
+ def causal_mamba_stateless_run(mut mods: NativeModules, fields: PythonObject, entry: EntryRef, kind: String, d: Int,
+     prepared: PythonObject, x: PythonObject) raises -> PythonObject:
+-    """Lane fix-mamba-forward-doors: the
++    """Lane fix-mamba-forward-doors (IDN_MAMBA12_FORWARD_DOOR_OLD off): the
+     stateless Mamba-1/2 device forward (`causal_layer_stateless_plan`) as one
+     table call through `entry` (held by the caller's plan) over the prepared
+     layer: x, the weights, zero state addresses (the device program runs
+diff --git a/bindings/neural_block_public_door.mojo b/bindings/neural_block_public_door.mojo
+index 9901bac743..e40368c9f2 100644
+--- a/bindings/neural_block_public_door.mojo
++++ b/bindings/neural_block_public_door.mojo
+@@ -45,6 +45,7 @@ from providers.python.mamba3_prefill_session_pyapi_door import (
+ from core.mamba_state_entry_table import Mamba3StateRoute
+ from bindings.causal_lm_public_door import _causal_array_guard
+ from bindings.causal_lm_public_door import causal_mamba_entry, causal_mamba_stateless_run
++from autograd.block_step_ops import IDN_MAMBA12_FORWARD_DOOR_OLD
+ from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_call
+ from core.causal_layer_run import CausalLayerRoute
+ from providers.python.generation_metadata_pyapi_door import causal_layer_route
+@@ -135,8 +136,8 @@ struct NativeBlockPlan(Movable, Writable):
+     # vendor and Mamba-1 profile are fixed for a plan, so it is decided here
+     # once (hot-path audit 2026-11-13: it read two entry words per call).
+     var stateless_forward: Bool
+-    # Lane fix-mamba-forward-doors (bindings/causal_lm_public_door.mojo
+-    # `causal_mamba_stateless_run`): the Mamba state entry a stateless
++    # Lane fix-mamba-forward-doors (IDN_MAMBA12_FORWARD_DOOR_OLD,
++    # bindings/causal_lm_public_door.mojo): the Mamba state entry a stateless
+     # forward calls, resolved at the plan's first stateless forward and held
+     # (word 0 until then).
+     var mamba_entry: EntryRef
+@@ -1125,18 +1126,18 @@ def _neural_plain(mut mods: NativeModules, owner: NativeBlockExecution, x: Pytho
+                 # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at f1c5239d24.
+                 # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.expdel2-02-base.patch; record in docs/TOMBSTONES.md.
+                 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-                # TOMBSTONE: MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-                # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA12_FORWARD_DOOR_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+-                # lane fix-mamba-forward-doors: one direct call with the
+-                # plan's prepared layer and held Mamba entry
+-                if nplan.layer is not None:
+-                    if nplan.mamba_entry.word == 0:
+-                        nplan.mamba_entry = causal_mamba_entry(nplan.entries)
+-                    var direct = causal_mamba_stateless_run(mods, owner.fields, nplan.mamba_entry, nplan.kind,
+-                        nplan.d_model, nplan.layer, x)
+-                    if locked:
+-                        lock_lease.release()
+-                    return direct
++                comptime if not IDN_MAMBA12_FORWARD_DOOR_OLD:
++                    # lane fix-mamba-forward-doors: one direct call with the
++                    # plan's prepared layer and held Mamba entry (the
++                    # causal_layer_run_fields hop is the B arm)
++                    if nplan.layer is not None:
++                        if nplan.mamba_entry.word == 0:
++                            nplan.mamba_entry = causal_mamba_entry(nplan.entries)
++                        var direct = causal_mamba_stateless_run(mods, owner.fields, nplan.mamba_entry, nplan.kind,
++                            nplan.d_model, nplan.layer, x)
++                        if locked:
++                            lock_lease.release()
++                        return direct
+                 var fresh_result = _neural_layer_run(mods, owner, x, PythonObject(None), step, True)
+                 if locked:
+                     lock_lease.release()
+diff --git a/mamba/impl/mamba_block_program.mojo b/mamba/impl/mamba_block_program.mojo
+index 095c10960e..d0ff972b11 100644
+--- a/mamba/impl/mamba_block_program.mojo
++++ b/mamba/impl/mamba_block_program.mojo
+@@ -53,7 +53,7 @@ from autograd.block_step_ops import (
+     OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE, BLOCK_PART_WORDS,
+     block_weight_sizes, block_state_sizes, block_int_words, block_step_words, block_step_reports_to_host,
+     block_buffer_view, block_part_floats, block_offsets, block_guard, mamba_step_train_run, mamba_step_backward,
+-    mamba_step_run_host, IDN_MAMBA12_FORWARD_COPIES_OLD, _M12_HOLD,
++    mamba_step_run_host, IDN_MAMBA12_FORWARD_COPIES_OLD, _M12_HELD_ARENA,
+ )
+ from core.shared_slot import SharedSlot
+ 
+@@ -117,7 +117,7 @@ struct MambaBlockProgram(Movable):
+     #: the weight epoch at the last weight load (lane x45c: the version key)
+     var epoch: Int
+     #: lane fix-mamba-forward-doors (autograd/block_step_ops.mojo
+-    #: `_M12_HOLD`): the device words tensor is known to hold
++    #: IDN_MAMBA12_FORWARD_DOOR_OLD): the device words tensor is known to hold
+     #: zeros (written by the constructor or `zero_state`, and no run or load
+     #: wrote it since), so `zero_state` needs no upload of the zero words
+     var q_zero: Bool
+@@ -233,7 +233,7 @@ struct MambaBlockProgram(Movable):
+         view.enqueue_fill(Float32(0))
+         var k = block_int_words(self.code)
+         if k > 0:
+-            comptime if _M12_HOLD:
++            comptime if _M12_HELD_ARENA:
+                 # lane fix-mamba-forward-doors: the device words already hold
+                 # zeros (`q_zero`): only the resident entry's host integers
+                 # take them, no upload (the per-call fresh forward's word
+@@ -336,7 +336,7 @@ struct MambaBlockProgram(Movable):
+         # autograd/block_step_ops.mojo `_run_m2`), which leaves them as
+         # `zero_state` wrote them
+         var words_kept = False
+-        comptime if _M12_HOLD:
++        comptime if _M12_HELD_ARENA:
+             words_kept = (self.code == OPS_M2_STEP and l > 1 and self.s.steps.keep_stages
+                           and self.s.steps.skip_words)
+         if not words_kept:
+@@ -592,7 +592,7 @@ def mamba_block_call(
+         # lane fix-mamba-forward-doors: a fresh call's words are rewritten by
+         # the next call's zero_state / load_state before any reader, so its
+         # held Mamba-2 run writes none (BlockStepScratch.skip_words)
+-        comptime if _M12_HOLD:
++        comptime if _M12_HELD_ARENA:
+             p[].s.steps.skip_words = fresh
+         try:
+             p[].run(px, py, l, List[Int]())

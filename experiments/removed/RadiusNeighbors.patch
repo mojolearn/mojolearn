@@ -1,0 +1,1110 @@
+diff --git a/src/cluster/archive_unit_cluster.mojo b/src/cluster/archive_unit_cluster.mojo
+index d0c2361eb4..82106d6054 100644
+--- a/src/cluster/archive_unit_cluster.mojo
++++ b/src/cluster/archive_unit_cluster.mojo
+@@ -20,7 +20,7 @@ from cluster.archive_member_cluster import archive_save_hdbscan, archive_load_hd
+ # KMeans' model file (moved unchanged from glm/archive_unit_linear.mojo with its row, lane untangle2-map O4)
+ from cluster.archive_member_cluster import archive_save_kmeans, archive_load_kmeans
+ from neighbors.archive_member_neighbors import (
+-    archive_save_knn, archive_load_knn, archive_load_radius, archive_save_ivf, archive_load_ivf,
++    archive_save_knn, archive_load_knn, archive_save_radius, archive_load_radius, archive_save_ivf, archive_load_ivf,
+     archive_save_ann, archive_load_ann, archive_ann_table,
+ )
+ 
+@@ -46,9 +46,8 @@ def archive_save_unit_cluster(plan: MemberPlan, record: MemberSchemaRecord, stat
+         return archive_save_knn(plan, record, state, 1)
+     if name == "KNeighborsRegressor":
+         return archive_save_knn(plan, record, state, 2)
+-    # (TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10) deleted 2026-12-20 by lane w520-s2; its save
+-    # `archive_save_radius` is recoverable at the lane's parent commit 064887f131. NearestNeighbors saves as
+-    # mojolearn-knn-1; a saved mojolearn-radius-1 file still loads, as a NearestNeighbors, below.)
++    if name == "RadiusNeighbors":
++        return archive_save_radius(plan, record, state)  # lane lack-b2
+     if name == "IVFIndex":
+         return archive_save_ivf(plan, record, state)  # lane lack-b2
+     if name == "IVFPQIndex" or name == "CagraIndex" or name == "IVFSQIndex" or name == "IVFRaBitQIndex":
+@@ -93,7 +92,7 @@ def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String,
+         if saved == "KNeighborsRegressor":
+             return archive_load_knn(members, 2)
+         raise _not_held(saved, tag)
+-    if tag == "mojolearn-radius-1":  # lane lack-b2; w520-s2: a RadiusNeighbors file loads as NearestNeighbors (plan P10)
++    if tag == "mojolearn-radius-1":  # lane lack-b2
+         if saved != "RadiusNeighbors":
+             raise _not_held(saved, tag)
+         return archive_load_radius(members)
+diff --git a/src/cluster/neighbors_member.mojo b/src/cluster/neighbors_member.mojo
+index 463c4e8520..5e95fc816c 100644
+--- a/src/cluster/neighbors_member.mojo
++++ b/src/cluster/neighbors_member.mojo
+@@ -17,8 +17,7 @@ query and reused by every later one, as the estimator's own door does). No
+ kernel is touched.
+ 
+ Lane mf-member8 (2026-11-23): NearestNeighbors (kind 2) and RadiusNeighbors
+-(kind 3; merged into kind 2 by lane w520-s2, plan P10, and refused at NEW
+-since) are FIT + EXPORT members (no predict: their kneighbors / radius
++(kind 3) are FIT + EXPORT members (no predict: their kneighbors / radius
+ graphs are not member operations). Their fit is the estimator's own: the
+ fitted points ARE X (bindings/neighbors_knn_native_door.mojo `_nn_fit`: the
+ metric input check, nothing else; providers/python/radius_public_lifecycle_
+@@ -30,9 +29,8 @@ as a final estimator (RFE with no elimination round, scikit-learn's
+ `n_samples_fit_`, `n_features_in_` as the estimator's own fit writes them.
+ 
+ MEMBER_OP_NEW parameters (Float64 words, count 6): [0] kind (0
+-KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors (3, the
+-merged RadiusNeighbors, is refused); kind 2 reads only [2], -1 for no metric
+-input check;
++KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors, 3
++RadiusNeighbors; kinds 2 and 3 read only [2], -1 for no metric input check;
+ 4 RadiusNeighborsClassifier and 5 RadiusNeighborsRegressor, THE DOOR ROUTE
+ only, lane L4f: NB_KIND_RADIUS_* below the imports; 6 IVFIndex's resident
+ index, THE IVF KIND, lane IVF: core/neighbors_ivf_words.mojo and the section
+@@ -348,10 +346,6 @@ comptime NB_QUERY_INDEX_SCAN = 7
+ #: NB_QUERY_RADIUS_GRAPH (`radius_neighbors_graph`, a RESULT). 8 and 9: after the highest code (7, above).
+ comptime NB_QUERY_RADIUS_NEIGHBORS = 8
+ comptime NB_QUERY_RADIUS_GRAPH = 9
+-#: w520-s2 (scikit-learn alignment): `kneighbors_graph(X, n_neighbors=None, mode='connectivity')` of the k-NN kinds'
+-#: member form (`_member_kneighbors_graph`), a RESULT in the radius graph's three blocks (CSR starts, int32 columns,
+-#: float32 data). 10: after the highest code (9, above).
+-comptime NB_QUERY_KNEIGHBORS_GRAPH = 10
+ #: THE FAMILY WORD's bits of the family queries.
+ comptime NB_KN_RBC = 8
+ comptime NB_RADIUS_SELF = 16
+@@ -686,21 +680,6 @@ def _effective_metric_code(spelled: Int, p: Float64) -> Int:
+     return 6 + variant  # chebyshev, linf
+ 
+ 
+-def knn_effective_metric_code(code: Int, p: Float64) -> Int:
+-    """The k-NN kinds' (0 KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors) brute-force metric code
+-    with scikit-learn's minkowski rule applied (w520-s2; sklearn/neighbors/_base.py `_fit`, effective_metric_):
+-    metric='minkowski' (or 'lp', code KNN_DIST_LP) at p = 2 is 'euclidean' (KNN_DIST_L2_SQRT_EXPANDED) and at p = 1
+-    'manhattan' (KNN_DIST_L1), so the default metric='minkowski', p=2 runs the euclidean body, never the generic
+-    power form; any other code or p is returned as given. The same code is `effective_metric_`'s text code (the
+-    schema's k-NN "text_codes" are indexed by the brute-force code). One compare, once per NEW and once per query."""
+-    if code == KNN_DIST_LP:
+-        if p == 2.0:
+-            return KNN_DIST_L2_SQRT_EXPANDED
+-        if p == 1.0:
+-            return KNN_DIST_L1
+-    return code
+-
+-
+ def _reports_reset(slot: _SlotPtr):
+     """The query reports unset (a new state, every fit and import): Python's holder dict is emptied after every
+     fit (bindings/mojolearn/neighbors.py `_mojolearn_after_fit`). The predict notices go with them."""
+@@ -727,7 +706,7 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
+     var state = NeighborsMemberSlot()
+     state.regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
+     state.kind = Int(words[0])
+-    state.unsupervised = words[0] == 2.0
++    state.unsupervised = words[0] == 2.0 or words[0] == 3.0
+     state.k = Int(words[1])
+     state.metric = Int(words[2])
+     state.metric_arg = words[3]
+@@ -739,15 +718,7 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
+     state.rbc = algorithm == 1
+     # the radius kinds (3, 4, 5) pack the ball cover's own code (their schema's spellings); the k-NN kinds the
+     # brute-force code, whose cover row is looked up once here
+-    if state.kind <= 2:
+-        # w520-s2: scikit-learn's minkowski rule (`knn_effective_metric_code`) and `effective_metric_` /
+-        # `effective_metric_params_` of the k-NN kinds, once here (-1: no metric input check, no effective metric)
+-        state.metric = knn_effective_metric_code(state.metric, words[3])
+-        if state.metric >= 0:
+-            state.effective[0] = Int32(state.metric)
+-            if state.metric == KNN_DIST_LP:
+-                state.metric_params.append(words[3])  # {'p': p} for minkowski at any p but 1 and 2
+-    state.rbc_metric = Int(words[2]) if state.kind >= 3 else _rbc_code(state.metric)
++    state.rbc_metric = Int(words[2]) if state.kind >= 3 else _rbc_code(Int(words[2]))
+     if member_form and (state.kind == NB_KIND_RADIUS_CLASSIFIER or state.kind == NB_KIND_RADIUS_REGRESSOR):
+         # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
+         # the cover's code in the low bits, `effective_metric_`'s text code once here
+@@ -795,6 +766,8 @@ def _name(slot: _SlotPtr) -> String:
+         return slot[].name.copy()
+     if slot[].kind == 2:
+         return String("NearestNeighbors")
++    if slot[].kind == 3:
++        return String("RadiusNeighbors")
+     if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
+         return String("RadiusNeighborsClassifier")
+     if slot[].kind == NB_KIND_RADIUS_REGRESSOR:
+@@ -2004,8 +1977,7 @@ def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+     if slot[].fp:
+         _door_fp_query(slot, call, operation, Int(words[1]), Int(words[4]))
+         return
+-    # (w520-s2: scikit-learn's minkowski rule on this call's metric word, as at NEW; one compare per call)
+-    var dist = KnnDistWords(knn_effective_metric_code(Int(words[2]), words[3]), words[3], Int(words[4]))
++    var dist = KnnDistWords(Int(words[2]), words[3], Int(words[4]))
+     var folded = (family & NB_QUERY_FOLD) != 0
+     var x = call[].x
+     var rows = call[].row_index.rows if folded else x.rows
+@@ -2111,8 +2083,7 @@ def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
+     var rbc = (family & NB_KN_RBC) != 0
+     # ONE BODY (lane M-NBR): the search and its refusals are `_kneighbors_run`'s, shared with the member form; the
+     # door's words, its index stamp and its minted-and-tested shared index as before.
+-    var used = _kneighbors_run(slot, call, estimator, k, rbc,
+-        KnnDistWords(knn_effective_metric_code(Int(words[2]), words[3]), words[3], Int(words[4])),
++    var used = _kneighbors_run(slot, call, estimator, k, rbc, KnnDistWords(Int(words[2]), words[3], Int(words[4])),
+         Int(words[5]), (call[].flags & MEMBER_X_UNTESTED) != 0, not slot[].index_scanned, True, call[].dst.data,
+         call[].y.data)
+     call[].value = Float64(used)
+@@ -2476,11 +2447,9 @@ def _member_family(slot: _SlotPtr, call: _CallPtr) raises:
+     elif which == NB_QUERY_RADIUS_NEIGHBORS:
+         _member_radius(slot, call, False)
+     elif which == NB_QUERY_RADIUS_GRAPH:
++        if slot[].kind == 3:
++            raise Error("AttributeError: 'RadiusNeighbors' object has no attribute 'radius_neighbors_graph'")
+         _member_radius(slot, call, True)
+-    elif which == NB_QUERY_KNEIGHBORS_GRAPH:
+-        if slot[].kind >= 3:
+-            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'kneighbors_graph'")
+-        _member_kneighbors_graph(slot, call)
+     else:
+         raise Error("member ABI: a k-NN member's member form has no family query " + String(which))
+ 
+@@ -2581,75 +2550,6 @@ def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
+     call[].value = Float64(used)
+ 
+ 
+-def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
+-    """THE MEMBER FORM OF `kneighbors_graph(X, n_neighbors=None, mode='connectivity')` (w520-s2, scikit-learn's
+-    KNeighborsMixin.kneighbors_graph; NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor): option words [0]
+-    n_neighbors (-1: None, the constructor's), [1] mode (0 'connectivity', 1 'distance'). ONE BODY: the search is
+-    `_member_kneighbors`' (its checks, words and refusals; the fingerprint and ball-cover routes included) into this
+-    call's own distance and id buffers, so the graph holds exactly kneighbors' answer. The CSR is THE RESULT the caller
+-    copies right after the call, in the radius graph's blocks (NEIGHBORS_BLOCK_CSR_STARTS int32 n_queries + 1 starts
+-    i * k, _CSR_IDS int32 fitted-row columns nearest first, _CSR_DATA float32 1.0 or the distance), shape (n_queries,
+-    n_samples_fit_). X is required (the constructor's search is over the fitted rows; X=None is not offered). Two
+-    buffers and one parallel pass over the n_queries x k entries per call; nothing per neighbour beyond the copy."""
+-    var estimator = _name(slot)
+-    if not slot[].fitted:
+-        raise Error("ValueError: mojolearn: call fit before kneighbors_graph")
+-    if not call[].x.given():
+-        raise Error("ValueError: mojolearn " + estimator + ": kneighbors_graph takes X, the query rows")
+-    var given = _option(call, 0, -1.0)
+-    var k = slot[].k if given < 0.0 else Int(given)
+-    var distance_mode = _option(call, 1, 0.0) != 0.0
+-    neighbor_k_admit(k, slot[].rows)
+-    var nq = call[].x.rows
+-    var total = nq * k
+-    var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
+-    var ids = List[Int64](length=max(total, 1), fill=Int64(0))
+-    var saved_dst = call[].dst
+-    var saved_y = call[].y
+-    call[].dst = MemberMatrix(Int(dist.unsafe_ptr()), nq, k, MEMBER_F32)
+-    call[].y = MemberMatrix(Int(ids.unsafe_ptr()), nq, k, MEMBER_I64)
+-    try:
+-        _member_kneighbors(slot, call)
+-    finally:
+-        call[].dst = saved_dst
+-        call[].y = saved_y
+-    _csr_drop(slot)
+-    var starts = List[Int32](length=nq + 1, fill=Int32(0))
+-    var cols32 = List[Int32](length=max(total, 1), fill=Int32(0))
+-    var data = List[Float32](length=max(total, 1), fill=Float32(1.0))
+-    var starts_ptr = _I32P(unsafe_from_address=Int(starts.unsafe_ptr()))
+-    var cols_ptr = _I32P(unsafe_from_address=Int(cols32.unsafe_ptr()))
+-    var data_ptr = _F32P(unsafe_from_address=Int(data.unsafe_ptr()))
+-    var ids_ptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr()))
+-    var dist_ptr = _F32P(unsafe_from_address=Int(dist.unsafe_ptr()))
+-    var tasks = max(host_predict_task_count_work(nq, total), 1)
+-    var chunk = host_predict_chunk(nq, tasks)
+-
+-    def _fill(t: Int) {imm starts_ptr, imm cols_ptr, imm data_ptr, imm ids_ptr, imm dist_ptr, imm nq, imm k, imm chunk, imm distance_mode}:
+-        var lo = t * chunk
+-        var hi = min(lo + chunk, nq)
+-        for i in range(lo, hi):  # member query: this task's query rows
+-            starts_ptr.unsafe_store(i + 1, Int32((i + 1) * k))
+-            for j in range(k):  # member query: the row's k neighbours, nearest first
+-                var at = i * k + j
+-                cols_ptr.unsafe_store(at, Int32(ids_ptr.unsafe_load(at)))
+-                if distance_mode:
+-                    data_ptr.unsafe_store(at, dist_ptr.unsafe_load(at))
+-
+-    if tasks <= 1:
+-        _fill(0)
+-    else:
+-        host_parallelize(_fill, tasks)
+-    _ = len(ids) + len(dist)  # read by the fill above
+-    slot[].csr_starts = starts^
+-    slot[].csr_ids32 = cols32^
+-    slot[].csr_data = data^
+-    slot[].csr_rows = nq
+-    slot[].csr_edges = total
+-    slot[].csr_graph = True
+-    call[].value = Float64(total)
+-
+-
+ def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, return_distance: Bool) raises:
+     """`_member_kneighbors` of a fingerprint-metric state (lane parity-large-a; the door's `knn_fp_kneighbors` body,
+     `_door_kneighbors`' fingerprint branch): the search, its int32 ids widened into the caller's int64 ids; the
+@@ -2775,14 +2675,14 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
+     var sort = _option(call, 2, 0.0) != 0.0
+     var distances = graph or second != 0.0
+     var connectivity = graph and second == 0.0
+-    if not graph and sort and not distances:
++    if not graph and kind != 3 and sort and not distances:
+         raise Error("ValueError: return_distance must be True if sort_results is True.")
+     if kind < 3 and not slot[].fp:
+         _rbc_refuse(slot, estimator)  # (a fingerprint metric searches by brute force: no cover metric)
+     var r = slot[].radius if given_radius < 0.0 else given_radius
+     neighbor_radius_admit(r)
+-    # (w520-s2: kind 3, RadiusNeighbors, merged into NearestNeighbors (plan P10): its own sort check and its kept self
+-    # entries for X=None are gone; X=None leaves each row out of its own neighbours, scikit-learn's rule, on every kind)
++    if kind == 3:
++        neighbor_sort_admit(sort, distances)
+     var self_query = not call[].x.given()
+     if not self_query:
+         _whole(call, estimator)
+@@ -2798,7 +2698,7 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
+     var edges = _radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist, distances)
+     var no_dist = len(dist) == 0  # none computed: the compaction below writes 1.0 into data no RESULT holds
+     _csr_drop(slot)
+-    var skip = self_query
++    var skip = self_query and kind != 3
+     if skip or graph:
+         # the self entries left out and / or the graph's int32 indices and data (neighbors/radius_vote.mojo: one
+         # parallel pass for the new starts, one for the kept entries)
+@@ -3712,8 +3612,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
+             return 0
+         # Kinds 4 / 5 (lane L4f): the radius estimators' door-route states.
+         # Kind 6 (lane IVF): THE IVF KIND (its words [1..5] are unread: 0, 0, 2.0, 0, 0).
+-        # (w520-s2: kind 3, RadiusNeighbors, was merged into kind 2, NearestNeighbors (plan P10): an unknown kind now)
+-        if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != Float64(
++        if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0 and words[0] != Float64(
+                 NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[0] != Float64(
+                 NB_KIND_IVF):
+             raise Error("member ABI: unknown k-NN member kind")
+@@ -3770,6 +3669,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
+         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+         if words[0] == 2.0:
+             raise Error("member ABI: NearestNeighbors has no predict")
++        if words[0] == 3.0:
++            raise Error("member ABI: RadiusNeighbors has no predict")
+         if words[0] >= Float64(NB_KIND_IVF):
+             raise Error("member ABI: IVFIndex and the ANN indexes have no predict (their search is a query)")
+         # The radius estimators (lane M-NBR): their member form answers as the k-NN kinds' (one column, or the class
+diff --git a/src/core/archive_member_entry.mojo b/src/core/archive_member_entry.mojo
+index b103975234..4976fe48cd 100644
+--- a/src/core/archive_member_entry.mojo
++++ b/src/core/archive_member_entry.mojo
+@@ -182,8 +182,8 @@ def archive_class_format(name: String) -> String:
+         return String("mojolearn-spectral-1")
+     if name == "NearestNeighbors" or name == "KNeighborsClassifier" or name == "KNeighborsRegressor":
+         return String("mojolearn-knn-1")
+-    # (w520-s2: RadiusNeighbors, merged into NearestNeighbors (plan P10), saves no mojolearn-radius-1 any more; the
+-    # reader still takes such a file as a NearestNeighbors)
++    if name == "RadiusNeighbors":
++        return String("mojolearn-radius-1")  # lane lack-b2
+     if name == "IVFIndex":
+         return String("mojolearn-ivf-flat-1")  # lane lack-b2
+     if name == "IVFPQIndex":
+diff --git a/src/core/native_archive_writer.mojo b/src/core/native_archive_writer.mojo
+index d49edbecc4..09a4b6378d 100644
+--- a/src/core/native_archive_writer.mojo
++++ b/src/core/native_archive_writer.mojo
+@@ -252,10 +252,19 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
+     return admitted^
+ 
+ 
+-# TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10) deleted 2026-12-20 by lane w520-s2: its writer
+-# `native_archive_radius_members` (`mojolearn-radius-1`) is recoverable at 064887f131; the reader
+-# (core/native_archive_reader.mojo native_archive_radius_plan) still loads such a file, as a NearestNeighbors.
+-# Restore: ~/mojolearn-evidence/experiments-removed/RadiusNeighbors.patch
++def native_archive_radius_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
++                                  radius: Float64, p: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
++    """RadiusNeighbors save (`mojolearn-radius-1`; read by
++    native_archive_radius_plan). `admitted` in name order: algorithm (text),
++    index, metric (text). Typed: head, radius <f8 [radius], p <f8 [p], meta
++    <i8 [n_features_in_, n_samples_fit_]."""
++    archive_head_named(admitted, "mojolearn-radius-1", estimator, fast)
++    var one: List[Float64] = [radius]
++    archive_add_named(admitted, archive_f64_words("radius", one))
++    var power: List[Float64] = [p]
++    archive_add_named(admitted, archive_f64_words("p", power))
++    archive_add_named(admitted, archive_i64_words("meta", meta))
++    return admitted^
+ 
+ 
+ def native_archive_embedding_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+@@ -356,23 +365,18 @@ def native_archive_agglomerative_members(var admitted: List[NativeArchiveMember]
+ 
+ 
+ def native_archive_knn_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+-                               p: Float64, meta: List[Int], radius: Float64) -> List[NativeArchiveMember]:
++                               p: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+     """NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor save
+     (`mojolearn-knn-1`; read by native_archive_knn_plan). `admitted` in name
+     order: algorithm (text), class_counts and classes (the classifier's
+     flattened labels, <i8), index, metric (text), weights (text: the
+     parameter, or "uniform" when it is None), y_cols (classifier and
+     regressor). Typed: head, p <f8 [p], meta <i8 [n_features_in_,
+-    n_samples_fit_, n_neighbors, query_tile, outputs_2d_, y_cols rows or 1].
+-    `radius` (w520-s2, NearestNeighbors only: its radius_neighbors' default radius, which RadiusNeighbors' file kept
+-    before the merge, plan P10): radius <f8 [radius] when given (>= 0); the reader takes a file without it as before."""
++    n_samples_fit_, n_neighbors, query_tile, outputs_2d_, y_cols rows or 1]."""
+     archive_head_named(admitted, "mojolearn-knn-1", estimator, fast)
+     var one: List[Float64] = [p]
+     archive_add_named(admitted, archive_f64_words("p", one))
+     archive_add_named(admitted, archive_i64_words("meta", meta))
+-    if radius >= 0.0:
+-        var r: List[Float64] = [radius]
+-        archive_add_named(admitted, archive_f64_words("radius", r))
+     return admitted^
+ 
+ 
+diff --git a/src/core/schema/layout/public_modules.json b/src/core/schema/layout/public_modules.json
+index bf95e917c0..c267a3ccb7 100644
+--- a/src/core/schema/layout/public_modules.json
++++ b/src/core/schema/layout/public_modules.json
+@@ -104,7 +104,7 @@
+       "conformal"
+     ],
+     "ConstantKernel": [
+-      "gaussian_process.kernels"
++      "gaussian_process"
+     ],
+     "ConstantLR": [
+       "training"
+@@ -424,7 +424,7 @@
+       "mamba"
+     ],
+     "Matern": [
+-      "gaussian_process.kernels"
++      "gaussian_process"
+     ],
+     "MaxAbsScaler": [
+       "preprocessing"
+@@ -436,7 +436,7 @@
+       "covariance"
+     ],
+     "MinMaxKernel": [
+-      "gaussian_process.kernels"
++      "gaussian_process"
+     ],
+     "MinMaxScaler": [
+       "preprocessing"
+@@ -570,9 +570,6 @@
+     "PredefinedSplit": [
+       "model_selection"
+     ],
+-    "Product": [
+-      "gaussian_process.kernels"
+-    ],
+     "Program": [
+       "ops"
+     ],
+@@ -589,7 +586,7 @@
+       "preprocessing"
+     ],
+     "RBF": [
+-      "gaussian_process.kernels"
++      "gaussian_process"
+     ],
+     "RBFSampler": [
+       "kernel_approximation",
+@@ -598,6 +595,9 @@
+     "RFE": [
+       "feature_selection"
+     ],
++    "RadiusNeighbors": [
++      "neighbors"
++    ],
+     "RadiusNeighborsClassifier": [
+       "neighbors"
+     ],
+@@ -745,14 +745,11 @@
+     "StudentTCopula": [
+       "mcrisk"
+     ],
+-    "Sum": [
+-      "gaussian_process.kernels"
+-    ],
+     "TSNE": [
+       "manifold"
+     ],
+     "TanimotoKernel": [
+-      "gaussian_process.kernels"
++      "gaussian_process"
+     ],
+     "TargetEncoder": [
+       "preprocessing"
+@@ -826,7 +823,7 @@
+       "survx"
+     ],
+     "WhiteKernel": [
+-      "gaussian_process.kernels"
++      "gaussian_process"
+     ],
+     "Worker": [
+       "cross_vendor"
+diff --git a/src/core/schema/neighbors.json b/src/core/schema/neighbors.json
+index cc0de771d9..53d745d824 100644
+--- a/src/core/schema/neighbors.json
++++ b/src/core/schema/neighbors.json
+@@ -10,7 +10,7 @@
+       "kind": 2,
+       "role": "transformer",
+       "doc": "Exact k-nearest-neighbor search.",
+-      "signature": ["*", "n_neighbors", "radius", "algorithm", "leaf_size", "metric", "p", "metric_params", "n_jobs", "query_tile", "device"],
++      "signature": ["n_neighbors", "query_tile", "*", "radius", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
+       "words": 8,
+       "fixed": {"0": 2.0},
+       "note": "lane M-NBR: THE MEMBER FORM's eight NEW words (cluster/neighbors_member.mojo): [6] the algorithm, negative (-1 brute, -2 the random ball cover; the member tells its form from the door's name words by the sign), [7] the default radius of radius_neighbors.",
+@@ -18,7 +18,7 @@
+         {
+           "name": "algorithm",
+           "type": "enum",
+-          "default": "auto",
++          "default": "brute",
+           "pack": {"word": 6},
+           "spellings": {"brute": -1, "auto": -1, "rbc": -2},
+           "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses.",
+@@ -31,13 +31,13 @@
+           ],
+           "stage": "fit",
+           "value": "str",
+-          "doc": "'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused."
++          "doc": "'brute' and 'auto' (which means 'brute') compare every pair; 'rbc' searches an exact random ball cover."
+         },
+         {
+           "name": "metric",
+           "type": "enum",
+           "fold": "lower",
+-          "default": "minkowski",
++          "default": "euclidean",
+           "pack": {"word": 2},
+           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+           "fast_spellings": {"haversine": 13},
+@@ -53,7 +53,7 @@
+           ],
+           "stage": "fit",
+           "value": "str",
+-          "doc": "Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used."
++          "doc": "Distance, by name."
+         },
+         {
+           "name": "p",
+@@ -144,7 +144,6 @@
+           "value": "int|None",
+           "doc": "Accepted for scikit-learn compatibility; ignored."
+         },
+-        {"name": "metric_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null, "refuse_text": "ValueError: mojolearn {estimator}: metric_params={repr} is refused: no metric here takes extra keywords; pass Minkowski's exponent as p", "kind_texts": ["TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", ""], "stage": "fit", "value": "dict|None", "note": "w520-s2 (scikit-learn alignment): as the radius estimators' metric_params (None and the empty dict accepted; a dict with keys refused in words naming p)", "doc": "Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p."},
+         {
+           "name": "device",
+           "type": "device",
+@@ -174,17 +173,6 @@
+            {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "old door parallel_neighbor_worker_door (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
+          ]},
+-        {"name": "kneighbors_graph", "doc": "The `n_neighbors` nearest fitted rows of each row of `X` as a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. The neighbors are exactly those `kneighbors(X, n_neighbors)` returns. X is required. Raises before fit and when `n_neighbors` is not between 1 and the number of fitted rows.", "op": "PREDICT", "query": 10, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "mode"],
+-         "note": "w520-s2 (scikit-learn alignment: KNeighborsMixin.kneighbors_graph): the member form's query NB_QUERY_KNEIGHBORS_GRAPH (cluster/neighbors_member.mojo `_member_kneighbors_graph`), kneighbors' own search into the radius graph's RESULT blocks",
+-         "outputs": [
+-           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values, row i's entries from i * n_neighbors)."},
+-           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries, nearest first."},
+-           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+-         ],
+-         "params": [
+-           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+-           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."}
+-         ]},
+         {"name": "radius_neighbors", "doc": "Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
+          "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
+          "outputs": [
+@@ -215,8 +203,6 @@
+         {"name": "_fit_X", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_POINTS, the fitted rows every query searches (:2163); a fingerprint fit answers its fingerprint words by name; hashed by digest_ (before: only the row count)", "doc": "The fitted rows (scikit-learn's private _fit_X)."},
+         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last query since the fit (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query, and in words where Python's value is None (after an algorithm='rbc' search)", "doc": "Query batch size the last `kneighbors` call ran with."},
+-        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "spelling_of": "metric", "text_codes": ["sqeuclidean", "euclidean", "cosine", "manhattan", "", "euclidean", "inner_product", "chebyshev", "canberra", "minkowski", "correlation", "", "", "haversine", "braycurtis", "jensenshannon"], "note": "w520-s2 (scikit-learn alignment): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC of the k-NN kinds, the brute-force metric code after `knn_effective_metric_code` (minkowski at p = 2 / 1 is 'euclidean' / 'manhattan', scikit-learn's rule), these text codes indexed by that code; the caller's spelling when it names the same distance (spelling_of); a fingerprint metric (codes 200 / 201, outside the texts) reads as given", "doc": "The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1."},
+-        {"name": "effective_metric_params_", "block": "FAMILY+20", "container": "mapping", "item_keys": ["p"], "item_types_of": {"p": "p"}, "shape": "[k]", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_METRIC_PARAMS of the k-NN kinds, as the radius estimators': {'p': p} for minkowski at any p but 1 and 2, else the empty dict", "doc": "The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty."},
+         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last algorithm='rbc' kneighbors (NEIGHBORS_BLOCK_REPORT_CANDIDATES)", "doc": "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one."}
+       ]
+     },
+@@ -227,7 +213,7 @@
+       "role": "classifier",
+       "y_outputs": true,
+       "doc": "Classifier that votes among the k nearest training points.",
+-      "signature": ["n_neighbors", "*", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "query_tile", "device"],
++      "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
+       "words": 8,
+       "fixed": {"0": 0.0, "6": -1.0, "7": 1.0},
+       "note": "lane M-NBR: THE MEMBER FORM's eight NEW words (cluster/neighbors_member.mojo): [6] -1 (brute force: 'rbc' is refused here), [7] the radius of radius_neighbors when its radius is None (the class attribute radius = 1.0 the Python class inherits; it is not a constructor parameter of this class).",
+@@ -235,7 +221,7 @@
+         {
+           "name": "algorithm",
+           "type": "enum",
+-          "default": "auto",
++          "default": "brute",
+           "spellings": {"brute": 0, "auto": 0},
+           "refuse_when": [{"if": {"param": "@self", "in": ["rbc"]}, "text": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."}, {"if": {"all": [{"param": "metric", "in": ["inner_product"]}, {"param": "weights", "in": ["distance"]}]}, "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"}],
+           "note": "FILE FIX refused rbc + refused_first: a refuse_when entry, the kind phase, before the enum; metric's pair_refused {weights distance, this inner_product, before algorithm_enum} is the second entry, here so it precedes algorithm's enum check as the door's.",
+@@ -249,13 +235,13 @@
+           ],
+           "stage": "fit",
+           "value": "str",
+-          "doc": "'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused."
++          "doc": "'brute' and 'auto' (which means 'brute') compare every pair."
+         },
+         {
+           "name": "metric",
+           "type": "enum",
+           "fold": "lower",
+-          "default": "minkowski",
++          "default": "euclidean",
+           "pack": {"word": 2},
+           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+           "fast_spellings": {"haversine": 13},
+@@ -270,7 +256,7 @@
+           ],
+           "stage": "fit",
+           "value": "str",
+-          "doc": "Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used."
++          "doc": "Distance, by name, as `NearestNeighbors` takes it."
+         },
+         {
+           "name": "p",
+@@ -352,7 +338,6 @@
+         },
+         {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+-        {"name": "metric_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null, "refuse_text": "ValueError: mojolearn {estimator}: metric_params={repr} is refused: no metric here takes extra keywords; pass Minkowski's exponent as p", "kind_texts": ["TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", ""], "stage": "fit", "value": "dict|None", "note": "w520-s2 (scikit-learn alignment): as the radius estimators' metric_params (None and the empty dict accepted; a dict with keys refused in words naming p)", "doc": "Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p."},
+         {
+           "name": "device",
+           "type": "device",
+@@ -385,17 +370,6 @@
+            {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "old door parallel_neighbor_worker_door (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
+          ]},
+-        {"name": "kneighbors_graph", "doc": "The `n_neighbors` nearest fitted rows of each row of `X` as a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. The neighbors are exactly those `kneighbors(X, n_neighbors)` returns. X is required. Raises before fit and when `n_neighbors` is not between 1 and the number of fitted rows.", "op": "PREDICT", "query": 10, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "mode"],
+-         "note": "w520-s2 (scikit-learn alignment: KNeighborsMixin.kneighbors_graph): the member form's query NB_QUERY_KNEIGHBORS_GRAPH (cluster/neighbors_member.mojo `_member_kneighbors_graph`), kneighbors' own search into the radius graph's RESULT blocks",
+-         "outputs": [
+-           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values, row i's entries from i * n_neighbors)."},
+-           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries, nearest first."},
+-           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+-         ],
+-         "params": [
+-           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+-           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."}
+-         ]},
+         {"name": "radius_neighbors", "doc": "Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
+          "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
+          "outputs": [
+@@ -428,8 +402,6 @@
+         {"name": "_y", "block": "FAMILY+1", "shape": "[o,n]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk (2026-12-08): NEIGHBORS_BLOCK_TARGETS, the fitted targets predict votes / averages over (:1653, :1659): float32 values of a regressor, int32 class codes of a classifier (the block's own dtype), one row per output; hashed by digest_", "doc": "The fitted targets, one row per output (class codes for a classifier)."},
+         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / predict_proba / kneighbors since the fit (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
+-        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "spelling_of": "metric", "text_codes": ["sqeuclidean", "euclidean", "cosine", "manhattan", "", "euclidean", "inner_product", "chebyshev", "canberra", "minkowski", "correlation", "", "", "haversine", "braycurtis", "jensenshannon"], "note": "w520-s2 (scikit-learn alignment): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC of the k-NN kinds, the brute-force metric code after `knn_effective_metric_code` (minkowski at p = 2 / 1 is 'euclidean' / 'manhattan', scikit-learn's rule), these text codes indexed by that code; the caller's spelling when it names the same distance (spelling_of); a fingerprint metric (codes 200 / 201, outside the texts) reads as given", "doc": "The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1."},
+-        {"name": "effective_metric_params_", "block": "FAMILY+20", "container": "mapping", "item_keys": ["p"], "item_types_of": {"p": "p"}, "shape": "[k]", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_METRIC_PARAMS of the k-NN kinds, as the radius estimators': {'p': p} for minkowski at any p but 1 and 2, else the empty dict", "doc": "The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty."},
+         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class."},
+         {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (old door neighbors_knn_native_door), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."},
+         {"name": "n_classes_per_output_", "block": "FAMILY+24", "shape": "[o]", "dtype": "I64", "note": "audit adapter-split-key: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT, each output's class count (the differences of class_off: predict_proba's columns per output), int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by, as MultiOutputClassifier's attribute of the same name", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."}
+@@ -441,7 +413,7 @@
+       "kind": 1,
+       "role": "regressor",
+       "doc": "Regressor that averages the targets of the k nearest training points.",
+-      "signature": ["n_neighbors", "*", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "query_tile", "device"],
++      "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
+       "words": 8,
+       "fixed": {"0": 1.0, "6": -1.0, "7": 1.0},
+       "note": "lane M-NBR: THE MEMBER FORM's eight NEW words (cluster/neighbors_member.mojo): [6] -1 (brute force: 'rbc' is refused here), [7] the radius of radius_neighbors when its radius is None (the class attribute radius = 1.0 the Python class inherits; it is not a constructor parameter of this class).",
+@@ -449,7 +421,7 @@
+         {
+           "name": "algorithm",
+           "type": "enum",
+-          "default": "auto",
++          "default": "brute",
+           "spellings": {"brute": 0, "auto": 0},
+           "refuse_when": [{"if": {"param": "@self", "in": ["rbc"]}, "text": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."}, {"if": {"all": [{"param": "metric", "in": ["inner_product"]}, {"param": "weights", "in": ["distance"]}]}, "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"}],
+           "note": "FILE FIX refused rbc + refused_first: a refuse_when entry, the kind phase, before the enum; metric's pair_refused {weights distance, this inner_product, before algorithm_enum} is the second entry, here so it precedes algorithm's enum check as the door's.",
+@@ -463,13 +435,13 @@
+           ],
+           "stage": "fit",
+           "value": "str",
+-          "doc": "'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused."
++          "doc": "'brute' and 'auto' (which means 'brute') compare every pair."
+         },
+         {
+           "name": "metric",
+           "type": "enum",
+           "fold": "lower",
+-          "default": "minkowski",
++          "default": "euclidean",
+           "pack": {"word": 2},
+           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+           "fast_spellings": {"haversine": 13},
+@@ -484,7 +456,7 @@
+           ],
+           "stage": "fit",
+           "value": "str",
+-          "doc": "Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used."
++          "doc": "Distance, by name, as `NearestNeighbors` takes it."
+         },
+         {
+           "name": "p",
+@@ -566,7 +538,6 @@
+         },
+         {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
+         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+-        {"name": "metric_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null, "refuse_text": "ValueError: mojolearn {estimator}: metric_params={repr} is refused: no metric here takes extra keywords; pass Minkowski's exponent as p", "kind_texts": ["TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", ""], "stage": "fit", "value": "dict|None", "note": "w520-s2 (scikit-learn alignment): as the radius estimators' metric_params (None and the empty dict accepted; a dict with keys refused in words naming p)", "doc": "Accepted for scikit-learn compatibility: None or an empty dict. No metric here takes extra keywords; Minkowski's exponent is p."},
+         {
+           "name": "device",
+           "type": "device",
+@@ -598,17 +569,6 @@
+            {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "old door parallel_neighbor_worker_door (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
+          ]},
+-        {"name": "kneighbors_graph", "doc": "The `n_neighbors` nearest fitted rows of each row of `X` as a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. The neighbors are exactly those `kneighbors(X, n_neighbors)` returns. X is required. Raises before fit and when `n_neighbors` is not between 1 and the number of fitted rows.", "op": "PREDICT", "query": 10, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "mode"],
+-         "note": "w520-s2 (scikit-learn alignment: KNeighborsMixin.kneighbors_graph): the member form's query NB_QUERY_KNEIGHBORS_GRAPH (cluster/neighbors_member.mojo `_member_kneighbors_graph`), kneighbors' own search into the radius graph's RESULT blocks",
+-         "outputs": [
+-           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values, row i's entries from i * n_neighbors)."},
+-           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries, nearest first."},
+-           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+-         ],
+-         "params": [
+-           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+-           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."}
+-         ]},
+         {"name": "radius_neighbors", "doc": "Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, each row left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
+          "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (old door radius_estimators_door `_rn_neighbors`)",
+          "outputs": [
+@@ -640,12 +600,153 @@
+         {"name": "_y", "block": "FAMILY+1", "shape": "[o,n]", "dtype": "F32", "dtype_from_block": true, "note": "rt4r2-walk (2026-12-08): NEIGHBORS_BLOCK_TARGETS, the fitted targets predict votes / averages over (:1653, :1659): float32 values of a regressor, int32 class codes of a classifier (the block's own dtype), one row per output; hashed by digest_", "doc": "The fitted targets, one row per output (class codes for a classifier)."},
+         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+         {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / kneighbors since the fit (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
+-        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "spelling_of": "metric", "text_codes": ["sqeuclidean", "euclidean", "cosine", "manhattan", "", "euclidean", "inner_product", "chebyshev", "canberra", "minkowski", "correlation", "", "", "haversine", "braycurtis", "jensenshannon"], "note": "w520-s2 (scikit-learn alignment): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC of the k-NN kinds, the brute-force metric code after `knn_effective_metric_code` (minkowski at p = 2 / 1 is 'euclidean' / 'manhattan', scikit-learn's rule), these text codes indexed by that code; the caller's spelling when it names the same distance (spelling_of); a fingerprint metric (codes 200 / 201, outside the texts) reads as given", "doc": "The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1."},
+-        {"name": "effective_metric_params_", "block": "FAMILY+20", "container": "mapping", "item_keys": ["p"], "item_types_of": {"p": "p"}, "shape": "[k]", "dtype": "F64", "note": "w520-s2 (scikit-learn alignment): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_METRIC_PARAMS of the k-NN kinds, as the radius estimators': {'p': p} for minkowski at any p but 1 and 2, else the empty dict", "doc": "The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, else empty."},
+         {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class."},
+         {"name": "outputs_2d_", "block": "FAMILY+22", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "lane lack-b3: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_OUTPUTS_2D, the fitted y's column count > 1: Python's value is `len(y.shape) == 2 and y.shape[1] != 1` (old door neighbors_knn_native_door), False for a one-column y whatever its rank, so a C y of rows x columns decides it exactly", "doc": "Whether `y` was 2-D at `fit`."}
+       ]
+     },
++    {
++      "name": "RadiusNeighbors",
++      "kind": 3,
++      "role": "transformer",
++      "doc": "Find every fitted point within a radius of each query.",
++      "signature": ["radius", "*", "metric", "algorithm", "p", "device"],
++      "words": 8,
++      "fixed": {"0": 3.0, "6": -1.0},
++      "note": "lane M-NBR: served (was c_pending). THE MEMBER FORM's eight NEW words (cluster/neighbors_member.mojo): [2] the ball cover's own metric code (this schema's spellings; the member's fit runs no metric input check for it), [3] p, [6] -1, [7] the radius.",
++      "params": [
++        {
++          "name": "metric",
++          "type": "enum",
++          "fold": "lower",
++          "default": "euclidean",
++          "pack": {"word": 2},
++          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
++          "refused": {
++            "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
++            "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
++            "haversine": "mojolearn RadiusNeighbors: metric={repr} is in cuML's VALID_METRICS['brute'] but is not implemented",
++            "canberra": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "braycurtis": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "correlation": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
++          },
++          "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
++          "kind_texts": [
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
++            "",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
++          ],
++          "stage": "fit_xy",
++          "value": "str",
++          "doc": "Any distance that satisfies the triangle inequality, by name."
++        },
++        {
++          "name": "p",
++          "type": "number",
++          "default": 2,
++          "pack": {"word": 3},
++          "read_when": {"param": "metric", "codes": [9]},
++          "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
++          "text_read": "float",
++          "kind_texts": [
++            "",
++            "",
++            "",
++            "ValueError: could not convert string to float: {repr}",
++            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
++          ],
++          "nan_text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
++          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
++          "min": {"value": 1, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
++          "stage": "fit_xy",
++          "value": "float",
++          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1."
++        },
++        {
++          "name": "algorithm",
++          "type": "enum",
++          "default": "auto",
++          "spellings": {"auto": 0, "rbc": 0, "brute": 0},
++          "refuse_when": [
++            {"if": {"all": [{"param": "@self", "in": ["brute"]}, {"param": "metric", "not_codes": [200, 201]}]},
++             "text": "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way"},
++            {"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "codes": [200, 201]}]},
++             "text": "mojolearn RadiusNeighbors: algorithm={repr} is refused with metric={param_repr:metric}. The fingerprint metrics are searched by brute force (every query row against every fitted row), so 'auto' and 'brute' are the two accepted; the random ball cover ('rbc') carries the Minkowski family only, and 'kd_tree' / 'ball_tree' are not built"}
++          ],
++          "note": "lane doors-data D5 (the deleted door neighbors_fp_radius_door.mojo:69 `radius_fp_refusals`): with metric 'tanimoto' / 'jaccard' / 'minmax' (codes 200 / 201) the search is brute force: 'auto' and 'brute' are taken and 'rbc' refused; with every other metric 'auto' and 'rbc' as before.",
++          "enum_text": "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
++          "kind_texts": [
++            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
++            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
++            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way",
++            "",
++            "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way"
++          ],
++          "stage": "fit_xy",
++          "value": "str",
++          "doc": "'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken."
++        },
++        {
++          "name": "radius",
++          "type": "number",
++          "default": 1.0,
++          "pack": {"word": 7},
++          "text_read": "float",
++          "kind_texts": [
++            "",
++            "",
++            "",
++            "ValueError: could not convert string to float: {repr}",
++            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
++          ],
++          "min": {"value": 0, "inclusive": false, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
++          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
++          "nan_refused": true,
++          "stage": "fit_xy",
++          "value": "float",
++          "doc": "Default search radius; must be positive and finite."
++        },
++        {
++          "name": "device",
++          "type": "device",
++          "default": null,
++          "kind_texts": [
++            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
++            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
++            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
++            "",
++            ""
++          ],
++          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
++          "stage": "construct",
++          "value": "str|None",
++          "doc": "Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
++        }
++      ],
++      "methods": [
++        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
++        {"name": "radius_neighbors", "doc": "Find every fitted row within `radius` of each query row. The answer is compressed by rows: `indptr` (n_queries + 1 int32 values), then `indices` (int64 fitted-row indices) and `distances` (float32, aligned with indices), where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. Each row's entries are in index order unless `sort_results=True` sorts them by increasing distance. `X` None queries the fitted rows, and each row is kept among its own neighbors at distance 0. Raises before fit and for a radius that is not positive and finite.", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
++         "note": "lane M-NBR: the member form's radius query (cluster/neighbors_member.mojo `_member_radius`, Python's `radius_query_csr` order: the radius, then sort_results against return_distance); a RESULT (CSR); X None (not given) queries the fitted rows and KEEPS each row's own entry (this class's DEVIATION 2375, old mojolearn.neighbors)",
++         "outputs": [
++           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
++           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
++           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
++         ],
++         "params": [
++           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius for this call; None uses the constructor's `radius`. Must be positive and finite."},
++           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
++           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance."}
++         ]}
++      ],
++      "attributes": [
++        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of fitted samples."},
++        {"name": "_fit_X", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): cluster/neighbors_member.mojo NEIGHBORS_BLOCK_POINTS, the fitted rows every query searches (:2163); a fingerprint fit answers its fingerprint words by name; hashed by digest_ (before: only the row count)", "doc": "The fitted rows (scikit-learn's private _fit_X)."},
++        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
++      ]
++    },
+     {
+       "name": "RadiusNeighborsClassifier",
+       "kind": 4,
+@@ -719,22 +820,22 @@
+           "spellings": {"euclidean": 5, "l2": 21, "cityblock": 3, "l1": 19, "manhattan": 35, "taxicab": 51, "chebyshev": 7, "linf": 23, "minkowski": 9, "lp": 25, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+           "note": "lane AUDIT-P3-M-NBR: each spelling its own code, the ball cover's code (5 L2, 3 L1, 7 Linf, 9 Lp) in the low four bits plus 16 x the spelling's variant, so the member keeps the caller's name for effective_metric_ (cluster/neighbors_member.mojo THE RADIUS ESTIMATORS' METRIC SPELLINGS); p's read_when names both Lp codes (9 minkowski, 25 lp).",
+           "refused": {
+-            "sqeuclidean": "mojolearn {estimator}: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
+-            "cosine": "mojolearn {estimator}: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
+-            "haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is not implemented",
+-            "canberra": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "braycurtis": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "correlation": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "jensenshannon": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "inner_product": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
++            "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
++            "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
++            "haversine": "mojolearn RadiusNeighbors: metric={repr} is in cuML's VALID_METRICS['brute'] but is not implemented",
++            "canberra": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "braycurtis": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "correlation": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
+           },
+-          "enum_text": "mojolearn {estimator}: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
++          "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
+           "kind_texts": [
+-            "mojolearn {estimator}: metric must be a name, got {repr}",
+-            "mojolearn {estimator}: metric must be a name, got {repr}",
+-            "mojolearn {estimator}: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+             "",
+-            "mojolearn {estimator}: metric must be a name, got {repr}"
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
+           ],
+           "stage": "fit_xy",
+           "value": "str",
+@@ -746,7 +847,7 @@
+           "default": 2,
+           "pack": {"word": 3},
+           "read_when": {"param": "metric", "codes": [9, 25]},
+-          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
++          "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+           "text_read": "float",
+           "kind_texts": [
+             "",
+@@ -755,9 +856,9 @@
+             "ValueError: could not convert string to float: {repr}",
+             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+           ],
+-          "nan_text": "mojolearn {estimator}: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
+-          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
+-          "min": {"value": 1, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
++          "nan_text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
++          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
++          "min": {"value": 1, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
+           "stage": "fit_xy",
+           "value": "float",
+           "doc": "Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1."
+@@ -775,8 +876,8 @@
+             "ValueError: could not convert string to float: {repr}",
+             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+           ],
+-          "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: radius={repr} is refused; it must be positive and finite"},
+-          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: radius={repr} is refused; it must be positive and finite"},
++          "min": {"value": 0, "inclusive": false, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
++          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+           "nan_refused": true,
+           "stage": "fit_xy",
+           "value": "float",
+@@ -929,22 +1030,22 @@
+           "spellings": {"euclidean": 5, "l2": 21, "cityblock": 3, "l1": 19, "manhattan": 35, "taxicab": 51, "chebyshev": 7, "linf": 23, "minkowski": 9, "lp": 25, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+           "note": "lane AUDIT-P3-M-NBR: each spelling its own code, the ball cover's code (5 L2, 3 L1, 7 Linf, 9 Lp) in the low four bits plus 16 x the spelling's variant, so the member keeps the caller's name for effective_metric_ (cluster/neighbors_member.mojo THE RADIUS ESTIMATORS' METRIC SPELLINGS); p's read_when names both Lp codes (9 minkowski, 25 lp).",
+           "refused": {
+-            "sqeuclidean": "mojolearn {estimator}: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
+-            "cosine": "mojolearn {estimator}: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
+-            "haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is not implemented",
+-            "canberra": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "braycurtis": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "correlation": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "jensenshannon": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
+-            "inner_product": "mojolearn {estimator}: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
++            "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
++            "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
++            "haversine": "mojolearn RadiusNeighbors: metric={repr} is in cuML's VALID_METRICS['brute'] but is not implemented",
++            "canberra": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "braycurtis": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "correlation": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
++            "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
+           },
+-          "enum_text": "mojolearn {estimator}: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
++          "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
+           "kind_texts": [
+-            "mojolearn {estimator}: metric must be a name, got {repr}",
+-            "mojolearn {estimator}: metric must be a name, got {repr}",
+-            "mojolearn {estimator}: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
+             "",
+-            "mojolearn {estimator}: metric must be a name, got {repr}"
++            "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
+           ],
+           "stage": "fit_xy",
+           "value": "str",
+@@ -956,7 +1057,7 @@
+           "default": 2,
+           "pack": {"word": 3},
+           "read_when": {"param": "metric", "codes": [9, 25]},
+-          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
++          "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+           "text_read": "float",
+           "kind_texts": [
+             "",
+@@ -965,9 +1066,9 @@
+             "ValueError: could not convert string to float: {repr}",
+             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+           ],
+-          "nan_text": "mojolearn {estimator}: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
+-          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
+-          "min": {"value": 1, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
++          "nan_text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here.",
++          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' needs a finite p >= 1, got {repr}. p = infinity is metric='chebyshev', which IS admitted here."},
++          "min": {"value": 1, "inclusive": true, "text": "mojolearn RadiusNeighbors: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
+           "stage": "fit_xy",
+           "value": "float",
+           "doc": "Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1."
+@@ -985,8 +1086,8 @@
+             "ValueError: could not convert string to float: {repr}",
+             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+           ],
+-          "min": {"value": 0, "inclusive": false, "text": "mojolearn {estimator}: radius={repr} is refused; it must be positive and finite"},
+-          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn {estimator}: radius={repr} is refused; it must be positive and finite"},
++          "min": {"value": 0, "inclusive": false, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
++          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn RadiusNeighbors: radius={repr} is refused; it must be positive and finite"},
+           "nan_refused": true,
+           "stage": "fit_xy",
+           "value": "float",
+diff --git a/src/neighbors/archive_member_neighbors.mojo b/src/neighbors/archive_member_neighbors.mojo
+index b3ec6b872b..9c8de84f34 100644
+--- a/src/neighbors/archive_member_neighbors.mojo
++++ b/src/neighbors/archive_member_neighbors.mojo
+@@ -20,7 +20,7 @@ from core.native_archive_reader import (
+ )
+ from neighbors.native_archive_knn import native_archive_knn_plan  # lane split-seams-b (moved unchanged)
+ from core.native_archive_writer import (
+-    native_archive_knn_members, native_archive_ivf_members, native_archive_ann_members,
++    native_archive_knn_members, native_archive_radius_members, native_archive_ivf_members, native_archive_ann_members,
+ )
+ from core.native_archive_write import NativeArchiveMember, archive_string, archive_owned, archive_uint
+ from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_I32, MEMBER_I64, MEMBER_F64
+@@ -193,14 +193,7 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
+     var p = archive_named_value(record, String("p"))
+     var meta: List[Int] = [nf, n, archive_word_int(record, 1), archive_word_int(record, 5), 1 if outputs > 1 else 0,
+                            outputs]
+-    # w520-s2: NearestNeighbors keeps its radius (radius_neighbors' default; RadiusNeighbors' file kept it before the
+-    # merge, plan P10); the k-NN estimators write none (-1). An int p or radius as its float (as the radius file did)
+-    var radius = -1.0
+-    if kind == 0:
+-        var r = archive_named_value(record, String("radius"))
+-        radius = r.number if r.kind != SCHEMA_VALUE_INT else Float64(r.integer)
+-    return native_archive_knn_members(admitted^, est, archive_is_fast(plan),
+-        p.number if p.kind != SCHEMA_VALUE_INT else Float64(p.integer), meta, radius)
++    return native_archive_knn_members(admitted^, est, archive_is_fast(plan), p.number, meta)
+ 
+ 
+ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> ArchiveLoad:
+@@ -221,8 +214,6 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
+     load.put(String("p"), archive_value_float(plan.reals[0]))
+     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], n, nf))
+     if kind == 0:
+-        if len(plan.reals) > 1:
+-            load.put(String("radius"), archive_value_float(plan.reals[1]))  # w520-s2: NearestNeighbors' saved radius
+         load.fitted_shape(nf, 1, 0)
+         return load^
+     load.put(String("weights"), archive_value_text(archive_saved_text(members, String("weights"))))
+@@ -325,9 +316,8 @@ def _load_knn_outputs(var load: ArchiveLoad, plan: NativeArchivePlan, y: NativeA
+     return load^
+ 
+ 
+-# ---------------------------------------------------------------- RadiusNeighbors files and IVFIndex (lane lack-b2)
+-# `mojolearn-radius-1` (RadiusNeighbors' file, read only since w520-s2 merged it into NearestNeighbors: block FAMILY
+-# the fitted points float32 n x features) and
++# ---------------------------------------------------------------- RadiusNeighbors and IVFIndex (lane lack-b2)
++# `mojolearn-radius-1` (RadiusNeighbors, the member's kind 3: block FAMILY the fitted points float32 n x features) and
+ # `mojolearn-ivf-flat-1` (IVFIndex's member form, cluster/ann_member_form.mojo: SCALARS [n_rows_, n_lists_, pq_dim_,
+ # pq_bits_, pq_len_, seed_, graph_degree_, metric_code_], FAMILY + ANN_BLOCK_CENTERS 0 / OFFSETS 1 / INDICES 2 / NORMS 8
+ # / LIST_DATA 13, its SAVE walk), through the ONE writer (core/native_archive_writer.mojo native_archive_radius_members,
+@@ -354,23 +344,32 @@ def _int_param(record: MemberSchemaRecord, name: String) raises -> Int:
+         + (String("NoneType") if value.kind == SCHEMA_VALUE_NONE else String("float")))
+ 
+ 
+-# TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10: NearestNeighbors(radius=).radius_neighbors runs
+-# the same `_radius_csr` search) deleted 2026-12-20 by lane w520-s2; its save `archive_save_radius` and the writer
+-# core/native_archive_writer.mojo `native_archive_radius_members` are recoverable at 064887f131.
+-# Restore: ~/mojolearn-evidence/experiments-removed/RadiusNeighbors.patch
++def archive_save_radius(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
++    """RadiusNeighbors.save: algorithm, index, metric; radius, p; meta [n_features_in_, n_samples_fit_]."""
++    _fingerprint_refuse(record)  # lane parity-large-a; first (lane fix-classical, as `archive_save_knn`)
++    archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
++    var est = record.name.copy()
++    var points = archive_block(plan, state, MEMBER_BLOCK_FAMILY, est)
++    var admitted = List[NativeArchiveMember]()
++    admitted.append(archive_string(String("algorithm"), _text(record, String("algorithm"), String(""))))
++    admitted.append(archive_view_member(String("index"), points, [points.rows, points.cols]))
++    admitted.append(archive_string(String("metric"), _text(record, String("metric"), String(""))))
++    var radius = archive_named_value(record, String("radius"))
++    var p = archive_named_value(record, String("p"))
++    var meta: List[Int] = [points.cols, points.rows]
++    return native_archive_radius_members(admitted^, est, archive_is_fast(plan),
++        radius.number if radius.kind != SCHEMA_VALUE_INT else Float64(radius.integer),
++        p.number if p.kind != SCHEMA_VALUE_INT else Float64(p.integer), meta)
+ 
+ 
+ def archive_load_radius(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
+-    """A `mojolearn-radius-1` file (RadiusNeighbors' save before its merge into NearestNeighbors, plan P10) loads as a
+-    NearestNeighbors with the saved radius, p, metric and algorithm and the saved points, the kind-2 state whose
+-    radius_neighbors is the same search (n_neighbors and query_tile keep NearestNeighbors' defaults). Once per load."""
+     var plan = NativeArchivePlan()
+     try:
+         plan = native_archive_radius_plan(members, False, 0, archive_c_ancestry(members))
+         native_archive_radius_index(members, plan)
+     except error:
+         raise Error(archive_c_refusal(String(error), members, _no_tables()))
+-    var load = ArchiveLoad(String("NearestNeighbors"))
++    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
+     load.mode = archive_mode_of_plan(plan.flags)
+     var nf = plan.ints[0]
+     var n = plan.ints[1]
+diff --git a/src/neighbors/native_archive_knn.mojo b/src/neighbors/native_archive_knn.mojo
+index bae5c7815f..321944444b 100644
+--- a/src/neighbors/native_archive_knn.mojo
++++ b/src/neighbors/native_archive_knn.mojo
+@@ -9,7 +9,7 @@ from core.native_archive_read import NativeArchiveDecoded
+ from core.native_archive_reader import (
+     NativeArchivePlan, ArchiveClass, archive_count, archive_f64, archive_i64, archive_text_points, archive_text,
+     archive_lower, archive_shape_saved, archive_dims, archive_ancestry, archive_mode, _archive_words_i64,
+-    archive_exact, archive_rank, archive_has,
++    archive_exact, archive_rank,
+ )
+ from core.host_finite_scan import host_finite_status
+ from core.host_archive_impl import host_archive_unique_i32
+@@ -69,14 +69,6 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
+     plan.reals = [p]
+     plan.blocks = [index, -1]
+     if kind == 0:
+-        # w520-s2: NearestNeighbors' radius (radius_neighbors' default), reals[1] when the file holds it (files of
+-        # before have none: the loaded model keeps the constructor's default)
+-        if archive_has(members, "radius"):
+-            var saved_radius = archive_count(members, "radius", "<f8", 1)
+-            var r = archive_f64(members[saved_radius], 0)
+-            if not isfinite(r) or not (r > 0.0):
+-                raise Error("saved NearestNeighbors radius must be positive and finite")
+-            plan.reals.append(r)
+         return plan^
+     var outputs = plan.ints[5]
+     var y = archive_shape_saved(members, "y_cols", "<i4" if kind == 1 else "<f4", archive_dims(outputs, n))
+diff --git a/src/parallel/parallel_member.mojo b/src/parallel/parallel_member.mojo
+index b37203b615..a9faa2e3ee 100644
+--- a/src/parallel/parallel_member.mojo
++++ b/src/parallel/parallel_member.mojo
+@@ -433,8 +433,7 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
+         return
+     if kind == PAR_KIND_QUERIES:
+         var entry = par_state(handle, String(_QUERY_CLASS_TEXT))
+-        # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10: its radius_neighbors is NearestNeighbors')
+-        var queried: List[String] = [String("NearestNeighbors"),
++        var queried: List[String] = [String("NearestNeighbors"), String("RadiusNeighbors"),
+                                      String("KNeighborsClassifier"), String("KNeighborsRegressor"),
+                                      String("KernelDensity")]
+         par_class_admit(entry, queried, String(_QUERY_CLASS_TEXT))
+@@ -628,11 +627,12 @@ def _query(holder: _HolderPtr, call: _CallPtr) raises:
+         # the first method the estimator answers (the old `_METHODS` table's order)
+         if name == "KernelDensity":
+             method = 5
++        elif name == "RadiusNeighbors":
++            method = 2
+         else:
+             method = 1
+-    # (w520-s2, plan P10: radius_neighbors is NearestNeighbors' query, RadiusNeighbors being merged into it)
+-    var allowed = (method == 1 and name != "KernelDensity") or (
+-        method == 2 and name == "NearestNeighbors") or (
++    var allowed = (method == 1 and name != "RadiusNeighbors" and name != "KernelDensity") or (
++        method == 2 and name == "RadiusNeighbors") or (
+         method == 3 and (name == "KNeighborsClassifier" or name == "KNeighborsRegressor")) or (
+         method == 4 and name == "KNeighborsClassifier") or (method == 5 and name == "KernelDensity")
+     if not allowed:

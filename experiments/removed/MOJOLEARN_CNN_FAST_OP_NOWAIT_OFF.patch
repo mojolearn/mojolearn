@@ -1,0 +1,83 @@
+diff --git a/autograd/cnn_block_op.mojo b/autograd/cnn_block_op.mojo
+index 81f52b2048..b19d864b8d 100644
+--- a/autograd/cnn_block_op.mojo
++++ b/autograd/cnn_block_op.mojo
+@@ -50,7 +50,7 @@ Waits (lane fx-rnn-cnn-fit, 2026-11-19): the four device calls below pass
+ `may_defer` (x_cnn/device.mojo entry_end). A session's arguments are its own
+ device buffers and it reads nothing on the host before its own wait, so an
+ op returns after its last launch (default since 2026-11-20, A/B round 3;
+-the old every-entry wait was deleted 2026-11-23).
++`-D MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF` makes every entry wait as before).
+ 
+ A/B: `-D MOJOLEARN_CNN_GENERIC_OPS` captures tonight's generic chain
+ (OPS_CONV2D, OPS_RELU, OPS_MAXPOOL2D, OPS_TRANSPOSE + OPS_LINEAR) instead;
+diff --git a/core/experiment_guards_neural.mojo b/core/experiment_guards_neural.mojo
+index fa80fb5428..416c071d5f 100644
+--- a/core/experiment_guards_neural.mojo
++++ b/core/experiment_guards_neural.mojo
+@@ -1169,9 +1169,6 @@ def _check_configuration() -> Bool:
+     # ---- lane fx-verdicts5 (2026-11-20): verdicts of A/B round 3 (NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad)
+     # MOJOLEARN_CNN_FAST_OP_NOWAIT (x_cnn/device.mojo): promoted to the default; the old opt-in name is refused.
+     comptime assert not is_defined["MOJOLEARN_CNN_FAST_OP_NOWAIT"](), "promoted 2026-11-20 (lane/fx-verdicts5, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, cnn-clf fit 0.894, driver widths 0.887 and 0.886, digests equal): it is the default; drop the define, or build the old form with -D MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF"
+-    # TOMBSTONE: MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF (removed: decided A/B rounds 2+3) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch; record in docs/TOMBSTONES.md.
+-    comptime assert not is_defined["MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF"](), "removed 2026-11-23 (lane/ab-prep-neural, decided A/B: rounds 2+3 NVIDIA L40S bd9c355c19c0 and 2ef132a6de04, cnn-clf fit 0.80 / 0.894, infer 1.01 / 0.972, digests equal): the every-entry wait of x_cnn/device.mojo entry_end is gone, the no-wait resident form is the one form; code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch"
+     # MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT (core/weight_epoch.mojo): promoted to the default; the old opt-in name is refused.
+     comptime assert not is_defined["MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT"](), "promoted 2026-11-20 (lane/fx-verdicts5, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm, samba-train-step 0.965, driver steps 0.957, 0.961, 0.937, first forward after a step 0.79-0.87, digests equal): it is the default; drop the define, or build the old form with -D MOJOLEARN_SAMBA_FAST_STEP_REGISTRY_RESIDENT_OFF"
+     # TOMBSTONE: MOJOLEARN_IDN_MAMBA_BACKWARD_GENERIC (NOISE, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm: driver, median of 20, Mamba1Block.backward 1.010, Mamba2 0.992; third noise reading) deleted 2026-11-20 by lane/fx-verdicts5; code recoverable at e25e35dab8.
+diff --git a/x_cnn/device.mojo b/x_cnn/device.mojo
+index 3d2e6e2505..fe146915c8 100644
+--- a/x_cnn/device.mojo
++++ b/x_cnn/device.mojo
+@@ -917,8 +917,8 @@ comptime PRM_CACHE_MAX = 32
+ comptime PRM_CACHE_WORDS = 64
+ 
+ # Resident entries return without their wait (lane fx-rnn-cnn-fit, 2026-11-19; the experiment
+-# MOJOLEARN_CNN_FAST_OP_NOWAIT, DEFAULT ON since 2026-11-20, A/B round 3 below; the old form, every entry waits,
+-# is deleted: tombstone below). Every entry ends in `ctx.synchronize()` so that its host uploads and
++# MOJOLEARN_CNN_FAST_OP_NOWAIT, DEFAULT ON since 2026-11-20, A/B round 3 below; -D MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF
++# builds the old form, every entry waits). Every entry ends in `ctx.synchronize()` so that its host uploads and
+ # downloads are finished and its host arrays may go. The CNN program's ops (autograd/cnn_block_op.mojo: the conv
+ # block and the head, forward and backward) call the RESIDENT forms from a session that owns every argument as a
+ # device buffer, shares this one in-order context and reads nothing on the host before its own wait (the fit's one
+@@ -946,10 +946,8 @@ comptime PRM_CACHE_WORDS = 64
+ # digests and quality equal). Base -> arm ms: cnn-clf fit 182.28 -> 162.95 (0.894), infer 10.40 -> 10.11 (0.972);
+ # driver CNNClassifier.fit channels [16, 32] (neighbouring shape) 349.1 -> 309.6 (0.887), one block [24] (non-board
+ # model) 230.3 -> 204.0 (0.886). PROMOTED: faster on every cell of both rounds, same launches, same bits.
+-# TOMBSTONE: MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF (removed: decided A/B, the no-wait form won rounds 2 and 3, L40S
+-# bd9c355c19c0 and 2ef132a6de04, cnn-clf fit 0.80 / 0.894, infer 1.01 / 0.972, digests equal) deleted 2026-11-23 by
+-# lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch; record in docs/TOMBSTONES.md.
++# The old path (every entry waits) stays behind _OFF until one more measurement confirms; then it is an owed deletion.
++comptime CNN_OP_NOWAIT = not is_defined["MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF"]()
+ 
+ 
+ @always_inline
+@@ -962,11 +960,10 @@ def prm_block_cached(words: List[Int32]) -> Bool:
+ def entry_end(ctx: DeviceContext, resident: Bool, may_defer: Bool, blocks_cached: Bool) raises:
+     """The wait that ends an entry. Skipped for a resident call whose caller
+     allowed it and whose parameter blocks all came from the cache (see
+-    above)."""
+-    # TOMBSTONE: MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF (removed: decided A/B rounds 2+3) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF.patch; record in docs/TOMBSTONES.md.
+-    if resident and may_defer and blocks_cached:
+-        return
++    above); MOJOLEARN_CNN_FAST_OP_NOWAIT_OFF keeps every wait."""
++    comptime if CNN_OP_NOWAIT:
++        if resident and may_defer and blocks_cached:
++            return
+     ctx.synchronize()
+ 
+ 
+@@ -998,8 +995,9 @@ def _prm_cached(ctx: DeviceContext, words: List[Int32]) raises -> Int:
+         s[].prm_used.append(s[].prm_clock)
+         victim = len(s[].prm_keys) - 1
+     else:
+-        # an entry that returned without its wait may have left the upload of this victim's words queued
+-        ctx.synchronize()
++        comptime if CNN_OP_NOWAIT:
++            # an entry that returned without its wait may have left the upload of this victim's words queued
++            ctx.synchronize()
+         s[].prm_keys[victim] = words.copy()
+         s[].prm_used[victim] = s[].prm_clock
+     var addr = Int(s[].prm_bufs[victim].unsafe_ptr())

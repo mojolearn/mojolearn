@@ -1,0 +1,753 @@
+diff --git b/autograd/kernels/transformer.mojo a/autograd/kernels/transformer.mojo
+index 17eaeb8795..0181932e99 100644
+--- b/autograd/kernels/transformer.mojo
++++ a/autograd/kernels/transformer.mojo
+@@ -6,8 +6,12 @@ from transformer.experiments.norm_profile import (
+     NN24_NORM_LANES8, NN24_LANES, _sum, _square, norm_profile_dot,
+ )
+ from max.gpu import block_dim, block_idx, thread_idx
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: MOJOLEARN_IDN_NORM_FIXED_LANES arms and helpers (RUN #6 of
++# plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)), reverse of the sweep 5d0bda260a.
++from transformer.experiments.norm_fixed_lanes import (
++    IDN_NORM_FIXED_LANES, NFL_LANES, nfl_cell, nfl_cell_dot, nfl_cell_total,
++    norm_row_threads,
++)
+ from std.time import perf_counter_ns
+ from std.memory import bitcast, unsafe_memcpy
+ from std.sys.compile import is_defined
+@@ -897,6 +901,31 @@ def bwd_norm_dh_kernel(
+     )
+ 
+ 
++@always_inline
++def _norm_row_coefficients(
++    dot: MutPointer[Float32, MutAnyOrigin],
++    rstd_out: MutPointer[Float32, MutAnyOrigin],
++    dv_out: MutPointer[Float32, MutAnyOrigin],
++    sumsq: MutPointer[Float32, MutAnyOrigin],
++    t: Int,
++    c: Float32,
++    dm: Int,
++    eps_in: Float32,
++):
++    """Row t's stored `c`, the recomputed rstd and dv: the statements of
++    `bwd_norm_dot_kernel` below, verbatim, for the fixed-lane cells."""
++    dot.unsafe_store(t, c)
++    var ss = ftz(sumsq.unsafe_load(t))
++    var mean = ftz(identical_div(ss, Float32(dm)))
++    var rstd = ftz(identical_rsqrt(ftz(mean + eps_in)))
++    rstd_out.unsafe_store(t, rstd)
++    var r2 = ftz(identical_mul(rstd, rstd))
++    var r3 = ftz(identical_mul(r2, rstd))
++    var cr3 = ftz(identical_mul(c, r3))
++    var da = ftz(identical_mul(BWD_NEG_HALF, cr3))
++    dv_out.unsafe_store(t, ftz(identical_div(da, Float32(dm))))
++
++
+ def bwd_norm_dh_dot_kernel(
+     dh: MutPointer[Float32, MutAnyOrigin],
+     dot: MutPointer[Float32, MutAnyOrigin],
+@@ -916,7 +945,34 @@ def bwd_norm_dh_dot_kernel(
+     product before feeding it to the unchanged fused ``c`` fold. The pinned
+     reduction order and arithmetic seams therefore do not move. Fusion
+     removes one launch and the dot kernel's global reread of ``dh``.
++
++    MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row (launched with
++    `norm_row_threads(m)` threads); lane l computes and stores dh_j for
++    j = l, l + 32, ... and folds them as the fixed fold's slot l, then the
++    shuffle tree (transformer/experiments/norm_fixed_lanes.mojo).
+     """
++    comptime if IDN_NORM_FIXED_LANES:
++        comptime assert not (BWD_ANY_SABOTAGE or NN24_NORM_LANES8), "MOJOLEARN_IDN_NORM_FIXED_LANES does not combine with backward sabotage or MOJOLEARN_IDN_NORM=1/4"
++        var cell = nfl_cell(Int(m_in))
++        if not cell[2]:
++            return
++        var ct = cell[0]
++        var lane = cell[1]
++        var cdm = Int(dm_in)
++        var cc = Float32(0.0)
++        var cj = lane
++        while cj < cdm:  # device-loop: this lane's slot of one row
++            var ci = ct * cdm + cj
++            var cdh = ftz(
++                identical_mul(ftz(dy.unsafe_load(ci)), ftz(weight.unsafe_load(cj)))
++            )
++            dh.unsafe_store(ci, cdh)
++            cc = ftz(identical_mul_add(cdh, ftz(x.unsafe_load(ci)), cc))
++            cj += NFL_LANES
++        cc = ftz(nfl_cell_total(cc))
++        if lane == 0:
++            _norm_row_coefficients(dot, rstd_out, dv_out, sumsq, ct, cc, cdm, eps_in)
++        return
+     var m = Int(m_in)
+     var dm = Int(dm_in)
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+@@ -989,7 +1045,21 @@ def bwd_norm_dot_kernel(
+     **`-0.5` AND `2.0` ARE SPELLED, NOT ELIDED.** Both are exact scalings by
+     a power of two and neither is BIT INERT, so unlike contract S8's
+     `* attention_scaling` (exactly `1.0`, inert on every input including
+-    both zero signs) they change the number and must appear."""
++    both zero signs) they change the number and must appear.
++
++    MOJOLEARN_IDN_NORM_FIXED_LANES: the `c` fold is the fixed 32-lane fold
++    on a 32-lane cell per row (launched with `norm_row_threads(m)`
++    threads); the row coefficients below are unchanged."""
++    comptime if IDN_NORM_FIXED_LANES:
++        comptime assert not (BWD_ANY_SABOTAGE or NN24_NORM_LANES8), "MOJOLEARN_IDN_NORM_FIXED_LANES does not combine with backward sabotage or MOJOLEARN_IDN_NORM=1/4"
++        var cell = nfl_cell(Int(m_in))
++        if not cell[2]:
++            return
++        var cdm = Int(dm_in)
++        var cc = ftz(nfl_cell_dot(dh, x, cell[0] * cdm, cell[0] * cdm, cdm, cell[1]))
++        if cell[1] == 0:
++            _norm_row_coefficients(dot, rstd_out, dv_out, sumsq, cell[0], cc, cdm, eps_in)
++        return
+     var m = Int(m_in)
+     var dm = Int(dm_in)
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+@@ -3048,9 +3118,13 @@ def _bwd_rms_norm_kernels[which: Int](
+     # same bits. Without the trial define and without a column default
+     # carrying a rows token (DEVIATION 2649) the two values below are the
+     # shipped `_grid(m)` and `BWD_TPB`.
+-    var dot_blocks = _grid(m)
++    # MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row; BWD_TPB is
++    # a multiple of 32 and 64 so a cell never straddles a warp, and the
++    # 4-16-thread step-glue geometry (which cannot hold a cell) is not
++    # offered under the define.
++    var dot_blocks = _grid(norm_row_threads(m))
+     var dot_threads = BWD_TPB
+-    comptime if STEP_GLUE_SHIPPED_ROWS:
++    comptime if STEP_GLUE_SHIPPED_ROWS and not IDN_NORM_FIXED_LANES:
+         var glue_rows = step_glue_rows_of(step_glue_arm_from_env())
+         if glue_rows > 0:
+             dot_blocks = step_glue_blocks(m, glue_rows)
+diff --git b/autograd/transformer_primitives_ops.mojo a/autograd/transformer_primitives_ops.mojo
+index 4fa53ff04d..14100d8f74 100644
+--- b/autograd/transformer_primitives_ops.mojo
++++ a/autograd/transformer_primitives_ops.mojo
+@@ -8,8 +8,8 @@ from core.rms_norm_body import rms_sq_step, rms_rstd, rms_scale
+ from transformer.experiments.norm_profile_contract import NN24_NORM_LANES8, NN24_LANES, norm_profile_dot
+ # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (fixed 32-lane norm fold; EXP:2246 PENDING, opt-in arm never measured) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 085ef605b2.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.expdel2-25-neural.patch.
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history).
++from transformer.experiments.norm_fixed_lanes import IDN_NORM_FIXED_LANES, nfl_dot
+ from gemm.contract import contract_leaf_size, leaf_count
+ from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED, NEURAL_LEAF, NEURAL_CHAINS, neural_partition, neural_cell
+ 
+@@ -49,8 +49,13 @@ def _rms(row: Int, a: Args):
+     var d = a.i0
+     var base = row * d
+     var acc = Float32(0)
+-    for j in range(d):  # device-loop: pinned ascending fused sum of squares
+-        acc = rms_sq_step(ftz(a.p0.unsafe_load(base + j)), acc)
++    comptime if IDN_NORM_FIXED_LANES:
++        # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold (one thread)
++        var xs = a.p0.unsafe_origin_cast[MutAnyOrigin]()
++        acc = nfl_dot(xs, xs, base, base, d)
++    else:
++        for j in range(d):  # device-loop: pinned ascending fused sum of squares
++            acc = rms_sq_step(ftz(a.p0.unsafe_load(base + j)), acc)
+     comptime if NN24_NORM_LANES8:
+         var values = a.p0.unsafe_origin_cast[MutAnyOrigin]()
+         acc = norm_profile_dot[NN24_LANES](values, values, base, base, d)
+@@ -67,7 +72,12 @@ def _rms_dx(row: Int, a: Args):
+     for j in range(d):  # device-loop: native row derivative and fused dot order
+         var dh = ftz(identical_mul(ftz(a.p2.unsafe_load(base + j)), ftz(a.p1.unsafe_load(j))))
+         a.p5.unsafe_store(base + j, dh)
+-        dot = ftz(identical_mul_add(dh, ftz(a.p0.unsafe_load(base + j)), dot))
++        comptime if not IDN_NORM_FIXED_LANES:
++            dot = ftz(identical_mul_add(dh, ftz(a.p0.unsafe_load(base + j)), dot))
++    comptime if IDN_NORM_FIXED_LANES:
++        # MOJOLEARN_IDN_NORM_FIXED_LANES: the dot as the fixed 32-lane fold
++        # over the stored dh (one thread; the cell kernels' bits)
++        dot = ftz(nfl_dot(a.p5.unsafe_origin_cast[MutAnyOrigin](), a.p0.unsafe_origin_cast[MutAnyOrigin](), base, base, d))
+     comptime if NN24_NORM_LANES8:
+         var products = a.p5.unsafe_origin_cast[MutAnyOrigin]()
+         var values = a.p0.unsafe_origin_cast[MutAnyOrigin]()
+diff --git b/training/byte_lm_host_kernels.mojo a/training/byte_lm_host_kernels.mojo
+index 416f287293..e2c1d1d27e 100644
+--- b/training/byte_lm_host_kernels.mojo
++++ a/training/byte_lm_host_kernels.mojo
+@@ -105,8 +105,8 @@ from transformer.checks.transformer_oracle import RopeTable, refuse_nonfinite
+ # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (opt-in arm, EXP:2246 PENDING, never run; owner elsewhere) folded to False
+ # 2026-11-15 by lane/expdel2-31-neural (the serial S1 fold stays); code recoverable at 3393bec2de.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.expdel2-31-neural.patch
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history).
++from transformer.experiments.norm_fixed_lanes import IDN_NORM_FIXED_LANES, nfl_dot
+ # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
+ 
+@@ -538,9 +538,15 @@ def rms_norm_fast(x: List[Float32], wnorm_flushed: List[Float32], m: Int, dm: In
+     for t in range(m):
+         var base = t * dm
+         var acc = Float32(0.0)
+-        for j in range(dm):
+-            var xj = ftz(xp.unsafe_load(base + j))
+-            acc = ftz(identical_mul_add(xj, xj, acc))
++        comptime if IDN_NORM_FIXED_LANES:
++            # MOJOLEARN_IDN_NORM_FIXED_LANES: S1 as the fixed 32-lane fold,
++            # the device cells' and the oracle's bits
++            var xr = rebind[MutPointer[Float32, MutAnyOrigin]](xp)
++            acc = nfl_dot(xr, xr, base, base, dm)
++        else:
++            for j in range(dm):
++                var xj = ftz(xp.unsafe_load(base + j))
++                acc = ftz(identical_mul_add(xj, xj, acc))
+         var mean = ftz(identical_div(acc, Float32(dm)))
+         var rstd = ftz(identical_rsqrt(ftz(mean + RMS_EPS)))
+         var rv = F32V(rstd)
+diff --git b/training/host/samba_ops_oracle.mojo a/training/host/samba_ops_oracle.mojo
+index c153a01e65..573baee487 100644
+--- b/training/host/samba_ops_oracle.mojo
++++ a/training/host/samba_ops_oracle.mojo
+@@ -67,8 +67,9 @@ the changed native result, including the cancellation fixture ending at three.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM.expdel2-32-neural.patch
+ # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (opt-in fixed 32-lane norm fold, EXP:2246 pending, never measured) oracle arms deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at fce9f4413c.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.patch
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)
++# (the MOJOLEARN_IDN_NORM_FIXED_LANES arms only; the NN24 / IDN_NORM arms beside them stay deleted).
++from transformer.experiments.norm_fixed_lanes import IDN_NORM_FIXED_LANES, nfl_dot
+ from core.host_lanes import all_finite
+ from std.math import isfinite
+ from std.sys.info import num_physical_cores
+@@ -187,6 +188,9 @@ def host_rms_row_sumsq(x: List[Float32], m: Int, dm: Int) -> List[Float32]:
+             for j in range(dm):
+                 var xj = ftz(xp.unsafe_load(t * dm + j))
+                 acc = ftz(identical_mul_add(xj, xj, acc))
++            comptime if IDN_NORM_FIXED_LANES:
++                # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold
++                acc = nfl_dot(rebind[MutPointer[Float32, MutAnyOrigin]](xp), rebind[MutPointer[Float32, MutAnyOrigin]](xp), t * dm, t * dm, dm)
+             sp.unsafe_store(t, acc)
+ 
+     if tasks == 1:
+@@ -291,6 +295,9 @@ def host_samba_rms_norm_backward(
+                 )
+                 dhp.unsafe_store(cell, dhj)
+                 c = ftz(identical_mul_add(dhj, ftz(xp.unsafe_load(cell)), c))
++            comptime if IDN_NORM_FIXED_LANES:
++                # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold
++                c = nfl_dot(rebind[MutPointer[Float32, MutAnyOrigin]](dhp), rebind[MutPointer[Float32, MutAnyOrigin]](xp), t * dm, t * dm, dm)
+             c = ftz(c)
+             var mean = ftz(identical_div(ftz(sp.unsafe_load(t)), Float32(dm)))
+             var rstd = ftz(identical_rsqrt(ftz(mean + eps)))
+diff --git b/transformer/checks/transformer_backward_oracle.mojo a/transformer/checks/transformer_backward_oracle.mojo
+index 253a4ba9ec..a3944db7ac 100644
+--- b/transformer/checks/transformer_backward_oracle.mojo
++++ a/transformer/checks/transformer_backward_oracle.mojo
+@@ -133,8 +133,9 @@ RISK: WHAT IS LEAST LIKELY TO COMPILE
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM.expdel2-32-neural.patch
+ # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (opt-in fixed 32-lane norm fold, EXP:2246 pending, never measured) oracle arms deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at fce9f4413c.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.patch
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)
++# (the MOJOLEARN_IDN_NORM_FIXED_LANES arms only; the NN24 / IDN_NORM arms beside them stay deleted).
++from transformer.experiments.norm_fixed_lanes import IDN_NORM_FIXED_LANES, nfl_dot
+ from std.math import min
+ from std.memory import bitcast
+ 
+@@ -712,6 +713,11 @@ def rms_norm_backward_into(
+                 var dhj = ftz(identical_mul(ftz(dy[t * dm + j]), ftz(wnorm[j])))
+                 dh.append(dhj)
+                 c = ftz(identical_mul_add(dhj, ftz(x[t * dm + j]), c))
++            comptime if IDN_NORM_FIXED_LANES:
++                # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold
++                c = nfl_dot(
++                    rebind[MutPointer[Float32, MutAnyOrigin]](dh.unsafe_ptr()),
++                    rebind[MutPointer[Float32, MutAnyOrigin]](x.unsafe_ptr()), 0, t * dm, dm)
+             c = ftz(c)
+             dot[t] = c
+ 
+diff --git b/transformer/checks/transformer_oracle.mojo a/transformer/checks/transformer_oracle.mojo
+index d132448307..c17c2f36c0 100644
+--- b/transformer/checks/transformer_oracle.mojo
++++ a/transformer/checks/transformer_oracle.mojo
+@@ -106,8 +106,9 @@ not our own code twice.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM.expdel2-32-neural.patch
+ # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (opt-in fixed 32-lane norm fold, EXP:2246 pending, never measured) oracle arms deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at fce9f4413c.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.patch
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)
++# (the MOJOLEARN_IDN_NORM_FIXED_LANES arms only; the NN24 / IDN_NORM arms beside them stay deleted).
++from transformer.experiments.norm_fixed_lanes import IDN_NORM_FIXED_LANES, nfl_dot, nfl_square, nfl_sum
+ from core.host_lanes import all_finite
+ from std.math import max, min
+ # TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
+@@ -1144,6 +1145,10 @@ def rms_norm_into(
+             for j in range(dm):
+                 var xj = ftz(src[t * dm + j])
+                 acc = ftz(identical_mul_add(xj, xj, acc))
++            # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold (norm_fixed_lanes.mojo)
++            comptime if IDN_NORM_FIXED_LANES:
++                var xq = rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr())
++                acc = nfl_dot(xq, xq, t * dm, t * dm, dm)
+             sp.unsafe_store(t, acc)
+             var mean = ftz(identical_div(acc, Float32(dm)))
+             var rstd = ftz(identical_rsqrt(ftz(mean + RMS_EPS)))
+@@ -1222,11 +1227,15 @@ def norm_into(
+                 var acc = Float32(0.0)
+                 for j in range(dm):
+                     acc = ftz(ftz(acc) + ftz(src[t * dm + j]))
++                comptime if IDN_NORM_FIXED_LANES:
++                    acc = nfl_sum(rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr()), t * dm, dm)
+                 var mean = ftz(identical_div(acc, Float32(dm)))
+                 var acc2 = Float32(0.0)
+                 for j in range(dm):
+                     var dev = ftz(ftz(src[t * dm + j]) - mean)
+                     acc2 = ftz(identical_mul_add(dev, dev, acc2))
++                comptime if IDN_NORM_FIXED_LANES:
++                    acc2 = nfl_square(rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr()), t * dm, dm, mean)
+                 sp.unsafe_store(t, acc2)
+                 var variance = ftz(identical_div(acc2, Float32(dm)))
+                 var rstd = ftz(identical_rsqrt(ftz(variance + eps)))
+@@ -1254,6 +1263,10 @@ def norm_into(
+             for j in range(dm):
+                 var xj = ftz(src[t * dm + j])
+                 acc = ftz(identical_mul_add(xj, xj, acc))
++            # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane fold (norm_fixed_lanes.mojo)
++            comptime if IDN_NORM_FIXED_LANES:
++                var xq = rebind[MutPointer[Float32, MutAnyOrigin]](src.unsafe_ptr())
++                acc = nfl_dot(xq, xq, t * dm, t * dm, dm)
+             sp.unsafe_store(t, acc)
+             var mean = ftz(identical_div(acc, Float32(dm)))
+             var rstd = ftz(identical_rsqrt(ftz(mean + eps)))
+diff --git b/transformer/experiments/norm_fixed_lanes.mojo a/transformer/experiments/norm_fixed_lanes.mojo
+new file mode 100644
+index 0000000000..b9728aa6bd
+--- /dev/null
++++ a/transformer/experiments/norm_fixed_lanes.mojo
+@@ -0,0 +1,165 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
++"""MOJOLEARN_IDN_NORM_FIXED_LANES (lane norm-folds, 2026-10-28; idea 12 of
++the Oct 28 neural report, roadmap C4b / D10). IDENTICAL only, default OFF.
++
++BITS CHANGE across versions (allowed: every column moves together in one
++commit). The transformer/LM RMSNorm row statistic (contract S1, `sum x_j^2`),
++the norm variants' LayerNorm mean and squared-deviation sums, and the
++RMSNorm backward dot (`c = sum dh_j x_j`) stop being ONE ascending chain
++of d_model terms and become ONE FIXED 32-LANE FOLD:
++
++    slot s (0 <= s < 32) folds j = s, s + 32, s + 64, ... ascending from
++    +0.0 with the site's own operation (`ftz(fma(a_j, b_j, acc))` for S1
++    and the dot, `ftz(acc + x_j)` for a plain sum); then the pairwise tree
++    at offsets 16, 8, 4, 2, 1 (`s[l] = ftz(s[l] + s[l + off])`, l < off);
++    s[0] is the row total.
++
++That is the fold order of sequence/fold32.mojo (`tree32`, the series fits
++and the IDENTICAL sequence LayerNorm since 2026-10-10), so the library has
++one row-fold definition. It is spelled here, not imported, to keep the
++transformer packages free of a sequence-package dependency; the statements
++are the same.
++
++The order never depends on the vendor, the warp width or the launch: the
++device cell (`nfl_cell_*`, one 32-thread cell per row; `shuffle_xor` with
++strides below 32 never leaves a 32-lane half, so a 64-wide CDNA wave holds
++two independent cells) and the one-thread spelling (`nfl_dot`, `nfl_sum`,
++`nfl_square`: the host oracles, the byte-LM host kernels and the one-thread
++device kernels that keep their geometry) run the same 32 slot chains and
++the same tree. NVIDIA == AMD == Apple == host by construction.
++
++Cost reasoning (no shape rule): the one-thread row chain is d_model
++dependent FMAs per row (~4 d_model cycles of latency) while the row's
++4 d_model bytes need only ~d_model/32 coalesced loads per lane; at any
++d_model >= 32 the chain, not memory, bounds the kernel. The cell cuts the
++dependent chain to ceil(d_model / 32) + 5 and makes every row load
++coalesced. Thirty-two lanes, not 64 or a block, so a cell is one warp /
++simdgroup / half-wave on every vendor with no shared memory or barrier and
++the tree shape never depends on the row width.
++"""
++from max.gpu import block_dim, block_idx, thread_idx
++from max.gpu.primitives.warp import shuffle_xor
++from std.sys.compile import is_defined
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
++
++# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (opt-in fixed 32-lane norm fold, EXP:2246 pending, never measured; the one-thread row chain stays) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at c48e5cad76.
++# Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.patch
++# TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella term; owner another lane) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at c48e5cad76.
++# Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-32-neural.patch
++# (Sweep 2026-11-15: IDN_NORM_FIXED_LANES = False and the cell helpers nfl_cell, nfl_cell_total, nfl_cell_dot removed with
++# every reader's dead arm in transformer/impl/llama/modeling_llama.mojo and autograd/kernels/transformer.mojo.)
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)
++# (transformer-forward, lm-forward, lm-train-step; NVIDIA L40S A/B owed): the switch, the cell helpers and every reader's
++# arm are back (reverse of fce9f4413c, f192693134, 0bbe4a511b, 6ce75b82de and the sweep 5d0bda260a). The IDN_ALL_OFF
++# term stays deleted. The S1 arm in transformer/experiments/attention_schedules.mojo (640121d63a) is not restored: that
++# file is deleted (f1316b4aa6) and its rms_sumsq_kernel ran only under the deleted NN25_RMS_SPLIT_SCALE arm.
++comptime IDN_NORM_FIXED_LANES = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++    and is_defined["MOJOLEARN_IDN_NORM_FIXED_LANES"]()
++)
++#: logical lanes of the fold (the tree has log2(NFL_LANES) = 5 levels)
++comptime NFL_LANES = 32
++#: threads a row-statistic kernel launches per token row: one 32-lane cell
++#: under the define, the one-thread row owner otherwise (arm B unchanged)
++comptime NORM_ROW_LANES = NFL_LANES if IDN_NORM_FIXED_LANES else 1
++
++
++@always_inline
++def norm_row_threads(rows: Int) -> Int:
++    """Threads a row kernel needs for `rows` rows (rows itself when off)."""
++    return rows * NORM_ROW_LANES
++
++
++@always_inline
++def nfl_cell(rows: Int) -> Tuple[Int, Int, Bool]:
++    """(row, lane, live) of this thread in a cell launch. A cell is 32
++    consecutive threads; the launch block is a multiple of 32, so a cell
++    never straddles a warp and its lanes leave together when not live."""
++    var g = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    var row = g // NFL_LANES
++    return (row, g - row * NFL_LANES, row < rows)
++
++
++@always_inline
++def _tree(mut s: Array[Float32, NFL_LANES]) -> Float32:
++    """The slots' pairwise tree, serially (sequence/fold32.mojo `tree32`)."""
++    comptime for e in range(5):
++        comptime off = NFL_LANES >> (e + 1)
++        comptime for l in range(off):
++            s[l] = ftz(s[l] + s[l + off])
++    return s[0]
++
++
++def nfl_dot(
++    a: MutPointer[Float32, MutAnyOrigin], b: MutPointer[Float32, MutAnyOrigin],
++    abase: Int, bbase: Int, width: Int,
++) -> Float32:
++    """sum a[abase + j] b[bbase + j], j < width, as the fixed 32-lane fold:
++    slot j % 32 runs `ftz(fma(ftz(a_j), ftz(b_j), acc))` ascending from +0.0,
++    then the tree. One thread; the same bits as `nfl_cell_dot`."""
++    var p = Array[Float32, NFL_LANES](fill=Float32(0.0))
++    var k = 0
++    while k < width:  # device-loop: the fold's 32-wide strides over one row
++        var n = min(NFL_LANES, width - k)
++        for s in range(n):
++            p[s] = ftz(identical_mul_add(
++                ftz(a.unsafe_load(abase + k + s)), ftz(b.unsafe_load(bbase + k + s)), p[s]))
++        k += NFL_LANES
++    return _tree(p)
++
++
++def nfl_sum(x: MutPointer[Float32, MutAnyOrigin], base: Int, width: Int) -> Float32:
++    """sum x[base + j] as the fixed fold (slot op `ftz(acc + ftz(x_j))`)."""
++    var p = Array[Float32, NFL_LANES](fill=Float32(0.0))
++    var k = 0
++    while k < width:  # device-loop: the fold's 32-wide strides over one row
++        var n = min(NFL_LANES, width - k)
++        for s in range(n):
++            p[s] = ftz(p[s] + ftz(x.unsafe_load(base + k + s)))
++        k += NFL_LANES
++    return _tree(p)
++
++
++def nfl_square(
++    x: MutPointer[Float32, MutAnyOrigin], base: Int, width: Int, mean: Float32,
++) -> Float32:
++    """sum (x[base + j] - mean)^2 as the fixed fold: slot op
++    `d = ftz(ftz(x_j) - mean); acc = ftz(fma(d, d, acc))`."""
++    var p = Array[Float32, NFL_LANES](fill=Float32(0.0))
++    var k = 0
++    while k < width:  # device-loop: the fold's 32-wide strides over one row
++        var n = min(NFL_LANES, width - k)
++        for s in range(n):
++            var d = ftz(ftz(x.unsafe_load(base + k + s)) - mean)
++            p[s] = ftz(identical_mul_add(d, d, p[s]))
++        k += NFL_LANES
++    return _tree(p)
++
++
++@always_inline
++def nfl_cell_total(v: Float32) -> Float32:
++    """The tree on a 32-lane cell: level h (16, 8, 4, 2, 1) gives lane l
++    `ftz(t_l + t_(l^h))`; for l < h that is the tree's `s[l] + s[l + h]`,
++    for l >= h the same two operands (IEEE add commutes), so after five
++    levels every lane holds s[0]. Strides below 32 stay in a 32-lane half."""
++    var t = v
++    comptime for lv in range(5):
++        comptime h = NFL_LANES >> (lv + 1)
++        t = ftz(t + shuffle_xor(t, UInt32(h)))
++    return t
++
++
++@always_inline
++def nfl_cell_dot(
++    a: MutPointer[Float32, MutAnyOrigin], b: MutPointer[Float32, MutAnyOrigin],
++    abase: Int, bbase: Int, width: Int, lane: Int,
++) -> Float32:
++    """`nfl_dot` on a cell: lane `lane` is slot `lane` (coalesced loads),
++    then the shuffle tree; the total on every lane."""
++    var acc = Float32(0.0)
++    var j = lane
++    while j < width:  # device-loop: this lane's slot of one row
++        acc = ftz(identical_mul_add(ftz(a.unsafe_load(abase + j)), ftz(b.unsafe_load(bbase + j)), acc))
++        j += NFL_LANES
++    return nfl_cell_total(acc)
+diff --git b/transformer/experiments/profile.mojo a/transformer/experiments/profile.mojo
+index 4b8d20ffb4..09bc87b044 100644
+--- b/transformer/experiments/profile.mojo
++++ a/transformer/experiments/profile.mojo
+@@ -3,8 +3,9 @@
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ # TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (opt-in fixed 32-lane norm fold, EXP:2246 pending, never measured) oracle arms deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at fce9f4413c.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_NORM_FIXED_LANES.patch
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: RUN #6 of plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)
++# (the MOJOLEARN_IDN_NORM_FIXED_LANES arms only; the NN24 / IDN_NORM arms beside them stay deleted).
++from transformer.experiments.norm_fixed_lanes import IDN_NORM_FIXED_LANES
+ from gemm.experiments.neural_profile import NEURAL_LEAF, NEURAL_CHAINS, NEURAL_PROFILE_CHANGED
+ 
+ 
+@@ -15,10 +16,14 @@ def transformer_arithmetic_profile() -> String:
+     # ".attn-summary32-tree-v1" (NN20, MOJOLEARN_IDN_ATTN_SOFTMAX=1) deleted 2026-10-08 as a grid ge123e6f9 loser
+     # (1.6-43x slower NV/AMD); recoverable at main bc10b8b56.
+     name += ".attn-v1"
+-    name += ".norm-v1"
++    # MOJOLEARN_IDN_NORM_FIXED_LANES: the fixed 32-lane row fold (norm_fixed_lanes.mojo)
++    if IDN_NORM_FIXED_LANES:
++        name += ".norm-lanes32-v1"
++    else:
++        name += ".norm-v1"
+     name += ".gemm-leaf" + String(NEURAL_LEAF) + "-chains" + String(NEURAL_CHAINS)
+     return name
+ 
+ 
+ def transformer_arithmetic_profile_changed() -> Bool:
+-    return NEURAL_PROFILE_CHANGED
++    return NEURAL_PROFILE_CHANGED or IDN_NORM_FIXED_LANES
+diff --git b/transformer/impl/llama/modeling_llama.mojo a/transformer/impl/llama/modeling_llama.mojo
+index 32ed723499..3c6634a93c 100644
+--- b/transformer/impl/llama/modeling_llama.mojo
++++ a/transformer/impl/llama/modeling_llama.mojo
+@@ -270,8 +270,12 @@ transcendentals and division below are OURS.
+ from transformer.experiments.norm_profile import (
+     NN24_NORM_LANES8, NN24_LANES, _sum, _square, norm_profile_dot,
+ )
+-# TOMBSTONE: MOJOLEARN_IDN_NORM_FIXED_LANES (NOISE: A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S, 3 cells 0.96..0.99, all SAME) deleted 2026-11-24 by lane/ab-outcome-2 (ab2-ngemm); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_NORM_FIXED_LANES.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-run-arms-neural: MOJOLEARN_IDN_NORM_FIXED_LANES arms and helpers (RUN #6 of
++# plan DELETED_ARMS_WORTH_RUNNING_2026-11-15 (git history)), reverse of the sweep 5d0bda260a.
++from transformer.experiments.norm_fixed_lanes import (
++    IDN_NORM_FIXED_LANES, NFL_LANES, nfl_cell, nfl_cell_dot, nfl_cell_total, nfl_dot,
++    nfl_square, nfl_sum, norm_row_threads,
++)
+ # Markers moved from the deleted transformer/experiments/attention_schedules.mojo (sweep 2026-11-15):
+ # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella term; owner another lane) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at 326b0d6e3d.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-32-neural.patch
+@@ -2145,6 +2149,35 @@ def ensure_attention_stage_capacity(
+ # ===========================================================================
+ 
+ 
++@always_inline
++def _nfl_rms_norm_cell(
++    sumsq: MutPointer[Float32, MutAnyOrigin],
++    out_buf: MutPointer[Float32, MutAnyOrigin],
++    x: MutPointer[Float32, MutAnyOrigin],
++    weight: MutPointer[Float32, MutAnyOrigin],
++    m: Int,
++    dm: Int,
++    eps_in: Float32,
++):
++    """S1-S4 of one row on a 32-lane cell (MOJOLEARN_IDN_NORM_FIXED_LANES).
++    S1 is `nfl_cell_dot(x, x)`, the fixed 32-lane fold every column runs;
++    every lane holds the same total, so the S2 scalars are the same bits on
++    every lane; S3/S4 are elementwise products (lane c owns c, c + 32, ...)."""
++    var cell = nfl_cell(m)
++    if not cell[2]:
++        return
++    var t = cell[0]
++    var lane = cell[1]
++    var acc = nfl_cell_dot(x, x, t * dm, t * dm, dm, lane)
++    if lane == 0:
++        sumsq.unsafe_store(t, acc)
++    var rstd = rms_rstd(acc, dm, eps_in)  # RMSNorm's one body (core/rms_norm_body.mojo)
++    var j = lane
++    while j < dm:  # device-loop: this lane's elements of one row
++        out_buf.unsafe_store(t * dm + j, rms_scale(x.unsafe_load(t * dm + j), rstd, weight.unsafe_load(j)))
++        j += NFL_LANES
++
++
+ def llama_rms_norm_kernel(
+     sumsq: MutPointer[Float32, MutAnyOrigin],
+     out_buf: MutPointer[Float32, MutAnyOrigin],
+@@ -2156,7 +2189,18 @@ def llama_rms_norm_kernel(
+ ):
+     """One thread per TOKEN ROW. Contract S1: "serial ascending j from +0.0,
+     one fold per row, no block fold" -- so the row's fold never leaves this
+-    thread's registers and no launch geometry can reorder it."""
++    thread's registers and no launch geometry can reorder it.
++
++    MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row instead
++    (launched with `norm_row_threads(m)` threads); S1 is the fixed 32-lane
++    fold (transformer/experiments/norm_fixed_lanes.mojo), S2-S4 unchanged
++    and computed per element by the lane that owns it."""
++    comptime if IDN_NORM_FIXED_LANES:
++        comptime assert not (SAB_S1_FOLD_DESCENDING or SAB_BATCHINV_NORM_CHUNK_FROM_M or NN24_NORM_LANES8), (
++            "MOJOLEARN_IDN_NORM_FIXED_LANES replaces S1's fold; it does not combine with S1 sabotage or MOJOLEARN_IDN_NORM=1/4"
++        )
++        _nfl_rms_norm_cell(sumsq, out_buf, x, weight, Int(m_in), Int(dm_in), eps_in)
++        return
+     var m = Int(m_in)
+     var dm = Int(dm_in)
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+@@ -2231,7 +2275,39 @@ def residual_rms_norm_kernel(
+     One row owner preserves S1's serial ascending fold. The residual is still
+     materialized for tracing/backward, but its value feeds S1 directly rather
+     than being written by one launch and reread by the next.
++
++    MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row (launched with
++    `norm_row_threads(m)` threads). Lane l adds, stores and folds the
++    residual cells j = l, l + 32, ... (the fixed fold's slot l, the
++    S22 add unchanged), then the shuffle tree; each lane later rereads only
++    the residual cells it wrote itself.
+     """
++    comptime if IDN_NORM_FIXED_LANES:
++        comptime assert not NN24_NORM_LANES8, "MOJOLEARN_IDN_NORM_FIXED_LANES does not combine with MOJOLEARN_IDN_NORM=1/4"
++        var cell = nfl_cell(Int(m_in))
++        if not cell[2]:
++            return
++        var ct = cell[0]
++        var lane = cell[1]
++        var cdm = Int(dm_in)
++        var cacc = Float32(0.0)
++        var cj = lane
++        while cj < cdm:  # device-loop: this lane's slot of one row
++            var ci = ct * cdm + cj
++            var cr = ftz(ftz(a.unsafe_load(ci)) + ftz(b.unsafe_load(ci)))
++            residual.unsafe_store(ci, cr)
++            cacc = rms_sq_step(cr, cacc)
++            cj += NFL_LANES
++        cacc = nfl_cell_total(cacc)
++        if lane == 0:
++            sumsq.unsafe_store(ct, cacc)
++        var crstd = rms_rstd(cacc, cdm, eps_in)
++        cj = lane
++        while cj < cdm:  # device-loop: this lane's elements of one row
++            var ci2 = ct * cdm + cj
++            out_buf.unsafe_store(ci2, rms_scale(residual.unsafe_load(ci2), crstd, weight.unsafe_load(cj)))
++            cj += NFL_LANES
++        return
+     var m = Int(m_in)
+     var dm = Int(dm_in)
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+@@ -2310,9 +2386,13 @@ def llama_rms_norm(
+     # without the trial define and without a column default carrying a rows
+     # token (DEVIATION 2649) the two values below are the shipped `_grid(m)`
+     # and `LLAMA_TPB`.
+-    var norm_blocks = _grid(m)
++    # MOJOLEARN_IDN_NORM_FIXED_LANES: one 32-lane cell per row
++    # (`norm_row_threads`); LLAMA_TPB is a multiple of 32 and 64, so a cell
++    # never straddles a warp. The step-glue rows geometry (4-16 threads per
++    # block) cannot hold a cell and is not offered under the define.
++    var norm_blocks = _grid(norm_row_threads(m))
+     var norm_threads = LLAMA_TPB
+-    comptime if STEP_GLUE_SHIPPED_ROWS:
++    comptime if STEP_GLUE_SHIPPED_ROWS and not IDN_NORM_FIXED_LANES:
+         var glue_rows = step_glue_rows_of(step_glue_arm_from_env())
+         if glue_rows > 0:
+             norm_blocks = step_glue_blocks(m, glue_rows)
+@@ -2371,15 +2451,22 @@ def llama_norm_variant_kernel(
+         return
+     if kind == NORM_LAYERNORM:
+         var acc = Float32(0.0)
+-        for j in range(dm):
+-            acc = ftz(ftz(acc) + ftz(x.unsafe_load(t * dm + j)))
++        comptime if IDN_NORM_FIXED_LANES:
++            # one thread, the fixed 32-lane fold (norm_fixed_lanes.mojo)
++            acc = nfl_sum(x, t * dm, dm)
++        else:
++            for j in range(dm):
++                acc = ftz(ftz(acc) + ftz(x.unsafe_load(t * dm + j)))
+         comptime if NN24_NORM_LANES8:
+             acc = _sum[NN24_LANES](x, t * dm, dm)
+         var mean = ftz(identical_div(acc, Float32(dm)))
+         var acc2 = Float32(0.0)
+-        for j in range(dm):
+-            var dev = ftz(ftz(x.unsafe_load(t * dm + j)) - mean)
+-            acc2 = ftz(identical_mul_add(dev, dev, acc2))
++        comptime if IDN_NORM_FIXED_LANES:
++            acc2 = nfl_square(x, t * dm, dm, mean)
++        else:
++            for j in range(dm):
++                var dev = ftz(ftz(x.unsafe_load(t * dm + j)) - mean)
++                acc2 = ftz(identical_mul_add(dev, dev, acc2))
+         comptime if NN24_NORM_LANES8:
+             acc2 = _square[NN24_LANES](x, t * dm, dm, mean)
+         sumsq.unsafe_store(t, acc2)
+@@ -2394,8 +2481,11 @@ def llama_norm_variant_kernel(
+             out_buf.unsafe_store(t * dm + j, y)
+         return
+     var acc = Float32(0.0)
+-    for j in range(dm):
+-        acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
++    comptime if IDN_NORM_FIXED_LANES:
++        acc = nfl_dot(x, x, t * dm, t * dm, dm)
++    else:
++        for j in range(dm):
++            acc = rms_sq_step(ftz(x.unsafe_load(t * dm + j)), acc)
+     comptime if NN24_NORM_LANES8:
+         acc = norm_profile_dot[NN24_LANES](x, x, t * dm, t * dm, dm)
+     sumsq.unsafe_store(t, acc)
+@@ -6121,7 +6211,7 @@ def _afn_mlp_and_residual2(
+                     next_norm_sumsq.value(), next_norm_out.value(),
+                     stages.residual2.unsafe_ptr(), next_norm_weight.value(), Int32(m),
+                     Int32(dm), next_norm_eps.value(),
+-                    grid_dim=(_grid(m), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
++                    grid_dim=(_grid(norm_row_threads(m)), 1, 1), block_dim=(LLAMA_TPB, 1, 1),
+                 )
+         return True
+     comptime if AFN_ATTN_NORM_SG:
+@@ -6149,7 +6239,7 @@ def _afn_mlp_and_residual2(
+             stages.residual2.unsafe_ptr(), next_norm_sumsq.value(),
+             next_norm_out.value(), stages.residual1.unsafe_ptr(),
+             stages.down_proj.unsafe_ptr(), next_norm_weight.value(), Int32(m),
+-            Int32(dm), next_norm_eps.value(), grid_dim=(_grid(m), 1, 1),
++            Int32(dm), next_norm_eps.value(), grid_dim=(_grid(norm_row_threads(m)), 1, 1),
+             block_dim=(LLAMA_TPB, 1, 1),
+         )
+     else:
+@@ -6460,7 +6550,7 @@ def llama_decoder_layer_forward_planted(
+                     stages.residual1.unsafe_ptr(), stages.norm2_sumsq.unsafe_ptr(),
+                     stages.norm2_out.unsafe_ptr(), x.unsafe_ptr(),
+                     stages.o_proj.unsafe_ptr(), w.norm2_w.unsafe_ptr(), Int32(m),
+-                    Int32(dm), w.eps, grid_dim=(_grid(m), 1, 1),
++                    Int32(dm), w.eps, grid_dim=(_grid(norm_row_threads(m)), 1, 1),
+                     block_dim=(LLAMA_TPB, 1, 1),
+                 )
+             else:
+@@ -6476,7 +6566,7 @@ def llama_decoder_layer_forward_planted(
+                 stages.residual1.unsafe_ptr(), stages.norm2_sumsq.unsafe_ptr(),
+                 stages.norm2_out.unsafe_ptr(), x.unsafe_ptr(),
+                 stages.o_proj.unsafe_ptr(), w.norm2_w.unsafe_ptr(), Int32(m),
+-                Int32(dm), w.eps, grid_dim=(_grid(m), 1, 1),
++                Int32(dm), w.eps, grid_dim=(_grid(norm_row_threads(m)), 1, 1),
+                 block_dim=(LLAMA_TPB, 1, 1),
+             )
+         else:
+@@ -6547,7 +6637,7 @@ def llama_decoder_layer_forward_planted(
+                     stages.residual2.unsafe_ptr(), next_norm_sumsq.value(),
+                     next_norm_out.value(), stages.residual1.unsafe_ptr(),
+                     stages.down_proj.unsafe_ptr(), next_norm_weight.value(), Int32(m),
+-                    Int32(dm), next_norm_eps.value(), grid_dim=(_grid(m), 1, 1),
++                    Int32(dm), next_norm_eps.value(), grid_dim=(_grid(norm_row_threads(m)), 1, 1),
+                     block_dim=(LLAMA_TPB, 1, 1),
+                 )
+             else:
+@@ -6572,7 +6662,7 @@ def llama_decoder_layer_forward_planted(
+                 stages.residual2.unsafe_ptr(), next_norm_sumsq.value(),
+                 next_norm_out.value(), stages.residual1.unsafe_ptr(),
+                 stages.down_proj.unsafe_ptr(), next_norm_weight.value(), Int32(m),
+-                Int32(dm), next_norm_eps.value(), grid_dim=(_grid(m), 1, 1),
++                Int32(dm), next_norm_eps.value(), grid_dim=(_grid(norm_row_threads(m)), 1, 1),
+                 block_dim=(LLAMA_TPB, 1, 1),
+             )
+         else:
