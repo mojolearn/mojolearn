@@ -5,8 +5,7 @@
 run row by row on the host, under the address contract of the other
 x_decomp host entries (lane hr2-graph-embed, 2026-10-02)."""
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.host import HostExec, xd_parallel
-from x_neighbors.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node  # lane w530-t7: the one components body
+from x_decomp.host import HostExec
 from x_decomp.graph_cells import (
     knn_select_row,
     knn_dense_row,
@@ -18,6 +17,8 @@ from x_decomp.graph_cells import (
     count_comp,
     join_pair,
 )
+from x_decomp.host import xd_parallel
+from x_neighbors.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node  # lane w530-t7: the one components body
 
 
 def host_components(W: F32Ptr, n: Int, comp: F32Ptr) -> Int:
