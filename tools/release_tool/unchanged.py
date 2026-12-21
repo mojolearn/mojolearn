@@ -237,6 +237,19 @@ class Unchanged:
             facts["lanes"]["metal"] = (UNKNOWN, why)
         else:
             facts["lanes"]["metal"] = (every, why)
+        # (lane w525) the CPU columns on GitHub's runners (cpu-arm64-macos): carried by their key, or every lane (the
+        # run takes no unit from a prior: the column runs whole when it runs)
+        for c in CW.RT.runner_columns():
+            platform = CW.RT.column_platform(c)
+            key = self.column_key(c) if self.dist(platform).is_dir() else ""
+            entry, why = self.carried("column:" + c, key, "cpu-runners") if key else (
+                None, "the %s wheels are not built" % platform)
+            if entry or self.done("cpu-runners"):
+                facts["lanes"][c] = (0, why if entry else "cpu-runners is done for this freeze")
+            elif not key:
+                facts["lanes"][c] = (UNKNOWN, why)
+            else:
+                facts["lanes"][c] = (every, why)
         facts["uploads"] = self.uploads_left()
         return facts
 

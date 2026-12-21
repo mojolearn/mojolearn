@@ -466,6 +466,17 @@ class Evidence:
                                              "not asked: the Apple column is gated by the core verify"))
             else:
                 lines.append("  %-19s RUNS: the macOS wheel is not built yet" % "metal column")
+            # (lane w525) THE CPU COLUMNS ON GITHUB'S RUNNERS (cpu-runners): carried by their key, or one run of
+            # .github/workflows/cpu-column.yml on the free runner of the package's platform tag floor
+            for c in CW.RT.runner_columns():
+                platform = CW.RT.column_platform(c)
+                if not self.dist(platform).is_dir():
+                    lines.append("  %-19s RUNS: the %s wheels are not built yet" % ("%s column" % c, platform))
+                    continue
+                entry, why = self.carried("column:" + c, self.column_key(c), "cpu-runners")
+                say("%s column" % c, entry, why if entry else "%s; %s on a free GitHub runner, the sealed %s package "
+                    "(%s)" % (why, CPU_COLUMN_WORKFLOW, platform, ", ".join(
+                        p.name for p in sorted(self.dist(platform).glob("*.whl")))))
         except (Owed, Failed, OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:
             lines.append("  (the plan could not read this freeze's files: %s)" % e)
         lines.append("  brew, install rows  run at every freeze (the Linux build's languages, the Mac's brew, the "
