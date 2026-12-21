@@ -21,7 +21,11 @@ from release_core_columns import COLUMN_TOOL, COLUMNS, ROOT, target
 #: the labels: the first matching rule names the column's admit word
 #: (ONE VERIFICATION PER VENDOR, AGENTS.md, Andrew 2026-12-20: a vendor's label names its ONE column, whose library is
 #: the one tools/ops/release_targets.py VERIFY names; the `*ptx*` label of NVIDIA's second column went with it)
-LABELS = (("cpu", "cpu"), ("apple", "metal"), ("metal", "metal"), ("nvidia", "cuda"), ("amd", "hip"))
+#: (lane w525) the other CPU columns of tools/ops/release_targets.py CPU_COLUMNS first (cpu-arm64-macos*: the macOS
+#: package's host library, on an Apple Arm machine, checked against the recorded references; it records none), then
+#: cpu* (the reference column)
+LABELS = tuple((w, w) for w in COLUMNS if w.startswith("cpu-")) + (
+    ("cpu", "cpu"), ("apple", "metal"), ("metal", "metal"), ("nvidia", "cuda"), ("amd", "hip"))
 
 
 def label_column(label, target_word=""):
@@ -36,7 +40,7 @@ def label_column(label, target_word=""):
     for prefix, w in LABELS:
         if (prefix.strip("*") in label) if prefix.startswith("*") else label.startswith(prefix):
             return w
-    raise ValueError("label %r names no column (cpu*, apple*, metal*, nvidia*, amd*); or set TARGET" % label)
+    raise ValueError("label %r names no column (%s); or set TARGET" % (label, ", ".join(p + "*" for p, _w in LABELS)))
 
 
 def record(argv, environ=None, run=subprocess.run):
@@ -50,6 +54,9 @@ def record(argv, environ=None, run=subprocess.run):
                   run's evidence document (NEW_VERSION=1: a version whose bits changed on purpose, every column
                   together: --new-version, with EXPLAINED=<file> naming every differing lane whose change is explained).
                   Commit the references and the table; every GPU library is then built from that commit.
+      cpu-arm64-macos label (lane w525) the macOS package's host library (LIB_DIR) on an Apple Arm machine, against the
+                  recorded references like a GPU column: it records none, and a lane that DIFFERS is a bug to fix in
+                  code (AGENTS.md "Two CPU architectures at the release")
       GPU label   the core verify runs every lane on that column against the recorded references: a lane that DIFFERS
                   is a bug to fix in code, never a reference to regenerate (AGENTS.md "Identity and bits").
 
