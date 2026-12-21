@@ -1036,6 +1036,12 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
         classes = 2
     elif kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
         pass  # lane w550-a7: estimator_ sees X as given, the meta's classes
+    elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        # audit w550-a7a: chain member u sees X and the u columns the earlier members added (scikit-learn's
+        # `X_aug[:, : (X.shape[1] + chain_idx)]`), one output: its own class count (a classifier), none (a regressor)
+        features += u
+        outputs = 1 if outputs > 0 else 0
+        classes = view.plans[u].classes if (kind == META_CHAIN_CLASSIFIER and u < len(view.plans)) else 0
     else:
         return out^
     out.append(features)
