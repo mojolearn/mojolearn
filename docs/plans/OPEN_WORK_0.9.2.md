@@ -106,6 +106,55 @@ programs, NOT a transformer. Andrew: "it should be for transformer training".
    droplet together (needs the AMD-target and NVIDIA-target libraries to build at that commit), and commits the
    passing record. It is run once, on Andrew's request (this is that request), and again only when he asks.
 
+## C3. Evidence for the paper's claims: in the repository, in the release archive, the right kind of test (Andrew, 2026-12-23)
+
+Andrew, 2026-12-23: "can we make sure in 0.9.2 we do this properly with tests and the evidence stored directly inside
+of mojolearn"; the two experiments below are "AD HOC. THEY SHOULD NOT ... be in verification and part of ci cd. ONE
+TIME ... RUN ONLY"; the model imports are cheap and belong in CI; "does any of our evidence not show up in zenodo?".
+
+THREE TESTS, TWO KINDS:
+1. AD HOC, run once on request, never by verify, a release, CI or a box tier; the record committed in the repository
+   BEFORE the release commit so the release archive holds it:
+   a. BITWISE-IDENTICAL RESULTS ACROSS PROGRAMMING LANGUAGES AND GPU AND CPU VENDORS (the paper's ten-language row,
+      dropped from the milestones table for 0.9.1 because no results were recorded anywhere; it returns with 0.9.2).
+      To build: one command (like `tools/ops/cross_vendor_once.sh`) that runs the SAME set of cases from every
+      language's installed package (Python, C, C++, Rust, Go, Julia, MATLAB, R, Mojo, Lean) on the CPU, an NVIDIA GPU
+      and an AMD GPU (and Apple), collects each language's output digests, and requires them all equal; the record
+      `docs/verification/cross-language-identity.json` (commit, date, per language and device: versions, digests,
+      status); only a passing record is written. NOT STARTED: a lane writes it, an audit lane follows, the
+      orchestrator runs it once.
+   b. JOINT NVIDIA PLUS AMD TRAINING (the paper's 0.8.15 row): `tools/ops/cross_vendor_once.sh`, now training a
+      causal transformer (lanes w604 + w604a, merged); record `docs/verification/cross-vendor-training.json`. NEVER
+      RUN YET. Order: rehearsal on the laptop's Apple GPU, then the one real run on an NVIDIA and an AMD machine at
+      the same time, the passing record committed. Section C2.
+2. IN CI AND IN EVERY RELEASE'S VERIFICATION (cheap): MODEL IMPORT (ONNX exported from PyTorch; Hugging Face
+   checkpoints and tokenizers): the three packaged pretrained networks (MNIST, MobileNet V3 Small, BERT-Tiny pinned
+   to its Hugging Face revision; `python_capi/mojolearn_capi/models/`), the ONNX read / write lanes and the Hugging
+   Face tokenizer and causal-LM lanes are verify lanes; their references live in `src/core/verify_references/` and
+   their verdict rows in `docs/tests/latest/`. TO CONFIRM AT THE FIRST GREEN RUN: each of these lanes has a recorded
+   reference on the CPU column and a fault arm, and runs in the `main` tier (today the `main` tier's verify smoke is
+   one unit; the model lanes must be in what CI runs, not only in the release's full verification). The CPU column
+   can be recorded as soon as the branch's units pass on the box.
+
+WHAT A RELEASE ARCHIVE (AND SO ZENODO) HOLDS. Zenodo archives the GitHub release's source archive, which leaves out
+every path marked `export-ignore` in `.gitattributes`. Measured on 2026-12-23 at lane/w506: 19,955 tracked files,
+106 NOT in the archive:
+- 56 under `bench/results/` (bench_board 24: the measurement boards; paper_compare 11; opponent-archive 9;
+  runpod_leases 4; dataset_store 4; board_best_ever 2; two index files): MEASUREMENT EVIDENCE IS NOT IN ZENODO.
+  (`bench/results/release089` and `parallel-next` are kept in.)
+- 49 Mamba test fixtures (`src/checks/native_tests/fixtures/mamba/`, 60 MB: fixtures, not evidence).
+- 1 `experiments/six_lane_integration/build_coverage.json`.
+IN the archive, whole: `docs/tests/latest/` (2,098 files: every test's verdict), `docs/verification/`,
+`src/core/verify_references/` (the identity references), `experiments/removed/` (2,592 restore patches),
+`docs/measurements/`. Nothing git-ignored is evidence the repository claims (ignored evidence lives in
+`~/mojolearn-evidence` and R2 and is not cited as being in the repository).
+TO DO: (i) Andrew decides whether the measurement boards under `bench/results/` go into the archive (they were
+excluded on 2026-10-08 for a 24 MiB cap of the release legs' tree archive: 21.7 MB today); (ii) a tool test that
+FAILS when any file under an evidence home (`docs/verification/`, `docs/tests/latest/`, `src/core/verify_references/`,
+`experiments/removed/`, `experiments/tombstones/`, `docs/measurements/`) is git-ignored or export-ignored, so
+evidence can never silently fall out of the archive; (iii) the release checklist compares the release's source
+archive with the evidence homes before publishing.
+
 ## D. Cross-language device interoperability and Python's remaining work (planned, after B)
 
 `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`: GPU buffers in every language through one device execution
