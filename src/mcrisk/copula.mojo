@@ -179,8 +179,8 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
 # core/tails_d64.mojo (the public `special.stdtr` / `stdtrit`, every statistics test); with
 # -D MOJOLEARN_MCRISK_FAST_T_ONE_BODY the copula's margin reads it: t_cdf is `d_stdtr` and t_ppf `d_stdtrit` (Halley
 # steps on the incomplete beta) on the widened words, rounded once to float32. The default is still the float32 path
-# below (the float32 incomplete beta core/special_scalar.mojo `special_betainc`, lane w530-t1's, which float32 calls of
-# special.betainc share, and the
+# below (the float32 incomplete beta core/special_scalar.mojo `special_betainc`, this kernel's own, which no public
+# function reaches: a public special.* / stats.* call computes in float64 on the one body and rounds once; and the
 # pinned bisection), because these run per sample and per margin inside the copula kernels and the one body is
 # binary64 (soft binary64 on Apple, a 1/64-rate unit on the L40S): AGENTS.md "When a removal needs a measurement"
 # (a different precision on a hot path) times the replacement first. The A/B: StudentTCopula rvs and logpdf, NVIDIA,
