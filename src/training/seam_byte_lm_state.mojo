@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A LANGUAGE MODEL TRAINER'S TYPED STATE, READ BY ANOTHER FAMILY (lane w57-trainer, 2026-12-13): what
 training/cross_vendor_trainer_member.mojo `cross_lm_state_copy` (the training cell of a LanguageModelTrainer made with
-devices, lane w540-p4: was a the retired multi-device byte LM trainer class; or a cross_vendor.Worker built from a
+devices, lane w540-p4: was the retired multi-device byte LM trainer class; or a cross_vendor.Worker built from a
 LanguageModelTrainer) needs of the LmByte member
 (training/byte_lm_member.mojo): the detached copy of one trainer state, `byte_lm_trainer_state_copy`.
 
@@ -33,7 +33,7 @@ def byte_lm_state_copy_into(state: Int, data_at: Int) raises:
 def byte_lm_parallel_cell(state: Int) raises -> Int:
     """(lane w540-p4, NO_DUPLICATES P4) The training cell of LmByte trainer state `state` made with `devices`
     (training/byte_lm_member.mojo `byte_lm_parallel_cell_of`; refused in words for a trainer made without devices): what
-    a cross_vendor.Worker's `trainer` and state_hash(trainer=) read (was a the retired multi-device byte LM trainer class state's
+    a cross_vendor.Worker's `trainer` and state_hash(trainer=) read (was the retired multi-device byte LM trainer class state's
     cell). Once per Worker construction or run and per state_hash call. Split form: core/seam_ids_w57.mojo
     SEAM_BYTE_LM_PARALLEL_CELL."""
     return byte_lm_parallel_cell_of(state)

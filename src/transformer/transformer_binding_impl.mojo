@@ -278,7 +278,7 @@ struct TransformerSession(Movable, Writable):
     block, made once at its construction and never exposed or written, so
     unlike a caller's float32 array their address is their version."""
     var ctx: Optional[DeviceContext]
-    # lane P1c2: the physical device the context opens on (-1: the process's device, `neural_ctx`); a the retired layer-placed causal LM class
+    # lane P1c2: the physical device the context opens on (-1: the process's device, `neural_ctx`); the retired layer-placed causal LM class
     # layer's owner, set once at create (transformer/native_block_dispatch.mojo), the context kept for the session's life
     var device: Int
     var arm15: Optional[AttnStepArm]

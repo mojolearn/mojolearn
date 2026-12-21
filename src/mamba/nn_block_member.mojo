@@ -642,7 +642,7 @@ def _transformer_session(blk: _SlotPtr) raises -> Int:
         var none: Array[Int, 0] = []
         var no_floats: Array[Float64, 0] = []
         if blk[].device >= 0:
-            # lane P1c2: a the retired layer-placed causal LM class layer's session on its owner device (native_block_dispatch's one word)
+            # lane P1c2: the retired layer-placed causal LM class layer's session on its owner device (native_block_dispatch's one word)
             var on: Array[Int, 1] = [blk[].device]
             blk[].device_session = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_SESSION_CREATE, none, on,
                                                   no_floats)

@@ -26,7 +26,7 @@ The Python door's CausalLM forward has four routes (bindings/causal_lm_public_do
                                                  the engine's plumbing for both
 
 THE RULE (`causal_core_route_rule`) is the door's, on the same typed words (core/causal_owner.mojo
-`causal_resident_candidate`, which the door's `_resident_forward_ok` and `_read_typed` call): a the retired layer-placed causal LM class is
+`causal_resident_candidate`, which the door's `_resident_forward_ok` and `_read_typed` call): the retired layer-placed causal LM class is
 placed; else a Transformer stack with a final norm on a GPU column whose head the resident session takes (a packed
 int15 head only on CUDA) is resident; else local. The door's state half of the resident check (no layer state held by
 a decode session, profile metadata matching the image) always holds for a core state (its layers are the model's own
@@ -53,7 +53,7 @@ comptime CAUSAL_CORE_ROUTE_PLACED = 2
 
 def causal_core_route_rule(words: CausalModelWords) -> Int:
     """THE DOOR'S ROUTE RULE on the model's typed words (`_run_prepared`: the parallel door first, then the resident
-    program, then the engine / per-layer walk). `words.parallel`: a the retired layer-placed causal LM class; `words.resident` /
+    program, then the engine / per-layer walk). `words.parallel`: the retired layer-placed causal LM class; `words.resident` /
     `words.resident_cuda`: a GPU column with the transformer session image, and its vendor CUDA."""
     if words.parallel:
         return CAUSAL_CORE_ROUTE_PLACED

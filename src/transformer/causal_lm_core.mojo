@@ -306,7 +306,7 @@ struct CausalCoreModel(Movable):
     #: (`device_plan_retarget`), so every context its Mamba entries take (`neural_ctx` / `process_ctx`) is the
     #: owner's. A Transformer layer is placed by its block session.
     var owners: List[Int]
-    #: lane causal-routes: a the retired layer-placed causal LM class (set at its placement, `causal_core_place`); the forward route word
+    #: lane causal-routes: the retired layer-placed causal LM class (set at its placement, `causal_core_place`); the forward route word
     #: (transformer/causal_route_core.mojo CAUSAL_CORE_ROUTE_*: the door's rule, resolved once per build and placement);
     #: the build's generation word (core/causal_owner.mojo `causal_generation_next`: a state's kept forward plan names
     #: the build it was made for); the resident session set kept for the resident route (its handles; empty: none),
@@ -386,7 +386,7 @@ def causal_core_route_of(m: CausalCoreModel) -> Int:
     """THE DOOR'S ROUTE RULE on this model (transformer/causal_route_core.mojo `causal_core_route_rule`): the words the
     door's owner build reads from its entry registry are this library's facts: the resident session image is linked on
     every GPU column for a Transformer (the door admits "resident" for a requested GPU Transformer), its vendor is the
-    column's; a the retired layer-placed causal LM class is placed. Once per build and per placement, never per call."""
+    column's; the retired layer-placed causal LM class is placed. Once per build and per placement, never per call."""
     var w = m.words()
     w.head_packed = m.head_packed
     w.parallel = m.placed
@@ -397,7 +397,7 @@ def causal_core_route_of(m: CausalCoreModel) -> Int:
 
 
 def causal_core_place(mut m: CausalCoreModel):
-    """A the retired layer-placed causal LM class (transformer/causal_member.mojo `_parallel_place`, after its owners are kept): placed, and
+    """The retired layer-placed causal LM class (transformer/causal_member.mojo `_parallel_place`, after its owners are kept): placed, and
     its route resolved again (the door's parallel route comes first)."""
     m.placed = True
     m.route = causal_core_route_of(m)
@@ -1075,7 +1075,7 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
             m.head_packed = True
     m.unused = unused^
     # lane causal-routes: this build's generation word (a state's kept forward plan is valid for one build) and its
-    # forward route (the door's rule; a the retired layer-placed causal LM class resolves it again at its placement)
+    # forward route (the door's rule; the retired layer-placed causal LM class resolves it again at its placement)
     m.generation = causal_generation_next()
     m.route = causal_core_route_of(m)
     return m^
@@ -1603,7 +1603,7 @@ def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: Cau
         plan.emb_a[0] = x
         plan.emb_a[2] = Int(ids.unsafe_ptr())
         _ = entry_ref_call(prim, CAUSAL_PRIM_EMBED_FORWARD, plan.emb_a, plan.emb_w, no_floats)
-        # a the retired layer-placed causal LM class with Mamba layers off the process device: one held plan for the layers of this forward,
+        # the retired layer-placed causal LM class with Mamba layers off the process device: one held plan for the layers of this forward,
         # pointed at each layer's owner by a word compare (leftovers2: no plan enter / exit, lock or log per layer)
         var hold = DevicePlanHold()
         if len(m.owners) > 0:
@@ -2087,7 +2087,7 @@ def _program_served(m: CausalCoreModel, s: CausalCoreStream) -> Bool:
         if m.has_norm and not (m.norm_eps > 0):
             return False
         if len(m.owners) > 0:
-            # a the retired layer-placed causal LM class with Mamba layers on several devices (leftovers 2026-12-07): the decode program runs
+            # the retired layer-placed causal LM class with Mamba layers on several devices (leftovers 2026-12-07): the decode program runs
             # every layer on the process device; the typed loop runs each layer on its owner, as Python's class
             return False
         return True

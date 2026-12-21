@@ -1075,7 +1075,7 @@ def _parallel_cell(c: _TrainerPtr) raises -> Int:
 
 def byte_lm_parallel_cell_of(state: Int) raises -> Int:
     """The training cell of a trainer made with devices (training/seam_byte_lm_state.mojo `byte_lm_parallel_cell`: a
-    cross_vendor.Worker's `trainer`, state_hash(trainer=); was a the retired multi-device byte LM trainer class's cell)."""
+    cross_vendor.Worker's `trainer`, state_hash(trainer=); was the retired multi-device byte LM trainer class's cell)."""
     var c = _trainer(state)
     if c[].parallel == 0:
         raise Error("ValueError: cross_vendor: trainer must be a LanguageModelTrainer made with devices; Python "
