@@ -22,19 +22,15 @@ from max.gpu.sync import barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
+from cluster.plus_plus_cells import (  # lane w520-s3a: the float-float fold's cells (was x_cluster/post_bodies.mojo)
+    FOLD_CHUNK, FOLD_LANES, center_cell, ff_lane, ff_mean_cell, ff_strided_lane, kpp_search_cell,
+)
 from x_cluster.post_bodies import (
-    FOLD_CHUNK,
-    FOLD_LANES,
     KEY_NONE,
     bin_key,
     bin_value,
-    center_cell,
     center_greater,
-    ff_lane,
-    ff_mean_cell,
-    ff_strided_lane,
     first_equal_cell,
-    kpp_search_cell,
     optics_relax_cell,
     order_key,
     rand_resp_row,

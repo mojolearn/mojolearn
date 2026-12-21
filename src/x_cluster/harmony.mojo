@@ -37,7 +37,7 @@ compiled into both bindings; every pass over cells is one primitive of the ops.
 """
 from x_cluster.ops import ClusterOps
 from x_cluster.bodies import SplitMix64
-from x_cluster.post_bodies import FM_VAL
+from cluster.plus_plus_cells import FM_VAL
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS
 from checks.numerics import portable_exp64
 from x_cluster.harmony_api import HarmonyFitResult

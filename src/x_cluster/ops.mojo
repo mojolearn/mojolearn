@@ -12,27 +12,21 @@ binding from the same source. Arrays live in numbered SLOTS so the device keeps
 them resident between primitives.
 """
 from x_cluster.bodies import SplitMix64
+from cluster.plus_plus_cells import KmeansPlusPlusOps
 
 
-trait ClusterOps(Movable):
-    def put(mut self, v: List[Float32]) raises -> Int:
-        """A new float slot holding `v`."""
-        ...
-
+trait ClusterOps(KmeansPlusPlusOps):
+    # lane w520-s3a: the k-means++ seeding's primitives (put, zeros_i, alloc, get_i, set_i, gather_rows, sqdist,
+    # sum_ff, kpp_search, kpp_pots, kpp_take) are declared by KmeansPlusPlusOps (cluster/plus_plus_cells.mojo, the one
+    # seeding body KMeans, MiniBatchKMeans, BisectingKMeans and kmeans_plusplus run), which this trait refines
     def put_i(mut self, v: List[Int32]) raises -> Int:
         ...
 
     def zeros(mut self, n: Int) raises -> Int:
         ...
 
-    def zeros_i(mut self, n: Int) raises -> Int:
-        ...
-
     def get(mut self, slot: Int, n: Int) raises -> List[Float32]:
         """The first `n` values of a float slot."""
-        ...
-
-    def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         ...
 
     def gets(mut self, slots: List[Int], ns: List[Int]) raises -> List[List[Float32]]:
@@ -48,10 +42,6 @@ trait ClusterOps(Movable):
 
     def set(mut self, slot: Int, v: List[Float32]) raises:
         """Overwrite the first len(v) values of a float slot."""
-        ...
-
-    def sqdist(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, dst: Int) raises:
-        """out[i, j] = squared distance of a[i] and b[j] (`bodies.sqdist_cell`)."""
         ...
 
     def nearest(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, labels: Int, dist: Int) raises:
@@ -117,10 +107,6 @@ trait ClusterOps(Movable):
     ) raises -> Float64:
         """`kmeans` (unit weights) over the n x d words of float slot `xs` (lane vdf-scope-cluster7: X already in
         the ops, a model-selection fold's or the caller's one upload): the same words in, the same result."""
-        ...
-
-    def gather_rows(mut self, src: Int, d: Int, idx: Int, m: Int, dst: Int) raises:
-        """dst[t * d + f] = src[idx[t] * d + f], t < m (lane/neural-pass108)."""
         ...
 
     def center_cols(mut self, x: Int, n: Int, d: Int, mean: Int, dst: Int) raises:
@@ -374,12 +360,6 @@ trait ClusterOps(Movable):
         consecutive cells of the first n (ceil(n / g) values)."""
         ...
 
-    def alloc(mut self, n: Int) raises -> Int:
-        """A new float slot of `n` values that a primitive is about to fill
-        completely (`sqdist`, `pdist`): on the device NOT initialized, where
-        `zeros` writes n zeros first; on the host `zeros`."""
-        ...
-
     def optics_order_fast(
         mut self, dm: Int, core: Int, n: Int, max_eps: Float32, ordering: Int, reach: Int, pred: Int, proc: Int
     ) raises:
@@ -400,10 +380,6 @@ trait ClusterOps(Movable):
         every IDENTICAL build, a shape past its caps): the caller runs the
         step loop. `tol > 0` stops on the squared center shift; `cum_w`
         (cumulative sample weights, empty: unit) draws the batch rows."""
-        ...
-
-    def set_i(mut self, slot: Int, v: List[Int32]) raises:
-        """Writes v into the first len(v) words of the int slot (lane/neural-pass133)."""
         ...
 
     def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int) raises:
@@ -569,11 +545,6 @@ trait ClusterOps(Movable):
         (`x_cluster/optics_xi_cells.mojo`, both columns)."""
         ...
 
-    def sum_ff(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int) raises -> Float64:
-        """The float-float fold (`post_bodies`) of n elements of `mode` over
-        slots a, b, c (-1 when unused), as a double."""
-        ...
-
     def fold_into(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int, dst: Int) raises:
         """`sum_ff`'s fold left where it is: (hi, lo) into dst[0], dst[1]."""
         ...
@@ -657,18 +628,4 @@ trait ClusterOps(Movable):
 
     def rand_resp(mut self, dst: Int, n: Int, kc: Int, state: UInt64) raises:
         """`post_bodies.rand_resp_row` for every row."""
-        ...
-
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
-        """ids[t] = `post_bodies.kpp_search_cell` of vs[t] over the running
-        table of closest (times w when w >= 0)."""
-        ...
-
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
-        """Each candidate row t of dc (nt x m): the fold of min(dc, closest)
-        (times w when w >= 0)."""
-        ...
-
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
-        """closest = min(closest, dc row best)."""
         ...

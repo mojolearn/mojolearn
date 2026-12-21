@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The one kernel k-means++ needs that is a fusion of two RAFT primitives.
+"""The k-means|| scan and gather kernels. (Lane w520-s3a: the fused candidate-cost kernel this note describes went
+with cuVS's k-means++ port; the note is kept for its DEVIATION record.)
 
 NO REFERENCE FILE, but it is a direct translation of two consecutive RAFT calls in
 `detail/kmeans.cuh:189-217`:
@@ -47,103 +48,9 @@ from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_sca
 comptime PLUS_PLUS_TPB = lib_block_size_for[K_LIB_PLUS_PLUS, TARGET_COLUMN]()
 
 
-def candidate_cost_kernel(
-    out_cost: MutPointer[Float32, MutAnyOrigin],
-    z: MutPointer[Float32, MutAnyOrigin],
-    x_norm: MutPointer[Float32, MutAnyOrigin],
-    cand_norm: MutPointer[Float32, MutAnyOrigin],
-    current_min: MutPointer[Float32, MutAnyOrigin],
-    n_samples_in: Int32,
-    n_trials_in: Int32,
-):
-    """One block per candidate; the block strides the samples.
-
-    `z` is `[n_samples x n_trials]`, the product this tree's GEMM produces
-    when the candidates play the role of centroids. Their `pwd` is the
-    transpose of that, `[n_trials x n_samples]`, because their
-    `pairwise_distance_kmeans` call passes the candidates first
-    (`detail/kmeans.cuh:190`, `raft::matrix::gather`). Same numbers, and
-    reading down a column here
-    keeps consecutive threads on consecutive samples.
-    """
-    var n_samples = Int(n_samples_in)
-    var n_trials = Int(n_trials_in)
-    var trial = Int(block_idx.x)
-    var tid = Int(thread_idx.x)
-
-    var cn = cand_norm.unsafe_load(trial)
-    var acc = Float32(0.0)
-
-    var i = tid
-    while i < n_samples:
-        # ONE pinned multiply-add (IDENTITY_PATHS row 9) with the seams
-        # flushed (row 10). Under FAST it is bit-for-bit the subtraction it
-        # replaces.
-        var d = ftz(
-            identical_mul_add(
-                Float32(-2.0),
-                ftz(z.unsafe_load(i * n_trials + trial)),
-                ftz(ftz(x_norm.unsafe_load(i)) + ftz(cn)),
-            )
-        )
-        # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-        # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-        # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-        if d <= Float32(0.0):
-            d = Float32(0.0)
-        var cur = current_min.unsafe_load(i)
-        acc = ftz(acc + (d if d < cur else cur))
-        i += PLUS_PLUS_TPB
-
-    # `cub::BlockReduce`'s counterpart from
-    # `max.gpu.primitives.block`. The hand-written shared-memory tree
-    # reduction this replaced is gone: same arithmetic, one call, and
-    # the reduction shape is Modular's to tune rather than ours to
-    # guess. See archive/reference/VENDOR_LIBRARIES.md.
-    var s0 = pinned_block_sum[PLUS_PLUS_TPB](acc)
-    if tid == 0:
-        out_cost.unsafe_store(trial, s0)
-
-
-def adopt_candidate_min_kernel(
-    current_min: MutPointer[Float32, MutAnyOrigin],
-    z: MutPointer[Float32, MutAnyOrigin],
-    x_norm: MutPointer[Float32, MutAnyOrigin],
-    cand_norm: MutPointer[Float32, MutAnyOrigin],
-    n_samples_in: Int32,
-    n_trials_in: Int32,
-    chosen_in: Int32,
-):
-    """`detail/kmeans.cuh:249-257`, the two copies that follow the argmin.
-
-    Theirs copies row `bestCandidateIdx` of the already-materialized
-    `minDistBuf` into `minClusterDistance`. Having fused that buffer away,
-    the winning column is recomputed instead, which is one extra pass over
-    `n_samples` per accepted centroid and removes an `n_trials x n_samples`
-    allocation for the whole init.
-    """
-    var n_samples = Int(n_samples_in)
-    var n_trials = Int(n_trials_in)
-    var trial = Int(chosen_in)
-    var cn = cand_norm.unsafe_load(trial)
-
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < n_samples:
-        var d = ftz(
-            identical_mul_add(
-                Float32(-2.0),
-                ftz(z.unsafe_load(i * n_trials + trial)),
-                ftz(ftz(x_norm.unsafe_load(i)) + ftz(cn)),
-            )
-        )
-        # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-        # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-        # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-        if d <= Float32(0.0):
-            d = Float32(0.0)
-        var cur = current_min.unsafe_load(i)
-        if d < cur:
-            current_min.unsafe_store(i, d)
+# lane w520-s3a: candidate_cost_kernel, adopt_candidate_min_kernel and binary_search_kernel (cuVS's k-means++ candidate
+# costs, the adopted minimum and the per-trial search) went with that k-means++ port; KMeans seeds with the one body
+# (cluster/plus_plus_cells.mojo `kmeans_plusplus_indices`). The scan kernels below stay: k-means|| draws with them.
 
 
 # ---------------------------------------------------------------------------
@@ -269,58 +176,6 @@ def write_inclusive_scan_kernel(
             carry[0] = carry[0] + inc
         barrier()
         c0 += PLUS_PLUS_TPB
-
-
-def binary_search_kernel(
-    out_index: MutPointer[UInt32, MutAnyOrigin],
-    csum: MutPointer[Float32, MutAnyOrigin],
-    u01: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-    n_trials_in: Int32,
-):
-    """`sample_with_replacement_kernel`.
-
-    Reference: `raft/random/detail/rng_device.cuh:697-727`, which is what
-    `raft::random::discrete` reaches at `cuvs/.../kmeans.cuh:189`.
-
-    **This replaces a DIFFERENT DECOMPOSITION of the same draw**, and the
-    difference was the point. The reference ranks per ELEMENT with a real prefix sum
-    and then binary-searches it:
-
-        IdxT idx_start = 0; IdxT idx_end = len;
-        while (idx_end > idx_start) {
-          IdxT idx_middle = (idx_start + idx_end) / 2;
-          ...
-        }
-
-    Ours counted zeros per 256-element chunk and then LINEAR-WALKED the
-    winning chunk on a single thread, with 127 of 128 threads returning
-    immediately. Same distribution, `O(n / 256)` serial against their
-    `O(log n)`, and ours had never been diffed against a reference draw.
-
-    Their own comment there reads `// todo(lsugy): warp-collaborative binary
-    search`, so even they consider this the unoptimized version. Copied as it
-    is, not as they wish it were.
-    """
-    var n = Int(n_in)
-    var trial = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if trial >= Int(n_trials_in):
-        return
-
-    var total = csum.unsafe_load(n - 1)
-    var target = u01.unsafe_load(trial) * total
-
-    var lo = 0
-    var hi = n
-    while hi > lo:
-        var mid = (lo + hi) // 2
-        if csum.unsafe_load(mid) < target:
-            lo = mid + 1
-        else:
-            hi = mid
-    if lo >= n:
-        lo = n - 1
-    out_index.unsafe_store(trial, UInt32(lo))
 
 
 def gather_rows_kernel(

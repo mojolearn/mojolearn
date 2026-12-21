@@ -2,8 +2,8 @@
 # fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""MiniBatchKMeans' FAST zero-copy entry (`minibatch_entry_ptr`) and its two
-device-gather helpers (`_gather_slot`, `_kpp_indices_slot`), cut unchanged
+"""MiniBatchKMeans' FAST zero-copy entry (`minibatch_entry_ptr`) and its
+device-gather helper (`_gather_slot`; its k-means++ copy went to the one body, lane w520-s3a), cut unchanged
 from `x_cluster/minibatch_ptr.mojo`, whose module note describes the route.
 `cluster_device_execute` (x_cluster/device_execution.mojo) imports the entry
 inside `comptime if MBK_ZEROCOPY`. The gates (MBK_ZEROCOPY and the rest), the
@@ -12,8 +12,7 @@ every build reads and which does not import this module.
 """
 from max.gpu.host import DeviceBuffer
 from x_cluster.bodies import SplitMix64
-from x_cluster.common import nearest_all, sum_f64
-from x_cluster.post_bodies import FM_VAL
+from x_cluster.common import nearest_all, sum_f64, greedy_kmeans_pp_indices_slot
 from x_cluster.device_ops import DeviceOps
 from x_cluster.minibatch import MiniBatchParams
 from x_cluster.minibatch_ptr import MBK_NONFINITE_MSG, MBK_ZEROCOPY, XPtr
@@ -32,40 +31,9 @@ def _gather_slot(mut ops: DeviceOps, xs: Int, d: Int, idx: List[Int32]) raises -
     return dst
 
 
-def _kpp_indices_slot(mut ops: DeviceOps, xs: Int, m: Int, d: Int, k: Int, mut rng: SplitMix64) raises -> List[Int32]:
-    """`common.greedy_kmeans_pp_indices` (unit weights) over the resident
-    slot `xs` (m x d): the same device steps in the same order and the same
-    draws, so the same picks, without a host copy of the sample."""
-    from std.math import log
-
-    var n_trials = 2 + Int(log(Float64(k)))
-    var picks = List[Int32](capacity=k)
-    var first = rng.below(m)
-    picks.append(Int32(first))
-    var ids = ops.zeros_i(n_trials)
-    ops.set_i(ids, [Int32(first)])
-    var cslot = ops.alloc(n_trials * d)
-    ops.gather_rows(xs, d, ids, 1, cslot)
-    var closest = ops.alloc(m)
-    ops.sqdist(cslot, 1, xs, m, d, closest)
-    var pot = ops.sum_ff(closest, -1, -1, m, FM_VAL)
-    var dc_s = ops.alloc(n_trials * m)
-    for _c in range(1, k):  # small-loop(k: centers picked): k <= 256, each pick launches device steps
-        var vs = List[Float64](capacity=n_trials)
-        for _t in range(n_trials):  # small-loop(n_trials: candidate uniforms): 2 + log(k) draws per pick
-            vs.append(rng.unit() * pot)
-        ops.kpp_search(closest, -1, m, vs, ids)
-        ops.gather_rows(xs, d, ids, n_trials, cslot)
-        ops.sqdist(cslot, n_trials, xs, m, d, dc_s)
-        var pots = ops.kpp_pots(dc_s, closest, -1, n_trials, m)
-        var best = 0
-        for t in range(1, n_trials):  # small-loop(n_trials: candidate potentials): 2 + log(k) words per pick
-            if pots[t] < pots[best]:
-                best = t
-        ops.kpp_take(dc_s, closest, best, m)
-        pot = pots[best]
-        picks.append(ops.get_i(ids, n_trials)[best])
-    return picks^
+# lane w520-s3a: `_kpp_indices_slot`, this module's copy of the k-means++ seeding (the stdlib log,
+# otherwise the identical statements), is gone: the FAST route seeds with the one body (cluster/plus_plus_cells.mojo
+# `kmeans_plusplus_indices`, through x_cluster/common.mojo `greedy_kmeans_pp_indices_slot`), as every k-means++ does.
 
 
 def minibatch_entry_ptr(
@@ -184,7 +152,10 @@ def minibatch_entry_ptr(
                     # kmeans++ on the device-gathered sample, its picked
                     # rows gathered there too (`greedy_kmeans_pp`'s words)
                     var isl = _gather_slot(ops, xs, d, iidx)
-                    picks = _kpp_indices_slot(ops, isl, init_size, d, k, rng)
+                    var kp = greedy_kmeans_pp_indices_slot(ops, isl, init_size, d, k, rng)  # the one seeding body
+                    picks = List[Int32](capacity=k)
+                    for t in range(len(kp)):  # small-loop(k: the picked ids, widened once)
+                        picks.append(Int32(kp[t]))
                     var csl = _gather_slot(ops, isl, d, picks)
                     cand = ops.get(csl, k * d)
             var vl = List[Int32]()
