@@ -38,11 +38,14 @@ def _parent(path: String) -> String:
 
 def verify_models_path(name: String) raises -> String:
     """THE PACKAGED MODEL FILE `name` (lane w526): the first that exists of
-      1. $MOJOLEARN_MODELS_DIR/<name>, when the variable is set (only there: a directory you name is the one read);
+      1. $MOJOLEARN_MODELS_DIR/<name>, when the variable is set (only there: the directory named is the one read). The
+         Python package sets it at import to its own mojolearn/models unless it is set (audit w526a: a GPU set it
+         unpacks into the per-user cache, the temporary directory or MOJOLEARN_UNPACK_DIR has no models beside it), and
+         the Julia package when it joins GPU artifacts into a directory of links;
       2. <the library's directory>/../models/<name>: the package's own layout everywhere it ships the library, the
          Python package (mojolearn/lib beside mojolearn/models), the native archive (mojolearn-<version>/lib beside
-         mojolearn-<version>/models, which the R, Go, Rust, C++ and Mojo packages and Julia's artifact unpack) and the
-         Homebrew keg (lib beside the prefix's models);
+         mojolearn-<version>/models, which the R, Go, Rust, C++, Lean and Mojo packages and Julia's artifact unpack),
+         the MATLAB toolbox (lib/<arch> beside lib/models) and the Homebrew keg (lib beside the prefix's models);
       3. <an ancestor of the library's directory>/python_capi/mojolearn_capi/models/<name>: a library built in a
          checkout (build/capi), the checkout's committed copy.
     The library is the file this code was loaded from (core/package_version_read.mojo `library_file_path`). Refused in
@@ -53,7 +56,9 @@ def verify_models_path(name: String) raises -> String:
         if exists(named):
             return named^
         raise Error("RuntimeError: verify: the packaged model " + name + " is not at " + named
-            + " (the directory MOJOLEARN_MODELS_DIR names)")
+            + " (the directory MOJOLEARN_MODELS_DIR names: yours, or the package's own models directory, which the "
+            + "Python package and the Julia package name there unless you did): reinstall the package, or set "
+            + "MOJOLEARN_MODELS_DIR to the directory that holds it")
     var tried = String("")
     var lib = _parent(library_file_path())
     if lib.byte_length() > 0:

@@ -4424,7 +4424,8 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
                 tampered = True
     if not tampered and marked < 0 and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
-    if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
+    if (len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0
+            and len(lane.package_files) == 0):  # audit w526a: a packaged model is checked by `_lane_files` first
         if by_value:
             return _function_digest_with(lane, lane.keys, bumped_values, arrays, List[Int](), not tamper, judged)
         return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int](), not tamper, judged)
