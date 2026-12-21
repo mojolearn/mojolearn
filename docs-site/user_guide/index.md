@@ -19,6 +19,7 @@ time_series
 state_space
 signal
 statistics
+distributions
 bayes
 conformal
 causal
