@@ -13,14 +13,18 @@ are split by kind (the float parameters travel in the scalar span). The
 kernels are untouched. This file reads no experiment define.
 
     op  operation            addresses                              ints                                   floats
-    0   bootstrap            x, distribution, sorted, scalars       n, d, statistic, n_resamples, seed,    confidence_level,
-                                                                    method, alternative, r_first           q_or_prop
-    1   bootstrap_unpaired   x, y, distribution, sorted, scalars    n_x, n_y, n_resamples, seed, method,   confidence_level
-                                                                    alternative, r_first
+    0   bootstrap            x, distribution, sorted, scalars,      n, d, statistic, n_resamples, seed,    confidence_level,
+                             prior (0: none)                        method, alternative, r_first, x_slot,  q_or_prop
+                                                                    n_prior
+    1   bootstrap_unpaired   x, y, distribution, sorted, scalars,   n_x, n_y, n_resamples, seed, method,   confidence_level
+                             prior (0: none)                        alternative, r_first, x_slot, y_slot,
+                                                                    n_prior
     2   permutation_test     x, y, null, scalars                    n_x, n_y, statistic, n_resamples,
-                                                                    seed, alternative, r_first
+                                                                    seed, alternative, r_first, x_slot,
+                                                                    y_slot, exact (0: sampled)
     3   permutation_samples  x, y, null, scalars                    n, n_y, n_resamples, seed,
-                                                                    alternative, r_first
+                                                                    alternative, r_first, x_slot, y_slot,
+                                                                    exact (0: sampled)
     4   resample_indices     idx                                    n, n_samples, replace, seed
     5   monte_carlo          lower, upper, scalars                  f_id, n_samples, seed, i_first
     6   numeric mode         (none)                                 (none)                                 returns NUMERIC_* code
@@ -32,8 +36,13 @@ kernels are untouched. This file reads no experiment define.
 
 RESIDENT FORMS (lane gd-rf-resample, 2026-11-25): inside a `resident()` scope the door keeps each input array
 once in this image's store (resample/resample_store.mojo, reached through `resample_store_v1`; op 7 says whether
-the image has one and gives its scope route word) and appends the input's slot id to the ints: op 0 takes a
-ninth int, x's slot; op 1 two more (x's, y's); op 2 two more (x's, y's), op 3 two more (x's, y's: -1 for a one-sample call). Outside a scope the ints are the table above, unchanged, and the input is uploaded.
+the image has one and gives its scope route word) and hands the input's slot id in the ints above (x_slot, y_slot;
+-1 outside a scope, where the input is uploaded).
+
+LANE w602 (2026-12-22, task T2): ops 0 and 1 take bootstrap_result's distribution (the prior: `n_prior` float32 words,
+the first values of the distributions, which then hold n_prior + n_resamples; n_resamples may be 0); ops 2 and 3
+take SciPy's exact test (`exact` > 0: every distinct rearrangement once, n_resamples equal to it, no seed read, the
+p-value without the +1). One form each: the function entry (resample/fn_entry.mojo) is the only caller.
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
@@ -59,18 +68,19 @@ comptime RESAMPLE_NATIVE_OPERATION_COUNT = 10  # op 9: the resident store slot (
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 4:
+    # lane w602 (T2): the fifth address is bootstrap_result's distribution (0: none), the tenth int its count
+    if len(a) != 5:
         raise Error(
-            "bootstrap: addrs must contain 4 addresses (x, distribution_out,"
-            + " sorted_out, scalars_out), got "
+            "bootstrap: addrs must contain 5 addresses (x, distribution_out,"
+            + " sorted_out, scalars_out, prior), got "
             + String(len(a))
         )
-    # 9 ints: the resident form, p[8] the store slot of x (module note)
-    if (len(p) != 8 and len(p) != 9) or len(f) != 2:
+    # p[8] the store slot of x (-1: none, module note), p[9] the prior's count
+    if len(p) != 10 or len(f) != 2:
         raise Error(
-            "bootstrap: params must contain 10 values (n, d, statistic,"
-            + " n_resamples, seed, method, confidence_level, alternative,"
-            + " q_or_prop, r_first), got "
+            "bootstrap: params must contain 12 values (n, d, statistic,"
+            + " n_resamples, seed, method, alternative, r_first, x_slot, n_prior,"
+            + " confidence_level, q_or_prop), got "
             + String(len(p) + len(f))
         )
     var xp = _f32_ptr(a[0])
@@ -87,26 +97,26 @@ def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     var r_first = p[7]
     var confidence_level = Float32(f[0])
     var q_or_prop = Float32(f[1])
-    var x_slot = p[8] if len(p) == 9 else -1
     _bootstrap_run(
         xp, n, d, statistic, n_resamples, seed, method, confidence_level,
-        alternative, q_or_prop, r_first, dp, sdp, sp, x_slot,
+        alternative, q_or_prop, r_first, dp, sdp, sp, p[8], a[4], p[9],
     )
     return 0
 
 
 def _resample_bootstrap_unpaired(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 5:
+    # lane w602 (T2): the sixth address is bootstrap_result's distribution (0: none), the tenth int its count
+    if len(a) != 6:
         raise Error(
-            "bootstrap(paired=False): addrs must contain 5 addresses (x, y,"
-            + " distribution_out, sorted_out, scalars_out), got " + String(len(a))
+            "bootstrap(paired=False): addrs must contain 6 addresses (x, y,"
+            + " distribution_out, sorted_out, scalars_out, prior), got " + String(len(a))
         )
-    # 9 ints: the resident form, p[7] / p[8] the store slots of x / y (module note)
-    if (len(p) != 7 and len(p) != 9) or len(f) != 1:
+    # p[7] / p[8] the store slots of x / y (-1: none, module note), p[9] the prior's count
+    if len(p) != 10 or len(f) != 1:
         raise Error(
-            "bootstrap(paired=False): params must contain 8 values (n_x, n_y,"
-            + " n_resamples, seed, method, confidence_level, alternative,"
-            + " r_first), got " + String(len(p) + len(f))
+            "bootstrap(paired=False): params must contain 11 values (n_x, n_y,"
+            + " n_resamples, seed, method, alternative, r_first, x_slot, y_slot,"
+            + " n_prior, confidence_level), got " + String(len(p) + len(f))
         )
     var dp = _f32_ptr(a[2])
     var sdp = _f32_ptr(a[3])
@@ -121,11 +131,9 @@ def _resample_bootstrap_unpaired(a: List[Int], p: List[Int], f: List[Float64]) r
     var confidence_level = Float32(f[0])
     var xp = _f32_ptr(a[0])
     var yp = _f32_ptr(a[1])
-    var x_slot = p[7] if len(p) == 9 else -1
-    var y_slot = p[8] if len(p) == 9 else -1
     _bootstrap_unpaired_run(
         xp, n_x, yp, n_y, n_resamples, seed, method, confidence_level,
-        alternative, r_first, dp, sdp, sp, x_slot, y_slot,
+        alternative, r_first, dp, sdp, sp, p[7], p[8], a[5], p[9],
     )
     return 0
 
@@ -137,11 +145,12 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
             + " null_out, scalars_out), got "
             + String(len(a))
         )
-    # 9 ints: the resident form, p[7] / p[8] the store slots of x / y (module note)
-    if (len(p) != 7 and len(p) != 9) or len(f) != 0:
+    # p[7] / p[8] the store slots of x / y (-1: none, module note); lane w602 (T2): p[9] the exact test's count
+    # (0: sampled), which n_resamples then equals
+    if len(p) != 10 or len(f) != 0:
         raise Error(
-            "permutation_test: params must contain 7 values (n_x, n_y,"
-            + " statistic, n_resamples, seed, alternative, r_first), got "
+            "permutation_test: params must contain 10 values (n_x, n_y,"
+            + " statistic, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact), got "
             + String(len(p) + len(f))
         )
     var n_x = p[0]
@@ -162,20 +171,18 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
     var yp = _f32_ptr(a[1])
     var np_ = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])
-    var x_slot = p[7] if len(p) == 9 else -1
-    var y_slot = p[8] if len(p) == 9 else -1
     _permutation_run(
-        xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, r_first, np_, sp, x_slot, y_slot
+        xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, r_first, np_, sp, p[7], p[8], p[9]
     )
     return 0
 
 
 def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    # 8 ints: the resident form, p[6] / p[7] the store slots of x / y (module note)
-    if len(a) != 4 or (len(p) != 6 and len(p) != 8) or len(f) != 0:
+    # p[6] / p[7] the store slots of x / y (-1: none, module note); lane w602 (T2): p[8] the exact test's count
+    if len(a) != 4 or len(p) != 9 or len(f) != 0:
         raise Error(
             "permutation_test(samples): addrs must hold 4 addresses and params"
-            + " 6 values (n, n_y, n_resamples, seed, alternative, r_first)"
+            + " 9 values (n, n_y, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact)"
         )
     var np_ = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])
@@ -188,9 +195,8 @@ def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) 
     var xp = _f32_ptr(a[0])
     # one sample (n_y == 0): y is unread and its address may be anything
     var yp = _f32_ptr(a[1]) if n_y > 0 else xp
-    var x_slot = p[6] if len(p) == 8 else -1
-    var y_slot = p[7] if len(p) == 8 and n_y > 0 else -1
-    _permutation_samples_run(xp, n, yp, n_y, n_resamples, seed, alternative, r_first, np_, sp, x_slot, y_slot)
+    var y_slot = p[7] if n_y > 0 else -1
+    _permutation_samples_run(xp, n, yp, n_y, n_resamples, seed, alternative, r_first, np_, sp, p[6], y_slot, p[8])
     return 0
 
 
