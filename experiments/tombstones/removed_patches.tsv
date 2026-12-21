@@ -1,6 +1,10 @@
 # Restore patches of deleted experiments (docs/TOMBSTONES.md). Since 2026-11-25 (Andrew) the files live OUTSIDE the repo in
 # ~/mojolearn-evidence/experiments-removed/<name> (and git history at any commit before their removal); this list pins each one.
 # tools/tests/test_tombstones_preserved.py reads it. Rows are only ever added.
+# 2026-12-21 (Andrew: the store must be IN THE REPO): the files are back in experiments/removed/<name> of the repository, and
+# that is their home. A patch whose original bytes were lost with the out-of-repo store was regenerated with git; its
+# fingerprint and the command that wrote it are in experiments/tombstones/regenerated_patches.tsv, and its row here stays as
+# the original's fingerprint.
 name	bytes	sha256	git_blob
 A0_ADMISSION_HELPERS.patch	207507	64e45fa257cb99752f5b3a46640ff4f57df164555776afc205bdfac3e2ace4a0	299f41ca283538d3541c036545137ff428554e00
 A1B_LABELS_ADMISSION_COPY.patch	526790	ac5321d28c607eca406ee085f6cc9aa837b643c6ba213a1f3547947fb5f034bf	514327dc096de936576f6d5dc9557c7d05c18ca8
