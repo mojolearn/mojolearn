@@ -323,21 +323,17 @@ def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop)
     return _nmf_mu_dev[False](M, W, H, a, loop)
 
 
-def _history_rows_home(mut k: DKit, hist: DMat, rows: Int, columns: Int, history: Int) raises:
-    """store_history (lane w530-t11b): the device rows a HIST criterion kernel wrote, read home ONCE after the
-    loop (one download, one sync) and added to the FitHistory at `history`, each float32 word widened exactly, as
-    the host column adds the same words."""
-    if rows <= 0:
-        return
-    var h = k.get(hist)
-    k.sync()
+def _history_rows_add(h: Mat, rows: Int, columns: Int, history: Int):
+    """store_history (lane w530-t11b): the device rows a HIST criterion kernel wrote, already read home ONCE after
+    the loop by the caller (`k.get(step.hist)` then the kit's one sync: each borrow of the step a separate
+    statement, the form mds_dev.mojo `_smacof_start_dev` uses), added to the FitHistory at `history`, each float32
+    word widened exactly, as the host column adds the same words."""
     var table = history_at(history)
     for r in range(rows):  # small-loop(the kept rows of one fit's history, once per fit that asked for it)
         if columns == 1:
             table[].add(Float64(h.d[r]))
         else:
             table[].add(Float64(h.d[2 * r]), Float64(h.d[2 * r + 1]))
-    _ = h^
 
 
 def _nmf_mu_dev[HIST: Bool](M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
@@ -364,7 +360,12 @@ def _nmf_mu_dev[HIST: Bool](M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut l
         # one row per error test the loop made: every 10 iterations up to the last one run
         if a.tol > 0:
             var ran = outcome.stop_iteration if outcome.converged else max(a.max_iter, 0)
-            _history_rows_home(step.k, step.hist, ran // NMF_MU_CHECK_PERIOD, 2, a.history)
+            var rows = ran // NMF_MU_CHECK_PERIOD
+            if rows > 0:
+                var hh = step.k.get(step.hist)  # the one download of the rows, after the loop
+                step.k.sync()
+                _history_rows_add(hh, rows, 2, a.history)
+                _ = hh^
     if outcome.converged:
         return outcome.stop_iteration
     return max(a.max_iter, 0)
@@ -503,8 +504,12 @@ def _nmf_cd_dev[HIST: Bool](M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut l
     step.k.sync()  # the step kit's held uploads, before it goes
     comptime if HIST:
         # one row per sweep run: up to the stopping sweep (the gated sweeps past it wrote nothing)
-        _history_rows_home(step.k, step.hist, outcome.stop_iteration if outcome.converged else max(a.max_iter, 0),
-                           1, a.history)
+        var rows = outcome.stop_iteration if outcome.converged else max(a.max_iter, 0)
+        if rows > 0:
+            var hh = step.k.get(step.hist)  # the one download of the rows, after the loop
+            step.k.sync()
+            _history_rows_add(hh, rows, 1, a.history)
+            _ = hh^
     if a.update_h:
         H = k.t(Ht)
     if outcome.converged:
