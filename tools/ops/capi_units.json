@@ -77,8 +77,8 @@
  "units": [
   {"unit": "linear", "root": "capi/split/unit_linear.mojo",
    "member_rows": ["glm/member_route_rows_own.mojo", "glm/member_route_rows_fam2a.mojo", "x_linear/member_route_rows_linext.mojo"], "function_rows": ["x_linear/function_rows_linext.mojo"],
-   "families": [0, 34, 1, 2, 3, 4, 5, 78], "kind_families": [], "words_families": [],
-   "note": "Scaler, Linear (own rows), Logistic, XLinear, Sgd, Cd, LinearSvm (round 3: from classical, measured >= 14.3 GiB; KMeans' row to unit cluster, lane untangle2-map O4); LinearExt (78) and the orthogonal matching pursuit functions' table (lane w550-a4)"},
+   "families": [0, 34, 1, 2, 3, 4, 5, 79], "kind_families": [], "words_families": [],
+   "note": "Scaler, Linear (own rows), Logistic, XLinear, Sgd, Cd, LinearSvm (round 3: from classical, measured >= 14.3 GiB; KMeans' row to unit cluster, lane untangle2-map O4); LinearExt (79) and the orthogonal matching pursuit functions' table (lane w550-a4)"},
   {"unit": "prepsel", "root": "capi/split/unit_prepsel.mojo",
    "member_rows": ["metricsfn/member_route_rows_fam2f.mojo"], "function_rows": [],
    "families": [35, 36], "kind_families": [], "words_families": [35, 36],
