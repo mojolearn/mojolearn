@@ -72,7 +72,8 @@ from x_cluster.flowsom_bodies import (
     FS_PCA_ITERS, fs_draw, fs_nearest, fs_key_index, fs_assign_row, fs_scale_cell, fs_grid_cell, fs_hood, fs_sched,
     fs_online_update, fs_sums_part, fs_fold_cell, fs_batch_cell, fs_colsum_part, fs_cov_part, fs_scaled_fold_cell,
     fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell,
-    fs_prim_relax, fs_depth_cell, fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_merge_rep,
+    fs_prim_relax, fs_mst_key_a, fs_mst_key_b, fs_depth_cell, fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell,
+    fs_cc_merge_rep,
     fs_cc_consensus_cell, fs_gather_cell, fs_sums_chunks,
 )
 from x_cluster.post_bodies import (
@@ -972,7 +973,9 @@ struct HostOps(ClusterOps):
         host_cells(body, xdim * ydim * d, 8)
 
     def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
-        # serial by the algorithm (each step's node depends on the step before), the device kernel's picks
+        # serial by the algorithm (each step's node depends on the step before), the device kernel's picks: the
+        # candidate first in THE MST order (lane w530-t7: `fs_mst_key_a`, then `fs_mst_key_b`; one pair of keys per
+        # candidate, compared lexicographically, the device's two block minima)
         var pc = self._fp(codes)
         var pp = self._ip(parent)
         var po = self._ip(order)
@@ -984,13 +987,16 @@ struct HostOps(ClusterOps):
             pp[v] = Int32(-1)
             pt[v] = 0
         for step in range(m):  # driver-loop: over Prim's steps (sequential by the algorithm)
-            var best = KEY_NONE
+            var best_a = KEY_NONE
+            var best_b = KEY_NONE
             for v in range(m):  # driver-loop: over the codes (model structure)
                 if pt[v] == 0:
-                    var k = order_key(pk[v], v)
-                    if k < best:
-                        best = k
-            var u = fs_key_index(best)
+                    var ka = fs_mst_key_a(pk, pp, v)
+                    var kb = fs_mst_key_b(pp, v)
+                    if ka < best_a or (ka == best_a and kb < best_b):
+                        best_a = ka
+                        best_b = kb
+            var u = fs_key_index(best_b)
             po[step] = Int32(u)
             pt[u] = 1
             for v in range(m):  # driver-loop: over the codes (model structure)

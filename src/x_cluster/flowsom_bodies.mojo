@@ -22,6 +22,8 @@ x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the 
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
 from x_cluster.post_bodies import KEY_NONE, order_key
+from std.memory import bitcast
+from hierarchy.checks.edge_order import weight_order_key, edge_lo, edge_hi, triple_less  # lane w530-t7: THE MST order
 from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts
 
 # R FlowSOM's `distf` codes
@@ -331,14 +333,48 @@ def fs_code_sq(c: FPtr, u: Int, v: Int, d: Int) -> Float32:
 
 @always_inline
 def fs_prim_relax(c: FPtr, d: Int, u: Int, key: FPtr, parent: IPtr, intree: IPtr, v: Int):
-    """Prim's relaxation of node v against the node u just added: a strictly smaller squared length replaces its
-    key and parent (so of equal lengths the earlier tree node is kept)."""
+    """Prim's relaxation of node v against the node u just added, in THE minimum spanning tree's edge order (lane
+    w530-t7: hierarchy/checks/edge_order.mojo `triple_less` on (weight key, lower end, higher end), the one order of
+    every MST this library builds: the hierarchy's Boruvka and Prim, HDBSCAN's and the public
+    sparse.csgraph.minimum_spanning_tree): the edge (u, v) replaces v's edge to the tree when it comes first in that
+    order (or v has none yet). Under that strict total order the tree is unique, so the codes' tree is the same edge
+    set every MST arm of this library returns for the same weights. Bits change against the old rule (a strictly
+    smaller length only, the earlier tree node kept on a tie) where two lengths tie."""
     if intree[v] != 0:
         return
     var w = fs_code_sq(c, u, v, d)
-    if w < key[v]:
+    var p = Int(parent[v])
+    if p < 0 or fs_mst_before(w, u, v, key[v], p, v):
         key[v] = w
         parent[v] = Int32(u)
+
+
+@always_inline
+def fs_mst_before(w: Float32, u: Int, v: Int, w0: Float32, u0: Int, v0: Int) -> Bool:
+    """Edge (u, v) of weight w before edge (u0, v0) of weight w0 in THE MST order (`triple_less`)."""
+    return triple_less(weight_order_key(w), edge_lo(Int32(u), Int32(v)), edge_hi(Int32(u), Int32(v)),
+                       weight_order_key(w0), edge_lo(Int32(u0), Int32(v0)), edge_hi(Int32(u0), Int32(v0)))
+
+
+@always_inline
+def fs_mst_key_a(key: FPtr, parent: IPtr, v: Int) -> UInt64:
+    """The first half of node v's selection key (Prim's next node: the candidate whose edge to the tree comes first in
+    THE MST order): the weight key (its signed order made unsigned) and the edge's lower end. The root (node 0, no
+    parent, key 0) is the only parentless candidate; any other parentless node is not selectable (KEY_NONE)."""
+    var p = Int(parent[v])
+    if p < 0:
+        return UInt64(0) if v == 0 else KEY_NONE
+    var wk = UInt64(bitcast[DType.uint32](weight_order_key(key[v])) ^ UInt32(0x80000000))
+    return (wk << 32) | UInt64(UInt32(edge_lo(Int32(p), Int32(v))))
+
+
+@always_inline
+def fs_mst_key_b(parent: IPtr, v: Int) -> UInt64:
+    """The second half (among equal first halves): the edge's higher end, then v itself (the low word: the node the
+    selection returns, `fs_key_index`)."""
+    var p = Int(parent[v])
+    var hi = Int32(v) if p < 0 else edge_hi(Int32(p), Int32(v))
+    return (UInt64(UInt32(hi)) << 32) | UInt64(UInt32(v))
 
 
 @always_inline

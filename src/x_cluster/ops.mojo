@@ -292,7 +292,8 @@ trait ClusterOps(Movable):
         ...
 
     def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
-        """Prim's minimum spanning tree of the codes from code 0 by euclidean distance: order (int, m) the nodes
+        """Prim's minimum spanning tree of the codes from code 0 by euclidean distance in THE MST order (lane w530-t7:
+        hierarchy/checks/edge_order.mojo `triple_less`, every MST arm's): order (int, m) the nodes
         as added (the lowest squared length, the lowest node on a tie), parent (int, m) each node's tree parent
         (-1 at node 0), key (m) its squared edge length (`fs_prim_relax`). Sequential in its m steps by the
         algorithm; each step's nodes in parallel. `intree`: an int slot of m words, scratch."""
