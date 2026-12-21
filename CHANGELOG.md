@@ -4,6 +4,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Iteration histories
+
+- **`store_history=True`** on `LogisticRegression`, `QNRegressor`, `LinearSVC`, `LinearSVR`, the six SGD estimators,
+  `KMeans` and `TSNE` keeps the values each iteration's stopping test computed in `history_` (one row per iteration,
+  the stopping test's value first; saved with the model). The default, False, adds no work to a fit.
+- **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
+- **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
+
 ### Packages
 
 - **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
