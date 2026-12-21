@@ -675,3 +675,621 @@ def randstream_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     except error:
         native_descriptor_report(error, context, sink)
         return 1
+
+
+# ---------------------------------------------------------------- the parameterised draws (lane w530-t18, task T18)
+# beta, binomial, poisson, dirichlet, multivariate_normal, choice, standard_t, lognormal: NumPy Generator's names and
+# signatures (core/schema/randstream.json), queries after SEED_STREAM_TAKE. Each admits in NumPy's order and words
+# (randstreams/stream_admit.mojo), takes the stream's next call index, and runs ONE RsDraw (randstreams/draws.mojo) on
+# this library's column. OPTION WORDS: an array-like keyword takes four words from its base m: [m] its form (0 not
+# given, 1 a number, 2 an array), [m + 1] the number, [m + 2] the array's element count (its count_tail), [m + 3] the
+# array's columns (0 for a vector); a size its none flag and count_tail as the other draws'. The tails (the arrays'
+# elements, the size's dimensions) follow the fixed words in the keywords' order (`_Tail`). Cost (AGENTS.md "Care"):
+# per call the option words read once, one pass over each parameter's elements (the checks, the float32 rounding and
+# the hoisted consts, on the host cores where a parameter can be large), the output buffer, one RsDraw; nothing per
+# element here.
+
+comptime RS_Q_BETA = 13
+comptime RS_Q_BINOMIAL = 14
+comptime RS_Q_POISSON = 15
+comptime RS_Q_DIRICHLET = 16
+comptime RS_Q_MULTIVARIATE_NORMAL = 17
+comptime RS_Q_CHOICE = 18
+comptime RS_Q_STANDARD_T = 19
+comptime RS_Q_LOGNORMAL = 20
+comptime RS_FORM_NUMBER = 1
+comptime RS_FORM_ARRAY = 2
+#: multivariate_normal's option words after its size: check_valid (0 warn, 1 raise, 2 ignore), tol, method (0 svd,
+#: 1 eigh, 2 cholesky)
+comptime RS_O_MVN_CHECK = 10
+comptime RS_O_MVN_TOL = 11
+comptime RS_O_MVN_METHOD = 12
+comptime RS_MVN_RAISE = 1
+comptime RS_MVN_IGNORE = 2
+comptime RS_MVN_EIGH = 1
+comptime RS_MVN_CHOLESKY = 2
+#: choice's option words: a @0, size 4 / 5, replace 6, p @7 (form 7, count 8, cols 9), axis 10, shuffle 11
+comptime RS_O_CHOICE_REPLACE = 6
+comptime RS_O_CHOICE_AXIS = 10
+#: float32 resolution floor of the positive-semidefinite test (module note at `_mvn_factor`): 64 ulps of the largest
+#: covariance entry
+comptime RS_MVN_ULPS = Float32(64.0 * 1.1920928955078125e-07)
+#: sqrt(float64 eps): NumPy's atol of choice's sum-to-one test
+comptime RS_CHOICE_ATOL = 1.4901161193847656e-08
+
+
+struct _Tail(Movable):
+    """The tails of a call's option words (module note): they start at the count of words minus the tails' total."""
+    var o: _Options
+    var next: Int
+
+    def __init__(out self, o: _Options, count_words: List[Int]) raises:
+        self.o = o
+        var total = 0
+        for c in range(len(count_words)):  # driver-loop: over the method's tail keywords (a handful)
+            total += Int(o.word(count_words[c], 0.0))
+        if total < 0 or total > o.count:
+            raise Error("member ABI: a RANDSTREAM call's option words are shorter than its arrays")
+        self.next = o.count - total
+
+    def take(mut self, n: Int) raises -> Int:
+        """The address of the next n tail words."""
+        if n < 0 or self.next + n > self.o.count:
+            raise Error("member ABI: a RANDSTREAM call's option words end before an array of " + String(n))
+        var at = self.o.address + 8 * self.next
+        self.next += n
+        return at
+
+
+def _arg(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default: Float64, who: String,
+         name: String) raises -> RsArg:
+    """The array-like keyword at base word m (module note), its tail taken in order."""
+    var form = Int(o.word(m, 0.0))
+    if form == RS_FORM_NUMBER:
+        return rs_scalar_arg(o.word(m + 1, 0.0))
+    if form == RS_FORM_ARRAY:
+        var cnt = Int(o.word(m + 2, 0.0))
+        var cols = Int(o.word(m + 3, 0.0))
+        var src = _F64P(unsafe_from_address=tail.take(cnt))
+        var vals = List[Float64](capacity=cnt)
+        for k in range(cnt):  # driver-loop: over one parameter's elements, once per call
+            vals.append(src[k])
+        if cols > 0:
+            return RsArg(vals^, 2, cnt // cols, cols)
+        return RsArg(vals^, 1, 1, cnt)
+    if has_default:
+        return rs_scalar_arg(default)
+    raise _missing(who, name)
+
+
+def _tail_dims(o: _Options, mut tail: _Tail, given_at: Int, count_at: Int, mut dims: List[Int]) raises -> Bool:
+    """`size` (its none flag at `given_at`, its rank at `count_at`, its dimensions in the tail): False for None."""
+    dims = List[Int]()
+    var rank = Int(o.word(count_at, 0.0))
+    var src = _F64P(unsafe_from_address=tail.take(rank))
+    if o.word(given_at, 0.0) == 0.0:
+        return False
+    for k in range(rank):  # driver-loop: over the size's rank
+        dims.append(Int(src[k]))
+    return True
+
+
+def _shape_of(mut slot: RandStreamSlot, dims: List[Int]):
+    """The answer's shape words (empty: Python's scalar)."""
+    slot.shape = List[Int64](capacity=max(len(dims), 1))
+    for k in range(len(dims)):  # driver-loop: over the answer's rank
+        slot.shape.append(Int64(dims[k]))
+
+
+def _bcast_words(mut q: RsDraw, shape: List[Int]):
+    """The output's last two extents (draws.mojo module note BROADCASTING), at least 1 each."""
+    var r = len(shape)
+    q.oc = max(shape[r - 1], 1) if r >= 1 else 1
+    q.orows = max(shape[r - 2], 1) if r >= 2 else 1
+
+
+def _params(mut q: RsDraw, which: Int, var values: List[Float32], arg: RsArg):
+    if which == 0:
+        q.p0 = values^
+        q.r0 = arg.rows
+        q.k0 = arg.cols
+    else:
+        q.p1 = values^
+        q.r1 = arg.rows
+        q.k1 = arg.cols
+
+
+def _gamma_consts_of(shapes: List[Float32], half: Bool) -> List[Float32]:
+    """(d, c) of every shape (of df / 2 when `half`: standard_t), once per parameter element, on the host cores."""
+    var n = len(shapes)
+    var out = List[Float32](unsafe_uninit_length=max(2 * n, 1))
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(shapes.unsafe_ptr()))
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(n, n * 8), 1)
+    var chunk = host_predict_chunk(n, tasks) if n > 0 else 1
+
+    def task(t: Int) {imm src, imm dst, imm n, imm half, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's parameter elements
+            var sh = rs_t_shape(src[i]) if half else src[i]
+            var dc = rs_gamma_consts(sh)
+            dst[2 * i] = dc[0]
+            dst[2 * i + 1] = dc[1]
+
+    if n > 0:
+        host_parallelize(task, tasks)
+    return out^
+
+
+def _poisson_consts_of(lams: List[Float32]) -> List[Float32]:
+    """rs_poisson_consts of every lam, once per parameter element, on the host cores."""
+    var n = len(lams)
+    var out = List[Float32](unsafe_uninit_length=max(8 * n, 1))
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(lams.unsafe_ptr()))
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(n, n * 16), 1)
+    var chunk = host_predict_chunk(n, tasks) if n > 0 else 1
+
+    def task(t: Int) {imm src, imm dst, imm n, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's parameter elements
+            var k8 = rs_poisson_consts(src[i])
+            for w in range(8):  # small-loop(eight consts words)
+                dst[8 * i + w] = k8[w]
+
+    if n > 0:
+        host_parallelize(task, tasks)
+    return out^
+
+
+def _rsd_run(q: RsDraw) raises:
+    """The draw on this library's column (the C library's CPU column runs the host body, a GPU column the device's)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        rsd_run_host(q)
+    else:
+        rsd_run_device(q)
+
+
+def _begin(slot: _SlotPtr, call: _CallPtr, who: String, first: String) raises -> _Options:
+    var o = _options(call)
+    if not o.given():
+        raise _missing(who, first)
+    rs_check_stream_state(slot[].stream, slot[].counter, who)
+    return o
+
+
+def _float_out(slot: _SlotPtr, mut q: RsDraw, shape: List[Int], n: Int) raises:
+    """A float32 answer of n draws in `shape`: the slot's values, the run, the shape."""
+    slot[].values = List[Float32](unsafe_uninit_length=n)
+    q.outf = Int(slot[].values.unsafe_ptr())
+    if n > 0:
+        _rsd_run(q)
+    _shape_of(slot[], shape)
+
+
+def _int_out(slot: _SlotPtr, mut q: RsDraw, shape: List[Int], n: Int) raises:
+    """An int64 answer of n counts in `shape`."""
+    slot[].ints = List[Int64](unsafe_uninit_length=n)
+    q.outi = Int(slot[].ints.unsafe_ptr())
+    if n > 0:
+        _rsd_run(q)
+    _shape_of(slot[], shape)
+
+
+def _two_shapes(a: RsArg, b: RsArg) -> List[List[Int]]:
+    var shapes = List[List[Int]]()
+    shapes.append(a.dims())
+    shapes.append(b.dims())
+    return shapes^
+
+
+def _one_shape(a: RsArg) -> List[List[Int]]:
+    var shapes = List[List[Int]]()
+    shapes.append(a.dims())
+    return shapes^
+
+
+def _beta(slot: _SlotPtr, call: _CallPtr) raises:
+    """beta(a, b, size=None): NumPy's CONS_POSITIVE on a, then b."""
+    var who = String("RandomStream.beta")
+    var o = _begin(slot, call, who, "a")
+    var counts: List[Int] = [2, 6, 9]
+    var tail = _Tail(o, counts)
+    var a = _arg(o, tail, 0, False, 0.0, who, "a")
+    var b = _arg(o, tail, 4, False, 0.0, who, "b")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 8, 9, dims)
+    rs_check_positive(a, "a")
+    rs_check_positive(b, "b")
+    var a32 = rs_arg_finite32(a, who, "a")
+    var b32 = rs_arg_finite32(b, who, "b")
+    var shape = rs_draw_shape(sized, dims, _two_shapes(a, b))
+    var n = rs_count_of(shape, who)
+    var t = _turn(slot, who)
+    var q = RsDraw(RSD_OP_ELEMENT, RSD_BETA, n, t.seed, t.stream)
+    _bcast_words(q, shape)
+    q.c0 = _gamma_consts_of(a32, False)
+    q.c1 = _gamma_consts_of(b32, False)
+    _params(q, 0, a32^, a)
+    _params(q, 1, b32^, b)
+    _float_out(slot, q, shape, n)
+
+
+def _binomial(slot: _SlotPtr, call: _CallPtr) raises:
+    """binomial(n, p, size=None): NumPy's order, p (CONS_BOUNDED_0_1) before n (CONS_NON_NEGATIVE)."""
+    var who = String("RandomStream.binomial")
+    var o = _begin(slot, call, who, "n")
+    var counts: List[Int] = [2, 6, 9]
+    var tail = _Tail(o, counts)
+    var na = _arg(o, tail, 0, False, 0.0, who, "n")
+    var pa = _arg(o, tail, 4, False, 0.0, who, "p")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 8, 9, dims)
+    rs_check_unit_interval(pa, "p")
+    var n32 = rs_check_binomial_n(na, who)
+    var p32 = rs_arg_finite32(pa, who, "p")
+    var shape = rs_draw_shape(sized, dims, _two_shapes(na, pa))
+    var n = rs_count_of(shape, who)
+    var t = _turn(slot, who)
+    var q = RsDraw(RSD_OP_ELEMENT, RSD_BINOMIAL, n, t.seed, t.stream)
+    _bcast_words(q, shape)
+    _params(q, 0, n32^, na)
+    _params(q, 1, p32^, pa)
+    _int_out(slot, q, shape, n)
+
+
+def _poisson(slot: _SlotPtr, call: _CallPtr) raises:
+    """poisson(lam=1.0, size=None): CONS_POISSON in NumPy's order, then this family's bound (2**24)."""
+    var who = String("RandomStream.poisson")
+    var o = _options(call)
+    rs_check_stream_state(slot[].stream, slot[].counter, who)
+    var counts: List[Int] = [2, 5]
+    var tail = _Tail(o, counts)
+    var lam = _arg(o, tail, 0, True, 1.0, who, "lam")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 4, 5, dims)
+    rs_check_lam(lam, who)
+    var l32 = rs_arg_finite32(lam, who, "lam")
+    var shape = rs_draw_shape(sized, dims, _one_shape(lam))
+    var n = rs_count_of(shape, who)
+    var t = _turn(slot, who)
+    var q = RsDraw(RSD_OP_ELEMENT, RSD_POISSON, n, t.seed, t.stream)
+    _bcast_words(q, shape)
+    q.c0 = _poisson_consts_of(l32)
+    _params(q, 0, l32^, lam)
+    _int_out(slot, q, shape, n)
+
+
+def _standard_t(slot: _SlotPtr, call: _CallPtr) raises:
+    """standard_t(df, size=None): CONS_POSITIVE `df <= 0`."""
+    var who = String("RandomStream.standard_t")
+    var o = _begin(slot, call, who, "df")
+    var counts: List[Int] = [2, 5]
+    var tail = _Tail(o, counts)
+    var df = _arg(o, tail, 0, False, 0.0, who, "df")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 4, 5, dims)
+    rs_check_positive(df, "df")
+    var d32 = rs_arg_finite32(df, who, "df")
+    var shape = rs_draw_shape(sized, dims, _one_shape(df))
+    var n = rs_count_of(shape, who)
+    var t = _turn(slot, who)
+    var q = RsDraw(RSD_OP_ELEMENT, RSD_STANDARD_T, n, t.seed, t.stream)
+    _bcast_words(q, shape)
+    q.c0 = _gamma_consts_of(d32, True)
+    _params(q, 0, d32^, df)
+    _float_out(slot, q, shape, n)
+
+
+def _lognormal(slot: _SlotPtr, call: _CallPtr) raises:
+    """lognormal(mean=0.0, sigma=1.0, size=None): CONS_NON_NEGATIVE `sigma < 0`."""
+    var who = String("RandomStream.lognormal")
+    var o = _options(call)
+    rs_check_stream_state(slot[].stream, slot[].counter, who)
+    var counts: List[Int] = [2, 6, 9]
+    var tail = _Tail(o, counts)
+    var mean = _arg(o, tail, 0, True, 0.0, who, "mean")
+    var sigma = _arg(o, tail, 4, True, 1.0, who, "sigma")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 8, 9, dims)
+    rs_check_non_negative(sigma, "sigma")
+    var m32 = rs_arg_finite32(mean, who, "mean")
+    var s32 = rs_arg_finite32(sigma, who, "sigma")
+    var shape = rs_draw_shape(sized, dims, _two_shapes(mean, sigma))
+    var n = rs_count_of(shape, who)
+    var t = _turn(slot, who)
+    var q = RsDraw(RSD_OP_ELEMENT, RSD_LOGNORMAL, n, t.seed, t.stream)
+    _bcast_words(q, shape)
+    _params(q, 0, m32^, mean)
+    _params(q, 1, s32^, sigma)
+    _float_out(slot, q, shape, n)
+
+
+def _dirichlet(slot: _SlotPtr, call: _CallPtr) raises:
+    """dirichlet(alpha, size=None): alpha one-dimensional and non-negative; the answer size + (k,)."""
+    var who = String("RandomStream.dirichlet")
+    var o = _begin(slot, call, who, "alpha")
+    var counts: List[Int] = [2, 5]
+    var tail = _Tail(o, counts)
+    var alpha = _arg(o, tail, 0, False, 0.0, who, "alpha")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 4, 5, dims)
+    var a32 = rs_check_dirichlet_alpha(alpha, who)
+    var k = len(a32)
+    var rows = rs_count_of(dims, who) if sized else 1
+    var shape = dims.copy()
+    shape.append(k)
+    var n = rs_count_of(shape, who)
+    var t = _turn(slot, who)
+    var q = RsDraw(RSD_OP_DIRICHLET, 0, rows, t.seed, t.stream)
+    q.k = k
+    q.c0 = _gamma_consts_of(a32, False)
+    q.p0 = a32^
+    _float_out(slot, q, shape, n)
+
+
+def _mvn_factor(slot: _SlotPtr, cov: List[Float32], k: Int, method: Int, check: Int, tol: Float64) raises \
+        -> List[Float32]:
+    """The k x k factor F (x = mean + F z) ONCE per call, on the host, in the library's own bodies, rounded to the
+    float32 words every column reads (draws.mojo module note THE FACTOR): 'cholesky' the lower Cholesky factor
+    (x_decomp/cells.mojo `chol_serial`; not positive definite: NumPy's LinAlgError words); 'eigh' and 'svd' U
+    diag(sqrt|w|) of the symmetric eigendecomposition (x_decomp/eigh_ops_host.mojo `eigh_op_sym_host`, the host
+    eigensolver every eigh of the library runs) of the matrix NumPy's method reads ('eigh': the lower triangle; 'svd':
+    for a symmetric matrix its singular vectors are its eigenvectors, so the symmetric part). Any F with F F^T = cov
+    gives the same distribution; NumPy's own factor differs in sign and order, not in law. THE TEST (check_valid other
+    than 'ignore'), NumPy's: 'eigh' every eigenvalue >= -tol; 'svd' U |w| U^T allclose to cov at rtol = atol = tol.
+    The decomposition is float32 here, so tol is raised to a floor of 64 float32 ulps of the largest entry (NumPy's
+    float64 rounding is far below its default 1e-8; float32's is not). Not passed: 'raise' refuses in NumPy's words,
+    'warn' leaves NumPy's RuntimeWarning (notice 28). Host float32 arithmetic with every product pinned."""
+    var f = List[Float32](length=max(k * k, 1), fill=Float32(0.0))
+    if k == 0:
+        return f^
+    if method == RS_MVN_CHOLESKY:
+        var a = cov.copy()
+        var info = List[Float32](length=1, fill=Float32(0.0))
+        chol_serial(F32Ptr(unsafe_from_address=Int(a.unsafe_ptr())), k, F32Ptr(unsafe_from_address=Int(info.unsafe_ptr())))
+        if info[0] != Float32(0.0):
+            raise Error("LinAlgError: Matrix is not positive definite")
+        return a^
+    var m = List[Float32](unsafe_uninit_length=k * k)
+    var top = Float32(0.0)
+    for i in range(k):  # driver-loop: over the covariance's rows, once per call
+        for j in range(k):  # small-loop(one row of the k x k covariance)
+            var v: Float32
+            if method == RS_MVN_EIGH:
+                v = cov[max(i, j) * k + min(i, j)]
+            else:
+                v = ftz(identical_mul(Float32(0.5), ftz(cov[i * k + j] + cov[j * k + i])))
+            m[i * k + j] = v
+            top = max(top, abs(cov[i * k + j]))
+    var w = List[Float32](unsafe_uninit_length=k)
+    var vec = List[Float32](unsafe_uninit_length=k * k)
+    if eigh_op_sym_host(F32Ptr(unsafe_from_address=Int(m.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(w.unsafe_ptr())),
+                        F32Ptr(unsafe_from_address=Int(vec.unsafe_ptr())), k) != 0:
+        raise Error("LinAlgError: Eigenvalues did not converge")
+    var root = List[Float32](unsafe_uninit_length=k)
+    for j in range(k):  # driver-loop: over the eigenvalues, once per call
+        root[j] = ftz(identical_sqrt(abs(w[j])))
+    for i in range(k):  # driver-loop: over the factor's rows, once per call
+        for j in range(k):  # small-loop(one row of the factor)
+            f[i * k + j] = ftz(identical_mul(vec[i * k + j], root[j]))
+    if check != RS_MVN_IGNORE:
+        var floor_tol = ftz(identical_mul(RS_MVN_ULPS, top))
+        var t32 = Float32(tol)
+        var eff = t32 if t32 > floor_tol else floor_tol
+        var psd = True
+        if method == RS_MVN_EIGH:
+            for j in range(k):  # driver-loop: over the eigenvalues, once per call
+                if w[j] < Float32(0.0) - eff:
+                    psd = False
+        else:
+            psd = _mvn_allclose(cov, vec, w, k, eff)
+        if not psd:
+            if check == RS_MVN_RAISE:
+                raise Error("ValueError: covariance is not symmetric positive-semidefinite.")
+            slot[].notices.append(Float64(MEMBER_NOTICE_MVN_NOT_PSD))
+            slot[].notices.append(0.0)
+            slot[].notices.append(0.0)
+    _ = len(m)
+    _ = len(w)
+    _ = len(vec)
+    return f^
+
+
+def _mvn_allclose(cov: List[Float32], vec: List[Float32], w: List[Float32], k: Int, eff: Float32) raises -> Bool:
+    """NumPy's svd test `allclose(U |w| U^T, cov, rtol=tol, atol=tol)`: each entry's reconstruction folded over the
+    eigenvalues ascending (fma), one row of entries per host task."""
+    var bad = List[Int32](length=k, fill=Int32(0))
+    var cp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(cov.unsafe_ptr()))
+    var vp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(vec.unsafe_ptr()))
+    var wp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(w.unsafe_ptr()))
+    var bp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+
+    def row(i: Int) {imm cp, imm vp, imm wp, imm bp, imm k, imm eff}:
+        for j in range(k):
+            var acc = Float32(0.0)
+            for c in range(k):
+                acc = ftz(identical_mul_add(ftz(identical_mul(vp[i * k + c], abs(wp[c]))), vp[j * k + c], acc))
+            var target = cp[i * k + j]
+            if not (abs(ftz(acc - target)) <= ftz(eff + ftz(identical_mul(eff, abs(target))))):
+                bp[i] = 1
+
+    host_parallelize(row, k)
+    var ok = True
+    for i in range(k):  # driver-loop: over the rows' flags
+        if bad[i] != 0:
+            ok = False
+    _ = len(bad)
+    return ok
+
+
+def _multivariate_normal(slot: _SlotPtr, call: _CallPtr) raises:
+    """multivariate_normal(mean, cov, size=None, check_valid='warn', tol=1e-8, *, method='svd'): NumPy's shape checks
+    and words, the factor once (`_mvn_factor`), the answer size + (k,)."""
+    var who = String("RandomStream.multivariate_normal")
+    var o = _begin(slot, call, who, "mean")
+    var counts: List[Int] = [2, 6, 9]
+    var tail = _Tail(o, counts)
+    var mean = _arg(o, tail, 0, False, 0.0, who, "mean")
+    var cov = _arg(o, tail, 4, False, 0.0, who, "cov")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 8, 9, dims)
+    var check = Int(o.word(RS_O_MVN_CHECK, 0.0))
+    var tol = o.word(RS_O_MVN_TOL, 1.0e-8)
+    var method = Int(o.word(RS_O_MVN_METHOD, 0.0))
+    if mean.rank != 1:
+        raise Error("ValueError: mean must be 1 dimensional")
+    if cov.rank != 2 or cov.rows != cov.cols:
+        raise Error("ValueError: cov must be 2 dimensional and square")
+    if mean.count() != cov.rows:
+        raise Error("ValueError: mean and cov must have same length")
+    var k = mean.count()
+    var m32 = rs_arg_finite32(mean, who, "mean")
+    var c32 = rs_arg_finite32(cov, who, "cov")
+    var factor = _mvn_factor(slot, c32, k, method, check, tol)
+    var rows = rs_count_of(dims, who) if sized else 1
+    var shape = dims.copy()
+    shape.append(k)
+    var n = rs_count_of(shape, who)
+    var t = _turn(slot, who)
+    var q = RsDraw(RSD_OP_MVN, 0, rows, t.seed, t.stream)
+    q.k = k
+    q.p0 = m32^
+    q.p1 = factor^
+    _float_out(slot, q, shape, n)
+
+
+def _choice(slot: _SlotPtr, call: _CallPtr) raises:
+    """choice(a, size=None, replace=True, p=None, axis=0, shuffle=True) in NumPy's order and words
+    (numpy/random/_generator.pyx Generator.choice). The indices: replace without p, integers in [0, pop); replace with
+    p, the bisection of NumPy's cumulative table (cumsum, divided by its last entry); without replace and p, the first
+    draws of the stream's permutation of [0, pop) (a uniform sample in random order: shuffle=False gives the same, a
+    speed hint NumPy makes no promise of order for); without replace with p, the exponential race (rs_weighted_key),
+    NumPy's successive weighted draw. An int a answers the indices (int64); an array a its entries along `axis`, as
+    float64 (NumPy keeps a's dtype: an integer array comes back as float64 here)."""
+    var who = String("RandomStream.choice")
+    var o = _begin(slot, call, who, "a")
+    var counts: List[Int] = [2, 5, 8]
+    var tail = _Tail(o, counts)
+    var a_form = Int(o.word(0, 0.0))
+    var a = _arg(o, tail, 0, False, 0.0, who, "a")
+    var dims = List[Int]()
+    var sized = _tail_dims(o, tail, 4, 5, dims)
+    var p_given = Int(o.word(7, 0.0)) == RS_FORM_ARRAY
+    var p = rs_scalar_arg(0.0)
+    if p_given:
+        p = _arg(o, tail, 7, False, 0.0, who, "p")
+    var replace = o.word(RS_O_CHOICE_REPLACE, 1.0) != 0.0
+    var axis = Int(o.word(RS_O_CHOICE_AXIS, 0.0))
+    var m = rs_count_of(dims, who) if sized else 1
+    var pop = 0
+    var outer = 1
+    var inner = 1
+    var is_array = a_form == RS_FORM_ARRAY
+    if not is_array:
+        pop = Int(a.values[0])
+        if pop <= 0 and m != 0:
+            raise Error("ValueError: a must be a positive integer unless no samples are taken")
+    else:
+        var ax = axis + a.rank if axis < 0 else axis
+        if ax < 0 or ax >= a.rank:
+            raise Error("IndexError: tuple index out of range")
+        if a.rank == 1:
+            pop = a.cols
+        elif ax == 0:
+            pop = a.rows
+            inner = a.cols
+        else:
+            pop = a.cols
+            outer = a.rows
+        axis = ax
+        if pop == 0 and m != 0:
+            raise Error("ValueError: a cannot be empty unless no samples are taken")
+    var cdf = List[Float32]()
+    var logp = List[Float32]()
+    var positive = 0
+    if p_given:
+        if p.rank != 1:
+            raise Error("ValueError: p must be 1-dimensional")
+        if p.count() != pop:
+            raise Error("ValueError: a and p must have same size")
+        # kahan_sum (NumPy's): adds only, no product to pin
+        var total = 0.0
+        var comp = 0.0
+        for k in range(p.count()):  # SERIAL BY NATURE: a compensated sum (NumPy's order), once per call
+            var y = p.values[k] - comp
+            var t2 = total + y
+            comp = (t2 - total) - y
+            total = t2
+        if total != total:
+            raise Error("ValueError: Probabilities contain NaN")
+        for k in range(p.count()):  # driver-loop: over p's entries, once per call
+            if p.values[k] < 0.0:
+                raise Error("ValueError: Probabilities are not non-negative")
+            if p.values[k] > 0.0:
+                positive += 1
+        if abs(total - 1.0) > RS_CHOICE_ATOL:
+            raise Error("ValueError: Probabilities do not sum to 1. See Notes section of docstring for more "
+                        + "information.")
+    if not replace:
+        if m > pop:
+            raise Error("ValueError: Cannot take a larger sample than population when replace is False")
+        if p_given and positive < m:
+            raise Error("ValueError: Fewer non-zero entries in p than size")
+    if pop > RS_TWO_POW_32:
+        raise Error("ValueError: " + who + ": the population must be at most 2**32 here")
+    if p_given:
+        if replace:
+            # NumPy's table: cdf = p.cumsum(); cdf /= cdf[-1] (float64, in order), rounded once to float32, the last
+            # entry 1 so that every u < 1 lands below pop. SERIAL BY NATURE: a prefix sum, once per call
+            cdf = List[Float32](unsafe_uninit_length=pop)
+            var run = List[Float64](unsafe_uninit_length=pop)
+            var acc = 0.0
+            for k in range(pop):  # SERIAL BY NATURE: the prefix sum
+                acc += p.values[k]
+                run[k] = acc
+            for k in range(pop):  # driver-loop: over the table, once per call
+                cdf[k] = Float32(run[k] / acc)
+            if pop > 0:
+                cdf[pop - 1] = Float32(1.0)
+        else:
+            logp = List[Float32](unsafe_uninit_length=pop)
+            for k in range(pop):  # driver-loop: over p's entries, once per call
+                logp[k] = ftz(identical_log(Float32(p.values[k])))
+    var t = _turn(slot, who)
+    var q: RsDraw
+    if p_given and not replace:
+        q = RsDraw(RSD_OP_WEIGHTED, 0, pop, t.seed, t.stream)
+        q.take = m
+        q.p0 = logp^
+    elif p_given:
+        q = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_CDF, m, t.seed, t.stream)
+        q.p0 = cdf^
+    elif replace:
+        q = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_INT, m, t.seed, t.stream)
+    else:
+        q = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_PERM, m, t.seed, t.stream)
+        q.h = rs_permutation_half(UInt64(max(pop, 1)))
+    q.pop = UInt64(max(pop, 1))
+    slot[].ints = List[Int64](unsafe_uninit_length=m)
+    q.outi = Int(slot[].ints.unsafe_ptr())
+    var shape = List[Int]()
+    if is_array:
+        q.gather = List[UInt64](capacity=a.count())
+        for k in range(a.count()):  # driver-loop: over a's entries, once per call (their float64 bits)
+            q.gather.append(bitcast[DType.uint64](a.values[k]))
+        q.outer = outer
+        q.inner = inner
+        q.pop = UInt64(pop)
+        slot[].words64 = List[UInt64](unsafe_uninit_length=outer * m * inner)
+        q.outw = Int(slot[].words64.unsafe_ptr())
+        if a.rank == 2 and axis == 1:
+            shape.append(a.rows)
+        for k in range(len(dims)):  # driver-loop: over the size's rank
+            shape.append(dims[k])
+        if a.rank == 2 and axis == 0:
+            shape.append(a.cols)
+    else:
+        shape = dims.copy()
+    slot[].choice_words = is_array
+    if m > 0 and pop > 0:
+        _rsd_run(q)
+    _shape_of(slot[], shape)

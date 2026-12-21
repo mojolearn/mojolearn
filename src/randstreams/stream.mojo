@@ -632,12 +632,18 @@ def rs_beta_at(s: RandStream, i: UInt64, a: Float32, b: Float32, da: Float32, ca
 
 
 @always_inline
+def rs_t_shape(df: Float32) -> Float32:
+    """The gamma shape of a t draw, df / 2 (exact: a product by one half); the caller's consts are of this shape."""
+    return _rm(Float32(0.5), df)
+
+
+@always_inline
 def rs_standard_t_at(s: RandStream, i: UInt64, df: Float32, d: Float32, c: Float32) -> Float32:
     """THE ONE STUDENT T SAMPLER: t(df) draw `i` (i < 2^55), df > 0, (d, c) the gamma consts of shape df / 2: NumPy's
     rule `sqrt(df / 2) N / sqrt(G)`, G = Gamma(df / 2, 1) the gamma draw 2i, N the normal of words 0 and 1 of the first
     block of gamma draw 2i + 1 (a block no gamma attempt of this draw reads), formed as N exp((log(df / 2) - log G) /
     2): a G that underflows float32 gives a large finite t."""
-    var half_df = _rm(Float32(0.5), df)
+    var half_df = rs_t_shape(df)
     var lg = rs_gamma_log_at(s, i << 1, half_df, d, c)
     var w = rs_block(s, ((i << 1) | 1) << RS_GAMMA_SHIFT)
     var z = rs_normal_words(w[0], w[1])
