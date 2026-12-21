@@ -59,6 +59,96 @@
       "expect": [{"of": "data", "values": [98, 97, 114, 102, 111, 111, 98, 97, 122, 102, 111, 111]}, {"of": "lengths", "values": [3, 3, 3, 3]}, {"of": "values", "values": [2, 1, 1, 3]}, {"of": "counts", "values": [2, 2]}]},
      {"method": "restrict", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 3, "data": [1, 0, 1]}]},
      {"method": "get_feature_names_out", "expect": [{"of": "data", "values": [98, 97, 114, 102, 111, 111]}, {"of": "lengths", "values": [3, 3]}]}
-   ]}
+   ]},
+  {"name": "text_count_vectorizer_generic", "fixture": "lane w612a: the generic conformance cases conformance_skip own_smoke drops (core/schema/feature_extraction_text.json), each judged here through the class's own fit over documents: the unknown fit keyword in scikit-learn's TypeError words, two equal fits giving one digest",
+   "estimator": "CountVectorizer", "construct": [],
+   "calls": [
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "TypeError: CountVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
+     {"digest": true, "as": "$d0"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
+     {"digest": true, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+   ]},
+  {"name": "text_count_vectorizer_input_refused", "fixture": "lane w612a: the generic refusal case (input=None at fit, scikit-learn's parameter-validation words)",
+   "estimator": "CountVectorizer", "construct": [{"param": "input", "kind": "None", "value": null}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "ValueError: The 'input' parameter of CountVectorizer must be a str among {'content', 'file', 'filename'}. Got None instead."}}
+   ]},
+  {"name": "text_count_vectorizer_device_cpu", "fixture": "lane w612a: the generic device case on a CPU-only library", "column": "cpu",
+   "estimator": "CountVectorizer", "construct": [{"param": "device", "kind": "str", "value": "gpu"}],
+   "refusal": {"text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"},
+   "calls": []},
+  {"name": "text_tfidf_vectorizer_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit",
+   "estimator": "TfidfVectorizer", "construct": [],
+   "calls": [
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "TypeError: TfidfVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
+     {"digest": true, "as": "$d0"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
+     {"digest": true, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+   ]},
+  {"name": "text_tfidf_vectorizer_input_refused", "fixture": "lane w612a: the generic refusal case",
+   "estimator": "TfidfVectorizer", "construct": [{"param": "input", "kind": "None", "value": null}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}], "refusal": {"text": "ValueError: The 'input' parameter of TfidfVectorizer must be a str among {'content', 'file', 'filename'}. Got None instead."}}
+   ]},
+  {"name": "text_tfidf_vectorizer_device_cpu", "fixture": "lane w612a: the generic device case on a CPU-only library", "column": "cpu",
+   "estimator": "TfidfVectorizer", "construct": [{"param": "device", "kind": "str", "value": "gpu"}],
+   "refusal": {"text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"},
+   "calls": []},
+  {"name": "text_hashing_vectorizer_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit",
+   "estimator": "HashingVectorizer", "construct": [],
+   "calls": [
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}], "refusal": {"text": "TypeError: HashingVectorizer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}]},
+     {"digest": true, "as": "$d0"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}]},
+     {"digest": true, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+   ]},
+  {"name": "text_hashing_vectorizer_input_refused", "fixture": "lane w612a: the generic refusal case",
+   "estimator": "HashingVectorizer", "construct": [{"param": "input", "kind": "None", "value": null}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}], "refusal": {"text": "ValueError: The 'input' parameter of HashingVectorizer must be a str among {'content', 'file', 'filename'}. Got None instead."}}
+   ]},
+  {"name": "text_hashing_vectorizer_device_cpu", "fixture": "lane w612a: the generic device case on a CPU-only library", "column": "cpu",
+   "estimator": "HashingVectorizer", "construct": [{"param": "device", "kind": "str", "value": "gpu"}],
+   "refusal": {"text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"},
+   "calls": []},
+  {"name": "text_tfidf_transformer_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit",
+   "estimator": "TfidfTransformer", "construct": [],
+   "calls": [
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}], "refusal": {"text": "TypeError: TfidfTransformer.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}]},
+     {"digest": true, "as": "$d0"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}]},
+     {"digest": true, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+   ]},
+  {"name": "text_tfidf_transformer_norm_refused", "fixture": "lane w612a: the generic refusal case (norm=True at fit)",
+   "estimator": "TfidfTransformer", "construct": [{"param": "norm", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}], "refusal": {"text": "ValueError: The 'norm' parameter of TfidfTransformer must be a str among {'l1', 'l2'} or None. Got True instead."}}
+   ]},
+  {"name": "text_tfidf_transformer_device_cpu", "fixture": "lane w612a: the generic device case on a CPU-only library", "column": "cpu",
+   "estimator": "TfidfTransformer", "construct": [{"param": "device", "kind": "str", "value": "gpu"}],
+   "refusal": {"text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"},
+   "calls": []},
+  {"name": "text_feature_hasher_generic", "fixture": "lane w612a: the generic cases own_smoke drops, judged through the class's own fit (FeatureHasher's fit takes no data: requires_fit false)",
+   "estimator": "FeatureHasher", "construct": [],
+   "calls": [
+     {"method": "fit", "values": [{"key": "bogus", "kind": "int", "value": 1}], "refusal": {"text": "TypeError: FeatureHasher.fit() got an unexpected keyword argument 'bogus'"}},
+     {"method": "fit"},
+     {"digest": true, "as": "$d0"},
+     {"method": "fit"},
+     {"digest": true, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+   ]},
+  {"name": "text_feature_hasher_n_features_refused", "fixture": "lane w612a: the generic refusal case (n_features='bogus' at fit)",
+   "estimator": "FeatureHasher", "construct": [{"param": "n_features", "kind": "str", "value": "bogus"}],
+   "calls": [
+     {"method": "fit", "refusal": {"text": "ValueError: The 'n_features' parameter of FeatureHasher must be an int in the range [1, 2147483647]. Got 'bogus' instead."}}
+   ]},
+  {"name": "text_feature_hasher_device_cpu", "fixture": "lane w612a: the generic device case on a CPU-only library", "column": "cpu",
+   "estimator": "FeatureHasher", "construct": [{"param": "device", "kind": "str", "value": "gpu"}],
+   "refusal": {"text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"},
+   "calls": []}
  ]
 }
