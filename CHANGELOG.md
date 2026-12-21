@@ -81,7 +81,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   CPU and every GPU. Float32 input runs the tridiagonal step of `linalg.eigh` and of the Lanczos solves (bisection
   and twisted vectors); float64 input runs the step behind `signal.windows.dpss` (bisection and inverse iteration),
   now one computation for both, reading the matrix from arrays (the tapers keep their values). Each eigenvector's
-  sign is fixed (its largest entry positive); `lapack_driver` 'stemr', 'sterf', 'stev' and 'stevd' are refused.
+  sign is fixed (its largest entry positive); `lapack_driver` 'stemr', 'sterf', 'stev' and 'stevd' are refused
+  for n > 1 (a 1 x 1 matrix answers with any driver, as SciPy's quick exit does).
 
 ## 0.9.1
 

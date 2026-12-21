@@ -41,5 +41,6 @@ Where the answer differs from SciPy's:
 - `tol` never makes the answer coarser: every eigenvalue is computed to the default width, which lies within any
   `tol`.
 - `lapack_driver='auto'` and `'stebz'` run the bisection described above; `'stemr'`, `'sterf'`, `'stev'` and `'stevd'`
-  name LAPACK methods this library does not have and are refused (after SciPy's own checks of them).
+  name LAPACK methods this library does not have and are refused for more than one eigenvalue (after SciPy's own
+  checks of them); a 1 x 1 matrix answers `d[0]` with any driver, as SciPy does.
 - An infinity or NaN in `d` or `e` is refused even with `check_finite=False`.
