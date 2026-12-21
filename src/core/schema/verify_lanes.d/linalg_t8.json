@@ -61,6 +61,21 @@
               {"key": "e", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
    "expect": [{"name": "w", "values": [1.0, 1.0, 3.0], "tolerance": 1e-12, "dtype": "F64", "shape": [3]},
               {"name": "v", "values": [0.6, 0.8, 0.0, 0.8, -0.6, 0.0, 0.0, 0.0, 1.0], "tolerance": 1e-12, "dtype": "F64", "shape": [3, 3]}],
-   "expect_source": "worked by hand: the ramp (1, 4/3) over equal pivots is (0.6, 0.8); its orthogonal complement in span(e1, e2) is (0.8, -0.6) after the sign rule; T v = lambda v and v orthonormal (the eighth eigh_tridiagonal case)"}
+   "expect_source": "worked by hand: the ramp (1, 4/3) over equal pivots is (0.6, 0.8); its orthogonal complement in span(e1, e2) is (0.8, -0.6) after the sign rule; T v = lambda v and v orthonormal (the eighth eigh_tridiagonal case)"},
+  {"lane": "identity.fn-linalg-eigh-subset-index", "old_case": "audit w530-t8a: linalg.eigh's subset_by_index (SciPy's keyword)", "profile": "identity",
+   "note": "linalg.eigh of A = [[2, 1, 0], [1, 2, 0], [0, 0, 5]] with subset_by_index (1, 2): the Jacobi's ascending answer, the selected values and the selected columns of v copied from the kit (gemm/linalg_fn_entry.mojo `_eigh`)",
+   "function": "linalg.eigh",
+   "values": [{"key": "subset_by_index", "kind": "integers", "integers": [1, 2]}],
+   "arrays": [{"key": "a", "dtype": "F32", "rows": 3, "cols": 3, "data": [2.0, 1.0, 0.0, 1.0, 2.0, 0.0, 0.0, 0.0, 5.0]}],
+   "expect": [{"name": "w", "values": [3.0, 5.0], "tolerance": 2e-6, "dtype": "F32", "shape": [2]},
+              {"name": "v", "values": [0.7071067811865476, 0.0, 0.7071067811865476, 0.0, 0.0, 1.0], "tolerance": 2e-6, "dtype": "F32", "shape": [3, 2]}],
+   "expect_source": "worked by hand: the block [[2, 1], [1, 2]] has 1 and 3 with (1, -1) / sqrt 2 and (1, 1) / sqrt 2; 5 has e3 (the eigh subset_by_index case of capi/tests/function_conformance_t8_linalg.json)"},
+  {"lane": "identity.fn-linalg-eigvalsh-value-stack", "old_case": "audit w530-t8a: linalg.eigvalsh's subset_by_value over a stack", "profile": "identity",
+   "note": "linalg.eigvalsh of a stack a (2, 2, 2) = [[2, 1], [1, 2]] and [[3, 0], [0, 1]] with subset_by_value (2, 3.5]: each matrix's run of indices in the half-open interval (3 of the first, at index 1; 3 of the second, at index 1), one value each",
+   "function": "linalg.eigvalsh",
+   "values": [{"key": "subset_by_value", "kind": "numbers", "tuple": [2.0, 3.5]}],
+   "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 4, "shape": [2, 2, 2], "data": [2.0, 1.0, 1.0, 2.0, 3.0, 0.0, 0.0, 1.0]}],
+   "expect": [{"name": "w", "values": [3.0, 3.0], "tolerance": 2e-6, "dtype": "F32", "shape": [2, 1]}],
+   "expect_source": "worked by hand: [[2, 1], [1, 2]] has 1 and 3; diag(3, 1) has 1 and 3 (exactly: no rotation); (2, 3.5] keeps 3 of each"}
  ]
 }
