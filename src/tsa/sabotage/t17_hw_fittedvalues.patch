@@ -1,0 +1,12 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -1103,7 +1103,7 @@ def _hw_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
+
+             def task(unit: Int) {imm dst, imm tm, imm y, imm chunk, imm count, imm n, imm b, imm has_endog}:
+                 for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
+-                    var fitted = tm[(i % n) * b + i // n]  # step t of series s, time-major t * b + s
++                    var fitted = tm[((i + 1) % n) * b + i // n]  # SABOTAGE t17-hw-fittedvalues: the next step's prediction
+                     dst[i] = fitted
+                     if has_endog:
+                         dst[count + i] = y[i] - fitted  # statsmodels' resid: endog - fittedvalues
