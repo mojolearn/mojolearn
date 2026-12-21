@@ -2,20 +2,21 @@ diff --git a/autograd/row_ops.mojo b/autograd/row_ops.mojo
 index a09e10d858..ddfcaeb4fd 100644
 --- a/autograd/row_ops.mojo
 +++ b/autograd/row_ops.mojo
-@@ -42,6 +42,7 @@
+@@ -43,6 +43,7 @@
  # @always_inline.
  from std.math import nan
  from sequence.ops import Args, FP, ld, st, add, sub, mul
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
  from sequence.fold32 import FOLD_L, tree32
- from checks.numerics import (
-     GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log,
-@@ -165,6 +166,8 @@ def row_softmax_fwd(t: Int, a: Args):
-                 st(a.p1, base + k + j, e)
-             k += ROW_L
-         var total = tree32(s)
-+        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): row_softmax_fwd divides by twice the row's exponential sum, host bindings only
-+            total = add(total, total)  # SABOTAGE coverage (covn-act)
-         for c in range(cols):
-             st(a.p1, base + c, row_div(ld(a.p1, base + c), total))
+ from core.lse_line import (
+     lse_exp, lse_div, lse_line_max, lse_line_expsum, lse_softmax_from_max, lse_log_softmax_from_max,
+@@ -103,6 +104,9 @@ def row_softmax_fwd(t: Int, a: Args):
+     var base = t * cols
+     var m = lse_line_max(a.p0, base, 1, cols)
+     if a.i0 == 0:
+         lse_softmax_from_max(a.p0, a.p1, base, 1, cols, m)
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): row_softmax_fwd's outputs halved (the row over twice its exponential sum), host bindings only
++            for c in range(cols):  # SABOTAGE coverage (covn-act)
++                st(a.p1, base + c, mul(ld(a.p1, base + c), Float32(0.5)))  # SABOTAGE coverage (covn-act)
      else:
+         lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, m)

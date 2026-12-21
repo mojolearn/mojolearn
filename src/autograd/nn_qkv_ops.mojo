@@ -21,7 +21,7 @@ The transformer block's attention kernels (attention_block / attention_step) fus
 key/value cache into the product and take no explicit k, v or mask: they cannot serve explicit q, k, v.
 
 Fold order: per row, the scaled scores left to right, the maximum left to right, the exponentials summed
-ascending from 0 (core/lse_line.mojo lse_softmax_from_max): one order on the host and every vendor.
+in the fold32 order (core/lse_line.mojo lse_softmax_from_max): one order on the host and every vendor.
 """
 from std.memory import bitcast
 from sequence.ops import Args

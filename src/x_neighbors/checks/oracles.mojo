@@ -273,6 +273,21 @@ def o_row_normalize(a: List[Float32], n: Int, m: Int, variant: Int = 0) -> List[
     return out^
 
 
+def _fold32(e: List[Float32]) -> Float32:
+    """The rows' sum since lane w530-t5 (core/lse_line.mojo, written out here): 32 slots, slot j % 32 adding the terms
+    j ascending from +0.0, then the pairwise tree (offsets 16, 8, 4, 2, 1)."""
+    var sl = List[Float32](length=32, fill=Float32(0))
+    for j in range(len(e)):
+        sl[j % 32] = _a(sl[j % 32], e[j])
+    var off = 16
+    while off >= 1:
+        for l in range(off):
+            sl[l] = _a(sl[l], sl[l + off])
+        off //= 2
+    return sl[0]
+
+
+# DEVIATION 5209: the row softmax, the sum in the fold32 order (variant 1: serial descending, the alternative).
 def o_softmax(x: List[Float32], n: Int, c: Int, variant: Int = 0) -> List[Float32]:
     var out = List[Float32](capacity=n * c)
     for i in range(n):
@@ -284,15 +299,18 @@ def o_softmax(x: List[Float32], n: Int, c: Int, variant: Int = 0) -> List[Float3
         var acc = Float32(0)
         for j in range(c):
             e.append(ftz(identical_exp(_s(x[i * c + j], mx))))
-        for q in range(c):
-            acc = _a(acc, e[c - 1 - q if variant == 1 else q])
+        if variant == 1:
+            for q in range(c):
+                acc = _a(acc, e[c - 1 - q])
+        else:
+            acc = _fold32(e)
         for j in range(c):
             out.append(ftz(identical_div(e[j], acc)))
     return out^
 
 
-# DEVIATION 5209: predict_log_proba, (x - max) - log(sum exp(x - max)), the sum ascending.
-# variant 1: the sum descending.
+# DEVIATION 5209: predict_log_proba, (x - max) - log(sum exp(x - max)), the sum in the fold32 order.
+# variant 1: the sum serial descending.
 def o_log_softmax(x: List[Float32], n: Int, c: Int, variant: Int = 0) -> List[Float32]:
     var out = List[Float32](capacity=n * c)
     for i in range(n):
@@ -300,10 +318,15 @@ def o_log_softmax(x: List[Float32], n: Int, c: Int, variant: Int = 0) -> List[Fl
         for j in range(1, c):
             if x[i * c + j] > mx:
                 mx = x[i * c + j]
+        var e = List[Float32](capacity=c)
+        for j in range(c):
+            e.append(ftz(identical_exp(_s(x[i * c + j], mx))))
         var acc = Float32(0)
-        for q in range(c):
-            var j = c - 1 - q if variant == 1 else q
-            acc = _a(acc, ftz(identical_exp(_s(x[i * c + j], mx))))
+        if variant == 1:
+            for q in range(c):
+                acc = _a(acc, e[c - 1 - q])
+        else:
+            acc = _fold32(e)
         var ls = ftz(identical_log(acc))
         for j in range(c):
             out.append(_s(_s(x[i * c + j], mx), ls))
