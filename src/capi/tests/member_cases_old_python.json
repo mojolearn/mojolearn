@@ -681,25 +681,26 @@
     {"attribute": "n_iter_", "expect": [{"of": "n_iter_", "dtype": "I64", "shape": [1]}]},
     {"attribute": "n_features_in_", "expect": [{"of": "n_features_in_", "values": [2]}]}
    ]},
-  {"name": "py_distributed_ivf_answers_as_the_plain_index", "fixture": "test_parallel_ivf.py test_disjoint_storage_matches_the_plain_index: an IVFIndex (2 lists, 2 probes, 3 neighbors, 3 k-means iterations) over 12 rows whose rows 0 and 1 are equal (a tie: equal distances ordered by the original id); DistributedIVFIndex.from_index(index, devices=(0,)) searches the first 4 rows with the index's own answer, bit for bit, and leaves the index's stored rows as they were. GPU columns only (IVFIndex builds on a GPU)",
+  {"name": "py_distributed_ivf_answers_as_the_plain_index", "fixture": "test_parallel_ivf.py test_disjoint_storage_matches_the_plain_index: an IVFIndex (2 lists, 2 probes, 3 neighbors, 3 k-means iterations) over 12 rows whose rows 0 and 1 are equal (a tie: equal distances ordered by the original id); the same index made with devices=(0,) and fitted on the same rows searches the first 4 rows with the plain index's answer, bit for bit, and its search leaves its stored rows as they were (lane w540-p4, NO_DUPLICATES P4: was DistributedIVFIndex.from_index(index, devices=(0,)); now the index's own devices). GPU columns only (IVFIndex builds on a GPU)",
    "column": "gpu",
    "calls": [
     {"make": {"estimator": "IVFIndex", "construct": [{"param": "n_lists", "kind": "int", "value": 2}, {"param": "n_probes", "kind": "int", "value": 2}, {"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "kmeans_n_iters", "kind": "int", "value": 3}, {"param": "metric", "kind": "str", "value": "sqeuclidean"}]}, "as": "$i"},
     {"method": "fit", "on": "$i", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25, 3, 2.5, -1, 0, 0.75, 1.25, -1.5, -0.5, 2, 2, 1, 0, -0.25, 3, 1.5, 1, -2, 0.5, 2.5, 0.5, -1, -3, 1.5, 0.75]}]},
     {"method": "search", "on": "$i", "as": "$e", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25]}]},
-    {"attribute": "list_data_", "on": "$i", "as": "$stored"},
-    {"make": {"estimator": "DistributedIVFIndex.from_index", "construct": [{"param": "index", "ref": "$i"}, {"param": "devices", "kind": "numbers", "value": [0]}]}, "as": "$d"},
+    {"make": {"estimator": "IVFIndex", "construct": [{"param": "n_lists", "kind": "int", "value": 2}, {"param": "n_probes", "kind": "int", "value": 2}, {"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "kmeans_n_iters", "kind": "int", "value": 3}, {"param": "metric", "kind": "str", "value": "sqeuclidean"}, {"param": "devices", "kind": "numbers", "value": [0]}]}, "as": "$d"},
+    {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25, 3, 2.5, -1, 0, 0.75, 1.25, -1.5, -0.5, 2, 2, 1, 0, -0.25, 3, 1.5, 1, -2, 0.5, 2.5, 0.5, -1, -3, 1.5, 0.75]}]},
+    {"attribute": "list_data_", "on": "$d", "as": "$stored"},
     {"method": "search", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25]}], "expect": [{"of": "*", "same_as": "$e.*"}]},
-    {"attribute": "list_data_", "on": "$i", "expect": [{"of": "list_data_", "same_as": "$stored.list_data_"}]},
-    {"attribute": "devices", "on": "$d", "expect": [{"of": "devices", "values": [0]}]}
+    {"attribute": "list_data_", "on": "$d", "expect": [{"of": "list_data_", "same_as": "$stored.list_data_"}]}
    ]},
-  {"name": "py_distributed_ivf_answers_as_the_plain_euclidean_index", "fixture": "test_parallel_ivf.py test_disjoint_storage_matches_the_plain_index[euclidean]: as the sqeuclidean case with metric='euclidean'. GPU columns only",
+  {"name": "py_distributed_ivf_answers_as_the_plain_euclidean_index", "fixture": "test_parallel_ivf.py test_disjoint_storage_matches_the_plain_index[euclidean]: as the sqeuclidean case with metric='euclidean' (lane w540-p4: the index's own devices, was DistributedIVFIndex.from_index). GPU columns only",
    "column": "gpu",
    "calls": [
     {"make": {"estimator": "IVFIndex", "construct": [{"param": "n_lists", "kind": "int", "value": 2}, {"param": "n_probes", "kind": "int", "value": 2}, {"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "kmeans_n_iters", "kind": "int", "value": 3}, {"param": "metric", "kind": "str", "value": "euclidean"}]}, "as": "$i"},
     {"method": "fit", "on": "$i", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25, 3, 2.5, -1, 0, 0.75, 1.25, -1.5, -0.5, 2, 2, 1, 0, -0.25, 3, 1.5, 1, -2, 0.5, 2.5, 0.5, -1, -3, 1.5, 0.75]}]},
     {"method": "search", "on": "$i", "as": "$e", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25]}]},
-    {"make": {"estimator": "DistributedIVFIndex.from_index", "construct": [{"param": "index", "ref": "$i"}, {"param": "devices", "kind": "numbers", "value": [0]}]}, "as": "$d"},
+    {"make": {"estimator": "IVFIndex", "construct": [{"param": "n_lists", "kind": "int", "value": 2}, {"param": "n_probes", "kind": "int", "value": 2}, {"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "kmeans_n_iters", "kind": "int", "value": 3}, {"param": "metric", "kind": "str", "value": "euclidean"}, {"param": "devices", "kind": "numbers", "value": [0]}]}, "as": "$d"},
+    {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25, 3, 2.5, -1, 0, 0.75, 1.25, -1.5, -0.5, 2, 2, 1, 0, -0.25, 3, 1.5, 1, -2, 0.5, 2.5, 0.5, -1, -3, 1.5, 0.75]}]},
     {"method": "search", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25]}], "expect": [{"of": "*", "same_as": "$e.*"}]}
    ]},
   {"name": "py_schedule_constant_lr_through_its_state_blob", "fixture": "test_boundary_pickle_clone.py test_a_schedule_keeps_its_class_and_rates_through_pickle_and_copy: ConstantLR(1e-3, warmup_steps=300); its state blob's state answers lr_at(1), (2), (300), (600) with the same bits",
