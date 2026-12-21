@@ -139,8 +139,17 @@ fits, a judged verify lane, a fault arm, one library unit.
   JuliaRegistries/General pull request 181415 is OPEN and blocked by a reviewer's comment of 2026-12-21 (saved:
   `~/mojolearn-evidence/briefs-20261221/julia-pr-181415-comments.txt`): (1) the published 0.9.1 package SEGFAULTS on
   Apple silicon in its default path (README's first example, KMeans `fit!`, inside the Metal identical cluster
-  library; the CPU library works): reproduce, find the cause, fix: a defect in a released package, top priority once
-  reproduced; (2) binaries must come through Yggdrasil as `Mojolearn_jll`, not our own release assets (the Mojo
+  library; the CPU library works; the reviewer ran Julia 1.13.0 on macOS 27.2.1, aarch64). NOT REPRODUCED here on
+  2026-12-22: on this laptop (Apple M4, macOS 26.5.2, Julia 1.13.4), a fresh depot, the published b116775429, the
+  default path loads the Metal identical libraries, the README example fits and `Pkg.test` passes
+  (`~/mojolearn-evidence/julia-segv-0.9.1/`). So the crash depends on something we do not have: macOS 27 (newer than
+  the machine that built 0.9.1), the reviewer's chip, or Julia 1.13.0. NEXT: a GitHub Actions job on the free macOS
+  runners (every macOS image offered, Julia 1.10 / 1.13 / latest) that installs the published package and runs the
+  README example and `Pkg.test` on the default path and with `MOJOLEARN_LIB_NAME=mojolearn_core`: it is the CI the
+  reviewer asks for in (3) and the only way we can see another macOS; if a runner has no usable Metal device the
+  selector must fall back to the CPU library in words, never crash (check what the selector does when Metal
+  initialization fails: a crash there is our defect whatever the OS); the same question for Python and the other
+  languages on macOS 27 (the Python wheel was verified on this laptop's OS only); (2) binaries must come through Yggdrasil as `Mojolearn_jll`, not our own release assets (the Mojo
   toolchain is not buildable there today): ANDREW DECIDES (pursue Yggdrasil / install by URL or our own registry
   for now / ask the reviewer for an exception); (3) `Pkg.test` on GitHub Actions across Julia versions, with
   coverage; (4) the tag is created after registration (TagBot), not before; (5) ANDREW: make his membership of the
