@@ -990,7 +990,8 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
     """The host twins of the scikit-learn classes' device links (gbdt/models/kernel/resident_link.mojo, lane
     w520-s4a): 5 the log of each MultiClass probability (`_entry_softmax`'s words, then `identical_log`), 6 the raw
     approxes with the pinned zero, 7 a MultiClass row's int32 code (the first largest float32 probability, the pinned
-    class last) in the 4-byte words, 8 a binary row's log pair (gbdt/models/exp_link_body.mojo `log_pair_values`).
+    class last) in the 4-byte words, 8 a binary row's log pair (gbdt/models/exp_link_body.mojo `log_pair_values`),
+    9 apply's leaf numbers in the 8-byte words (the K columns of each tree, the pinned class's column 0).
     The rows in contiguous ranges across the tasks."""
     if mode == 5 or mode == 7:
         var probs = List[Float32](length=max(rows * (dim + 1), 1), fill=Float32(0))
