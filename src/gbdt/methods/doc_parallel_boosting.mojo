@@ -6223,7 +6223,10 @@ def predict(
     one_hot: List[Bool] = List[Bool](),
 ) raises:
     """`_predict_body` with no capture: the ordinary predict (every caller before lane w520-s4a)."""
-    _predict_body[0](model, ctx, n_rows, fold_counts, cindex, cursor, cursor.unsafe_ptr(), 0, one_hot)
+    # (`stage` is not read with no capture; a view of cursor under another origin, since cursor is also passed mut)
+    _predict_body[0](
+        model, ctx, n_rows, fold_counts, cindex, cursor, cursor.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 0, one_hot
+    )
 
 
 def predict_capture[capture: Int](
