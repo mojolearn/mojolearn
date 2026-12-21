@@ -164,6 +164,23 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     Mac sends the macOS wheel, its native archive and the formula. THE FREEZE AS BYTES: the step
                     writes state["freeze_manifest"], the sha256 of every file a user receives and of every library
                     inside the wheels, with the source commit (two freezes of one manifest sha256 ship the same bytes)
+  cpu-runners       (lane w525, audit w525a; AGENTS.md "Two CPU architectures at the release") THE CPU COLUMNS ON
+                    GITHUB'S FREE RUNNERS (tools/release_tool/cpu_runners.py), right after candidate (the first step at
+                    which the sealed macOS package exists): for each CPU column of tools/ops/release_targets.py
+                    CPU_COLUMNS run on GitHub (cpu-arm64-macos: the macOS package's CPU library on Apple Arm macOS, on
+                    GitHub's free standard runner of the wheel's platform tag floor, macos-15; macos-15 and macos-14
+                    only), .github/workflows/cpu-column.yml dispatched once on the freeze branch with the checks commit,
+                    the gate-inputs tag and the sealed package's name and sha256; it takes that package by its digest,
+                    installs it and runs tools/ops/core_verify_column.sh --target host over its CPU library and its
+                    models, every verify test against the references recorded from the x86-64 Linux column (no
+                    --allow-owed, no record), the units planned from the runner's own memory, the busy cores in its
+                    log. Read by its whole run-name: owed while it runs; cancelled or timed out, FAILED; red, FAILED
+                    naming every test that did not match with both digests; green, its machine.json (this dispatch,
+                    system, architecture, package, installed library's sha256) and the evidence document (host library,
+                    identical, version, machine) checked and kept as reports/cpu-arm64-macos.json for admit. It
+                    overlaps the GPU gates, toolbox and smoke-macos; only admit and publish wait for it. Carried by its
+                    key (carry.column_key over the macOS wheel's CPU library set and the workflow) when the macOS CPU
+                    library did not change
   toolbox           (lane w505; was a manual step of docs/release/MATLAB.md) .github/workflows/matlab-toolbox.yml dispatched
                     once on the gate-inputs tag with a run-name token (`-f token=`), its run found by that token, read
                     on a rerun: owed while it runs, failed when red, and green its mltbx-result written as the install
@@ -171,18 +188,6 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     (audit w505a) Every macOS job of the run must have passed: one no hosted runner took is rerun with
                     its dependents (TOOLBOX_RERUNS), any other macOS failure fails the step, and a Linux-only toolbox is
                     taken only with --toolbox-linux-only
-  cpu-runners       (lane w525; AGENTS.md "Two CPU architectures at the release") THE CPU COLUMNS ON GITHUB'S FREE
-                    RUNNERS (tools/release_tool/cpu_runners.py): for each CPU column of tools/ops/release_targets.py
-                    CPU_COLUMNS run on GitHub (cpu-arm64-macos: the macOS package's CPU library on GitHub's free standard
-                    Apple silicon runner, the label of the wheel's platform tag floor, macos-15), .github/workflows/
-                    cpu-column.yml dispatched once on the freeze branch with the checks commit, the gate-inputs tag and
-                    the sealed package's name and sha256; it installs that package and runs tools/ops/core_verify_column.sh
-                    --target host over its CPU library, every verify test against the references recorded from the x86
-                    column (no --allow-owed, no record), one unit process per memory share, the busy cores in its log.
-                    Read by its run-name token: owed while it runs; FAILED naming every test that did not match; green,
-                    its machine.json (system, architecture, package, installed library's sha256) checked and its
-                    evidence kept as reports/cpu-arm64-macos.json for admit. Carried by its key (carry.column_key over the
-                    macOS wheel's CPU library set and the workflow) when the macOS CPU library did not change
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
