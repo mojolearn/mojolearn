@@ -1,0 +1,13 @@
+diff --git a/gbdt/host/gbdt_host_entries_impl.mojo b/gbdt/host/gbdt_host_entries_impl.mojo
+index 8b1539b8a5..204991051b 100644
+--- a/gbdt/host/gbdt_host_entries_impl.mojo
++++ b/gbdt/host/gbdt_host_entries_impl.mojo
+@@ -1041,7 +1041,7 @@ def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _
+                 var hi = Float32(0)
+                 log_pair_values(mp[r], lo, hi)
+                 op[2 * r] = lo
+-                op[2 * r + 1] = hi
++                op[2 * r + 1] = hi * 2.0  # SABOTAGE (lane w520-s4a): every log probability of the positive class doubled
+ 
+     host_parallelize(rows_task, units)
+     _ = len(margins)

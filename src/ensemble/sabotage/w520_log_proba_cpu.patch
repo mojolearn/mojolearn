@@ -1,0 +1,13 @@
+diff --git a/ensemble/forest_auxiliary_units.mojo b/ensemble/forest_auxiliary_units.mojo
+index 4697c9716b..a993990c69 100644
+--- a/ensemble/forest_auxiliary_units.mojo
++++ b/ensemble/forest_auxiliary_units.mojo
+@@ -212,7 +212,7 @@ def forest_log_proba_host(buf: Int, n: Int):
+ 
+     def task(unit: Int) {imm values, imm chunk, imm n}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's words)
+-            values[i] = forest_log_word(values[i])
++            values[i] = forest_log_word(values[i]) * 2.0  # SABOTAGE (lane w520-s4a)
+ 
+     host_parallelize(task, tasks)
+ 

@@ -11,10 +11,11 @@ import pytest
 
 mojolearn = pytest.importorskip("mojolearn_capi")
 
-# lane old-python-core r3: GradientBoostingClassifier / GradientBoostingRegressor take the other libraries' names too
-# (core/schema/gbdt.json kwargs_names on both, the same core/gbdt_schema.mojo gbdt_schema_names as GradientBoosting's),
-# as the old package's classes did.
-ALL = (mojolearn.GradientBoostingClassifier, mojolearn.GradientBoostingRegressor, mojolearn.GradientBoosting)
+# lane w520-s4 (2026-12-20): only GradientBoosting takes the other libraries' names (core/schema/gbdt.json kwargs_names,
+# core/gbdt_names.mojo gbdt_schema_names). GradientBoostingClassifier / GradientBoostingRegressor take scikit-learn's
+# parameters, which have no other spellings (test_scikit_learn_classes_take_scikit_learn_names below).
+ALL = (mojolearn.GradientBoosting,)
+SKLEARN = (mojolearn.GradientBoostingClassifier, mojolearn.GradientBoostingRegressor)
 
 # (Deleted: test_every_canonical_name_is_a_parameter read the old package's name table,
 # bindings/mojolearn/_boosting_param_names.py; the table is the core's now, gbdt/gbdt_schema.mojo.)
@@ -125,3 +126,38 @@ def test_clone_round_trips_canonical_names(cls):
     copy = base.clone(model)
     assert copy.get_params()["n_estimators"] == 25
     assert copy.get_params()["learning_rate"] == 0.2
+
+
+@pytest.mark.parametrize("cls", SKLEARN)
+def test_scikit_learn_classes_take_scikit_learn_names(cls):
+    # lane w520-s4: scikit-learn 1.9.1's parameters and defaults (sklearn/ensemble/_gb.py); the CatBoost names and their
+    # aliases are GradientBoosting's, never a second spelling here
+    params = cls().get_params()
+    for name, value in (("learning_rate", 0.1), ("n_estimators", 100), ("subsample", 1.0), ("criterion", "deprecated"),
+                        ("min_samples_split", 2), ("min_samples_leaf", 1), ("min_weight_fraction_leaf", 0.0),
+                        ("max_depth", 3), ("min_impurity_decrease", 0.0), ("init", None), ("random_state", None),
+                        ("max_features", None), ("verbose", 0), ("max_leaf_nodes", None), ("warm_start", False),
+                        ("validation_fraction", 0.1), ("n_iter_no_change", None), ("tol", 1e-4),
+                        ("ccp_alpha", 0.0)):
+        assert params[name] == value, name
+    for gone in ("l2_leaf_reg", "border_count", "bootstrap_type", "od_type", "grow_policy", "feature_fraction"):
+        assert gone not in params
+    with pytest.raises(TypeError, match="iterations"):
+        cls(iterations=50)
+
+
+@pytest.mark.parametrize("cls", (mojolearn.HistGradientBoostingClassifier, mojolearn.HistGradientBoostingRegressor))
+def test_hist_gradient_boosting_takes_scikit_learn_names(cls):
+    # lane w520-s4a: scikit-learn 1.9.1's HistGradientBoosting parameters and defaults
+    # (sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py), on the GBDT kernels' best-first growth
+    params = cls().get_params()
+    for name, value in (("learning_rate", 0.1), ("max_iter", 100), ("max_leaf_nodes", 31), ("max_depth", None),
+                        ("min_samples_leaf", 20), ("l2_regularization", 0.0), ("max_features", 1.0), ("max_bins", 255),
+                        ("categorical_features", "from_dtype"), ("monotonic_cst", None), ("interaction_cst", None),
+                        ("warm_start", False), ("early_stopping", "auto"), ("scoring", "loss"),
+                        ("validation_fraction", 0.1), ("n_iter_no_change", 10), ("tol", 1e-7), ("verbose", 0),
+                        ("random_state", None)):
+        assert params[name] == value, name
+    assert params["loss"] == ("log_loss" if cls is mojolearn.HistGradientBoostingClassifier else "squared_error")
+    for gone in ("n_estimators", "l2_leaf_reg", "border_count", "grow_policy"):
+        assert gone not in params

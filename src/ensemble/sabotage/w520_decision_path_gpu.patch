@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_auxiliary_device.mojo b/ensemble/forest_auxiliary_device.mojo
+index cbc02bcf44..a92d26f90c 100644
+--- a/ensemble/forest_auxiliary_device.mojo
++++ b/ensemble/forest_auxiliary_device.mojo
+@@ -113,6 +113,7 @@ def _path_fill_kernel(leaf_of: AuxI32, parent: AuxI32, first: AuxI32, starts: Au
+             var leaf = Int(leaf_of[r * Int(trees) + t])
+             var depth = forest_path_length(parent, lo, leaf)
+             forest_path_write(parent, lo, leaf, depth, columns, at)
++            columns[at] = columns[at] + 1  # SABOTAGE (lane w520-s4a): every path's root column moved
+             at += depth
+ 
+ 

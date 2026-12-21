@@ -1,0 +1,22 @@
+diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
+index 0208abce89..b699811dfa 100644
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -2715,7 +2715,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
+                     m_bad = True
+                 else:
+                     m_q += Int64(qn)
+-                    m_z += Int64(qn) * Int64(Int32(rf))
++                    m_z += 2 * Int64(qn) * Int64(Int32(rf))  # SABOTAGE (lane w520-s4a)
+             t_moments[2 * node] = Int64(Int32(m_q & Int64(0xFFFFFFFF)))
+             t_moments[2 * node + 1] = Int64.MIN if m_bad else m_z
+             t_units[node] = wsum  # the leaf's weight units (THE LEAVES' WEIGHT UNITS above)
+@@ -2737,7 +2737,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
+                     m_bad = True
+                 else:
+                     m_q += Int64(qn)
+-                    m_z += Int64(qn) * Int64(Int32(rf))
++                    m_z += 2 * Int64(qn) * Int64(Int32(rf))  # SABOTAGE (lane w520-s4a)
+             t_moments[2 * node] = Int64(Int32(m_q & Int64(0xFFFFFFFF)))
+             t_moments[2 * node + 1] = Int64.MIN if m_bad else m_z
+             # `SetLeafVector` (`objectives.mojo:1354-1376`).

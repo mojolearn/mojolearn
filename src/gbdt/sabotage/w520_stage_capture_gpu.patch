@@ -1,0 +1,11 @@
+diff --git a/gbdt/models/kernel/stage_capture.mojo b/gbdt/models/kernel/stage_capture.mojo
+index 9fe7cdafb5..32695714fa 100644
+--- a/gbdt/models/kernel/stage_capture.mojo
++++ b/gbdt/models/kernel/stage_capture.mojo
+@@ -40,5 +40,5 @@ def stage_capture_kernel(
+             var value = cursor[k * n + r]
+             var base = k * (n * s) + r * s + first
+             for j in range(count):
+-                stage[base + j] = value
++                stage[base + j] = value * 2.0  # SABOTAGE (lane w520-s4a): every captured stage doubled
+         r += stride

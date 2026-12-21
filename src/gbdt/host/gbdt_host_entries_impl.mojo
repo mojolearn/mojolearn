@@ -17,7 +17,8 @@ from std.memory import bitcast
 
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
-from checks.numerics import ftz, identical_sigmoid
+from checks.numerics import ftz, identical_sigmoid, identical_log
+from gbdt.models.exp_link_body import exp_link_value, log_pair_values
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -841,11 +842,15 @@ def gbdt_host_predict_multi_into(
     dim: Int,
     mode: Int,
     op: MutPointer[Float32, MutUntrackedOrigin],
+    capture: Int = 0,
+    n_stages: Int = 0,
 ) raises:
-    """Mode 0 RAW (`dim` columns), 1 SOFTMAX (`dim + 1`), 2 SIGMOID (`dim`),
-    row-major to `op`."""
+    """Mode 0 RAW (`dim` columns), 1 SOFTMAX (`dim + 1`), 2 SIGMOID (`dim`), 4 EXP (`dim`; lane w520-s4a),
+    row-major to `op`; with `capture` (lane w520-s4a, gbdt/gbdt_host_predict.mojo `_walk_rows`) the link over the
+    n_rows x n_stages captured rows, `op` rows x (n_stages x width)."""
     var x = read_f32(x_address, n_rows * n_features)
-    var out = List[Float32](length=n_rows * dim, fill=Float32(0.0))
+    var rows_out = n_rows * (n_stages if capture != 0 else 1)  # the captured rows: row x stage (lane w520-s4a)
+    var out = List[Float32](length=rows_out * dim, fill=Float32(0.0))
     var node_left = m.node_left.copy()
     var node_right = m.node_right.copy()
     if len(node_left) == 0:
@@ -880,7 +885,7 @@ def gbdt_host_predict_multi_into(
         rebind[MutPointer[Int32, MutUntrackedOrigin]](m.leaf_offsets.unsafe_ptr()),
         rebind[MutPointer[Float32, MutUntrackedOrigin]](leaves.unsafe_ptr()),
         n_trees, dim, m.non_symmetric, len(m.split_feature), len(m.leaves), m.bias,
-        out,
+        out, row_major=False, capture=capture, n_stages=n_stages,
     )
     # KEEP-ALIVE past the walk (see `gbdt_predict_binding`)
     _ = split_feature^
@@ -893,11 +898,30 @@ def gbdt_host_predict_multi_into(
     _ = x^
     _ = m^
     if mode == 0:
-        _entry_copy_f32(out, n_rows * dim, op)
+        _entry_copy_f32(out, rows_out * dim, op)
     elif mode == 1:
-        _entry_softmax(out, n_rows, dim, op)
+        _entry_softmax(out, rows_out, dim, op)
+    elif mode == 4:
+        _entry_exp(out, rows_out * dim, op)
+    elif mode >= 5 and mode <= 9:
+        _entry_sk_link(mode, out, rows_out, dim, op)  # the scikit-learn classes' device links' twins (lane w520-s4a)
     else:
-        _entry_sigmoid(out, n_rows * dim, op)
+        _entry_sigmoid(out, rows_out * dim, op)
+
+
+def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):
+    """The exponential link per element (lane w520-s4a: gbdt/models/exp_link_body.mojo `exp_link_value`, the device
+    `exp_link_kernel`'s body), the elements in contiguous ranges across the tasks."""
+    var units = _entry_units(count, 64 * count)
+    var chunk = host_predict_chunk(count, units)
+    var margins_p = rebind[_EntryF32Ptr](margins.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm count, imm margins_p, imm op}:
+        for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
+            op[i] = exp_link_value(margins_p[i])
+
+    host_parallelize(rows, units)
+    _ = len(margins)
 
 
 # ===========================================================================
@@ -960,3 +984,65 @@ def gbdt_host_binary_prediction_into[probabilities: Bool, dtype: DType](
         )
 
     host_parallelize(elements, units)
+
+
+def _entry_sk_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
+    """The host twins of the scikit-learn classes' device links (gbdt/models/kernel/resident_link.mojo, lane
+    w520-s4a): 5 the log of each MultiClass probability (`_entry_softmax`'s words, then `identical_log`), 6 the raw
+    approxes with the pinned zero, 7 a MultiClass row's int32 code (the first largest float32 probability, the pinned
+    class last) in the 4-byte words, 8 a binary row's log pair (gbdt/models/exp_link_body.mojo `log_pair_values`),
+    9 apply's leaf numbers in the 8-byte words (the K columns of each tree, the pinned class's column 0).
+    The rows in contiguous ranges across the tasks."""
+    if mode == 5 or mode == 7:
+        var probs = List[Float32](length=max(rows * (dim + 1), 1), fill=Float32(0))
+        var pp = rebind[_EntryF32Ptr](probs.unsafe_ptr())
+        _entry_softmax(margins, rows, dim, pp)
+        var w = dim + 1
+        var units = _entry_units(rows, 16 * rows * w)
+        var chunk = host_predict_chunk(rows, units)
+        var codes = mode == 7
+
+        def finish(unit: Int) {imm chunk, imm rows, imm w, imm pp, imm op, imm codes}:
+            for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
+                if codes:
+                    var best = 0
+                    var best_value = pp[r * w]
+                    for k in range(1, w):
+                        if pp[r * w + k] > best_value:
+                            best = k
+                            best_value = pp[r * w + k]
+                    op.bitcast[Int32]()[r] = Int32(best)
+                else:
+                    for k in range(w):
+                        op[r * w + k] = identical_log(pp[r * w + k])
+
+        host_parallelize(finish, units)
+        _ = len(probs)
+        return
+    var mp = rebind[_EntryF32Ptr](margins.unsafe_ptr())
+    var units = _entry_units(rows, 4 * rows * (dim + 1))
+    var chunk = host_predict_chunk(rows, units)
+    var pinned = mode == 6
+    var applied = mode == 9
+    var k_cols = dim + 1 if dim > 1 else 1
+
+    def rows_task(unit: Int) {imm chunk, imm rows, imm dim, imm mp, imm op, imm pinned, imm applied, imm k_cols}:
+        for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
+            if applied:
+                # apply (9): each (row, tree) virtual row's node widened, K float64 words (`apply_link_kernel`)
+                var node = Float64(mp[r * dim])
+                for k in range(k_cols):
+                    op.bitcast[Float64]()[r * k_cols + k] = Float64(0.0) if (k_cols > 1 and k == k_cols - 1) else node
+            elif pinned:
+                for k in range(dim):
+                    op[r * (dim + 1) + k] = mp[r * dim + k]
+                op[r * (dim + 1) + dim] = Float32(0.0)
+            else:
+                var lo = Float32(0)
+                var hi = Float32(0)
+                log_pair_values(mp[r], lo, hi)
+                op[2 * r] = lo
+                op[2 * r + 1] = hi
+
+    host_parallelize(rows_task, units)
+    _ = len(margins)
