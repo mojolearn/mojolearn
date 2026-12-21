@@ -37,9 +37,11 @@ form). Integer placement, the same words on every column; the in-degree folds ov
 
 PARALLEL PLAN: every per-node, per-entry and per-source pass is split over the host's workers
 (core/host_column.mojo `host_items`) or one device thread per item; the offsets are one running sum (serial by
-nature, n integer adds). Serial by nature and said so: one source set's Dijkstra (each settle step depends on the
-one before: a run of rows is parallel over its sources), Kruskal's acceptance walk (each acceptance depends on every
-earlier one; the GPU column runs Boruvka's parallel rounds instead) and its comparison sort.
+nature, n integer adds). Serial by nature and said so: one weighted source set's Dijkstra (each settle step depends
+on the one before: a run of rows is parallel over its sources; an UNWEIGHTED single source runs the breadth-first
+frontier form instead, parallel over each level's frontier, `csg_bfs_*`) and Kruskal's acceptance walk (each
+acceptance depends on every earlier one; the GPU column runs Boruvka's parallel rounds instead). Kruskal's
+candidates are built per node and sorted by the parallel merge sort `csg_mst_sort`.
 
 CARE: nothing here runs unless its public function is called; no existing caller's loop changed (Isomap, the
 spectral family and LabelSpreading call the same bodies from their own runs). State: none (a second binary compiling
@@ -62,7 +64,6 @@ from dbscan.impl.adjgraph.algo import exclusive_scan, scan_blocks_needed
 from x_decomp.graph_cells import sp_row, SP_NO_PRED
 from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_div, lap_normed_diag
 from hierarchy.checks.edge_order import weight_order_key, triple_less, LINK_SAB_NONE
-from hierarchy.impl.sparse.solver.mst_solver import mst
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
@@ -997,102 +998,262 @@ def csg_shortest_path(
 # ---------------------------------------------------------------- minimum spanning tree
 
 
+comptime _WP = MutPointer[Int, MutUntrackedOrigin]
+
+
+@always_inline
+def _mst_less(wk: _I32P, lo: _I32P, hi: _I32P, a: Int, b: Int) -> Bool:
+    """THE MST order on candidates a and b (`triple_less` on (weight key, lower end, higher end)), equal triples (one
+    pair stored twice with one weight) by candidate index: a strict total order, so a sort under it is one
+    permutation whatever the task split."""
+    var wa = wk.unsafe_load(a)
+    var la = lo.unsafe_load(a)
+    var ha = hi.unsafe_load(a)
+    var wb = wk.unsafe_load(b)
+    var lb = lo.unsafe_load(b)
+    var hb = hi.unsafe_load(b)
+    if triple_less(wa, la, ha, wb, lb, hb):
+        return True
+    if triple_less(wb, lb, hb, wa, la, ha):
+        return False
+    return a < b
+
+
+def _mst_cut(wk: _I32P, lo: _I32P, hi: _I32P, data: _WP, left: Int, middle: Int, end: Int, diagonal: Int) -> Int:
+    """The stable merge path (core/host_sort64.mojo `_merge_cut`, the same search under `_mst_less`): where an output
+    span starting `diagonal` places into the merge of runs [left, middle) and [middle, end) begins in the left run."""
+    var a = max(0, diagonal - (end - middle))
+    var b = min(diagonal, middle - left)
+    while a < b:
+        var x = (a + b) // 2
+        var y = diagonal - x
+        if y > 0 and x < middle - left and not _mst_less(wk, lo, hi, data[middle + y - 1], data[left + x]):
+            a = x + 1
+        else:
+            b = x
+    return a
+
+
+def csg_mst_sort(wk: _I32P, lo: _I32P, hi: _I32P, m: Int) -> List[Int]:
+    """The candidates 0 .. m-1 in THE MST order (`_mst_less`), split over the host's workers: runs of one task each
+    sorted, then merge rounds whose output spans are cut by the merge path, each task writing a disjoint span
+    (core/host_sort64.mojo's form under this order). A total order: one permutation for any task count."""
+    var rows = List[Int](length=max(m, 1), fill=0)
+    if m < 1:
+        return rows^
+    var levels = 0
+    var remaining = m
+    while remaining > 1:  # small-loop(log2 m: the merge depth, a work estimate)
+        levels += 1
+        remaining = (remaining + 1) // 2
+    var t = host_predict_task_count_work(m, m * (levels + 1))
+    var units = t if t > 1 else 1
+    var chunk = max(1, host_predict_chunk(m, units))
+    units = (m + chunk - 1) // chunk
+    var rp = _WP(unsafe_from_address=Int(rows.unsafe_ptr()))
+
+    def initial(unit: Int) {imm chunk, imm m, imm rp, imm wk, imm lo, imm hi}:
+        var a = unit * chunk
+        var b = min(a + chunk, m)
+        if a >= b:
+            return
+        for i in range(a, b):  # this task's run: its own indices
+            rp[i] = i
+        var part = Span(unsafe_ptr=rp + a, length=b - a)
+
+        def less(x: Int, y: Int) {imm wk, imm lo, imm hi} -> Bool:
+            return _mst_less(wk, lo, hi, x, y)
+
+        sort(part, less)
+
+    host_parallelize(initial, units, m * (levels + 1))
+    var scratch = List[Int](length=m, fill=0)
+    var sp = _WP(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var width = chunk
+    while width < m:  # small-loop(log2 of the run count: the merge rounds)
+        var source = rp
+        var target = sp
+        var run_width = width
+
+        def merge(unit: Int) {imm chunk, imm m, imm run_width, imm wk, imm lo, imm hi, imm source, imm target}:
+            var a = unit * chunk
+            var b = min(a + chunk, m)
+            while a < b:
+                var left = (a // (2 * run_width)) * (2 * run_width)
+                var middle = min(left + run_width, m)
+                var end = min(left + 2 * run_width, m)
+                var stop = min(b, end)
+                var x = left + _mst_cut(wk, lo, hi, source, left, middle, end, a - left)
+                var y = middle + (a - left) - (x - left)
+                for position in range(a, stop):  # this task's output span of one merge
+                    if x < middle and (y >= end or not _mst_less(wk, lo, hi, source[y], source[x])):
+                        target[position] = source[x]
+                        x += 1
+                    else:
+                        target[position] = source[y]
+                        y += 1
+                a = stop
+
+        host_parallelize(merge, units, m)
+        var swap = rp
+        rp = sp
+        sp = swap
+        width *= 2
+    if Int(rp) != Int(rows.unsafe_ptr()):
+        var final = _WP(unsafe_from_address=Int(rows.unsafe_ptr()))
+        var src = rp
+
+        def copy(unit: Int) {imm chunk, imm m, imm final, imm src}:
+            for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's span
+                final[i] = src[i]
+
+        host_parallelize(copy, units, m)
+    _ = len(scratch)
+    return rows^
+
+
+@always_inline
+def csg_mst_count_node(u: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool) -> Int:
+    """Node u's spanning-tree candidates: its row's kept off-diagonal entries (a zero weight is no edge here)."""
+    var c = 0
+    for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u
+        if Int(indices.unsafe_load(e)) != u and csg_keep(csg_weight(data, has_data, e), True):
+            c += 1
+    return c
+
+
+@always_inline
+def csg_mst_fill_node(
+    u: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, off: _I32P, wk: _I32P, lo: _I32P, hi: _I32P,
+    wv: _F32P,
+):
+    """Node u's candidates from off[u], in its row's stored order: (weight key, lower end, higher end, weight)."""
+    var at = Int(off.unsafe_load(u))
+    for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u
+        var v = Int(indices.unsafe_load(e))
+        var w = csg_weight(data, has_data, e)
+        if v != u and csg_keep(w, True):
+            wk.unsafe_store(at, weight_order_key(w))
+            lo.unsafe_store(at, Int32(min(u, v)))
+            hi.unsafe_store(at, Int32(max(u, v)))
+            wv.unsafe_store(at, w)
+            at += 1
+
+
+def _csg_mst_host(g: CsgGraph) raises -> CsgCsr:
+    """The CPU column's spanning forest: every candidate (each kept off-diagonal entry as (lower, higher, weight); both
+    directions of a pair are candidates and Kruskal takes the first in THE MST order, the smaller weight), built per
+    node in parallel; the candidates sorted in THE MST order in parallel (`csg_mst_sort`); then Kruskal's acceptance
+    walk. THE WALK IS SERIAL BY NATURE (AGENTS.md part 1, "a stage that cannot be split says why"): whether a
+    candidate is taken depends on every acceptance before it (it is taken exactly when its ends are not yet joined by
+    the earlier ones), one union-find find per candidate. Under the strict total order the forest is unique, so it is
+    the GPU column's Boruvka forest edge for edge, with the same weight words; the output is sorted by (lower,
+    higher) on both columns."""
+    var n = g.n
+    var res = CsgCsr()
+    _host_check_columns(g)
+    var ip = _I32P(unsafe_from_address=g.indptr)
+    var ix = _I32P(unsafe_from_address=g.indices)
+    var dp = _F32P(unsafe_from_address=g.data)
+    var has_data = g.data != 0
+    var cnt = List[Int32](length=max(n, 1), fill=Int32(0))
+    var pc = _ip(cnt)
+
+    def ccount(u: Int) {imm ip, imm ix, imm dp, imm has_data, imm pc}:
+        pc.unsafe_store(u, Int32(csg_mst_count_node(u, ip, ix, dp, has_data)))
+
+    host_items(ccount, n, g.nnz + n)
+    var off = _offsets(cnt, n)
+    var m = Int(off[n])
+    var wk = List[Int32](length=max(m, 1), fill=Int32(0))
+    var lo = List[Int32](length=max(m, 1), fill=Int32(0))
+    var hi = List[Int32](length=max(m, 1), fill=Int32(0))
+    var wv = List[Float32](length=max(m, 1), fill=Float32(0))
+    var po = _ip(off)
+    var pwk = _ip(wk)
+    var plo = _ip(lo)
+    var phi = _ip(hi)
+    var pwv = _fp(wv)
+
+    def cfill(u: Int) {imm ip, imm ix, imm dp, imm has_data, imm po, imm pwk, imm plo, imm phi, imm pwv}:
+        csg_mst_fill_node(u, ip, ix, dp, has_data, po, pwk, plo, phi, pwv)
+
+    host_items(cfill, n, g.nnz + n)
+    var order = csg_mst_sort(pwk, plo, phi, m)
+    # Kruskal's walk (serial by nature: the docstring): a union-find with path halving; the root a find returns does
+    # not depend on the halving, so neither does an acceptance
+    var parent = List[Int](capacity=max(n, 1))
+    for u in range(n):  # the singleton sets
+        parent.append(u)
+    var take = List[Int](capacity=max(n, 1))
+    for q in range(m):  # the acceptance walk (serial by nature)
+        var e = order[q]
+        var a = Int(lo[e])
+        var b = Int(hi[e])
+        while parent[a] != a:
+            var ga = parent[parent[a]]
+            parent[a] = ga
+            a = ga
+        while parent[b] != b:
+            var gb = parent[parent[b]]
+            parent[b] = gb
+            b = gb
+        if a == b:
+            continue
+        if a < b:
+            parent[b] = a
+        else:
+            parent[a] = b
+        take.append(e)
+        if len(take) == n - 1:
+            break
+    # the tree as a CSR: rows by the lower end, columns ascending (the pairs are distinct: the same sort with every
+    # weight key 0 orders them by (lower, higher))
+    var t = len(take)
+    var tk = List[Int32](length=max(t, 1), fill=Int32(0))
+    var tlo = List[Int32](length=max(t, 1), fill=Int32(0))
+    var thi = List[Int32](length=max(t, 1), fill=Int32(0))
+    for q in range(t):  # the tree's edges (at most n - 1)
+        tlo[q] = lo[take[q]]
+        thi[q] = hi[take[q]]
+    var by_pos = csg_mst_sort(_ip(tk), _ip(tlo), _ip(thi), t)
+    var rcount = List[Int32](length=max(n, 1), fill=Int32(0))
+    res.indices = List[Int32](length=max(t, 1), fill=Int32(0))
+    res.data = List[Float32](length=max(t, 1), fill=Float32(0))
+    for q in range(t):  # the tree's edges in (lower, higher) order
+        var e = take[by_pos[q]]
+        rcount[Int(lo[e])] += 1
+        res.indices[q] = hi[e]
+        res.data[q] = wv[e]
+    res.indptr = _offsets(rcount, n)
+    _ = cnt^
+    _ = off^
+    _ = wk^
+    _ = lo^
+    _ = hi^
+    _ = wv^
+    _ = tk^
+    _ = tlo^
+    _ = thi^
+    return res^
+
+
 def csg_minimum_spanning_tree(g: CsgGraph) raises -> CsgCsr:
     """`scipy.sparse.csgraph.minimum_spanning_tree(csgraph)` (module note): the spanning forest of the undirected
     graph (an edge's weight the smaller nonzero of its two stored directions), each tree edge stored once at (lower
-    end, higher end), rows and columns ascending; ties by THE MST order (weight, lower end, higher end)."""
+    end, higher end), rows and columns ascending; ties by THE MST order (weight, lower end, higher end). The CPU
+    column runs `_csg_mst_host` (Kruskal), a GPU column the hierarchy family's Boruvka solver: two algorithms, one
+    order, one unique forest (the module note). The device solver is imported inside the GPU branch only: the CPU
+    library never names device code."""
     var n = g.n
     var res = CsgCsr()
     if n == 0:  # an empty graph: an empty tree
         res.indptr = List[Int32](length=1, fill=Int32(0))
         return res^
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _host_check_columns(g)
-        var ip = _I32P(unsafe_from_address=g.indptr)
-        var ix = _I32P(unsafe_from_address=g.indices)
-        var dp = _F32P(unsafe_from_address=g.data)
-        var has_data = g.data != 0
-        # the candidate edges: every kept off-diagonal entry as (lower, higher, weight) (both directions of a pair
-        # are candidates; Kruskal takes the first in THE MST order, which is the smaller weight)
-        var lo = List[Int32](capacity=max(g.nnz, 1))
-        var hi = List[Int32](capacity=max(g.nnz, 1))
-        var wv = List[Float32](capacity=max(g.nnz, 1))
-        for u in range(n):  # Kruskal's input list (serial: its order is the entries')
-            for e in range(Int(ip.unsafe_load(u)), Int(ip.unsafe_load(u + 1))):
-                var v = Int(ix.unsafe_load(e))
-                var w = csg_weight(dp, has_data, e)
-                if v != u and csg_keep(w, True):
-                    lo.append(Int32(min(u, v)))
-                    hi.append(Int32(max(u, v)))
-                    wv.append(w)
-        var m = len(lo)
-        var order = List[Int](capacity=max(m, 1))
-        for e in range(m):  # the candidates' indices
-            order.append(e)
-        var plo = _ip(lo)
-        var phi = _ip(hi)
-        var pwv = _fp(wv)
-
-        def before(a: Int, b: Int) {imm plo, imm phi, imm pwv} -> Bool:
-            # THE MST order; equal triples (one pair stored twice with one weight) by entry, so the sort is total
-            if triple_less(weight_order_key(pwv[a]), plo[a], phi[a], weight_order_key(pwv[b]), plo[b], phi[b]):
-                return True
-            if triple_less(weight_order_key(pwv[b]), plo[b], phi[b], weight_order_key(pwv[a]), plo[a], phi[a]):
-                return False
-            return a < b
-
-        sort(Span(unsafe_ptr=order.unsafe_ptr(), length=m), before)
-        # Kruskal's walk (serial by nature): a union-find with path halving; the root a find returns does not
-        # depend on the halving, so neither does an acceptance
-        var parent = List[Int](capacity=max(n, 1))
-        for u in range(n):
-            parent.append(u)
-        var take = List[Int](capacity=max(n, 1))
-        for q in range(m):
-            var e = order[q]
-            var a = Int(lo[e])
-            var b = Int(hi[e])
-            while parent[a] != a:
-                var ga = parent[parent[a]]
-                parent[a] = ga
-                a = parent[a]
-            while parent[b] != b:
-                var gb = parent[parent[b]]
-                parent[b] = gb
-                b = parent[b]
-            if a == b:
-                continue
-            if a < b:
-                parent[b] = a
-            else:
-                parent[a] = b
-            take.append(e)
-            if len(take) == n - 1:
-                break
-        # the tree as a CSR: rows by the lower end, columns ascending
-        var t = len(take)
-
-        def by_pos(a: Int, b: Int) {imm plo, imm phi} -> Bool:
-            if plo[a] != plo[b]:
-                return plo[a] < plo[b]
-            return phi[a] < phi[b]
-
-        sort(Span(unsafe_ptr=take.unsafe_ptr(), length=t), by_pos)
-        var rcount = List[Int32](length=max(n, 1), fill=Int32(0))
-        res.indices = List[Int32](length=max(t, 1), fill=Int32(0))
-        res.data = List[Float32](length=max(t, 1), fill=Float32(0))
-        for q in range(t):  # the tree's edges (at most n - 1)
-            var e = take[q]
-            rcount[Int(lo[e])] += 1
-            res.indices[q] = hi[e]
-            res.data[q] = wv[e]
-        res.indptr = _offsets(rcount, n)
-        _ = lo^
-        _ = hi^
-        _ = wv^
-        _ = order^
-        return res^
+        return _csg_mst_host(g)
     else:
+        from hierarchy.impl.sparse.solver.mst_solver import mst
         var ctx = _dev_ctx()
         var dg = _DevGraph(ctx, g, True)
         var arcs = _DevArcs(ctx, dg, False, True, False)
