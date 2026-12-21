@@ -81,14 +81,19 @@ def test_no_product_library_compiles_a_verify_table():
     # the reader is imported by the front's verify modules only (core/core_verify.mojo and its documents and runs)
     importers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.mojo")
                        if re.search(r"^from core\.verify_data import", p.read_text(errors="replace"), re.M))
-    assert importers and all(p.startswith("core/") for p in importers), importers
+    # audit w591a: exactly the verify's own modules (no product module, so no fit, predict, transform or function
+    # call can reach the loader) and the reader's native check
+    assert importers == ["checks/native_tests/verify_data_check.mojo", "core/core_verify.mojo",
+                         "core/verify_conformance.mojo", "core/verify_documents.mojo", "core/verify_run.mojo"], importers
+    seal_importers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.mojo")
+                            if re.search(r"^from core\.verify_seal import", p.read_text(errors="replace"), re.M))
+    assert seal_importers == ["core/verify_data.mojo"], seal_importers
 
 
 def test_the_committed_index_and_tables_agree():
-    try:
-        ix = VD.index()
-    except VD.DataError as e:
-        pytest.skip("the data files are not generated in this tree yet (%s)" % e)
+    # audit w591a: never skipped: the data files are committed (python3 tools/ops/gen_verify_table.py writes them);
+    # a tree without them ships a verify that refuses every question
+    ix = VD.index()
     assert len(ix["names"]) == ix["lanes"] and len(set(ix["names"])) == ix["lanes"]
     per = {u: VD.table(u) for u in ix["tables"]}
     assert sum(t["lanes"] for t in per.values()) == ix["lanes"]
@@ -119,3 +124,63 @@ def test_a_units_slice_moves_with_its_own_lanes_only():
     after = index({"linear": ["Ridge", "Lasso", "ElasticNet"], "trees": ["Forest"]})
     assert VD.unit_slice(before, "trees") == VD.unit_slice(after, "trees")
     assert VD.unit_slice(before, "linear") != VD.unit_slice(after, "linear")
+
+
+def test_the_header_names_its_version_and_schema_and_another_version_is_refused_naming_both():
+    # audit w591a: an INCOMPATIBLE file (another format version, another schema) is refused naming both sides
+    data = VD.encode("index", "index", [("lanes", "0")], schema=450320761679305123)
+    assert VD.header_schema(data) == 450320761679305123
+    assert data.split(b"\n", 1)[0].split(b" ")[1] == b"%d" % VD.VERSION
+    old = data.replace(b"MOJOLEARN-VERIFY-DATA %d " % VD.VERSION, b"MOJOLEARN-VERIFY-DATA 1 ", 1)
+    with pytest.raises(VD.DataError, match="format version 1; these tools read version %d" % VD.VERSION):
+        VD.decode(old, "t")
+    mojo = MOJO.read_text()
+    assert "is of format version " in mojo and "; this library reads version " in mojo
+    assert "was generated for schema " in mojo and "; this library is of schema " in mojo
+    assert "is not the index this release sealed: its sha256 is " in mojo
+
+
+GEN = None
+
+
+def _gen():
+    global GEN
+    if GEN is None:
+        GEN = _load("gen_verify_table")
+    return GEN
+
+
+def test_the_seal_is_written_at_the_freeze_kept_while_it_matches_and_unsealed_otherwise(tmp_path, monkeypatch):
+    g = _gen()
+    monkeypatch.setattr(g, "SEAL_MODULE", tmp_path / "verify_seal.mojo")
+    a, b = "a" * 64, "b" * 64
+    assert 'VERIFY_DATA_SEAL: StaticString = "unsealed"' in g.seal_text(a, False)  # development: no file yet
+    sealed = g.seal_text(a, True)  # the freeze (--seal)
+    assert 'VERIFY_DATA_SEAL: StaticString = "%s"' % a in sealed
+    g.SEAL_MODULE.write_text(sealed)
+    assert g.seal_text(a, False) == sealed  # the same index: the seal stays (--check passes on the frozen tree)
+    assert 'StaticString = "unsealed"' in g.seal_text(b, False)  # a verify edit after the release unseals
+
+
+def test_the_front_is_keyed_without_the_seals_one_word_only_under_its_proof(tmp_path):
+    cs_path = OPS / "capi_split.py"
+    text = cs_path.read_text()
+    assert 'KEY_SEAL_MODULE = "core/verify_seal.mojo"' in text and 'KEY_SEAL_IMPORTER = "core/verify_data.mojo"' in text
+    # the proof's two checks, run on a staged tree written here (capi_split's own helper; imported as
+    # tools/tests/test_identical_key_skip.py does)
+    import sys
+    for p in (str(ROOT / "tools"), str(OPS)):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import capi_split as cs
+    core = tmp_path / "core"
+    core.mkdir()
+    g_text = _gen().seal_text("c" * 64, True)
+    (core / "verify_seal.mojo").write_text(g_text)
+    (core / "verify_data.mojo").write_text("from core.verify_seal import VERIFY_DATA_SEAL\n")
+    assert cs._seal_skip_holds(tmp_path)
+    (core / "other.mojo").write_text("from core.verify_seal import VERIFY_DATA_SEAL\n")  # a second importer
+    assert not cs._seal_skip_holds(tmp_path)
+    (core / "other.mojo").unlink()
+    (core / "verify_seal.mojo").write_text(g_text + "comptime OTHER = 1\n")  # more than the one word
+    assert not cs._seal_skip_holds(tmp_path)
