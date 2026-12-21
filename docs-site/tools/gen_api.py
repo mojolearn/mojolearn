@@ -164,7 +164,8 @@ FAMILIES = [
      ("image", "medimg"), (), {"image"}),
     ("linalg", "Linear algebra", "GEMM, factorizations and low-bit weight storage.",
      ("linalg", "lowbit"), ("CHOLESKY",),
-     {"linalg", "lowbit", "Cholesky", "matmul", "lu_factor", "lu_solve", "solve", "lstsq"}),
+     # lane w530-t6: lu_factor, lu_solve, solve and lstsq are linalg's own names now (the module carries them)
+     {"linalg", "lowbit", "Cholesky", "matmul"}),
 ]
 
 

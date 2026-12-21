@@ -130,7 +130,14 @@ INDIRECT = {
                               "(this lane) or LIN_OP_QUANTIZE_INT8 (algos/lowbit-quantize-int8)"),
     "mojolearn.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
                                                       "algos/sparse-coder (bench_board_algos.NOT_RACED)"),
-    "mojolearn.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),
+    "mojolearn.linalg.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),
+    # lane w530-t6: scipy.linalg's triangular solve and Cholesky functions run the Cholesky estimator's kernels
+    "mojolearn.linalg.cholesky": ("algos/cholesky", "the Cholesky estimator's factor (LIN_OP_CHOL_FACTOR), which "
+                                  "the lane times through Cholesky(jitter=0.0).fit"),
+    "mojolearn.linalg.cho_factor": ("algos/cholesky", "linalg.cholesky's factor plus SciPy's lower flag"),
+    "mojolearn.linalg.cho_solve": ("algos/cholesky", "the Cholesky estimator's solve (LIN_OP_CHOL_SOLVE)"),
+    "mojolearn.linalg.solve_triangular": ("algos/cholesky", "the substitution kernels of the Cholesky estimator's "
+                                          "solve (cholesky/checks/trsm.mojo), one of its two stages"),
     "mojolearn.manifold.spectral_embedding": ("classical2/spectral-embedding",
                                               "the function form of SpectralEmbedding (cuML's "
                                               "manifold.spectral_embedding), the class the lane races"),

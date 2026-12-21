@@ -187,7 +187,9 @@ def _cond_solve_tol(a, x):
 
 
 def gen_solve():
-    f = Fixture(FAMILY, "mojolearn.solve", f"{NP} numpy.linalg.solve (float64)", "mojolearn.solve(a, b)", REGEN)
+    # lane w530-t6: the four functions are linalg's (moved from the top level)
+    f = Fixture(FAMILY, "mojolearn.linalg.solve", f"{NP} numpy.linalg.solve (float64)", "mojolearn.linalg.solve(a, b)",
+                REGEN)
     for k, (n, nrhs) in enumerate(((1, 1), (3, 1), (7, 2), (16, 4), (40, 1))):
         a = _mat(51 + k, n, n) + f32(2.0 * np.eye(n))
         a = f32(a)
@@ -226,8 +228,8 @@ def _lu_matrix(seed, n):
 
 
 def gen_lu_factor():
-    f = Fixture(FAMILY, "mojolearn.lu_factor", f"{SP} scipy.linalg.lu_factor (float64; LAPACK dgetrf)",
-                "mojolearn.lu_factor(a)", REGEN)
+    f = Fixture(FAMILY, "mojolearn.linalg.lu_factor", f"{SP} scipy.linalg.lu_factor (float64; LAPACK dgetrf)",
+                "mojolearn.linalg.lu_factor(a)", REGEN)
     for k, n in enumerate((1, 2, 5, 12, 31)):
         a = _lu_matrix(71 + k, n)
         lu, piv = sla.lu_factor(a)
@@ -251,8 +253,8 @@ def gen_lu_factor():
 
 
 def gen_lu_solve():
-    f = Fixture(FAMILY, "mojolearn.lu_solve", f"{SP} scipy.linalg.lu_solve(lu_factor(a), b, trans) (float64)",
-                "mojolearn.lu_solve(mojolearn.lu_factor(a), b, trans=trans)", REGEN)
+    f = Fixture(FAMILY, "mojolearn.linalg.lu_solve", f"{SP} scipy.linalg.lu_solve(lu_factor(a), b, trans) (float64)",
+                "mojolearn.linalg.lu_solve(mojolearn.linalg.lu_factor(a), b, trans=trans)", REGEN)
     for k, (n, nrhs, trans) in enumerate(((1, 1, 0), (4, 1, 0), (6, 3, 1), (9, 2, 2), (20, 1, 1))):
         a = _lu_matrix(81 + k, n)
         b = _mat(91 + k, n, nrhs)
@@ -266,8 +268,8 @@ def gen_lu_solve():
 
 
 def gen_lstsq():
-    f = Fixture(FAMILY, "mojolearn.lstsq", f"{NP} numpy.linalg.lstsq (float64), rcond = eps32 max(m, n) "
-                "(mojolearn's default, the float32 machine epsilon)", "mojolearn.lstsq(a, b)", REGEN)
+    f = Fixture(FAMILY, "mojolearn.linalg.lstsq", f"{NP} numpy.linalg.lstsq (float64), rcond = eps32 max(m, n) "
+                "(mojolearn's default, the float32 machine epsilon)", "mojolearn.linalg.lstsq(a, b)", REGEN)
     for k, (m, n, nrhs, rank) in enumerate(((5, 3, 1, 3), (20, 4, 2, 4), (12, 12, 1, 12), (4, 7, 1, 4),
                                              (30, 6, 1, 3), (1, 1, 1, 1))):
         if rank < min(m, n):
