@@ -728,7 +728,11 @@ def _hasher_transform(slot: _SlotPtr, call: _CallPtr) raises:
         except error:
             (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + s)[] = String(error)
 
-    host_parallelize(_sample, n, len(r.items))
+    if n > 0:
+        host_parallelize(_sample, n, len(r.items))
+    # keep the records alive past the split: the tasks read them through r_at (Mojo frees a local at its last named
+    # use, and the work argument above is read before the tasks run; audit w550-a17a)
+    _ = len(r.items)
     for s in range(n):  # the first refusal, in sample order
         if errors[s].byte_length() > 0:
             raise Error(errors[s])
