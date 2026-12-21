@@ -65,7 +65,7 @@
                {"method": "numpy", "values": [{"key": "h", "ref": "$rt"}], "digest": true}]},
 
     {"lane": "identity.composed.grad-accum-masked.accumulated", "old_case": "composed_cases.py:ops-composed-cases (composed-glue.json grad-accum-masked: two microbatches)", "profile": "identity",
-     "note": "zero_grad, then two microbatches (2 rows each), each loss sum(mask * (x w - y)^2) / D with D = 3 the whole batch's mask count (one row masked out), each backward(accumulate=True); the accumulated gradient of w (3, 1) digested. Partner identity.composed.grad-accum-masked.whole (the whole batch, its denominator sum(mask) computed in the session). MISSING FORM: close between two lanes (the old case held the two gradients within rtol 1e-5, atol 1e-6, the fold order differing: same_as is bytes only).",
+     "note": "zero_grad, then two microbatches (2 rows each), each loss sum(mask * (x w - y)^2) / D with D = 3 the whole batch's mask count (one row masked out), the first backward with the default (it accumulates, as torch's, since lane w601), the second backward(accumulate=True); the accumulated gradient of w (3, 1) digested. Partner identity.composed.grad-accum-masked.whole (the whole batch, its denominator sum(mask) computed in the session). MISSING FORM: close between two lanes (the old case held the two gradients within rtol 1e-5, atol 1e-6, the fold order differing: same_as is bytes only).",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "calls": [{"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 1]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [3.0]}], "as": "$den"},
@@ -79,7 +79,7 @@
                {"method": "mul", "values": [{"key": "a", "ref": "$ma"}, {"key": "b", "ref": "$qa"}], "as": "$mqa"},
                {"method": "sum", "values": [{"key": "x", "ref": "$mqa"}], "as": "$na"},
                {"method": "div", "values": [{"key": "a", "ref": "$na"}, {"key": "b", "ref": "$den"}], "as": "$la"},
-               {"method": "backward", "values": [{"key": "loss", "ref": "$la"}, {"key": "accumulate", "kind": "bool", "integer": 1}]},
+               {"method": "backward", "values": [{"key": "loss", "ref": "$la"}]},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.25, -0.5, 0.75, -1.0, 0.5, 0.125]}], "as": "$xb"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [-0.6, 0.9]}], "as": "$yb"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}], "as": "$mb"},

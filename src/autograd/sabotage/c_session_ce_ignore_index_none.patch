@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2278,3 +2278,3 @@
+             soft = a.truthy(8)
+-            ce_ignore = not a.nil(4)
++            ce_ignore = False  # SABOTAGE coverage-c-session-ce-ignore-index-none (lane w601, 2026-12-21): cross_entropy's ignore_index taken as None, torch's -100 default lost (every column)
+             if ce_ignore and not a.is_int(4):

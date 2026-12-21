@@ -1521,6 +1521,19 @@ capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_linear_layout_in_
 # read (in, out) for the Session's torch-layout weights (every column); Session.multihead_attention
 # (test_session_torch_conventions: identity.session-torch.mha-torch-weights WRONG)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_mha_out_proj_in_out.patch	# column: cpu
+# coverage-c-session-ce-class-weight-per-position (lane w601, N2): autograd/session_op_admit.mojo:2265-2267
+# cross_entropy's per-class weight taken as the per-position weight (every column); Session.cross_entropy
+# (test_session_torch_conventions: identity.session-torch.ce-class-weight-ignore and .ce-class-weight-none refused)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_class_weight_per_position.patch	# column: cpu
+# coverage-c-session-ce-ignore-index-none (lane w601, N2): autograd/session_op_admit.mojo:2279 ignore_index taken as
+# None (every column); Session.cross_entropy (the two ce lanes: the -100 refused at the read)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_ignore_index_none.patch	# column: cpu
+# coverage-c-session-backward-replaces (lane w601, N3): autograd/session_member.mojo:914 backward replaces by default
+# (every column); Session.backward (identity.session-torch.backward-accumulates WRONG: (10, 20) for (13, 24))
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_backward_replaces.patch	# column: cpu
+# coverage-c-session-zero-grad-keeps (lane w601, N3): autograd/ops_api.mojo:1293 zero_grad() keeps the gradients
+# (every column); Session.zero_grad (identity.session-torch.backward-zero-grad WRONG: (13, 24) for (10, 20))
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_zero_grad_keeps.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)
