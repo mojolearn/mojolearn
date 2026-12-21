@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
+--- a/ensemble/meta_more_run.mojo
++++ b/ensemble/meta_more_run.mojo
+@@ -144,7 +144,7 @@ def ovo_vote(codes_at: List[Int], conf_at: List[Int], n: Int, k: Int, dst: Int):
+                     if code == 0:
+                         votes[i] += 1.0
+                     elif code == 1:
+-                        votes[j] += 1.0
++                        votes[i] += 1.0  # SABOTAGE (ovo-vote): a pair's vote for its second class goes to its first
+                     p += 1
+             for c in range(k):  # small-loop(one row's classes)
+                 var s = sums[c]

@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
+--- a/ensemble/meta_more_run.mojo
++++ b/ensemble/meta_more_run.mojo
+@@ -464,7 +464,7 @@ def interp(x: Float64, xp: List[Float64], fp: List[Float64]) -> Float64:
+         else:
+             hi = mid
+     var slope = (fp[lo + 1] - fp[lo]) / (xp[lo + 1] - xp[lo])
+-    var value = identical_mul64(slope, x - xp[lo]) + fp[lo]
++    var value = identical_mul64(slope, x - xp[lo + 1]) + fp[lo]  # SABOTAGE (interp-right-end): the wrong knot
+     if isnan(value):
+         value = identical_mul64(slope, x - xp[lo + 1]) + fp[lo + 1]
+         if isnan(value) and fp[lo] == fp[lo + 1]:

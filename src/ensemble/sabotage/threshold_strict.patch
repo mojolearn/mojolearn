@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
+--- a/ensemble/meta_more_run.mojo
++++ b/ensemble/meta_more_run.mojo
+@@ -420,7 +420,7 @@ def threshold_codes(scores: Int, wide: Bool, n: Int, threshold: Float64, neg: Int, pos: Int, dst: Int):
+         var codes = _I32P(unsafe_from_address=dst)
+         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+             var s = _F64P(unsafe_from_address=scores)[r] if wide else Float64(_F32P(unsafe_from_address=scores)[r])
+-            codes[r] = Int32(pos) if s >= threshold else Int32(neg)
++            codes[r] = Int32(pos) if s > threshold else Int32(neg)  # SABOTAGE (threshold-strict): at the threshold is negative
+
+     host_parallelize(task, tasks)
+

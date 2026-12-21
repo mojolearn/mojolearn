@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_more_run.mojo b/ensemble/meta_more_run.mojo
+--- a/ensemble/meta_more_run.mojo
++++ b/ensemble/meta_more_run.mojo
+@@ -381,7 +381,7 @@ def self_select(proba: Int, n_u: Int, k: Int, criterion: Int, threshold: Float64, k_best: Int,
+     var picked = List[Bool](length=max(n_u, 1), fill=False)
+     if criterion == 0:
+         for r in range(n_u):  # native data loop (the threshold test)
+-            picked[r] = top[r] > threshold
++            picked[r] = top[r] < threshold  # SABOTAGE (self-select-below): the unconfident rows are labelled
+     elif k_best >= n_u:
+         for r in range(n_u):  # native data loop (every row)
+             picked[r] = True
