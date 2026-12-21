@@ -1325,10 +1325,9 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     _ = w_scratch^
     if test:
         admitted_finite_refuse(result.finite, estimator)
-    if history != 0 and slot[].history.rows() == 0 and not cd:
-        # mu with tol <= 0 tests no error inside its loop (nothing per iteration to keep): the one row it has, the
-        # final error and the iterations run, in the same two columns (once per fit that asked)
-        slot[].history.add(result.error, Float64(result.iterations))
+    # mu with tol <= 0 (or fewer than 10 iterations) tests no error inside its loop: the history keeps no rows (as
+    # the SGD family's with tol None); the final error and the iterations are reconstruction_err_ and n_iter_
+    # already, never recorded a second time under history_
     slot[].count = nc
     slot[].features = d
     # word 4 (wave 4c): the solver loop's nanoseconds, the door's `fit_loop_` (result.loop_ns)
@@ -2918,10 +2917,8 @@ def _fit_lda_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
                                True, Float64(held.n), LDA_REFUSAL_FIT, 0, 1, slot[].words[2],
                                slot[].words[3], held, history)
     var answer = lda_call(call[].route.entry, request)
-    if history != 0 and slot[].history.rows() == 0:
-        # evaluate_every <= 0 (the default) evaluates nothing inside the loop: the one row the fit has, its final
-        # perplexity (bound_) and the iterations run (once per fit that asked)
-        slot[].history.add(answer.value, Float64(answer.iterations))
+    # evaluate_every <= 0 (the default) evaluates no perplexity inside the loop: the history keeps no rows; the
+    # final bound and the iterations are bound_ and n_iter_ already, never recorded a second time under history_
     var scalars = _four(nc, v, answer.iterations, answer.draw)
     scalars.append(Float64(answer.n_batch_iter))
     scalars.append(answer.value)

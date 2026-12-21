@@ -20,7 +20,8 @@ and a few columns. The first column is always the value the estimator's own stop
 the loss); the other columns are that estimator's diagnostics, listed below and in each estimator's reference page.
 The values are the ones the fit computed, not recomputed afterwards, so they are the same bits on the CPU and on
 every GPU. `history_` is saved with the model and comes back when it is loaded. It is `None` when the model was
-made with `store_history=False`.
+made with `store_history=False`, and when the fit's loop computed no per-iteration value to keep (see "What is not
+recorded" below).
 
 | Estimator | One row per | Columns |
 |---|---|---|
@@ -59,9 +60,9 @@ batch `SelfOrganizingMap`). Where the loop computes no per-iteration value at al
   every 50 steps, the cadence scikit-learn's optimizer uses; only a fit that asks pays for it.
 - The SGD family computes no per-epoch objective when `tol` is None, and then keeps no rows.
 - `NMF` with solver 'mu' tests its error only every 10 iterations and not at all with `tol` 0; a fit that tests
-  none keeps one row, `reconstruction_err_` and `n_iter_`.
+  none keeps no rows (its final error and iteration count are `reconstruction_err_` and `n_iter_`).
 - `LatentDirichletAllocation` evaluates its perplexity only when `evaluate_every` is positive; with the default it
-  keeps one row, `bound_` and `n_iter_`.
+  keeps no rows (its final bound and iteration count are `bound_` and `n_iter_`).
 - `BisectingKMeans` runs a fixed number of bisections and tests no convergence, so each row holds the values its
   split chose by.
 - `SelfOrganizingMap` with online training updates the codes one drawn row at a time and has no epoch value; it
