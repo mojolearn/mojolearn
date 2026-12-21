@@ -170,3 +170,41 @@ def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
 `(stream << 32) | k` (so calls never overlap); results are float32 (int64 for `integers` and `permutation`).
 `Sobol(d, *, scramble=True, seed=None)` and `Halton(d, *, scramble=True, seed=None)` with scipy.stats.qmc's
 `random(n)`, `random_base2(m)` (Sobol), `fast_forward(n)`, `reset()`.
+
+## Parameterised draws (lane w530-t18, task T18)
+
+`RandomStream.beta(a, b, size=None)`, `binomial(n, p, size=None)`, `poisson(lam=1.0, size=None)`,
+`dirichlet(alpha, size=None)`, `multivariate_normal(mean, cov, size=None, check_valid='warn', tol=1e-8, *,
+method='svd')`, `choice(a, size=None, replace=True, p=None, axis=0, shuffle=True)`, `standard_t(df, size=None)`,
+`lognormal(mean=0.0, sigma=1.0, size=None)`: NumPy Generator's names, signatures, broadcasting (parameters of at most
+two dimensions) and refusal words (randstreams/stream_admit.mojo). Queries 13 .. 20 of the member
+(randstreams/stream_member.mojo); one `RsDraw` each, run by randstreams/draws.mojo (host column) or
+randstreams/device.mojo `rsd_run_device` (device column), the same unit bodies, the draw kind a compile-time parameter.
+The stream is this family's own: the distribution is the contract, never NumPy's numbers.
+
+| draw | the one body (randstreams/stream.mojo) | blocks read by draw i of the call's stream |
+|---|---|---|
+| gamma parts | `rs_gamma_parts` (value `rs_gamma_at`, log `rs_gamma_log_at`) | i*256 + a, as gamma |
+| beta | `rs_beta_at`: Ga / (Ga + Gb) from the logs | gamma draws 2i (a) and 2i + 1 (b) |
+| standard_t | `rs_standard_t_at`: N sqrt(df/2) / sqrt(G), G ~ Gamma(df/2) | gamma draw 2i; N from block (2i+1)*256 |
+| poisson | `rs_poisson_at`: inversion below 10, PTRS (Loader's log mass) | i*64 + a, a < 64 |
+| binomial | `rs_binomial_at`: inversion below n p' = 10, BTRS | i*64 + a, a < 64 |
+| lognormal | `rs_lognormal_value` of the normal draw | as normal (i/2, two per block) |
+| dirichlet row r | `rs_dirichlet_row`: softmax of k gamma logs | gamma draws r*k + j |
+| multivariate_normal | normal fill of rows x k, then `rs_mvn_cell` (fma, j ascending) | as normal |
+| choice, replace | `rs_integer_at` (no p); `rs_cdf_index` of NumPy's table (p) | i (integers); u32 draw i (p) |
+| choice, no replace | first draws of `rs_permutation_walk` (no p); `rs_weighted_key` + stable sort (p) | Feistel; u32 draw j per entry |
+
+DECISIONS (every column the same rule): PTRS and BTRS accept or reject by the stated tests with the integer part of
+the count kept apart (exact counts), at most 64 attempts then the floor of the mean; the inversion arms stop at 1024
+terms or when the float32 sum stops growing. Counts are exact float32 integers: lam and n are at most 2^24 here.
+Hoisted once per call: gamma consts per shape element, Poisson consts per lam element, multivariate_normal's factor
+(x_decomp's host eigensolver or Cholesky, float32), choice's cumulative table and log weights.
+
+## Folded sites (lane w530-t18)
+
+The library sites that drew these distributions with private copies now call the bodies above:
+`autograd/special_fn.mojo` spf_gamma_draw and spf_poisson_draw (scVI's predictive counts), `x_decomp/cells.mojo`
+gamma_cell (LatentDirichletAllocation's random start), `seqmc/hmm_em.mojo` _dirichlet_draw (the HMM's random start).
+Kept, a different operation: `gbdt/gpu_util/kernel/random_gen.mojo` next_poisson_f (CatBoost's own Poisson bootstrap
+on its multiply-with-carry stream, Gaussian above 20). The per-site record is in the lane's evidence file.
