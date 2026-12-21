@@ -25,7 +25,12 @@ THE DECISIONS (the family's rows of the paper's hazards table):
   * integers: Lemire's rejection `low64 < (2^64 - range) mod range` on integer words; two tries, then the second
     try's value.
   * permutation: cycle walking `while y >= n`, integer words only.
-No other draw makes a decision.
+  * Poisson and binomial (lane w530-t18): inversion by sequential search (at most 1024 terms, or until the float32 sum
+    stops growing); PTRS / BTRS accept-reject by Hormann's tests against Loader's log mass, at most 64 attempts, then
+    the floor of the mean.
+  * choice: bisection of the cumulative table (`cdf <= u`); the weighted key's float order as u32.
+No other draw makes a decision (beta, standard_t, Dirichlet read the gamma decision; lognormal and the multivariate
+normal read the normal).
 No module state.
 """
 from std.bit import count_leading_zeros

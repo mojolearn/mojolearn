@@ -1086,8 +1086,9 @@ def _dirichlet(slot: _SlotPtr, call: _CallPtr) raises:
     _float_out(slot, q, shape, n)
 
 
-def _mvn_factor(slot: _SlotPtr, cov: List[Float32], k: Int, method: Int, check: Int, tol: Float64) raises \
-        -> List[Float32]:
+def _mvn_factor(
+    slot: _SlotPtr, cov: List[Float32], k: Int, method: Int, check: Int, tol: Float64
+) raises -> List[Float32]:
     """The k x k factor F (x = mean + F z) ONCE per call, on the host, in the library's own bodies, rounded to the
     float32 words every column reads (draws.mojo module note THE FACTOR): 'cholesky' the lower Cholesky factor
     (x_decomp/cells.mojo `chol_serial`; not positive definite: NumPy's LinAlgError words); 'eigh' and 'svd' U
@@ -1105,7 +1106,8 @@ def _mvn_factor(slot: _SlotPtr, cov: List[Float32], k: Int, method: Int, check: 
     if method == RS_MVN_CHOLESKY:
         var a = cov.copy()
         var info = List[Float32](length=1, fill=Float32(0.0))
-        chol_serial(F32Ptr(unsafe_from_address=Int(a.unsafe_ptr())), k, F32Ptr(unsafe_from_address=Int(info.unsafe_ptr())))
+        chol_serial(F32Ptr(unsafe_from_address=Int(a.unsafe_ptr())), k,
+                    F32Ptr(unsafe_from_address=Int(info.unsafe_ptr())))
         if info[0] != Float32(0.0):
             raise Error("LinAlgError: Matrix is not positive definite")
         return a^
@@ -1122,8 +1124,10 @@ def _mvn_factor(slot: _SlotPtr, cov: List[Float32], k: Int, method: Int, check: 
             top = max(top, abs(cov[i * k + j]))
     var w = List[Float32](unsafe_uninit_length=k)
     var vec = List[Float32](unsafe_uninit_length=k * k)
-    if eigh_op_sym_host(F32Ptr(unsafe_from_address=Int(m.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(w.unsafe_ptr())),
-                        F32Ptr(unsafe_from_address=Int(vec.unsafe_ptr())), k) != 0:
+    var mp = F32Ptr(unsafe_from_address=Int(m.unsafe_ptr()))
+    var wq = F32Ptr(unsafe_from_address=Int(w.unsafe_ptr()))
+    var vq = F32Ptr(unsafe_from_address=Int(vec.unsafe_ptr()))
+    if eigh_op_sym_host(mp, wq, vq, k) != 0:
         raise Error("LinAlgError: Eigenvalues did not converge")
     var root = List[Float32](unsafe_uninit_length=k)
     for j in range(k):  # driver-loop: over the eigenvalues, once per call
