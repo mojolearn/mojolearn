@@ -25,6 +25,7 @@ from core.bounded_loop import LoopTimers
 from core.bounded_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from core.step_gate import STEP_DONE, STEP_ITER, STEP_STOP_ITER
 from x_decomp.cells import F32Ptr, I32Ptr
+from core.fit_history import history_at
 from x_decomp.device import xd_ctx
 from x_decomp.kit import (
     Mat, OP_ADD, OP_DIV, OP_FMA, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye,
@@ -96,16 +97,24 @@ def _view(D: DMat) -> DMat:
     return DMat(rows_of=D, row0=0, rows=D.r)
 
 
-def mds_smacof_crit_kernel(words: I32Ptr, stress_w: F32Ptr, ssd_w: F32Ptr, old: F32Ptr, eps: Float32, it: Int32):
+@always_inline
+def _mds_smacof_crit_body[HIST: Bool](
+    words: I32Ptr, stress_w: F32Ptr, ssd_w: F32Ptr, old: F32Ptr, eps: Float32, it: Int32, hist: F32Ptr
+):
     """One thread, while the loop runs: the stress (half the raw word) against
     the previous one by `mds_stop_f32` (from the second iteration on, as
-    `have_old`), else the stress kept as the next `old`."""
+    `have_old`), else the stress kept as the next `old`. HIST (store_history,
+    lane w530-t11b): the stress into hist[it - 1] before the stop test (the
+    gated iterations past the stop return above it), as the host column adds
+    it (x_decomp/mds.mojo `mds_single`); read home once after the start."""
     if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
         return
     if words.unsafe_load(STEP_DONE) != Int32(0):
         return
     words.unsafe_store(STEP_ITER, it)
     var stress = mds_half_f32(stress_w.unsafe_load(0))
+    comptime if HIST:
+        hist.unsafe_store(Int(it) - 1, stress)
     if it > Int32(1) and mds_stop_f32(old.unsafe_load(0), stress, ssd_w.unsafe_load(0), eps):
         words.unsafe_store(STEP_STOP_ITER, it)
         words.unsafe_store(STEP_DONE, Int32(1))
@@ -113,8 +122,23 @@ def mds_smacof_crit_kernel(words: I32Ptr, stress_w: F32Ptr, ssd_w: F32Ptr, old: 
     old.unsafe_store(0, stress)
 
 
-struct _SmacofStep(LoopStep, Movable):
-    """One `MDS._single` iteration as a step of the bounded device loop."""
+def mds_smacof_crit_kernel(words: I32Ptr, stress_w: F32Ptr, ssd_w: F32Ptr, old: F32Ptr, eps: Float32, it: Int32):
+    """`_mds_smacof_crit_body` without a history (the default launch, the old statements)."""
+    _mds_smacof_crit_body[False](words, stress_w, ssd_w, old, eps, it, old)
+
+
+def mds_smacof_crit_hist_kernel(
+    words: I32Ptr, stress_w: F32Ptr, ssd_w: F32Ptr, old: F32Ptr, eps: Float32, it: Int32, hist: F32Ptr
+):
+    """`_mds_smacof_crit_body` with store_history's device rows (launched only by a fit that asked)."""
+    _mds_smacof_crit_body[True](words, stress_w, ssd_w, old, eps, it, hist)
+
+
+struct _SmacofStep[HIST: Bool](LoopStep, Movable):
+    """One `MDS._single` iteration as a step of the bounded device loop. HIST
+    (store_history, lane w530-t11b): the criterion is
+    `mds_smacof_crit_hist_kernel` writing `hist` (one word an iteration,
+    allocated once per start); [False] launches the old kernel."""
     var k: DKit
     var Dis: DMat
     var Y: DMat
@@ -130,6 +154,7 @@ struct _SmacofStep(LoopStep, Movable):
     var floor: DMat
     var half_pairs: DMat
     var eps: Float32
+    var hist: DMat
 
     def __init__(out self, Dis: DMat, Y0: DMat, a: MdsArgs) raises:
         var n = Dis.r
@@ -154,7 +179,12 @@ struct _SmacofStep(LoopStep, Movable):
         self.d = d^
         self.stress_w = stress_w^
         self.ssd_w = ssd_w^
-        self.old = DMat(1, 1)
+        var old = DMat(1, 1)
+        comptime if Self.HIST:
+            self.hist = DMat(max(a.max_iter, 1), 1)  # one stress word per iteration the loop can run
+        else:
+            self.hist = DMat(rows_of=old, row0=0, rows=0)  # an empty view: no allocation on the default path
+        self.old = old^
         self.P = P^
         self.nm = nm^
         self.native = native
@@ -195,18 +225,28 @@ struct _SmacofStep(LoopStep, Movable):
         self.k.put_gated(gate, self.stress_w, sw)
         self.k.put_gated(gate, self.ssd_w, ssd)
         loop_lap(ctx, timers, "guttman")
-        self.k.ctx.enqueue_function[mds_smacof_crit_kernel](
-            gate, self.stress_w.p(), self.ssd_w.p(), self.old.p(), self.eps, Int32(it), grid_dim=1, block_dim=1,
-        )
+        comptime if Self.HIST:
+            self.k.ctx.enqueue_function[mds_smacof_crit_hist_kernel](
+                gate, self.stress_w.p(), self.ssd_w.p(), self.old.p(), self.eps, Int32(it), self.hist.p(),
+                grid_dim=1, block_dim=1,
+            )
+        else:
+            self.k.ctx.enqueue_function[mds_smacof_crit_kernel](
+                gate, self.stress_w.p(), self.ssd_w.p(), self.old.p(), self.eps, Int32(it), grid_dim=1, block_dim=1,
+            )
         loop_lap(ctx, timers, "criterion")
 
 
-def mds_single_dev(mut k: DKit, Dis: DMat, var Y: DMat, a: MdsArgs, mut stress: Float64, mut it: Int) raises -> DMat:
+def mds_single_dev[HIST: Bool = False](mut k: DKit, Dis: DMat, var Y: DMat, a: MdsArgs, mut stress: Float64,
+                                       mut it: Int) raises -> DMat:
     """One start's SMACOF run: the final Y, its stress (normalized when
-    `a.norm`) and the iteration count."""
+    `a.norm`) and the iteration count. HIST (store_history, lane w530-t11b):
+    the start's stress words, kept on the device, come home in the same one
+    read as its stress and are added to the FitHistory at `a.history`, the
+    start closed by `end_group`, as the host column's."""
     var ctx = xd_ctx()
     var registers = LoopRegisters(ctx)
-    var step = _SmacofStep(Dis, Y, a)
+    var step = _SmacofStep[HIST](Dis, Y, a)
     var timers = LoopTimers("mds.smacof")
     var outcome = bounded_device_loop(ctx, step, registers, 1, a.max_iter, MDS_LOOP_CHUNK, timers)
     timers.report()
@@ -214,7 +254,16 @@ def mds_single_dev(mut k: DKit, Dis: DMat, var Y: DMat, a: MdsArgs, mut stress: 
     # the start's one read: its stress and ssd words
     var hs = k.get(step.stress_w)
     var hd = k.get(step.ssd_w)
-    k.sync()
+    comptime if HIST:
+        var hh = k.get(step.hist)
+        k.sync()
+        var table = history_at(a.history)
+        for r in range(it):  # small-loop(the start's kept rows, once per start of a fit that asked for it)
+            table[].add(Float64(hh.d[r]))
+        table[].end_group()
+        _ = hh^
+    else:
+        k.sync()
     step.k.sync()  # the step kit's held uploads, before it goes
     stress = Float64(mds_half_f32(hs.d[0]))
     if a.norm:
@@ -236,7 +285,12 @@ def mds_fit_dev_run(
         var s = 0.0
         var it = 0
         var Y0 = k.rows(S, r * n, (r + 1) * n)
-        var Y = mds_single_dev(k, D, Y0^, a, s, it)
+        var Y: DMat
+        # store_history (lane w530-t11b): the variant chosen once per start (a driver loop); 0 the old statements
+        if a.history != 0:
+            Y = mds_single_dev[True](k, D, Y0^, a, s, it)
+        else:
+            Y = mds_single_dev(k, D, Y0^, a, s, it)
         if r == 0 or s < best_s:
             best_s = s
             best_it = it

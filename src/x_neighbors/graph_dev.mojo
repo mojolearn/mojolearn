@@ -168,27 +168,28 @@ struct GraphDev(GExec):
 
 def pr_iterate_gpu(
     a: Int, x: Int, p: Int, dw: Int, info: Int,
-    n: Int, max_iter: Int, thr: Float64, binary: Int, alpha: Float32,
+    n: Int, max_iter: Int, thr: Float64, binary: Int, alpha: Float32, history: Int = 0,
 ) raises:
     """PageRank on the device: the column lists built from the dense
-    adjacency and the iteration, all on the device (graph_par.pr_drive)."""
+    adjacency and the iteration, all on the device (graph_par.pr_drive).
+    `history`: store_history's FitHistory (lane w530-t11b)."""
     var ex = GraphDev(a, n * n)
-    pr_drive(ex, n, max_iter, thr, binary, alpha, x, p, dw, info)
+    pr_drive(ex, n, max_iter, thr, binary, alpha, x, p, dw, info, history)
     _ = ex^
 
 
 def op_louvain(a: Int, labels: Int, info: Int, n: Int, max_level: Int, resolution: Float32,
-               threshold: Float32) raises:
-    """Louvain on the device (graph_par.lv_drive)."""
+               threshold: Float32, history: Int = 0) raises:
+    """Louvain on the device (graph_par.lv_drive; `history`: lane w530-t11b)."""
     var ex = GraphDev(a, n * n)
-    lv_drive(ex, n, max_level, resolution, threshold, labels, info)
+    lv_drive(ex, n, max_level, resolution, threshold, labels, info, history)
     _ = ex^
 
 
 def op_pr_csr(
     indptr: Int, indices: Int, vals: Int, x: Int, p: Int, dw: Int, info: Int,
     n: Int, nnz: Int, has_vals: Int, max_iter: Int, thr_hi: Int, thr_lo: Int, binary: Int,
-    x_uniform: Int, p_uniform: Int, dw_uniform: Int, alpha: Float32,
+    x_uniform: Int, p_uniform: Int, dw_uniform: Int, alpha: Float32, history: Int = 0,
 ) raises:
     """PageRank from the caller's CSR on the device (graph_par.pr_drive_csr,
     lane gap-graph): no dense matrix. `vals` is read only when has_vals;
@@ -198,40 +199,43 @@ def op_pr_csr(
     var ex = GraphDev(0, 0)
     pr_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, max_iter,
                  bitcast[DType.float64]((UInt64(thr_hi) << UInt64(32)) | UInt64(thr_lo)), binary, alpha,
-                 x, p, dw, x_uniform, p_uniform, dw_uniform, info)
+                 x, p, dw, x_uniform, p_uniform, dw_uniform, info, history)
     _ = ex^
 
 
 def op_louvain_csr(
     indptr: Int, indices: Int, vals: Int, labels: Int, info: Int,
-    n: Int, nnz: Int, has_vals: Int, max_level: Int, resolution: Float32, threshold: Float32,
+    n: Int, nnz: Int, has_vals: Int, max_level: Int, resolution: Float32, threshold: Float32, history: Int = 0,
 ) raises:
     """Louvain from the caller's CSR on the device (graph_par.lv_drive_csr,
     lane gap-graph): no dense matrix, the symmetry and no-edge checks on
     the device. `vals` is read only when has_vals (else every edge weighs
     1.0)."""
     var ex = GraphDev(0, 0)
-    lv_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, max_level, resolution, threshold, labels, info)
+    lv_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, max_level, resolution, threshold, labels, info,
+                 history)
     _ = ex^
 
 
 def op_leiden(a: Int, labels: Int, info: Int, n: Int, n_iterations: Int, quality: Int, seed: Int,
-              resolution: Float32) raises:
+              resolution: Float32, history: Int = 0) raises:
     """Leiden on the device (graph_par.ld_drive). n_iterations < 0: until
-    the quality stops rising; quality 0 modularity, 1 CPM."""
+    the quality stops rising; quality 0 modularity, 1 CPM. `history`: lane w530-t11b."""
     var ex = GraphDev(a, n * n)
-    ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info)
+    ld_drive(ex, n, n_iterations, quality, seed, resolution, labels, info, history)
     _ = ex^
 
 
 def op_leiden_csr(
     indptr: Int, indices: Int, vals: Int, labels: Int, info: Int,
     n: Int, nnz: Int, has_vals: Int, n_iterations: Int, quality: Int, seed: Int, resolution: Float32,
+    history: Int = 0,
 ) raises:
     """Leiden from the caller's CSR on the device (graph_par.ld_drive_csr):
-    Louvain's CSR loader and device checks."""
+    Louvain's CSR loader and device checks. `history`: lane w530-t11b."""
     var ex = GraphDev(0, 0)
-    ld_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, n_iterations, quality, seed, resolution, labels, info)
+    ld_drive_csr(ex, n, nnz, indptr, indices, vals, has_vals, n_iterations, quality, seed, resolution, labels, info,
+                 history)
     _ = ex^
 
 

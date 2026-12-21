@@ -1,0 +1,13 @@
+diff --git a/glm/impl/qn/qn_solvers.mojo b/glm/impl/qn/qn_solvers.mojo
+index 5cbeb7aac6..1483828e2b 100644
+--- a/glm/impl/qn/qn_solvers.mojo
++++ b/glm/impl/qn/qn_solvers.mojo
+@@ -292,7 +292,7 @@ def min_lbfgs[HIST: Bool = False](
+         )
+         comptime if HIST:
+             # store_history (lane w530-t11): the verdict's own host values, no read-back
+-            history_at(history)[].add(Float64(fx), Float64(gnorm), Float64(step), Float64(ls_iters))
++            history_at(history)[].add(Float64(gnorm), Float64(fx), Float64(step), Float64(ls_iters))  # SABOTAGE coverage-c-history-qn-columns-gpu (lane w530-t11, 2026-12-20)
+         if trace.enabled:
+             var tag = _iter_tag(k)
+             trace.record_scalar_f32(tag + ".loss", fx)

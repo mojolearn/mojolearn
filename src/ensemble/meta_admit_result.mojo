@@ -89,6 +89,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F64, MEMBER_I64,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
+    MEMBER_BOOL,  # lane w550-a2a: RFECV's split<i>_support
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_new_named
@@ -116,6 +117,7 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
     meta_columns_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_
+    META_BLOCK_RFE_TAIL,  # lane w550-a2: RFECV's cv_results_
 )
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
 from core.meta_words import META_UNION, META_COLUMNS  # lane w25-pipeline: named_transformers(_), transformers_
@@ -263,6 +265,68 @@ def _i64_field(var name: String, values: List[Int]) -> ResultArray:
         for b in range(8):  # small-loop(one int64's bytes, little-endian)
             data.append(UInt8((bits >> UInt64(8 * b)) & 255))
     return ResultArray(name^, MEMBER_I64, 1, len(values), 0, data^)
+
+
+def _f64_row(var name: String, src: MutPointer[Float64, MutUntrackedOrigin], count: Int) -> ResultArray:
+    """One float64 field of `count` words read from `src` (little-endian bytes, as `_i64_field`)."""
+    var data = List[UInt8](capacity=8 * count)
+    for i in range(count):  # driver-loop: over one field's values (once per read)
+        var bits = bitcast[DType.uint64](src[i])
+        for b in range(8):  # small-loop(one float64's bytes, little-endian)
+            data.append(UInt8((bits >> UInt64(8 * b)) & 255))
+    return ResultArray(name^, MEMBER_F64, 1, count, 0, data^)
+
+
+def _rfecv_results(view: MemberMatrix) raises -> List[ResultArray]:
+    """RFECV's cv_results_ (scikit-learn's dict, lane w550-a2) from the tail [F, P, P counts, F x P scores, P means,
+    P deviations]: mean_test_score, std_test_score, split<i>_test_score for each fold, n_features (int64), each over
+    the P feature counts in ascending order. Once per read."""
+    var count = view.rows * view.cols
+    if count < 2 or view.dtype != MEMBER_F64:
+        raise Error("AttributeError: this estimator has no attribute 'cv_results_' (it is an RFECV's)")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)
+    var folds = Int(w[0])
+    var points = Int(w[1])
+    var head = 2 + points * (folds + 3)
+    if folds < 0 or points < 0 or count < head + 1:
+        raise Error("RuntimeError: mojolearn core: an RFECV's cross-validation table is malformed")
+    var d = Int(w[head])
+    if d < 0 or count != head + 1 + folds * points * d:
+        raise Error("RuntimeError: mojolearn core: an RFECV's cross-validation table is malformed")
+    var fields = List[ResultArray]()
+    fields.append(_f64_row(String("mean_test_score"), w + 2 + points + folds * points, points))
+    fields.append(_f64_row(String("std_test_score"), w + 2 + points + folds * points + points, points))
+    for f in range(folds):  # driver-loop: over the folds (one field each)
+        fields.append(_f64_row("split" + String(f) + "_test_score", w + 2 + points + f * points, points))
+    # split<i>_ranking (int64, points x d, ascending counts): scikit-learn's step_ranking_, which RFE's loop raises by
+    # one for every eliminated feature after each round, so at original step t (most columns first, t = P - 1 - q) a
+    # feature first absent at step a has rank t - a + 2 and a kept one rank 1
+    var supports_at = head + 1
+    for f in range(folds):  # driver-loop: over the folds (one field each)
+        var ranks = List[UInt8](capacity=8 * points * d)
+        for q in range(points):  # small-loop(the points, ascending counts)
+            var t = points - 1 - q
+            for j in range(d):  # small-loop(the features of one point)
+                var rank = 1
+                if w[supports_at + (f * points + q) * d + j] == 0.0:
+                    var a = t
+                    while a > 0 and w[supports_at + (f * points + (points - a)) * d + j] == 0.0:  # small-loop(steps)
+                        a -= 1
+                    rank = t - a + 2
+                var bits = UInt64(rank)
+                for b in range(8):  # small-loop(one int64's bytes, little-endian)
+                    ranks.append(UInt8((bits >> UInt64(8 * b)) & 255))
+        fields.append(ResultArray("split" + String(f) + "_ranking", MEMBER_I64, 2, points, d, ranks^))
+    for f in range(folds):  # driver-loop: over the folds (one field each)
+        var mask = List[UInt8](capacity=points * d)
+        for i in range(points * d):  # small-loop(one fold's support words)
+            mask.append(UInt8(1) if w[supports_at + f * points * d + i] != 0.0 else UInt8(0))
+        fields.append(ResultArray("split" + String(f) + "_support", MEMBER_BOOL, 2, points, d, mask^))
+    var counts = List[Int](capacity=points)
+    for q in range(points):  # driver-loop: over the feature counts
+        counts.append(Int(w[2 + q]))
+    fields.append(_i64_field(String("n_features"), counts))
+    return fields^
 
 
 def _handles_result(var name: String, handles: List[Int], families: List[Int]) -> List[ResultArray]:
@@ -574,6 +638,9 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             return _chain_classes(entry[].state)  # lane w550-a7: each output's labels, by output
         if name == "cv_results_" and kind == META_TUNED_THRESHOLD:
             return _tuned_cv_results(entry[].state, record.name)  # lane w550-a7
+        if name == "cv_results_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
+            # lane w550-a2: RFECV's cv_results_ from the state's tail (ensemble/ensemble_member.mojo `_rfecv_tail`)
+            return _rfecv_results(_export_view(entry[].plan, entry[].state, META_BLOCK_RFE_TAIL))
         if kind == META_TTR and (name == "regressor_" or (name == "transformer_" and len(view.states) > 1)):
             # lane w25-pipeline: TransformedTargetRegressor's fitted regressor (plan 0) and transformer (plan 1)
             var at = 0 if name == "regressor_" else 1

@@ -151,6 +151,9 @@ from sequence.xseq_forecast_run import (
     forecast_run_ets_check_tiny, forecast_run_ets_check_counts, forecast_run_ets, forecast_run_letter,
     forecast_run_theta_codes,
 )
+# task T17: the ETS Calc body's keep variant (the fitted values of the last predict's fit)
+from sequence.ets import ets_fitted
+from sequence.ops import FP
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -171,6 +174,10 @@ comptime _BLOCK_STATES = MEMBER_BLOCK_FAMILY + 2
 # The selected model code of each series of the last predict's theta fit (series x 1 int32), by name only (EXPORT):
 # the C library's model_ (lane P3-M-FCST, module note).
 comptime _BLOCK_CODES = MEMBER_BLOCK_FAMILY + 3
+# Task T17 (2026-12-22), ETS only, by name only: statsmodels' ETSResults.fittedvalues and resid of the last predict's
+# fit (their own range, 30 .. 31), made at the first read of either after that predict (`_ets_pair_block`)
+comptime _BLOCK_FITTEDVALUES = MEMBER_BLOCK_FAMILY + 30
+comptime _BLOCK_RESID = MEMBER_BLOCK_FAMILY + 31
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -208,12 +215,17 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     var major: Bool
     # The model codes `_BLOCK_CODES` exports (theta), made from the info rows at that EXPORT.
     var codes: List[Int32]
+    # Task T17 (V7): ETS's fittedvalues_ then resid_ (batch x n each), made at the first read of either after a fit
+    # (`_ets_pair_block`); empty until then, dropped by the next fit or import (a predict at another horizon re-runs
+    # the same estimation: they stay).
+    var pair: List[Float32]
 
     def __init__(out self):
         self.kind = 0
         self.fitted = False
         self.major = False
         self.codes = List[Int32]()
+        self.pair = List[Float32]()
         self.words = List[Float64]()
         self.series = List[Float32]()
         self.batch = 0
@@ -237,7 +249,8 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
 # core/shared_slot.mojo).
 # V4 (round 3 R3-NN): ForecastSeqMemberSlot gained `claim` (the predict claim word).
 # V5 (lane P3-M-FCST): ForecastSeqMemberSlot gained `major` (the C form) and `codes` (the model_ block).
-comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV6", 6, "forecaster", _CHUNK, _INDEX_SPAN]
+# V7 (task T17, 2026-12-22): ForecastSeqMemberSlot gained `pair` (ETS's fittedvalues and resid).
+comptime _STORE = MemberStore[ForecastSeqMemberSlot, "MojolearnForecastSeqMemberStoreV7", 7, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastSeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -247,6 +260,7 @@ def _clear(slot: _SlotP):
     slot[].fitted = False
     slot[].major = False
     slot[].codes = List[Int32]()
+    slot[].pair = List[Float32]()
     slot[].series = List[Float32]()
     slot[].batch = 0
     slot[].n = 0
@@ -644,6 +658,74 @@ def _publish(slot: _SlotP, call: _CallP, major: Bool, h: Int, forecast: Int, inf
                       count=slot[].batch * _ets_states_m(slot))
 
 
+def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
+    """ETS's fittedvalues_ (which 0) or resid_ (which 1), batch x n float32 (task T17: statsmodels' ETSModel results'
+    fittedvalues, each step's one-step forecast, the 'fitted' of statsforecast's ETS; resid = y - fittedvalues;
+    underscored as ETS's other fitted attributes y_, info_ are), made at the first read of either after a fit and
+    kept in `pair` until the next fit or import. They are a function of the fitted state alone (the series and the
+    settings: the ETS estimation does not read the horizon), which digest_ hashes, so digest_ does not hash them
+    (core/member_digest.mojo `_run_names`). The parameters are the info rows and seasonal states of the last
+    predict's estimation when one ran; else this read runs the ETS estimation once into private rows (`_ets_full` at
+    horizon 1; the stored forecast, info_ and seasonal_states_, which a predict sets, stay as they were). That is
+    not a second fit: ETS's fit keeps the series and the settings only, and its one estimation runs at each predict
+    (`_ets_run`), so before a predict no fitted parameter exists to filter with (audit w530-t17a: running the
+    estimation at fit would cost every fit). The body is the fit's own Calc recursion
+    (sequence/ets.mojo `ets_fitted`, the keep variant of the likelihood's `ets_calc`) at the fitted smoothing
+    parameters and initial states (info alpha 0, beta 1, phi 2, l0 3, b0 4, gamma 8; the initial seasonal states in
+    order): the same words on every column, since those parameters are. Returns the address of the asked one.
+    Cost: nothing for a caller who never reads them; at the first read the estimation when no predict ran, then one
+    Calc pass per series, the series split across the host's workers (each series' recursion is serial by
+    nature)."""
+    var b = slot[].batch
+    var n = slot[].n
+    var count = b * n
+    if len(slot[].pair) != 2 * count:
+        var own_forecast = List[Float32]()
+        var own_info = List[Float32]()
+        var own_states = List[Float32]()
+        var info_at = Int(slot[].info.unsafe_ptr())
+        var states_at = Int(slot[].states.unsafe_ptr())
+        if not slot[].info_ready:
+            _ets_full(slot, call, 1, own_forecast, own_info, own_states)
+            info_at = Int(own_info.unsafe_ptr())
+            states_at = Int(own_states.unsafe_ptr())
+        var pair = List[Float32](length=2 * count, fill=0.0)
+        var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+        var err = Int(w[2])
+        var trend = w[3] != 0.0
+        var season = slot[].letter
+        var m = _ets_states_m(slot)
+        var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
+        var y = _F32P(unsafe_from_address=_series_addr(slot))
+        var info = _F32P(unsafe_from_address=info_at)
+        var states = _F32P(unsafe_from_address=states_at)
+        if count > 0:
+            var tasks = host_predict_task_count_work(b, count)
+            var chunk = host_predict_chunk(b, tasks)
+
+            def task(unit: Int) {imm dst, imm y, imm info, imm states, imm chunk, imm b, imm n, imm count, imm err,
+                                 imm trend, imm season, imm m}:
+                var ring = List[Float32](length=m, fill=0.0)  # one series' seasonal states (once per task)
+                var r = FP(unsafe_from_address=Int(ring.unsafe_ptr()))
+                for s in range(unit * chunk, min((unit + 1) * chunk, b)):  # driver-loop: over the series of one task
+                    var row = info + s * _ETS_INFO
+                    if season != 0:
+                        for j in range(m):  # small-loop(one series' m seasonal states)
+                            ring[j] = states[s * m + j]
+                    ets_fitted(FP(unsafe_from_address=Int(y + s * n)), n, err, trend, season, m, r, row[0], row[1],
+                               row[8], row[2], row[3], row[4], FP(unsafe_from_address=Int(dst + s * n)))
+                    for t in range(n):  # native data loop (one series' observations)
+                        dst[count + s * n + t] = y[s * n + t] - dst[s * n + t]  # resid: y - fittedvalues
+                _ = len(ring)  # read through `r` above (AGENTS.md part 6)
+
+            host_parallelize(task, tasks)
+        _ = len(own_info)  # read through `info` / `states` above (AGENTS.md part 6)
+        _ = len(own_states)
+        _ = len(own_forecast)
+        slot[].pair = pair^
+    return Int(slot[].pair.unsafe_ptr()) + 4 * which * count
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, valid until this state's next fit,
     import or free. With MEMBER_EXPORT_OWN alone: THE LIFETIME RULE (the
@@ -661,6 +743,11 @@ def _export(slot: _SlotP, call: _CallP) raises:
             attribute = String("seasonal_states_")
         elif call[].block == _BLOCK_CODES and slot[].kind == _KIND_THETA:
             attribute = String("model_")
+        if not slot[].fitted and slot[].kind == _KIND_ETS and (call[].block == _BLOCK_FITTEDVALUES
+                or call[].block == _BLOCK_RESID):
+            # task T17: before a fit the class has no fittedvalues_ / resid_ (after one they are made at their first
+            # read, `_ets_pair_block`, with or without a predict)
+            raise Error(_no_attribute(String("fittedvalues_") if call[].block == _BLOCK_FITTEDVALUES else String("resid_")))
         if attribute.byte_length() > 0 and (not slot[].fitted or not slot[].info_ready
                 or (call[].block == _BLOCK_STATES and slot[].letter == 0)):
             raise Error(_no_attribute(attribute))
@@ -711,6 +798,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
             codes.append(Int32(found[i]))
         slot[].codes = codes^
         call[].dst = MemberMatrix(Int(slot[].codes.unsafe_ptr()), slot[].batch, 1, MEMBER_I32)
+    elif (block == _BLOCK_FITTEDVALUES or block == _BLOCK_RESID) and slot[].kind == _KIND_ETS:
+        # task T17: fittedvalues_ / resid_ of the fit, made at their first read (`_ets_pair_block`)
+        call[].dst = MemberMatrix(_ets_pair_block(slot, call, block - _BLOCK_FITTEDVALUES), slot[].batch, slot[].n)
     else:
         raise Error("member ABI: a forecaster member has no fitted block " + String(block))
     call[].block = block
@@ -752,6 +842,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         raise Error("member ABI: the forecaster scalars do not match the series block")
     slot[].letter = Int(slot[].scalars[3])
     slot[].info_ready = False
+    slot[].pair = List[Float32]()
     slot[].forecast_h = -1
     # THE C FORM (module note; lane P3-M-FCST): an import completed with MEMBER_SERIES_MAJOR predicts in the public
     # form when a PREDICT comes without that flag

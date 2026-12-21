@@ -4,6 +4,7 @@
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr, i32_ptr
+from core.fit_history import history_at
 from glm.logistic_native_api import QnFitRequest, QnNativeDriver, QnNativeKernels, qn_native_dispatch
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -66,11 +67,15 @@ struct LinearSvcFitState(Movable):
     var coefficients: List[Float32]
     var info: List[Float32]
     var max_iterations: Int
+    # THE FIT HISTORY (lane w530-t11, store_history): the host address of the member state's core FitHistory
+    # (core/member_history.mojo); every one-vs-rest fit's solver appends its rows and closes its group. 0: none.
+    var history: Int
 
     def __init__(out self, fits: Int, coefficients: Int):
         self.coefficients = List[Float32](length=fits * coefficients, fill=0)
         self.info = List[Float32]()
         self.max_iterations = 0
+        self.history = 0
 
     def prepare_info(mut self, fits: Int):
         self.info = List[Float32](length=3 * fits, fill=0)
@@ -117,8 +122,10 @@ independent 0/1 target writes replace the old boundary's scalar data loop.
         var request = QnFitRequest(r.source, Int(target_ptr), Int(weights.unsafe_ptr()),
             Int(info.unsafe_ptr()), r.weights, 0, o.rows, o.features, 2,
             o.max_iter, o.linesearch_max_iter, o.memory, o.intercept, o.normalized,
-            o.loss, o.l1, o.l2, o.gradient_tolerance, o.change_tolerance, 0)
+            o.loss, o.l1, o.l2, o.gradient_tolerance, o.change_tolerance, 0, False, state.history)
         var iterations = K.fit(request)
+        if state.history != 0:
+            history_at(state.history)[].end_group()  # store_history: this machine's rows end here (lane w530-t11)
         unsafe_memcpy(dest=state.coefficients.unsafe_ptr() + fit * width,
             src=weights.unsafe_ptr(), count=width)
         state.info[3 * fit] = info[0]

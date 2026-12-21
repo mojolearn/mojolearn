@@ -382,16 +382,17 @@ def op_lp_iterate(
 
 def op_pr_iterate_sparse(
     a: Int, x: Int, p: Int, dw: Int, info: Int,
-    n: Int, max_iter: Int, thr_hi: Int, thr_lo: Int, binary: Int, alpha: Float32,
+    n: Int, max_iter: Int, thr_hi: Int, thr_lo: Int, binary: Int, alpha: Float32, history: Int = 0,
 ) raises:
-    """`op_pr_iterate` over the column lists of the dense adjacency `a`, all
+    """`history`: store_history's FitHistory (lane w530-t11b).
+    `op_pr_iterate` over the column lists of the dense adjacency `a`, all
     on the device (lane hr-graph, x_neighbors/graph_par.mojo `pr_drive`):
     the row sums, column lists and offsets built from `a`, the step one
     thread per node over its column ascending, the dangling mass and
     |x' - x| blocked folds. `x` in: the start, out: the last iterate. info
     (int32 x 2): iterations run, converged."""
     pr_iterate_gpu(a, x, p, dw, info, n, max_iter,
-                   bitcast[DType.float64]((UInt64(thr_hi) << UInt64(32)) | UInt64(thr_lo)), binary, alpha)
+                   bitcast[DType.float64]((UInt64(thr_hi) << UInt64(32)) | UInt64(thr_lo)), binary, alpha, history)
 
 def op_nan_cells(x: Int, cells: Int, colmiss: Int, info: Int, n: Int, d: Int, colmiss_only: Int = 0) raises:
     """lane/neural-pass71: the NaN cells of x (n x d): flat indices

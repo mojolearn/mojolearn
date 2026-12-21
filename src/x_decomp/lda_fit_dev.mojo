@@ -14,6 +14,7 @@ from x_decomp.kit import (
 )
 from x_decomp.kit_device import DKit, DMat, lda_online_pass_dev
 from x_decomp.lda_fit import LDA_F64_EPS, LDA_FLT_MIN, LdaArgs, _OP_LGAMMA
+from core.fit_history import history_at
 from x_decomp.fast_gates import LDA_FUSED_SS
 # (the fused E-step, x_decomp/lda_fast.mojo, is fast-only: imported inside `_e_ss_dev`'s `comptime if LDA_FUSED_SS`
 # branch, never here)
@@ -107,9 +108,11 @@ def perplexity_dev(mut k: DKit, X: DMat, Dt: DMat, C: DMat, a: LdaArgs) raises -
     return k.word(k.ew1(OP_EXP, k.const(-score / word_cnt, 1, 1), 0.0))
 
 
-def lda_fit_loop_dev(mut k: DKit, X: DMat, mut C: DMat, mut ED: DMat, a: LdaArgs, mut draw: Int,
+def lda_fit_loop_dev[HIST: Bool = False](mut k: DKit, X: DMat, mut C: DMat, mut ED: DMat, a: LdaArgs, mut draw: Int,
                           mut nbi: Int) raises -> Int:
-    """The fit loop; returns n_iter_."""
+    """The fit loop; returns n_iter_. HIST (store_history, lane w530-t11b):
+    each evaluation's perplexity, already read home by `perplexity_dev`, is
+    the row [perplexity, iteration], as the host column's."""
     var nc = C.r
     var last = 0.0
     var have_last = False
@@ -128,6 +131,8 @@ def lda_fit_loop_dev(mut k: DKit, X: DMat, mut C: DMat, mut ED: DMat, a: LdaArgs
             var none = k.zeros(0, 0)
             var Dt = e_step_dev(k, X, ED, nc, a, False, False, draw, none)
             var bound = perplexity_dev(k, X, Dt, C, a)
+            comptime if HIST:
+                history_at(a.history)[].add(bound, Float64(i))
             if have_last and abs(last - bound) < a.perp_tol:
                 break
             last = bound
@@ -148,7 +153,11 @@ def lda_fit_dev_run(
     var X = k.upload(mat_from(px, n, v))
     var C = k.upload(mat_from(pc, nc, v))
     var ED = k.upload(mat_from(pe, nc, v))
-    it = lda_fit_loop_dev(k, X, C, ED, a, draw, nbi)
+    # store_history (lane w530-t11b): the variant chosen once per fit; 0 runs the old statements
+    if a.history != 0:
+        it = lda_fit_loop_dev[True](k, X, C, ED, a, draw, nbi)
+    else:
+        it = lda_fit_loop_dev(k, X, C, ED, a, draw, nbi)
     var hc = k.get(C)
     var he = k.get(ED)
     k.sync()

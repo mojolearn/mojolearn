@@ -47,7 +47,7 @@ from core.resample_index_map import draw_row_index, draw_pair_flip, key_join, po
 # SM_*), dispatched below; the 64-bit word helpers are that file's
 from x_prep.stats_measures import SM_BASE, SM_N, run_sm_unit, st_put64 as _sti64, st_get64 as _ldi64
 
-#: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 359),
+#: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
 #: ST_BASE + ST_N = 468 (the measures' SM_N kinds after the tests' 30) stays below 512, so the device's binary stage
 #: split keeps its nine compares for every kind.

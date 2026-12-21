@@ -270,6 +270,9 @@ from x_cluster.cluster_centroid_fit_api import (
 from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_BLOCK_HISTORY
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
     MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,
@@ -485,9 +488,14 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     var precisions_full: List[Float32]
     # w520-s2-audit: BayesianGaussianMixture's lower_bounds_ (`_BLOCK_BGMM_LOWER_BOUNDS`), kept at each fit
     var lower_bounds: List[Float64]
+    # THE FIT HISTORY (lane w530-t11b, store_history; core/member_history.mojo): MiniBatchKMeans' convergence rows,
+    # BisectingKMeans' bisections, SelfOrganizingMap's epochs; MEMBER_BLOCK_HISTORY, the save walk's last block when
+    # kept; cleared with the fitted blocks (`clear`)
+    var history: FitHistory
 
     def __init__(out self):
         self.kind = -1
+        self.history = FitHistory()
         self.precisions_full = List[Float32]()
         self.words = List[Float64]()
         self.fitted = False
@@ -559,6 +567,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.lengths = List[Float32]()
         self.importance = List[Float32]()
         self.concentration = List[Float32]()
+        self.history.clear()  # lane w530-t11b
         # `fit_loop` and `stream` are NOT cleared here: a fit or a partial step clears the fitted blocks but the
         # door keeps fit_loop_ across partial steps and _partial_state across a fit (module note); a minted state
         # starts without them and a released one takes them with it (core/member_store.mojo; was `forget`, whose
@@ -573,7 +582,11 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): XClusterMemberSlot gained `step`, `warm` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (lane M-XCL, pass 3): it gained `fit_loop`, `stream` and the Harmony / SOM / FlowSOM blocks.
 # V6 (w520-s2): it gained `precisions_full` (BayesianGaussianMixture's precisions_) and `lower_bounds` (its lower_bounds_).
-comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV6", 6, "x_cluster", _CHUNK, _INDEX_SPAN]
+# V7 (lane w530-t11b): it gained `history` (store_history).
+comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV7", 7, "x_cluster", _CHUNK, _INDEX_SPAN]
+# store_history (lane w530-t11b): the FIT option word 0 of MiniBatchKMeans, BisectingKMeans and SelfOrganizingMap
+# (core/schema/xcluster.json "fit_option": 0), read once per fit (core/member_history.mojo history_asked)
+comptime _FIT_OPTION_HISTORY = 0
 comptime _Slot = MutPointer[XClusterMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -854,9 +867,16 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     var output = _fit_output(call, kind, rows, k)
     _release_resident(slot, call)
     slot[].clear()
+    # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row [ewa inertia, batch inertia,
+    # squared center shift] per step after the first (max_iter * rows / batch steps at most)
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        var batch = max(min(Int(w[7]), rows), 1)
+        slot[].history.begin(3, max(Int(w[4]), 0) * rows // batch)
+        history = slot[].history.address()
     var request = MiniBatchFitRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k,
         Int(w[4]), Int(w[7]), Int(w[8]), Int(w[9]), Int(w[3]), has_init, Int(bitcast[DType.int64](w[6])),
-        w[2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[5], w[10])
+        w[2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[5], w[10], history)
     var result = VariantsResultSlot()
     try:
         _driver(call).minibatch_fit(request, result)
@@ -1685,6 +1705,20 @@ def _bgmm_block_at(index: Int) raises -> Int:
     return MEMBER_BLOCK_SCALARS if index == _BGMM_BLOCKS else _BLOCK_LABELS
 
 
+def _bgmm_walk(slot: _Slot) -> Int:
+    """The BayesianGaussianMixture save walk's count: the sixteen mixture blocks, the scalars, the labels, then (lane
+    w530-t11b, task T11) lower_bounds_ when the fit kept it, so a loaded model answers it (and GaussianMixture's
+    option route, whose walk is this state's)."""
+    return _BGMM_BLOCKS + 2 + (1 if len(slot[].lower_bounds) > 0 else 0)
+
+
+def _bgmm_walk_at(slot: _Slot, index: Int) raises -> Int:
+    """`_bgmm_block_at` with lower_bounds_ as the walk's last index when kept (lane w530-t11b)."""
+    if index == _BGMM_BLOCKS + 2 and _bgmm_walk(slot) > index:
+        return _BLOCK_BGMM_LOWER_BOUNDS
+    return _bgmm_block_at(index)
+
+
 def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
     if block >= _BLOCK_BGMM and block < _BLOCK_BGMM + _BGMM_BLOCKS:
         var j = block - _BLOCK_BGMM
@@ -1713,15 +1747,15 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
         mixture_precisions(factors.data, factors.rows * factors.cols, Int(w[1]), slot[].features, Int(w[2]),
                            slot[].precisions_full)
         call[].dst = MemberMatrix(Int(slot[].precisions_full.unsafe_ptr()), factors.rows, factors.cols)
-    elif block == _BLOCK_BGMM_LOWER_BOUNDS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # w520-s2-audit: lower_bounds_, as the fit kept them
+    elif block == _BLOCK_BGMM_LOWER_BOUNDS:
+        # w520-s2-audit: lower_bounds_, as the fit kept them; lane w530-t11b: also the save walk's last block
         if len(slot[].lower_bounds) == 0 and Int(slot[].scalars[1]) > 0:
             raise Error("AttributeError: 'BayesianGaussianMixture' object has no attribute 'lower_bounds_'")
         call[].dst = MemberMatrix(Int(slot[].lower_bounds.unsafe_ptr()), 1, len(slot[].lower_bounds), MEMBER_F64)
     else:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _BGMM_BLOCKS + 2
+    call[].out_cols = _bgmm_walk(slot)
 
 
 def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
@@ -1809,7 +1843,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
 def _bgmm_import(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        block = _bgmm_block_at(block)
+        block = _BLOCK_BGMM_LOWER_BOUNDS if block == _BGMM_BLOCKS + 2 else _bgmm_block_at(block)
     if len(slot[].mixture) != _BGMM_BLOCKS:
         slot[].fitted = False
         slot[].mixture = List[List[Float32]]()
@@ -1834,6 +1868,9 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
             slot[].scalars[i] = source[i]
     elif block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
+    elif block == _BLOCK_BGMM_LOWER_BOUNDS:
+        # lane w530-t11b: the saved lower_bounds_ (float64 1 x n_iter_), the walk's last block
+        slot[].lower_bounds = walk_take_f64(call[].x, "BayesianGaussianMixture", "lower_bounds_")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
@@ -1854,8 +1891,14 @@ def _bisect_fit(slot: _Slot, call: _Call) raises:
     _release_resident(slot, call)
     slot[].clear()
     var w = slot[].words.unsafe_ptr()
+    # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row per bisection
+    # (n_clusters - 1 rows) [the split's 2-means inertia, the bisected leaf's score, its rows]
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        slot[].history.begin(3, max(k - 1, 1))
+        history = slot[].history.address()
     var request = BisectFitRequest(VariantsSpan(call[].x.data, rows * cols), weights, rows, cols, k,
-        Int(w[3]), w[2] == 0.0, Int(w[4]), Int(bitcast[DType.int64](w[6])), w[7] != 0.0, w[5])
+        Int(w[3]), w[2] == 0.0, Int(w[4]), Int(bitcast[DType.int64](w[6])), w[7] != 0.0, w[5], history)
     var result = VariantsResultSlot()
     _driver(call).bisect_fit(request, result)
     # The entry's result lists become the state's blocks (no copy).
@@ -2312,14 +2355,22 @@ def _som_fit(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: FlowSOM: each repetition draws int(xdim * ydim * resample_proportion) = "
                 + String(ms) + " codes, fewer than 2 or than K = " + String(k_inner))
         linkage = Int(w[23])
+    # store_history (lane w530-t11b): the FIT option word 0 (SelfOrganizingMap's), read once per fit; batch training
+    # one row per epoch (rlen x mst), online one row; kept in a local table until the slot's blocks are replaced below
+    var fit_history = FitHistory()
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        fit_history.begin(2, 1 if w[11] != 0.0 else max(Int(w[3]), 1) * max(Int(w[4]), 1))
+        history = fit_history.address()
     var request = FlowsomRequest(call[].x.data, Int(codes.unsafe_ptr()) if len(codes) > 0 else 0,
         Int(importance.unsafe_ptr()) if len(importance) > 0 else 0, 0, n, d, xdim, ydim, Int(w[3]), Int(w[4]),
         Int(w[9]), Int(w[10]), Int(w[11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
-        w[5], w[6], w[7], w[8])
+        w[5], w[6], w[7], w[8], history)
     var result = FlowsomResultSlot()
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_FIT if flowsom else FLOWSOM_SOM, request, result)
     _ = len(codes)  # read through the request's addresses above
     slot[].clear()
+    slot[].history = fit_history^  # the fit's rows (none unless asked)
     swap(slot[].centers, result.storage[0].codes)
     swap(slot[].importance, importance)
     if mapped:
@@ -2369,7 +2420,7 @@ def _som_predict(slot: _Slot, call: _Call) raises:
     var request = FlowsomRequest(call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].importance.unsafe_ptr()) if len(slot[].importance) > 0 else 0,
         Int(slot[].metaclusters.unsafe_ptr()) if flowsom else 0, n, d, m, 1, 1, 1, Int(slot[].words[9]), 0, 0, 0, 0,
-        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0)
+        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0, 0)
     var result = FlowsomResultSlot()
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_MAP, request, result)
     if flowsom:
@@ -2384,6 +2435,10 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
     var kind = slot[].kind
     var d = slot[].features
     var n = len(slot[].labels)
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows (lane w530-t11b); rows 0: history_ None
+        call[].out_cols = 0
+        return
     if block == _BLOCK_CENTERS:
         call[].dst = _f32_view(slot[].centers, len(slot[].centers) // d if d > 0 else 0, d)
     elif block == MEMBER_BLOCK_SCALARS:
@@ -2421,7 +2476,15 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
     call[].out_cols = 0
 
 
-def _new_kind_walk(kind: Int) -> List[Int]:
+def _new_kind_walk(kind: Int, kept: Bool) -> List[Int]:
+    """`_new_kind_names` with a kept history (store_history, lane w530-t11b: SelfOrganizingMap) as the last name."""
+    var names = _new_kind_names(kind)
+    if kept:
+        names.append(MEMBER_BLOCK_HISTORY)
+    return names^
+
+
+def _new_kind_names(kind: Int) -> List[Int]:
     """THE STATE WALK of Harmony / SelfOrganizingMap / FlowSOM (lane w19-core; core/member_walk.mojo): SCALARS first
     (Harmony [n_iter, converged, k], the maps [radius, n_clusters]; `_new_kind_import` starts the state there), the
     centers (the codes) next, whose columns are the features, then every fitted block the state answers by name, and
@@ -2455,6 +2518,8 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
         slot[].scalars = words^
     elif len(slot[].scalars) != scalar_count:
         raise Error("member ABI: the " + owner + " state imports its scalars block first")
+    elif block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
     elif block == _BLOCK_CENTERS:
         slot[].centers = walk_take_f32(call[].x, owner, "centers")
         slot[].features = call[].x.cols if len(slot[].centers) > 0 else 0
@@ -2568,7 +2633,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if kind == _KIND_BGMM:
         if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-            block = _bgmm_block_at(block)
+            block = _bgmm_walk_at(slot, block)
         _bgmm_export(slot, call, block)
         return
     if kind == _KIND_OPTICS:
@@ -2579,14 +2644,23 @@ def _export(slot: _Slot, call: _Call) raises:
             # lane w19-core: THE STATE WALK of these classes (`_new_kind_walk`), which have no model file of their own
             # but are pickled, cloned fitted, nested and moved between columns through the core's state blob (it was
             # refused "exports its blocks by name only": the C smoke's restore check skipped all three)
-            var names = _new_kind_walk(kind)
+            var names = _new_kind_walk(kind, slot[].history.kept())
             _new_kind_export(slot, call, walk_name(names, block, _name(kind)))
             call[].out_cols = len(names)
             return
         _new_kind_export(slot, call, block)
         return
+    # lane w530-t11b: a kept history (store_history: MiniBatchKMeans, BisectingKMeans) is the walk's last block
+    var count = _block_count(kind) + history_walk_count(slot[].history)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        block = _block_at(kind, block)
+        if block == _block_count(kind) and count > block:
+            block = MEMBER_BLOCK_HISTORY
+        else:
+            block = _block_at(kind, block)
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # rows 0 without it (history_ None)
+        call[].out_cols = count
+        return
     var d = slot[].features
     if block == _BLOCK_CENTERS:
         call[].dst = _f32_view(slot[].centers, len(slot[].centers) // d, d)
@@ -2622,7 +2696,7 @@ def _export(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a " + _name(kind) + " member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _block_count(kind)
+    call[].out_cols = count
 
 
 @always_inline
@@ -2657,6 +2731,9 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].centers = _take_f32(call, "centers")
         slot[].features = call[].x.cols
         slot[].labels = List[Int32]()
+        slot[].history.clear()  # a load: a model saved without a history keeps none (lane w530-t11b)
+    elif block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
     elif block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:

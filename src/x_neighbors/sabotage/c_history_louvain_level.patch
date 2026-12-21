@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -3495,7 +3495,7 @@ def _lv_run[E: GExec](
+         var swept = _lv_sweeps[False](ex, g, q, nn, coff, qprev, thr)
+         qprev = swept[0]
+         if history != 0:
+-            history_at(history)[].add(Float64(qprev), Float64(levels))  # store_history (lane w530-t11b)
++            history_at(history)[].add(Float64(qprev), Float64(levels + 1))  # SABOTAGE coverage-c-history-louvain-level (lane w530-t11b, 2026-12-20)
+         if levels > 0 and not swept[1]:
+             break
+         # ---- renumber the communities by ascending old id

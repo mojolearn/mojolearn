@@ -30,8 +30,26 @@ comptime SGD_RESULT_TAIL = 4
 comptime _SGD_LOOP_SPLIT = 1 << 24
 
 
-def sgd_result_words(problems: Int, d: Int) -> Int:
-    """The SGD fit's result length: [coef | intercept | the tail]."""
+def sgd_result_words(problems: Int, d: Int, history_epochs: Int = 0) -> Int:
+    """The SGD fit's result length: [coef | intercept | the tail], then, only when the fit keeps its history
+    (store_history, lane w530-t11: the request's int word SGD_IP_HISTORY with `history_epochs` = max_iter), the
+    history block `sgd_history_words(problems, history_epochs)`."""
+    var base = problems * d + problems + SGD_RESULT_TAIL
+    return base + (sgd_history_words(problems, history_epochs) if history_epochs > 0 else 0)
+
+
+# THE FIT HISTORY'S WORDS (lane w530-t11, store_history; core/member_history.mojo): after the tail, one block per
+# problem of 1 + max_iter words: [the epochs recorded, then each recorded epoch's mean objective, the value the
+# epoch's stopping test compared]. Written by the epoch end of every route (host x_linear/sgd.mojo `sgd_one` /
+# `sgd_mb_one`, device x_linear/sgd_end.mojo `sgd_mb_end_kernel` / `sgd_ps_end_kernel`) only when that test runs
+# (tol not None), kept on the device and read with the result words in their one copy home: no read per epoch.
+def sgd_history_words(problems: Int, epochs: Int) -> Int:
+    """The history block's length: P blocks of [count | epochs values]."""
+    return problems * (1 + max(epochs, 0))
+
+
+def sgd_history_word(problems: Int, d: Int) -> Int:
+    """The index of the history block (right after the tail)."""
     return problems * d + problems + SGD_RESULT_TAIL
 
 

@@ -10,9 +10,12 @@ rows, then apply the same fitted transformer to new rows.
 | Reshaping distributions | `PowerTransformer`, `QuantileTransformer` |
 | Categorical features | `OneHotEncoder`, `OrdinalEncoder`, `TargetEncoder` |
 | Labels | `LabelEncoder`, `LabelBinarizer`, `MultiLabelBinarizer` |
-| Missing values | `SimpleImputer`, `IterativeImputer`, `KNNImputer` |
+| Missing values | `SimpleImputer`, `IterativeImputer`, `KNNImputer`, `MissingIndicator` |
 | Binning and new features | `KBinsDiscretizer`, `Binarizer`, `PolynomialFeatures`, `SplineTransformer` |
+| A function of every value | `FunctionTransformer` |
+| Kernel matrices | `KernelCenterer` |
 | Feature selection | `SelectKBest`, `VarianceThreshold`, `RFE` |
+| Feature selection | `SelectKBest`, `SelectPercentile`, `SelectFpr`, `SelectFdr`, `SelectFwe`, `GenericUnivariateSelect`, `VarianceThreshold`, `RFE`, `RFECV`, `SelectFromModel`, `SequentialFeatureSelector` |
 | Feature scores | `f_classif()`, `f_regression()`, `chi2()`, `mutual_info_classif()`, `r_regression()` |
 | Count data | `TotalCountNormalizer`, `Log1pTransformer`, `ClippedStandardScaler`, `RegressOut` |
 
@@ -47,6 +50,59 @@ gaps = np.array([[1.0, np.nan], [3.0, 4.0], [np.nan, 8.0]], dtype=np.float32)
 filled = mojolearn.SimpleImputer(strategy="median").fit_transform(gaps)
 ```
 
+`MissingIndicator` marks where the values were missing, as a dense float32 array (scikit-learn's is bool): 1.0
+for a missing entry and 0.0 elsewhere, for each
+column that had a missing value in fit (`features="missing-only"`, the default) or for every column
+(`features="all"`). A column with no missing value in fit that has one later is refused, unless
+`error_on_new=False`. It is the indicator `SimpleImputer(add_indicator=True)` appends to its output.
+
+```python
+indicator = mojolearn.MissingIndicator().fit(gaps)
+print(indicator.features_)        # [0 1]: both columns had a missing value
+mask = indicator.transform(gaps)  # [[0, 1], [0, 0], [1, 0]]
+```
+
+## A function of every value
+
+`FunctionTransformer` applies one of Mojolearn's element functions to every value, named by a string:
+
+- the one-argument functions of `mojolearn.special`: `"log1p"`, `"expm1"`, `"expit"`, `"logit"`, `"log_expit"`,
+  `"softplus"`, `"erf"`, `"erfc"`, `"ndtr"`, `"ndtri"`, `"log_ndtr"`, `"gammaln"`, `"digamma"` (or `"psi"`),
+  `"entr"` and `"i0"`;
+- the Session's one-argument element operations: `"relu"`, `"sigmoid"`, `"tanh"`, `"exp"`, `"log"`, `"sqrt"`,
+  `"gelu"`, `"silu"`, `"leaky_relu"`, `"elu"`, `"hard_sigmoid"`, `"hard_swish"`, `"clip"`, `"abs"`, `"floor"`,
+  `"ceil"`, `"round"`, `"sin"`, `"cos"`, `"sign"`, `"reciprocal"`, `"logical_not"` and `"pow_scalar"`;
+- NumPy's `"square"`, `"absolute"` and `"rint"`.
+
+`kw_args` passes the function's numeric parameters by name: `{"alpha": a}` for `"leaky_relu"` and `"elu"`,
+`{"alpha": a, "beta": b}` for `"hard_sigmoid"`, `{"min": lo, "max": hi}` for `"clip"` and `{"exponent": p}` for
+`"pow_scalar"`; `inv_kw_args` does the same for `inverse_func`. `inverse_func` names the function
+`inverse_transform` applies; with both given, `fit` warns when one does not undo the other
+(`check_inverse=False` turns the check off). `func=None` is the identity. The result is the result of the
+function of that name on the same float32 array. X must be dense.
+
+```python
+counts = np.array([[0.0, 1.0], [2.0, 3.0]], dtype=np.float32)
+log_counts = mojolearn.FunctionTransformer(func="log1p", inverse_func="expm1")
+Z = log_counts.fit_transform(counts)  # [[0, 0.6931], [1.0986, 1.3863]]
+back = log_counts.inverse_transform(Z)
+```
+
+scikit-learn's `FunctionTransformer` takes a Python function; Mojolearn takes the function's name, and a
+callable is refused with a message saying so.
+
+## Kernel matrices
+
+`KernelCenterer` centers a kernel matrix as if its rows had been centered in the kernel's feature space, the
+centering `KernelPCA` applies to its kernel. Fit it on the n x n kernel of the training rows; `transform`
+centers a kernel between new rows and the training rows (one column per training row).
+
+```python
+K = np.array([[9.0, 2.0, -2.0], [2.0, 14.0, -13.0], [-2.0, -13.0, 21.0]], dtype=np.float32)
+centerer = mojolearn.KernelCenterer().fit(K)
+print(centerer.transform(K))  # [[5, 0, -5], [0, 14, -14], [-5, -14, 19]]
+```
+
 ## Feature selection
 
 ```python
@@ -55,6 +111,32 @@ y = (X[:, 3] > 0.5).astype(np.int64)
 selector = mojolearn.SelectKBest(mojolearn.feature_selection.f_classif, k=5).fit(X, y)
 X_small = selector.transform(X)
 print(selector.get_support())
+```
+
+The univariate selectors score every column with one of the score functions and differ only in which columns
+they keep: `SelectKBest` the `k` best, `SelectPercentile` the best `percentile` percent, `SelectFpr` the columns
+whose p-value is below `alpha`, `SelectFdr` the columns the Benjamini-Hochberg procedure keeps at false discovery
+rate `alpha`, and `SelectFwe` the columns below `alpha / n_features`. `GenericUnivariateSelect` takes the rule as
+its `mode`. The score function is given by name (`"f_classif"`, `"chi2"`, `"f_regression"`, `"r_regression"`,
+`"mutual_info_classif"`, `"mutual_info_regression"`); a Python function is not accepted.
+
+```python
+fdr = mojolearn.feature_selection.SelectFdr("f_classif", alpha=0.05).fit(X, y)
+same = mojolearn.feature_selection.GenericUnivariateSelect("f_classif", mode="fdr", param=0.05).fit(X, y)
+```
+
+The model-based selectors fit an estimator. `SelectFromModel` keeps the columns whose importance (`coef_` or
+`feature_importances_`) reaches `threshold`; `RFE` removes the least important columns until `n_features_to_select`
+remain, and `RFECV` chooses that number by cross-validation; `SequentialFeatureSelector` adds (or removes) one
+column at a time, choosing each by the cross-validated score. `RFECV` and `SequentialFeatureSelector` take `cv` and
+`scoring` as `cross_val_score` does, except that `RFECV` with `scoring=None` scores with accuracy for a classifier
+and R² otherwise (also in its `score`), as scikit-learn's does.
+
+```python
+model = mojolearn.SelectFromModel(mojolearn.RandomForestClassifier(n_estimators=50, random_state=0)).fit(X, y)
+rfecv = mojolearn.RFECV(mojolearn.LogisticRegression(), cv=3).fit(X, y)
+print(model.threshold_, rfecv.n_features_)
+sfs = mojolearn.SequentialFeatureSelector(mojolearn.LogisticRegression(), n_features_to_select=3, cv=3).fit(X, y)
 ```
 
 ## Count data

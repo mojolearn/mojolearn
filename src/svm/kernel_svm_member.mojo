@@ -246,6 +246,11 @@ comptime KSVM_BLOCK_FP_ROWS = MEMBER_BLOCK_FAMILY + 7
 #: members (svm/archive_member_svm.mojo), so a loaded state answers them too. 8 and 9: below the machines' 16.
 comptime KSVM_BLOCK_SHAPE_FIT = MEMBER_BLOCK_FAMILY + 8
 comptime KSVM_BLOCK_CLASS_WEIGHT = MEMBER_BLOCK_FAMILY + 9
+#: lane w530-t11 (task T11; scikit-learn's fit_status_; by name only, export only, never in the index walk): int64
+#: 1 x 1, 1 when max_iter is a cap (> 0) and some machine's solve ran to it (its n_iter_ word reached max_iter: the
+#: solver stopped at the cap, scikit-learn's "Solver terminated early"), else 0. Made at the export from the n_iter_
+#: words and the max_iter parameter word, which a fit and a model file both hold: nothing is added to the fit.
+comptime KSVM_BLOCK_FIT_STATUS = MEMBER_BLOCK_FAMILY + 10
 # PREDICT_PROBA with MEMBER_FAMILY_QUERY, `call.block` KSVM_QUERY_LOG_PROBA (lane M-SVM, pass 3): predict_log_proba
 # for a caller that names a method by its schema query (the C library, core/schema/kernel_svm.json query 4): the
 # epilogue's log mode, decision_function_shape and break_ties from the NEW words (neither changes a probability).
@@ -326,6 +331,8 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
     # KSVM_BLOCK_CLASS_WEIGHT), kept at every fit and import
     var fit_shape: List[Int64]
     var class_weight: List[Float64]
+    # lane w530-t11: fit_status_'s word (KSVM_BLOCK_FIT_STATUS), made per export of that block
+    var status: List[Int64]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -358,6 +365,7 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
         self.fp_sv = List[Float32]()
         self.fit_shape = List[Int64]()
         self.class_weight = List[Float64]()
+        self.status = List[Int64](length=1, fill=0)
 
     def clear(mut self):
         self.fitted = False
@@ -393,7 +401,8 @@ struct KernelSvmMemberSlot(Copyable, Movable, Defaultable):
 # size_of[Store] does not move: the name and version are bumped together (core/shared_slot.mojo THE RULE).
 # V4 (lane M-SVM, pass 3): the slot gained fp_kernel, fp_owned and fp_sv; name and version bumped together again.
 # V6 (w520-s2): the slot gained fit_shape and class_weight (shape_fit_, class_weight_).
-comptime _STORE = MemberStore[KernelSvmMemberSlot, "MojolearnKernelSvmMemberStoreV6", 6, "kernel SVM", _CHUNK, _INDEX_SPAN]
+# V7 (lane w530-t11): the slot gained status (fit_status_'s word).
+comptime _STORE = MemberStore[KernelSvmMemberSlot, "MojolearnKernelSvmMemberStoreV7", 7, "kernel SVM", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(var params: List[Float64], fp_kernel: Int) raises -> Int:
@@ -1612,6 +1621,20 @@ def _export(slot: _Slot, call: _Call) raises:
                 raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'class_weight_'")
             call[].dst = MemberMatrix(Int(slot[].class_weight.unsafe_ptr()), 1, len(slot[].class_weight),
                                       MEMBER_F64)
+        call[].block = block
+        call[].out_cols = count
+        return
+    if block == KSVM_BLOCK_FIT_STATUS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane w530-t11: fit_status_ from the machines' n_iter_ words and max_iter (word 9; -1: no cap). One pass
+        # over the machines per read
+        var cap = Int(slot[].params[9])
+        var stopped = 0
+        if cap > 0:
+            for q in range(len(slot[].machines)):  # small-loop(the fitted machines, once per read)
+                if slot[].machines[q].n_iter >= cap:
+                    stopped = 1
+        slot[].status[0] = Int64(stopped)
+        call[].dst = MemberMatrix(Int(slot[].status.unsafe_ptr()), 1, 1, MEMBER_I64)
         call[].block = block
         call[].out_cols = count
         return

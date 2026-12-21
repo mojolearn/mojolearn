@@ -530,6 +530,17 @@ struct SchemaValue(Copyable, Movable):
     var lent_data: Int
     var lent_dtype: Int
     var lent_count: Int
+    # THE ARRAY'S OWN SHAPE AND ELEMENT TYPE (lane w560-array-params): an ARRAY / NUMBERS / INTEGERS value given as a
+    # `mojolearn_strided` descriptor (capi `_strided_value`; the descriptor states both) keeps its extents, axis 0
+    # first, in `shape` WHERE ROWS AND COLS CANNOT SAY IT: a rank of 3 .. 8 (otherwise lost in the X_STEPS form, rows
+    # its leading axis and cols the rest) or an empty matrix of 0 columns; and the caller's element type in
+    # `elem_dtype` (MOJOLEARN_DTYPE_*, the one dtype table of core/member_dtypes.mojo). A vector, a matrix and every
+    # other value: `shape` empty (an empty List allocates nothing; the rank is then 2 when `cols` > 0, else 1:
+    # `schema_value_rank`); `elem_dtype` -1 for a value not described (its kind's: int64 for exact words, else
+    # float64: `schema_value_dtype`). Read by the packer only for a row that asks (SchemaParam.rank_word /
+    # dtype_word) and by the default rank refusal (core/member_schema.mojo `_rank_refused`); nothing per element.
+    var shape: List[Int]
+    var elem_dtype: Int
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
@@ -550,6 +561,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -567,6 +580,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, var numbers: List[Float64]):
         """A NUMBERS value (a tuple of numbers), owning its elements."""
@@ -584,6 +599,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
         """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values
@@ -602,6 +619,8 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
 
     def __init__(out self, kind: Int, var handles: List[Int64], var keys: List[String]):
         """An ESTIMATOR (`kind` SCHEMA_VALUE_ESTIMATOR, one handle) or an ESTIMATOR_LIST (n handles; `keys` the n
@@ -623,6 +642,38 @@ struct SchemaValue(Copyable, Movable):
         self.lent_data = 0
         self.lent_dtype = -1
         self.lent_count = 0
+        self.shape = List[Int]()
+        self.elem_dtype = -1
+
+
+#: the element types of `schema_value_dtype` when the value states none (core/member_dtypes.mojo MEMBER_F64 / _I64:
+#: the one dtype table; restated so this floor module imports no other)
+comptime SCHEMA_ELEM_F64 = 1
+comptime SCHEMA_ELEM_I64 = 3
+
+
+@always_inline
+def schema_value_rank(value: SchemaValue) -> Int:
+    """The rank of an array-like value (lane w560-array-params): its stated shape's, else 2 for an ARRAY / DATETIMES
+    with columns and 1 for any other ARRAY or a NUMBERS tuple; 0 for a value that is no array. One compare chain."""
+    if len(value.shape) > 0:
+        return len(value.shape)
+    if value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DATETIMES:
+        return 2 if value.cols > 0 else 1
+    if value.kind == SCHEMA_VALUE_NUMBERS:
+        return 1
+    return 0
+
+
+@always_inline
+def schema_value_dtype(value: SchemaValue) -> Int:
+    """The element type of an array-like value (lane w560-array-params): the caller's stated one (`elem_dtype`), else
+    int64 for a value with exact words (an INTEGERS value) and float64 for any other. One compare chain."""
+    if value.elem_dtype >= 0:
+        return value.elem_dtype
+    if len(value.exact) > 0:
+        return SCHEMA_ELEM_I64
+    return SCHEMA_ELEM_F64
 
 
 struct SchemaParam(Copyable, Movable):
@@ -754,6 +805,21 @@ struct SchemaParam(Copyable, Movable):
     var also_stage: Int        # -1, or a second stage this param's checks also run at (audit-p3-n-geo S-A)
     var cols_word: Int         # -1, or the word that receives an ARRAY value's columns beside its count_tail (audit-p3-n-mixbayes R1-A)
     var datetime_word: Int     # -1, or the word set to 1 by a DATETIMES value (audit-p3-n-prophet X3: datetime changepoints)
+    # lane w560-array-params (THE ARRAY'S SHAPE AND ELEMENT TYPE, with a count_tail pack only; core/member_schema.mojo
+    # `_array_pack`): -1, or the word that receives an array value's RANK, its extents (axis 0 first) appended to the
+    # tail right after its elements (the tail is count + rank words); a row with it takes an array of ANY rank (the
+    # member reads the shape), one without refuses a rank above 2 (`_rank_refused`)
+    var rank_word: Int
+    # -1, or the word that receives an array value's ELEMENT TYPE (MOJOLEARN_DTYPE_*: `schema_value_dtype`); with it an
+    # integer-typed array's tail words are its elements' int64 BITS (exact past 2**53), a float one's their float64
+    var dtype_word: Int
+    # the words refusing an array of rank above 2 on a row without rank_word ({ndim} its rank); "" the core's words
+    var rank_text: String
+    # (audit w560a; JSON "flat_matrix": true) a count_tail row without cols_word / rank_word whose member reads an
+    # n x m array from the flat tail, its columns known otherwise (a forecaster's holidays (n_obs, n_holidays), a
+    # copula's k_dim x k_dim corr); any other such row refuses an n x m array with n > 1 and m > 1 in words
+    # (core/member_schema.mojo `_matrix_refused`), where it was read flat before. GEN writes `pJ.flat_matrix = True`
+    var flat_matrix: Bool
     var dict_text_keys: Bool   # C5: dict_keys "text" (else "labels")
     var required: Bool         # C7: no default; refused at construction when not given
     # lane leftovers-a (rt-classical X): a FUNCTION param before "*" in its Python signature (generator
@@ -986,6 +1052,10 @@ struct SchemaParam(Copyable, Movable):
         self.also_stage = -1
         self.cols_word = -1
         self.datetime_word = -1
+        self.rank_word = -1
+        self.dtype_word = -1
+        self.rank_text = String("")
+        self.flat_matrix = False
         self.dict_text_keys = False
         self.required = False
         self.positional = False

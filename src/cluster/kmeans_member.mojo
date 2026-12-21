@@ -64,7 +64,12 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 0 `MEMBER_BLOCK_FAMILY` float32 n_clusters x features, the centers;
 1 `MEMBER_BLOCK_SCALARS` float64 [inertia, n_iter, sum_scale, weight_scale];
 2 `MEMBER_BLOCK_FAMILY + 1` int32 1 x rows, the training labels (empty after
-an import that did not give them). An import needs the first two.
+an import that did not give them); then, only when the fit kept one
+(store_history=True, the FIT option word 0; lane w530-t11), 3
+`MEMBER_BLOCK_HISTORY` float64 iterations x 3, one row per Lloyd iteration of
+every restart [the iteration's centre shift (the stopping test's number), the
+restart's index, the restart's final inertia] (lane w530-t11b; was one row per
+restart). An import needs the first two.
 By name only (not counted, not saved): `MEMBER_BLOCK_FAMILY + 2` float64
 [iterations, milliseconds], the last fit's loop (`KMeans.fit_loop_`; empty
 after an import).
@@ -101,9 +106,11 @@ from core.member_abi import (
     MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_TEST_ROWS,
     MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_X_ROWS_TESTED, MEMBER_WEIGHTS_TESTED,
+    MEMBER_X_ROWS_TESTED, MEMBER_WEIGHTS_TESTED, MEMBER_BLOCK_HISTORY,
     member_call_from_spans, member_unsupported,
 )
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
@@ -132,6 +139,11 @@ comptime KMEANS_START_TESTED = 1 << 50
 # The last fit's loop (`KMeans.fit_loop_`): float64 [iterations, milliseconds],
 # exported by name only (not a saved block: not counted by MEMBER_BLOCK_BY_INDEX).
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 2
+# store_history (lane w530-t11): the FIT option word 0 (core/schema/kmeans.json "pack": {"fit_option": 0}), read once
+# per fit; one row per Lloyd iteration of every restart, 3 columns [centre shift, restart, the restart's final
+# inertia] (lane w530-t11b; cluster/impl/detail/kmeans.mojo, cluster/host/kmeans_oracle.mojo)
+comptime _FIT_OPTION_HISTORY = 0
+comptime _HISTORY_COLUMNS = 3
 
 
 struct KMeansMemberSlot(Copyable, Movable, Defaultable):
@@ -158,6 +170,8 @@ struct KMeansMemberSlot(Copyable, Movable, Defaultable):
     var start_rows: Int
     var start_cols: Int
     var start: List[Float32]
+    # store_history (lane w530-t11): one row per Lloyd iteration of every n_init restart, MEMBER_BLOCK_HISTORY
+    var history: FitHistory
 
     def __init__(out self):
         self.clusters = 0
@@ -179,6 +193,7 @@ struct KMeansMemberSlot(Copyable, Movable, Defaultable):
         self.start_rows = 0
         self.start_cols = 0
         self.start = List[Float32]()
+        self.history = FitHistory()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -187,7 +202,8 @@ struct KMeansMemberSlot(Copyable, Movable, Defaultable):
 # `lock_word()`). V4: the store became MemberStoreTable[KMeansMemberSlot] (generation / live moved from the slot to the
 # store's cell); name and version moved together.
 # V3 (audit XC, wave 6): KMeansMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = MemberStore[KMeansMemberSlot, "MojolearnKMeansMemberStoreV4", 4, "KMeans", _CHUNK, _INDEX_SPAN]
+# V5 (lane w530-t11): KMeansMemberSlot gained `history` (store_history).
+comptime _STORE = MemberStore[KMeansMemberSlot, "MojolearnKMeansMemberStoreV5", 5, "KMeans", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[KMeansMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -339,10 +355,17 @@ def _fit(slot: _Slot, call: _Call) raises:
         # the state's starting words serve its next fit.
         unsafe_memcpy(dest=slot[].centers.unsafe_ptr(), src=slot[].start.unsafe_ptr(), count=k * cols)
     slot[].labels = List[Int32](length=rows, fill=0)
+    # store_history (lane w530-t11): one read of the option per fit; one row per Lloyd iteration of every restart
+    # (n_init x max_iter rows at most; lane w530-t11b)
+    var history = 0
+    slot[].history.clear()
+    if history_asked(call, _FIT_OPTION_HISTORY) and not fold.active():
+        slot[].history.begin(_HISTORY_COLUMNS, max(slot[].restarts, 1) * max(slot[].iterations, 1))
+        history = slot[].history.address()
     var request = KMeansFitRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].labels.unsafe_ptr()), weights, distances, rows, cols, k, weight_count, slot[].iterations,
         slot[].seed, slot[].restarts, slot[].init, slot[].metric, _test_x(call, fold), slot[].tolerance,
-        slot[].oversampling, fold)
+        slot[].oversampling, fold, history)
     var result = KMeansNativeDriver(call[].route.entry.call).fit(request)
     _refuse(result.finite, result.range_error, fold)
     slot[].features = cols
@@ -475,10 +498,16 @@ def _export(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this KMeans member is not fitted yet")
     var block = call[].block
+    var count = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
-            raise Error("member ABI: a KMeans member has three fitted blocks")
-        block = _BLOCK_CENTERS if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else _BLOCK_LABELS)
+        if block < 0 or block >= count:
+            raise Error("member ABI: a KMeans member has " + String(count) + " fitted blocks")
+        block = _BLOCK_CENTERS if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else (
+            _BLOCK_LABELS if block == 2 else MEMBER_BLOCK_HISTORY))
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
+        call[].out_cols = count
+        return
     if block == _BLOCK_CENTERS:
         call[].dst = MemberMatrix(Int(slot[].centers.unsafe_ptr()), slot[].clusters, slot[].features)
     elif block == MEMBER_BLOCK_SCALARS:
@@ -494,12 +523,16 @@ def _export(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a KMeans member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = count
 
 
 def _import(slot: _Slot, call: _Call) raises:
-    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
-    if call[].block == _BLOCK_CENTERS:
+    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state. The
+    walk's first block (the centers, of a load) forgets a history; a saved one
+    comes last (MEMBER_BLOCK_HISTORY)."""
+    if call[].block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)
+    elif call[].block == _BLOCK_CENTERS:
         if not call[].x.dense_host(MEMBER_F32):
             raise Error("member ABI: the KMeans centers block is a dense host float32 matrix")
         if call[].x.rows != slot[].clusters:
@@ -527,6 +560,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].features = call[].x.cols
         slot[].labels = List[Int32]()
         slot[].loop = List[Float64]()
+        slot[].history.clear()  # a load: a model saved without a history keeps none
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
             raise Error("member ABI: the KMeans scalars block is four host float64 words"

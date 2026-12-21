@@ -234,6 +234,9 @@ struct Schoenfeld(Movable):
     var times: List[Float64]
     var residuals: List[Float64]
     var scaled: List[Float64]
+    # task T17: the flagged positions of the reversed sorted order (event q's sorted position is n - 1 - picked[q]),
+    # then n: CoxPHFitter.compute_residuals places each event's row by them (survival/cox.mojo cox_sch_scatter_body)
+    var picked: List[Int32]
 
     def __init__(out self):
         self.count = 0
@@ -241,6 +244,7 @@ struct Schoenfeld(Movable):
         self.times = List[Float64]()
         self.residuals = List[Float64]()
         self.scaled = List[Float64]()
+        self.picked = List[Int32]()
 
 
 def cox_schoenfeld_host(x: F64P, start: F64P, has_start: Bool, stop: F64P, event: F64P, weight: F64P,
@@ -249,11 +253,22 @@ def cox_schoenfeld_host(x: F64P, start: F64P, has_start: Bool, stop: F64P, event
     """The fitted model's Schoenfeld residuals and scaled residuals (module note). `params` and `variance` in the
     covariates' units (params_, variance_matrix_); the step is evaluated at beta = params * std. The event rows are
     returned in time order (then row order), R's order."""
+    var d = cox_prepare(x, stop, event, weight, strata, has_strata, start, has_start, n, p, k, mean.copy(), std.copy())
+    var steps = HostCoxSteps(d^)
+    var out = cox_schoenfeld_on(steps, n, p, std, params, params, variance, ties, -1)
+    _ = steps^
+    return out^
+
+
+def cox_schoenfeld_on(mut steps: HostCoxSteps, n: Int, p: Int, std: List[Float64], params: List[Float64],
+                      shift: List[Float64], variance: List[Float64], ties: Int, scale_events: Int) raises -> Schoenfeld:
+    """`cox_schoenfeld_host` over a prepared step (task T17: CoxPHFitter.compute_residuals prepares the fit's rows once
+    and reads its lifelines order from the same words). `shift` is added to each scaled residual (R's cox.zph adds
+    params; lifelines' scaled_schoenfeld adds nothing: zeros, x + 0 is x); `scale_events` is the event count the
+    scaled residuals multiply by (lifelines' n_deaths, the fit's events), -1 for this data's own count."""
     var beta = List[Float64](length=max(p, 1), fill=0.0)
     for j in range(p):  # small-loop(p: the standardized coefficients)
         beta[j] = mul(params[j], std[j])
-    var d = cox_prepare(x, stop, event, weight, strata, has_strata, start, has_start, n, p, k, mean.copy(), std.copy())
-    var steps = HostCoxSteps(d^)
     _ = steps.evaluate(beta, ties)
     var m = cox_m(p)
     var width = cox_width(p)
@@ -312,8 +327,8 @@ def cox_schoenfeld_host(x: F64P, start: F64P, has_start: Bool, stop: F64P, event
     var abp = wp(Int(abar.unsafe_ptr()))
     var sdp = wp(Int(std.unsafe_ptr()))
     var vp = wp(Int(variance.unsafe_ptr()))
-    var pp = wp(Int(params.unsafe_ptr()))
-    var n_events = wint(e_count)
+    var pp = wp(Int(shift.unsafe_ptr()))
+    var n_events = wint(e_count if scale_events < 0 else scale_events)
     var units = tasks_for(e_count, e_count * p * p)
     var chunk = host_predict_chunk(e_count, units)
 
@@ -326,8 +341,10 @@ def cox_schoenfeld_host(x: F64P, start: F64P, has_start: Bool, stop: F64P, event
         host_parallelize(resid, units)
     _ = len(abar)
     _ = len(flags)
-    _ = len(picked)
-    _ = steps^
+    swap(out.picked, picked)  # read by `resid` above through its address; kept by the result
+    _ = len(shift)
+    _ = len(variance)
+    _ = len(std)
     return out^
 
 

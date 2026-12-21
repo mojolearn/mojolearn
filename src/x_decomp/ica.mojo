@@ -13,6 +13,7 @@ from std.math import sqrt
 from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.fit_history import history_at
 from x_decomp.kit import (
     Kit, Mat, OP_ABS, OP_ADDS, OP_CUBE, OP_CUBEP, OP_EXPG, OP_EXPGP, OP_MAXS, OP_MUL, OP_ONEMSQ, OP_RECIP,
     OP_SCALE, OP_SQ, OP_SQRT, OP_SUB, OP_TANH, mat_from, mat_rows,
@@ -64,10 +65,12 @@ def ica_g[E: Exec](k: Kit[E], Y: Mat, fun: Int, alpha: Float64, mut gp: Mat) rai
     return gx^
 
 
-def ica_par[E: Exec](X1: Mat, mut W: Mat, fun: Int, alpha: Float64, max_iter: Int, tol: Float64,
-                     mut loop: FitLoop) raises -> Int:
+def ica_par[E: Exec, HIST: Bool = False](X1: Mat, mut W: Mat, fun: Int, alpha: Float64, max_iter: Int, tol: Float64,
+                     mut loop: FitLoop, history: Int = 0) raises -> Int:
     """`FastICA._par`: W replaced; returns the iteration count. `loop`
-    receives the fixed-point loop's clock."""
+    receives the fixed-point loop's clock. HIST (store_history, lane
+    w530-t11b): each iteration adds [lim] (the change the test compares with
+    tol, already read home) to the FitHistory at `history`."""
     var k = Kit[E]()
     W = sym_decorrelation(k, W)
     var p = X1.c
@@ -83,6 +86,8 @@ def ica_par[E: Exec](X1: Mat, mut W: Mat, fun: Int, alpha: Float64, max_iter: In
         var dots = k.rowsum(k.ew2(OP_MUL, W1, W))
         var lim = k.word(k.reduce(k.ew1(OP_ADDS, k.ew1(OP_ABS, dots, 0.0), -1.0), SEL_MAXABS))
         W = W1^
+        comptime if HIST:
+            history_at(history)[].add(lim)
         if lim < tol:
             break
     loop = fit_loop_stop(loop_start, it)
@@ -94,11 +99,14 @@ def _recip_or0(v: Float64) -> Float64:
     return 1.0 / v if v != 0.0 else 0.0
 
 
-def ica_def[E: Exec](X1: Mat, mut W: Mat, fun: Int, alpha: Float64, max_iter: Int, tol: Float64,
-                     mut loop: FitLoop) raises -> Int:
+def ica_def[E: Exec, HIST: Bool = False](X1: Mat, mut W: Mat, fun: Int, alpha: Float64, max_iter: Int, tol: Float64,
+                     mut loop: FitLoop, history: Int = 0) raises -> Int:
     """`FastICA._def`: the rows found one at a time into W (initially the
     w_init rows); returns the largest iteration count. `loop` receives the
-    clock of every component's loop together, with that count (n_iter_)."""
+    clock of every component's loop together, with that count (n_iter_).
+    HIST (store_history, lane w530-t11b): each iteration adds [lim] to the
+    FitHistory at `history` and each component closes its rows
+    (`end_group`; the member adds the component column)."""
     var k = Kit[E]()
     var nc = W.r
     var p = X1.c
@@ -124,8 +132,12 @@ def ica_def[E: Exec](X1: Mat, mut W: Mat, fun: Int, alpha: Float64, max_iter: In
             w1 = k.ew1(OP_SCALE, w1, _recip_or0(nw))
             var lim = abs(abs(k.word(k.total(k.ew2(OP_MUL, w1, w)))) - 1)
             w = w1^
+            comptime if HIST:
+                history_at(history)[].add(lim)
             if lim < tol:
                 break
+        comptime if HIST:
+            history_at(history)[].end_group()
         if first or it > best:
             best = it
             first = False
@@ -136,18 +148,26 @@ def ica_def[E: Exec](X1: Mat, mut W: Mat, fun: Int, alpha: Float64, max_iter: In
 
 def ica_solve_run[E: Exec](
     px: F32Ptr, pw: F32Ptr, nc: Int, xr: Int, xc: Int, algo: Int, fun: Int, max_iter: Int, alpha: Float64, tol: Float64,
-    mut loop: FitLoop,
+    mut loop: FitLoop, history: Int = 0,
 ) raises -> Int:
     """`FastICA._par` / `_def` over X1 (xr x xc) at `px`: W (nc x nc, the
     initial unmixing matrix) at `pw` replaced in place. algo 0 parallel, 1
-    deflation; fun 0 logcosh, 1 exp, 2 cube. Returns the iteration count."""
+    deflation; fun 0 logcosh, 1 exp, 2 cube. Returns the iteration count.
+    `history` (store_history, lane w530-t11b): the member's FitHistory
+    address, 0 (the old statements) unless the fit asked; the variant is
+    chosen here, once per solve."""
     if xr * xc > 2147483647 or nc * nc > 2147483647 or nc < 1:
         raise Error("x_decomp: fastica shape out of range")
     var it = 0
     var X1 = mat_from(px, xr, xc)
     var W = mat_from(pw, nc, nc)
     if algo == 0:
-        it = ica_par[E](X1, W, fun, alpha, max_iter, tol, loop)
+        if history != 0:
+            it = ica_par[E, True](X1, W, fun, alpha, max_iter, tol, loop, history)
+        else:
+            it = ica_par[E](X1, W, fun, alpha, max_iter, tol, loop)
+    elif history != 0:
+        it = ica_def[E, True](X1, W, fun, alpha, max_iter, tol, loop, history)
     else:
         it = ica_def[E](X1, W, fun, alpha, max_iter, tol, loop)
     for i in range(nc * nc):

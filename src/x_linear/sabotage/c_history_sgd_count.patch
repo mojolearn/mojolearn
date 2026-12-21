@@ -1,0 +1,13 @@
+diff --git a/x_linear/sgd.mojo b/x_linear/sgd.mojo
+index c4c7191500..35b4eff3d1 100644
+--- a/x_linear/sgd.mojo
++++ b/x_linear/sgd.mojo
+@@ -265,7 +265,7 @@ def sgd_history_keep(hist: Int, epoch: Int, mean_obj: Float32):
+     two words (x_linear/sgd_end.mojo)."""
+     var hp = FP(unsafe_from_address=hist)
+     st(hp, 1 + epoch, mean_obj)
+-    st(hp, 0, i2f(epoch + 1))
++    st(hp, 0, i2f(epoch))  # SABOTAGE coverage-c-history-sgd-count (lane w530-t11, 2026-12-20)
+ 
+ 
+ @fieldwise_init

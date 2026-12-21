@@ -177,7 +177,9 @@ def lse_line_argmax[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
 @always_inline
 def lse_line_max[o: MutOrigin, //](x: MutPointer[Float32, o], base: Int, stride: Int, n: Int) -> Float32:
     """The line's maximum as the serial scan takes it (flushed word of its first maximum); n >= 1."""
-    return lse_load(x, base, stride, lse_line_argmax[False](x, x, base, stride, n))
+    # (unweighted: `b` is never read; a second view of x under another origin, since one mutable pointer may not
+    # be passed as two arguments)
+    return lse_load(x, base, stride, lse_line_argmax[False](x, x.unsafe_origin_cast[MutAnyOrigin](), base, stride, n))
 
 
 @always_inline
@@ -321,7 +323,7 @@ def lse_line_park_sum[xo: MutOrigin, yo: MutOrigin, //](
 @always_inline
 def lse_line_expsum[o: MutOrigin, //](x: MutPointer[Float32, o], base: Int, stride: Int, n: Int, m: Float32) -> Float32:
     """sum_k exp(x_k - m), no weights (the tape's rows and the estimators' rows)."""
-    return lse_line_sum[False](x, x, base, stride, n, m)
+    return lse_line_sum[False](x, x.unsafe_origin_cast[MutAnyOrigin](), base, stride, n, m)  # (b is never read)
 
 
 @always_inline

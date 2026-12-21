@@ -83,6 +83,8 @@ from tsa.forecast_member import forecast_member_v2
 
 #: the columns of one chosen order (order_, models): p, d, q, P, D, Q, s, k
 comptime AUTOARIMA_ORDER_WIDTH = 8
+#: task T17: the columns of one trace_ row: the series, the eight order columns, the criterion
+comptime AUTOARIMA_TRACE_WIDTH = 10
 #: the default search options of `AutoARIMA.search` (bindings/mojolearn/_x_sequence_autoarima.py:110-112)
 comptime AUTOARIMA_SEARCH_MAXITER = 20
 comptime AUTOARIMA_FIT_MAXITER = 1000
@@ -128,8 +130,11 @@ struct AutoArimaOptions(Copyable, Movable):
     var seasonal_qs: List[Int]
     var auto_k: Bool
     var ks: List[Int]
+    # task T17 (2026-12-22): pmdarima's `trace` keyword: True keeps every candidate's criterion (`AutoArimaSearch.trace`)
+    var trace: Bool
 
     def __init__(out self):
+        self.trace = False
         self.criterion = String("aicc")
         self.maxiter = AUTOARIMA_SEARCH_MAXITER
         self.period = 0
@@ -273,8 +278,13 @@ struct AutoArimaSearch(Copyable, Movable, Defaultable):
     var ic: List[Float64]
     var groups: List[AutoArimaGroup]
     var blocks: List[AutoArimaBlock]
+    # task T17 (2026-12-22): with trace=True, one row of AUTOARIMA_TRACE_WIDTH float64 words per (series, candidate)
+    # the search evaluated: the series, p, d, q, P, D, Q, s, k and the criterion, in the search's own order (the
+    # differencing groups in d order, the candidates in trial order, the group's series ascending); empty without it
+    var trace: List[Float64]
 
     def __init__(out self):
+        self.trace = List[Float64]()
         self.batch = 0
         self.n_obs = 0
         self.maxiter = 0
@@ -429,20 +439,44 @@ def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, 
 
 
 def _ic_fold(device_ic: Bool, llf: List[Int], count: Int, grid: List[_Candidate], ic: Int, best_ic: Int,
-             best: Int) raises:
+             best: Int, keep_trace: Bool, ids: List[Int], table: List[Int], mut trace: List[Float64]) raises:
     """The running first-minimum order choice over the candidates, in trial order (sequential by nature: an earlier
     candidate wins a tie): the float32 criterion when the build's ARIMA answers order_caps & 4, else the float64 one;
-    the host body on the host column, the device body on a GPU column (one context, read once per group)."""
+    the host body on the host column, the device body on a GPU column (one context, read once per group).
+    `keep_trace` (task T17, search(trace=True)): after each candidate's step, its criterion of every series of the
+    group (the step's own `ic` words, which it writes for its compare) is appended to `trace` as rows of
+    AUTOARIMA_TRACE_WIDTH words (`_trace_rows`); on a GPU column the step's copies are waited for first. Nothing
+    of this runs for a search that does not ask (one Bool test per candidate)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         for t in range(len(llf)):  # driver-loop: over candidate orders (each fold one pass over the group's series)
             if device_ic:
                 _ = ic_running_min_f32_host(llf[t], count, grid[t].penalty, t, ic, best_ic, best)
             else:
                 _ = ic_running_min_f64_host(llf[t], count, grid[t].penalty, t, ic, best_ic, best)
+            if keep_trace:
+                _trace_rows(device_ic, ic, count, t, ids, table, trace)
     else:
         var ctx = process_ctx[CORE_DEVCTX_SLOT]()
         for t in range(len(llf)):  # driver-loop: over candidate orders (each fold one device launch over the series)
             device_ic_running_min(ctx, not device_ic, llf[t], count, grid[t].penalty, t, ic, best_ic, best)
+            if keep_trace:
+                ctx.synchronize()  # the step's criteria copied back to `ic` before they are read
+                _trace_rows(device_ic, ic, count, t, ids, table, trace)
+
+
+def _trace_rows(f32: Bool, ic: Int, count: Int, t: Int, ids: List[Int], table: List[Int],
+                mut trace: List[Float64]):
+    """Candidate t's trace rows (task T17): for each series of the group, its row of `ids`, the candidate's order (row
+    t of `table`, AUTOARIMA_ORDER_WIDTH columns) and its criterion (float32 words when `f32`, else float64), appended
+    to `trace`. Once per candidate of a search with trace=True; a host pass over the group's series."""
+    for i in range(count):  # native data loop (one row per series of the group)
+        trace.append(Float64(ids[i]))
+        for c in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(the eight columns of one order)
+            trace.append(Float64(table[t * AUTOARIMA_ORDER_WIDTH + c]))
+        if f32:
+            trace.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ic)[i]))
+        else:
+            trace.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ic)[i])
 
 
 # ---------------------------------------------------------------- rows
@@ -631,6 +665,35 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                         for i in range(count):  # native data loop (one word per series of the group)
                             best[i] = Int64(best32[i])
                             best_ic32[i] = res[i]
+                        if opts.trace:
+                            # task T17, search(trace=True): the device choice keeps only each series' best criterion,
+                            # so the same grouped entry runs once more with its likelihood output (plan word 6 = 0,
+                            # trials x count words, the same likelihood kernel), and the float32 fold of `_ic_fold`
+                            # (the criterion formula of the device choice) writes every candidate's rows into the
+                            # trace; its own choice is discarded (the choice above stands). Only when trace is asked.
+                            var plan2 = plan.copy()
+                            plan2[6] = 0
+                            var lls = List[Float32](length=trials * count, fill=0.0)
+                            var picked = List[Int32](length=count, fill=0)
+                            var wrote2 = arima_order_search_device_run(route, sub_at, Int(lls.unsafe_ptr()),
+                                                                       Int(picked.unsafe_ptr()), plan2, pens)
+                            if wrote2 != trials * count:
+                                raise Error("RuntimeError: AutoARIMA: incomplete grouped likelihood output for the "
+                                    + "trace")
+                            var rows_at = List[Int](length=trials, fill=0)
+                            for t in range(trials):  # driver-loop: over the candidates' rows of the likelihoods
+                                rows_at[t] = Int(lls.unsafe_ptr()) + t * count * 4
+                            var scratch_ic = List[Float32](length=count, fill=0.0)
+                            var scratch_best_ic = List[Float32](length=count, fill=0.0)
+                            var scratch_best = List[Int64](length=count, fill=Int64(0))
+                            _ic_fold(True, rows_at, count, grid, Int(scratch_ic.unsafe_ptr()),
+                                     Int(scratch_best_ic.unsafe_ptr()), Int(scratch_best.unsafe_ptr()), True, ids, table,
+                                     found.trace)
+                            _ = len(lls)  # read through `rows_at` above (AGENTS.md part 6)
+                            _ = len(picked)
+                            _ = len(scratch_ic)
+                            _ = len(scratch_best_ic)
+                            _ = len(scratch_best)
                     else:
                         grouped = res^
                         has_grouped = True
@@ -679,10 +742,10 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                     addresses[t] = Int(llfs[t].unsafe_ptr())
             if device_ic:
                 _ic_fold(True, addresses, count, grid, Int(ic_k32.unsafe_ptr()), Int(best_ic32.unsafe_ptr()),
-                         Int(best.unsafe_ptr()))
+                         Int(best.unsafe_ptr()), opts.trace, ids, table, found.trace)
             else:
                 _ic_fold(False, addresses, count, grid, Int(ic_k64.unsafe_ptr()), Int(best_ic64.unsafe_ptr()),
-                         Int(best.unsafe_ptr()))
+                         Int(best.unsafe_ptr()), opts.trace, ids, table, found.trace)
             _ = len(llfs)  # read through the addresses above (AGENTS.md part 6: named again past the last read)
             _ = len(grouped)
             _ = len(ic_k32)

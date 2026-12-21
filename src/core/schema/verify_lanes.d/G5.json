@@ -46,6 +46,19 @@
                {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 0.0, 2.0, 3.0, 0.0, 5.0, 4.0, 7.0]}], "digest": true},
                {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [1.5, 2.0, 0.0, 1.0, 7.0, 3.0, 1.0, 0.0]}], "digest": true}]},
 
+    {"lane": "identity.x-prep-missing-indicator", "profile": "identity",
+     "note": "lane w550-a1: MissingIndicator(missing_values=0.0), scikit-learn's docstring example with 0 in place of NaN (a fixture cannot write NaN): fit on X1 = [[0, 1, 3], [4, 5, 0], [8, 1, 2]] (columns 0 and 2 hold a missing value: features_ [0, 2]), transform of X2 = [[5, 1, 0], [0, 2, 3], [2, 4, 6]]: column 0 of X2 is missing in row 1, column 2 in row 0, so the indicator is [[0, 1], [1, 0], [0, 0]] (worked by hand from the definition). The counts program and the one indicator stage (x_prep/prep_encode_imputer_run.mojo imp_mask_stage).",
+     "expect": {"values": [0.0, 1.0, 1.0, 0.0, 0.0, 0.0], "atol": 0},
+     "estimator": "MissingIndicator", "construct": {"missing_values": 0.0}, "fit": false,
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 1.0, 3.0, 4.0, 5.0, 0.0, 8.0, 1.0, 2.0]}]},
+               {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [5.0, 1.0, 0.0, 0.0, 2.0, 3.0, 2.0, 4.0, 6.0]}], "digest": true}]},
+
+    {"lane": "identity.x-prep-missing-indicator-all", "profile": "identity",
+     "note": "lane w550-a1: MissingIndicator(missing_values=0.0, features='all') through fit_transform of X1 = [[0, 1, 3], [4, 5, 0], [8, 1, 2]]: every column indicated (features_ [0, 1, 2]), so the indicator is X1 == 0 entry by entry, [[1, 0, 0], [0, 0, 1], [0, 0, 0]] (worked by hand).",
+     "expect": {"values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0], "atol": 0},
+     "estimator": "MissingIndicator", "construct": {"missing_values": 0.0, "features": "all"}, "fit": false,
+     "calls": [{"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 1.0, 3.0, 4.0, 5.0, 0.0, 8.0, 1.0, 2.0]}], "digest": true}]},
+
     {"lane": "identity.x-prep-kbins", "old_case": "prep.py:x-prep-kbins", "profile": "identity",
      "note": "KBinsDiscretizer(strategy='kmeans', encode='ordinal', n_bins=3): the one-dimensional Lloyd bin edges (the default quantile arm is the existing KBinsDiscretizer lane); bin_edges_ digested.",
      "estimator": "KBinsDiscretizer", "construct": {"strategy": "kmeans", "encode": "ordinal", "n_bins": 3}, "fixture": "shared"},
@@ -293,6 +306,38 @@
      "note": "ArcsinhTransformer(cofactor=150) and its transform of the fixture (the default cofactor 5 is the existing lane).",
      "estimator": "ArcsinhTransformer", "construct": {"cofactor": 150.0}, "fixture": "shared",
      "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-function-transformer", "profile": "identity",
+     "note": "lane w550-a1: FunctionTransformer(func='log1p', inverse_func='expm1') and its transform of the counts fixture (whole numbers 0 to 5): the named-function stage (x_prep/sc_prep.mojo THE NAMED FUNCTIONS) over special.log1p's float32 body. Expected values worked by hand: log1p(k) = ln(k + 1) for k = 0 .. 5 (0, ln 2 = 0.693147181, ln 3 = 1.098612289, ln 4 = 1.386294361, ln 5 = 1.609437912, ln 6 = 1.791759469), within a float32 rounding (1e-6); the fit's check_inverse round trip runs on every row (12 // 100 = 0, step 1).",
+     "expect": {"values": [0.0, 0.0, 0.6931471805599453, 0.6931471805599453, 0.0, 0.0, 0.0, 0.6931471805599453, 0.0, 1.0986122886681098, 0.6931471805599453, 0.6931471805599453, 0.6931471805599453, 1.0986122886681098, 0.0, 0.0, 0.6931471805599453, 1.0986122886681098, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.6094379124341003, 1.3862943611198906, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.3862943611198906, 1.791759469228055, 1.6094379124341003, 1.6094379124341003, 1.6094379124341003, 1.791759469228055, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.791759469228055], "atol": 1e-6},
+     "estimator": "FunctionTransformer", "construct": {"func": "log1p", "inverse_func": "expm1"}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-function-transformer-inverse", "profile": "identity",
+     "note": "lane w550-a1: FunctionTransformer(func='log1p', inverse_func='expm1').inverse_transform of [[0, 1], [2, 0.5]] after a fit on the same rows: inverse_func's stage (special.expm1's float32 element: the float64 body rounded once). Expected values worked by hand: expm1(x) = e^x - 1: 0, e - 1 = 1.718281828, e^2 - 1 = 6.389056099, e^0.5 - 1 = 0.648721271, within a float32 rounding (1e-6 relative to 6.39: 1e-6 absolute holds for these magnitudes).",
+     "expect": {"values": [0.0, 1.718281828459045, 6.38905609893065, 0.6487212707001282], "atol": 1e-6},
+     "estimator": "FunctionTransformer", "construct": {"func": "log1p", "inverse_func": "expm1"}, "fit": false,
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 2.0, 0.5]}]},
+               {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 2.0, 0.5]}], "digest": true}]},
+
+    {"lane": "identity.x-prep-function-transformer-sqrt", "profile": "identity",
+     "note": "audit w550-a1a: FunctionTransformer(func='sqrt', inverse_func='square', check_inverse=False) and its transform of the counts fixture (whole numbers 0 to 5): the Session element kind (x_prep/sc_prep.mojo SP_FUNC_NN, the tape's sqrt body autograd/ops.mojo _unary). Expected values worked by hand: sqrt(k) for k = 0 .. 5 (0, 1, 1.414213562, 1.732050808, 2, 2.236067977), within a float32 rounding (1e-6).",
+     "expect": {"values": [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.4142135623730951, 1.0, 1.0, 1.0, 1.4142135623730951, 0.0, 0.0, 1.0, 1.4142135623730951, 1.7320508075688772, 1.7320508075688772, 2.0, 2.0, 1.7320508075688772, 1.7320508075688772, 1.7320508075688772, 2.0, 1.7320508075688772, 2.23606797749979, 2.0, 2.0, 2.0, 2.23606797749979, 1.7320508075688772, 1.7320508075688772, 2.0, 2.23606797749979], "atol": 1e-6},
+     "estimator": "FunctionTransformer", "construct": {"func": "sqrt", "inverse_func": "square", "check_inverse": false}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-function-transformer-leaky-relu", "profile": "identity",
+     "note": "audit w550-a1a: FunctionTransformer(func='square', inverse_func='leaky_relu', check_inverse=False).inverse_transform of [[-1, 2], [0.5, -4]] after a fit on the same rows: the import family's unary body (autograd/import_ops.mojo imp_unary_value, IMP_LEAKY_RELU) with the Session's default alpha 0.01 (no inv_kw_args). Worked by hand: x for x > 0, else 0.01 x: [-0.01, 2, 0.5, -0.04]; 0.01 is float32's 0.0099999998, so -0.01 and -0.04 are met within 1e-8.",
+     "expect": {"values": [-0.01, 2.0, 0.5, -0.04], "atol": 1e-8},
+     "estimator": "FunctionTransformer", "construct": {"func": "square", "inverse_func": "leaky_relu", "check_inverse": false}, "fit": false,
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [-1.0, 2.0, 0.5, -4.0]}]},
+               {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [-1.0, 2.0, 0.5, -4.0]}], "digest": true}]},
+
+    {"lane": "identity.x-prep-function-transformer-square", "profile": "identity",
+     "note": "audit w550-a1a: FunctionTransformer(func='square').fit_transform of [[1, -2], [3, 0.5]]: NumPy's square, x * x (x_prep/sc_prep.mojo FT_SQUARE). Worked by hand, every product exact in float32: [1, 4, 9, 0.25] (atol 0).",
+     "expect": {"values": [1.0, 4.0, 9.0, 0.25], "atol": 0},
+     "estimator": "FunctionTransformer", "construct": {"func": "square"}, "fit": false,
+     "calls": [{"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, -2.0, 3.0, 0.5]}], "digest": true}]},
 
     {"lane": "identity.x-prep-clipped-standard-scaler", "old_case": "prep.py:x-prep-clipped-standard-scaler", "profile": "identity",
      "note": "ClippedStandardScaler(max_value=2.5) and its clipped transform of the counts fixture.",
@@ -954,6 +999,18 @@
      "fit_output": {"method": "fit_transform",
                     "arrays": [{"key": "X", "dtype": "F32", "rows": 72, "cols": 2, "data": [0.0, 0.0, 0.125, 1.75, 0.25, 0.25, 0.375, 2.0, 0.5, 0.5, 0.625, 2.25, 0.75, 0.75, 0.875, 2.5, 1.0, 1.0, 1.125, 2.75, 1.25, 1.25, 1.375, 3.0, 1.5, 1.5, 1.625, 0.0, 1.75, 1.75, 1.875, 0.25, 2.0, 2.0, 2.125, 0.5, 2.25, 2.25, 2.375, 0.75, 2.5, 2.5, 2.625, 1.0, 2.75, 2.75, 2.875, 1.25, 3.0, 3.0, 3.125, 1.5, 3.25, 0.0, 3.375, 1.75, 3.5, 0.25, 3.625, 2.0, 3.75, 0.5, 3.875, 2.25, 4.0, 0.75, 4.125, 2.5, 4.25, 1.0, 4.375, 2.75, 4.5, 1.25, 4.625, 3.0, 4.75, 1.5, 4.875, 0.0, 5.0, 1.75, 5.125, 0.25, 5.25, 2.0, 5.375, 0.5, 5.5, 2.25, 5.625, 0.75, 5.75, 2.5, 5.875, 1.0, 6.0, 2.75, 6.125, 1.25, 6.25, 3.0, 6.375, 1.5, 6.5, 0.0, 6.625, 1.75, 6.75, 0.25, 6.875, 2.0, 7.0, 0.5, 7.125, 2.25, 7.25, 0.75, 7.375, 2.5, 7.5, 1.0, 7.625, 2.75, 7.75, 1.25, 7.875, 3.0, 8.0, 1.5, 8.125, 0.0, 8.25, 1.75, 8.375, 0.25, 8.5, 2.0, 8.625, 0.5, 8.75, 2.25, 8.875, 0.75]}],
                     "dst": {"dtype": "F32", "shape": [72, 4]}}},
+
+    {"lane": "identity.x-decomp-kernel-centerer", "profile": "identity",
+     "note": "lane w550-a1: KernelCenterer fitted on the square fixture K = [[4, 2, 0.4], [2, 5, 1], [0.4, 1, 3]] and its transform of the same K: KernelPCA's centering (x_decomp/kpca_native_plan.mojo kpca_fit_means, kpca_center_query) with no eigensolve. Worked by hand in fractions: K_fit_rows_ = [32/15, 8/3, 22/15], K_fit_all_ = 94/45, the row means of the symmetric K equal K_fit_rows_, so K - K_fit_rows_[j] - K_fit_rows_[i] + 94/45 = [[82, -32, -50], [-32, 79, -47], [-50, -47, 97]] / 45, within float32 folds (1e-5).",
+     "expect": {"values": [1.8222222222222222, -0.7111111111111111, -1.1111111111111112, -0.7111111111111111, 1.7555555555555555, -1.0444444444444445, -1.1111111111111112, -1.0444444444444445, 2.1555555555555554], "atol": 1e-5},
+     "estimator": "KernelCenterer", "construct": {}, "fixture": "square",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-decomp-kernel-centerer-fit-transform", "profile": "identity",
+     "note": "lane w550-a1: KernelCenterer().fit_transform of scikit-learn's docstring kernel K = [[9, 2, -2], [2, 14, -13], [-2, -13, 21]] (the linear kernel of its three rows): column means 3, 1, 2 and their mean 2, every division exact in float32, so the centered kernel is exactly scikit-learn's [[5, 0, -5], [0, 14, -14], [-5, -14, 19]] (atol 0).",
+     "expect": {"values": [5.0, 0.0, -5.0, 0.0, 14.0, -14.0, -5.0, -14.0, 19.0], "atol": 0},
+     "estimator": "KernelCenterer", "construct": {}, "fit": false,
+     "calls": [{"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [9.0, 2.0, -2.0, 2.0, 14.0, -13.0, -2.0, -13.0, 21.0]}], "digest": true}]},
 
     {"lane": "identity.x-cluster-minibatch-kmeans", "old_case": "cluster.py:x-cluster-minibatch-kmeans", "profile": "identity",
      "note": "MiniBatchKMeans(n_clusters=3, batch_size=4, max_iter=5, random_state=3): many mini-batch steps over the light fixture (batch 4 of 12 rows), the reassignment and the early stop reachable; cluster_centers_, counts_, n_steps_ and inertia_ digested.",

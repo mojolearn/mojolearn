@@ -29,7 +29,7 @@ from seqmc.reduce import chunk_count
 from seqmc.pf import (
     PF_SCRATCH, PT_X0, PT_X1, PT_LW, PT_A, PT_LETA, PT_E, PT_CDF, PT_TOT, PT_ANC, PT_SLAB, PT_MX, PT_LA, PT_RS,
     PT_LOGLT, PT_INC, PT_SP, PT_MEAN, PT_Y, PT_MP, PT_SCR, PT_OUT_LOGLTS, PT_OUT_ESS, PT_OUT_RS, PT_OUT_MEANS,
-    PT_OUT_VARS, PT_OUT_X, PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, pf_unit, pf_tab,
+    PT_OUT_VARS, PT_OUT_X, PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, pf_unit, pf_tab, PT_OUT_ANC,
 )
 from seqmc.pf_run import PfRequest, PfColumn, pf_drive, pf_prepare, pf_table_sizes
 from seqmc.hmm_device import SEQ_TPB, _SEQ_DEVCTX_SLOT, grid_for, k_level, new_f, new_i
@@ -114,11 +114,12 @@ struct PfDevice(PfColumn, Movable):
             host_tab[slots[i]] = Int64(total)
             total += max(sizes[i], 1)
         var fslab = new_f(ctx, total)
-        # the int32 areas: the ancestors, the resampling flags, the published flags
-        var isizes: List[Int] = [units, r.b, steps]
-        var islots: List[Int] = [PT_ANC, PT_RS, PT_OUT_RS]
+        # the int32 areas: the ancestors, the resampling flags, the published flags, and (task T17) store_history's
+        # ancestors of every step (one word when the request does not keep them: never written then)
+        var isizes: List[Int] = [units, r.b, steps, steps * r.n if r.out_anc != 0 else 0]
+        var islots: List[Int] = [PT_ANC, PT_RS, PT_OUT_RS, PT_OUT_ANC]
         var itotal = 0
-        for i in range(len(isizes)):  # small-loop(the three int32 areas)
+        for i in range(len(isizes)):  # small-loop(the four int32 areas)
             host_tab[islots[i]] = Int64(itotal)
             itotal += max(isizes[i], 1)
         var islab = new_i(ctx, itotal)
@@ -194,6 +195,8 @@ struct PfDevice(PfColumn, Movable):
             _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_VARS]), steps * r.dx, r.out_vars, fviews)
             _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_X]), units * r.dx, r.out_x, fviews)
             _down_f_at(ctx, self.fslab, Int(self.host_tab[PT_OUT_LW]), units, r.out_lw, fviews)
+            # task T17: store_history's ancestors (nothing when not kept: `_down_i_at` skips a 0 address)
+            _down_i_at(ctx, self.islab, Int(self.host_tab[PT_OUT_ANC]), steps * r.n, r.out_anc, iviews)
         except error:
             # reread (2026-12-08): a download already queued writes the caller's host buffers: the device finishes it
             # before the raise hands them back to the caller

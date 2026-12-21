@@ -172,6 +172,25 @@ INDIRECT = {
     "mojolearn.sparse.csgraph.minimum_spanning_tree": ("classical/hdbscan",
                                                        "the hierarchy family's Boruvka solver in THE MST order, "
                                                        "HDBSCAN's spanning tree inside its fit"),
+    # lane w550-a2: the univariate selectors run SelectKBest's scoring program (the select-* lanes' clock), then a
+    # rule over the d scores; the model-based selectors run RFE's body or the search kind's cross-validation
+    "mojolearn.feature_selection.SelectPercentile": ("algos/select-f-classif", "SelectKBest's scoring program (the "
+                                                     "lane's clock), then the percentile rule over the d scores"),
+    "mojolearn.feature_selection.SelectFpr": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
+                                              "compare of the d p-values"),
+    "mojolearn.feature_selection.SelectFdr": ("algos/select-f-classif", "SelectKBest's scoring program, then the "
+                                              "Benjamini-Hochberg step-up cut of the d p-values"),
+    "mojolearn.feature_selection.SelectFwe": ("algos/select-f-classif", "SelectKBest's scoring program, then one "
+                                              "compare of the d p-values"),
+    "mojolearn.feature_selection.GenericUnivariateSelect": ("algos/select-f-classif", "SelectKBest's scoring program "
+                                                            "with the rule its mode names"),
+    "mojolearn.feature_selection.SelectFromModel": ("algos/rfe", "RFE's body with no elimination round: the "
+                                                    "estimator's one fit and its importances (one RFE round's work)"),
+    "mojolearn.feature_selection.RFECV": ("algos/rfe", "RFE's elimination rounds on each fold's training rows and "
+                                          "the final RFE, the lane's per-round work"),
+    "mojolearn.feature_selection.SequentialFeatureSelector": ("algos/cross-val-score",
+                                                              "one cross_val_score body (the search kind over one "
+                                                              "candidate) per candidate column set"),
 }
 
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
@@ -205,6 +224,24 @@ NOT_MEASURED = (
     ("mojolearn.model_selection.check_cv", "returns a splitter object; no compute"),
     ("mojolearn.metrics.get_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.metrics.get_scorer_names", "returns names; no compute"),
+    # lane w550-a6: check_scoring answers get_scorer's scorer object (or None); metrics.confusion_matrix_at_thresholds,
+    # metrics.metric_at_thresholds, metrics.consensus_score and calibration.calibration_curve compute (roc_curve's
+    # curve stage, the bicluster Jaccard units, the grouped reduction) and no board lane times them, as none times
+    # roc_curve: add-recipe, no row here
+    ("mojolearn.calibration.calibration_curve", "scikit-learn's reliability curve: one grouped reduction of the metric program over a "
+     "score vector; no estimator and no opponent cell on the board's terms"),
+    ("mojolearn.metrics.confusion_matrix_at_thresholds", "the sorted-score counts of roc_curve (one body), timed by the "
+     "roc / precision-recall metric lanes"),
+    ("mojolearn.metrics.metric_at_thresholds", "the same sorted-score counts, then one metric per threshold; timed by the "
+     "roc / precision-recall metric lanes"),
+    ("mojolearn.metrics.consensus_score", "a Jaccard matrix of two small sets of biclusters and one assignment on the host; "
+     "model-sized, no board dataset holds biclusters"),
+    ("mojolearn.metrics.check_scoring", "returns a scorer object (get_scorer's) or None; its compute is the metric "
+     "lanes'"),
+    # audit w550-a6a: optimize.linear_sum_assignment, SciPy's, is the assignment body consensus_score runs; it is a
+    # host function on every device (serial by nature: optimize/lsa_body.mojo), and the board times GPU arms only
+    ("mojolearn.optimize.linear_sum_assignment", "a host function on every device (the shortest augmenting path is "
+     "serial by nature); the board times our GPU arm only"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),
@@ -225,6 +262,15 @@ NOT_MEASURED = (
     ("mojolearn.preprocessing.label_binarize", "the function form of LabelBinarizer: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),
     ("mojolearn.preprocessing.add_dummy_feature", "prepends one constant column; a copy, no kernel to time"),
+    # lane w550-a1 (2026-12-22): scikit-learn's FunctionTransformer, MissingIndicator and KernelCenterer on bodies
+    # other lanes time (x_prep/sc_prep.mojo THE NAMED FUNCTIONS, prep_encode_imputer_run.mojo imp_mask_stage,
+    # x_decomp/kpca_native_plan.mojo kpca_fit_means / kpca_center_query)
+    ("mojolearn.FunctionTransformer", "one pass of a named element function over X (mojolearn.special's or the "
+     "Session's one body, memory-bound alone), timed inside the lanes of the families that use it"),
+    ("mojolearn.MissingIndicator", "SimpleImputer's add_indicator columns alone (the one indicator stage), timed by "
+     "the simple-imputer lane"),
+    ("mojolearn.KernelCenterer", "KernelPCA's centering of its kernel alone (kpca_fit_means / kpca_center_query), "
+     "timed inside the KernelPCA lanes"),
     ("mojolearn.device_plan_log", "reads and clears the placement record of earlier multi-device calls; no compute"),
     ("mojolearn.neighbors.kneighbors_graph", "the function form of the neighbors estimators' kneighbors_graph method "
      "(one body), timed by the kNN lanes"),

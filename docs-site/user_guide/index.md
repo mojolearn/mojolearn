@@ -16,6 +16,7 @@ decomposition
 linear_algebra
 neighbors
 distances
+metrics_thresholds
 gaussian_process
 time_series
 state_space
@@ -45,6 +46,7 @@ verify
 devices
 sparse_input
 saving_models
+iteration_history
 neural_networks
 medical_images
 autograd

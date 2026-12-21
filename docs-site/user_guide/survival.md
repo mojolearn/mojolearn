@@ -60,6 +60,32 @@ Breslow's). `penalizer=` and `l1_ratio=` add a ridge, lasso or elastic-net penal
 each stratum its own baseline hazard; `fit(robust=True)` gives sandwich standard errors. The model fits
 on the GPU or the CPU, with the same result on both.
 
+`compute_residuals` gives lifelines' residuals of the training data, passed again as at fit:
+
+```python
+durations, events = [5, 3, 6, 2, 4, 8], [1, 1, 0, 1, 1, 0]
+table, index = cph.compute_residuals(X, durations, "martingale", events)   # duration, event, residual
+dfbeta, index = cph.compute_residuals(X, durations, "delta_beta", events)  # one column per covariate
+```
+
+`kind` is `"martingale"`, `"deviance"`, `"score"`, `"schoenfeld"`, `"scaled_schoenfeld"` or `"delta_beta"`. The
+rows come in lifelines' order (stratum, then duration, censored subjects first at a tied duration) and `index`
+gives each row's position in `X`; the Schoenfeld kinds return the rows with an event only. Pass `strata=`,
+`weights=` and `entry=` as at fit.
+
+## Random survival forest
+
+```python
+y = [[1, 5], [1, 3], [0, 6], [1, 2], [1, 4], [0, 8]]            # (event, time) per subject
+rsf = mojolearn.survx.RandomSurvivalForest(n_estimators=50, oob_score=True, random_state=0).fit(X, y)
+print(rsf.oob_score_)                                          # concordance of the out-of-bag risks
+risk = rsf.predict(X)
+```
+
+The trees are grown with the log-rank splitting rule, as `scikit-survival`. With `oob_score=True` the fit also
+sets `oob_prediction_`, each subject's risk averaged over the trees whose bootstrap sample left it out, and
+`oob_score_`, Harrell's concordance index of those risks with the training data.
+
 ## Survival metrics
 
 ```python

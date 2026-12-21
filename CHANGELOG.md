@@ -4,6 +4,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Iteration histories
+
+- **`store_history=True`** on `LogisticRegression`, `QNRegressor`, `LinearSVC`, `LinearSVR`, the six SGD estimators,
+  `KMeans`, `MiniBatchKMeans`, `BisectingKMeans`, `TSNE`, `NMF`, `FastICA`, `LatentDirichletAllocation`, `MDS`,
+  `SelfOrganizingMap`, `PageRank`, `Louvain` and `Leiden` keeps the values each iteration's stopping test computed in
+  `history_` (one row per iteration, the stopping test's value first; saved with the model). `KMeans` keeps one row
+  per Lloyd iteration of every restart. The default, False, adds no work to a fit.
+- **`lower_bounds_`** of `GaussianMixture` and `BayesianGaussianMixture` is saved with the model.
+- **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
+- **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
+
 ### Packages
 
 - **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
@@ -280,6 +291,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
+### Thresholds, calibration and scorers
+
+- **scikit-learn's threshold functions.** `metrics.confusion_matrix_at_thresholds` (the true and false negatives
+  and positives at every distinct score) and `metrics.metric_at_thresholds` (a metric at every threshold), on the
+  counts `roc_curve` uses, on the CPU and every GPU with the same bits. `metric_at_thresholds` takes the metric by
+  name, or this library's metric function itself: `accuracy_score`, `balanced_accuracy_score`, `cohen_kappa_score`,
+  `f1_score`, `fbeta_score`, `hamming_loss`, `jaccard_score`, `matthews_corrcoef`, `precision_score`,
+  `recall_score` or `zero_one_loss`, with their numeric arguments in `metric_params`
+  ([Thresholds, calibration and scorers](docs-site/user_guide/metrics_thresholds.md)).
+- **`calibration.calibration_curve`**, as scikit-learn names it: uniform or quantile bins, the fraction of positives
+  and the mean probability of every bin that holds a sample, on the CPU and every GPU.
+- **`metrics.consensus_score`** compares two biclusterings: the Jaccard coefficient of every pair of biclusters,
+  matched one to one by the linear sum assignment below.
+- **`optimize.linear_sum_assignment(cost_matrix, maximize=False)`**, SciPy's: the best one-to-one matching of a
+  square or rectangular cost matrix, by SciPy's algorithm step by step (ties broken as SciPy breaks them), the same
+  answer on every machine. consensus_score runs the same code.
+- `metrics.precision_recall_curve` refuses `pos_label=None` with labels other than {0, 1} or {-1, 1} in scikit-learn's
+  words on both of its routes.
+- **`metrics.check_scoring`** answers the scorer for an estimator and a scoring argument, as `get_scorer` does for a
+  name, and `None` (the estimator's own score) when no scoring is given.
+
 ### Neighbor graphs and what fits compute on the way
 
 - **`neighbors.sort_graph_by_row_values`**, scikit-learn's: each row of a sparse graph reordered by increasing value,
@@ -316,6 +348,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `libmojolearn_core_sm_80_fast` is the `fast` library of every GPU of compute capability 8.0 or newer, and the
   native `libmojolearn_core_sm_89_identical` serves `identical` on sm_89 beside the portable sm_80 one; the Linux
   libraries ship stripped of their unneeded symbols.
+- **Array parameters keep their shape and element type.** An array given to a parameter (not the X and y data) reaches
+  it with its own number of dimensions and element type, from every language (Go `ArrayOf`, Rust `Value::shaped`,
+  C++ `Value::shaped`, Mojo `Value.shaped`, a Julia or MATLAB array of any rank, NumPy, R and Lean arrays as they are).
+  A parameter that takes a vector or a matrix refuses an array of three or more dimensions with "<parameter> must
+  have 1 or 2 dimensions, got <n>"; before, such an array was read as a matrix without a word. A parameter that takes
+  a vector (a list of values) refuses an array of several rows and several columns with "<parameter> must be
+  1-dimensional (a vector), got an array of shape (<rows>, <cols>)"; before, it was read flat. A single row or a single
+  column is still read as its values.
 - **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
   `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
   functions of every package, with the command line's exit codes and evidence documents.
@@ -343,6 +383,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   defaults. The random code book and `order='random'` come from Mojolearn's own random stream.
 - **`inspection.permutation_importance` and `inspection.partial_dependence`** over a fitted estimator: the shuffled
   columns and the grid points are scored in batched calls of the estimator's own predict.
+- **Every feature selector of scikit-learn.** `feature_selection` adds `SelectPercentile`, `SelectFpr`, `SelectFdr`,
+  `SelectFwe` and `GenericUnivariateSelect`, which score the columns as `SelectKBest` does and keep them by their own
+  rule (`SelectFdr` by scikit-learn's Benjamini-Hochberg step-up cut), and
+  `SelectFromModel`, `RFECV` and `SequentialFeatureSelector`, which select by a fitted estimator's importances, by
+  recursive elimination with the count chosen by cross-validation, and by a greedy cross-validated search. The score
+  function is named as text; each selector saves and loads as a model file.
 - **Forests grow best-first.** `max_leaf_nodes` of the random forest and extra-trees classifiers and regressors limits a
   tree's leaves, splitting the node that most reduces impurity first.
 - **Multi-output forests.** A forest fits a `y` with several columns, on the CPU and on the GPU.
@@ -361,6 +407,38 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
   keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
   `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
+- **`FunctionTransformer`** applies one of Mojolearn's element functions to every value, as scikit-learn's does with
+  a function: the one-argument functions of `mojolearn.special` (`'log1p'`, `'expm1'`, `'expit'`, `'erf'`, ...), the
+  Session's one-argument element operations (`'log'`, `'exp'`, `'sqrt'`, `'tanh'`, `'abs'`, `'reciprocal'`,
+  `'leaky_relu'`, `'clip'`, ...) and NumPy's `'square'`, `'absolute'` and `'rint'`:
+  `FunctionTransformer(func='log1p', inverse_func='expm1')`. The function is given by its name; a Python callable is
+  refused with a message saying so. `kw_args` / `inv_kw_args` pass a function's numeric parameters (`alpha`,
+  `beta`, `min`, `max`, `exponent`). `check_inverse` warns as scikit-learn's does, and
+  `feature_names_out='one-to-one'` gives `get_feature_names_out`.
+- **`MissingIndicator`** marks the missing values of the columns that had one in fit (or of every column, with
+  `features='all'`), with scikit-learn's `error_on_new`; it is the indicator `SimpleImputer(add_indicator=True)`
+  appends.
+- **`KernelCenterer`** centers a kernel matrix as scikit-learn's does: `K_fit_rows_`, `K_fit_all_`, and the centering
+  `KernelPCA` applies to its kernel.
+- **Residuals and fitted values of the forecasters.** `ARIMA`, `ExponentialSmoothing` and `ETS` have
+  statsmodels' fitted values and residuals as `fittedvalues_` and `resid_`, and `GARCH` has arch's `resid_` and `std_resid_`. Each is
+  made the first time you read it after a fit, by the model's own prediction or filter, and kept until the next fit;
+  nothing is computed for a model whose results you never read.
+- **The order search's trace.** `AutoARIMA.search(..., trace=True)` keeps the information criterion of every
+  candidate order it tried, per series, as `trace_`.
+- **Particle filter ancestry.** `ParticleFilter(store_history=True)` keeps every step's ancestor indices (`A_`) and
+  the genealogy of the final particles (`B_`), as particles' `ParticleHistory` does.
+- **Registration history.** `medimg.register_rigid` and `register_affine` take `return_history=True` and then also
+  return `metric_history`, the metric of every step.
+- **Generation scores.** `CausalLM.generate` takes Hugging Face's `output_scores`, `output_logits` and
+  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`.
+- **Out-of-bag score of the random survival forest.** `RandomSurvivalForest(oob_score=True)` sets scikit-survival's
+  `oob_prediction_` (each sample's risk score averaged over the trees that left it out of their bootstrap sample) and
+  `oob_score_` (their concordance index with the training data). The bootstrap samples are drawn again from the
+  fit's seed after the fit; a forest fitted without `oob_score` does no extra work and keeps nothing for it.
+- **Cox model residuals.** `CoxPHFitter.compute_residuals(X, durations, kind, ...)` returns lifelines' martingale,
+  deviance, score, Schoenfeld, scaled Schoenfeld and delta-beta residuals of the training data, in lifelines' row
+  order with each row's position in `X`, ties handled as the model was fitted, with strata, weights and entry times.
 
 ### Reproducible randomness
 
@@ -372,10 +450,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   share one stream. Bagging and AdaBoost set their members' seeds from their own `random_state`, as scikit-learn does.
 - **More NumPy Generator draws on `RandomStream`.** `beta`, `binomial`, `poisson`, `dirichlet`, `multivariate_normal`
   (`method='svd'`, `'eigh'` or `'cholesky'`, `check_valid` with NumPy's warning), `choice` (with `replace`, `p`, `axis`,
-  `shuffle`), `standard_t` and `lognormal`, with NumPy's names, signatures, broadcasting of scalar, vector or matrix
-  parameters and refusal words. Each draw gives the same values on the CPU and on Apple, NVIDIA and AMD GPUs for one
+  `shuffle`), `standard_t` and `lognormal`, with NumPy's names, signatures, broadcasting of parameters of any number of
+  dimensions and refusal words. Each draw gives the same values on the CPU and on Apple, NVIDIA and AMD GPUs for one
   seed; the stream is Mojolearn's own, so the values follow NumPy's distributions, not its numbers. Draws are float32;
-  `binomial`'s `n` and `poisson`'s `lam` are at most 2**24; `choice` of an array returns its entries as float64.
+  `binomial`'s `n` and `poisson`'s `lam` are at most 2**24; `choice` of an array of any number of dimensions returns
+  its entries in the array's own element type, as NumPy does (integer, bool, float32 and float64 arrays), and tests
+  that `p` sums to one within NumPy's tolerance for `p`'s element type. `choice`'s `axis` and `multivariate_normal`'s
+  `tol` refuse a string, as NumPy does.
   The gamma, Poisson and Dirichlet sampling inside scVI's predictive counts, LatentDirichletAllocation's start, the
   hidden Markov models' random start, the Monte Carlo VaR's Student t scenarios and the t and Clayton copulas' samples
   now run the same samplers, so their draws change.

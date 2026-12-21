@@ -77,6 +77,10 @@ from core.member_lent import (  # lane LENT (decision (q)): the lent array view,
     lent_same, MEMBER_LENT_GIVEN, lent_f32_source, MEMBER_GIVEN_FLAT,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
+# lane w560-array-params: an array's own rank and element type (the value states them), and the admission's words for
+# a rank a row does not take (the words an INTEGERS array of rank 3 met at its decoding before)
+from core.member_schema_types import schema_value_rank, schema_value_dtype
+from core.admission_array import admission_rank_text, ADMIT_RANK_1_OR_2
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaCheck, SchemaForm,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
@@ -1691,6 +1695,76 @@ def _wide_int_text(p: SchemaParam, value: SchemaValue) -> String:
         + p.name + " does not take (an int in [-2**63, 2**63))")
 
 
+def _rank_refused(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue],
+                  at: SchemaAt) -> String:
+    """THE DEFAULT RANK RULE (lane w560-array-params): the words refusing an array of rank 3 or more (its shape stated
+    by the C value, capi `_strided_value`) on a row that does not read the shape (no `rank_word`); "" when the row
+    takes it. Before, such a float array reached the member in the X_STEPS form (rows its leading axis, cols the rest)
+    and was read as a matrix or a flat list without a word: a silent reshape. Refused:
+      - an INTEGERS or DATETIMES array on ANY row: it was refused at its decoding in exactly these words (the admission's,
+        `admission_rank_text`: "<p> must have 1 or 2 dimensions, got <n>"), so nothing that worked before changes;
+      - a float array on a row that packs a list (count_tail, with or without cols_word; words; a keyword's int list):
+        the forms of a vector or a matrix, which the member reads by its count and columns only. The row's own words
+        (`rank_text`, {ndim} its rank) when it gives them, else the admission's.
+    A float array given to a matrix_words or aux row, a hook, or a method's regressors by name keeps the X_STEPS form
+    those readers take on purpose (a forecaster's (series, n_obs, n_exog) regressors; a network's weight tensors, whose
+    member knows their shape). Only on a value of rank 3 or more (the caller's one length compare)."""
+    var r = len(value.shape)
+    if r <= 2 or p.rank_word >= 0:
+        return String("")
+    var listed = (p.pack == SCHEMA_PACK_COUNT_TAIL or p.pack == SCHEMA_PACK_WORDS
+                  or (p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST))
+    # an integer array: exact words, date-times, or an integer element type whose exact words a reading dropped (an
+    # untyped integer array resolved to an ARRAY: core/member_untyped.mojo); a bool array is read as a float one was
+    var integer = (len(value.exact) > 0 or value.kind == SCHEMA_VALUE_DATETIMES
+                   or (_dtype_is_integer(value.elem_dtype) and value.elem_dtype != 16 and value.elem_dtype != 22))
+    if not (integer or listed):
+        return String("")
+    if p.rank_text.byte_length() > 0:
+        return schema_format_at(p.rank_text, value, e, finals, at).replace("{ndim}", String(r))
+    return admission_rank_text(p.name, r, ADMIT_RANK_1_OR_2)
+
+
+def _matrix_refused(p: SchemaParam, value: SchemaValue) -> String:
+    """THE DEFAULT 1-D RULE (audit w560a): the words refusing an n x m array (n > 1 and m > 1) given to a row that
+    reads a VECTOR, a count_tail row without cols_word / rank_word / flat_matrix or a method keyword's int list: the
+    member reads its count only, so the matrix was read flat without a word (the rank-2 form of the silent reshape
+    `_rank_refused` refuses at rank 3). A (1, n) row or an (n, 1) column still passes, read as its n elements, as
+    NumPy's 1-D readers take them (`np.ravel` of a column; scikit-learn's `column_or_1d`); "" when the row takes it.
+    Called only for an ARRAY of more than one column (the caller's compares)."""
+    if p.rank_word >= 0 or p.cols_word >= 0 or p.flat_matrix:
+        return String("")
+    if not (p.pack == SCHEMA_PACK_COUNT_TAIL or (p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST)):
+        return String("")
+    var count = value.lent_count if value.lent_data != 0 else len(value.numbers)
+    var rows = count // value.cols
+    if rows <= 1:
+        return String("")
+    return ("ValueError: " + p.name + " must be 1-dimensional (a vector), got an array of shape ("
+            + String(rows) + ", " + String(value.cols) + ")")
+
+
+@always_inline
+def _dtype_is_integer(dtype: Int) -> Bool:
+    """An integer or bool element type of the one dtype table (MOJOLEARN_DTYPE_I32 2, _I64 3, _U8 4, _U32 9, _I8 10,
+    _BOOL 16, _I16 17, _U16 18, _U64 19, _BOOL32 22): a dtype_word row's tail then holds int64 bits."""
+    return (dtype == 2 or dtype == 3 or dtype == 4 or dtype == 9 or dtype == 10 or dtype == 16 or dtype == 17
+            or dtype == 18 or dtype == 19 or dtype == 22)
+
+
+def _shape_tail(p: SchemaParam, value: SchemaValue, count: Int, mut sink: SchemaPacked):
+    """A rank_word row's extents (lane w560-array-params), appended after its elements: the stated shape, else (rows,
+    cols) of a matrix or (count,) of a vector. Rank words, once per such value."""
+    if len(value.shape) > 0:
+        for k in range(len(value.shape)):  # small-loop(the axes of one array value: at most eight)
+            sink.words.append(Float64(value.shape[k]))
+    elif schema_value_rank(value) == 2:
+        sink.words.append(Float64(count // value.cols))
+        sink.words.append(Float64(value.cols))
+    else:
+        sink.words.append(Float64(count))
+
+
 def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink: SchemaPacked):
     """An ARRAY (or a NUMBERS tuple read as a vector) by the param's pack (C5): MATRIX_WORDS (given, rows, cols,
     then the elements rounded to float32, appended), AUX (lent to the member as auxiliary buffer `index`), or
@@ -1754,13 +1828,36 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
             # an array's columns beside its count (lane N-MIXBAYES R1-A: the statsmodels-style models' arrays, exact
             # float64; rows = count // cols; 0 a vector, a list or a tuple)
             _put_at(sink, p.cols_word, Float64(value.cols))
+        # lane w560-array-params (THE ARRAY'S SHAPE AND ELEMENT TYPE, for a row that asks): its rank at rank_word and
+        # its extents after its elements; its element type at dtype_word, an integer array's elements then as their
+        # int64 bits. A row without the two words packs exactly what it packed before (the same words, the same
+        # bytes): two Int compares per array value, nothing per element
+        var bits = False
+        if p.dtype_word >= 0:
+            var dtype = schema_value_dtype(value)
+            _put_at(sink, p.dtype_word, Float64(dtype))
+            bits = _dtype_is_integer(dtype)
+        if p.rank_word >= 0:
+            _put_at(sink, p.rank_word, Float64(schema_value_rank(value)))
         if lends:
             sink.words.append(lent_address_word(value.lent_data))  # the member reads it in place (lane LENT)
+            if p.rank_word >= 0:
+                _shape_tail(p, value, count, sink)
             return
         if sink.check_only and lent_is(value):
             return  # a thrown-away stage check: a view's elements are not copied into it (lane LENT)
-        for k in range(count):  # small-loop(the elements of one list value, appended after the words)
-            sink.words.append(src[k])
+        if bits:
+            # the exact int64 elements (an INTEGERS value's own words, exact past 2**53), else the whole numbers of a
+            # bool or integer array's float64 views, as their bits
+            var exact = len(value.exact) == count
+            for k in range(count):  # small-loop(the elements of one list value, appended after the words)
+                var whole = value.exact[k] if exact else Int64(src[k])
+                sink.words.append(bitcast[DType.float64](whole))
+        else:
+            for k in range(count):  # small-loop(the elements of one list value, appended after the words)
+                sink.words.append(src[k])
+        if p.rank_word >= 0:
+            _shape_tail(p, value, count, sink)
     elif p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST:
         # a METHOD KEYWORD's int list (its {"option": k} pack; lane M-GBDT S-A as narrowed by its audit, OrderedRMSE
         # .fit's permutation): the element count at word k, the elements appended after the option words
@@ -1955,6 +2052,19 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                  mut sink: SchemaPacked, validate: Bool, c_path: Bool, phase: Int) raises -> Bool:
     """The VALUE phase of param `j` over the kind phase's read value (module note). True when refused."""
     ref p = e.params[j]
+    if len(value.shape) > 2 and phase != _PHASE_TRUNC:
+        # lane w560-array-params (THE DEFAULT RANK RULE): an array of rank 3 or more given to a row that does not read
+        # its shape is refused in words, never reshaped (`_rank_refused`); before every reading, so an integer array a
+        # row ignores is refused as its decoding refused it before. One length compare for every other value
+        var rank_words = _rank_refused(e, p, value, finals, at)
+        if rank_words.byte_length() > 0:
+            return _refuse(validate, rank_words)
+    elif value.cols > 1 and value.kind == SCHEMA_VALUE_ARRAY and phase != _PHASE_TRUNC:
+        # audit w560a (THE DEFAULT 1-D RULE): an n x m array given to a row that reads a vector is refused in words,
+        # never read flat (`_matrix_refused`). One Int compare for a scalar, a vector and a tuple
+        var matrix_words = _matrix_refused(p, value)
+        if matrix_words.byte_length() > 0:
+            return _refuse(validate, matrix_words)
     if p.reads == SCHEMA_IGNORED or p.reads == SCHEMA_TENSOR or p.reads == SCHEMA_NAMED_ARRAYS:
         # SCHEMA_TENSOR (C52, lane wire-core): its kinds were the kind phase's; the ids stay in the finals (the admit
         # member reads them, the session checks that each is live): nothing packed

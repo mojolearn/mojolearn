@@ -239,9 +239,10 @@ def _select_named(kind: Int, name: String) -> Int:
     # core/select_member.mojo SELECT_KIND_* / SELECT_BLOCK_*.
     if kind == 0 and name == "variances_":
         return _F  # SELECT_BLOCK_VARIANCES
-    if kind == 1 and name == "scores_":
+    # SelectKBest (kind 1) and the univariate selectors on its body (kinds 2 .. 6, lane w550-a2): the same blocks
+    if kind >= 1 and kind <= 6 and name == "scores_":
         return _F  # SELECT_BLOCK_SCORES
-    if kind == 1 and name == "pvalues_":
+    if kind >= 1 and kind <= 6 and name == "pvalues_":
         return _F + 2  # SELECT_BLOCK_PVALUES
     return 0
 

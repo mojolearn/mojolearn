@@ -11,7 +11,11 @@ moved out of the door with their words); the rest of the door's sequence (bindin
 settings' refusals, the bounds, the options dicts, SLSQP's constraint block, the dual PACK) is here with its words,
 and THE PYTHON PASS switches the door to this file's `optimize_fn_run` and deletes its copy.
 
-OPERATIONS: the door's OPT_DOOR_* codes: 1 solve_qp, 2 linprog, 3 minimize.
+OPERATIONS: the door's OPT_DOOR_* codes: 1 solve_qp, 2 linprog, 3 minimize; and 4 linear_sum_assignment (lane w550-a6,
+audit w550-a6a: SciPy's `linear_sum_assignment(cost_matrix, maximize=False)` on THE assignment body optimize/lsa_body.mojo
+`lsa_min`, the one metrics.consensus_score runs; no family table: a host function on every column, serial by nature,
+its body's docstring says why). Its request: address 0 cost_matrix (binary64, cast by the call), int 0 its rank, ints
+8 .. its extents, int 73 maximize (solve_qp's scaling slot, unread by this operation).
 
 THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
   - every array is given at the CALLER'S rank ("[...]" with rank_pack / extents_pack): P (n, n) or (B, n, n), q (n,)
@@ -58,7 +62,7 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.member_schema_text import schema_repr_text
 from core.result_store import ResultArray
@@ -75,6 +79,7 @@ from optimize.words import (
     MIN_SLSQP, OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC,
 )
 from optimize.usermodel_objective import OBJ_USER, user_variables, user_scratch
+from optimize.lsa_body import lsa_min
 from optimize.opt_run import (
     opt_qp_info_row, opt_qp_status_text, opt_lp_info_row, opt_lp_success, opt_lp_message, opt_min_info_row,
     opt_min_message,
@@ -89,11 +94,15 @@ from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan
 comptime _PROGRAM_TREE = 16
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 4
+comptime OPTIMIZE_FN_OPERATION_COUNT = 5
 comptime OPTIMIZE_FN_ADDRESSES = 12
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -"
+#: audit w550-a6a: linear_sum_assignment (no family table; module note)
+comptime OPTIMIZE_FN_LSA = 4
+#: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
+comptime _I_MAXIMIZE = 73
 
 comptime _A_OPT_VALUES = 8
 comptime _A_OPT_KEYS = 9
@@ -1079,6 +1088,13 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var codes = f5_field("status", MEMBER_I32, one, False)
     var nits = f5_field("nit", MEMBER_I32, one, False)
     var nfevs = f5_field("nfev", MEMBER_I32, one, False)
+    # njev (lane w530-t11, task T11; scipy's OptimizeResult.njev): L-BFGS-B and SLSQP evaluate the gradient with the
+    # objective at every evaluation (optimize/min_body.mojo `_opt_lbfgs`, optimize/slsqp_body.mojo: each
+    # opt_objective call asks for g), so the gradient evaluations are the info row's evaluation count; absent for
+    # Nelder-Mead, which evaluates no gradient (scipy's has no njev there). One word a problem, copied in this PACK
+    var njevs = f5_field("njev", MEMBER_I32, one, False)
+    var njev_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(njevs))
+    var nfev_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(nfevs))
     var oks = f5_field("success", MEMBER_U8, one, True)
     var ok_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(oks))
     var texts = List[String]()
@@ -1087,6 +1103,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var row = opt_min_info_row(at, t, lbfgs, slsqp, f5_addr(funs), f5_addr(codes), f5_addr(nits),
                                    f5_addr(nfevs))
         ok_at[t] = UInt8(1) if row.success else UInt8(0)
+        njev_at[t] = nfev_at[t]
         texts.append(opt_min_message(row.code, lbfgs, slsqp))
     _ = len(info)
     var fields = List[ResultArray]()
@@ -1099,6 +1116,43 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     fields.append(f5_text_field("message", texts, _rank(is_batch)))
     fields.append(nits^)
     fields.append(nfevs^)
+    if lbfgs:
+        fields.append(njevs^)
+    f5_mint(fields^, result)
+
+
+# ---------------------------------------------------------------- linear_sum_assignment (audit w550-a6a)
+
+
+def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """SciPy's `linear_sum_assignment(cost_matrix, maximize=False)` (scipy/optimize/_lsap.py's C module `_lsap`, in
+    its order: a matrix of rank other than 2 refused in its words, then rectangular_lsap's NaN / -inf and infeasible
+    refusals inside the body). The RESULT: row_ind and col_ind, int64 (SciPy's intp), min(nr, nc) each. Once per
+    call: the body's one copy of the matrix (it transposes or negates that copy as SciPy does), the two index fields
+    at their real size."""
+    var shape = _shape(q, 0)
+    if len(shape) != 2:
+        raise Error("ValueError: expected a matrix (2-D array), got a " + String(len(shape)) + " array")
+    var nr = shape[0]
+    var nc = shape[1]
+    var rows = List[Int]()
+    var cols = List[Int]()
+    if nr > 0 and nc > 0:
+        if a[0] == 0:
+            raise Error("RuntimeError: mojolearn.optimize.linear_sum_assignment: the request layout differs")
+        lsa_min(a[0], nr, nc, q[_I_MAXIMIZE] != 0, rows, cols)
+    var k = len(rows)
+    var shape_k = List[Int](length=1, fill=k)
+    var row_ind = f5_field(String("row_ind"), MEMBER_I64, shape_k, False)
+    var col_ind = f5_field(String("col_ind"), MEMBER_I64, shape_k, False)
+    var rp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(row_ind))
+    var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(col_ind))
+    for t in range(k):  # driver-loop: over the assigned pairs (the RESULT's PACK)
+        rp[t] = Int64(rows[t])
+        cp[t] = Int64(cols[t])
+    var fields = List[ResultArray]()
+    fields.append(row_ind^)
+    fields.append(col_ind^)
     f5_mint(fields^, result)
 
 
@@ -1108,6 +1162,9 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
     var a = f5_ints(aa)
     var q = f5_ints(pp)
     var f = f5_floats(ff)
+    if operation == OPTIMIZE_FN_LSA:
+        _lsa(a, q, result)  # a host function: no family table (module note)
+        return
     var table = f5_companion(a[_A_TABLE])
     if operation == 1:
         _qp(a, q, f, table, result)

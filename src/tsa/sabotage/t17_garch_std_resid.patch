@@ -1,0 +1,12 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -650,7 +650,7 @@ def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
+                     var mu = par[(i // n) * width] if has_mean else Float32(0.0)
+                     var r = garch_resid(y[i], mu)
+                     dst[i] = r
+-                    dst[count + i] = garch_std_resid(r, vol[i])
++                    dst[count + i] = garch_std_resid(r, vol[min(i + 1, count - 1)])  # SABOTAGE t17-garch-std-resid: the next step's volatility
+
+             host_parallelize(task, tasks)
+         slot[].b6 = pair^

@@ -192,7 +192,16 @@ def _run_names() -> String:
         + "|GradientBoosting.n_classes_|"
         # lane w520-s5a: the searches' refit_time_ (scikit-learn's: the seconds the refit took) is a clock reading, which
         # differs on every run; neither digest hashes it
-        + "|refit_time_|")
+        + "|refit_time_|"
+        # audit w530-t17a (2026-12-22): the intermediate results made at their FIRST READ from members digest_ already
+        # hashes (task T17): ARIMA's and the smoothing forecasters' in-sample fitted values and residuals (made by the
+        # predict body from the fitted parameters and y_), GARCH's residuals (y_, params_, conditional_volatility_) and
+        # the particle filter's genealogy B_ (from A_). Hashed, every fitted state's digest_ would force them to be
+        # computed and every existing digest of those classes would move while adding nothing the digest does not
+        # already judge; their values are judged by the member cases (member_cases_t17.json) and by the fit-only verify
+        # tests' attribute reads. By class: resid_ / fittedvalues_ are fitted answers of other classes
+        + "|ARIMA.fittedvalues_|ARIMA.resid_|GARCH.resid_|GARCH.std_resid_|ExponentialSmoothing.fittedvalues_"
+        + "|ExponentialSmoothing.resid_|ETS.fittedvalues_|ETS.resid_|ParticleFilter.B_|")
 
 
 def _query_names() -> String:

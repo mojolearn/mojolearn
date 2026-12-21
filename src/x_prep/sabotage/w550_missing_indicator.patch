@@ -1,0 +1,10 @@
+diff --git a/x_prep/prep_encode_imputer_run.mojo b/x_prep/prep_encode_imputer_run.mojo
+--- a/x_prep/prep_encode_imputer_run.mojo
++++ b/x_prep/prep_encode_imputer_run.mojo
+@@ -210,5 +210,5 @@ def missing_indicator_stage(mut prog: EncProgram, n: Int, d: Int, x: Int, mark:
+         enc_col_stats(prog, stats_blocked, xo, n, d, st, False)
+     var mo = prog.output(n * len(indicator), region)
+     if n * len(indicator) > 0:
+-        imp_mask_stage(prog, xo, n, d, indicator, mo)
++        imp_mask_stage(prog, x_in, n, d, indicator, mo)  # SABOTAGE w550-missing-indicator: the indicator of the unmarked X (a numeric missing_values is never seen), both columns
+     return MissingApply(mo, st)

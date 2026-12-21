@@ -57,7 +57,11 @@ Fitted-state blocks (EXPORT / IMPORT), in index order:
 classes, else classes); 1 `MEMBER_BLOCK_INTERCEPT` float32 1 x targets
 (zeros without an intercept); 2 `MEMBER_BLOCK_SCALARS` float64 [n_iter,
 objective, retcode, features, classes]; 3 `MEMBER_BLOCK_FAMILY` float32
-1 x ((features + intercept) * targets), the solver's weight block `_w`. An
+1 x ((features + intercept) * targets), the solver's weight block `_w`; then,
+only when the fit kept one (store_history=True, the FIT option word 1; lane
+w530-t11), 4 `MEMBER_BLOCK_HISTORY` float64 iterations x 4 [objective,
+gradient norm, step, line-search evaluations] (core/member_history.mojo).
+An
 import needs the scalars and the weight block; coef and intercept are derived
 from the weight block (a parallel copy, at the first export of either).
 
@@ -88,8 +92,11 @@ from core.member_abi import (
     MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.device_route import DEVICE_GPU
@@ -114,6 +121,10 @@ comptime _PARAMS = 10
 # fit: the solver starts from the previous fit's weight block when its layout still fits (THE WARM START,
 # glm/logistic_native_api.mojo QnFitRequest.warm)
 comptime _FIT_OPTION_WARM = 0
+# store_history (lane w530-t11): the FIT option word 1 ("pack": {"fit_option": 1}), read once at the fit
+# (core/member_history.mojo `history_asked`); the solver keeps 4 columns a row (glm/impl/qn/qn_solvers.mojo)
+comptime _FIT_OPTION_HISTORY = 1
+comptime _HISTORY_COLUMNS = 4
 # linear_model._QN_LOSS_LOGISTIC / _QN_LOSS_SOFTMAX (bindings/logistic_native_door.mojo)
 comptime _LOSS_LOGISTIC = 0
 comptime _LOSS_SOFTMAX = 2
@@ -137,6 +148,7 @@ struct LogisticMemberSlot(Copyable, Movable, Defaultable):
     var intercepts: List[Float32]
     var published: Bool
     var scalars: List[Float64]
+    var history: FitHistory  # store_history (lane w530-t11): the solver's rows, MEMBER_BLOCK_HISTORY
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -149,6 +161,7 @@ struct LogisticMemberSlot(Copyable, Movable, Defaultable):
         self.intercepts = List[Float32]()
         self.published = False
         self.scalars = List[Float64]()
+        self.history = FitHistory()
 
     def intercept(self) -> Bool:
         return self.params[1] != 0.0
@@ -163,13 +176,15 @@ struct LogisticMemberSlot(Copyable, Movable, Defaultable):
         self.intercepts = List[Float32]()
         self.published = False
         self.scalars = List[Float64]()
+        self.history.clear()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # LogisticMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's state is freed after the unlock). V3: the store became MemberStoreTable[LogisticMemberSlot]
 # (generation / live moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[LogisticMemberSlot, "MojolearnLogisticMemberStoreV3", 3, "logistic", _CHUNK, _INDEX_SPAN]
+# V4 (lane w530-t11, 2026-12-20): the slot gained `history` (store_history's FitHistory).
+comptime _STORE = MemberStore[LogisticMemberSlot, "MojolearnLogisticMemberStoreV4", 4, "logistic", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[LogisticMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -327,12 +342,17 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].weights = start^
     else:
         slot[].weights = List[Float32](length=layout.weights, fill=0.0)
+    # store_history (lane w530-t11): one read of the option per fit; the table sized once for max_iter rows
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        slot[].history.begin(_HISTORY_COLUMNS, Int(p[4]))
+        history = slot[].history.address()
     var info = List[Float32](length=2, fill=Float32(0))
     var status = List[Int32](length=1, fill=Int32(0))
     var request = QnFitRequest(call[].x.data, y, Int(slot[].weights.unsafe_ptr()),
         Int(info.unsafe_ptr()), sample, Int(status.unsafe_ptr()), rows, cols, classes, Int(p[4]), Int(p[5]),
         Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
-        p[9], 0.0, warm)
+        p[9], 0.0, warm, history)
     var iterations = 0
     iterations = logistic_fit_run(logistic_route_view(call[].route), request)
     admitted_finite_refuse(Int(status[0]), _ESTIMATOR)
@@ -493,11 +513,16 @@ def _export(slot: _SlotP, call: _CallP) raises:
     until this state's next fit, import or free."""
     _fitted(slot)
     var block = call[].block
+    var count = 4 + history_walk_count(slot[].history)  # the save walk carries a kept history last (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 3:
-            raise Error("member ABI: a logistic member has four fitted blocks")
+        if block < 0 or block >= count:
+            raise Error("member ABI: a logistic member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
-            MEMBER_BLOCK_SCALARS if block == 2 else MEMBER_BLOCK_FAMILY))
+            MEMBER_BLOCK_SCALARS if block == 2 else (MEMBER_BLOCK_FAMILY if block == 3 else MEMBER_BLOCK_HISTORY)))
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
+        call[].out_cols = count
+        return
     if block == MEMBER_BLOCK_COEF:
         _publish(slot)
         call[].dst = MemberMatrix(Int(slot[].coef.unsafe_ptr()), slot[].targets, slot[].features)
@@ -511,12 +536,15 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: a logistic member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 4
+    call[].out_cols = count
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
-    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
-    if call[].block == MEMBER_BLOCK_FAMILY:
+    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state. The
+    walk's first block (coef_) forgets a history; a saved one comes last."""
+    if call[].block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)
+    elif call[].block == MEMBER_BLOCK_FAMILY:
         _dense(call[].x, MEMBER_F32, "a fitted block")
         var count = call[].x.rows * call[].x.cols
         var words = List[Float32](length=count, fill=0.0)
@@ -535,7 +563,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # derived from the weight block (published again after DONE); the RESTORE walk imports every exported block
         # (audit-p3-e0b SHARED NEED K, applied by lane SFIX-CORE: this IMPORT refused its own exported coef_ /
         # intercept_ blocks, so every generic C save / restore of LogisticRegression failed at its first block)
-        pass
+        if call[].block == MEMBER_BLOCK_COEF:
+            slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
+
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a logistic member imports its scalars and weight blocks, not block "
             + String(call[].block))

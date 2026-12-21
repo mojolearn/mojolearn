@@ -375,8 +375,12 @@ def kmeans_fit(
     lazy_shift: Bool = False,
     transform_out: Optional[MutPointer[Float32, MutUntrackedOrigin]] = None,
     finite_word: Int = 0,
+    history: Int = 0,
 ) raises -> KMeansFitResult:
     """Fit k-means on host-resident row-major data. See THE POLICY CHOICES.
+    `history` (lane w530-t11, store_history): KMeansParams.history, the
+    member state's FitHistory address (one row per Lloyd iteration of every
+    restart, lane w530-t11b); 0 keeps none.
 
     `finite_word` (lane a7d-device-x-decomp-cluster): when nonzero, the host
     address of one Int32 that receives X's finite status word
@@ -572,7 +576,7 @@ def kmeans_fit(
     var fitted = _kmeans_fit_tail(
         ctx, x, x_norm, weights, centroids, labels, min_dist, n_samples, n_features,
         n_clusters, out_centroids_ptr, out_labels_ptr, max_iter, tol, seed, n_init, init,
-        metric, oversampling_factor, sum_scale, weight_scale, lazy_shift=lazy_shift,
+        metric, oversampling_factor, sum_scale, weight_scale, lazy_shift=lazy_shift, history=history,
     )
     if transform_out:
         kmeans_transform_device(
@@ -606,6 +610,7 @@ def _kmeans_fit_tail(
     weight_scale: Float64,
     lazy_shift: Bool = False,
     copy_labels: Bool = True,
+    history: Int = 0,
 ) raises -> KMeansFitResult:
     """`kmeans_fit` from the uploaded design on: the row norms, the fit, the
     read-back (shared with `kmeans_fit_rows`). `copy_labels` False leaves
@@ -637,6 +642,7 @@ def _kmeans_fit_tail(
     params.n_init = n_init
     params.oversampling_factor = oversampling_factor
     params.lazy_shift = lazy_shift
+    params.history = history
 
     var result = fit_predict(
         ctx,

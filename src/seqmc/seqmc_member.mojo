@@ -88,7 +88,9 @@ from seqmc.pf_run import RUN_PF_FILTER, PM_C, PM_F, PM_COVX, PM_MU0, PM_COV0, PM
 from seqmc.seqmc_schema import (
     SEQMC_KIND_CATEGORICAL, SEQMC_KIND_GAUSSIAN, SEQMC_KIND_FILTER, SEQMC_KIND_LINEAR_GAUSS, SEQMC_KIND_MV_LINEAR_GAUSS,
     SEQMC_KIND_STOCH_VOL, SEQMC_KIND_BEARINGS, SEQMC_KIND_USER, SEQMC_PF_WORDS, SEQMC_PF_MODEL_TEXT,
+    SEQMC_PF_MODEL_KIND_WORD, SEQMC_PF_MODEL_COUNT_WORD,
 )
+from core.seqmc_pf_words import SEQMC_PF_STORE_HISTORY_WORD  # task T17
 from usermodel.lower import um_lower_file, um_plan_header
 from usermodel.words import UH_NIN, UH_IN_SIZE, UH_OUTN, UH_SLOTS
 
@@ -105,6 +107,10 @@ comptime SEQMC_USER_WORDS = 7
 comptime SEQMC_QUERY_DECODE = 0
 comptime SEQMC_HMM_SCALARS = 6
 comptime SEQMC_BLOCKS = 8
+# task T17 (2026-12-22), ParticleFilter by name only (their own range): store_history=True's ancestors A_ and their
+# genealogy B_ (int64 (n_filters * T) x N each; `_export`, `_pf_genealogy`)
+comptime _BLOCK_PF_ANCESTORS = MEMBER_BLOCK_FAMILY + 30
+comptime _BLOCK_PF_GENEALOGY = MEMBER_BLOCK_FAMILY + 31
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -134,8 +140,15 @@ struct SeqmcMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]        # HMMs: SEQMC_HMM_SCALARS words
     var fitted_features: Int          # HMMs: the n_features a fit wrote (0 none): hmmlearn's attribute
     var has_result: Bool              # ParticleFilter: filter ran
+    # task T17 (V4): ParticleFilter with store_history=True: every step's ancestors A_ (n_filters x T x N, int64) as
+    # the filter wrote them, and the genealogy B_ made from them at its first read (empty until then); both empty
+    # for a filter without store_history
+    var anc: List[Int64]
+    var gen: List[Int64]
 
     def __init__(out self):
+        self.anc = List[Int64]()
+        self.gen = List[Int64]()
         self.kind = 0
         self.words = List[Float64]()
         self.blocks = List[List[Float64]]()
@@ -157,7 +170,8 @@ struct SeqmcMemberSlot(Copyable, Movable, Defaultable):
 # SeqmcMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's state is freed after the unlock). V3: the store became MemberStoreTable[SeqmcMemberSlot] (generation / live
 # moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[SeqmcMemberSlot, "MojolearnSeqmcMemberStoreV3", 3, "sequential-models", _CHUNK, _INDEX_SPAN]
+# V4 (task T17, 2026-12-22): SeqmcMemberSlot gained `anc` and `gen` (ParticleFilter's store_history ancestors).
+comptime _STORE = MemberStore[SeqmcMemberSlot, "MojolearnSeqmcMemberStoreV4", 4, "sequential-models", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SeqmcMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1050,8 +1064,10 @@ def seqmc_model_words(spec_kind: Int, sw: _F64P, count: Int, paths: List[String]
 def _filter_model(w: List[Float64]) raises -> SeqModel:
     """The model block of a ParticleFilter's words: its specification's words (and a user model's two paths) after
     word SEQMC_PF_WORDS (seqmc/seqmc_schema.mojo `seqmc_pf_model_hook`)."""
-    var spec_kind = Int(w[6]) if len(w) > 6 else -1
-    var count = Int(w[7]) if len(w) > 7 else 0
+    # task T17: the model's kind and count words by name (they moved from 6 and 7 to 7 and 8 when word 6 became
+    # store_history: core/seqmc_pf_words.mojo)
+    var spec_kind = Int(w[SEQMC_PF_MODEL_KIND_WORD]) if len(w) > SEQMC_PF_MODEL_KIND_WORD else -1
+    var count = Int(w[SEQMC_PF_MODEL_COUNT_WORD]) if len(w) > SEQMC_PF_MODEL_COUNT_WORD else 0
     if spec_kind < SEQMC_KIND_LINEAR_GAUSS or spec_kind > SEQMC_KIND_USER or SEQMC_PF_WORDS + count > len(w):
         raise Error(String(SEQMC_PF_MODEL_TEXT))
     var sw = _F64P(unsafe_from_address=Int(w.unsafe_ptr()) + 8 * SEQMC_PF_WORDS)
@@ -1116,6 +1132,10 @@ def seqmc_pf_filter(slot: _SlotPtr, call: _CallPtr) raises:
     var vars_ = List[Float32](length=steps * dx, fill=Float32(0.0))
     var xs = List[Float32](length=units * dx, fill=Float32(0.0))
     var lws = List[Float32](length=units, fill=Float32(0.0))
+    # task T17: store_history=True keeps every step's ancestors (int32 n_filters x T x N, written by the filter's
+    # PF_OP_KEEP_ANC step); without it nothing is allocated and the request's word is 0 (no step launched)
+    var store = w[SEQMC_PF_STORE_HISTORY_WORD] != 0.0
+    var ancs = List[Int32](length=steps * n if store else 0, fill=Int32(0))
     var words = Words(RUN_PF_FILTER)
     words.put(nb)
     words.put(nt)
@@ -1142,11 +1162,20 @@ def seqmc_pf_filter(slot: _SlotPtr, call: _CallPtr) raises:
     words.put(Int(m.uo.unsafe_ptr()) if len(m.uo) > 0 else 0)
     words.put(len(m.uo))
     words.put(m.user_w)
+    words.put(Int(ancs.unsafe_ptr()) if store else 0)  # task T17: the request's last word (seqmc/pf_run.mojo read)
     slot[].has_result = False
+    slot[].anc = List[Int64]()
+    slot[].gen = List[Int64]()
     _run(call, words)
     _ = len(m.w)  # the model's words stay alive through the run above
     _ = len(m.ut)
     _ = len(m.uo)
+    if store:
+        # A_: the ancestors widened to int64 as rs_flags_ is (the same widening body)
+        var kept = List[Int64](length=steps * n, fill=Int64(0))
+        _widen(Int(kept.unsafe_ptr()), MEMBER_I64, Int(ancs.unsafe_ptr()), True, steps * n)
+        slot[].anc = kept^
+    _ = len(ancs)  # written by the run, read by the widening above
     # PACK: float64 blocks widened exactly from float32 (the door's `seq_f32_wide`), rs_flags_ int64
     var final_lt = List[Float64](length=nb, fill=0.0)
     for f in range(nb):  # small-loop(filters: one word each, the last step's estimate)
@@ -1169,6 +1198,36 @@ def seqmc_pf_filter(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 # ---------------------------------------------------------------- the entry
+
+
+def _pf_genealogy(slot: _SlotPtr, nb: Int, nt: Int, np: Int) -> Int:
+    """B_ (task T17): the genealogy of the final particles, made from A_ at its first read and kept until the next
+    filter: B[b, T - 1, j] = j and B[b, t, j] = A[b, t + 1, B[b, t + 1, j]] (the particle of step t that particle j of
+    the last step descends from; particles' ParticleHistory.compute_trajectory). Each (filter, final particle) line is
+    independent (split across the host's workers); each line walks back over the steps, serial by nature. Returns
+    the address of its words. Cost: nothing for a caller who never reads it."""
+    if len(slot[].gen) != nb * nt * np:
+        var gen = List[Int64](length=nb * nt * np, fill=Int64(0))
+        var g = _I64P(unsafe_from_address=Int(gen.unsafe_ptr()))
+        var a = _I64P(unsafe_from_address=Int(slot[].anc.unsafe_ptr()))
+        var lines = nb * np
+        if lines > 0 and nt > 0:
+            var tasks = tasks_for(lines, lines * nt)
+            var chunk = host_predict_chunk(lines, tasks)
+
+            def task(unit: Int) {imm g, imm a, imm chunk, imm lines, imm nt, imm np}:
+                for line in range(unit * chunk, min((unit + 1) * chunk, lines)):  # native data loop (one task's lines)
+                    var b = line // np
+                    var j = line % np
+                    var at = Int64(j)
+                    g[(b * nt + nt - 1) * np + j] = at
+                    for t in range(nt - 2, -1, -1):  # driver-loop: over the steps, backwards (one line's walk)
+                        at = a[(b * nt + t + 1) * np + Int(at)]
+                        g[(b * nt + t) * np + j] = at
+
+            host_parallelize(task, tasks)
+        slot[].gen = gen^
+    return Int(slot[].gen.unsafe_ptr())
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1203,6 +1262,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                 + "arguments before using this estimator.")
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, SEQMC_HMM_SCALARS, MEMBER_F64)
         call[].out_cols = walked if walked >= 0 else 6
+        return
+    if kind == SEQMC_KIND_FILTER and not by_index and (block == _BLOCK_PF_ANCESTORS or block == _BLOCK_PF_GENEALOGY):
+        # task T17: store_history=True's ancestors (A_) and their genealogy (B_, made at its first read)
+        var nb = slot[].rows[0]
+        var nt = slot[].cols[1]
+        var np = Int(slot[].words[1])
+        if len(slot[].anc) != nb * nt * np or len(slot[].anc) == 0:
+            raise Error("AttributeError: 'ParticleFilter' object has no attribute '"
+                + ("A_" if block == _BLOCK_PF_ANCESTORS else "B_")
+                + "'; construct it with store_history=True to keep every step's ancestors")
+        if block == _BLOCK_PF_ANCESTORS:
+            call[].dst = MemberMatrix(Int(slot[].anc.unsafe_ptr()), nb * nt, np, MEMBER_I64)
+        else:
+            call[].dst = MemberMatrix(_pf_genealogy(slot, nb, nt, np), nb * nt, np, MEMBER_I64)
+        call[].out_cols = 9
         return
     var j = block - MEMBER_BLOCK_FAMILY
     var top = 7 if kind == SEQMC_KIND_FILTER else 4

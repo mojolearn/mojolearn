@@ -31,6 +31,8 @@ from x_ann.tsne_core import (
     ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
 )
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
+from x_ann.mani_tsne_run import TS_ITER_CHECK
+from core.fit_history import history_at
 
 comptime TPB = 128
 
@@ -808,9 +810,14 @@ def _ts_kl(
 def tsne_fit_device(
     x: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
-    mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0, loop_word: Int = 0,
+    mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0, loop_word: Int = 0, history: Int = 0,
 ) raises:
-    """`finite_word` (lane a8d-device-x-decomp-manifold): when nonzero, the
+    """`history` (lane w530-t11, store_history): the member state's core
+    FitHistory; every TS_ITER_CHECK steps the KL of the step's embedding is
+    formed (`_ts_kl` and the fixed fold, one read) and kept as [KL, steps
+    run], the host column's rows; 0 adds nothing (the loop's one per-step
+    test is the stage pass's own, widened to `special`).
+    `finite_word` (lane a8d-device-x-decomp-manifold): when nonzero, the
     host address of one Int32 that receives X's finite status word
     (core/admitted_finite_status.mojo, 0 = every word finite), tested on the
     device over the upload and read at the perplexity step's
@@ -886,19 +893,38 @@ def tsne_fit_device(
     # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
     # clock, outside the loop, so the loop region holds loop work only
     ctx.synchronize()
+    # store_history (lane w530-t11): folded into the stage pass's one per-step test (`special`, once per fit), so a
+    # fit without either runs the statements it had
+    var keep = history != 0
+    var special = st.on or keep
     var loop_start = fit_loop_start()
     for it in range(max_iter):
         var ex = exaggeration if it < exploration else Float32(1.0)
         var mom = Float32(0.5) if it < exploration else Float32(0.8)
         var lr_it = learning_rate if it < exploration else post_lr
-        if st.on:
-            # the stage pass: each launch drained and timed (ann-apple3)
-            if it % 2 == 0:
-                _ts_iter_timed(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom,
-                               lr_it, t_rep, t_sum, t_step, dzs, dcnt, dparts)
+        if special:
+            if st.on:
+                # the stage pass: each launch drained and timed (ann-apple3)
+                if it % 2 == 0:
+                    _ts_iter_timed(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom,
+                                   lr_it, t_rep, t_sum, t_step, dzs, dcnt, dparts)
+                else:
+                    _ts_iter_timed(ctx, dy2, dy, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom,
+                                   lr_it, t_rep, t_sum, t_step, dzs, dcnt, dparts)
+            elif it % 2 == 0:
+                _ts_iter(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom, lr_it, dcnt, dparts,
+                         dzs)
             else:
-                _ts_iter_timed(ctx, dy2, dy, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom,
-                               lr_it, t_rep, t_sum, t_step, dzs, dcnt, dparts)
+                _ts_iter(ctx, dy2, dy, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom, lr_it, dcnt, dparts,
+                         dzs)
+            if keep and (it + 1) % TS_ITER_CHECK == 0:
+                # the KL of the step's embedding (dy2 after an even step), formed as the fit's final one is; the
+                # scratch (drz, drep, dz, dkl, dzs) is rebuilt by the next step
+                if it % 2 == 0:
+                    _ts_kl(ctx, dy2, n, dptr, dind, dval, drz, drep, dz, dkl, dzs)
+                else:
+                    _ts_kl(ctx, dy, n, dptr, dind, dval, drz, drep, dz, dkl, dzs)
+                history_at(history)[].add(Float64(device_sum_f32_fixed(ctx, dkl, n)), Float64(it + 1))
         elif it % 2 == 0:
             _ts_iter(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom, lr_it, dcnt, dparts, dzs)
         else:

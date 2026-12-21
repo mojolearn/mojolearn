@@ -66,6 +66,7 @@ from core.member_families import (
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
 from core.member_schema import schema_words_staged_on  # lane w73a-devices: the construction's own device word
+from core.member_schema import schema_repr  # lane w550-a2: the selectors' refusals' {repr}
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
@@ -90,7 +91,7 @@ from ensemble.ensemble_member import (
     META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_FORWARD, META_LEAF_IMPORTANCE_WORD, meta_plan_rfe,
     meta_plan_leaf_importances, meta_plan_refuse, META_RFE_WORDS,
     # SHARED NEED 7 of audit-p3-e1d (core/ensemble_member.mojo, E0's file): applied with this lane's merge
-    meta_plan_rfe_door, META_RFE_DOOR_COUNTS, META_RFE_DOOR_STEP,
+    meta_plan_rfe_door, META_RFE_DOOR_COUNTS, META_RFE_DOOR_STEP, META_RFE_DOOR_MASK,
 )
 # lane seams (2026-12-10): the IterativeImputer owner's NEW words from core and its entry through the prep stack's seam
 # (x_prep/seam_iterimp_owner.mojo: the entry itself in the single library), not the owner's module (rule b)
@@ -98,6 +99,17 @@ from x_prep.seam_iterimp_owner import seam_meta_iterimp_owner
 from core.meta_words import META_PARAM_COUNT  # lane w33-iterimp: THE NESTED META's six plan words
 from core.meta_words import meta_carrier_renews  # lane w35-core: THE NESTED SEARCH's carrier test
 from ensemble.ensemble_member import meta_plan_release  # lane w35-core: THE IMPUTER'S OWN ENTRY on a refusal
+# lane w550-a2: SelectFromModel, RFECV and SequentialFeatureSelector on the RFE kind (their tail words, the rule words)
+from ensemble.ensemble_member import META_SFS_AUTO, META_SFS_COUNT, META_SFS_FRACTION
+from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV, RFE_MODE_SEQUENTIAL
+from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
+from x_prep.rfe_fit_words import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
+from core.member_schema_text import schema_parse_float
+# lane w550-a2a: RFECV's construction carrier (a GridSearchCV made by name, `_construction_carrier`)
+from core.member_schema import schema_find
+from ensemble.meta_admit_result import meta_named_state
+from core.member_state_table import member_state_find, member_state_release
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.meta_iterimp_words import (
     II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_STORE, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
     II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MARK, II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER,
@@ -469,9 +481,10 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
                                           List[Float64](length=META_RFE_WORDS, fill=0.0), List[List[Int32]](),
                                           List[List[Int32]]())
         try:
+            # (lane w550-a2: in the class's own name; SelectFromModel, RFECV and SequentialFeatureSelector share it)
             meta_plan_refuse(meta_admit_handle(placeholder),
-                             "TypeError: mojolearn: RFE requires a mojolearn estimator; got " + _type_name(estimator),
-                             False)
+                             "TypeError: mojolearn: " + e.name + " requires a mojolearn estimator; got "
+                             + _type_name(estimator), False)
         except error:
             meta_admit_release(placeholder)
             raise error^
@@ -486,31 +499,322 @@ def meta_admit_rfe_over(e: SchemaEstimator, keys: List[String], values: List[Sch
                         mut nested: List[MetaNested]) raises -> MemberPlan:
     """THE RFE KIND's admission over its estimator's clone `clone` (split out of `_admit_rfe` by lane w4-core-owed, so
     the fit-time admission of an RFE over a search, ensemble/meta_admit_named.mojo `meta_rfe_renew`, admits it again
-    over the search's fit plan): its counts' words, the getter, then the tail (`_admit_rfe_with`)."""
+    over the search's fit plan): its counts' words, the getter, then the tail (`_admit_rfe_with`). No carrier: the
+    selectors' fit-time admission hands theirs (`meta_admit_selector_over`)."""
+    return meta_admit_selector_over(e, keys, values, clone^, List[MetaNested](), nested)
+
+
+def selector_mode(name: String) -> Int:
+    """The selector a schema estimator of the RFE kind is (lane w550-a2; x_prep/rfe_fit_words.mojo RFE_MODE_*), by its
+    class name: SelectFromModel, RFECV, SequentialFeatureSelector, else RFE. A few compares, once per admission."""
+    if name == "SelectFromModel":
+        return RFE_MODE_FROM_MODEL
+    if name == "RFECV":
+        return RFE_MODE_CV
+    if name == "SequentialFeatureSelector":
+        return RFE_MODE_SEQUENTIAL
+    return RFE_MODE_RFE
+
+
+def meta_admit_selector_over(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var clone: MetaNested,
+                             var carriers: List[MetaNested], mut nested: List[MetaNested]) raises -> MemberPlan:
+    """THE RFE KIND's admission over its estimator's clone, for RFE and the selectors on its body (lane w550-a2): the
+    counts' words (RFE and RFECV read step; SelectFromModel and SequentialFeatureSelector eliminate by no step: half,
+    step 1, never read), the getter, the selector's tail (`_selector_tail`: its words, or its refusal kept for the fit,
+    as int()'s are), then `_admit_rfe_with` with `carriers` (RFECV's / SequentialFeatureSelector's cross-validation
+    carrier, the fit-time admission's: base plan 1) after the clone. Once per construction or fit-time admission."""
+    var mode = selector_mode(e.name)
     var g = _given(e, keys, values, String("importance_getter"))
     # a getter that is not a str is refused by its fit stage (core/schema/ensemble_select.json), in the door's words
     var getter = g.text.copy() if g.kind == SCHEMA_VALUE_TEXT else String("auto")
     var door = String("")
     var door_at = 0
-    var words = List[Float64](length=6, fill=0.0)
+    var words: List[Float64] = [Float64(RFE_SELECT_HALF), 0.0, 0.0, 0.0, 0.0, 1.0]
+    if mode == RFE_MODE_RFE or mode == RFE_MODE_CV:
+        try:
+            words = _rfe_counts(e, keys, values)
+        except error:
+            door = String(error)  # int()'s words, raised by FIT after X, before n_features_to_select is resolved
+            door_at = META_RFE_DOOR_COUNTS
+    var tail = List[Float64]()
+    if mode != RFE_MODE_RFE:
+        var late = String("")
+        try:
+            tail = _selector_tail(e, keys, values, clone, mode, late)
+        except error:
+            # the selector's own refusal of a parameter value (scikit-learn's `_parameter_constraints`, checked by its
+            # fit), raised by FIT
+            if door_at == 0:
+                door = String(error)
+                door_at = META_RFE_DOOR_COUNTS
+            tail = List[Float64](length=6, fill=0.0)
+            tail[0] = Float64(mode)
+        if late.byte_length() > 0 and door_at == 0:
+            # a threshold string `_calculate_threshold` refuses: scikit-learn's fit succeeds and the read of the mask
+            # raises (transform, inverse_transform, get_support, threshold_): ensemble/ensemble_member.mojo
+            # META_RFE_DOOR_MASK
+            door = late^
+            door_at = META_RFE_DOOR_MASK
+    if mode == RFE_MODE_CV and len(carriers) == 0 and door_at != META_RFE_DOOR_COUNTS:
+        # RFECV's construction (or a loaded model's): its scorer and splitter from its saved parameters
+        carriers.append(_construction_carrier(keys, values, clone))
+    return _admit_rfe_with(clone^, getter, door^, door_at, words^, nested, tail^, carriers^)
+
+
+def selector_carrier_keys(keys: List[String], values: List[SchemaValue], cv_mode: Bool, classifier: Bool,
+                          mut carrier_keys: List[String], mut carrier_values: List[SchemaValue]):
+    """THE CARRIER'S NAMED VALUES, ONE BODY (lane w550-a2a; its users: the construction carrier of an RFECV,
+    `_construction_carrier`, and the fit-time carrier of RFECV and SequentialFeatureSelector, ensemble/
+    meta_admit_named.mojo `_selector_renew`): a GridSearchCV over the selector's estimator with its cv, scoring and
+    n_jobs and refit=False. THE SCORER (scikit-learn 1.9.1 _rfe.py `RFECV._get_scorer`): RFECV's scoring None is
+    "accuracy" for a classifier and "r2" otherwise, never the estimator's own score; SequentialFeatureSelector hands its
+    scoring to cross_val_score as given (None: the estimator's own score, the search's None). Once per admission."""
+    var default_scoring = String("accuracy") if classifier else String("r2")
+    var scored = False
+    for i in range(len(keys)):  # small-loop(the selector's named values: its estimator, cv, scoring, n_jobs)
+        ref key = keys[i]
+        if key == "estimator" or key == "cv" or key == "scoring" or key == "n_jobs":
+            carrier_keys.append(key.copy())
+            if key == "scoring" and cv_mode and values[i].kind == SCHEMA_VALUE_NONE:
+                carrier_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, default_scoring.copy()))
+            else:
+                carrier_values.append(values[i].copy())
+            if key == "scoring":
+                scored = True
+    if cv_mode and not scored:
+        carrier_keys.append(String("scoring"))
+        carrier_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, default_scoring.copy()))
+    carrier_keys.append(String("refit"))
+    carrier_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+
+
+def meta_free_named(handle: Int):
+    """Free a C state an admission made by name (its member FREE, then its state-table entry, as the C free does); a
+    refusal is dropped (the admission's own is reported). One body for the selectors' carriers."""
+    if handle == 0:
+        return
     try:
-        words = _rfe_counts(e, keys, values)
+        var found = member_state_find(handle)
+        var free = MemberCall(found[].plan.route, found[].state)
+        _ = member_call(found[].plan.member, MEMBER_OP_FREE, free)
+        member_state_release(handle)
+    except:
+        pass
+
+
+def _construction_carrier(keys: List[String], values: List[SchemaValue], clone: MetaNested) raises -> MetaNested:
+    """RFECV's CONSTRUCTION CARRIER (lane w550-a2a): the GridSearchCV over its estimator with its cv and scoring
+    (`selector_carrier_keys`), made by name and taken as a nested clone (its construction plan: the scorer and
+    splitter words), its C state freed. Base plan 1 of every RFECV state made from this plan, so a state that was never
+    fitted in this process (a loaded model) scores as a fitted one does (`_call_rfe` RFECV.score), as a loaded
+    GridSearchCV scores from its construction plan; each fit admits a fresh carrier over it
+    (ensemble/meta_admit_named.mojo `_selector_renew`). Once per construction."""
+    var index = schema_find(String("GridSearchCV"))
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
+    var carrier_keys = List[String]()
+    var carrier_values = List[SchemaValue]()
+    selector_carrier_keys(keys, values, True, clone.classifier(), carrier_keys, carrier_values)
+    var handle = meta_named_state(index, carrier_keys, carrier_values)
+    try:
+        var nested = meta_nested_of_handle(handle, 0, True)
+        meta_free_named(handle)
+        return nested^
     except error:
-        door = String(error)  # int()'s words, raised by FIT after X, before n_features_to_select is resolved
-        door_at = META_RFE_DOOR_COUNTS
-    return _admit_rfe_with(clone^, getter, door^, door_at, words^, nested)
+        meta_free_named(handle)
+        raise error^
+
+
+def _isclose_one(v: Float64) -> Bool:
+    """numpy's isclose(v, 1.0) (rtol 1e-5, atol 1e-8)."""
+    return abs(v - 1.0) <= 1e-8 + 1e-5
+
+
+def _clone_value(clone: MetaNested, name: String) -> SchemaValue:
+    """The clone's own named value `name` (its settings as given), else None."""
+    for i in range(len(clone.keys)):  # small-loop(the nested estimator's named values)
+        if clone.keys[i] == name:
+            return clone.values[i].copy()
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _all_close_one(v: SchemaValue) -> Bool:
+    """Every value of an l1_ratio setting (a number or a list) isclose to 1."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_BOOL or v.kind == SCHEMA_VALUE_FLOAT:
+        return _isclose_one(_number(v, 0.0))
+    if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+        if len(v.numbers) == 0:
+            return False
+        for i in range(len(v.numbers)):  # small-loop(the setting's values)
+            if not _isclose_one(v.numbers[i]):
+                return False
+        return True
+    return False
+
+
+def _l1_default(clone: MetaNested) -> Bool:
+    """scikit-learn's `_calculate_threshold` with threshold None, the part known before the fit: 1e-5 for penalty 'l1',
+    a Lasso, or an ElasticNet or LogisticRegression whose l1_ratio isclose 1. An ElasticNetCV is decided by its FITTED
+    l1_ratio_ (SELECT_THRESHOLD_FITTED_L1, `_selector_tail`); a LogisticRegressionCV's fitted l1_ratio_ is None here
+    (only its l2 penalty is implemented: core/schema/xlinear.json), which is not close to 1, so it takes 'mean' unless
+    its penalty is 'l1'. Everything else: 'mean'."""
+    var penalty = _clone_value(clone, String("penalty"))
+    if penalty.kind == SCHEMA_VALUE_TEXT and penalty.text == "l1":
+        return True
+    if clone.name.find("Lasso") >= 0:
+        return True
+    if clone.name == "ElasticNet" or clone.name == "LogisticRegression":
+        var r = _clone_value(clone, String("l1_ratio"))
+        return r.kind != SCHEMA_VALUE_NONE and _all_close_one(r)
+    return False
+
+
+def _float_text(text: String) raises -> Float64:
+    """Python's float(text) in its words (`schema_parse_float`)."""
+    var parsed = schema_parse_float(text)
+    if not parsed.ok:
+        raise Error("ValueError: could not convert string to float: " + py_str_repr(text))
+    return parsed.number
+
+
+def _threshold_words(text: String, mut words: List[Float64]) raises:
+    """A str threshold as `_calculate_threshold` reads it, into [kind, scale, number]: 'mean' / 'median', or
+    '<scale>*<reference>' (one '*': Python's two-name unpacking; float() of the stripped scale; the stripped reference
+    'mean' or 'median'), in scikit-learn's words otherwise."""
+    var star = text.find("*")
+    if star < 0:
+        if text == "mean":
+            words[0] = Float64(SELECT_THRESHOLD_MEAN)
+        elif text == "median":
+            words[0] = Float64(SELECT_THRESHOLD_MEDIAN)
+        else:
+            raise Error("ValueError: Expected threshold='mean' or threshold='median' got " + text)
+        return
+    var parts = text.split("*")
+    if len(parts) != 2:
+        raise Error("ValueError: too many values to unpack (expected 2, got " + String(len(parts)) + ")")
+    words[1] = _float_text(String(String(parts[0]).strip()))
+    var reference = String(String(parts[1]).strip())
+    if reference == "median":
+        words[0] = Float64(SELECT_THRESHOLD_MEDIAN)
+    elif reference == "mean":
+        words[0] = Float64(SELECT_THRESHOLD_MEAN)
+    else:
+        raise Error("ValueError: Unknown reference: " + reference)
+
+
+def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], clone: MetaNested,
+                   mode: Int, mut late: String) raises -> List[Float64]:
+    """The selector's tail words (ensemble/ensemble_member.mojo META_RFE_P0 note) from its checked named values (the
+    schema's stages refused every value of a wrong type or range in scikit-learn's words): SelectFromModel's threshold
+    (None resolved by the estimator: `_l1_default`), norm_order and max_features (prefit=True refused in words: the
+    selector fits a clone of its estimator); RFECV's min_features_to_select; SequentialFeatureSelector's
+    n_features_to_select, tol and direction. Once per admission."""
+    var tail: List[Float64] = [Float64(mode)]
+    if mode == RFE_MODE_FROM_MODEL:
+        # prefit=True stays refused, in words naming the supported form (lane w550-a2a, audited): a META kind holds no
+        # fitted nested state handed in by the caller. The one copy of a fitted state into a new nested state is the
+        # saved-model save body then its load body (core/archive_member_*.mojo), which no META kind runs today:
+        # ensemble/meta_admit.mojo "PREFIT ... IS NOT HERE" (CalibratedClassifierCV's cv='prefit' and StackingClassifier's
+        # are refused the same way). The conformal wrappers' prefit (conformal/conformal_member.mojo
+        # `_conformalize_estimator`) holds a C state of its own, a different owner, not the META plan store.
+        if _truthy(_given(e, keys, values, String("prefit"))):
+            raise Error("NotImplementedError: mojolearn: SelectFromModel(prefit=True) is not supported: fit the "
+                        + "selector with prefit=False (it fits a clone of the estimator on the data given to fit)")
+        var t = _given(e, keys, values, String("threshold"))
+        var words: List[Float64] = [Float64(SELECT_THRESHOLD_NUMBER), 1.0, 0.0]
+        if t.kind == SCHEMA_VALUE_NONE:
+            if _l1_default(clone):
+                words[2] = 1e-5
+            elif clone.name == "ElasticNetCV":
+                words[0] = Float64(SELECT_THRESHOLD_FITTED_L1)  # its fitted l1_ratio_ decides (x_prep `_from_model_run`)
+            else:
+                words[0] = Float64(SELECT_THRESHOLD_MEAN)
+        elif t.kind == SCHEMA_VALUE_TEXT:
+            try:
+                _threshold_words(t.text, words)
+            except error:
+                late = String(error)  # raised where scikit-learn reads the mask, not by the fit (the caller)
+                words = [Float64(SELECT_THRESHOLD_NUMBER), 1.0, 0.0]
+        else:
+            words[2] = _number(t, 0.0)
+        for i in range(3):  # small-loop(the threshold's three words)
+            tail.append(words[i])
+        # scikit-learn's constraints: norm_order an int <= -1 or >= 1, or +-inf; max_features None or an int >= 0
+        var no = _given(e, keys, values, String("norm_order"))
+        var order = _number(no, 0.0)
+        var integral = no.kind == SCHEMA_VALUE_INT or no.kind == SCHEMA_VALUE_BOOL
+        if not ((integral and (order <= -1.0 or order >= 1.0)) or (no.kind == SCHEMA_VALUE_FLOAT and isinf(order))):
+            raise Error("ValueError: The 'norm_order' parameter of SelectFromModel must be an int in the range "
+                        + "(-inf, -1], an int in the range [1, inf) or a float among {inf, -inf}. Got "
+                        + schema_repr(no) + " instead.")
+        tail.append(order)
+        var m = _given(e, keys, values, String("max_features"))
+        if m.kind == SCHEMA_VALUE_NONE:
+            tail.append(-1.0)
+        elif (m.kind == SCHEMA_VALUE_INT or m.kind == SCHEMA_VALUE_BOOL) and m.integer >= 0:
+            tail.append(Float64(Int(m.integer)))
+        else:
+            raise Error("ValueError: The 'max_features' parameter of SelectFromModel must be an int in the range "
+                        + "[0, inf), a callable or None. Got " + schema_repr(m) + " instead.")
+    elif mode == RFE_MODE_CV:
+        tail.append(Float64(_py_int(_given(e, keys, values, String("min_features_to_select")))))
+    elif mode == RFE_MODE_SEQUENTIAL:
+        # scikit-learn's constraints, in its words: n_features_to_select 'auto', a float in (0, 1] or an int > 0; tol
+        # None or a finite float; direction 'forward' or 'backward'
+        var nf = _given(e, keys, values, String("n_features_to_select"))
+        var nf_ok = ((nf.kind == SCHEMA_VALUE_TEXT and nf.text == "auto")
+                     or (nf.kind == SCHEMA_VALUE_FLOAT and nf.number > 0.0 and nf.number <= 1.0)
+                     or ((nf.kind == SCHEMA_VALUE_INT or nf.kind == SCHEMA_VALUE_BOOL) and nf.integer > 0))
+        if not nf_ok:
+            raise Error("ValueError: The 'n_features_to_select' parameter of SequentialFeatureSelector must be a str "
+                        + "among {'auto'}, a float in the range (0.0, 1.0] or an int in the range (0, inf). Got "
+                        + schema_repr(nf) + " instead.")
+        if nf.kind == SCHEMA_VALUE_TEXT:
+            tail.append(Float64(META_SFS_AUTO))
+            tail.append(0.0)
+        elif nf.kind == SCHEMA_VALUE_FLOAT:
+            tail.append(Float64(META_SFS_FRACTION))
+            tail.append(nf.number)
+        else:
+            tail.append(Float64(META_SFS_COUNT))
+            tail.append(Float64(Int(nf.integer)))
+        var tol = _given(e, keys, values, String("tol"))
+        var tol_ok = (tol.kind == SCHEMA_VALUE_NONE or tol.kind == SCHEMA_VALUE_INT or tol.kind == SCHEMA_VALUE_BOOL
+                      or (tol.kind == SCHEMA_VALUE_FLOAT and not isnan(tol.number) and not isinf(tol.number)))
+        if not tol_ok:
+            raise Error("ValueError: The 'tol' parameter of SequentialFeatureSelector must be None or a float in the "
+                        + "range (-inf, inf). Got " + schema_repr(tol) + " instead.")
+        tail.append(0.0 if tol.kind == SCHEMA_VALUE_NONE else 1.0)
+        tail.append(0.0 if tol.kind == SCHEMA_VALUE_NONE else _number(tol, 0.0))
+        var direction = _given(e, keys, values, String("direction"))
+        if not (direction.kind == SCHEMA_VALUE_TEXT and (direction.text == "forward" or direction.text == "backward")):
+            raise Error("ValueError: The 'direction' parameter of SequentialFeatureSelector must be a str among "
+                        + "{'forward', 'backward'}. Got " + schema_repr(direction) + " instead.")
+        tail.append(1.0 if direction.text == "backward" else 0.0)
+    return tail^
 
 
 def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var door_at: Int,
-                    var words: List[Float64], mut nested: List[MetaNested]) raises -> MemberPlan:
+                    var words: List[Float64], mut nested: List[MetaNested], var tail: List[Float64],
+                    var carriers: List[MetaNested]) raises -> MemberPlan:
     """THE RFE KIND's admission tail over its estimator's clone (unchanged but for the search mark): a search clone
-    marks the plan's flag word (NEW word 2, read by no RFE path; core/meta_words.mojo `meta_rfe_renews`)."""
+    marks the plan's flag word (NEW word 2, read by no RFE path; core/meta_words.mojo `meta_rfe_renews`).
+    Lane w550-a2: the selector's `tail` after the eleven words (empty: RFE), its `carriers` nested after the clone;
+    RFECV and SequentialFeatureSelector mark the flag word too (their carrier is admitted at each fit:
+    ensemble/meta_admit_named.mojo `meta_rfe_renew`); SequentialFeatureSelector reads no importances (its estimator is
+    not admitted for them)."""
+    var mode = Int(tail[0]) if len(tail) > 0 else RFE_MODE_RFE
     var search = clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (clone.plan.kind == META_SEARCH_CLASSIFIER
                                                                    or clone.plan.kind == META_SEARCH_REGRESSOR)
+    if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
+        search = True
     var base = _RfeBase()
     base.classifier = clone.classifier()
     try:
-        if clone.plan.family == MEMBER_FAMILY_ENSEMBLE or getter.find(".") >= 0:
+        if mode == RFE_MODE_SEQUENTIAL:
+            pass  # scored by cross-validation only: no importance source
+        elif clone.plan.family == MEMBER_FAMILY_ENSEMBLE or getter.find(".") >= 0:
             base = _rfe_meta(clone, getter)
         else:
             base = _rfe_leaf(clone, getter)
@@ -528,8 +832,12 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     words.append(1.0 if base.importance_word else 0.0)
     words.append(1.0 if xprep_r3("work") else 0.0)
     words.append(1.0 if (run.dev_store and run.has_ranges) else 0.0)
+    for i in range(len(tail)):  # small-loop(the selector's tail words, lane w550-a2)
+        words.append(tail[i])
     var kind = META_RFE_CLASSIFIER if base.classifier else META_RFE_REGRESSOR
     nested.append(clone^)
+    for i in range(len(carriers)):  # small-loop(the selector's cross-validation carrier: base plan 1)
+        nested.append(carriers[i].copy())
     # the plan store entry adopts the clone's own clones (a nested META's); on a raise everything is released
     var plan = meta_admit_plan(kind, 1.0 if search else 0.0, 0, 0, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())

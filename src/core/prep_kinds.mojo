@@ -32,6 +32,20 @@ comptime PREP_KIND_SCRUBLET = 19
 
 comptime SELECT_KIND_VARIANCE = 0
 comptime SELECT_KIND_KBEST = 1
+# lane w550-a2: the univariate selectors on SelectKBest's body (x_prep/select_member.mojo; their rule is word 8, the
+# mode, x_prep/select_rule.mojo SELECT_MODE_*): SelectPercentile, SelectFpr, SelectFdr, SelectFwe and
+# GenericUnivariateSelect, kinds 1 .. 6 all univariate (`select_kind_univariate`)
+comptime SELECT_KIND_PERCENTILE = 2
+comptime SELECT_KIND_FPR = 3
+comptime SELECT_KIND_FDR = 4
+comptime SELECT_KIND_FWE = 5
+comptime SELECT_KIND_GENERIC = 6
+
+
+@always_inline
+def select_kind_univariate(kind: Int) -> Bool:
+    """SelectKBest and the five univariate selectors on its body (kinds 1 .. 6)."""
+    return kind >= SELECT_KIND_KBEST and kind <= SELECT_KIND_GENERIC
 
 # SimpleImputer's strategy words (`ImputerFit.strategy`), moved unchanged from x_prep/prep_encode_imputer_run.mojo (audit
 # layer-ens, 2026-12-10) so model_selection/meta_admit_select.mojo (the IterativeImputer admission) names them without

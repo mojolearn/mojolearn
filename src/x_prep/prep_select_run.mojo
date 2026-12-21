@@ -80,6 +80,11 @@ from core.member_set_run import member_fit_extras_options_clear
 # (only the names this module itself reads: every other importer names core/rfe_source.mojo directly)
 from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, RFE_COMPUTED_ONES, rfe_block_of, rfe_row_of, rfe_final_plan
 from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
+# lane w550-a2: SelectFromModel on RFE's body (RFE_MODE_FROM_MODEL) and its one selection rule
+from x_prep.rfe_fit_words import RFE_MODE_FROM_MODEL
+from x_prep.rfe_fit_words import RfeStepScore  # lane w550-a2a: RFECV's step score, called by each round
+from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_FITTED_L1
+from x_prep.select_rule import select_importance_norm, select_threshold, select_model_support
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime SEL_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -662,20 +667,106 @@ def _rfe_run_settled(plan: RfeFitPlan, program: ClsProgram, sources: List[ClsBor
 
 
 def _rfe_round_fit(plan: RfeFitPlan, member: MemberPlan, block: Int, nsup: Int, mut notices: List[Float64],
-                   mut rows: Int, columns: Int) raises -> List[Float32]:
+                   mut rows: Int, columns: Int, feat: List[Int32], mut result: RfeFitResult) raises -> List[Float32]:
     """One elimination round's fit of a new member state of `member` (the plan, or the round's own seeded copy,
-    `RfeFitPlan.seeded`) on the (n, nsup) block: its importances; the state freed."""
+    `RfeFitPlan.seeded`) on the (n, nsup) block: its importances; the state freed. With a step score (RFECV, lane
+    w550-a2a: `RfeFitPlan.step_score_at`, scikit-learn's `step_score(estimator, features)` inside `RFE._fit`) the
+    fitted state is scored first, while its block is alive, and the score and the round's column ids `feat` (nsup
+    words) go to the result; the state is freed as before, so nothing is kept per round but its score and its ids.
+    One compare per round otherwise."""
     var call = member_new(member)
     var words = List[Float32]()
     try:
         words = rfe_member_importances(member, call, block, plan.n, nsup, plan.y, plan.y_dtype, plan.block,
                                        plan.squared, notices, rows, plan.extras, columns, plan.hops)
+        if plan.step_score_at != 0:
+            var score = MutPointer[RfeStepScore, MutUntrackedOrigin](unsafe_from_address=plan.step_score_at)[]
+            result.step_scores.append(score(plan.step_context, Int(UnsafePointer(to=member)), call.state,
+                                            Int(feat.unsafe_ptr()), nsup))
+            result.step_columns.append(feat.copy())
     finally:
         member_free(member, call)
     return words^
 
 
+def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
+    """SelectFromModel.fit on RFE's body (RFE_MODE_FROM_MODEL, lane w550-a2; scikit-learn's `fit` and
+    `_get_support_mask`): no elimination round; ONE fit of a new member state of the estimator (its seeded copy when it
+    draws from a stream) on every column, its importances read by the round's own export (`rfe_member_importances`:
+    the same source, block and getter as RFE's rounds), then x_prep/select_rule.mojo: the importances' norm over the
+    rows of a coefficient block (`norm_order`), the threshold (`threshold_*`) and the max_features cut. The fitted state
+    is the final estimator (estimator_, fitted on every column, as scikit-learn's), made to own its rows. Once per fit;
+    the rule's work is over the d features."""
+    var n = plan.n
+    var d = plan.d
+    if plan.x_index != 0:
+        raise Error("member ABI: SelectFromModel reads X as one host block (no row index)")
+    if plan.refusal.byte_length() > 0:
+        raise Error(plan.refusal.copy())  # a kind with no importance block: refused before the fit
+    var member = plan.seeded[0].copy() if len(plan.seeded) > 0 else plan.member.copy()
+    var ids = List[Int32]()
+    if plan.extras.eval_rows > 0:
+        # a held-out X's columns are every column (`member_fit_extras_apply` reads the ids when it is given)
+        ids = List[Int32](length=d, fill=Int32(0))
+        for j in range(d):  # driver-loop: over the columns (their ids, once per fit given a held-out set)
+            ids[j] = Int32(j)
+    var result = RfeFitResult()
+    var call = member_new(member)
+    try:
+        var notices = List[Float64]()
+        var rows = 1
+        var words = rfe_member_importances(member, call, plan.x, n, d, plan.y, plan.y_dtype, plan.block, plan.squared,
+                                           notices, rows, plan.extras, Int(ids.unsafe_ptr()) if len(ids) > 0 else 0,
+                                           plan.hops)
+        _ = len(ids)  # read by the fit through its address
+        if len(notices) > 0:
+            result.notices.append(notices^)
+        var importances = select_importance_norm(words, rows, d, plan.norm_order)
+        var kind = plan.threshold_kind
+        var number = plan.threshold_number
+        if kind == SELECT_THRESHOLD_FITTED_L1:
+            # threshold None over an ElasticNetCV: the FITTED l1_ratio_ (its SCALARS word 2), read once per fit
+            var out = MemberCall(member.route, call.state)
+            out.block = MEMBER_BLOCK_SCALARS
+            _ = member_call(member.member, MEMBER_OP_EXPORT, out)
+            if out.dst.dtype != MEMBER_F64 or out.dst.rows * out.dst.cols < 3:
+                raise Error("RuntimeError: mojolearn core: the ElasticNetCV's fitted l1_ratio_ is not readable")
+            var ratio = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=out.dst.data)[2]
+            if abs(ratio - 1.0) <= 1e-8 + 1e-5:  # numpy's isclose(l1_ratio_, 1.0)
+                kind = SELECT_THRESHOLD_NUMBER
+                number = 1e-5
+            else:
+                kind = SELECT_THRESHOLD_MEAN
+        result.threshold = select_threshold(kind, plan.threshold_scale, number, importances, d)
+        result.support = select_model_support(importances, d, result.threshold, plan.max_features)
+        member_own(member, call.state)
+    except error:
+        member_free(member, call)
+        raise error^
+    result.ranking = List[Float32](length=d, fill=1.0)
+    result.columns = List[Int32](capacity=d)
+    for j in range(d):  # driver-loop: over the fitted support (feature metadata, once per fit)
+        if result.support[j] != 0.0:
+            result.columns.append(Int32(j))
+        else:
+            result.ranking[j] = 2.0
+    result.selected = len(result.columns)
+    result.final_state = call.state
+    result.final_plan = member^
+    return result^
+
+
 def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
+    """RFE.fit over a native member (`_rfe_fit_body`), or SelectFromModel's one fit on RFE's body (`_from_model_run`,
+    RFE_MODE_FROM_MODEL; lane w550-a2). One compare per fit."""
+    if plan.mode == RFE_MODE_FROM_MODEL:
+        return _from_model_run(plan)
+    var result = RfeFitResult()
+    _rfe_fit_body(plan, result)
+    return result^
+
+
+def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
     """RFE.fit over a native member (module note, THE ONE BODY): program 0 stages the first block from the
     all-ones support; each round fits a new member state on the block (`rfe_member_importances`, its
     notices kept), frees it and runs the round's program (`rfe_round_stage`: keys, c2_rfe_step, c2_rfe_rank,
@@ -702,7 +793,6 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     var feat = _rfe_take_i32(first_done, first.ids, d)
     var block = _rfe_take_f32(first_done, first.block, n * d)
     _ = first_done^
-    var result = RfeFitResult()
     var nsup = d
     var fit_round = 0
     while nsup > plan.nsel:  # driver-loop: over elimination rounds (serial by nature: module note)
@@ -718,9 +808,11 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
         # THE SEED OF EVERY NESTED FIT: this round's own plan when the estimator draws from a RandomStream (one length
         # test otherwise, no copy)
         if fit_round < len(plan.seeded):
-            words = _rfe_round_fit(plan, plan.seeded[fit_round], Int(block.unsafe_ptr()), nsup, notices, rows, columns)
+            words = _rfe_round_fit(plan, plan.seeded[fit_round], Int(block.unsafe_ptr()), nsup, notices, rows, columns,
+                                   feat, result)
         else:
-            words = _rfe_round_fit(plan, plan.member, Int(block.unsafe_ptr()), nsup, notices, rows, columns)
+            words = _rfe_round_fit(plan, plan.member, Int(block.unsafe_ptr()), nsup, notices, rows, columns, feat,
+                                   result)
         fit_round += 1
         _ = len(block)  # read through the member's fit above
         if len(notices) > 0:
@@ -769,4 +861,3 @@ def rfe_fit_run(plan: RfeFitPlan) raises -> RfeFitResult:
     result.ranking = ranking^
     result.selected = nsup
     result.columns = feat^
-    return result^

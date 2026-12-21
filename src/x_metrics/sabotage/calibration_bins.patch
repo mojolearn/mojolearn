@@ -1,0 +1,12 @@
+diff --git a/x_metrics/thresholds.mojo b/x_metrics/thresholds.mojo
+--- a/x_metrics/thresholds.mojo
++++ b/x_metrics/thresholds.mojo
+@@ -275,7 +275,7 @@
+     var E = p(q, 3)
+     var inner = p(q, 4) - 1
+     # the first inner edge not below v (edges ascending): the number of inner edges below v
+-    var lo = 0
++    var lo = min(1, inner)  # SABOTAGE coverage-c-calibration-bins (lane w550-a6): calibration_curve's searchsorted counts the first inner edge as below every score, so the first bin's rows land in the second (every column)
+     var hi = inner
+     while lo < hi:
+         var mid = (lo + hi) // 2

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/lda_fit.mojo b/x_decomp/lda_fit.mojo
+--- a/x_decomp/lda_fit.mojo
++++ b/x_decomp/lda_fit.mojo
+@@ -133,7 +133,7 @@ def lda_fit_loop[E: Exec, HIST: Bool = False](mut k: Kit[E], X: Mat, Xh: Mat, mu
+             var Dt = e_step(k, X, ED, nc, a, False, False, draw, none)
+             var bound = perplexity(k, X, Dt, C, a)
+             comptime if HIST:
+-                history_at(a.history)[].add(bound, Float64(i))
++                history_at(a.history)[].add(bound, Float64(i + 1))  # SABOTAGE coverage-c-history-lda-pass (lane w530-t11b, 2026-12-20)
+             if have_last and abs(last - bound) < a.perp_tol:
+                 break
+             last = bound
