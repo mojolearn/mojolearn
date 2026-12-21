@@ -237,6 +237,9 @@ comptime CHOL_BACK_FMA_NO_FTZ = (
     and TARGET_HAS_APPLE_GPU
     and not is_defined["MOJOLEARN_CHOL_BACK_FTZ_ON"]()
 )
+#: The flush flag the back chain passes to the substitution cell (`trsm_step[flush]`): a named constant, so the
+#: call site carries no expression in its parameter list (audit w530-t6a).
+comptime CHOL_BACK_STEP_FLUSH = not CHOL_BACK_FMA_NO_FTZ
 comptime CHOL_BACK_UNROLL = 1 if is_defined["MOJOLEARN_CHOL_BACK_UNROLL_OFF"]() else (
     64 if is_defined["MOJOLEARN_CHOL_BACK_U64"]() else (16 if is_defined["MOJOLEARN_CHOL_BACK_U16"]() else 32)
 )
@@ -603,7 +606,7 @@ def _trsm_upper_ring_kernel_body(
                         lv[u] = lk[q + u]
                         xv[u] = xs[q + u]
                     comptime for u in range(U):
-                        t = trsm_step[not CHOL_BACK_FMA_NO_FTZ](lv[u], ftz(xv[u]), t)
+                        t = trsm_step[CHOL_BACK_STEP_FLUSH](lv[u], ftz(xv[u]), t)
                     q += U
                 while q < cnt:
                     t = trsm_step(lk[q], ftz(xs[q]), t)
@@ -677,7 +680,7 @@ def trsm_upper_staged_kernel(
                             lv[u] = lk[q + u]
                             xv[u] = b.unsafe_load((k + q + u) * nrhs + j)
                         comptime for u in range(U):
-                            t = trsm_step[not CHOL_BACK_FMA_NO_FTZ](lv[u], ftz(xv[u]), t)
+                            t = trsm_step[CHOL_BACK_STEP_FLUSH](lv[u], ftz(xv[u]), t)
                         q += U
                     while q < cnt:
                         t = trsm_step(lk[q], ftz(b.unsafe_load((k + q) * nrhs + j)), t)
