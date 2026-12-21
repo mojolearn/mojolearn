@@ -7,7 +7,9 @@ written for them needs a new import and little else.
 | Task | Functions |
 |---|---|
 | Design a filter | `butter`, `cheby1`, `cheby2`, `firwin`, `get_window` |
+| Convert a filter's form | `zpk2tf`, `zpk2sos`, `sos2tf` |
 | Apply a filter | `lfilter`, `sosfilt`, `filtfilt`, `sosfiltfilt`, `lfilter_zi`, `sosfilt_zi` |
+| Convolve, correlate, detrend | `convolve`, `correlate`, `detrend` |
 | Change the sampling rate | `resample_poly`, `upfirdn` |
 | Spectra | `periodogram`, `welch`, `csd`, `spectrogram`, `stft`, `istft`, `lombscargle` |
 | Multitaper spectra | `dpss`, `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
@@ -31,6 +33,43 @@ print(y)   # [1.      0.5     0.25    0.125   0.0625  0.03125]
 Pass `zi=` to start from a filter state; the call then returns the output and the final state, which
 continues the filter on the next block. For a steep filter, design second-order sections
 (`butter(..., output="sos")`) and apply them with `sosfilt`, or with `sosfiltfilt` for zero phase.
+
+## Convolve, correlate and detrend
+
+`convolve` and `correlate` take arrays of any rank, with SciPy's modes (`'full'`, `'same'`, `'valid'`) and
+methods (`'direct'`, `'fft'`, and `'auto'`, which chooses by SciPy's rule). `detrend` removes the mean or the
+least-squares line, piece by piece between breakpoints. Each output is summed in one fixed order, so the CPU and
+every GPU give the same bits; the answers are float32.
+
+```python
+import numpy as np
+from mojolearn import signal
+
+a = np.array([1.0, 2.0, 3.0])
+v = np.array([0.0, 1.0, 0.5])
+print(signal.convolve(a, v))                                 # [0.  1.  2.5 4.  1.5]
+print(signal.correlate(a, v, "same"))                        # [2.  3.5 3. ]
+print(signal.detrend(np.array([0.0, 1.0, 0.0, 1.0])))       # [-0.2  0.6 -0.6  0.2]
+```
+
+`zpk2tf`, `zpk2sos` and `sos2tf` convert between zeros and poles, transfer functions and second-order sections,
+in float64, with the pairing `butter(..., output="sos")` uses.
+
+## Integrate sampled data
+
+The `mojolearn.integrate` module has SciPy's `trapezoid`, `cumulative_trapezoid` and `simpson` for samples along
+any axis, with sample points `x` or a spacing `dx`. They answer in float64, and every sum is a compensated sum in
+one fixed order, the same on the CPU and every GPU (`metrics.auc` runs the same trapezoid).
+
+```python
+import numpy as np
+from mojolearn import integrate
+
+y = np.array([1.0, 2.0, 3.0])
+print(integrate.trapezoid(y, x=np.array([4.0, 6.0, 8.0])))          # 8.0
+print(integrate.cumulative_trapezoid(y, initial=0))                 # [0.  1.5 4. ]
+print(integrate.simpson(np.arange(10.0), x=np.arange(10.0)))        # 40.5
+```
 
 ## Heartbeats
 

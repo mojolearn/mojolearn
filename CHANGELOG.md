@@ -77,6 +77,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
   sum, and softmax / log_softmax refuse an empty reduction as numpy does.
 
+### Signals and integrals
+
+- **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
+  convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
+  `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the
+  detrend `welch`, `periodogram`, `csd`, `spectrogram` and `stft` already ran; their segments' sums now take the same
+  fixed order of runs of 1024 samples, so their bits change for segments longer than that, on every device together.
+- **`signal.zpk2tf`, `signal.zpk2sos`, `signal.sos2tf`**: the conversions between zeros and poles, transfer functions
+  and second-order sections, in float64; `zpk2sos` takes SciPy's `pairing` (`nearest`, `keep_odd`, `minimal`) and
+  `analog`.
+- **`integrate.trapezoid`, `integrate.cumulative_trapezoid`, `integrate.simpson`** for sampled data along any axis,
+  in float64, every sum compensated and in one fixed order on every device. `metrics.auc`, the uplift curves' areas
+  and the integrated Brier score run the same trapezoid; the integrated Brier score's terms now halve after the
+  product, as the others do, so its bits can change in the last place where a product underflows.
+
 ## 0.9.1
 
 ### Every language, one library
