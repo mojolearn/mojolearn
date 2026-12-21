@@ -3353,10 +3353,15 @@ def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
     return at >= 1 and len(plan.fit_options) > at and plan.fit_options[at] == Float64(classes)
 
 
-def _expand(slot: _SlotPtr, units: Int):
+def _expand(slot: _SlotPtr, units: Int) raises:
     """A unit kind: one copy of the base plan and mask per unit (module
     note, THE UNIT KINDS); unit u's own plan when the admission gave one
     per unit (THE OUTPUT PLANS of a public MultiOutputClassifier fit)."""
+    # (lane w610) a state whose NEW kept no base plan (a refused-first entry, a ridge-only plan) is refused in words
+    # here, once per fit or import, never indexed past the end of its empty lists
+    if units > 0 and (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1):
+        raise Error("RuntimeError: mojolearn: this " + _name(slot[].kind) + " holds no base estimator plan for its "
+                    + String(units) + " fitted copies")
     var own = slot[].kind == META_MULTI_CLASSIFIER and len(slot[].base_plans) == units and units > 1
     slot[].plans = List[MemberPlan](capacity=units)
     slot[].masks = List[Int](capacity=units)
