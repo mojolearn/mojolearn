@@ -203,7 +203,9 @@
   what <- pack$what
   switch(kind,
          json = .sce_resolve(x, pack$value, objects),
-         result = result,
+         # (lane w603a: a CSR record answered for a sparse X (its indptr / indices / data / shape fields) is the sparse
+         # matrix, as the Python front-end's `_pack` "result" wraps one; was written into the slot as the bare list)
+         result = if (is.list(result) && !is.null(result$indptr) && !is.null(result$indices)) .sce_csr(result) else result,
          attr = attribute(model, what),
          # an optional statistic the fit did not make: absent, or answered EMPTY by the core ("empty when there is
          # none"): nothing is written, as the Python front-end does (lane w603: R wrote the empty vector into rowData,
@@ -250,7 +252,10 @@
   slot <- output$slot
   key <- output$key
   if (slot == "assays") {
-    value <- t(as.matrix(item))
+    # (lane w603a: a sparse answer (a Matrix sparse matrix, as .ml_fit answers a sparse X's transform) stays sparse,
+    # cells x genes turned genes x cells, as the Python front-end writes a sparse X as it came; was t(as.matrix(item)),
+    # which made every sparse assay dense)
+    value <- if (methods::is(item, "sparseMatrix")) Matrix::t(item) else t(as.matrix(item))
     dimnames(value) <- dimnames(x)
     return(SummarizedExperiment::`assay<-`(x, key, value = value))
   }
