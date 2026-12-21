@@ -97,6 +97,7 @@ from randstreams.stream_admit import (
     RsArg, rs_scalar_arg, rs_draw_shape, rs_count_of, rs_arg_finite32, rs_check_positive, rs_check_non_negative,
     rs_check_unit_interval, rs_check_lam, rs_check_binomial_n, rs_check_dirichlet_alpha,
 )
+from randstreams.stream_admit import rs_shaped_arg  # lane w560-array-params: a parameter's true shape
 # lane w530-t18: the parameterised draws (randstreams/draws.mojo), the factor's bodies and the notice of check_valid
 from randstreams.stream import rs_gamma_consts, rs_poisson_consts, rs_permutation_half, rs_t_shape
 from randstreams.draws import (
@@ -752,12 +753,17 @@ def randstream_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
 # per call the option words read once, one pass over each parameter's elements (the checks, the float32 rounding and
 # the hoisted consts, on the host cores where a parameter can be large), the output buffer, one RsDraw; nothing per
 # element here.
-# RANK (audit w530-t18a): a parameter array is a scalar, a vector or a matrix because the C interface's array value is
-# one: its count and columns words are all that reach this member. An array of three or more dimensions is NOT
-# refused here, because nothing of its rank arrives: capi/mojolearn_core_capi.mojo `_strided_value` takes a float array
-# of rank 3 .. 8 as the matrix (its first axis, the rest flattened), the X_STEPS form the forecasters read. Refusing
-# it in NumPy's terms needs that rank carried to the member (a word of the value the packer writes beside cols_word):
-# a change of the shared core named in the audit's report, not made in this family.
+# RANK AND DTYPE (lane w560-array-params; was audit w530-t18a's note that nothing of a parameter's rank or element type
+# arrived here, so a 3-D lam was read as a matrix and an integer `a` came back as float64). Each array-like keyword's
+# row asks the packer for its RANK (core/schema/randstream.json "rank_word"; core/member_schema.mojo `_array_pack`):
+# the rank at that word, the extents after the elements in the tail, so the tail of an array keyword is count + rank
+# words (`_Tail` sums both words). A parameter of ANY rank NumPy accepts is read with its true shape (`_arg` ->
+# randstreams/stream_admit.mojo `rs_shaped_arg`) and broadcast by NumPy's rule (`rs_draw_shape`); when any parameter
+# has three or more dimensions the parameters (and their hoisted consts) are laid out to the output's shape once per
+# call on the host cores (`_widen`), so the draws' units keep their (rows, cols) form (randstreams/draws.mojo
+# BROADCASTING) and a call of vectors and matrices pays nothing more. choice's `a` and `p` also ask for their ELEMENT
+# TYPE ("dtype_word"): an integer or bool `a` travels as its int64 bits and comes back in its own dtype
+# (`_choice_narrow`), a float32 one as float32; p's sum-to-one tolerance is NumPy's for p's dtype.
 
 comptime RS_Q_BETA = 13
 comptime RS_Q_BINOMIAL = 14
@@ -816,25 +822,132 @@ struct _Tail(Movable):
         return at
 
 
+#: the element types of the one dtype table (core/member_dtypes.mojo; MOJOLEARN_DTYPE_*) this family reads by number
+comptime RS_DT_F32 = 0
+comptime RS_DT_F64 = 1
+comptime RS_DT_F16 = 6
+comptime RS_DT_BF16 = 7
+
+
+@always_inline
+def _rs_int_dtype(dtype: Int) -> Bool:
+    """An integer or bool element type (I32 2, I64 3, U8 4, U32 9, I8 10, BOOL 16, I16 17, U16 18, U64 19, BOOL32
+    22): the packer sends such an array's elements as their int64 bits (core/member_schema.mojo `_dtype_is_integer`)."""
+    return (dtype == 2 or dtype == 3 or dtype == 4 or dtype == 9 or dtype == 10 or dtype == 16 or dtype == 17
+            or dtype == 18 or dtype == 19 or dtype == 22)
+
+
 def _arg(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default: Float64, who: String,
-         name: String) raises -> RsArg:
-    """The array-like keyword at base word m (module note), its tail taken in order."""
+         name: String, rank_at: Int) raises -> RsArg:
+    """The array-like keyword at base word m (module note), its tail taken in order; its rank at word `rank_at`."""
+    var raw = List[UInt64]()
+    return _arg_typed(o, tail, m, has_default, default, who, name, rank_at, -1, raw)
+
+
+def _arg_typed(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default: Float64, who: String,
+               name: String, rank_at: Int, dtype_at: Int, mut raw: List[UInt64]) raises -> RsArg:
+    """`_arg` of a keyword whose row also sends its element type at word `dtype_at` (-1: none, float64): an integer
+    array's tail words are its int64 bits (the values read as their float64), and `raw` receives the tail words as
+    given (choice's gather moves them unchanged). The rank's extents follow the elements (module note RANK AND DTYPE)."""
     var form = Int(o.word(m, 0.0))
     if form == RS_FORM_NUMBER:
         return rs_scalar_arg(o.word(m + 1, 0.0))
     if form == RS_FORM_ARRAY:
         var cnt = Int(o.word(m + 2, 0.0))
-        var cols = Int(o.word(m + 3, 0.0))
+        var rank = Int(o.word(rank_at, 0.0))
+        var ints = dtype_at >= 0 and _rs_int_dtype(Int(o.word(dtype_at, Float64(RS_DT_F64))))
         var src = _F64P(unsafe_from_address=tail.take(cnt))
         var vals = List[Float64](capacity=cnt)
+        if dtype_at >= 0:
+            raw = List[UInt64](capacity=cnt)
         for k in range(cnt):  # driver-loop: over one parameter's elements, once per call
-            vals.append(src[k])
-        if cols > 0:
-            return RsArg(vals^, 2, cnt // cols, cols)
-        return RsArg(vals^, 1, 1, cnt)
+            var w = src[k]
+            vals.append(Float64(bitcast[DType.int64](w)) if ints else w)
+            if dtype_at >= 0:
+                raw.append(bitcast[DType.uint64](w))
+        if rank < 1 or rank > 8:
+            raise Error("member ABI: a RANDSTREAM call's " + name + " has rank " + String(rank))
+        var ext_src = _F64P(unsafe_from_address=tail.take(rank))
+        var extents = List[Int](capacity=rank)
+        for k in range(rank):  # driver-loop: over the parameter's rank (at most eight)
+            extents.append(Int(ext_src[k]))
+        return rs_shaped_arg(vals^, extents^, who, name)
     if has_default:
         return rs_scalar_arg(default)
     raise _missing(who, name)
+
+
+def _expanded(values: List[Float32], width: Int, pdims: List[Int], shape: List[Int], n: Int) -> List[Float32]:
+    """A parameter's words (`width` per element: 1 its values, 2 / 8 its hoisted consts) laid out to the output's
+    `shape` of n elements by NumPy's broadcast (aligned from the last axis; an extent of 1 repeats): output element e
+    reads the parameter element of its index. Once per call that has a parameter of three or more dimensions
+    (`_widen`), on the host cores; nothing for any other call."""
+    var r = len(shape)
+    var pr = len(pdims)
+    var stride = List[Int](length=max(r, 1), fill=0)
+    var run = 1
+    for k in range(pr - 1, -1, -1):  # driver-loop: over the parameter's rank (at most eight)
+        if pdims[k] != 1:
+            stride[r - pr + k] = run
+        run *= pdims[k]
+    var out = List[Float32](unsafe_uninit_length=max(n * width, 1))
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr()))
+    var ext = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(shape.unsafe_ptr()))
+    var step = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(stride.unsafe_ptr()))
+    var tasks = max(host_predict_task_count_work(n, n * r), 1)
+    var chunk = host_predict_chunk(n, tasks) if n > 0 else 1
+
+    def task(t: Int) {imm src, imm dst, imm ext, imm step, imm r, imm n, imm width, imm chunk}:
+        for e in range(t * chunk, min((t + 1) * chunk, n)):  # this task's output elements
+            var rest = e
+            var at = 0
+            for ax in range(r - 1, -1, -1):  # small-loop(the output's axes: at most eight)
+                at += (rest % ext[ax]) * step[ax]
+                rest //= ext[ax]
+            for w in range(width):  # small-loop(the words of one parameter element)
+                dst[e * width + w] = src[at * width + w]
+
+    if n > 0:
+        host_parallelize(task, tasks)
+    _ = len(values)
+    _ = len(shape)
+    _ = len(stride)
+    return out^
+
+
+def _wide(a: RsArg, b: RsArg) -> Bool:
+    """A call with a parameter of three or more dimensions (`_widen` lays its parameters out)."""
+    return a.rank >= 3 or b.rank >= 3
+
+
+def _widen(mut q: RsDraw, shape: List[Int], n: Int, a: RsArg, b: RsArg):
+    """A call with a parameter of three or more dimensions (module note RANK AND DTYPE): every array parameter (`a` the
+    p0 / c0 words, `b` the p1 / c1 words; a scalar stays one element) and its hoisted consts laid out to the output's
+    shape, read as (n / oc) x oc with the output's rows the same, so the units' (rows, cols) broadcast reads element e
+    at e. Once per such call."""
+    if n <= 0:
+        return
+    var oc = max(shape[len(shape) - 1], 1)
+    var rows = n // oc
+    if a.rank > 0:
+        var k = a.count()
+        var w0 = len(q.c0) // k if k > 0 and len(q.c0) >= k else 0
+        q.p0 = _expanded(q.p0, 1, a.dims(), shape, n)
+        if w0 > 0:
+            q.c0 = _expanded(q.c0, w0, a.dims(), shape, n)
+        q.r0 = rows
+        q.k0 = oc
+    if b.rank > 0:
+        var k = b.count()
+        var w1 = len(q.c1) // k if k > 0 and len(q.c1) >= k else 0
+        q.p1 = _expanded(q.p1, 1, b.dims(), shape, n)
+        if w1 > 0:
+            q.c1 = _expanded(q.c1, w1, b.dims(), shape, n)
+        q.r1 = rows
+        q.k1 = oc
+    q.oc = oc
+    q.orows = rows
 
 
 def _tail_dims(o: _Options, mut tail: _Tail, given_at: Int, count_at: Int, mut dims: List[Int]) raises -> Bool:
