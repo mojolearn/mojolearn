@@ -79,7 +79,7 @@ def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff:
         var p = SomParams(n, d, xdim, ydim, _word(pp, 4), _word(pp, 5), _word(pp, 6), _word(pp, 7) != 0,
                           _word(pp, 8) != 0, _word(pp, 9), UInt64(_word(pp, 10)),
                           _word(pp, 11) != 0 or operation == FLOWSOM_FIT, has_imp, _real(ff, 0), _real(ff, 1),
-                          _real(ff, 2), _real(ff, 3))
+                          _real(ff, 2), _real(ff, 3), _word(aa, 5))  # address 5: store_history (lane w530-t11b)
         if p.rlen < 1 or p.mst < 1:
             raise Error("flowsom ABI: rlen and mst must be positive")
         if operation == FLOWSOM_SOM:

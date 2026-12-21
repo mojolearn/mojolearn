@@ -2337,14 +2337,22 @@ def _som_fit(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: FlowSOM: each repetition draws int(xdim * ydim * resample_proportion) = "
                 + String(ms) + " codes, fewer than 2 or than K = " + String(k_inner))
         linkage = Int(w[23])
+    # store_history (lane w530-t11b): the FIT option word 0 (SelfOrganizingMap's), read once per fit; batch training
+    # one row per epoch (rlen x mst), online one row; kept in a local table until the slot's blocks are replaced below
+    var fit_history = FitHistory()
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        fit_history.begin(2, 1 if w[11] != 0.0 else max(Int(w[3]), 1) * max(Int(w[4]), 1))
+        history = fit_history.address()
     var request = FlowsomRequest(call[].x.data, Int(codes.unsafe_ptr()) if len(codes) > 0 else 0,
         Int(importance.unsafe_ptr()) if len(importance) > 0 else 0, 0, n, d, xdim, ydim, Int(w[3]), Int(w[4]),
         Int(w[9]), Int(w[10]), Int(w[11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
-        w[5], w[6], w[7], w[8])
+        w[5], w[6], w[7], w[8], history)
     var result = FlowsomResultSlot()
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_FIT if flowsom else FLOWSOM_SOM, request, result)
     _ = len(codes)  # read through the request's addresses above
     slot[].clear()
+    slot[].history = fit_history^  # the fit's rows (none unless asked)
     swap(slot[].centers, result.storage[0].codes)
     swap(slot[].importance, importance)
     if mapped:
@@ -2394,7 +2402,7 @@ def _som_predict(slot: _Slot, call: _Call) raises:
     var request = FlowsomRequest(call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].importance.unsafe_ptr()) if len(slot[].importance) > 0 else 0,
         Int(slot[].metaclusters.unsafe_ptr()) if flowsom else 0, n, d, m, 1, 1, 1, Int(slot[].words[9]), 0, 0, 0, 0,
-        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0)
+        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0, 0)
     var result = FlowsomResultSlot()
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_MAP, request, result)
     if flowsom:
@@ -2409,6 +2417,10 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
     var kind = slot[].kind
     var d = slot[].features
     var n = len(slot[].labels)
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows (lane w530-t11b); rows 0: history_ None
+        call[].out_cols = 0
+        return
     if block == _BLOCK_CENTERS:
         call[].dst = _f32_view(slot[].centers, len(slot[].centers) // d if d > 0 else 0, d)
     elif block == MEMBER_BLOCK_SCALARS:
@@ -2446,7 +2458,15 @@ def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
     call[].out_cols = 0
 
 
-def _new_kind_walk(kind: Int) -> List[Int]:
+def _new_kind_walk(kind: Int, kept: Bool) -> List[Int]:
+    """`_new_kind_names` with a kept history (store_history, lane w530-t11b: SelfOrganizingMap) as the last name."""
+    var names = _new_kind_names(kind)
+    if kept:
+        names.append(MEMBER_BLOCK_HISTORY)
+    return names^
+
+
+def _new_kind_names(kind: Int) -> List[Int]:
     """THE STATE WALK of Harmony / SelfOrganizingMap / FlowSOM (lane w19-core; core/member_walk.mojo): SCALARS first
     (Harmony [n_iter, converged, k], the maps [radius, n_clusters]; `_new_kind_import` starts the state there), the
     centers (the codes) next, whose columns are the features, then every fitted block the state answers by name, and
@@ -2480,6 +2500,8 @@ def _new_kind_import(slot: _Slot, call: _Call) raises:
         slot[].scalars = words^
     elif len(slot[].scalars) != scalar_count:
         raise Error("member ABI: the " + owner + " state imports its scalars block first")
+    elif block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
     elif block == _BLOCK_CENTERS:
         slot[].centers = walk_take_f32(call[].x, owner, "centers")
         slot[].features = call[].x.cols if len(slot[].centers) > 0 else 0
@@ -2604,7 +2626,7 @@ def _export(slot: _Slot, call: _Call) raises:
             # lane w19-core: THE STATE WALK of these classes (`_new_kind_walk`), which have no model file of their own
             # but are pickled, cloned fitted, nested and moved between columns through the core's state blob (it was
             # refused "exports its blocks by name only": the C smoke's restore check skipped all three)
-            var names = _new_kind_walk(kind)
+            var names = _new_kind_walk(kind, slot[].history.kept())
             _new_kind_export(slot, call, walk_name(names, block, _name(kind)))
             call[].out_cols = len(names)
             return
