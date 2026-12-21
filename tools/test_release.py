@@ -2792,6 +2792,9 @@ def test_the_preflight_names_every_step_and_refuses_main_and_a_detached_head(tmp
         got = dict((s, (o, line)) for s, o, line in rows)
         assert got["freeze-commit"][0] is ok and words in got["freeze-commit"][1]
     assert got["toolbox"][0] is True                                         # the workflow takes the token
+    # (lane w525) the CPU columns' workflow takes every input the step passes (gh on PATH is the machine's)
+    assert "cpu-column.yml" in got["cpu-runners"][1] and "missing column" not in got["cpu-runners"][1]
+    assert "the token in its run-name" not in got["cpu-runners"][1]
     assert got["crates"] == (True, "not asked (--crates)")
     assert got["freeze-version"][0] is True and "go/mojolearn/v%s" % VERSION in got["freeze-version"][1]
     assert RC.preflight("0.9")[0][1] is False
