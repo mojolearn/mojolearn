@@ -274,10 +274,32 @@ NOT_MEASURED = (
     ("mojolearn.logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times a CPU route"),
     ("mojolearn.multivariate_logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times "
                                             "a CPU route"),
-    ("mojolearn.false_discovery_control", "a float64 correction, a sort and one pass per set (lane gpu-owed: on "
-                                          "the GPU too); no pinned GPU peer to race"),
-    ("mojolearn.multipletests", "a float64 correction, a sort and one pass (lane gpu-owed: on the GPU too); no "
-                                "pinned GPU peer to race"),
+    ("mojolearn.stats.false_discovery_control", "a float64 correction, a sort and one pass per set (lane gpu-owed: on "
+                                                "the GPU too); no pinned GPU peer to race"),
+    ("mojolearn.stats.multipletests", "a float64 correction, a sort and one pass (lane gpu-owed: on the GPU too); no "
+                                      "pinned GPU peer to race"),
+    # lane w530-t14 (2026-12-22): scipy.stats' measures (core/schema/functions/stats.json, mojolearn.stats.measures.v1),
+    # each on a body the library's own code runs and its lanes time
+    ("mojolearn.stats.pearsonr", "r_regression's Pearson body (x_prep/stats.mojo pearson_take / pearson_r) over the "
+     "blocked column statistics, timed by the feature-selection lanes; the beta-distribution p-value is one scalar "
+     "tail per test"),
+    ("mojolearn.stats.pearsonr_confidence_interval", "a scalar formula over one pearsonr result's fields; no array "
+     "compute"),
+    ("mojolearn.stats.spearmanr", "the ranks are rankdata's body (timed by the rankdata lane) and the doubled-rank sums "
+     "IsotonicRegression's (x_linear/spearman.mojo), one pass per variable pair"),
+    ("mojolearn.stats.kendalltau", "the exact pair classes of each test (one unit per value, every other value read "
+     "once); no pinned GPU peer to race (SciPy's is a CPU merge count)"),
+    ("mojolearn.stats.f_oneway", "f_classif's ANOVA body (x_prep/stats.mojo anova_between / anova_f) over the blocked "
+     "column statistics of each group, timed by the feature-selection lanes"),
+    ("mojolearn.stats.chi2_contingency", "a contingency table's margins and cells (the categories of a few variables, "
+     "not a data matrix); its cell is chi2's body, timed by the feature-selection lanes"),
+    ("mojolearn.stats.describe", "the blocked column statistics (the scalers' body, timed by the preprocessing "
+     "lanes) and one more blocked pass for the third and fourth moments"),
+    ("mojolearn.stats.sem", "the blocked column statistics (the scalers' body, timed by the preprocessing lanes) and "
+     "one scalar per column"),
+    ("mojolearn.stats.iqr", "numpy's quantile family's order statistics (x_prep/order_quantile.mojo, timed with "
+     "RobustScaler's and the plain-array quantile lanes) and one subtraction per line"),
+    ("mojolearn.stats.zscore", "StandardScaler's statistics and affine body, timed by the preprocessing lanes"),
     ("mojolearn.select_features_by_iv", "a model-sized read of a fitted binning's d totals (one thread per "
                                         "feature); no array compute"),
     ("mojolearn.digest", "a digest of the caller's arrays (a hashing helper of the verification tooling); not a race"),
@@ -460,7 +482,7 @@ API_NOT_MEASURED = (
     ("mojolearn.ParameterSampler", "enumerates sampled parameter combinations; no compute"),
     ("mojolearn.MonteCarloMethod", "a configuration record of a hypothesis test; no compute"),
     ("mojolearn.PermutationMethod", "a configuration record of a hypothesis test; no compute"),
-    ("mojolearn.ttest_confidence_interval", "a scalar formula over one t-test result's fields; no array compute"),
+    ("mojolearn.stats.ttest_confidence_interval", "a scalar formula over one t-test result's fields; no array compute"),
     ("mojolearn.*.write_*", "a file writer (disk-bound): the readers are timed (algos/reader-*)"),
     ("mojolearn.*.catalog", "a catalog listing; no compute"),
     ("mojolearn.*.supported_ops", "a listing; no compute"),

@@ -880,7 +880,7 @@ for _meth in ("t-test", "wilcoxon"):
           params=dict(method=_meth, reference="rest", tie_correct=False, corr_method="benjamini-hochberg",
                       n_genes=None, rankby_abs=False, pts=False, groups="all", **_GPU),
           out=lambda np, r, X, P, p: flat(np, r), peer="scanpy.tl.rank_genes_groups")
-_lane("rankdata", "prep", "rankdata", gen_rank, lambda fn, X, P, p: fn(X["M"], **p),
+_lane("rankdata", "prep", "stats.rankdata", gen_rank, lambda fn, X, P, p: fn(X["M"], **p),
       lambda np, X, o, p: rel_err(np, o["out"], rank_avg(np, X["M"][:o["out"].shape[0]].T).T),
       "rankdata(10,000 x 10,000, method='average', axis=1) (rows of ties)",
       "max relative error vs NumPy average ranks (first rows)", _XP,
@@ -918,16 +918,16 @@ def _stat_out(np, r, X, P, p):
     return {"out.statistic": np.asarray(r.statistic), "out.pvalue": np.asarray(r.pvalue)}
 
 
-_lane("stats-mannwhitneyu", "stats", "mannwhitneyu", gen_stats, lambda fn, X, P, p: fn(X["a"], X["b"], **p), _q_mwu,
+_lane("stats-mannwhitneyu", "stats", "stats.mannwhitneyu", gen_stats, lambda fn, X, P, p: fn(X["a"], X["b"], **p), _q_mwu,
       "mannwhitneyu(type 0 cells, the rest; 2,000 genes, axis=0)", "max relative error of U vs NumPy ranks (200 genes)",
       _XP, params=dict(use_continuity=True, alternative="two-sided", axis=0, method="asymptotic", **_GPU),
       out=_stat_out, peer="scipy.stats.mannwhitneyu")
-_lane("stats-ttest-ind", "stats", "ttest_ind", gen_stats, lambda fn, X, P, p: fn(X["a"], X["b"], **p), _q_ttest,
+_lane("stats-ttest-ind", "stats", "stats.ttest_ind", gen_stats, lambda fn, X, P, p: fn(X["a"], X["b"], **p), _q_ttest,
       "ttest_ind(type 0 cells, the rest; 2,000 genes, equal_var=False)",
       "max relative error of t vs the float64 NumPy Welch t (200 genes)", _XP,
       params=dict(axis=0, equal_var=False, nan_policy="propagate", alternative="two-sided", **_GPU),
       out=_stat_out, peer="scipy.stats.ttest_ind")
-_lane("stats-wilcoxon", "stats", "wilcoxon", gen_stats, lambda fn, X, P, p: fn(X["px"], X["py"], **p), _q_wilcoxon,
+_lane("stats-wilcoxon", "stats", "stats.wilcoxon", gen_stats, lambda fn, X, P, p: fn(X["px"], X["py"], **p), _q_wilcoxon,
       "wilcoxon(x, y paired 50,000 x 2,000, axis=0)", "max relative error of the statistic vs NumPy ranks (200 features)",
       _XP, params=dict(zero_method="wilcox", correction=False, alternative="two-sided", method="asymptotic", axis=0,
                        **_GPU), out=_stat_out, peer="scipy.stats.wilcoxon")
