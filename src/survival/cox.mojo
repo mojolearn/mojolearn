@@ -55,6 +55,7 @@ from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids
+from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
 from survival.scan import (
     I8P, seg_scan_words, fixed_column_sums, flag_starts32, HostScanScratch, seg_scan_words_in, fixed_column_sums_in,
     chunk_count,
@@ -1224,19 +1225,22 @@ def cholesky(a: List[Float64], p: Int) raises -> List[Float64]:
 
 
 def chol_solve(lower: List[Float64], b: List[Float64], p: Int) -> List[Float64]:
+    """(L L^T) x = b in float64: each step and pivot is the substitution cell's float64 form
+    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`, t - pinned(l * x) and t / d; lane w530-t6: the words
+    this loop wrote, `v -= mul(l, y)` and `v / l`, now from the one cell)."""
     var y = List[Float64](length=p, fill=0.0)
     for i in range(p):  # small-loop(p: forward substitution)
         var v = b[i]
         for q in range(i):
-            v -= mul(lower[i * p + q], y[q])
-        y[i] = v / lower[i * p + i]
+            v = trsm_term64(lower[i * p + q], y[q], v)
+        y[i] = trsm_pivot64(v, lower[i * p + i])
     var x = List[Float64](length=p, fill=0.0)
     for ii in range(p):  # small-loop(p: back substitution)
         var i = p - 1 - ii
         var v = y[i]
         for q in range(i + 1, p):
-            v -= mul(lower[q * p + i], x[q])
-        x[i] = v / lower[i * p + i]
+            v = trsm_term64(lower[q * p + i], x[q], v)
+        x[i] = trsm_pivot64(v, lower[i * p + i])
     return x^
 
 

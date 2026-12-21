@@ -30,6 +30,7 @@ from core.d64_words import (
 )
 from survival.w64 import WP64
 from survival.cox import tri_index
+from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64  # lane w530-t6: the one substitution cell (double words)
 
 comptime NS_LL = 0  # the current log-likelihood (penalized)
 comptime NS_CLL = 1  # the candidate's
@@ -174,7 +175,9 @@ def _cholesky(ns: WP64, big_p: Int, damp: Bool, mu: D64) -> Bool:
 
 @always_inline
 def _chol_solve(ns: WP64, big_p: Int):
-    """delta solves L L^T delta = grad (survival/cox.mojo `chol_solve`)."""
+    """delta solves L L^T delta = grad (survival/cox.mojo `chol_solve`): each step and pivot is the substitution
+    cell's double-word form (cholesky/trsm_cell.mojo `trsm_term_d64` / `trsm_pivot_d64`; lane w530-t6: the words
+    `dsub(v, dmul(l, y))` and `ddiv` this loop wrote, now from the one cell, host and every GPU)."""
     var lw = ns_l(big_p)
     var g = ns_grad(big_p)
     var y = ns_y(big_p)
@@ -182,14 +185,14 @@ def _chol_solve(ns: WP64, big_p: Int):
     for i in range(big_p):  # small-loop(P: forward substitution)
         var v = ns[g + i]
         for q in range(i):
-            v = dsub(v, dmul(ns[lw + i * big_p + q], ns[y + q]))
-        ns[y + i] = ddiv(v, ns[lw + i * big_p + i])
+            v = trsm_term_d64(ns[lw + i * big_p + q], ns[y + q], v)
+        ns[y + i] = trsm_pivot_d64(v, ns[lw + i * big_p + i])
     for ii in range(big_p):  # small-loop(P: back substitution)
         var i = big_p - 1 - ii
         var v = ns[y + i]
         for q in range(i + 1, big_p):
-            v = dsub(v, dmul(ns[lw + q * big_p + i], ns[x + q]))
-        ns[x + i] = ddiv(v, ns[lw + i * big_p + i])
+            v = trsm_term_d64(ns[lw + q * big_p + i], ns[x + q], v)
+        ns[x + i] = trsm_pivot_d64(v, ns[lw + i * big_p + i])
 
 
 @always_inline
