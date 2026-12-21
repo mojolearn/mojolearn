@@ -291,6 +291,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
+### Thresholds, calibration and scorers
+
+- **scikit-learn's threshold functions.** `metrics.confusion_matrix_at_thresholds` (the true and false negatives
+  and positives at every distinct score) and `metrics.metric_at_thresholds` (a metric at every threshold), on the
+  counts `roc_curve` uses, on the CPU and every GPU with the same bits. `metric_at_thresholds` takes the metric by
+  name, or this library's metric function itself: `accuracy_score`, `balanced_accuracy_score`, `cohen_kappa_score`,
+  `f1_score`, `fbeta_score`, `hamming_loss`, `jaccard_score`, `matthews_corrcoef`, `precision_score`,
+  `recall_score` or `zero_one_loss`, with their numeric arguments in `metric_params`
+  ([Thresholds, calibration and scorers](docs-site/user_guide/metrics_thresholds.md)).
+- **`calibration.calibration_curve`**, as scikit-learn names it: uniform or quantile bins, the fraction of positives
+  and the mean probability of every bin that holds a sample, on the CPU and every GPU.
+- **`metrics.consensus_score`** compares two biclusterings: the Jaccard coefficient of every pair of biclusters,
+  matched one to one by the linear sum assignment below.
+- **`optimize.linear_sum_assignment(cost_matrix, maximize=False)`**, SciPy's: the best one-to-one matching of a
+  square or rectangular cost matrix, by SciPy's algorithm step by step (ties broken as SciPy breaks them), the same
+  answer on every machine. consensus_score runs the same code.
+- `metrics.precision_recall_curve` refuses `pos_label=None` with labels other than {0, 1} or {-1, 1} in scikit-learn's
+  words on both of its routes.
+- **`metrics.check_scoring`** answers the scorer for an estimator and a scoring argument, as `get_scorer` does for a
+  name, and `None` (the estimator's own score) when no scoring is given.
+
 ### Neighbor graphs and what fits compute on the way
 
 - **`neighbors.sort_graph_by_row_values`**, scikit-learn's: each row of a sparse graph reordered by increasing value,

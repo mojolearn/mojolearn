@@ -205,6 +205,16 @@ NOT_MEASURED = (
     ("mojolearn.model_selection.check_cv", "returns a splitter object; no compute"),
     ("mojolearn.metrics.get_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.metrics.get_scorer_names", "returns names; no compute"),
+    # lane w550-a6: check_scoring answers get_scorer's scorer object (or None); metrics.confusion_matrix_at_thresholds,
+    # metrics.metric_at_thresholds, metrics.consensus_score and calibration.calibration_curve compute (roc_curve's
+    # curve stage, the bicluster Jaccard units, the grouped reduction) and no board lane times them, as none times
+    # roc_curve: add-recipe, no row here
+    ("mojolearn.metrics.check_scoring", "returns a scorer object (get_scorer's) or None; its compute is the metric "
+     "lanes'"),
+    # audit w550-a6a: optimize.linear_sum_assignment, SciPy's, is the assignment body consensus_score runs; it is a
+    # host function on every device (serial by nature: optimize/lsa_body.mojo), and the board times GPU arms only
+    ("mojolearn.optimize.linear_sum_assignment", "a host function on every device (the shortest augmenting path is "
+     "serial by nature); the board times our GPU arm only"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),

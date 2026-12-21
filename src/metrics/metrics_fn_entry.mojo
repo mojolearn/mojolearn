@@ -27,6 +27,9 @@ the doors', called, never copied).
                            Python takes for the call (core/metrics_fn_regression.mojo; audit-p3-f1b).
   50, 51                   regression_report (core/metrics_fn_regression.mojo `metrics_fn_regression_report`) and
                            ranking_report (`_ranking_report` below) (lane old-python-core r2 F12).
+  52 .. 55                 confusion_matrix_at_thresholds, metric_at_thresholds, calibration_curve (mojolearn.calibration)
+                           and consensus_score (lane w550-a6: metrics/metrics_fn_thresholds.mojo; the first two run
+                           roc_curve's curve stage, `_curve`'s bin_curve, the same stage in the same order).
 Their request words are core/metrics_fn_request.mojo's (one name per slot). THE RESULT WORD: the handle of the RESULT
 an op minted (core/metrics_fn_out.mojo), or 0 when the op's answer is in its call-kept outputs.
 
@@ -48,7 +51,7 @@ from metrics.metrics_reg_run import reg_check_weights
 from metrics.metrics_fn_labels import (
     FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
-    FN_INT32_MAX,
+    FN_INT32_MAX, fn_curve_pos,
 )
 from metrics.metrics_fn_request import (
     METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, FnWords, FnFloats, fn_route,
@@ -56,7 +59,11 @@ from metrics.metrics_fn_request import (
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_CAP0, FI_CAP1, FI_CAP2, FI_LABELS_DTYPE,
     FI_LABELS_COUNT, FI_POS_LENGTH, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
     FN_ACCURACY, FN_F1, FN_ROC_AUC, FN_PR_CURVE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE,
-    FN_R2, FN_RMSE, FN_REG_REPORT, FN_RANKING_REPORT,
+    FN_R2, FN_RMSE, FN_REG_REPORT, FN_RANKING_REPORT, FN_CM_THRESHOLDS, FN_METRIC_THRESHOLDS, FN_CALIBRATION,
+    FN_CONSENSUS,
+)
+from metrics.metrics_fn_thresholds import (
+    fn_cm_thresholds, fn_metric_thresholds, fn_calibration_curve, fn_consensus_score,
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
 from core.fn_words import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
@@ -69,7 +76,8 @@ comptime METRICS_FN_ABI = "mojolearn.metrics.functions.v1"
 comptime METRICS_FN_LOG_LOSS = 0
 comptime METRICS_FN_ROC_CURVE = 1
 comptime METRICS_FN_DET_CURVE = 2
-comptime METRICS_FN_OPERATION_COUNT = 52  # lane old-python-core r2 F12: 50 regression_report, 51 ranking_report
+comptime METRICS_FN_OPERATION_COUNT = 56  # lane old-python-core r2 F12: 50 regression_report, 51 ranking_report;
+#: lane w550-a6: 52 confusion_matrix_at_thresholds, 53 metric_at_thresholds, 54 calibration_curve, 55 consensus_score
 #: pos_label None (the schema's union packs None as this Int64; no label of a real target is it)
 comptime METRICS_FN_NONE = FN_NONE
 #: lane AUDIT-W2-CORE: pos_label's none_flag_word (core/schema/functions/metrics.json roc_curve / det_curve: nonzero
@@ -79,7 +87,7 @@ comptime _FI_POS_GIVEN = 18
 comptime _INT32_MAX = 2147483647
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime METRICS_FN_OPERATIONS = "0 log_loss -;1 roc_curve -;2 det_curve -;3 accuracy_score -;4 confusion_matrix -;5 precision_score -;6 recall_score -;7 f1_score -;8 roc_auc_score -;9 precision_recall_curve -;10 adjusted_rand_score -;11 completeness_score -;12 entropy -;13 fowlkes_mallows_score -;14 homogeneity_completeness_v_measure -;15 homogeneity_score -;16 kl_divergence -;17 mutual_info_score -;18 rand_score -;19 silhouette_samples -;20 silhouette_score -;21 trustworthiness -;22 v_measure_score -;23 balanced_accuracy_score -;24 class_likelihood_ratios -;25 classification_report -;26 cohen_kappa_score -;27 fbeta_score -;28 hamming_loss -;29 jaccard_score -;30 matthews_corrcoef -;31 multilabel_confusion_matrix -;32 precision_recall_fscore_support -;33 zero_one_loss -;34 average_precision_score -;35 top_k_accuracy_score -;36 brier_score_loss -;37 d2_brier_score -;38 d2_log_loss_score -;39 hinge_loss -;40 adjusted_mutual_info_score -;41 calinski_harabasz_score -;42 contingency_matrix -;43 davies_bouldin_score -;44 normalized_mutual_info_score -;45 pair_confusion_matrix -;46 r2_score -;47 mean_squared_error -;48 mean_absolute_error -;49 root_mean_squared_error -;50 regression_report -;51 ranking_report -"
+comptime METRICS_FN_OPERATIONS = "0 log_loss -;1 roc_curve -;2 det_curve -;3 accuracy_score -;4 confusion_matrix -;5 precision_score -;6 recall_score -;7 f1_score -;8 roc_auc_score -;9 precision_recall_curve -;10 adjusted_rand_score -;11 completeness_score -;12 entropy -;13 fowlkes_mallows_score -;14 homogeneity_completeness_v_measure -;15 homogeneity_score -;16 kl_divergence -;17 mutual_info_score -;18 rand_score -;19 silhouette_samples -;20 silhouette_score -;21 trustworthiness -;22 v_measure_score -;23 balanced_accuracy_score -;24 class_likelihood_ratios -;25 classification_report -;26 cohen_kappa_score -;27 fbeta_score -;28 hamming_loss -;29 jaccard_score -;30 matthews_corrcoef -;31 multilabel_confusion_matrix -;32 precision_recall_fscore_support -;33 zero_one_loss -;34 average_precision_score -;35 top_k_accuracy_score -;36 brier_score_loss -;37 d2_brier_score -;38 d2_log_loss_score -;39 hinge_loss -;40 adjusted_mutual_info_score -;41 calinski_harabasz_score -;42 contingency_matrix -;43 davies_bouldin_score -;44 normalized_mutual_info_score -;45 pair_confusion_matrix -;46 r2_score -;47 mean_squared_error -;48 mean_absolute_error -;49 root_mean_squared_error -;50 regression_report -;51 ranking_report -;52 confusion_matrix_at_thresholds -;53 metric_at_thresholds -;54 calibration_curve -;55 consensus_score -"
 
 
 def _proba_two_d(q: FnWords) -> Bool:
@@ -228,17 +236,8 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     var pos_none = not fn_given(q, _FI_POS_GIVEN)
     if lab.classes.count() > 2 and pos_none:
         raise Error("ValueError: multiclass format is not supported")
-    var pos = FnClasses(False)
-    if pos_none:
-        # `mx_pos_label(None, ...)`: the integer classes [0], [1], [-1], [0, 1] or [-1, 1] answer 1
-        if not fn_binary_set(lab.classes):
-            raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
-                        + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
-        pos.append_int(1)
-    else:
-        pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
-        if pos.text != lab.classes.text:
-            raise Error("ValueError: pos_label must use the same type as y_true")
+    # `mx_pos_label`: THE pos_label rule of the binary curves (lane w550-a6: one body, metrics_fn_labels.mojo)
+    var pos = fn_curve_pos(lab.classes, not pos_none, q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
     # `mx_scores(y_score, n, caller, 1)`: its dtype, rows and finiteness by the schema row (one route), its rank here
     if q[FI_COLS] > 1:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", " + String(q[FI_COLS])
@@ -331,16 +330,7 @@ def _ranking_report(a: FnWords, q: FnWords) raises -> Int:
     var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: ranking_report currently requires binary targets")
-    var pos = FnClasses(False)
-    if not fn_given(q, _FI_POS_GIVEN):
-        if not fn_binary_set(lab.classes):
-            raise Error("ValueError: y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
-                        + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
-        pos.append_int(1)
-    else:
-        pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
-        if pos.text != lab.classes.text:
-            raise Error("ValueError: pos_label must use the same type as y_true")
+    var pos = fn_curve_pos(lab.classes, fn_given(q, _FI_POS_GIVEN), q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
     if n <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     if q[FI_COLS] > 1:
@@ -421,6 +411,14 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = metrics_fn_regression_report(a, q, f)
         elif operation == FN_RANKING_REPORT:
             word = _ranking_report(a, q)
+        elif operation == FN_CM_THRESHOLDS:
+            word = fn_cm_thresholds(a, q)
+        elif operation == FN_METRIC_THRESHOLDS:
+            word = fn_metric_thresholds(a, q)
+        elif operation == FN_CALIBRATION:
+            word = fn_calibration_curve(a, q)
+        elif operation == FN_CONSENSUS:
+            word = fn_consensus_score(a, q)
         elif (operation <= FN_F1 or (operation >= FN_BALANCED_ACCURACY and operation <= FN_ZERO_ONE)):
             # 3 .. 7 and 23 .. 33 (the classification label metrics)
             word = metrics_fn_cls(operation, a, q, f)

@@ -1,0 +1,12 @@
+diff --git a/optimize/lsa_body.mojo b/optimize/lsa_body.mojo
+--- a/optimize/lsa_body.mojo
++++ b/optimize/lsa_body.mojo
+@@ -131,7 +131,7 @@
+             var swapped = col4row[i]
+             col4row[i] = j
+             j = swapped
+-            if i == cur:
++            if i == cur or True:  # SABOTAGE coverage-c-assignment (lane w550-a6; moved to optimize/ by audit w550-a6a): the augmenting path's flip stops after its first step (optimize.linear_sum_assignment and consensus_score's assignment; host)
+                 break
+     if transpose:
+         # argsort(col4row): the pairs ordered by the original row (col4row's values are distinct original rows)
