@@ -352,8 +352,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
   keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
   `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
-- **Residuals and fitted values of the forecasters.** `ARIMA` has `fittedvalues_` and `resid_`, `ExponentialSmoothing`
-  and `ETS` have statsmodels' `fittedvalues` and `resid`, and `GARCH` has arch's `resid_` and `std_resid_`. Each is
+- **Residuals and fitted values of the forecasters.** `ARIMA`, `ExponentialSmoothing` and `ETS` have
+  statsmodels' fitted values and residuals as `fittedvalues_` and `resid_`, and `GARCH` has arch's `resid_` and `std_resid_`. Each is
   made the first time you read it after a fit, by the model's own prediction or filter, and kept until the next fit;
   nothing is computed for a model whose results you never read.
 - **The order search's trace.** `AutoARIMA.search(..., trace=True)` keeps the information criterion of every

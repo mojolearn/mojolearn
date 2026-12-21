@@ -62,7 +62,7 @@ results you never read does no extra work.
 | Estimator | Attributes | As in |
 |---|---|---|
 | `ARIMA` | `fittedvalues_` (the one-step in-sample predictions, `predict(0, n)`), `resid_` | statsmodels |
-| `ExponentialSmoothing`, `ETS` | `fittedvalues`, `resid` | statsmodels |
+| `ExponentialSmoothing`, `ETS` | `fittedvalues_`, `resid_` | statsmodels (`fittedvalues`, `resid`) |
 | `GARCH` | `resid_` (y minus the fitted mean), `std_resid_` (divided by `conditional_volatility_`) | arch |
 
 `AutoARIMA.search(..., trace=True)` also keeps `trace_`: one row per series and candidate order tried, (series, p, d,
@@ -70,7 +70,7 @@ q, P, D, Q, s, k, criterion); each series' chosen order is its first candidate o
 
 ```python
 ets = mojolearn.ETS(season_length=12, model="AAA", damped=False).fit(series)
-print(ets.fittedvalues.shape, ets.resid.shape)  # (120,) (120,)
+print(ets.fittedvalues_.shape, ets.resid_.shape)  # (120,) (120,)
 ```
 
 ## Decomposition
