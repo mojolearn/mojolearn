@@ -206,6 +206,8 @@ from sequence.module_params_words import (
 # lane w600a: the native layout of each parameter tensor (the shapes and offsets the compiled fit's Adafactor reads,
 # autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
 from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
+# lane w600a: the copies parameters() hands out, recognised by an optimizer's bind in every language (a leaf)
+from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_note
 from core.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
@@ -2288,6 +2290,11 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
         if count < 0:
             raise Error("RuntimeError: Sequential state_dict shape result is still too small")
     var base = 0
+    # lane w600a (S1, every language): parameters() / named_parameters() note their copies' key (the tensors' bytes in
+    # order), so an optimizer handed those copies as arrays is refused in words (sequence/param_copy_registry.mojo);
+    # state_dict() notes nothing. One pass over the exported words per such call
+    var noting = call[].block == _Q_PARAMETERS or call[].block == _Q_NAMED_PARAMETERS
+    var key = param_copy_key_start()
     for t in range(count):  # driver-loop: over the model's parameter tensors
         var layer_at = shapes[base]
         var which = shapes[base + 1]
@@ -2299,6 +2306,8 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
             size *= shapes[base + 4 + k]
             dims.append(shapes[base + 4 + k])
         base += 4 + rank
+        if noting:
+            key = param_copy_key_add(key, Int(exported.unsafe_ptr()) + 4 * off, 4 * size)
         ref layer = slot[].desc.layers[layer_at]
         var name = String(layer_at) + (".bias" if which == 1 else ".weight")
         if is_block(layer.code):
@@ -2310,6 +2319,8 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
                           src=_U8P(unsafe_from_address=Int(exported.unsafe_ptr()) + 4 * off), count=4 * size)
         seq_result_append(call, seq_result_shaped(name^, MEMBER_F32, dims, bytes^))
+    if noting:
+        param_copy_note(key, count)
     _ = exported.unsafe_ptr()
 
 
