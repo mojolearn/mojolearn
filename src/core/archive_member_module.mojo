@@ -14,6 +14,9 @@ THE CLASSES (`archive_module_class`) AND HOW EACH LOADS
                SCALARS then FAMILY+k, running statistics included; a None block is left out)
              LSTMRegressor, LSTMClassifier, GRURegressor, GRUClassifier, RNNRegressor, RNNClassifier
                (sequence/sequence_member.mojo: the BY-INDEX walk SCALARS, PARAMS, CURVE, FORM; a classifier's labels)
+             OrthogonalMatchingPursuit, OrthogonalMatchingPursuitCV, MultiTaskElasticNet, MultiTaskLasso,
+               MultiTaskElasticNetCV, MultiTaskLassoCV, RANSACRegressor, TheilSenRegressor (lane w550-a4,
+               x_linear/linext_member.mojo: the BY-INDEX walk COEF, INTERCEPT, SCALARS, then the training records)
   deliver  the state made by name, then its `load_state_dict` method called with the saved arrays BY NAME (the
            member has no IMPORT: sequence/nn_graph_layer_member.mojo):
              GCNConv, SAGEConv (the arrays of their `state_dict` method's RESULT, by its field names)
@@ -83,7 +86,16 @@ def archive_module_class(name: String) -> Bool:
     return (name == "Mamba1Block" or name == "Mamba2Block" or name == "Mamba3Block" or name == "TransformerBlock"
             or name == "Conv1d" or name == "Conv2d" or name == "BatchNorm1d" or name == "BatchNorm2d"
             or name == "BasicBlock" or name == "LSTMRegressor" or name == "LSTMClassifier" or name == "GRURegressor"
-            or name == "GRUClassifier" or name == "RNNRegressor" or name == "RNNClassifier" or name == "LabelEncoder" or _delivers(name))
+            or name == "GRUClassifier" or name == "RNNRegressor" or name == "RNNClassifier" or name == "LabelEncoder"
+            or _linext_class(name) or _delivers(name))
+
+
+def _linext_class(name: String) -> Bool:
+    """The LinearExt family's classes (lane w550-a4, x_linear/linext_member.mojo): the BY-INDEX walk (COEF, INTERCEPT,
+    SCALARS, then the training records: alphas_, mse_path_, inlier_mask_, n_iter_), loaded by IMPORT."""
+    return (name == "OrthogonalMatchingPursuit" or name == "OrthogonalMatchingPursuitCV"
+            or name == "MultiTaskElasticNet" or name == "MultiTaskLasso" or name == "MultiTaskElasticNetCV"
+            or name == "MultiTaskLassoCV" or name == "RANSACRegressor" or name == "TheilSenRegressor")
 
 
 def _delivers(name: String) -> Bool:
