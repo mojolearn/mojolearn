@@ -84,6 +84,25 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   does: a Python number does not widen a float32 array (`special.stdtr(10, t32)` is float32). Every `special`
   function takes `device=`, as `linalg` and `fft` functions do.
 
+### Statistics
+
+- **The statistics functions are the module `stats`.** `mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`,
+  `ttest_rel`, `ttest_1samp`, `ttest_confidence_interval`, `false_discovery_control`, `multipletests`, `rankdata` and
+  `ks_2samp` are now `stats.mannwhitneyu` and so on, as in `scipy.stats`, in every language. The top-level names are
+  gone.
+- **Correlation.** `stats.pearsonr` (with its result's `confidence_interval`, also callable as
+  `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives
+  and NaN policies. Spearman's and Kendall's coefficients come from exact integer counts.
+- **ANOVA and contingency tables.** `stats.f_oneway` (Welch's form with `equal_var=False`) and
+  `stats.chi2_contingency` (tables of any number of dimensions, Yates' correction, the power-divergence family by
+  `lambda_=`).
+- **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis, with SciPy's
+  `ddof`, `bias`, `rng`, `scale`, `interpolation`, `keepdims` and NaN policies.
+- Each runs on the same code the library's own models use (the feature-selection scores' ANOVA, Pearson and
+  chi-square, the scalers' column statistics, `rankdata`, the quantile family), sums its data in float32 in one fixed
+  order and gives the same bits on the CPU and every GPU; p-values are computed in float64. The feature-selection
+  scores keep their bits.
+
 ### Linear algebra
 
 - **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
