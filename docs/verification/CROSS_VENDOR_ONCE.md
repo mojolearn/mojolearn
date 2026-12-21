@@ -35,28 +35,42 @@ the same model in one process on one device, with no Coordinator and no checkpoi
 verify's two DistributedProgram lanes (`distributed.uninterrupted_replay` and `distributed.session_two_output`) joined
 the same way.
 
+The model takes the path every `LanguageModelTrainer` takes, whatever its size: each shard's gradient is the trainer's
+forward (`llama_decoder_layer_forward` per block) and the autograd tape's backward, the shards' gradients are summed
+in shard order by one left fold (the one-process reference folds its four shards on its device; the Coordinator folds
+the two workers' four shards with the same per-element sum), and AdamW updates on the device. The one size-keyed
+route in that path is an Apple-only fused normalization (`residual_next_norm_fusion_enabled`); NVIDIA and AMD take the
+general route at these sizes.
+
 The compare passes a case only when all of these hold:
 
-- the two workers ran on GPUs of different vendors (never two of one vendor), the Coordinator recorded the same two
-  vendors, and each vendor's machine ran its own reference;
-- the roles overlapped in time: each role records its start and end, every two workers' spans overlap and each
-  overlaps the Coordinator's (a run of one machine after the other fails, in words);
-- the Coordinator drove every round with both workers joined;
-- both workers and both references hold the same digest after every step and at the end (four equal digests).
+- the two workers ran on an NVIDIA GPU and an AMD GPU, never two of one vendor. The vendor of each is what its
+  library reports, the vendor it was compiled for (the worker's install block, and the vendor word its hello gave the
+  Coordinator, which must agree); the GPU model and driver words the job probed are recorded and never judged. Each
+  vendor's machine ran its own reference;
+- the Coordinator drove every round of both sessions with both workers joined, one state of each in every row;
+- the workers trained at the same time, judged on the Coordinator's clock alone: in every round it received both
+  workers' commits inside that round. The lockstep cannot finish a round without both, so a run of one machine after
+  the other fails, in words. The two machines' clocks are never compared with each other: a skew of minutes neither
+  passes a sequential run nor fails a simultaneous one. Each role's own start and end are kept for the record;
+- both workers and both references hold the same digest after every step and at the end (four equal digests), and
+  each worker's per-step digests are the states the Coordinator received from it.
 
 ## How to run it (orchestrator)
 
-First rehearse it, on one machine, with no GPU. Every role runs as its own process on the CPU library over
-127.0.0.1, the compare runs with `cross=rehearsal` (equal vendors accepted), and a second compare with one digest
-tampered must fail. No repository record is written:
+First rehearse it on one GPU, so the rented run is not the first run of the transformer case. Every role runs as its
+own process over 127.0.0.1 (both workers on the one device), the compare runs with `cross=rehearsal` (equal vendors
+accepted), and a second compare with one digest tampered must fail. The rehearsal passes only when the transformer
+case is a `MATCH`. No repository record is written, and nothing is rented. On the orchestrator's laptop the GPU is the
+Apple GPU, through the Metal library of the last Apple build:
 
 ```
-tools/ops/cross_vendor_once.sh rehearse            # this tree, this machine's CPU library (MOJOLEARN_LIB_DIR; built when missing)
-tools/ops/cross_vendor_once.sh rehearse --column gpu   # the same on this machine's one GPU, the transformer included
+MOJOLEARN_LIB_DIR=<the Apple build's library directory> tools/ops/cross_vendor_once.sh rehearse
 ```
 
-On the CPU library the transformer case reads `NOT_ON_COLUMN`: its trainer's cooperative session is GPU code. The
-DistributedProgram cases still prove the roles, the sockets, the digests and the time-overlap check.
+The transformer's training session is GPU code (a `LanguageModelTrainer` made with `devices`), so a CPU library cannot
+run it. `rehearse --column cpu` rehearses the two DistributedProgram cases only, reports the transformer case as
+`NOT_ON_COLUMN` and ends with status 3: it is never sufficient before the rented run.
 
 The real run rents nothing. Bring up the two machines with the box tools first: the shared NVIDIA pod
 (`MOJOLEARN_ORCHESTRATOR=1 tools/nvidia_central.sh up`) and the AMD droplet (`tools/do_amd_steward.sh up`). No Apple
@@ -69,6 +83,12 @@ tools/ops/cross_vendor_once.sh train <commit>                                   
 tools/ops/cross_vendor_once.sh record <commit> --tag <the compare job's tag>     # writes the record below
 ```
 
+`train` opens the ssh tunnel, submits the pod's roles job, and starts the droplet's roles the moment the pod runs its
+job (never while it waits in the pod's queue). Every role waits at most `--timeout` seconds (default 1800) for its
+peer: when one machine's role fails or never joins, the other machine's roles stop on that timeout, a machine stops
+its own other roles of the case at once and starts no later case, and the compare names the role and its words.
+`train` waits at most `--wait-min` minutes (default 90) and closes the tunnel and its local processes on every exit.
+
 Every run's complete results stay in `~/mojolearn-evidence/cross-vendor/<commit>/` and in R2 (the box jobs persist).
 
 ## The record
@@ -77,5 +97,6 @@ Every run's complete results stay in `~/mojolearn-evidence/cross-vendor/<commit>
 It holds the commit, the date, the placement of the machines, and for each case: the model (layers, heads, width,
 vocabulary, sequence length, shards, steps, checkpoint step, optimizer and learning rates), each worker's and
 reference's vendor, GPU model, driver, start and end time and per-step and final digests, the Coordinator's rounds,
-workers and vendors, the verdict, and the status. Only a passing record of the cross-vendor form with its transformer
-case is written. Public text cites this file. Until it exists, the test has not been run.
+workers, vendors and receipts (the commits it received inside their round), the verdict, and the status. Only a
+passing record of the cross-vendor form whose transformer case is a `MATCH` is written. Public text cites this file
+and states no result of its own.
