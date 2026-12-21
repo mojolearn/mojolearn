@@ -1,0 +1,13 @@
+diff --git a/hierarchy/checks/edge_order.mojo b/hierarchy/checks/edge_order.mojo
+index e192a1e62e..20cc5d47c6 100644
+--- a/hierarchy/checks/edge_order.mojo
++++ b/hierarchy/checks/edge_order.mojo
+@@ -170,7 +170,7 @@ def triple_less(
+     if wk_a != wk_b:
+         return wk_a < wk_b
+     if lo_a != lo_b:
+-        return lo_a < lo_b
++        return lo_a > lo_b  # SABOTAGE (csgraph-mst-order): the lower end ordered descending
+     return hi_a < hi_b
+ 
+ 

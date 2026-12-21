@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+index 40d12124d1..59e4e04827 100644
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -1417,7 +1417,7 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
+     def level(v: Int) {imm out, imm dist}:
+         # the result's packing: a level is an exact whole float32, its integer; an unreached node -1
+         var d = dist[v]
+-        out[v] = Int64(-1) if d > Float32(3.0e38) else Int64(Int(d))
++        out[v] = Int64(0) if d > Float32(3.0e38) else Int64(Int(d))
+ 
+     host_items(level, g.n, g.n)
+     _ = len(paths.dist)  # read through `dist` above

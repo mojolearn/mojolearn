@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
+index 87e8aa8058..5141642458 100644
+--- a/x_neighbors/csgraph_run.mojo
++++ b/x_neighbors/csgraph_run.mojo
+@@ -417,7 +417,7 @@ def csg_mst_out_kernel(
+         var p = Int(perm.unsafe_load(e))
+         var r = Int32(lo.unsafe_load(p))
+         rows.unsafe_store(e, r)
+-        cols.unsafe_store(e, Int32(hi.unsafe_load(p)))
++        cols.unsafe_store(e, r)  # SABOTAGE (csgraph-mst-out): the lower end as the column
+         vals.unsafe_store(e, w.unsafe_load(p))
+         _ = Atomic.fetch_add(rcount.unsafe_offset(Int(r)), Int32(1))
+ 

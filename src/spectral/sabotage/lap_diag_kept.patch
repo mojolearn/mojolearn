@@ -1,0 +1,13 @@
+diff --git a/spectral/lap_cells.mojo b/spectral/lap_cells.mojo
+index faa31a0e95..f285de1c34 100644
+--- a/spectral/lap_cells.mojo
++++ b/spectral/lap_cells.mojo
+@@ -69,7 +69,7 @@ def lap_degree[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], off: Int,
+ @always_inline
+ def lap_diag_value[dt: DType](degree: Scalar[dt], diagonal: Scalar[dt]) -> Scalar[dt]:
+     """The Laplacian's diagonal `degree - a_ii`: one flushed subtraction (the degree holds a_ii)."""
+-    return _flush[dt](degree - _flush[dt](diagonal))  # the raw weight flushed first, as every column reads it
++    return _flush[dt](degree)  # SABOTAGE (csgraph-laplacian-diag): the diagonal left in the degree
+ 
+ 
+ @always_inline

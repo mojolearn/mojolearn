@@ -1,0 +1,22 @@
+diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
+index 87e8aa8058..d4e3a832f6 100644
+--- a/x_neighbors/csgraph_run.mojo
++++ b/x_neighbors/csgraph_run.mojo
+@@ -162,7 +162,7 @@ def csg_arc_count_node(
+     for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u
+         if Int(indices.unsafe_load(e)) != u and csg_keep(csg_weight(data, has_data, e), drop_zero):
+             c += 1
+-    if not directed:
++    if False:  # SABOTAGE (csgraph-arcs-undirected): the column's arcs dropped
+         for k in range(Int(tptr.unsafe_load(u)), Int(tptr.unsafe_load(u + 1))):  # column u
+             var e = Int(tent.unsafe_load(k))
+             if Int(erow.unsafe_load(e)) != u and csg_keep(csg_weight(data, has_data, e), drop_zero):
+@@ -188,7 +188,7 @@ def csg_arc_fill_node(
+             adj.unsafe_store(at, Int32(v))
+             wt.unsafe_store(at, Float32(1) if unweighted else w)
+             at += 1
+-    if not directed:
++    if False:  # SABOTAGE (csgraph-arcs-undirected): the column's arcs dropped
+         for k in range(Int(tptr.unsafe_load(u)), Int(tptr.unsafe_load(u + 1))):  # column u
+             var e = Int(tent.unsafe_load(k))
+             var v = Int(erow.unsafe_load(e))
