@@ -4,7 +4,8 @@ is tools/release_capi.py, which only calls main here).
 
 Release is the parts put together: State (the state file, the frozen tree), Carry (the keys and what a freeze may take
 from an earlier one), Freeze, BuildLinux, BuildMacos, Staging (the gates' inputs, the candidate, the uploads, the
-toolbox), Evidence (what a gate leaves), Gates, Publication, and Driver (the order below). A step is the method
+toolbox), CpuRunners (the CPU columns on GitHub's free runners), Evidence (what a gate leaves), Gates, Publication, and
+Driver (the order below). A step is the method
 step_<name> of whichever part holds it; go() runs them in the order of STEPS (base.py), marks each done, owed or
 failed with its kind, and stops where a later step could not be right.
 """
@@ -16,6 +17,7 @@ from .freeze import Freeze
 from .build_linux import BuildLinux
 from .build_macos import BuildMacos
 from .candidate import ASSETS_WORKFLOW, Staging
+from .cpu_runners import CpuRunners
 from .evidence import Evidence
 from .gates import Gates
 from .publication import Publication
@@ -143,8 +145,8 @@ class Driver:
         return True
 
 
-class Release(Driver, Unchanged, Tail, Channels, Publication, Gates, Evidence, Staging, BuildMacos, BuildLinux, Freeze,
-              Carry, State):
+class Release(Driver, Unchanged, Tail, Channels, Publication, Gates, Evidence, CpuRunners, Staging, BuildMacos,
+              BuildLinux, Freeze, Carry, State):
     """One release of one version: its state, and every step as a method (the module note)."""
 
 
@@ -237,6 +239,17 @@ def preflight(version, fast_pass=False, crates=False):
                 ok = bool(re.search(r"^\s+token:\s*$", text, re.M)) and "inputs.token" in text
                 return ok, "%s %s the input `token` in its run-name" % (TOOLBOX_WORKFLOW, "takes" if ok else
                                                                        "does not take")
+            if step == "cpu-runners":
+                # (lane w525) the CPU columns on GitHub's free runners: the workflow takes every input the step passes,
+                # the token in its run-name (GitHub dispatches it only from the default branch: the rehearsal's
+                # `workflows` unit proves that part)
+                wf = ROOT / ".github" / "workflows" / CPU_COLUMN_WORKFLOW
+                text = wf.read_text() if wf.is_file() else ""
+                missing = [k for k in CPU_COLUMN_INPUTS if not re.search(r"^\s+%s:\s*$" % k, text, re.M)]
+                missing += [] if "inputs.token" in text else ["the token in its run-name"]
+                missing += [] if shutil.which("gh") else ["gh on PATH"]
+                return not missing, ("%s: missing %s" % (CPU_COLUMN_WORKFLOW, ", ".join(missing))) if missing else \
+                    "%s for %s" % (CPU_COLUMN_WORKFLOW, ", ".join(CW.RT.runner_columns()) or "no column")
             if step == "smoke-macos":
                 if sys.platform != "darwin":
                     return False, "smoke-macos runs on this Mac (%s is not macOS)" % sys.platform

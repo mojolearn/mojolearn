@@ -27,6 +27,7 @@ tools/release_tool/, one module a subject, each with its own note:
     freeze.py        freeze-version, freeze-changelog, fast-pass, freeze-commit
     build_linux.py   build-linux          build_macos.py   build-macos, audit, smoke-macos
     candidate.py     stage-linux, candidate, toolbox, and every upload to a GitHub release
+    cpu_runners.py   cpu-runners: the CPU columns on GitHub's free runners (cpu-arm64-macos)
     evidence.py      what a gate leaves (reports, linked rows, fast table) and the plan of one gate
     gates.py         gate-nvidia, gate-amd
     fast_rows.py     a gate's fast rows, kept per check
@@ -170,6 +171,18 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     (audit w505a) Every macOS job of the run must have passed: one no hosted runner took is rerun with
                     its dependents (TOOLBOX_RERUNS), any other macOS failure fails the step, and a Linux-only toolbox is
                     taken only with --toolbox-linux-only
+  cpu-runners       (lane w525; AGENTS.md "Two CPU architectures at the release") THE CPU COLUMNS ON GITHUB'S FREE
+                    RUNNERS (tools/release_tool/cpu_runners.py): for each CPU column of tools/ops/release_targets.py
+                    CPU_COLUMNS run on GitHub (cpu-arm64-macos: the macOS package's CPU library on GitHub's free standard
+                    Apple silicon runner, the label of the wheel's platform tag floor, macos-15), .github/workflows/
+                    cpu-column.yml dispatched once on the freeze branch with the checks commit, the gate-inputs tag and
+                    the sealed package's name and sha256; it installs that package and runs tools/ops/core_verify_column.sh
+                    --target host over its CPU library, every verify test against the references recorded from the x86
+                    column (no --allow-owed, no record), one unit process per memory share, the busy cores in its log.
+                    Read by its run-name token: owed while it runs; FAILED naming every test that did not match; green,
+                    its machine.json (system, architecture, package, installed library's sha256) checked and its
+                    evidence kept as reports/cpu-arm64-macos.json for admit. Carried by its key (carry.column_key over the
+                    macOS wheel's CPU library set and the workflow) when the macOS CPU library did not change
   smoke-macos       this Mac: THE APPLE COLUMN, tools/ops/core_verify_column.sh --target metal over the Apple libraries
                     build-macos packed (--macos-libs, kept in the state) under the Metal lock (tools/mac_slot.py metal):
                     the core verify of every lane, its tamper test and the per-lane time budget; then the macOS wheel
@@ -209,15 +222,16 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     ran (stage-linux) is the candidate's, by sha256, and each gate's record names those staged inputs;
                     a gated wheel whose sha256 is not the candidate's REFUSES the admission. Then the core verify
                     evidence of every column (cpu from build-linux's
-                    box, metal from smoke-macos, cuda from gate-nvidia, hip from gate-amd) admitted by
+                    box, cpu-arm64-macos from cpu-runners, metal from smoke-macos, cuda from gate-nvidia, hip from
+                    gate-amd) admitted by
                     tools/ops/core_verify_admit.py (format mojolearn.core-verify-admit.v1), then THE LEDGER over those
                     records (tools/release_core_columns.py: a row per column and one for the admission, ledger.json);
                     a column carried from an earlier freeze of this version (THE CARRY) is admitted like one run now:
                     AGENTS.md "every check runs once per content". publish and record read the same ledger.
                     The admitted columns join the evidence table as its `verify <column>` rows (verdict_table.py
                     add-columns)
-  publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu, metal, cuda,
-                    hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
+  publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu,
+                    cpu-arm64-macos, metal, cuda, hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
                     run on the gate-inputs tag, its result written by `verdict_table.py install --unit mltbx`:
                     docs/release/MATLAB.md). Seal release-candidate-<version>-<commit12> with the same assets, the
                     verdicts and the toolbox (the files copied from the gate-inputs release by release-assets.yml).
@@ -366,7 +380,8 @@ PARALLEL PLAN (the order the steps now run, lane w505):
     freeze (preflight, [fast-pass on both GPUs], the release run)
       -> [build-linux on the CPU box | build-macos: the Apple build in the background on this Mac]
       -> stage-linux -> [gate-nvidia | gate-amd]   (the Apple build still running: three machines at once)
-      -> audit -> candidate -> [toolbox on GitHub's runners | smoke-macos on this Mac]
+      -> audit -> candidate -> [toolbox on GitHub's runners | cpu-runners: the Arm CPU column on a GitHub macOS
+                                runner | smoke-macos on this Mac]
       -> admit -> publish -> published -> crates -> record (main moves here) -> the channels by hand.
 build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac), the toolbox (GitHub) and the two gates (their
 boxes) are independent once their inputs exist: the gates need only stage-linux, so one run submits build-linux, then
@@ -382,14 +397,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from release_tool import (base, build_linux, build_macos, candidate, carry, channels, driver,  # noqa: E402
-                          evidence, freeze, gates, publication, state, tail, unchanged)
+from release_tool import (base, build_linux, build_macos, candidate, carry, channels, cpu_runners,  # noqa: E402
+                          driver, evidence, freeze, gates, publication, state, tail, unchanged)
 from release_tool import fast_rows, status  # noqa: E402,F401
 from release_tool.driver import Candidate, Release, preflight  # noqa: E402,F401
 
 #: the package's modules, the most specific first: where a name asked of this module is looked for
-PARTS = (driver, unchanged, tail, channels, publication, gates, evidence, candidate, build_macos, build_linux, freeze,
-         carry, state, base)
+PARTS = (driver, unchanged, tail, channels, publication, gates, evidence, cpu_runners, candidate, build_macos,
+         build_linux, freeze, carry, state, base)
 
 
 def source():
