@@ -35,7 +35,15 @@ special.stdtr(dfs, t)                   # broadcast: a (3, 4) array
 
 The arguments broadcast as NumPy ufunc arguments do, and `out=` writes into an array you give. Float32
 inputs give a float32 result (computed in float64 and rounded once), as SciPy's float32 loops do; any other
-input gives float64. A value outside a function's domain gives NaN for that element.
+input gives float64. A Python number does not widen a float32 array, as in NumPy 2 (`special.stdtr(10, t32)` is
+float32, the 10 cast to float32 first); a NumPy zero-dimensional array is taken as a number here. A value outside a
+function's domain gives NaN for that element.
+
+Large shape parameters keep their accuracy: the incomplete gamma (and with it the chi-square and gamma tails)
+switches to Temme's uniform asymptotic expansion near its mean for shapes above 20, as SciPy does, so
+`special.gammaincc(1e10, 1e10)` is 0.49999867019239866; the incomplete beta's continued fraction runs as long as
+its shapes need (up to shapes of 1e16 near the mean, past which the element is NaN, as SciPy answers when its
+series does not converge).
 
 ## Distribution methods
 

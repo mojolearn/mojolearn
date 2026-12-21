@@ -31,8 +31,10 @@ special.expit(x, out=out)                     # written into out, which is retur
 ## Dtypes
 
 A float32 array gives a float32 result and a float64 array a float64 result; an integer array is taken as
-float64, as SciPy takes it. When the arguments of one call mix float32 and float64, the float32 ones are
-widened exactly and the result is float64.
+float64, as SciPy takes it. The dtypes of one call combine as NumPy 2 combines them: when the array arguments mix
+float32 and float64, the float32 ones are widened exactly and the result is float64; a Python number does not widen a
+float32 array (`special.xlogy(2.0, np.float32([0.5]))` is float32: the number is cast to float32 first). A NumPy
+zero-dimensional array is taken as a number here, where NumPy would let a float64 one widen the result.
 
 For a float32 array, `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`, `expit`, `log1p` and `softplus` use the
 float32 functions Mojolearn's float32 algorithms use: they agree with SciPy to float32 accuracy (a few units in the
@@ -47,7 +49,7 @@ accepted by name and refused unless they hold their defaults (`where=True`, `cas
 
 ## Devices and reproducibility
 
-The functions run on the CPU and on every GPU. In `identical` mode Mojolearn returns the same bits on Apple
+The functions run on the CPU and on every GPU (`device=` names where; None is the installed library's device). In `identical` mode Mojolearn returns the same bits on Apple
 M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs, for float64 as well as float32 (the float64 functions are
 written over the binary64 operations every device rounds the same way, in software on the Apple GPU, which has no
 float64). SciPy's results for the same input can differ between platforms in the last bits; Mojolearn's do not.

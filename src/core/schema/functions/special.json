@@ -20,7 +20,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "erf of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "erf of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.erf: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -41,7 +41,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "erfc of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "erfc of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.erfc: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -62,7 +62,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The normal CDF of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The normal CDF of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.ndtr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -83,7 +83,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The normal quantile of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The normal quantile of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.ndtri: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -104,7 +104,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log|Gamma| of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log|Gamma| of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.gammaln: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -126,7 +126,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "psi of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.digamma: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -148,7 +148,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "psi of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.psi: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -169,7 +169,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "expit of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "expit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.expit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -190,7 +190,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "logit of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "logit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.logit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -211,7 +211,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log(expit) of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log(expit) of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.log_expit: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -232,7 +232,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log1p of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "log1p of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.log1p: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -253,7 +253,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "expm1 of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "expm1 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.expm1: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -318,7 +318,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "-x log(x) of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "-x log(x) of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.entr: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -361,7 +361,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "softplus of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "softplus of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.softplus: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -382,7 +382,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "I0 of every element, of the broadcast shape: float32 for float32 input, else float64."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "I0 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special.i0: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     }
