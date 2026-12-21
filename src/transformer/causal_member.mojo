@@ -12,7 +12,7 @@ THE KINDS (NEW word 0, the schema's "fixed"; NEW word 1 tells a named constructo
                         `CausalLM.load(path, ...)` (word 1 = 1: config.json planned, the checkpoint read):
                         transformer/causal_lm_core.mojo. `devices` (one device index per layer, lane w540-p4,
                         NO_DUPLICATES P4) places the model's layers on those devices (`_parallel_place`); it replaced
-                        the class ParallelCausalLM (kind 9, lane P1c2, whose `layer_devices` it is)
+                        the class the retired layer-placed causal LM class (kind 9, lane P1c2, whose `layer_devices` it is)
   1 CausalLMState       made by CausalLM.allocate_state; its direct constructor holds Python block state objects and is
                         refused in words naming allocate_state
   2 GenerationStream    made by CausalLM.stream / stream_text / resume_generation
@@ -142,7 +142,7 @@ comptime LM_CAUSAL_KIND_TOKENIZER = 5
 comptime LM_CAUSAL_KIND_HFCONFIG = 6
 comptime LM_CAUSAL_KIND_PLAN = 7
 comptime LM_CAUSAL_KIND_TENSOR_INFO = 8
-# 9 is retired (lane w540-p4, NO_DUPLICATES P4): it was ParallelCausalLM, now CausalLM's `devices` (kind 0)
+# 9 is retired (lane w540-p4, NO_DUPLICATES P4): it was the retired layer-placed causal LM class, now CausalLM's `devices` (kind 0)
 # TOMBSTONE: ParallelCausalLM (NO_DUPLICATES P4: merged into CausalLM(devices=)) deleted 2026-12-20 by lane/w540-p4@2e19b39666; code recoverable at d0395fab68.
 # Restore: git apply ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch onto lane/w540-p4@2e19b39666 (the orchestrator moves it to the patch store); record in docs/TOMBSTONES.md.
 
@@ -285,7 +285,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var view_bytes: List[UInt8]
     var view_ints: List[Int64]
     var view_floats: List[Float64]
-    # a CausalLM with `devices` (lane w540-p4; was lane P1c2's ParallelCausalLM, NEW kind 9): one owner device per layer
+    # a CausalLM with `devices` (lane w540-p4; was lane P1c2's the retired layer-placed causal LM class, NEW kind 9): one owner device per layer
     var layer_devices: List[Int]
     var parallel: Bool
     # lane old-python-core r2 F9: the speed warnings this model's construction raised (core/numeric_profile_table.mojo
@@ -770,7 +770,7 @@ def _load_profile_admit(mut slot: LmCausalSlot) raises:
 
 
 def _devices_of(v: SchemaValue, mut slot: LmCausalSlot) raises:
-    """CausalLM's `devices` (lane w540-p4, NO_DUPLICATES P4; was ParallelCausalLM's `layer_devices`): None places
+    """CausalLM's `devices` (lane w540-p4, NO_DUPLICATES P4; was the retired layer-placed causal LM class's `layer_devices`): None places
     nothing (one device, the ordinary model: nothing kept, `slot.parallel` False); a list is one exact device index per
     layer (the count is admitted against the model's layers once it is built, `_parallel_place`), checked against this
     library's vendor (`causal_route_plan`: Apple every index 0) and kept for the placement. Once per construction.
@@ -811,7 +811,7 @@ def _vendor_text() -> String:
 
 
 def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
-    """CausalLM's `devices`, the layer owners (lane P1c2's ParallelCausalLM; its `devices` since lane w540-p4): the map
+    """CausalLM's `devices`, the layer owners (lane P1c2's the retired layer-placed causal LM class; its `devices` since lane w540-p4): the map
     admitted against the built model, then each layer's block
     session opens on its owner device (a GPU library: mamba/nn_block_member.mojo `NNBlockSlot.device`, read once at
     the session's open; every session keeps its device's context for its life). The embedding runs on the first
@@ -1030,7 +1030,7 @@ def _new(call: _CallPtr) raises:
             var path = v.text(0, "path")
             _model_options(v, 1, slot)
             if v.count > 5:
-                _devices_of(v.at(5), slot)  # lane w540-p4: CausalLM.load(path, ..., devices) (was ParallelCausalLM.load)
+                _devices_of(v.at(5), slot)  # lane w540-p4: CausalLM.load(path, ..., devices) (was the retired layer-placed causal LM class.load)
             _load_profile_admit(slot)
             if path.byte_length() == 0 or not isdir(path):
                 raise Error("FileNotFoundError: CausalLM.load requires a checkpoint directory")
@@ -1043,7 +1043,7 @@ def _new(call: _CallPtr) raises:
                                      slot.pending_mask)
             if slot.parallel:
                 # the layers placed on their devices once, before the model is kept (one process, one context per
-                # device: lane P1c2's form of ParallelCausalLM.load, spec Q5's recommendation)
+                # device: lane P1c2's form of the retired layer-placed causal LM class.load, spec Q5's recommendation)
                 _parallel_place(m, slot.layer_devices)
             slot.config_text = plan_text
             _speed_notices(slot, m.profile)

@@ -3,10 +3,10 @@
 """THE IVF INDEX'S PARTS ON SEVERAL DEVICES (lane w540-p4, 2026-12-20; docs/plans/NO_DUPLICATES_2026-12-20.md P4 and
 section 6: "merged into devices=, keeping reusable state"): what `IVFIndex(devices=...)` keeps between searches.
 
-WHAT IT REPLACES. The deleted class `DistributedIVFIndex` (parallel/parallel_member.mojo kind 4, recoverable at the
+WHAT IT REPLACES. The deleted class `the retired distributed IVF holder` (parallel/parallel_member.mojo kind 4, recoverable at the
 lane's base commit d0395fab68) kept the same words in its holder: the source index's plan, one prepared handle per part
 with its device, rows and first stored row, the global-id map and the search words. The holder was made by
-`DistributedIVFIndex.from_index(index, devices)`; now the index's own `devices` makes it, at the first search of each
+`the retired distributed IVF holder.from_index(index, devices)`; now the index's own `devices` makes it, at the first search of each
 fit (parallel/parallel_devices_neighbors.mojo `devices_ivf_search`), and every later search of that fit reuses it.
 
 WHERE IT LIVES. One heap `ParIvfShards` per (index state, fit, device list), kept in the parallel twin cache

@@ -541,9 +541,6 @@
       "predict_arima",
       "predict_exponential_smoothing"
     ],
-    "bindings/mojolearn/parallel_ivf.py": [
-      "DistributedIVFIndex"
-    ],
     "bindings/mojolearn/parallel_model_selection.py": [
       "cross_val_score"
     ],
@@ -557,7 +554,6 @@
       "HFConfig",
       "ModelPlan",
       "PATTERNS",
-      "ParallelCausalLM",
       "SafetensorsFile",
       "Tokenizer",
       "UnsupportedModel",
@@ -675,7 +671,6 @@
       "transform_rbf_sampler"
     ],
     "bindings/mojolearn/parallel_ensemble.py": [
-      "ParallelForestPredictor",
       "fit_boosting",
       "fit_feature_freq",
       "fit_forest",
@@ -686,12 +681,6 @@
     "bindings/mojolearn/parallel_graph.py": [
       "fit_graph",
       "transform_umap"
-    ],
-    "bindings/mojolearn/parallel_neighbors.py": [
-      "ParallelQueries"
-    ],
-    "bindings/mojolearn/parallel_neighbors_reference.py": [
-      "ReferenceShardedNeighbors"
     ],
     "bindings/mojolearn/parallel_preprocessing.py": [
       "fit_scaler",
@@ -2173,15 +2162,6 @@
       "symbol_origin": "mojolearn._expansion_decomp.DictionaryLearning"
     },
     {
-      "algorithm": "mojolearn.DistributedIVFIndex",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Current public orchestration depends on CPython objects/protocols; standalone native owner is not yet exposed.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.DistributedIVFIndex",
-      "symbol_origin": "mojolearn.parallel_ivf.DistributedIVFIndex"
-    },
-    {
       "algorithm": "mojolearn.Dropout2d",
       "status": "missing",
       "cases": [],
@@ -3334,15 +3314,6 @@
       "source": "bindings/mojolearn/_expansion_neighbors.py",
       "canonical_algorithm": "mojolearn.PageRank",
       "symbol_origin": "mojolearn._neighbors_pagerank.PageRank"
-    },
-    {
-      "algorithm": "mojolearn.ParallelByteLanguageModelTrainer",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Native distributed coordinator/process/codec owner uses CPython socket/array objects.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.ParallelByteLanguageModelTrainer",
-      "symbol_origin": "mojolearn.parallel_training.ParallelByteLanguageModelTrainer"
     },
     {
       "algorithm": "mojolearn.PassiveAggressiveClassifier",
@@ -6217,15 +6188,6 @@
       "symbol_origin": "mojolearn.models.tokenizer.PATTERNS"
     },
     {
-      "algorithm": "mojolearn.models.ParallelCausalLM",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Native process owner and wire codecs still use CPython socket/array objects; cannot run with the interpreter absent.",
-      "source": "bindings/mojolearn/models/__init__.py",
-      "canonical_algorithm": "mojolearn.models.ParallelCausalLM",
-      "symbol_origin": "mojolearn.models.parallel_causal_lm.ParallelCausalLM"
-    },
-    {
       "algorithm": "mojolearn.models.SafetensorsFile",
       "status": "not_algorithm",
       "cases": [],
@@ -6653,15 +6615,6 @@
       "symbol_origin": "mojolearn.parallel_ensemble"
     },
     {
-      "algorithm": "mojolearn.parallel_ensemble.ParallelForestPredictor",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/parallel_ensemble.py",
-      "canonical_algorithm": "mojolearn.parallel_ensemble.ParallelForestPredictor",
-      "symbol_origin": "mojolearn.parallel_ensemble.ParallelForestPredictor"
-    },
-    {
       "algorithm": "mojolearn.parallel_ensemble.fit_boosting",
       "status": "missing",
       "cases": [],
@@ -6815,25 +6768,6 @@
       "symbol_origin": "mojolearn.parallel_graph.transform_umap"
     },
     {
-      "algorithm": "mojolearn.parallel_ivf",
-      "status": "not_algorithm",
-      "cases": [],
-      "reason": "Configuration/state/metadata/container or namespace export; not a numerical algorithm.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.parallel_ivf",
-      "symbol_origin": "mojolearn.parallel_ivf"
-    },
-    {
-      "algorithm": "mojolearn.parallel_ivf.DistributedIVFIndex",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Current public orchestration depends on CPython objects/protocols; standalone native owner is not yet exposed.",
-      "source": "bindings/mojolearn/parallel_ivf.py",
-      "canonical_algorithm": "mojolearn.DistributedIVFIndex",
-      "symbol_origin": "mojolearn.parallel_ivf.DistributedIVFIndex",
-      "alias_of": "mojolearn.DistributedIVFIndex"
-    },
-    {
       "algorithm": "mojolearn.parallel_model_selection",
       "status": "not_algorithm",
       "cases": [],
@@ -6850,42 +6784,6 @@
       "source": "bindings/mojolearn/parallel_model_selection.py",
       "canonical_algorithm": "mojolearn.parallel_model_selection.cross_val_score",
       "symbol_origin": "mojolearn.parallel_model_selection.cross_val_score"
-    },
-    {
-      "algorithm": "mojolearn.parallel_neighbors",
-      "status": "not_algorithm",
-      "cases": [],
-      "reason": "Configuration/state/metadata/container or namespace export; not a numerical algorithm.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.parallel_neighbors",
-      "symbol_origin": "mojolearn.parallel_neighbors"
-    },
-    {
-      "algorithm": "mojolearn.parallel_neighbors.ParallelQueries",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/parallel_neighbors.py",
-      "canonical_algorithm": "mojolearn.parallel_neighbors.ParallelQueries",
-      "symbol_origin": "mojolearn.parallel_neighbors.ParallelQueries"
-    },
-    {
-      "algorithm": "mojolearn.parallel_neighbors_reference",
-      "status": "not_algorithm",
-      "cases": [],
-      "reason": "Configuration/state/metadata/container or namespace export; not a numerical algorithm.",
-      "source": "bindings/mojolearn/__init__.py",
-      "canonical_algorithm": "mojolearn.parallel_neighbors_reference",
-      "symbol_origin": "mojolearn.parallel_neighbors_reference"
-    },
-    {
-      "algorithm": "mojolearn.parallel_neighbors_reference.ReferenceShardedNeighbors",
-      "status": "missing",
-      "cases": [],
-      "reason": "No bounded standalone whole-operation fixture has been reviewed for this public algorithm. Existing kernel evidence does not fill this cell.",
-      "source": "bindings/mojolearn/parallel_neighbors_reference.py",
-      "canonical_algorithm": "mojolearn.parallel_neighbors_reference.ReferenceShardedNeighbors",
-      "symbol_origin": "mojolearn.parallel_neighbors_reference.ReferenceShardedNeighbors"
     },
     {
       "algorithm": "mojolearn.parallel_preprocessing",
@@ -6913,16 +6811,6 @@
       "source": "bindings/mojolearn/parallel_preprocessing.py",
       "canonical_algorithm": "mojolearn.parallel_preprocessing.transform_scaler",
       "symbol_origin": "mojolearn.parallel_preprocessing.transform_scaler"
-    },
-    {
-      "algorithm": "mojolearn.parallel_training.ParallelByteLanguageModelTrainer",
-      "status": "blocked",
-      "cases": [],
-      "reason": "Native distributed coordinator/process/codec owner uses CPython socket/array objects.",
-      "source": "bindings/mojolearn/parallel_training.py",
-      "canonical_algorithm": "mojolearn.ParallelByteLanguageModelTrainer",
-      "symbol_origin": "mojolearn.parallel_training.ParallelByteLanguageModelTrainer",
-      "alias_of": "mojolearn.ParallelByteLanguageModelTrainer"
     },
     {
       "algorithm": "mojolearn.parallel_training.ordered_sum_gradients",

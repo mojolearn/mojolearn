@@ -861,7 +861,7 @@ def x_input(m):
 
 
 # lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
-# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# method now (CausalLM / the retired layer-placed causal LM class / Sequential: mojolearn_member_call_named routes it to the core check of the
 # state), so Rust offers it on the type; the top-level check(estimator, X) function stays
 RUST_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 
@@ -1937,7 +1937,7 @@ def object_structs(e):
 def attribute_rs(e, a, typed, names):
     ret, call = typed
     # (lane left-rust; audit left-rust: rule 3 of the names rule, Names.take `core`, against another core member of
-    # the class; DistributedIVFIndex's `devices` is `devices`, the runtime's helper being kernel_devices)
+    # the class; the retired distributed IVF holder's `devices` is `devices`, the runtime's helper being kernel_devices)
     ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"],
                        core=a["name"])
     served = a.get("as") or a.get("dtype")

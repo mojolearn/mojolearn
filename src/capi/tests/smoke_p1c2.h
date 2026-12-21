@@ -8,11 +8,11 @@
  *   causal       CausalLM.load(dir, devices=[0]) of smoke_p3lm3.h's tiny model (its one layer placed on device 0)
  *                generates the same ids and has the same digest_ as CausalLM.load(dir) (the placement's contract:
  *                agreement with the plain path); a layer map of the wrong length is refused in words
- *                (lane w540-p4, NO_DUPLICATES P4: was the class ParallelCausalLM.load(dir, layer_devices=[0]))
+ *                (lane w540-p4, NO_DUPLICATES P4: was the class the retired layer-placed causal LM class.load(dir, layer_devices=[0]))
  *
  * It stays in C: the model directory it loads is written here (a safetensors file of computed weights and its
  * config.json in a directory), bytes the member case form would carry as a printed hex file. Lane conv-b (2026-12-09)
- * moved the trainer (then ParallelByteLanguageModelTrainer, now LanguageModelTrainer(devices=), lane w540-p4: refusals,
+ * moved the trainer (then the retired multi-device byte LM trainer class, now LanguageModelTrainer(devices=), lane w540-p4: refusals,
  * the CPU library's by-design refusal, the GPU state_dict / train_step / export_checkpoint -> from_checkpoint walk), worker (Worker's construction refusals and
  * constructions) and distributed (Program.distribute -> fit) parts to member cases conv_b.p1c2_* of
  * capi/tests/member_cases_conv_b.json (recoverable at 5962180d95).

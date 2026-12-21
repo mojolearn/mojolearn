@@ -157,7 +157,7 @@ def test_runtime_fixes() raises:
         "LanguageModelTrainer", "identity.byte-lm-infer.sha256", "Embedding.forward",  # (was the lane
         # LanguageModelInference: its class was deleted 2026-12-17; the for_inference lane holds shape the same way)
         # parity-large-a's restored behaviours with a lane (G02, G05)
-        "chem.morgan_fingerprint",  # (lane w540-p4: ParallelQueries.radius_self is identity.neighbors-devices.radius,
+        "chem.morgan_fingerprint",  # (lane w540-p4: the retired parallel query holder.radius_self is identity.neighbors-devices.radius,
         # run with the devices lanes above: its arm is a GPU library's)
         # G07 (lane verify-forms): the fingerprint fit's rows, a make fitted on its own uint8 fit_arrays
         "NearestNeighbors.tanimoto"]

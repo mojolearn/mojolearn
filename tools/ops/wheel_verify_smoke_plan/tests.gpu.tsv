@@ -505,7 +505,6 @@ test_parallel_arima_serialization.py	0	ok	32.4	1637	1496	logs/test_parallel_arim
 test_parallel_boundary.py	0	ok	1.5	144	-	logs/test_parallel_boundary.py.log
 test_parallel_byte_borrowed_inputs.py	0	ok	9.3	1638	682	logs/test_parallel_byte_borrowed_inputs.py.log
 test_parallel_byte_native.py	0	ok	7.3	160	-	logs/test_parallel_byte_native.py.log
-test_parallel_causal_lm.py	0	ok	77.2	1650	1364	logs/test_parallel_causal_lm.py.log
 test_parallel_finite_scan.py	0	ok	6.1	1644	682	logs/test_parallel_finite_scan.py.log
 test_parallel_forecasting.py	0	ok	50.4	1639	1364	logs/test_parallel_forecasting.py.log
 test_parallel_forest_first_call.py	0	ok	32.4	1563	1364	logs/test_parallel_forest_first_call.py.log

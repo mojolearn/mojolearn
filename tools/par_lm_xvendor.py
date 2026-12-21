@@ -149,7 +149,7 @@ def _box():
 # ------------------------------------------------------------ run
 def _trainer(ml, shape, state, devices, shards, pool_optimizer=None):
     """LanguageModelTrainer(devices=...) started from `state` (lane w540-p4, NO_DUPLICATES P4: the class
-    ParallelByteLanguageModelTrainer(state, ...) is gone; the base trainer takes the devices and load_state_dict
+    the retired multi-device byte LM trainer class(state, ...) is gone; the base trainer takes the devices and load_state_dict
     rebuilds its training cell from the given state)."""
     t = ml.LanguageModelTrainer(np.asarray(state["parameters"], dtype=np.float32),
                                 data_schedule=state["data_schedule"], shape=shape, devices=list(devices),

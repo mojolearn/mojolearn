@@ -622,7 +622,7 @@ PARAM_KEYS = {
     # genfix (round 4): a keyword the C form ADDS, which Python does not have and an adapter derives from the Python
     # argument it names (a device tensor's `session`: Python's tensor object carries it; Conv2d.forward_tensor(x,
     # session)); the manifest carries it, signature_problems leaves it out of the comparison. "return": the C form's
-    # destination of what Python RETURNS (ParallelByteLanguageModelTrainer.checkpoint() returns the dict; C writes
+    # destination of what Python RETURNS (the retired multi-device byte LM trainer class.checkpoint() returns the dict; C writes
     # its JSON to `path`, from which an adapter reads it back)
     "c_added",
     # genfix (round 8, W-LO2): a keyword the C form ADDS with NO Python argument behind it (verify_model's no_sidecar:
@@ -1041,7 +1041,7 @@ CONTAINERS = ("tuple", "list", "dict",
               # of shape "csr_shape" ([an attribute or "rows", an attribute or "rows"])
               "csr",
               # lane wiring-core (Python presentations; Julia / R and the typed languages keep the read): "records" (a
-              # list of dicts over "item_keys" per row, G02 W4 last_shards_) is RETIRED (audit w540-p4a: its one attribute went with ParallelQueries and ReferenceShardedNeighbors, so the form goes too), "named" a list read's items as a dict
+              # list of dicts over "item_keys" per row, G02 W4 last_shards_) is RETIRED (audit w540-p4a: its one attribute went with the retired parallel query holder and the retired reference-sharded k-NN holder, so the form goes too), "named" a list read's items as a dict
               # over "item_keys" (G12 W6 MCMC.last_state), "ragged" a tuple of tuples cut by the ends attribute
               # "keys_from" (G07 W1 parameter_shapes), "labels_dict" {label: the read} over the labels attribute
               # "keys_from", the first label left out for two labels (G19 W3 LogisticRegressionCV.scores_)
@@ -9987,7 +9987,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             w = where + " call"
             if _keys(c, VERIFY_CALL_KEYS, w):
                 # lane wire-gen2 (p1b2 x C56): a named constructor ("constructs") makes a state of its class, so its
-                # lane calls the class's method (DistributedIVFIndex.from_index -> DistributedIVFIndex.search)
+                # lane calls the class's method (the retired distributed IVF holder.from_index -> the retired distributed IVF holder.search)
                 owner = by_name.get(t["constructs"], t) if isinstance(t.get("constructs"), str) else t
                 m = next((m for m in t.get("methods", []) + owner.get("methods", [])
                           if isinstance(m, dict) and m.get("name") == c.get("method")), None)

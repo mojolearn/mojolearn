@@ -60,9 +60,9 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        bool, float and non-ASCII text: predict answers [a, a, b] in the labels' own kind (the middle query is
        equidistant: the first class wins)
    22  oR562 test_parity_nativeowners `test_parallel_forest_predictor_snapshot_and_repeated_close` (GPU library):
-       lane w540-p4 (NO_DUPLICATES P4): ParallelForestPredictor is the forest's own devices; RandomForestRegressor
-       (devices=[0, 0], two logical ranks on the one GPU) fits and predicts the plain forest's bytes, twice (its kept
-       copy), and follows a refit. (close / close twice / predict after close: the language's release of the handle,
+       lane w540-p4 (NO_DUPLICATES P4): the retired forest predictor holder is the forest's own devices; RandomForestRegressor
+       (devices=[0], what a C caller gives on one GPU: the ordinary path) fits and predicts the plain forest's bytes, twice,
+       and follows a refit; the two-rank predict is the verify's multi-driver check of identity.forest-devices.predict. (close / close twice / predict after close: the language's release of the handle,
        C.)
    23  oR535 test_parity_msel `test_a_multi_gpu_driver_takes_the_default_and_the_gpu_member` (GPU library):
        Ridge(device=None, devices=(0,)) and Ridge(device='gpu', devices=(0,)) (the Gram driver of the estimator's own fit;
@@ -110,7 +110,6 @@ from checks.libm_ref import exp, tanh, sqrt
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require, fixture_path, read_fixture_bytes, read_f32_file
-from core.device_plan import device_plan_logical_set  # lane w540-p4: case 22's two logical ranks on the one GPU
 from native.parity_a_public import (
     has, expect_words, expect_none, one_key, one_value, made, plain, fit_y, fit_refused, predict64, pseudo, same_f32,
     same_f64, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
@@ -1093,13 +1092,14 @@ def _centroid_kinds() raises:
 
 
 def _forest_devices() raises:
-    # lane w540-p4 (NO_DUPLICATES P4): was ParallelForestPredictor(forest, devices=(0,)), a holder of its own copy of
+    # lane w540-p4 (NO_DUPLICATES P4): was the retired forest predictor holder(forest, devices=(0,)), a holder of its own copy of
     # the forest (n_estimators_ 3 after the forest was set to 5). The class is the forest's own `devices` now: its
     # predict over several devices runs a fitted copy made ONCE per fit and device list (parallel/parallel_devices_kept.mojo
-    # `devices_forest_predict`). Run here with two LOGICAL RANKS on the one GPU (core/device_plan.mojo, as the verify's
-    # multi-driver check runs them): the fit over the ranks and its predict give the plain forest's bits, twice (the
-    # second predict reuses the copy), and after a refit on other targets the plain refit's bits (the first fit's copy
-    # is never reused). The CPU library does not read devices: the GPU library only, as the old test
+    # `devices_forest_predict`). A linked check reaches the library only through its C functions, which bind no logical
+    # ranks (integration finding 2026-12-20: the lane's form imported core.device_plan, outside a linked check's include
+    # root), so the case gives what a C caller gives on one GPU, devices=[0], the ordinary path: the plain forest's bits,
+    # twice, and the plain refit's after a refit. The two-rank fit and predict are judged against the one-device digest
+    # by the verify's multi-driver check of identity.forest-devices.predict. GPU library only, as the old test
     if linked_cpu():
         return
     var x = List[Float32](length=24, fill=0.0)
@@ -1122,21 +1122,17 @@ def _forest_devices() raises:
     var sk = fk.copy()
     sk.append(String("devices"))
     var sv = fv.copy()
-    sv.append(Value.integers([Int64(0), Int64(0)]).named())
-    device_plan_logical_set(2)
-    try:
-        var spread = made(String("RandomForestRegressor"), sk, sv)
-        fit_y(spread, x, 12, 2, y, 12, 1)
-        require(same_f64(predict64(spread, x, 12, 2), expected),
-                "RandomForestRegressor(devices=[0, 0]) predicts other bits than the plain forest")
-        require(same_f64(predict64(spread, x, 12, 2), expected),
-                "RandomForestRegressor(devices=[0, 0])'s second predict (its kept copy) predicts other bits")
-        fit_y(spread, x, 12, 2, y2, 12, 1)
-        fit_y(forest, x, 12, 2, y2, 12, 1)
-        require(same_f64(predict64(spread, x, 12, 2), predict64(forest, x, 12, 2)),
-                "after a refit RandomForestRegressor(devices=[0, 0]) predicts other bits than the plain refit")
-    finally:
-        device_plan_logical_set(0)
+    sv.append(Value.integers([Int64(0)]).named())
+    var spread = made(String("RandomForestRegressor"), sk, sv)
+    fit_y(spread, x, 12, 2, y, 12, 1)
+    require(same_f64(predict64(spread, x, 12, 2), expected),
+            "RandomForestRegressor(devices=[0]) predicts other bits than the plain forest")
+    require(same_f64(predict64(spread, x, 12, 2), expected),
+            "RandomForestRegressor(devices=[0])'s second predict predicts other bits")
+    fit_y(spread, x, 12, 2, y2, 12, 1)
+    fit_y(forest, x, 12, 2, y2, 12, 1)
+    require(same_f64(predict64(spread, x, 12, 2), predict64(forest, x, 12, 2)),
+            "after a refit RandomForestRegressor(devices=[0]) predicts other bits than the plain refit")
 
 
 # ---- 23 Ridge(devices=(0,)).fit, the Gram driver (GPU library)

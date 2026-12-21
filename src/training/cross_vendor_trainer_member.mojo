@@ -7,7 +7,7 @@
 p1c-RESULT.md "the follow-up design", taken): the multi-device trainer of bindings/mojolearn/parallel_training.py and
 `cross_vendor.Worker` (kind 3) of bindings/mojolearn/cross_vendor.py as states of the C library, with no Python object
 and no table a Python image publishes. LANE w540-p4 (NO_DUPLICATES P4, 2026-12-20): the class
-ParallelByteLanguageModelTrainer (CROSS_VENDOR kind 4) is gone, with no alias: its cell is now held by a
+the retired multi-device byte LM trainer class (CROSS_VENDOR kind 4) is gone, with no alias: its cell is now held by a
 LanguageModelTrainer made with `devices` (training/byte_lm_member.mojo `LmTrainerCell.parallel`, built once from the
 trainer's own state at its construction, freed with it), reached through training/byte_parallel_entry.mojo; the
 base trainer's train_step, state_dict, export_gradients and close call the caller-buffer forms
@@ -159,7 +159,7 @@ from core.byte_lm_schedule_cell_words import (
 
 # ---- the kinds of this file (core/cross_vendor_member.mojo kinds 0-2 are the member's own)
 comptime CROSS_KIND_WORKER = 3
-# (kind 4, ParallelByteLanguageModelTrainer: retired by lane w540-p4, NO_DUPLICATES P4; never reuse the number)
+# (kind 4, the retired multi-device byte LM trainer class: retired by lane w540-p4, NO_DUPLICATES P4; never reuse the number)
 
 # ---- the training cell's queries (LanguageModelTrainer(devices=)'s devices-only methods; 40, 42, 43, 45 and 54
 # retired with the class by lane w540-p4)
@@ -834,7 +834,7 @@ def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:
 
 
 # ---- the LanguageModelTrainer(devices=) forms (lane w540-p4, NO_DUPLICATES P4: the class
-# ParallelByteLanguageModelTrainer became the base trainer's `devices`; training/byte_parallel_entry.mojo calls these for
+# the retired multi-device byte LM trainer class became the base trainer's `devices`; training/byte_parallel_entry.mojo calls these for
 # the LmByte member through training/seam_byte_parallel.mojo). Each writes into the caller's buffers and makes no
 # RESULT field: the LmByte member answers through its own export blocks.
 

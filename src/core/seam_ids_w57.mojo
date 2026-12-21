@@ -12,7 +12,7 @@ or token."""
 #: `byte_lm_state_copy_into`: addresses [the caller's ByteCoreData (assigned)]; ints after the id [the LmByte trainer's
 #: state word]; no answer word. The unit copies its LanguageModelTrainer state's typed state
 #: (training/byte_lm_member.mojo `byte_lm_trainer_state_copy`). Once per LanguageModelTrainer(devices=) training cell
-#: (lane w540-p4: was per ParallelByteLanguageModelTrainer) or cross_vendor.Worker built from a LanguageModelTrainer
+#: (lane w540-p4: was per the retired multi-device byte LM trainer class) or cross_vendor.Worker built from a LanguageModelTrainer
 #: state.
 comptime SEAM_BYTE_LM_STATE_COPY = 740
 
@@ -20,7 +20,7 @@ comptime SEAM_BYTE_LM_STATE_COPY = 740
 #: training/seam_byte_parallel.mojo `byte_parallel_call` (the meta unit): no addresses; ints after the id [the
 #: operation word, then its words: core/byte_parallel_words.mojo]; the answer word is the operation's. The training
 #: cell of a LanguageModelTrainer made with devices lives in the meta unit (training/cross_vendor_trainer_member.mojo,
-#: was ParallelByteLanguageModelTrainer's); the LmByte member reaches it through this seam. NEW once per construction
+#: was the retired multi-device byte LM trainer class's); the LmByte member reaches it through this seam. NEW once per construction
 #: (and per load_state_dict / load_parameters, which rebuild it); STEP and the exports once per call WITH devices
 #: (a call without devices never reaches it).
 comptime SEAM_BYTE_PARALLEL = 741

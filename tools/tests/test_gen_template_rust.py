@@ -489,7 +489,7 @@ def test_two_core_names_are_told_apart_by_the_core_name():
 
 def test_a_core_name_keeps_its_name_beside_the_runtime_helpers():
     # audit left-rust (orchestrator's decision): Session's close, save_state; CausalLM's vendor_used and
-    # numeric_mode_used; DistributedIVFIndex's devices keep the core's name: the runtime's helpers are release,
+    # numeric_mode_used; the retired distributed IVF holder's devices keep the core's name: the runtime's helpers are release,
     # to_saved_state, runtime_vendor, runtime_numeric_mode, kernel_devices
     names = ["close", "save_state", "vendor_used", "numeric_mode_used", "devices", "modes"]
     text = text_of(estimator([fit()] + [method(n) for n in names]))

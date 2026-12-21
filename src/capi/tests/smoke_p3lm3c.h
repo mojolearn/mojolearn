@@ -219,7 +219,7 @@ static void smoke_p3lm3c(void) {
          on the local route the state's own kept plan) and answers the first's logits exactly;
        - a sampled stream (greedy=False, seed 7: the decode program on a GPU column, the host loop on the CPU column,
          the one FP32 policy on both) read 2 + 2 answers the sampled generate's ids;
-       - CausalLM.load(dir, devices=[0]) (was ParallelCausalLM.load(dir, layer_devices=[0]), lane w540-p4; the placed
+       - CausalLM.load(dir, devices=[0]) (was the retired layer-placed causal LM class.load(dir, layer_devices=[0]), lane w540-p4; the placed
          route: the layer walk) forwards the prompt as
          CausalLM.load(dir) does (the resident route on a GPU column; the local walk on the CPU column), to 1e-3 */
     {

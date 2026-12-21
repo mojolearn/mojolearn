@@ -403,7 +403,7 @@ def matlab_offered(estimators, taken):
     method plan)] and `matlab_attributes` (the attribute plans read as properties); `taken` the lower-case names already
     in +mojolearn (a case-insensitive file system holds one file per name), extended here."""
     out, left = [], []
-    # lane wire-gen2 (C56): a named constructor ("Embedding.from_pretrained", "DistributedIVFIndex.from_index") is the
+    # lane wire-gen2 (C56): a named constructor ("Embedding.from_pretrained", "the retired distributed IVF holder.from_index") is the
     # class's STATIC method, made by the entry's name (Model.construct_named) and adopted as the class
     ctors = {}
     for e in estimators:
