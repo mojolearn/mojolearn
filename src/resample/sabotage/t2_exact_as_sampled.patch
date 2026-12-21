@@ -1,7 +1,7 @@
 diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 --- a/resample/fn_entry.mojo
 +++ b/resample/fn_entry.mojo
-@@ -466,7 +466,7 @@
+@@ -467,7 +467,7 @@
                  raise Error("ValueError: mojolearn " + where + ": the two samples must be PAIRED, the same length; "
                              + "got n_x=" + String(n) + ", n_y=" + String(ny))
              y = Int(yi[0])
@@ -10,7 +10,7 @@ diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
          if exact > 0:
              count = exact
          if q[_I_CAP + 1] < count:
-@@ -488,7 +488,7 @@
+@@ -489,7 +489,7 @@
          var y = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
          var nx = _sample(x, who)
          var ny = _sample(y, who)
