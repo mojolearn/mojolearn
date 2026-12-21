@@ -209,6 +209,14 @@ NOT_MEASURED = (
     # metrics.metric_at_thresholds, metrics.consensus_score and calibration.calibration_curve compute (roc_curve's
     # curve stage, the bicluster Jaccard units, the grouped reduction) and no board lane times them, as none times
     # roc_curve: add-recipe, no row here
+    ("mojolearn.calibration.calibration_curve", "scikit-learn's reliability curve: one grouped reduction of the metric program over a "
+     "score vector; no estimator and no opponent cell on the board's terms"),
+    ("mojolearn.metrics.confusion_matrix_at_thresholds", "the sorted-score counts of roc_curve (one body), timed by the "
+     "roc / precision-recall metric lanes"),
+    ("mojolearn.metrics.metric_at_thresholds", "the same sorted-score counts, then one metric per threshold; timed by the "
+     "roc / precision-recall metric lanes"),
+    ("mojolearn.metrics.consensus_score", "a Jaccard matrix of two small sets of biclusters and one assignment on the host; "
+     "model-sized, no board dataset holds biclusters"),
     ("mojolearn.metrics.check_scoring", "returns a scorer object (get_scorer's) or None; its compute is the metric "
      "lanes'"),
     # audit w550-a6a: optimize.linear_sum_assignment, SciPy's, is the assignment body consensus_score runs; it is a

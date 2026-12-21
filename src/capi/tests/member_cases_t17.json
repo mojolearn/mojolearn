@@ -40,7 +40,6 @@
      {"attribute": "fittedvalues_", "refusal": {"contains": "AttributeError"}},
      {"method": "fit"},
      {"method": "predict", "as": "$p", "values": [{"key": "start", "kind": "int", "integer": 0}]},
-     {"attribute": "y_", "as": "$y"},
      {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 24, "same_as": "$p"}]},
      {"attribute": "resid_", "expect": [{"count": 24, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-4}]},
      {"save": true, "as": "$file"},
