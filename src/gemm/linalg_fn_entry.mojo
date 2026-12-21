@@ -61,10 +61,13 @@ The same kernels on the same words in the same order: bits unchanged against the
   35  linalg.cho_solve                      (lane w530-t6) the table's LIN_OP_CHOL_SOLVE: the estimator's solve
   36  linalg.pinv                           (lane w530-t13, scipy.linalg's) op 16's thin SVD on the kit, the pinv cell
   37  linalg.norm                           (lane w530-t13, scipy.linalg's) the kit's XD_NORM (x_decomp/norm_cell.mojo);
-                                            the singular-value orders through op 16's factor
+                                            the singular-value orders through op 15's svdvals body
   38  linalg.polar                          (lane w530-t13, scipy.linalg's) op 16's thin SVD, then two GEMMs
   39  linalg.orthogonal_procrustes          (lane w530-t13, scipy.linalg's) one GEMM, op 16's SVD, one GEMM, XD_NORM
-  (linalg.inv, det, slogdet and cond are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's body)
+  40  linalg.cond                           (lane w530-t13, numpy.linalg's) op 15's values, or the LU kernels' inverse
+                                            (XD_LU, XD_LU_SOLVE) and op 37's matrix norms
+  (linalg.inv, det and slogdet are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's and solve's
+  routes)
 
 THE REQUEST (all words borrowed until return; the generic call keeps every buffer):
   addresses (LINALG_FN_ADDRESSES):
@@ -119,7 +122,7 @@ from x_decomp.linalg_ops_lowbit_run import LIN_OP_TRSM, LIN_OP_CHOL_FACTOR, LIN_
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
+from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS, XD_LU, XD_LU_SOLVE
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
     OP_TN,
@@ -135,7 +138,7 @@ from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 40
+comptime LINALG_FN_OPERATION_COUNT = 41
 comptime LINALG_FN_ADDRESSES = 24
 #: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
 #: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
@@ -147,7 +150,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 pinv -;37 norm -;38 polar -;39 orthogonal_procrustes -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 pinv -;37 norm -;38 polar -;39 orthogonal_procrustes -;40 cond -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -202,6 +205,7 @@ comptime LINALG_FN_PINV = 36
 comptime LINALG_FN_NORM = 37
 comptime LINALG_FN_POLAR = 38
 comptime LINALG_FN_PROCRUSTES = 39
+comptime LINALG_FN_COND = 40
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -2188,10 +2192,7 @@ def _norm(a: _IntP, q: _IntP, f: _F64P) raises:
         var col = axes[1]
         if row == col:
             raise Error("ValueError: Duplicate axes given.")
-        var is_number = ord_form == _NORM_ORD_NUMBER
-        if not (ord_form == _NORM_ORD_NONE or ord_form == _NORM_ORD_FRO or ord_form == _NORM_ORD_F
-                or ord_form == _NORM_ORD_NUC or (is_number and (ordv == 2.0 or ordv == -2.0 or ordv == 1.0
-                or ordv == -1.0 or ordv == _inf64() or ordv == -_inf64()))):
+        if not _matrix_ord_ok(ord_form, ordv):
             raise Error("ValueError: Invalid norm order for matrices.")
         # the stack: every other axis, in order; then the row axis, then the column axis
         var order = List[Int]()
@@ -2217,45 +2218,66 @@ def _norm(a: _IntP, q: _IntP, f: _F64P) raises:
             x = Int(moved.unsafe_ptr())
         var out = _f32_words(stack)
         var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
-        if ord_form == _NORM_ORD_NONE or ord_form == _NORM_ORD_FRO or ord_form == _NORM_ORD_F:
-            _norm_reduce_into(kit, x, out_at, stack, rows * cols, 1, NORM_SUMSQ, Float32(0))
-        elif is_number and (ordv == 1.0 or ordv == -1.0 or ordv == _inf64() or ordv == -_inf64()):
-            var by_cols = ordv == 1.0 or ordv == -1.0
-            var width = cols if by_cols else rows
-            var sums = List[Float32](length=max(stack * width, 1), fill=Float32(0))
-            var sums_at = _F32P(unsafe_from_address=Int(sums.unsafe_ptr()))
-            if by_cols:
-                # numpy: add.reduce(abs(x), axis=row_axis), then its max / min over the column axis
-                _norm_reduce_into(kit, x, sums_at, stack, rows, cols, NORM_SUMABS, Float32(0))
-            else:
-                _norm_reduce_into(kit, x, sums_at, stack * rows, cols, 1, NORM_SUMABS, Float32(0))
-            var kind = NORM_MAXABS if ordv > 0.0 else NORM_MINABS
-            _norm_reduce_into(kit, Int(sums_at), out_at, stack, width, 1, kind, Float32(0))
-            _ = len(sums)  # read through its address above
-        else:
-            # 2, -2, 'nuc': each matrix's singular values (the svdvals body), then max, min or their sum
-            var k = min(rows, cols)
-            for b in range(stack):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
-                if k == 0:
-                    if is_number and ordv == -2.0:
-                        _norm_min_empty()
-                    out_at[b] = Float32(0)
-                    continue
-                var values = _norm_svd_values(a, x + b * rows * cols * 4, rows, cols, List[Float32](length=k, fill=Float32(0)))
-                if ord_form == _NORM_ORD_NUC:
-                    var total = _f32_words(1)
-                    var total_at = _F32P(unsafe_from_address=Int(total.unsafe_ptr()))
-                    _norm_reduce_into(kit, Int(values.unsafe_ptr()), total_at, 1, k, 1, NORM_SUMABS, Float32(0))
-                    out_at[b] = total_at[0]
-                elif ordv == 2.0:
-                    out_at[b] = values[0]
-                else:
-                    out_at[b] = values[k - 1]
-                _ = len(values)
+        _matrix_norms(a, kit, x, stack, rows, cols, ord_form, ordv, out_at)
         _ = len(moved)  # read through its address above (when the axes moved)
         linalg_fn_field(a, String("norm"), MEMBER_F32, out_shape, out^)
     finally:
         kit.close()
+
+
+def _matrix_ord_ok(ord_form: Int, ordv: Float64) -> Bool:
+    """numpy's matrix orders: None, 'fro' (and SciPy's 'f'), 'nuc', 2, -2, 1, -1, inf, -inf."""
+    var is_number = ord_form == _NORM_ORD_NUMBER
+    return (ord_form == _NORM_ORD_NONE or ord_form == _NORM_ORD_FRO or ord_form == _NORM_ORD_F
+            or ord_form == _NORM_ORD_NUC or (is_number and (ordv == 2.0 or ordv == -2.0 or ordv == 1.0
+            or ordv == -1.0 or ordv == _inf64() or ordv == -_inf64())))
+
+
+def _matrix_norms(
+    a: _IntP, mut kit: LinKit, x: Int, stack: Int, rows: Int, cols: Int, ord_form: Int, ordv: Float64, out_at: _F32P
+) raises:
+    """The matrix norm of each of the `stack` C-order rows x cols matrices at host address x into out_at[0 ..
+    stack) (numpy.linalg.norm's matrix branch; `_norm` and `_cond` call it): 'fro' one XD_NORM over both axes; 1 /
+    -1 the column sums then their max / min; inf / -inf the row sums then their max / min; 2 / -2 / 'nuc' each
+    matrix's singular values (the svdvals body) then the largest, the smallest or their sum (XD_NORM)."""
+    var is_number = ord_form == _NORM_ORD_NUMBER
+    if ord_form == _NORM_ORD_NONE or ord_form == _NORM_ORD_FRO or ord_form == _NORM_ORD_F:
+        _norm_reduce_into(kit, x, out_at, stack, rows * cols, 1, NORM_SUMSQ, Float32(0))
+    elif is_number and (ordv == 1.0 or ordv == -1.0 or ordv == _inf64() or ordv == -_inf64()):
+        var by_cols = ordv == 1.0 or ordv == -1.0
+        var width = cols if by_cols else rows
+        var sums = List[Float32](length=max(stack * width, 1), fill=Float32(0))
+        var sums_at = _F32P(unsafe_from_address=Int(sums.unsafe_ptr()))
+        if by_cols:
+            # numpy: add.reduce(abs(x), axis=row_axis), then its max / min over the column axis
+            _norm_reduce_into(kit, x, sums_at, stack, rows, cols, NORM_SUMABS, Float32(0))
+        else:
+            _norm_reduce_into(kit, x, sums_at, stack * rows, cols, 1, NORM_SUMABS, Float32(0))
+        var kind = NORM_MAXABS if ordv > 0.0 else NORM_MINABS
+        _norm_reduce_into(kit, Int(sums_at), out_at, stack, width, 1, kind, Float32(0))
+        _ = len(sums)  # read through its address above
+    else:
+        # 2, -2, 'nuc': each matrix's singular values (the svdvals body), then max, min or their sum
+        var k = min(rows, cols)
+        for b in range(stack):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+            if k == 0:
+                if is_number and ordv == -2.0:
+                    _norm_min_empty()
+                out_at[b] = Float32(0)
+                continue
+            var values = _norm_svd_values(a, x + b * rows * cols * 4, rows, cols,
+                                          List[Float32](length=k, fill=Float32(0)))
+            if ord_form == _NORM_ORD_NUC:
+                var total = _f32_words(1)
+                var total_at = _F32P(unsafe_from_address=Int(total.unsafe_ptr()))
+                _norm_reduce_into(kit, Int(values.unsafe_ptr()), total_at, 1, k, 1, NORM_SUMABS, Float32(0))
+                out_at[b] = total_at[0]
+                _ = len(total)  # written through its address above (AGENTS.md part 6)
+            elif ordv == 2.0:
+                out_at[b] = values[0]
+            else:
+                out_at[b] = values[k - 1]
+            _ = len(values)
 
 
 def _polar(a: _IntP, q: _IntP) raises:
@@ -2354,6 +2376,84 @@ def _procrustes(a: _IntP, q: _IntP) raises:
     r_shape.append(n)
     linalg_fn_field(a, String("R"), MEMBER_F32, r_shape, r_out^)
     linalg_fn_field(a, String("scale"), MEMBER_F32, out_batch, scales^)
+
+
+def _cond(a: _IntP, q: _IntP, f: _F64P) raises:
+    """Op 40 `cond(x, p=None, *, device)` (numpy.linalg.cond; SciPy has no cond): int 0 p's form (norm's ord forms),
+    float 0 p. numpy's order: an empty matrix refused, then (p None, 2, -2) the ratio of the largest and smallest
+    singular value (the svdvals body, numpy's svd(compute_uv=False)), or (any other p) a square stack, then
+    norm(x, p) * norm(inv(x), p) per matrix: the inverse from x's LU factor (XD_LU, the factor kernels lu_factor and
+    solve run) with the identity solved on it (XD_LU_SOLVE), both norms `_matrix_norms`. A NaN result is inf unless
+    the matrix holds a NaN (numpy's rule: a singular matrix's condition number is infinite). The field `cond`
+    (float32: a scalar, or the stack's extents)."""
+    var shape = linalg_fn_shape(a, 0)
+    var nd = len(shape)
+    var count = linalg_fn_count(shape)
+    var last2 = 1
+    for axis in range(max(nd - 2, 0), nd):  # small-loop(the last two axes)
+        last2 *= shape[axis]
+    if count == 0 and last2 == 0:
+        raise Error("LinAlgError: cond is not defined on empty arrays")
+    if nd < 2:
+        raise Error("LinAlgError: " + String(nd) + "-dimensional array given. Array must be at least two-dimensional")
+    var m = shape[nd - 2]
+    var n = shape[nd - 1]
+    var p_form = q[0]
+    var pv = f[0]
+    var by_svd = p_form == _NORM_ORD_NONE or (p_form == _NORM_ORD_NUMBER and (pv == 2.0 or pv == -2.0))
+    if not by_svd:
+        if m != n:
+            raise Error("LinAlgError: Last 2 dimensions of the array must be square")
+        if not _matrix_ord_ok(p_form, pv):
+            raise Error("ValueError: Invalid norm order for matrices.")
+    var batch = _batch_of(shape, 2)
+    var items = _items_of(batch)
+    var cells = m * n
+    var out = _f32_words(items)
+    var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var smallest_first = p_form == _NORM_ORD_NUMBER and pv == -2.0
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        var x = a[LINALG_FN_IN0] + item * cells * 4
+        var kit = _kit(a)
+        try:
+            var r = Float32(0)
+            if by_svd:
+                var k = min(m, n)
+                var values = _norm_svd_values(a, x, m, n, List[Float32](length=k, fill=Float32(0)))
+                r = values[k - 1] / values[0] if smallest_first else values[0] / values[k - 1]
+            else:
+                var lu = List[Float32](unsafe_uninit_length=cells)
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(lu.unsafe_ptr())), src=_F32P(unsafe_from_address=x),
+                              count=cells)
+                var piv = List[Int32](length=n, fill=Int32(0))
+                var info = List[Float32](length=1, fill=Float32(0))
+                _ = kit.hcall(XD_LU, [Int(lu.unsafe_ptr()), Int(piv.unsafe_ptr()), Int(info.unsafe_ptr())], [n])
+                var inverse = List[Float32](length=cells, fill=Float32(0))
+                for i in range(n):  # small-loop(the identity's diagonal: n words, once per matrix)
+                    inverse[i * n + i] = Float32(1)
+                _ = kit.hcall(XD_LU_SOLVE, [Int(lu.unsafe_ptr()), Int(piv.unsafe_ptr()), Int(inverse.unsafe_ptr())],
+                              [n, n, 0])
+                var norms = List[Float32](length=2, fill=Float32(0))
+                var norms_at = _F32P(unsafe_from_address=Int(norms.unsafe_ptr()))
+                _matrix_norms(a, kit, x, 1, n, n, p_form, pv, norms_at)
+                _matrix_norms(a, kit, Int(inverse.unsafe_ptr()), 1, n, n, p_form, pv, norms_at + 1)
+                if info[0] != Float32(0):
+                    r = bitcast[DType.float32](UInt32(0x7FC00000))  # numpy's inv of a singular matrix: NaN
+                else:
+                    r = norms[0] * norms[1]
+                _ = len(lu)  # read and written through their addresses above (AGENTS.md part 6)
+                _ = len(piv)
+                _ = len(inverse)
+            if not (r == r):
+                var largest = List[Float32](length=1, fill=Float32(0))
+                _norm_reduce_into(kit, x, _F32P(unsafe_from_address=Int(largest.unsafe_ptr())), 1, cells, 1,
+                                  NORM_MAXABS, Float32(0))
+                if largest[0] == largest[0]:
+                    r = bitcast[DType.float32](UInt32(0x7F800000))
+            out_at[item] = r
+        finally:
+            kit.close()
+    linalg_fn_field(a, String("cond"), MEMBER_F32, batch, out^)
 
 
 # ---- the packed weights (bindings/lowbit_weight_pyapi_door.mojo)
@@ -2888,6 +2988,8 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _polar(a, q)
         elif operation == LINALG_FN_PROCRUSTES:
             _procrustes(a, q)
+        elif operation == LINALG_FN_COND:
+            _cond(a, q, f)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
             raise Error("RuntimeError: unknown linalg function " + String(operation))
