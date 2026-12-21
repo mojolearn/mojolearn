@@ -1,0 +1,64 @@
+{
+ "source": "lane w550-a17 (2026-12-21; the default-settings cases of family TEXT_FEATURES, core/schema/feature_extraction_text.json): CountVectorizer, TfidfVectorizer, HashingVectorizer, TfidfTransformer, FeatureHasher and DictVectorizer at their default construction, every method called and judged on values worked by hand from scikit-learn 1.9.1's definitions (sklearn/feature_extraction/text.py, _hash.py, _hashing_fast.pyx, _dict_vectorizer.py) and its user-guide / docstring examples; never our output. Raw documents are their UTF-8 bytes back to back as X (U8) with each one's byte count as y (I64); a dict list is its JSON text. TF-IDF weights are float32 (tolerance 1e-5).",
+ "cases": [
+  {"name": "text_count_vectorizer_defaults",
+   "fixture": "worked by hand: CountVectorizer() on ['the cat sat', 'the dog the cat'] (X the 26 bytes, y [11, 15]): the default token_pattern (?u)\\b\\w\\w+\\b lowercased gives the, cat, sat / the, dog, the, cat; the vocabulary sorted cat 0, dog 1, sat 2, the 3; transform: row 0 cat 1, sat 1, the 1 (columns 0, 2, 3), row 1 cat 1, dog 1, the 2 (columns 0, 1, 3); get_feature_names_out 'cat' 'dog' 'sat' 'the' (12 bytes, each 3); inverse_transform of the dense counts [[1, 0, 1, 1], [1, 1, 0, 2]]: row 0 cat, sat, the, row 1 cat, dog, the",
+   "estimator": "CountVectorizer", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}],
+      "expect": [{"of": "indptr", "values": [0, 3, 6]}, {"of": "indices", "values": [0, 2, 3, 0, 1, 3]}, {"of": "data", "values": [1, 1, 1, 1, 1, 2]}, {"of": "shape", "values": [2, 4]}]},
+     {"method": "get_feature_names_out", "expect": [{"of": "data", "values": [99, 97, 116, 100, 111, 103, 115, 97, 116, 116, 104, 101]}, {"of": "lengths", "values": [3, 3, 3, 3]}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [1, 0, 1, 1, 1, 1, 0, 2]}],
+      "expect": [{"of": "data", "values": [99, 97, 116, 115, 97, 116, 116, 104, 101, 99, 97, 116, 100, 111, 103, 116, 104, 101]}, {"of": "lengths", "values": [3, 3, 3, 3, 3, 3]}, {"of": "counts", "values": [3, 3]}]}
+   ]},
+  {"name": "text_tfidf_vectorizer_defaults",
+   "fixture": "worked by hand: TfidfVectorizer() on ['the cat sat', 'the dog the cat']: the counts above; n = 2, df cat 2, dog 1, sat 1, the 2; smooth_idf: idf = ln((1 + n) / (1 + df)) + 1 = 1 (df 2), ln(3 / 2) + 1 = 1.405465108 (df 1); row 0 (1, 1.405465108, 1) over its l2 norm sqrt(3.975332164) = 1.993823503: 0.501548, 0.704909, 0.501548; row 1 (1, 1.405465108, 2) over sqrt(6.975332164) = 2.641085415: 0.378632, 0.532154, 0.757264; get_feature_names_out and inverse_transform as CountVectorizer's",
+   "estimator": "TfidfVectorizer", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [11, 15]}],
+      "expect": [{"of": "indptr", "values": [0, 3, 6]}, {"of": "indices", "values": [0, 2, 3, 0, 1, 3]}, {"of": "data", "tolerance": 1e-5, "values": [0.501548, 0.704909, 0.501548, 0.378632, 0.532154, 0.757264]}, {"of": "shape", "values": [2, 4]}]},
+     {"method": "get_feature_names_out", "expect": [{"of": "data", "values": [99, 97, 116, 100, 111, 103, 115, 97, 116, 116, 104, 101]}, {"of": "lengths", "values": [3, 3, 3, 3]}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [0.5, 0, 0.7, 0.5, 0.4, 0.5, 0, 0.8]}],
+      "expect": [{"of": "data", "values": [99, 97, 116, 115, 97, 116, 116, 104, 101, 99, 97, 116, 100, 111, 103, 116, 104, 101]}, {"of": "lengths", "values": [3, 3, 3, 3, 3, 3]}, {"of": "counts", "values": [3, 3]}]}
+   ]},
+  {"name": "text_hashing_vectorizer_defaults",
+   "fixture": "worked by hand: HashingVectorizer() (n_features 2**20, alternate_sign, norm l2) on ['test', 'foo foo'] (X the 11 bytes, y [4, 7]); fit and partial_fit only check the parameters. MurmurHash3_x86_32 seed 0 (published vectors): 'test' 0xBA6BD213, as int32 -1167338989; 'foo' -156908512 (scikit-learn's murmurhash3_32 docstring). _hashing_fast.pyx: column abs(h) % 2**20, value signed by h < 0: 'test' column 1167338989 - 1113 * 1048576 = 273901, value -1; 'foo' twice: column 156908512 - 149 * 1048576 = 670688, value -2; each row's l2 norm makes both -1",
+   "estimator": "HashingVectorizer", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}]},
+     {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}]},
+     {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 7]}],
+      "expect": [{"of": "indptr", "values": [0, 1, 2]}, {"of": "indices", "values": [273901, 670688]}, {"of": "data", "tolerance": 1e-6, "values": [-1.0, -1.0]}, {"of": "shape", "values": [2, 1048576]}]}
+   ]},
+  {"name": "text_tfidf_transformer_defaults",
+   "fixture": "scikit-learn's user-guide counts [[3, 0, 1], [2, 0, 0], [3, 0, 0], [4, 0, 0], [3, 2, 0], [3, 0, 2]] with TfidfTransformer() (smooth_idf, l2), the guide's printed answer, checked by hand: n = 6, df 6, 1, 2; idf = ln(7 / 7) + 1 = 1, ln(7 / 2) + 1 = 2.252762968, ln(7 / 3) + 1 = 1.847297860; row 1 (3, 1.847297860) over sqrt(12.412509) = 3.523139: 0.851513, 0.524333; rows 2-4: 1; row 5 (3, 4.505525937) over 5.412925: 0.554229, 0.832364; row 6 (3, 3.694595721) over 4.759206: 0.630357, 0.776305; get_feature_names_out the input names x0, x1, x2",
+   "estimator": "TfidfTransformer", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}],
+      "expect": [{"of": "indptr", "values": [0, 2, 3, 4, 5, 7, 9]}, {"of": "indices", "values": [0, 2, 0, 0, 0, 0, 1, 0, 2]}, {"of": "data", "tolerance": 1e-5, "values": [0.851513, 0.524333, 1.0, 1.0, 1.0, 0.554229, 0.832364, 0.630357, 0.776305]}, {"of": "shape", "values": [6, 3]}]},
+     {"method": "get_feature_names_out", "expect": [{"of": "names", "contains": "x0\nx1\nx2\n", "shape": [3]}]}
+   ]},
+  {"name": "text_feature_hasher_defaults",
+   "fixture": "FeatureHasher() at its defaults: fit takes no data and only checks the parameters (scikit-learn's fit(X=None, y=None) returns self); n_features 2**20 as constructed",
+   "estimator": "FeatureHasher", "construct": [],
+   "calls": [
+     {"method": "fit"}
+   ]},
+  {"name": "text_dict_vectorizer_defaults",
+   "fixture": "scikit-learn's DictVectorizer docstring, by hand: DictVectorizer() (sparse, sort) fit on [{'foo': 1, 'bar': 2}, {'foo': 3, 'baz': 1}] (its JSON text): names sorted bar, baz, foo; transform X = [[2, 0, 1], [0, 1, 3]] as CSR: indptr [0, 2, 4], indices [0, 2, 1, 2], data [2, 1, 1, 3]; inverse_transform of that dense matrix: row 0 bar 2, foo 1, row 1 baz 1, foo 3; restrict([True, False, True]) keeps bar, foo: get_feature_names_out then 'bar' 'foo'",
+   "estimator": "DictVectorizer", "construct": [],
+   "calls": [
+     {"method": "fit", "values": [{"key": "X", "kind": "str", "text": "[{\"foo\": 1, \"bar\": 2}, {\"foo\": 3, \"baz\": 1}]"}]},
+     {"method": "transform", "values": [{"key": "X", "kind": "str", "text": "[{\"foo\": 1, \"bar\": 2}, {\"foo\": 3, \"baz\": 1}]"}],
+      "expect": [{"of": "indptr", "values": [0, 2, 4]}, {"of": "indices", "values": [0, 2, 1, 2]}, {"of": "data", "values": [2, 1, 1, 3]}, {"of": "shape", "values": [2, 3]}]},
+     {"method": "get_feature_names_out", "expect": [{"of": "data", "values": [98, 97, 114, 98, 97, 122, 102, 111, 111]}, {"of": "lengths", "values": [3, 3, 3]}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F64", "rows": 2, "cols": 3, "data": [2, 0, 1, 0, 1, 3]}],
+      "expect": [{"of": "data", "values": [98, 97, 114, 102, 111, 111, 98, 97, 122, 102, 111, 111]}, {"of": "lengths", "values": [3, 3, 3, 3]}, {"of": "values", "values": [2, 1, 1, 3]}, {"of": "counts", "values": [2, 2]}]},
+     {"method": "restrict", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 3, "data": [1, 0, 1]}]},
+     {"method": "get_feature_names_out", "expect": [{"of": "data", "values": [98, 97, 114, 102, 111, 111]}, {"of": "lengths", "values": [3, 3]}]}
+   ]}
+ ]
+}
