@@ -554,7 +554,7 @@ end HDBSCAN
 
 /-- Hierarchical clustering by merging the closest pairs of clusters.
 
-Make it with `AgglomerativeClustering.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `children_`, `_fitX`, `distances_`, `nClusters_`, `nBoruvkaRounds_`, `nConnectedComponents_`, `nLeaves_`, `nFeaturesIn_`. -/
+Make it with `AgglomerativeClustering.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `children_`, `_fitX`, `distances_`, `linkageMatrix_`, `nClusters_`, `nBoruvkaRounds_`, `nConnectedComponents_`, `nLeaves_`, `nFeaturesIn_`. -/
 mojolearn_model AgglomerativeClustering
 
 namespace AgglomerativeClustering
@@ -611,6 +611,9 @@ def _fitX (m : AgglomerativeClustering) : IO Value := Runtime.attrDense m.model 
 
 /-- Merge distances (with `distance_threshold` or `compute_distances`). (Python's `distances_`, shape [m].) -/
 def distances_ (m : AgglomerativeClustering) : IO Value := Runtime.attrDense m.model "distances_" 0
+
+/-- Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster. (Python's `linkage_matrix_`, shape [m,4].) -/
+def linkageMatrix_ (m : AgglomerativeClustering) : IO Value := Runtime.attrDense m.model "linkage_matrix_" 1
 
 /-- Number of clusters found. (Python's `n_clusters_`, shape scalar.) -/
 def nClusters_ (m : AgglomerativeClustering) : IO Value := Runtime.attr m.model "n_clusters_"

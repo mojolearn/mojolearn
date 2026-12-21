@@ -212,6 +212,9 @@ def main : IO UInt32 := do
   case "cross_vendor.state_hash" do
     let _ ← Mojolearn.CrossVendor.stateHash 
     return checkRecord (← lastRecord) [("function cross_vendor.state_hash", [])]
+  case "sparse.csgraph.connected_components" do
+    let _ ← Mojolearn.Sparse.Csgraph.connectedComponents (csgraph := (typedArray 2 0)) (connection := Arg.given (.text "strong"))
+    return checkRecord (← lastRecord) [("function sparse.csgraph.connected_components", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value connection", ["kind=TEXT", "text=strong"])]
   case "decomposition.randomized_svd" do
     let _ ← Mojolearn.Decomposition.randomizedSvd (M := (typedArray 2 0)) (nComponents := Arg.given (.int 2)) (nOversamples := Arg.given (.int 2)) (powerIterationNormalizer := Arg.given (.text "QR")) (flipSign := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function decomposition.randomized_svd", []), ("array M", ["rank=2", "shape=2x2", "sum=10"]), ("value n_components", ["kind=INT", "integer=2"]), ("value n_oversamples", ["kind=INT", "integer=2"]), ("value power_iteration_normalizer", ["kind=TEXT", "text=QR"]), ("value flip_sign", ["kind=BOOL", "number=0"])]
@@ -236,9 +239,6 @@ def main : IO UInt32 := do
   case "fft.fftn" do
     let _ ← Mojolearn.Fft.fftn (a := (typedArray 1 0)) (out := (Option.some (typedArray 1 10))) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function fft.fftn", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=36"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
-  case "fft.fftfreq" do
-    let _ ← Mojolearn.Fft.fftfreq (n := Arg.given (.int 2)) (d := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function fft.fftfreq", []), ("value n", ["kind=INT", "integer=2"]), ("value d", ["kind=FLOAT", "number=0.5"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

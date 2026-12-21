@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 540
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 398201204836319271LL
+#define MOJOLEARN_FUNCTION_COUNT 550
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 977923814048971962LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1440,6 +1440,79 @@
  *   output sha256               data   TEXT [...]
  */
 
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS "sparse.csgraph.connected_components"
+/* sparse.csgraph.connected_components: Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  directed             truthy                 construct default true
+ *   value  connection           enum                   construct default "weak"
+ *   value  return_labels        truthy                 construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output n_components         scalar I64 
+ *   output labels               array  I32 [n]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_LAPLACIAN "sparse.csgraph.laplacian"
+/* sparse.csgraph.laplacian: The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  normed               truthy                 construct default false
+ *   value  return_diag          truthy                 construct default false
+ *   value  use_out_degree       truthy                 construct default false
+ *   value  copy                 truthy                 construct default true
+ *   value  form                 enum                   construct default "array"
+ *   value  dtype                enum                   construct default null
+ *   value  symmetrized          truthy                 construct default false
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output lap                  data   F32 [n,n]
+ *   output diag                 data   F32 [n]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_SHORTEST_PATH "sparse.csgraph.shortest_path"
+/* sparse.csgraph.shortest_path: Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  method               enum                   construct default "auto"
+ *   value  directed             truthy                 construct default true
+ *   value  return_predecessors  truthy                 construct default false
+ *   value  unweighted           truthy                 construct default false
+ *   value  overwrite            truthy                 construct default false
+ *   value  indices              union                  fit_data  default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output dist_matrix          data   F32 [...]
+ *   output predecessors         data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_DIJKSTRA "sparse.csgraph.dijkstra"
+/* sparse.csgraph.dijkstra: Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  directed             truthy                 construct default true
+ *   value  indices              union                  fit_data  default null
+ *   value  return_predecessors  truthy                 construct default false
+ *   value  unweighted           truthy                 construct default false
+ *   value  limit                number                 construct default "inf"
+ *   value  min_only             truthy                 construct default false
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output dist_matrix          data   F32 [...]
+ *   output predecessors         data   I32 [...]
+ *   output sources              data   I32 [n]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_MINIMUM_SPANNING_TREE "sparse.csgraph.minimum_spanning_tree"
+/* sparse.csgraph.minimum_spanning_tree: The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  overwrite            truthy                 construct default false
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output span_tree            data   F32 [n,n]
+ */
+
 #define MOJOLEARN_FN_DECOMPOSITION_RANDOMIZED_SVD "decomposition.randomized_svd"
 /* decomposition.randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
  *   devices cpu, gpu, modes identical, fast
@@ -1944,19 +2017,6 @@
  *   output edges                array  F32 [e]
  */
 
-#define MOJOLEARN_FN_CONNECTED_COMPONENTS "connected_components"
-/* connected_components: Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
- *   devices cpu, gpu, modes identical, fast
- *   array  A                    adjacency  F32 [n,m]
- *   value  directed             truthy                 construct default true
- *   value  connection           enum                   construct default "weak"
- *   value  return_labels        truthy                 construct default true
- *   value  numeric_mode         mode                   construct default null
- *   value  device               device                 construct default null
- *   output n_components         scalar I64 
- *   output labels               array  I32 [n]
- */
-
 #define MOJOLEARN_FN_SHARED_NEIGHBORS_GRAPH "shared_neighbors_graph"
 /* shared_neighbors_graph: Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.
  *   devices cpu, gpu, modes identical, fast
@@ -2155,6 +2215,57 @@
  *   output keys                 data   TEXT [...]
  *   output kinds                data   TEXT [...]
  *   output elements             data   as_item 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_HIERARCHY_LINKAGE "cluster.hierarchy.linkage"
+/* cluster.hierarchy.linkage: Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    x          F32 [m] or [m,d]
+ *   value  device               device                 construct default null
+ *   value  method               enum                   fit_data  default "single"
+ *   value  metric               enum                   fit_data  default "euclidean"
+ *   value  optimal_ordering     refuse_unless_default  construct default false
+ *   output Z                    data   F64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_HIERARCHY_FCLUSTER "cluster.hierarchy.fcluster"
+/* cluster.hierarchy.fcluster: Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Z                    data       F32 [m,w]
+ *   array  R                    data       F32 [m,rw] (optional)
+ *   array  monocrit             data       F32 [m] (optional)
+ *   value  device               device                 construct default null
+ *   value  t                    number                 fit_data  default null
+ *   value  criterion            enum                   fit_data  default "inconsistent"
+ *   value  depth                number                 fit_data  default 2
+ *   output T                    data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_HIERARCHY_COPHENET "cluster.hierarchy.cophenet"
+/* cluster.hierarchy.cophenet: Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Z                    data       F32 [m,w]
+ *   array  Y                    data       F32 [p] (optional)
+ *   value  device               device                 construct default null
+ *   output c                    data   F64 
+ *   output d                    data   F64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_HIERARCHY_LEAVES_LIST "cluster.hierarchy.leaves_list"
+/* cluster.hierarchy.leaves_list: The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Z                    data       F32 [m,w]
+ *   value  device               device                 construct default null
+ *   output leaves               data   I32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_HIERARCHY_INCONSISTENT "cluster.hierarchy.inconsistent"
+/* cluster.hierarchy.inconsistent: Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Z                    data       F32 [m,w]
+ *   value  device               device                 construct default null
+ *   value  d                    number                 fit_data  default 2
+ *   output R                    data   F64 
  */
 
 #define MOJOLEARN_FN_IMAGE_RESIZE "image.resize"
@@ -7408,6 +7519,17 @@
  *   value  s                    number                 fit_data  default 0
  *   value  pval_threshold       number                 fit_data  default 0.05
  *   output d                    array  I32 [k]
+ */
+
+#define MOJOLEARN_FN_UTILS_GRAPH_SINGLE_SOURCE_SHORTEST_PATH_LENGTH "utils.graph.single_source_shortest_path_length"
+/* utils.graph.single_source_shortest_path_length: The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  graph                adjacency  F32 [n,m]
+ *   value  source               number                 construct default null
+ *   value  cutoff               union                  construct default null
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output paths                data   I64 [n]
  */
 
 #define MOJOLEARN_FN_VERIFICATION_LANES "verification.lanes"

@@ -35,7 +35,7 @@ from x_cluster.bodies import (
     LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE, LINK_WEIGHTED, LINK_CENTROID, LINK_MEDIAN, LINK_COUNT,
     link_squared,
 )
-from x_cluster.post_bodies import FM_VAL, FM_PROD
+from cluster.plus_plus_cells import FM_VAL, FM_PROD
 from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
 from hierarchy.linkage_matrix import linkage_matrix
 
