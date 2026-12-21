@@ -122,12 +122,12 @@ struct ModuleLive(Movable, Defaultable):
     var block_made: Bool          # the model library holds this optimizer's block
     var block_fresh: Bool         # the block's state is the newest (a step ran since the host words were read)
     var host_newer: Bool          # the host words are the newest (a load_state_dict wrote them): put before a step
-    # the torch trio's carried host scalars per parameter group (beta1^t, beta2^t; sequence/recurrent.mojo OptState),
-    # and the step t they belong to (-1: none; recomputed once from step 1 when t was set by a load)
+    # a sequence optimizer's carried host scalars of the step being sent (beta1^t, beta2^t, NAdam's mu product;
+    # sequence/recurrent.mojo OptState), one word each, written into its words at the commit (lane w605a: the torch
+    # trio carries none, its bias corrections are the contract's, from t)
     var g_pw1: List[Float32]
     var g_pw2: List[Float32]
     var g_mu: List[Float32]
-    var g_pwt: List[Int]
     var acc: List[List[Float32]]  # step_accumulated's accumulated gradient, one vector a model (kept)
     var group_handles: List[Int]  # the construction's `groups` (ParamGroup states, held), read at the bind
     var n_ranges: Int             # sections appended to `req` so far (module_live_add_*)
@@ -177,7 +177,6 @@ struct ModuleLive(Movable, Defaultable):
         self.g_pw1 = List[Float32]()
         self.g_pw2 = List[Float32]()
         self.g_mu = List[Float32]()
-        self.g_pwt = List[Int]()
         self.acc = List[List[Float32]]()
         self.group_handles = List[Int]()
         self.n_ranges = 0

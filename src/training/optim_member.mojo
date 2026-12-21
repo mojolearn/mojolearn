@@ -107,6 +107,9 @@ from training.optimizer_config import (
     optimizer_keyword_refusal,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+# lane w605a: a bound SGD / Adam / AdamW's bias corrections, the standalone optimizer's own (contract step_scalars)
+from checks.numerics import ftz, identical_div, identical_sqrt
+from training.checks.optimizer_contract import pow_int_f32
 from training.optimizer_schedule_plan import optimizer_schedule_evaluation
 from training.schedule_member import nn2b_schedule_spec, nn2b_schedule_door_kind
 from training.host.optimizer_native import optimizer_host_v1
@@ -3408,14 +3411,17 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
     (SGD 0, Adam 1, AdamW 2: sequence/ops.mojo's codes are the member's), flags (nesterov), step word, rate (the
     schedule's value at t + 1, torch's lr_at, or the group's lr) and the host scalars of step t + 1 from the group's
     carried products (sequence/recurrent.mojo opt_scalars, one product a step; recomputed from step 1 once when a load
-    set t). The group's new count and products are committed by `_live_torch_commit` when the step ran."""
+    set t). The group's new count and products are committed by `_live_torch_commit` when the step ran.
+
+    Lane w605a: the bias corrections are the STANDALONE optimizer's (training/checks/optimizer_contract.mojo
+    step_scalars: beta^t by squaring, `pow_int_f32`, DEVIATION 1171), so a bound SGD / Adam / AdamW steps exactly as
+    the same optimizer over arrays: one element body (sequence/opt_torch_body.mojo) and one set of scalars. Nothing is
+    carried between steps (the products w605 kept per group are gone): O(log t) products a group a step, and a load
+    needs no replay from step 1. SGD's momentum start is per TENSOR (torch: `momentum_buffer is None`, a tensor's own
+    state): a group's tensors whose buffers exist and those that start are separate runs (one range when they agree:
+    every step but the first after a load of a partial state)."""
     ref live = slot[].live
     var G = len(slot[].groups)
-    if len(live.g_pwt) != G:
-        live.g_pw1 = List[Float32](length=G, fill=Float32(1.0))
-        live.g_pw2 = List[Float32](length=G, fill=Float32(1.0))
-        live.g_mu = List[Float32](length=G, fill=Float32(1.0))
-        live.g_pwt = List[Int](length=G, fill=0)
     for gi in range(G):  # driver-loop: over parameter groups (a range each)
         ref g = slot[].groups[gi]
         ref h = g.hyper
@@ -3430,41 +3436,43 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
         var cfg = OptConfig(h.kind, 1 if h.nesterov != 0 else 0, Float32(h.momentum if sgd else h.beta1),
                             Float32(0.0 if sgd else h.beta2), Float32(h.eps), Float32(h.weight_decay),
                             Float32(h.dampening if sgd else 0.0))
-        var st = OptState()
-        if live.g_pwt[gi] == g.t:
-            st.pw1 = live.g_pw1[gi]
-            st.pw2 = live.g_pw2[gi]
-            st.mu_prod = live.g_mu[gi]
-        else:
-            for k in range(1, g.t + 1):  # driver-loop: over the steps a load skipped (once, after the load)
-                _ = opt_scalars(cfg, st, k, Float32(lr))
-        var sc = opt_scalars(cfg, st, g.t + 1, Float32(lr))
-        # SGD's step word decides the momentum buffer's start (op_opt: buf = g at step 1): torch starts it at the
-        # first step that has none (buf_initialized 0), and continues it otherwise
-        var step_word = g.t + 1
-        if sgd:
-            step_word = 1 if g.init[0] == 0 else max(g.t + 1, 2)
+        var t = g.t + 1
+        var lr32 = Float32(lr)
+        # op_opt's f5 / f6: the contract's step_size = lr / (1 - beta1^t) and sqrt(1 - beta2^t), line for line
+        # (SGD reads neither; f7 its dampening)
+        var f5 = Float32(0.0)
+        var f6 = Float32(0.0)
+        if not sgd:
+            f5 = ftz(identical_div(lr32, ftz(Float32(1.0) - pow_int_f32(cfg.f1, t))))
+            f6 = ftz(identical_sqrt(ftz(Float32(1.0) - pow_int_f32(cfg.f2, t))))
         var lo = live.packed_at[g.first]
-        module_live_add_range(live, lo, lo + g.n_total, h.kind, cfg.flags, step_word, Float64(Float32(lr)),
-                              Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), sc[0], sc[1], sc[2])
-        # the products of step t + 1, kept for the commit (this group's entries are not read again this call)
-        live.g_pw1[gi] = st.pw1
-        live.g_pw2[gi] = st.pw2
-        live.g_mu[gi] = st.mu_prod
-        live.g_pwt[gi] = -1  # committed to t + 1 by `_live_torch_commit`
-        slot[].lr_used = Float64(Float32(lr))
+        if not sgd or cfg.f1 == Float32(0.0):
+            module_live_add_range(live, lo, lo + g.n_total, h.kind, cfg.flags, t, Float64(lr32), Float64(cfg.f1),
+                                  Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), f5, f6, cfg.f7)
+        else:
+            # SGD's step word decides each run's momentum start (op_opt: buf = g at step word 1, continued at 2 and
+            # after): a run of the group's adjacent tensors that agree on `init`
+            var j0 = 0
+            for j in range(1, g.count + 1):  # driver-loop: over the group's tensors (runs of one momentum start)
+                if j < g.count and (g.init[j] != 0) == (g.init[j0] != 0):
+                    continue
+                var a = live.packed_at[g.first + j0]
+                var b = live.packed_at[g.first + j - 1] + live.sizes[g.first + j - 1]
+                module_live_add_range(live, a, b, h.kind, cfg.flags, max(t, 2) if g.init[j0] != 0 else 1,
+                                      Float64(lr32), Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps),
+                                      Float64(cfg.wd), f5, f6, cfg.f7)
+                j0 = j
+        slot[].lr_used = Float64(lr32)
 
 
 def _live_torch_commit(slot: _SlotPtr, stepped: Bool):
-    """The groups' counts after the step (or, a GradScaler's skipped step, the products put back to their step)."""
-    ref live = slot[].live
+    """The groups' counts after the step (nothing after a GradScaler's skipped step: torch's `state['step']` does not
+    move; lane w605a: no carried products to put back)."""
+    if not stepped:
+        return
     for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
         ref g = slot[].groups[gi]
-        if not stepped:
-            live.g_pwt[gi] = -1  # recomputed from step 1 at the next step (the products were advanced)
-            continue
         g.t += 1
-        live.g_pwt[gi] = g.t
         g.pristine = False
         if g.hyper.kind == OPTIM_SGD and g.hyper.momentum != 0.0:
             for j in range(len(g.init)):  # driver-loop: over the group's tensors (their momentum buffers now exist)
