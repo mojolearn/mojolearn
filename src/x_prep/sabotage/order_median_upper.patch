@@ -1,0 +1,9 @@
+diff --git a/x_prep/prims.mojo b/x_prep/prims.mojo
+--- a/x_prep/prims.mojo
++++ b/x_prep/prims.mojo
+@@ -227,4 +227,4 @@ def order_median(f: FP, S: Int, m: Int) -> Float32:
+     var k = m // 2
+     if m % 2 == 1:
+         return ld(f, S + k)
+-    return mul(add(ld(f, S + k - 1), ld(f, S + k)), Float32(0.5))
++    return ld(f, S + k)  # SABOTAGE coverage-order-median-upper (lane w530-t20): an even line answers its upper middle value, both columns
