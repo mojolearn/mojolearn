@@ -105,6 +105,11 @@ from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV,
 from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
 from x_prep.rfe_fit_words import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
 from core.member_schema_text import schema_parse_float
+# lane w550-a2a: RFECV's construction carrier (a GridSearchCV made by name, `_construction_carrier`)
+from core.member_schema import schema_find
+from ensemble.meta_admit_result import meta_named_state
+from core.member_state_table import member_state_find, member_state_release
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.meta_iterimp_words import (
     II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_STORE, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
     II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MARK, II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER,
@@ -550,7 +555,74 @@ def meta_admit_selector_over(e: SchemaEstimator, keys: List[String], values: Lis
             # META_RFE_DOOR_MASK
             door = late^
             door_at = META_RFE_DOOR_MASK
+    if mode == RFE_MODE_CV and len(carriers) == 0 and door_at != META_RFE_DOOR_COUNTS:
+        # RFECV's construction (or a loaded model's): its scorer and splitter from its saved parameters
+        carriers.append(_construction_carrier(keys, values, clone))
     return _admit_rfe_with(clone^, getter, door^, door_at, words^, nested, tail^, carriers^)
+
+
+def selector_carrier_keys(keys: List[String], values: List[SchemaValue], cv_mode: Bool, classifier: Bool,
+                          mut carrier_keys: List[String], mut carrier_values: List[SchemaValue]):
+    """THE CARRIER'S NAMED VALUES, ONE BODY (lane w550-a2a; its users: the construction carrier of an RFECV,
+    `_construction_carrier`, and the fit-time carrier of RFECV and SequentialFeatureSelector, ensemble/
+    meta_admit_named.mojo `_selector_renew`): a GridSearchCV over the selector's estimator with its cv, scoring and
+    n_jobs and refit=False. THE SCORER (scikit-learn 1.9.1 _rfe.py `RFECV._get_scorer`): RFECV's scoring None is
+    "accuracy" for a classifier and "r2" otherwise, never the estimator's own score; SequentialFeatureSelector hands its
+    scoring to cross_val_score as given (None: the estimator's own score, the search's None). Once per admission."""
+    var default_scoring = String("accuracy") if classifier else String("r2")
+    var scored = False
+    for i in range(len(keys)):  # small-loop(the selector's named values: its estimator, cv, scoring, n_jobs)
+        ref key = keys[i]
+        if key == "estimator" or key == "cv" or key == "scoring" or key == "n_jobs":
+            carrier_keys.append(key.copy())
+            if key == "scoring" and cv_mode and values[i].kind == SCHEMA_VALUE_NONE:
+                carrier_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, default_scoring.copy()))
+            else:
+                carrier_values.append(values[i].copy())
+            if key == "scoring":
+                scored = True
+    if cv_mode and not scored:
+        carrier_keys.append(String("scoring"))
+        carrier_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, default_scoring.copy()))
+    carrier_keys.append(String("refit"))
+    carrier_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+
+
+def meta_free_named(handle: Int):
+    """Free a C state an admission made by name (its member FREE, then its state-table entry, as the C free does); a
+    refusal is dropped (the admission's own is reported). One body for the selectors' carriers."""
+    if handle == 0:
+        return
+    try:
+        var found = member_state_find(handle)
+        var free = MemberCall(found[].plan.route, found[].state)
+        _ = member_call(found[].plan.member, MEMBER_OP_FREE, free)
+        member_state_release(handle)
+    except:
+        pass
+
+
+def _construction_carrier(keys: List[String], values: List[SchemaValue], clone: MetaNested) raises -> MetaNested:
+    """RFECV's CONSTRUCTION CARRIER (lane w550-a2a): the GridSearchCV over its estimator with its cv and scoring
+    (`selector_carrier_keys`), made by name and taken as a nested clone (its construction plan: the scorer and
+    splitter words), its C state freed. Base plan 1 of every RFECV state made from this plan, so a state that was never
+    fitted in this process (a loaded model) scores as a fitted one does (`_call_rfe` RFECV.score), as a loaded
+    GridSearchCV scores from its construction plan; each fit admits a fresh carrier over it
+    (ensemble/meta_admit_named.mojo `_selector_renew`). Once per construction."""
+    var index = schema_find(String("GridSearchCV"))
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
+    var carrier_keys = List[String]()
+    var carrier_values = List[SchemaValue]()
+    selector_carrier_keys(keys, values, True, clone.classifier(), carrier_keys, carrier_values)
+    var handle = meta_named_state(index, carrier_keys, carrier_values)
+    try:
+        var nested = meta_nested_of_handle(handle, 0, True)
+        meta_free_named(handle)
+        return nested^
+    except error:
+        meta_free_named(handle)
+        raise error^
 
 
 def _isclose_one(v: Float64) -> Bool:
