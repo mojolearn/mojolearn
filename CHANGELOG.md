@@ -67,7 +67,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   KernelRidge, Nystroem, KernelPCA, the sparse variational Gaussian process, the Gaussian processes' RBF kernel and
   the spectral embedding's RBF affinity compute each kernel with the same code. KernelRidge and Nystroem with the
   cosine kernel change in their last bits (the cosine is now the inner product over the two norms, as the cosine
-  distances compute it, where the rows were normalized first), on every device together.
+  distances compute it, where the rows were normalized first), on every device together. SpectralClustering refuses a
+  negative or NaN `gamma` in scikit-learn's words, as SpectralEmbedding already did.
 
 ### Special functions
 
