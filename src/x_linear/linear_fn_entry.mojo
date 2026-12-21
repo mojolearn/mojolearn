@@ -17,8 +17,8 @@ ONE BODY EACH (AGENTS.md "One body per operation", "No duplicates": scikit-learn
   3   linear_model.lasso_path        the warm-started coordinate-descent path LassoCV runs on each fold
                                      (x_linear/cd.mojo `enetcv_fit`, ALGO_ENETCV with ECV_IP_PATH), on all rows, l1_ratio 1
   4   linear_model.enet_path         the same with the caller's l1_ratio (ElasticNetCV's path)
-  5   isotonic.isotonic_regression   IsotonicRegression made by name and fitted with fit_transform on x = the row order
-                                     (its PAV body, x_linear/isotonic.mojo)
+  5   isotonic.isotonic_regression   IsotonicRegression's PAV body on y in its given order (ALGO_ISOTONIC with
+                                     ISO_IP_ORDERED on the companion, x_linear/isotonic.mojo: no x, no sort)
   6   isotonic.check_increasing      the exact sign of Spearman's rho IsotonicRegression(increasing='auto') takes and
                                      the exact rank sums rho is formed from (XL_OP_SPEARMAN with its sums words on the
                                      companion, x_linear/spearman.mojo), scikit-learn's Fisher-z warning a notice
@@ -41,14 +41,14 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
 CARE: once per public call: one construction or one fit request per fit (the class's own program, or the x_linear
 entry's, parallel inside), the result's words copied once into the RESULT. Host loops here run over model structure (a
 path's steps, its alphas, the classes) or are the admission's one pass over the labels (l1_min_c's class coding, as
-every classifier's admission codes its labels) and the row-order column isotonic_regression's x is (one parallel fill).
+every classifier's admission codes its labels, the rows split across the cores).
 State: none kept between calls.
 """
 from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from core.member_abi import MemberMatrix, MEMBER_OP_TRANSFORM
+from core.member_abi import MemberMatrix
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.fn_words import fn_given, fn_word_int
@@ -60,7 +60,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from x_linear.door_run import XlFitRequest, xl_fit_run
 from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X (XL_OP_CODED_XTY)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64  # check_increasing's pinned rho and F
-from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV
+from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV, ALGO_ISOTONIC
 from x_linear.linear_entry_table_ext import XL_OP_SPEARMAN
 from x_linear.lars import LARS_GRAM, lars_path_words
 # the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
@@ -96,8 +96,6 @@ comptime _ALPHAS = 2
 comptime _T = 3
 comptime _RANK = 4
 comptime _I = 8
-#: the largest row count whose row order a float32 column holds exactly (isotonic_regression's x)
-comptime _EXACT_ROWS = 16777216
 #: the RESULT notice category of a FutureWarning's text (core/member_notice_text.mojo: UserWarning 1 is the nearest the
 #: notice table has; the text names the deprecation)
 comptime _NOTICE_USER = 1
@@ -404,52 +402,33 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
 # ---------------------------------------------------------------- 5 isotonic_regression
 
 
-def _row_order(n: Int) raises -> List[Float32]:
-    """x = 0, 1, ..., n - 1 as float32 (scikit-learn's isotonic_regression fits y in its given order), written by
-    fixed row blocks across the host's cores. Exact up to 2**24 rows; more are refused (two rows would share one x)."""
-    if n > _EXACT_ROWS:
-        raise Error("ValueError: mojolearn isotonic_regression: at most " + String(_EXACT_ROWS) + " values (the row "
-                    + "order is held as float32); fit IsotonicRegression on your own increasing x instead")
-    var x = List[Float32](length=max(n, 1), fill=Float32(0))
-    var at = Int(x.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def fill(task: Int) {imm at, imm chunk, imm n}:
-        var dst = _F32P(unsafe_from_address=at)
-        for i in range(task * chunk, min(n, (task + 1) * chunk)):  # this task's row block
-            dst[i] = Float32(i)
-
-    if n > 0:
-        host_parallelize(fill, tasks)
-    _ = len(x)  # written through its address by the tasks
-    return x^
-
-
 def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
-    """isotonic_regression(y, *, sample_weight, y_min, y_max, increasing): IsotonicRegression(y_min, y_max, increasing)
-    made by name and fitted with fit_transform on (x = the row order, y, sample_weight): its PAV body, its clip, its
-    fitted values in the given order (scikit-learn's y_). ints 8 increasing, 9 y_min given, 10 y_max given; floats 0
-    y_min, 1 y_max."""
+    """isotonic_regression(y, *, sample_weight, y_min, y_max, increasing): IsotonicRegression's PAV body run on y in its
+    given order (ALGO_ISOTONIC with ISO_IP_ORDERED, x_linear/isotonic.mojo: each row its own block, zero weights kept,
+    the chunked-then-merged PAVA, the fill and the clip of the class, as scikit-learn's function runs
+    `_inplace_contiguous_isotonic_regression` then np.clip), each row's fitted value returned (scikit-learn's y). No x
+    is formed or read, so no row count limit comes from an order held as float32. ints 8 increasing, 9 y_min given,
+    10 y_max given; floats 0 y_min, 1 y_max. AUDIT (lane w550-a3a): the first form fitted IsotonicRegression on x =
+    the row order as float32 (refusing more than 2**24 rows), then interpolated its knots back."""
     var n = q[_N]
-    var s = _Settings()
-    s.put_flag(String("increasing"), q[_I])
-    if fn_given(q, _I + 1):
-        s.put_float(String("y_min"), f[0])
-    else:
-        s.put_none(String("y_min"))
-    if fn_given(q, _I + 2):
-        s.put_float(String("y_max"), f[1])
-    else:
-        s.put_none(String("y_max"))
-    var form = EstimatorForm(String("IsotonicRegression"), String("isotonic_regression"), s.keys, s.values)
-    var x = _row_order(n)
-    var fitted = List[Float32](length=max(n, 1), fill=Float32(0))
-    var weights = MemberMatrix(a[2], n, 1, MEMBER_F32) if a[2] != 0 else MemberMatrix()
-    form.fit(MemberMatrix(Int(x.unsafe_ptr()), n, 1, MEMBER_F32), MemberMatrix(a[0], n, 1, MEMBER_F32), weights,
-             MEMBER_OP_TRANSFORM, MemberMatrix(Int(fitted.unsafe_ptr()), n, 1, MEMBER_F32), List[String](),
-             List[SchemaValue]())
-    _ = len(x)  # read through its address by the fit
+    if n == 0:
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
+    var weighted = a[2] != 0
+    # y | the weights (the isotonic fit's targets): one copy each, once per call
+    var joined = List[Float32](length=(2 if weighted else 1) * n, fill=Float32(0))
+    unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=a[0]), count=n)
+    if weighted:
+        unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=a[2]), count=n)
+    var ip: List[Int] = [1 if q[_I] != 0 else 0, 1 if fn_given(q, _I + 1) else 0, 1 if fn_given(q, _I + 2) else 0,
+                         1 if weighted else 0, 1]
+    var fp: List[Float64] = [f[0], f[1]]
+    var n_out = 3 + 2 * n
+    var fitted = List[Float32](length=n_out, fill=Float32(0))
+    # x is the targets' own words (read by the finite check only: the ordered fit takes no x), one column
+    var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, Int(joined.unsafe_ptr()), n, n, 1, Int(joined.unsafe_ptr()),
+                               len(joined), ip^, fp^, n_out, 6 * n, 3 * n, Int(fitted.unsafe_ptr()), False, 0, 0, 0)
+    _ = xl_fit_run(request)
+    _ = len(joined)
     fields.append(_f32_field(String("y_"), _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), 1, n, 0))
     _ = len(fitted)
 

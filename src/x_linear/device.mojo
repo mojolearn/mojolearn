@@ -103,6 +103,8 @@ from x_linear.ridge_grid import ridge_fit_grid
 from x_linear.lars import lars_fit
 from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
 from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
+# lane w550-a3a: isotonic_regression's ordered fit (no x) on the isotonic grid
+from x_linear.isotonic import iso_ordered_one, ISO_IP_ORDERED
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY (x_linear/path_sums.mojo bodies as kernels)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
 from x_linear.dispatch import LINK_IDENTITY
@@ -4993,6 +4995,25 @@ def iso_group_kernel(fw: FP, n: Int32, iw: IP, mslot: IP, wf: IP, woff: Int32, n
     _iso_group_kernel_body(fw, n, iw, mslot)
     witness_end(wf, woff, nonce)
 
+
+def iso_ordered_kernel(y: FP, n: Int32, has_w: Int32, fw: FP, mslot: IP, wf: IP, woff: Int32, nonce: Int32):
+    """Lane w550-a3a (ISO_IP_ORDERED, isotonic_regression): thread j row j's value and weight as group j
+    (`iso_ordered_one`, the host's body); thread 0 writes m = n."""
+    var j = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
+    if j < Int(n):
+        iso_ordered_one(j, y, Int(n), has_w != 0, fw)
+    if j == 0:
+        sti(mslot, 0, Int(n))
+    witness_end(wf, woff, nonce)
+
+
+def iso_ordered_out_kernel(n: Int32, fw: FP, res: FP, wf: IP, woff: Int32, nonce: Int32):
+    """Lane w550-a3a (ISO_IP_ORDERED): thread j row j's fitted value into res[j] (the host's `iso_ordered_out`)."""
+    var j = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
+    if j < Int(n):
+        st(res, j, ld(fw, Int(n) + j))
+    witness_end(wf, woff, nonce)
+
 # PAVA on the grid (cgr-linear): x_linear/isotonic.mojo's chunked-then-merged
 # order, a thread a chunk, then a thread a segment pair per level; each group
 # finds its block's start by pointer jumping over the start flags (iw + n);
@@ -5240,6 +5261,8 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     var rounds = iso_rounds(n)
     var inc = len(hip) < 1 or Int(hip[0]) != 0
     var clip = len(hip) > 2 and (Int(hip[1]) != 0 or Int(hip[2]) != 0)
+    # lane w550-a3a: ip[4] ISO_IP_ORDERED, scikit-learn's isotonic_regression (no x; one compare per fit)
+    var ordered = len(hip) > ISO_IP_ORDERED and Int(hip[ISO_IP_ORDERED]) != 0
     var chunks = max((n + ISO_CHUNK - 1) // ISO_CHUNK, 1)
     var levels = iso_pava_levels(n)
     var nbh = _xg_blocks(max(n // 2, 1))
@@ -5253,79 +5276,86 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
         dout.enqueue_fill(Float32(0))
         dfw.enqueue_fill(Float32(0))
         diw.enqueue_fill(Int32(0))
-        ctx.enqueue_function[iso_keys_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), dkx.unsafe_ptr(), dky.unsafe_ptr(),
-                                              dkw.unsafe_ptr(), dpa.unsafe_ptr(), Int32(n), has_w,
-                                              wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_kept_count_kernel](dy.unsafe_ptr(), Int32(n), has_w, dkc.unsafe_ptr(),
+        if ordered:
+            # lane w550-a3a (scikit-learn's isotonic_regression, ISO_IP_ORDERED): the rows ARE the order: every row its
+            # own group with its own value and weight, m = n; no x, no sort, no grouping (`iso_ordered_one`)
+            ctx.enqueue_function[iso_ordered_kernel](dy.unsafe_ptr(), Int32(n), has_w, dfw.unsafe_ptr(), dm.unsafe_ptr(),
+                                                     wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+        else:
+            ctx.enqueue_function[iso_keys_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), dkx.unsafe_ptr(), dky.unsafe_ptr(),
+                                                  dkw.unsafe_ptr(), dpa.unsafe_ptr(), Int32(n), has_w,
+                                                  wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_kept_count_kernel](dy.unsafe_ptr(), Int32(n), has_w, dkc.unsafe_ptr(),
+                                                        wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), nkp, wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            # y's key, then x's, then (weighted) the kept bit: the most significant last
+            var cur_a = True
+            for key in range(3 if has_w != 0 else 2):
+                var npass = 32 // RS_BITS if key < 2 else 1
+                for pas in range(npass):
+                    var shift = Int32(RS_BITS * pas)
+                    var kaddr = Int(dky.unsafe_ptr()) if key == 0 else (Int(dkx.unsafe_ptr()) if key == 1 else Int(dkw.unsafe_ptr()))
+                    var kp = IP(unsafe_from_address=kaddr)
+                    var src = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
+                    var dst = IP(unsafe_from_address=Int(dpb.unsafe_ptr()) if cur_a else Int(dpa.unsafe_ptr()))
+                    ctx.enqueue_function[rs_count_kernel](kp, src, Int32(n), shift, dbt.unsafe_ptr(), Int32(nb),
+                                                          wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
+                    wo += nb
+                    ctx.enqueue_function[rs_scan_kernel](dbt.unsafe_ptr(), Int32(nb), Int32(n), dbo.unsafe_ptr(), dfl.unsafe_ptr(),
+                                                         wit.p(), Int32(wo), nonce, grid_dim=RS_D, block_dim=SC_NT)
+                    wo += RS_D
+                    ctx.enqueue_function[rs_scatter_kernel](kp, src, dst, Int32(n), shift, dbo.unsafe_ptr(), Int32(nb),
+                                                            dfl.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
+                    wo += nb
+                    cur_a = not cur_a
+            var pp = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
+            ctx.enqueue_function[iso_gather_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), has_w, pp, dfw.unsafe_ptr(), nkp,
                                                     wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), nkp, wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        # y's key, then x's, then (weighted) the kept bit: the most significant last
-        var cur_a = True
-        for key in range(3 if has_w != 0 else 2):
-            var npass = 32 // RS_BITS if key < 2 else 1
-            for pas in range(npass):
-                var shift = Int32(RS_BITS * pas)
-                var kaddr = Int(dky.unsafe_ptr()) if key == 0 else (Int(dkx.unsafe_ptr()) if key == 1 else Int(dkw.unsafe_ptr()))
-                var kp = IP(unsafe_from_address=kaddr)
-                var src = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
-                var dst = IP(unsafe_from_address=Int(dpb.unsafe_ptr()) if cur_a else Int(dpa.unsafe_ptr()))
-                ctx.enqueue_function[rs_count_kernel](kp, src, Int32(n), shift, dbt.unsafe_ptr(), Int32(nb),
-                                                      wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
-                wo += nb
-                ctx.enqueue_function[rs_scan_kernel](dbt.unsafe_ptr(), Int32(nb), Int32(n), dbo.unsafe_ptr(), dfl.unsafe_ptr(),
-                                                     wit.p(), Int32(wo), nonce, grid_dim=RS_D, block_dim=SC_NT)
-                wo += RS_D
-                ctx.enqueue_function[rs_scatter_kernel](kp, src, dst, Int32(n), shift, dbo.unsafe_ptr(), Int32(nb),
-                                                        dfl.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
-                wo += nb
-                cur_a = not cur_a
-        var pp = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
-        ctx.enqueue_function[iso_gather_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), has_w, pp, dfw.unsafe_ptr(), nkp,
-                                                wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_flag_count_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), nkp,
-                                                    wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_scan1_kernel](dbc.unsafe_ptr(), Int32(nbk), ncp, wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        ctx.enqueue_function[iso_flag_write_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), dcand.unsafe_ptr(), nkp,
-                                                    wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        # the group starts: next() by binary search, then pointer jumping
-        ctx.enqueue_function[iso_next_kernel](dfw.unsafe_ptr(), Int32(n), dcand.unsafe_ptr(), ncp, nkp,
-                                              dna.unsafe_ptr(), dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                              grid_dim=nbn, block_dim=XG_TPB)
-        wo += nbn
-        var p_a = True
-        for r in range(rounds):
-            var pcur = IP(unsafe_from_address=Int(dna.unsafe_ptr()) if p_a else Int(dnb.unsafe_ptr()))
-            var pnext = IP(unsafe_from_address=Int(dnb.unsafe_ptr()) if p_a else Int(dna.unsafe_ptr()))
-            ctx.enqueue_function[iso_mark_kernel](ncp, nkp, pcur, dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+            wo += nbk
+            ctx.enqueue_function[iso_flag_count_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), nkp,
+                                                        wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_scan1_kernel](dbc.unsafe_ptr(), Int32(nbk), ncp, wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            ctx.enqueue_function[iso_flag_write_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), dcand.unsafe_ptr(), nkp,
+                                                        wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            # the group starts: next() by binary search, then pointer jumping
+            ctx.enqueue_function[iso_next_kernel](dfw.unsafe_ptr(), Int32(n), dcand.unsafe_ptr(), ncp, nkp,
+                                                  dna.unsafe_ptr(), dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                   grid_dim=nbn, block_dim=XG_TPB)
             wo += nbn
-            if r + 1 < rounds:
-                ctx.enqueue_function[iso_jump_kernel](ncp, nkp, pcur, pnext, wit.p(), Int32(wo), nonce,
+            var p_a = True
+            for r in range(rounds):
+                var pcur = IP(unsafe_from_address=Int(dna.unsafe_ptr()) if p_a else Int(dnb.unsafe_ptr()))
+                var pnext = IP(unsafe_from_address=Int(dnb.unsafe_ptr()) if p_a else Int(dna.unsafe_ptr()))
+                ctx.enqueue_function[iso_mark_kernel](ncp, nkp, pcur, dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                       grid_dim=nbn, block_dim=XG_TPB)
                 wo += nbn
-                p_a = not p_a
-        ctx.enqueue_function[iso_mark_count_kernel](ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                if r + 1 < rounds:
+                    ctx.enqueue_function[iso_jump_kernel](ncp, nkp, pcur, pnext, wit.p(), Int32(wo), nonce,
+                                                          grid_dim=nbn, block_dim=XG_TPB)
+                    wo += nbn
+                    p_a = not p_a
+            ctx.enqueue_function[iso_mark_count_kernel](ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                        grid_dim=nbn, block_dim=XG_TPB)
+            wo += nbn
+            ctx.enqueue_function[iso_scan1_kernel](dmc.unsafe_ptr(), Int32(nbn), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            ctx.enqueue_function[iso_starts_kernel](Int32(n), dcand.unsafe_ptr(), ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(),
+                                                    Int32(nbn), diw.unsafe_ptr(), dm.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                     grid_dim=nbn, block_dim=XG_TPB)
-        wo += nbn
-        ctx.enqueue_function[iso_scan1_kernel](dmc.unsafe_ptr(), Int32(nbn), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        ctx.enqueue_function[iso_starts_kernel](Int32(n), dcand.unsafe_ptr(), ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(),
-                                                Int32(nbn), diw.unsafe_ptr(), dm.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                                grid_dim=nbn, block_dim=XG_TPB)
-        wo += nbn
-        ctx.enqueue_function[iso_group_kernel](dfw.unsafe_ptr(), Int32(n), diw.unsafe_ptr(), dm.unsafe_ptr(),
-                                               wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
+            wo += nbn
+            ctx.enqueue_function[iso_group_kernel](dfw.unsafe_ptr(), Int32(n), diw.unsafe_ptr(), dm.unsafe_ptr(),
+                                                   wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
         # PAVA, chunked then merged (x_linear/isotonic.mojo), then the fill,
         # the clip and the trim, every step a grid launch
         var fwq = dfw.unsafe_ptr()
@@ -5365,15 +5395,21 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
             ctx.enqueue_function[iso_clip_kernel](Int32(n), dip.unsafe_ptr(), dfp.unsafe_ptr(), fwq, dm.unsafe_ptr(),
                                                   wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
             wo += nbk
-        ctx.enqueue_function[iso_keep_count_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                                    grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        ctx.enqueue_function[iso_keep_write_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), Int32(nbk),
-                                                    dout.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
+        if ordered:
+            # each row's fitted value in the given order (scikit-learn's isotonic_regression returns y itself)
+            ctx.enqueue_function[iso_ordered_out_kernel](Int32(n), fwq, dout.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                         grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+        else:
+            ctx.enqueue_function[iso_keep_count_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                        grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            ctx.enqueue_function[iso_keep_write_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), Int32(nbk),
+                                                        dout.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
         if n_out > 0:
             ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
         if wit.ok(ctx, wo, "isotonic fit"):

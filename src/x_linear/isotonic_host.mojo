@@ -13,6 +13,7 @@ order (x, y, row) is total) and then run the same statements
 """
 from x_decomp.ops import FP, IP, ld, st, ldi, sti
 from x_linear.isotonic import iso_merge_passes, iso_fit_sorted
+from x_linear.isotonic import ISO_IP_ORDERED, iso_ordered_one, iso_pava_fill  # lane w550-a3a: isotonic_regression
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 
@@ -49,6 +50,15 @@ def isotonic_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
     did over a list of a million pairs, then pool-adjacent-violators over
     the sorted copies: the same order, the same chains, the same bits."""
     var has_w = ldi(ip, 3) != 0
+    if ldi(ip, ISO_IP_ORDERED) != 0:
+        # lane w550-a3a (scikit-learn's isotonic_regression): the rows are the order; each row its own group
+        # (`iso_ordered_one`), the PAVA, fill and clip of the class (`iso_pava_fill`), each row's value into res[0, n)
+        for j in range(n):
+            iso_ordered_one(j, y, n, has_w, fw)
+        iso_pava_fill(n, n, ip, fp, fw, iw)
+        for j in range(n):
+            st(res, j, ld(fw, n + j))
+        return
     var perm = iw + n
     var tmp = iw + 2 * n
     var nk = 0

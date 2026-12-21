@@ -1,13 +1,11 @@
-diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
-index f1ddcce26c..76da7038de 100644
---- a/x_linear/linear_fn_entry.mojo
-+++ b/x_linear/linear_fn_entry.mojo
-@@ -413,7 +413,7 @@ def _row_order(n: Int) raises -> List[Float32]:
-     def fill(task: Int) {imm at, imm chunk, imm n}:
-         var dst = _F32P(unsafe_from_address=at)
-         for i in range(task * chunk, min(n, (task + 1) * chunk)):  # this task's row block
--            dst[i] = Float32(i)
-+            dst[i] = Float32(n - 1 - i)  # SABOTAGE isotonic_regression: the row order reversed
- 
-     if n > 0:
-         host_parallelize(fill, tasks)
+diff --git a/x_linear/isotonic.mojo b/x_linear/isotonic.mojo
+--- a/x_linear/isotonic.mojo
++++ b/x_linear/isotonic.mojo
+@@ -329,6 +329,6 @@
+ def iso_ordered_one(j: Int, y: FP, n: Int, has_w: Bool, fw: FP):
+     """Row j as group j of the ordered fit: its value at uy (fw + n) and its weight (1 without weights) at uw
+     (fw + 2n). ONE body: the host's loop and the device's `iso_ordered_kernel`."""
+-    st(fw, n + j, ld(y, j))
++    st(fw, n + j, ld(y, n - 1 - j))  # SABOTAGE isotonic_regression: the rows taken in reverse order
+     st(fw, 2 * n + j, ld(y, n + j) if has_w else Float32(1))
+
