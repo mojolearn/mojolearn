@@ -83,6 +83,7 @@ from core.member_abi import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U
 from core.member_abi import MEMBER_U64 as _FP_U64, MEMBER_BOOL as _FP_BOOL
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
+from core.member_csr_input import MEMBER_SPARSE_CSR  # audit w530-t16a: sort_graph_by_row_values' CSR test (copy)
 from core.sparse_admit import sparse_densify, sparse_desc_read
 from core.decomp_csr_impl import csr_index_words
 from core.result_store import ResultArray, result_mint
@@ -1465,36 +1466,32 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
 #    the same columns and offsets otherwise. The graph is admitted by THE one CSR admission (a CSC or COO graph
 #    grouped by row, repeated entries summed: scipy's tocsr()) and sorted by THE segmented row sort radius_neighbors'
 #    sort_results reads (`row_values_sort_run`, on this column's x_neighbors entry: device kernels on a GPU column).
-#    copy and warn_when_not_sorted are read for scikit-learn's signature only: the answer is always a new matrix and
-#    no efficiency warning is raised. A dense square array is read as its nonzero entries in ascending column, as this
-#    library's graph functions read a dense graph (`_graph_dense`).
+#    scikit-learn's contract (audit w530-t16a; sklearn/neighbors/_base.py:188-264): the graph is a SPARSE matrix (its
+#    validate_params refuses a dense array, in its InvalidParameterError words, a ValueError); a CSC or COO graph is
+#    converted to CSR only with copy=True (else its ValueError, word for word). warn_when_not_sorted is read for
+#    scikit-learn's signature: no EfficiencyWarning is raised (the RESULT's notices have no such category). A CSR graph
+#    with copy=False is sorted in place by scikit-learn; the C interface never writes into a caller's arrays, so the
+#    answer is a new matrix either way (said in the docstring).
 def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
     comptime who = "sort_graph_by_row_values"
     var rows = q[1]
     var cols = q[2]
-    var held = _Graph()
-    var csr = MemberCsr()
-    var offsets = List[Int32]()
-    var nnz = 0
-    var row_starts = 0
-    var ids = 0
-    var values = 0
-    if _sparse(q[0]):
-        csr = member_csr_admit(MemberMatrix(a[0], rows, cols, q[0]), who, False)
-        member_csr_offsets_check(csr, who)
-        nnz = csr.nnz
-        offsets = List[Int32](unsafe_uninit_length=rows + 1)
-        if not csr_index_words(csr.words[0], 8, 8, True, rows + 1, Int(offsets.unsafe_ptr())):
-            raise Error("TypeError: mojolearn: indptr holds an offset that does not fit <i4")
-        row_starts = Int(offsets.unsafe_ptr())
-        ids = csr.words[1]
-        values = csr.words[2]
-    else:
-        held = _graph_dense(a[0], rows, cols)
-        nnz = held.nnz
-        row_starts = held.indptr
-        ids = held.indices
-        values = held.data
+    if not _sparse(q[0]):
+        raise Error("ValueError: The 'graph' parameter of sort_graph_by_row_values must be a sparse matrix. Got a "
+            + "dense array of shape (" + String(rows) + ", " + String(cols) + ") instead.")
+    var layout = Int(_I64P(unsafe_from_address=a[0])[0])  # the mojolearn_sparse descriptor's first word
+    if layout != MEMBER_SPARSE_CSR and q[3] == 0:
+        raise Error("ValueError: The input graph is not in CSR format. Use copy=True to allow the conversion to CSR "
+            + "format.")
+    var csr = member_csr_admit(MemberMatrix(a[0], rows, cols, q[0]), who, False)
+    member_csr_offsets_check(csr, who)
+    var nnz = csr.nnz
+    var offsets = List[Int32](unsafe_uninit_length=rows + 1)
+    if not csr_index_words(csr.words[0], 8, 8, True, rows + 1, Int(offsets.unsafe_ptr())):
+        raise Error("TypeError: mojolearn: indptr holds an offset that does not fit <i4")
+    var row_starts = Int(offsets.unsafe_ptr())
+    var ids = csr.words[1]
+    var values = csr.words[2]
     var sorted_cols = List[Int32](unsafe_uninit_length=max(nnz, 1))
     var sorted_vals = List[Float32](unsafe_uninit_length=max(nnz, 1))
     if nnz > 0:
@@ -1505,8 +1502,7 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
     _ = len(offsets)  # read through raw addresses above
     _ = len(sorted_cols)
     _ = len(sorted_vals)
-    _ = held^  # the dense graph's converted rows, or
-    _ = csr^   # the admitted vectors (borrowed or converted), outlive the sort and the result's copies
+    _ = csr^  # the admitted vectors (borrowed or converted) outlive the sort and the result's copies
 
 
 # ---- THE ENTRY
