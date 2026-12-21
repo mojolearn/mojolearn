@@ -120,7 +120,7 @@ def solve_linear_system_cholesky(
     # Each step and pivot is the one substitution cell's float64 form (cholesky/trsm_cell.mojo `trsm_term64` /
     # `trsm_pivot64`: one fused multiply-add, then the division; lane w530-t6: the words this loop wrote, `fma(-l, y,
     # t)` and `t / d`, now from the cell; the device twin, gbdt/methods/leaves_estimation/device_walker.mojo, calls
-    # the same cell over the double words)
+    # the cell's integer-arithmetic form, sf64, the instructions it always ran on every vendor; the same words)
     # solve `L y = b`
     for i in range(n):
         var t = target[i]

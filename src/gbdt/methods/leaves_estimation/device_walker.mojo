@@ -59,7 +59,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64  # lane w530-t6: the one substitution cell (dpotrs)
+from cholesky.trsm_cell import trsm_term_sf64, trsm_pivot_sf64  # lane w530-t6: the one substitution cell (dpotrs), its integer-arithmetic form: the instructions these kernels ran before on every vendor (audit w530-t6a)
 from core.soft_f64 import (
     SF64_ZERO,
     sf64_add,
@@ -1394,19 +1394,19 @@ def multi_walker_block_solve_kernel(
             barrier()
         if tid == 0 and info[0] == Int32(0):
             # dpotrs: L y = b, then L^T x = y, each step and pivot the one substitution cell over the double words
-            # (cholesky/trsm_cell.mojo `trsm_term_d64` / `trsm_pivot_d64`, lane w530-t6: the fused step and the
-            # correctly rounded division sf64_fma / sf64_div computed here, the same words, the host's cell)
+            # (cholesky/trsm_cell.mojo `trsm_term_sf64` / `trsm_pivot_sf64`, sf64_fma / sf64_div on every vendor, the
+            # instructions this kernel always ran beside its sf64 factor; the same words as the host cell)
             for i in range(k):
                 var t = sg[sl + i]
                 for kk in range(i):
-                    t = trsm_term_d64(sg[i * k + kk], sg[sl + kk], t)
-                sg[sl + i] = trsm_pivot_d64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[i * k + kk], sg[sl + kk], t)
+                sg[sl + i] = trsm_pivot_sf64(t, sg[i * k + i])
             for ii in range(k):
                 var i = k - 1 - ii
                 var t = sg[sl + i]
                 for kk in range(i + 1, k):
-                    t = trsm_term_d64(sg[kk * k + i], sg[sl + kk], t)
-                sg[sl + i] = trsm_pivot_d64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[kk * k + i], sg[sl + kk], t)
+                sg[sl + i] = trsm_pivot_sf64(t, sg[i * k + i])
     if tid == 0:
         if info[0] != Int32(0):
             not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
@@ -1478,18 +1478,18 @@ def multi_walker_thread_solve_kernel(
                     t = sf64_fma(sf64_neg(sg[i * k + kk]), sg[j * k + kk], t)
                 sg[i * k + j] = sf64_div(t, ljj)
         if info == 0:
-            # dpotrs on the one substitution cell (lane w530-t6; the same words, as the shared-memory kernel above)
+            # dpotrs on the one substitution cell, its integer-arithmetic form (lane w530-t6, audit w530-t6a: the instructions this kernel ran before)
             for i in range(k):
                 var t = sv[i]
                 for kk in range(i):
-                    t = trsm_term_d64(sg[i * k + kk], sv[kk], t)
-                sv[i] = trsm_pivot_d64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[i * k + kk], sv[kk], t)
+                sv[i] = trsm_pivot_sf64(t, sg[i * k + i])
             for ii in range(k):
                 var i = k - 1 - ii
                 var t = sv[i]
                 for kk in range(i + 1, k):
-                    t = trsm_term_d64(sg[kk * k + i], sv[kk], t)
-                sv[i] = trsm_pivot_d64(t, sg[i * k + i])
+                    t = trsm_term_sf64(sg[kk * k + i], sv[kk], t)
+                sv[i] = trsm_pivot_sf64(t, sg[i * k + i])
     if info != 0:
         not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
     for i in range(k):

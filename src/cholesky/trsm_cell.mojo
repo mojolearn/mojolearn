@@ -37,6 +37,7 @@ Nothing here launches, allocates or imports Python: every caller inlines it (hos
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_mul_add_simd
 from core.host_simd_identical import ftz_v
 from core.d64_words import D64, dfma, dneg, ddiv, dw, dv
+from core.soft_f64 import sf64_fma, sf64_neg, sf64_div
 
 
 @always_inline
@@ -100,6 +101,22 @@ def trsm_term_d64(l: D64, x: D64, t: D64) -> D64:
 def trsm_pivot_d64(t: D64, d: D64) -> D64:
     """The float64 diagonal division over the core's double words (correctly rounded)."""
     return ddiv(t, d)
+
+
+@always_inline
+def trsm_term_sf64(l: D64, x: D64, t: D64) -> D64:
+    """`trsm_term_d64` in the integer arithmetic on EVERY column (core/soft_f64.mojo `sf64_fma`): the instructions
+    GBDT's device leaf solve (gbdt/methods/leaves_estimation/device_walker.mojo) has always run on NVIDIA, AMD and
+    Apple alike, beside its factor in the same arithmetic. IEEE-754 fixes the fused result, so the word equals
+    `trsm_term_d64`'s; the instructions differ from the binary64 unit's, and that kernel keeps its own until a
+    measurement on NVIDIA decides (AGENTS.md "A measured winner is never deleted on reasoning"; audit w530-t6a)."""
+    return sf64_fma(sf64_neg(l), x, t)
+
+
+@always_inline
+def trsm_pivot_sf64(t: D64, d: D64) -> D64:
+    """`trsm_pivot_d64` in the integer arithmetic on every column (`sf64_div`, correctly rounded: the same word)."""
+    return sf64_div(t, d)
 
 
 @always_inline
