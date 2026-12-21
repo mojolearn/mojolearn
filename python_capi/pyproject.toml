@@ -89,10 +89,12 @@ py-modules = ["mojolearn_diagnostics"]
 version = { attr = "mojolearn._generated_constants.__version__" }
 
 [tool.setuptools.package-data]
-# lib/: the core libraries, libmojolearn_select and columns.json (which library loads); models/: the MNIST ONNX model
-# and its notice, shipped as origin/main shipped them
+# lib/: the core libraries, libmojolearn_select and columns.json (which library loads); models/: the three pretrained
+# networks the public verify runs (MNIST-12, MobileNet V3 Small, BERT-Tiny) and their notices (tools/ops/capi_wheel.py
+# PACKAGE_DATA, the list the release's wheel is built from)
 mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "models/mnist-12-opset13.onnx",
-             "models/MNIST-NOTICE.txt"]
+             "models/MNIST-NOTICE.txt", "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
+             "models/bert_tiny.onnx", "models/BERT-NOTICE.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -189,6 +189,9 @@ from core.function_route import function_find, function_plan_at
 from core.function_call import FUNCTION_OUTPUT_SCALAR
 # lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files
 from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
+# lane w526: the packaged models (MNIST-12, MobileNet V3 Small, BERT-Tiny), read where the package keeps them
+from core.verify_scratch import verify_models_path, VERIFY_MODELS_MARK
+from core.sha256 import sha256_hex_addr
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
 from core.member_meta_archive import archive_save_settings_refused
 from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
@@ -1597,7 +1600,7 @@ def _ramp_bytes(shape: List[Int64], j: Int) -> List[UInt8]:
         count *= Int(shape[d])
     var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
     var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-    for k in range(count):  # small-loop(a light fixture's elements: tens)
+    for k in range(count):  # small-loop(a fixture's elements: tens; the packaged MobileNet's image 150,528, once a run)
         var v = Float32(((k * 37 + j * 11) % 17) - 8) / Float32(256.0)
         words[k] = v + Float32(1.0) if j == 0 else v
     return bytes^
@@ -4458,7 +4461,8 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
                 tampered = True
     if not tampered and marked < 0 and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
-    if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
+    if (len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0
+            and len(lane.package_files) == 0):  # audit w526a: a packaged model is checked by `_lane_files` first
         if by_value:
             return _function_digest_with(lane, lane.keys, bumped_values, arrays, List[Int](), not tamper, judged)
         return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int](), not tamper, judged)
@@ -4617,10 +4621,12 @@ def _scratch_paths(lane: VerifyLane) raises -> List[String]:
 
 def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
     """lm1b W-V2 (lane integ2): the lane's values with a TEXT that starts "{verify_dir}" naming a file of the verify's
-    scratch directory (core/verify_scratch.mojo); one compare per value otherwise."""
+    scratch directory (core/verify_scratch.mojo), or (lane w526) "{models_dir}/" naming a packaged model file; one or
+    two compares per value otherwise."""
     var out = values.copy()
     for k in range(len(out)):  # small-loop(the lane's values: a few)
-        if out[k].kind == SCHEMA_VALUE_TEXT and out[k].text.startswith(VERIFY_DIR_MARK):
+        if out[k].kind == SCHEMA_VALUE_TEXT and (out[k].text.startswith(VERIFY_DIR_MARK)
+                                                 or out[k].text.startswith(VERIFY_MODELS_MARK)):
             out[k].text = verify_scratch_text(out[k].text)
     return out^
 
@@ -4646,10 +4652,34 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> Strin
     return digest^
 
 
+def _package_check(name: String, pinned: String) raises:
+    """THE PACKAGED MODEL'S CATALOG DIGEST (lane w526, 2026-12-21; VerifyLane.package_files): the model file `name` of
+    the package's models directory (core/verify_scratch.mojo `verify_models_path`) is read whole and its SHA-256 must be
+    `pinned`, the one its catalog entry holds (transformer/model_catalog.json "package"); else the lane is refused in
+    words naming both digests, before anything imports the file. Nothing is written or copied: the lane's values name
+    the packaged file itself ("{models_dir}/<file>"). Once per packaged file per lane run (a model of 26 KB to about
+    18 MB: one read and one hash), never in a loop of the product."""
+    var path = verify_models_path(name)
+    var body = List[UInt8]()
+    with open(path, "r") as fh:
+        body = fh.read_bytes()
+    var found = sha256_hex_addr(Int(body.unsafe_ptr()), len(body))
+    var count = len(body)  # the bytes are read through their address above (AGENTS.md part 6: named after that use)
+    if found != pinned:
+        raise Error("ValueError: " + _WORDS + "the packaged model " + name + " (" + path + ", " + String(count)
+            + " bytes) has SHA-256 " + found + ", not the " + pinned + " its catalog entry pins: a model file that "
+            + "is not the shipped one is never run")
+
+
 def _lane_files(lane: VerifyLane, tamper: Bool) raises -> List[String]:
     """lane leftovers3: the lane's files (`file_names` / `file_texts`) written into the scratch directory before its
     makes; a tamper run writes the first with its first byte + 1 (the lane's tamper: a corpus's first character). Their
-    paths (the caller removes them after the lane). No file: nothing done, no allocation."""
+    paths (the caller removes them after the lane). No file: nothing done, no allocation.
+    Lane w526: first, each packaged model the lane names (`package_files`) is checked against its catalog digest
+    (`_package_check`); it is read where the package keeps it, never written here, so no path is returned for it."""
+    for k in range(len(lane.package_files)):  # small-loop(the lane's packaged models: one)
+        _package_check(lane.package_files[k],
+                       lane.package_sha256[k] if k < len(lane.package_sha256) else String(""))
     var paths = List[String]()
     var moved = False  # lane verify-in-core round 2: one file takes the tamper
     for k in range(len(lane.file_names)):  # small-loop(the lane's files: one or two)

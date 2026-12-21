@@ -537,7 +537,9 @@ else
 fi
 
 # ---- the bundle ----
-ARCHIVE_EXCLUDES=(':!bench/results' ':!verification/records' ':!src/checks/native_tests/fixtures/mamba' ':!bench/oracle*' ':!bench/minentropy_oracle.txt' ':!*.bin')
+# (lane w526: the packaged verify models, about 28 MB that compress little, are not this GEMM leg's: excluded so the
+# bundle stays under its cap)
+ARCHIVE_EXCLUDES=(':!bench/results' ':!verification/records' ':!src/checks/native_tests/fixtures/mamba' ':!bench/oracle*' ':!bench/minentropy_oracle.txt' ':!*.bin' ':!python_capi/mojolearn_capi/models/*.onnx')
 if git -C "$REPO" archive --format=tar -o "$TMPD/src.tar" "$COMMIT" -- . "${ARCHIVE_EXCLUDES[@]}"; then
   gzip -9 -c "$TMPD/src.tar" > "$TMPD/src.tgz"
   tar tf "$TMPD/src.tar" | grep -v '/$' > "$OUT/bundle_files.txt"

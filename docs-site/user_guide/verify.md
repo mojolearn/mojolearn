@@ -27,12 +27,37 @@ itself, and a lane that is refused reports the same message your program would g
 The verifier checks the `identical` mode. If the loaded library is a `fast` one (`MOJOLEARN_LIB_NAME` names it),
 the verifier refuses to run, because `fast` promises no identical bits.
 
+## Three pretrained networks
+
+Besides the small fixtures, the verifier imports and runs three real pretrained networks from ONNX files that
+ship with the package:
+
+| Network | File | What it exercises |
+|---|---|---|
+| MNIST-12 (ONNX Model Zoo, MIT) | `mnist-12-opset13.onnx`, 26 KB | Convolutions, max pooling, a matrix product, on one 28 x 28 image |
+| MobileNet V3 Small (torchvision `IMAGENET1K_V1` weights, BSD-3-Clause) | `mobilenet_v3_small.onnx`, about 10 MB | 52 convolutions including depthwise (grouped) ones, squeeze-and-excitation (mean, HardSigmoid, scaling), HardSwish, residual additions and the classifier, on one 3 x 224 x 224 image |
+| BERT-Tiny (`google/bert_uncased_L-2_H-128_A-2`, Apache-2.0) | `bert_tiny.onnx`, about 18 MB | Token, position and segment embeddings, two encoder layers of masked attention, layer normalization, GELU and the pooler, on 16 fixed token ids with an attention mask |
+
+Each runs on a fixed input. Its outputs are digested and compared with the recorded reference, so the same bits are
+required on every vendor, and the leading outputs of MobileNet V3 Small and BERT-Tiny are also checked against the
+values ONNX Runtime gives for the same file and input. Before importing a file, the verifier checks its SHA-256
+against the model catalog (`models.catalog()`), so a changed file is refused instead of run. `verify --quick` runs
+MNIST-12; the full `verify` runs all three.
+
+The files are in the package's `models` directory: `mojolearn/models` in the Python package (installed with
+`mojolearn-core` on Linux, so every GPU package has them), `mojolearn-<version>/models` beside `lib` in the native
+archive the other language packages install, `lib/models` in the MATLAB toolbox, and the `models` directory of the
+Homebrew installation. The Python package points the library at its own `models` directory, also when a GPU library
+runs from the cache directory it is unpacked into. Each file has a `NOTICE` file with its source, licence and export.
+To read them from another directory, set `MOJOLEARN_MODELS_DIR`. A missing file is reported with the directory the
+verifier looked in, and the network's test fails.
+
 ## Options
 
 | Command | What it runs |
 |---|---|
 | `verify` | Every lane. |
-| `verify --quick` | One lane per family and function module. |
+| `verify --quick` | One lane per family and function module, and MNIST-12. |
 | `verify --lanes a,b` | Only the named lanes. |
 | `verify --profile P` | The lanes whose names start with `P` (one family's lanes). |
 | `verify --repeats N` | Every selected lane N times; a lane whose digest moves between runs is `UNSTABLE`. |

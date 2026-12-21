@@ -135,7 +135,9 @@ def _is_rowwise(op: String) -> Bool:
             or op == "Reciprocal" or op == "Erf" or op == "Softplus" or op == "Abs" or op == "Floor"
             or op == "Ceil" or op == "Round" or op == "Sin" or op == "Cos" or op == "Sign" or op == "HardSwish"
             or op == "Not" or op == "Neg" or op == "Cast" or op == "Identity" or op == "Dropout" or op == "IsNaN"
-            or op == "LeakyRelu" or op == "Elu" or op == "HardSigmoid" or op == "Gelu")
+            or op == "LeakyRelu" or op == "Elu" or op == "HardSigmoid" or op == "Gelu"
+            # lane w526: CastLike's input 1 gives only the type (autograd/import_resolve.mojo `_r_cast_like`)
+            or op == "CastLike")
 
 
 def _is_broadcast(op: String) -> Bool:
@@ -288,7 +290,7 @@ def _rule(mut p: PadInfo, g: OnnxGraph, c: RCtx, n: GNode, op: String) raises:
             p.mark_dyn(o, out^, of)
             return
         if (op == "Unsqueeze" or op == "Squeeze" or op == "Reshape" or op == "Flatten" or op == "Identity"
-                or op == "Cast") and j == 0:
+                or op == "Cast" or op == "CastLike") and j == 0:
             p.mark_dyn(o, q^, of)
             return
         if op == "Concat":

@@ -20,6 +20,8 @@ function out = package_toolbox(release_version, output, mexdir, libdirs)
 %     lib/glnxa64/, lib/maca64/  the CPU core library of each platform with its family units, the Mojo runtime
 %                                libraries, the selector and its columns.json, byte for byte from the native archive;
 %                                the GPU libraries are left out (Metal on macOS; NVIDIA and AMD are separate archives)
+%     lib/models/                the packaged verify models of the native archive (MNIST-12, MobileNet V3 Small,
+%                                BERT-Tiny and their notices), once, where the core looks: beside lib/<arch>/
 %     LICENSE, NOTICE            the repository's
 %     mojolearn_getting_started.m  a short example (`edit mojolearn_getting_started`)
 %   The package finds lib/<arch>/ itself when MOJOLEARN_LIB_DIR is not set (+mojolearn/Model.m toolbox_library).
@@ -90,6 +92,16 @@ for p = 1:size(carried, 1)   % (one or two platforms)
     check_version(libdir, release_version);
     copy_cpu_library(libdir, fullfile(stage, 'lib', arch));
 end
+% THE PACKAGED VERIFY MODELS (audit w526a): the native archive's models/ (MNIST-12, MobileNet V3 Small, BERT-Tiny and
+% their notices), ONCE, at lib/models: the core reads them from <its lib directory>/../models (lib/<arch>/.. here;
+% src/core/verify_scratch.mojo verify_models_path), so mojolearn.verify finds them on every platform the toolbox carries.
+% The two platforms' archives carry the same bytes; the first one's are copied.
+models = fullfile(fileparts(char(libdirs{1, 2})), 'models');
+if ~exist(models, 'dir')
+    error('mojolearn:package', 'package_toolbox: %s has no models directory (%s): not a core native archive', ...
+          char(libdirs{1, 2}), models);
+end
+copy_or_fail(models, fullfile(stage, 'lib', 'models'));
 copy_or_fail(fullfile(repo, 'LICENSE'), stage);
 copy_or_fail(fullfile(repo, 'NOTICE'), stage);
 copy_or_fail(fullfile(here, 'mojolearn_getting_started.m'), stage);

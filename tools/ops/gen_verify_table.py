@@ -589,7 +589,18 @@ def lane_extra_lines(v, name):
 def files_lines(files):
     """A lane's own files ([{"name", "text"}]), written into its scratch directory before its makes (W-LO10)."""
     lines = []
-    files = list(files or [])
+    # lane w526 (2026-12-21): a PACKAGED model ("catalog": its catalog name) is never embedded: its file name and the
+    # SHA-256 its catalog entry pins (core VerifyLane.package_files / package_sha256; core/verify_run.mojo
+    # `_package_check` reads the file where the package keeps it). The ONE copy of its bytes is the package's
+    packaged = [f for f in (files or []) if "catalog" in f]
+    for f in packaged:
+        pkg = member_schema().catalog_package(f["catalog"]) or {}
+        if pkg.get("file") != f["name"] or not re.fullmatch(r"[0-9a-f]{64}", str(pkg.get("sha256") or "")):
+            raise TableError("packaged model %s: catalog entry %r pins no file of that name with a SHA-256 (run "
+                             "tools/ops/prepare_verify_models.py)" % (f["name"], f["catalog"]))
+        lines.append("    lane.package_files.append(String(%s))" % mojo_string(f["name"]))
+        lines.append("    lane.package_sha256.append(String(%s))" % mojo_string(pkg["sha256"]))
+    files = [f for f in (files or []) if "catalog" not in f]
     # lane verify-in-core round 2 (sub-lane P): BINARY files (hex, a repository file, a generated safetensors checkpoint
     # or ONNX model): their bytes as hex, with core VerifyLane.file_binary / file_tamper; a lane of text files only is
     # written as before (no binary lines)
@@ -835,7 +846,9 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
                       "before_fit": bool(v.get("before_fit")), "lines": lines, "same_as": v.get("same_as", ""),
-                      "estimator": v["estimator"], "src": v, "own": "", "fit_of": v.get("fit_of", "")})
+                      "estimator": v["estimator"], "src": v, "own": "", "fit_of": v.get("fit_of", ""),
+                      # lane w526: run by `verify --quick` besides the first lane of each family (VERIFY_LANE_QUICK)
+                      "quick": v.get("quick") is True})
     return lanes, why
 
 
@@ -3039,6 +3052,7 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
               ("lane.batch = True", "batch"), ("(lane.set_keys, ", "set_params"),
               ("lane.param_reads = ", "get_params"), ("lane.grid.append", "grid"), ("lane.resident = True", "resident"),
               ("lane.shards = True", "shards"), ("lane.peer.append", "peer"), ("lane.file_names.append", "files"),
+              ("lane.package_files.append", "packaged_model"),  # lane w526: a model file the package ships
               (".tamper = True", "tamper"), ("lane.same_as = ", "same_as"),
               # 2026-12-14: the old oracle is the one expectation of the leading form (`oracle_lines`; 2026-12-15: by
               # its form, since a joined member case's expectation of "" names the call's one output too)
@@ -3671,6 +3685,9 @@ def index_text(conformance, lanes, est, rows, units, cover):
     # lane w520-v1 (B3): each rider's owner by lane number (`check_riders` proved every owner is a lane of the table)
     number = {n: k for k, n in enumerate(names)}
     owners = "".join(("%05d" % number[l["fit_of"]]) if l.get("fit_of") else "-" * OWNER_WIDTH for l in lanes)
+    # lane w526 (2026-12-21): the lanes `verify --quick` runs besides the first of each family (a verify lane's
+    # "quick": true; MNIST-12, the models' one quick test), one character a lane
+    quick = "".join("1" if l.get("quick") else "0" for l in lanes)
     out = GENERATED_HEAD + [
         '"""THE CORE VERIFY\'S INDEX (core/core_verify.mojo reads it; sub-lane split-verify): the lanes in lane order',
         "(estimators, then functions): their names, the table that holds each lane's statements (one per unit of the",
@@ -3702,6 +3719,8 @@ def index_text(conformance, lanes, est, rows, units, cover):
             OWNER_WIDTH),
         "#: whose fit its digested call reads), '%s' for every other lane" % ("-" * OWNER_WIDTH),
         "comptime VERIFY_LANE_OWNERS: StaticString = %s" % mojo_string(owners),
+        "#: lane w526: per lane one character, '1' when `verify --quick` runs it besides the first lane of each family",
+        "comptime VERIFY_LANE_QUICK: StaticString = %s" % mojo_string(quick),
         "#: the coverage listing: one row per estimator and function of the manifest; FLAGS five digits a row (kind, lane,",
         "#: fixture, digest, reference); WHY \"-\" when the row has a lane",
         "comptime VERIFY_COVERAGE_COUNT = %d" % len(rows),
@@ -3738,6 +3757,9 @@ def index_text(conformance, lanes, est, rows, units, cover):
         "def verify_lane_owner(which: Int) -> Int:",
         '    """Lane w520-v1 (B3): a rider lane\'s owner (the lane whose fit its digested call reads), -1 none."""',
         "    return _digits(VERIFY_LANE_OWNERS, %d * which, %d)" % (OWNER_WIDTH, OWNER_WIDTH), "", "",
+        "def verify_lane_quick(which: Int) -> Bool:",
+        '    """Lane w526: whether `verify --quick` runs lane `which` besides the first lane of each family."""',
+        "    return _digits(VERIFY_LANE_QUICK, which, 1) == 1", "", "",
         "def verify_lane_expected(which: Int) -> String:",
         '    """Lane `which`\'s recorded reference ("": OWED). One small String a call (once per lane per run)."""',
         "    var bytes = VERIFY_LANE_REFERENCES.as_bytes()",

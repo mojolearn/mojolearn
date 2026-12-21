@@ -35,7 +35,7 @@ def _source(e):
     s = e.get("source") or {}
     if e.get("kind") == "torchvision":
         return f"torchvision `{s.get('weights')}`"
-    if e.get("kind") == "hf-causal-lm":
+    if e.get("kind") in ("hf-causal-lm", "hf-encoder"):
         return f"Hugging Face `{s.get('repo')}` at `{str(s.get('revision'))[:12]}`"
     name = (s.get("url") or "").rsplit("/", 1)[-1]
     return f"[{name}]({s.get('url')}), SHA-256 `{str(s.get('sha256'))[:12]}`"
@@ -99,7 +99,32 @@ def page(entries):
             "```", "",
             "{func}`mojolearn.models.catalog` returns every entry, with its pinned source, input shapes and "
             "the numbers above.", ""]
+    out += shipped_section(entries)
     return "\n".join(out)
+
+
+def shipped_section(entries):
+    """The catalog entries whose ONNX file ships with the package ("package": MNIST-12, MobileNet V3 Small and
+    BERT-Tiny), which `python -m mojolearn verify` imports and runs (the verify page, user_guide/verify.md): the file,
+    its size, its licence and the SHA-256 the verifier checks before importing it."""
+    shipped = [e for e in entries if isinstance(e.get("package"), dict) and e["package"].get("sha256")]
+    if not shipped:
+        return []
+    out = ["## Networks that ship with the package", "",
+           "These files are in the package's `models` directory. `python -m mojolearn verify` imports and runs each "
+           "on a fixed input (see [Verify on your hardware](verify.md)), after checking its SHA-256 against the "
+           "catalog.", "",
+           "| Model | Source | File | Size | Licence | SHA-256 |",
+           "|---|---|---|---|---|---|"]
+    for e in shipped:
+        p = e["package"]
+        size = "-" if not p.get("bytes") else ("%.1f MB" % (p["bytes"] / 1e6) if p["bytes"] >= 1e6
+                                               else "%d KB" % round(p["bytes"] / 1e3))
+        out.append("| " + " | ".join(_cell(x) for x in (
+            f"`{e['name']}`", _source(e), f"`{p.get('file')}`", size, p.get("licence") or "-",
+            f"`{str(p.get('sha256'))[:12]}`")) + " |")
+    out += [""]
+    return out
 
 
 def main():

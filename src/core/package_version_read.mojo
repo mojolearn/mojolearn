@@ -120,6 +120,13 @@ def _own_path() -> String:
     return _c_text(info[0], 4096)
 
 
+def library_file_path() -> String:
+    """The file this image was loaded from (`_own_path`: dladdr of this module's anchor; the library itself in a C
+    library, the program in a program); "" when it cannot be located. Read once per question, never in a loop (lane
+    w526: core/verify_scratch.mojo `verify_models_path` finds the package's models directory beside the library's)."""
+    return _own_path()
+
+
 def _front_path(own: String) -> String:
     """The front library beside this image (module note, 2): this file itself when it is libmojolearn_core*, the
     libmojolearn_core<suffix> of its directory when it is a unit libmojolearn_unit_<unit><suffix>; "" otherwise (a

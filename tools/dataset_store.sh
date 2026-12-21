@@ -79,7 +79,11 @@
 #                              from the published sources pinned in tests/custom_models/cases.json, whose
 #                              prepared.sha256 the check requires); derived from third-party weights, so R2 only, never
 #                              committed or shipped; the check reads them from MOJOLEARN_PRETRAINED_DIR (default the
-#                              local path here)
+#                              local path here). Except (lane w526, Andrew 2026-12-21) mobilenet_v3_small.onnx and
+#                              bert_tiny.onnx: the public verify runs them beside MNIST-12, so they are ALSO committed
+#                              and shipped as package files (python_capi/mojolearn_capi/models/, each with its NOTICE,
+#                              pinned in src/transformer/model_catalog.json "package"); tools/ops/prepare_verify_models.py
+#                              pulls the stored file (or stores a fresh BERT-Tiny export with --push)
 #   models/custom_models/hf_tokenizers/*   the Hugging Face tokenizer files and their reference answers of the release
 #                              check tests/native/release_hf_tokenizers.mojo (tests/custom_models/hf_tokenizers.json)
 #                              Every models/custom_models/<file> key has no catalog row: its local path is
