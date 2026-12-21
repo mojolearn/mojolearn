@@ -1,7 +1,7 @@
 diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
 --- a/xtrees/ops_device_elem.mojo
 +++ b/xtrees/ops_device_elem.mojo
-@@ -1560,7 +1560,7 @@ def threshold_row(scores: MutPointer[UInt64, MutAnyOrigin], r: Int, threshold: UInt64, neg: Int32, pos: Int32,
+@@ -1558,7 +1558,7 @@ def threshold_row(s: UInt64, threshold: UInt64, neg: Int32, pos: Int32, strict: Int32) -> Int32:
          return neg
      if strict != 0:
          return pos if sf64_lt(threshold, s) else neg

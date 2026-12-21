@@ -98,12 +98,21 @@ def test_ecoc_nearest() raises:
 
 def test_threshold_at() raises:
     var scores: List[Float64] = [0.2, 0.5, 0.8]
+    var cut: List[Float64] = [0.5]
     var codes = List[Int32](length=3, fill=Int32(-1))
-    threshold_codes_host(_p64(scores), 3, 0.5, 0, 1, 0, _pi(codes))
+    threshold_codes_host(_p64(scores), 3, 1, 0, _p64(cut), 1, 0, 1, 0, _pi(codes))
     require(codes[0] == 0 and codes[1] == 1 and codes[2] == 1, "threshold: at or above the threshold is positive")
-    threshold_codes_host(_p64(scores), 3, 0.5, 0, 1, 1, _pi(codes))
+    threshold_codes_host(_p64(scores), 3, 1, 0, _p64(cut), 1, 0, 1, 1, _pi(codes))
     require(codes[0] == 0 and codes[1] == 0 and codes[2] == 1, "threshold strict: only above the threshold")
-    _ = len(scores)
+    # (audit w550-a7a) every threshold in one call, threshold-major, over column 1 of rows of two words: rows
+    # [9, 0.2], [9, 0.5], [9, 0.8] against 0.5 give 0, 1, 1 and against 0.8 give 0, 0, 1
+    var wide: List[Float64] = [9.0, 0.2, 9.0, 0.5, 9.0, 0.8]
+    var cuts: List[Float64] = [0.5, 0.8]
+    var both = List[Int32](length=6, fill=Int32(-1))
+    threshold_codes_host(_p64(wide), 3, 2, 1, _p64(cuts), 2, 0, 1, 0, _pi(both))
+    require(both[0] == 0 and both[1] == 1 and both[2] == 1 and both[3] == 0 and both[4] == 0 and both[5] == 1,
+            "threshold: two thresholds over column 1, threshold-major")
+    _ = len(scores) + len(cut) + len(wide) + len(cuts)
 
 
 def test_linspace_interp() raises:

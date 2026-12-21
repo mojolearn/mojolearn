@@ -155,8 +155,9 @@ comptime XT_ONEHOT_LEAVES_CSR = 93
 #                       confidences (float32, pairs x n), res (float64 n x k)], ints [n, k]
 #   XT_ECOC_NEAREST     OutputCodeClassifier's nearest code row: addresses [scores (float64 n x m), book (float64 k x m),
 #                       res (int32 n)], ints [n, m, k]
-#   XT_THRESHOLD_CODES  a threshold classifier's labels (strict: OneVsOne's two-class predict): addresses [scores
-#                       (float64 n), res (int32 n)], params [n, neg, pos, threshold (the float view), strict]
+#   XT_THRESHOLD_CODES  a threshold classifier's labels (strict: OneVsOne's two-class predict), every threshold of
+#                       one call at once: addresses [scores (float64 n x width), thresholds (float64 count), res
+#                       (int32 count x n)], params [n, count, neg, pos, strict, width, col]
 comptime XT_OVO_VOTE = 94
 comptime XT_ECOC_NEAREST = 95
 comptime XT_THRESHOLD_CODES = 96

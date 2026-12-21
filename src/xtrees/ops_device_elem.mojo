@@ -1551,11 +1551,9 @@ def ecoc_nearest_row(scores: MutPointer[UInt64, MutAnyOrigin], book: MutPointer[
 
 
 @always_inline
-def threshold_row(scores: MutPointer[UInt64, MutAnyOrigin], r: Int, threshold: UInt64, neg: Int32, pos: Int32,
-                  strict: Int32) -> Int32:
-    """`pos` where score r >= threshold (`strict` 1: > threshold, OneVsOneClassifier's two-class predict), else `neg`
-    (IEEE: a NaN on either side compares false)."""
-    var s = scores.unsafe_load(r)
+def threshold_row(s: UInt64, threshold: UInt64, neg: Int32, pos: Int32, strict: Int32) -> Int32:
+    """`pos` where the score `s` >= threshold (`strict` 1: > threshold, OneVsOneClassifier's two-class predict), else
+    `neg` (IEEE: a NaN on either side compares false)."""
     if sf64_is_nan(s) or sf64_is_nan(threshold):
         return neg
     if strict != 0:
@@ -1583,13 +1581,19 @@ def ecoc_nearest_kernel(scores: MutPointer[UInt64, MutAnyOrigin], book: MutPoint
         i += stride
 
 
-def threshold_codes_kernel(scores: MutPointer[UInt64, MutAnyOrigin], n: Int64, threshold: UInt64, neg: Int32,
-                           pos: Int32, strict: Int32, res: MutPointer[Int32, MutAnyOrigin]):
-    """`threshold_row`, one thread per row."""
+def threshold_codes_kernel(scores: MutPointer[UInt64, MutAnyOrigin], n: Int64, width: Int64, col: Int64,
+                           thresholds: MutPointer[UInt64, MutAnyOrigin], count: Int64, neg: Int32, pos: Int32,
+                           strict: Int32, res: MutPointer[Int32, MutAnyOrigin]):
+    """`threshold_row`, one thread per (threshold, row): res[q * n + r] from score r (column `col` of a row of `width`
+    words) against threshold q."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while i < Int(n):
-        res.unsafe_store(i, threshold_row(scores, i, threshold, neg, pos, strict))
+    var rows = Int(n)
+    while i < rows * Int(count):
+        var q = i // rows
+        var r = i - q * rows
+        res.unsafe_store(i, threshold_row(scores.unsafe_load(r * Int(width) + Int(col)), thresholds.unsafe_load(q), neg,
+                                          pos, strict))
         i += stride
 
 
@@ -1637,21 +1641,26 @@ def ecoc_nearest_device(scores: MutPointer[Float64, MutUntrackedOrigin], book: M
     _ = d_res^
 
 
-def threshold_codes_device(scores: MutPointer[Float64, MutUntrackedOrigin], n: Int, threshold: Float64, neg: Int,
-                           pos: Int, strict: Int, res: MutPointer[Int32, MutUntrackedOrigin]) raises:
-    """`threshold_row` over n rows on the device: scores float64 n, res int32 n."""
-    if n <= 0:
+def threshold_codes_device(scores: MutPointer[Float64, MutUntrackedOrigin], n: Int, width: Int, col: Int,
+                           thresholds: MutPointer[Float64, MutUntrackedOrigin], count: Int, neg: Int, pos: Int,
+                           strict: Int, res: MutPointer[Int32, MutUntrackedOrigin]) raises:
+    """`threshold_row` over n rows and `count` thresholds on the device: scores float64 n x width (column `col` read),
+    thresholds float64 count, res int32 count x n (threshold-major). One upload, one launch, one read back, whatever
+    the threshold count."""
+    if n <= 0 or count <= 0:
         return
     var ctx = _ctx()
-    var d_scores = _up_f64(ctx, scores, n)
-    var d_res = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_scores = _up_f64(ctx, scores, n * width)
+    var d_thresholds = _up_f64(ctx, thresholds, count)
+    var d_res = ctx.enqueue_create_buffer[DType.int32](n * count)
     ctx.enqueue_function[threshold_codes_kernel](
-        d_scores.unsafe_ptr(), Int64(n), _w(threshold), Int32(neg), Int32(pos), Int32(strict), d_res.unsafe_ptr(),
-        grid_dim=_blocks(n), block_dim=OPS_TPB,
+        d_scores.unsafe_ptr(), Int64(n), Int64(width), Int64(col), d_thresholds.unsafe_ptr(), Int64(count),
+        Int32(neg), Int32(pos), Int32(strict), d_res.unsafe_ptr(), grid_dim=_blocks(n * count), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
     ctx.synchronize()
     _ = d_scores^
+    _ = d_thresholds^
     _ = d_res^
 
 
@@ -1695,23 +1704,30 @@ def ecoc_nearest_host(scores: MutPointer[Float64, MutUntrackedOrigin], book: Mut
         host_parallelize(task, tasks)
 
 
-def threshold_codes_host(scores: MutPointer[Float64, MutUntrackedOrigin], n: Int, threshold: Float64, neg: Int,
-                         pos: Int, strict: Int, res: MutPointer[Int32, MutUntrackedOrigin]):
-    """The host column of `threshold_codes_device`: the same `threshold_row`, rows over the host's cores."""
+def threshold_codes_host(scores: MutPointer[Float64, MutUntrackedOrigin], n: Int, width: Int, col: Int,
+                         thresholds: MutPointer[Float64, MutUntrackedOrigin], count: Int, neg: Int, pos: Int,
+                         strict: Int, res: MutPointer[Int32, MutUntrackedOrigin]):
+    """The host column of `threshold_codes_device`: the same `threshold_row`, the (threshold, row) words over the
+    host's cores."""
     var scores_at = Int(scores)
+    var thresholds_at = Int(thresholds)
     var res_at = Int(res)
-    var t = _w(threshold)
     var lo = Int32(neg)
     var hi = Int32(pos)
     var st = Int32(strict)
-    var tasks = max(host_predict_task_count_work(n, n), 1)
-    var chunk = host_predict_chunk(n, tasks)
+    var total = n * count
+    var tasks = max(host_predict_task_count_work(total, total), 1)
+    var chunk = host_predict_chunk(total, tasks)
 
-    def task(unit: Int) {imm scores_at, imm res_at, imm n, imm t, imm lo, imm hi, imm st, imm chunk}:
+    def task(unit: Int) {imm scores_at, imm thresholds_at, imm res_at, imm n, imm width, imm col, imm total, imm lo,
+                         imm hi, imm st, imm chunk}:
         var s = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=scores_at)
+        var t = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=thresholds_at)
         var o = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=res_at)
-        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
-            o.unsafe_store(r, threshold_row(s, r, t, lo, hi, st))
+        for i in range(unit * chunk, min((unit + 1) * chunk, total)):  # native data loop (one host task's words)
+            var q = i // n
+            var r = i - q * n
+            o.unsafe_store(i, threshold_row(s.unsafe_load(r * width + col), t.unsafe_load(q), lo, hi, st))
 
-    if n > 0:
+    if total > 0:
         host_parallelize(task, tasks)

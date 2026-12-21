@@ -807,19 +807,26 @@ def ecoc_nearest_run(c: XtCall) raises -> Int:
 
 
 def threshold_codes_run(c: XtCall) raises -> Int:
-    """XT_THRESHOLD_CODES (audit w550-a7a): scores float64 n, res int32 n; params = [n, neg, pos, threshold, strict]
-    (the threshold read from the float view; strict 1: score > threshold, else >=). A threshold classifier's labels
-    and OneVsOneClassifier's two-class predict, one body per row (xtrees/ops_device_elem.mojo `threshold_row`)."""
-    _addrs(c, 2, "x_trees_threshold_codes")
-    _need(c, 5, "x_trees_threshold_codes")
+    """XT_THRESHOLD_CODES (audit w550-a7a): addresses [scores (float64 n x width), thresholds (float64 count), res
+    (int32 count x n, threshold-major)]; params = [n, count, neg, pos, strict, width, col] (strict 1: score >
+    threshold, else >=; column `col` of each score row read in place). A threshold classifier's labels, every candidate
+    threshold of a tuned threshold's fold in one call, and OneVsOneClassifier's two-class predict, one body per word
+    (xtrees/ops_device_elem.mojo `threshold_row`)."""
+    _addrs(c, 3, "x_trees_threshold_codes")
+    _need(c, 7, "x_trees_threshold_codes")
     var n = _count(_i(c, 0), "x_trees_threshold_codes")
-    if n > 0:
+    var count = _count(_i(c, 1), "x_trees_threshold_codes")
+    var width = _i(c, 5)
+    var col = _i(c, 6)
+    if width < 1 or col < 0 or col >= width:
+        raise Error("x_trees_threshold_codes: column out of range")
+    if n > 0 and count > 0:
         comptime if XTREES_DEVICE_OPS:
-            elem_dev.threshold_codes_device(f64_ptr(_a(c, 0)), n, _f(c, 3), _i(c, 1), _i(c, 2), _i(c, 4),
-                                            i32_ptr(_a(c, 1)))
+            elem_dev.threshold_codes_device(f64_ptr(_a(c, 0)), n, width, col, f64_ptr(_a(c, 1)), count, _i(c, 2),
+                                            _i(c, 3), _i(c, 4), i32_ptr(_a(c, 2)))
         else:
-            elem_dev.threshold_codes_host(f64_ptr(_a(c, 0)), n, _f(c, 3), _i(c, 1), _i(c, 2), _i(c, 4),
-                                          i32_ptr(_a(c, 1)))
+            elem_dev.threshold_codes_host(f64_ptr(_a(c, 0)), n, width, col, f64_ptr(_a(c, 1)), count, _i(c, 2),
+                                          _i(c, 3), _i(c, 4), i32_ptr(_a(c, 2)))
     return n
 
 

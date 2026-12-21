@@ -8390,6 +8390,12 @@ def _call_ttr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # a caller's row index is gathered once at the entry (`_fit`, `_operate_gathered`).
 
 
+#: The most int32 label words one batch of a tuned threshold's candidate thresholds holds (`_fit_tuned`: one glue call
+#: labels a batch of thresholds over a fold's test rows; 2^24 words, 64 MiB, bound the batch's memory on any input size
+#: while a fold of up to 2^24 / 100 rows still labels scikit-learn's default 100 thresholds in one call).
+comptime _TUNED_LABEL_WORDS = 1 << 24
+
+
 def _more_log_kind(kind: Int) -> Bool:
     """The more kinds with predict_log_proba (META_QUERY_LOG_PROBA, `_log_proba_meta`: the log of their
     predict_proba)."""
@@ -8738,11 +8744,12 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
-def _ovo_scores(slot: _SlotPtr, call: _CallPtr, mut decision_rows: List[Float64]) raises:
+def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
     """OneVsOneClassifier.decision_function before its two-class cut: every pair unit's predicted code and its
     confidence (its decision value, or its probability of code 1: `_predict_binary`), then the vote
     (the x_trees glue's XT_OVO_VOTE, one body per row on the glue's device or the host column: audit w550-a7a, was a
-    host loop) into float64 n x k `decision_rows`. The units' codes and confidences are laid out pair-major."""
+    host loop) into the float64 n x k words at `decision_at` (the caller's dst when it is the answer). The units'
+    codes and confidences are laid out pair-major."""
     var name = _name(slot[].kind)
     if len(slot[].more_words) == 1 and slot[].more_words[0] == 0.0:
         _nested_outputs(slot)  # a partial_fit state: each unit's outputs, asked now (an unfitted pair raises here)
@@ -8763,11 +8770,11 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, mut decision_rows: List[Float64]
         var block = _F32P(unsafe_from_address=member_f32_block(m, rows, keep))
         var stride = max(m.cols, 1)
         var col = 0 if decision else (1 if stride > 1 else 0)
+        # (the one column copy of each unit's block that OneVsRest's two-class paths make of their unit's)
         for r in range(n):  # small-loop(one column of one unit's block)
             confs_p[p * n + r] = block[r * stride + col]
         _ = len(keep)
-    decision_rows = List[Float64](length=max(n * k, 1), fill=0.0)
-    _ = xt_ovo_vote(slot[].glue, codes_at, Int(confs.unsafe_ptr()), Int(decision_rows.unsafe_ptr()), n, k)
+    _ = xt_ovo_vote(slot[].glue, codes_at, Int(confs.unsafe_ptr()), decision_at, n, k)
     _ = len(codes)  # read by the vote through their addresses
     _ = len(confs)
 
@@ -8775,41 +8782,43 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, mut decision_rows: List[Float64]
 def _call_ovo(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """OneVsOneClassifier predict (k > 2: the row argmax of the decision; k == 2: the decision of class 1 above
     `_threshold_for_binary_predict`, 0.0 with decision_function, else 0.5) and decision_function (n x k; one column of
-    class 1 for two classes), float64."""
+    class 1 for two classes), float64. The caller's dst is checked first; a k > 2 decision_function is voted straight
+    into it (audit w550-a7a: no copy of the vote's rows)."""
     var name = _name(slot[].kind)
     if operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_DECISION:
         member_unsupported(name, operation)
     var n = call[].x.rows
     var k = slot[].classes
-    var rows = List[Float64]()
-    _ovo_scores(slot, call, rows)
     if operation == MEMBER_OP_PREDICT:
         _codes_dst(call, n, name)
+    else:
+        var width = 1 if k == 2 else k
+        if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
+            raise Error("TypeError: a " + name + " member writes decision_function as dense host float64 rows")
+        if k > 2:
+            _ovo_scores(slot, call, call[].dst.data)
+            return
+    var rows = List[Float64](length=max(n * k, 1), fill=0.0)
+    _ovo_scores(slot, call, Int(rows.unsafe_ptr()))
+    if operation == MEMBER_OP_PREDICT:
         if k == 2:
-            # `classes_[(Y > _threshold_for_binary_predict(estimators_[0])).astype(int)]` over Y's class-1 column:
-            # the glue's compare (strict), one body per row (audit w550-a7a)
+            # `classes_[(Y > _threshold_for_binary_predict(estimators_[0])).astype(int)]` over Y's class-1 column
+            # (read in place: width 2, column 1): the glue's compare (strict), one body per row (audit w550-a7a)
             var decides = slot[].words[OVO_DECISION] != 0.0 and (slot[].base_masks[0] & MEMBER_CAN_DECISION) != 0
-            var second = List[Float64](length=max(n, 1), fill=0.0)
-            for r in range(n):  # native data loop (the class-1 column of the vote's rows)
-                second[r] = rows[r * 2 + 1]
-            _ = xt_threshold_codes(slot[].glue, Int(second.unsafe_ptr()), call[].dst.data, n,
-                                   0.0 if decides else 0.5, 0, 1, True)
-            _ = len(second)
+            var cut: List[Float64] = [0.0 if decides else 0.5]
+            _ = xt_threshold_codes(slot[].glue, Int(rows.unsafe_ptr()), 2, 1, Int(cut.unsafe_ptr()), 1,
+                                   call[].dst.data, n, 0, 1, True)
+            _ = len(cut)
         else:
             # numpy's argmax(axis=1), the first largest: the library's one row argmax (the glue's XT_ARGMAX_ROWS, as
             # OneVsRest's; audit w550-a7a folded a second argmax of ensemble/meta_more_run.mojo)
             _ = xt_argmax_rows(slot[].glue, Int(rows.unsafe_ptr()), call[].dst.data, n, k)
+        _ = len(rows)
         return
-    var width = 1 if k == 2 else k
-    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
-        raise Error("TypeError: a " + name + " member writes decision_function as dense host float64 rows")
+    # a two-class decision_function: Y[:, 1], the vote's class-1 column
     var dst = _F64P(unsafe_from_address=call[].dst.data)
-    for r in range(n):  # native data loop (the vote's rows copied to the caller's dst)
-        if k == 2:
-            dst[r] = rows[r * 2 + 1]
-        else:
-            for c in range(k):  # small-loop(one row's classes)
-                dst[r * k + c] = rows[r * k + c]
+    for r in range(n):  # native data loop (the vote's class-1 column copied to the caller's dst)
+        dst[r] = rows[r * 2 + 1]
     _ = len(rows)
 
 
@@ -9225,13 +9234,16 @@ def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: Lis
                                     slot[].more_words, at, name)
         if j < t - 1:
             chain_column_put(xa_at, n, width, dj, Int(feature.unsafe_ptr()), 1, 0)
-        var output = feature.copy()
         if operation != feature_op or method == CHAIN_BY_LOG_PROBA:
             var asked = List[Float64]()
             var ocols = _unit_answer(slot[].plans[j], slot[].states[j], operation, bx, n, dj, asked)
-            output = _chain_values(asked, ocols, n, operation, False, classifier, slot[].more_words, at, name)
-        for r in range(n):  # native data loop (one output's column of the answer)
-            table[r * t + o] = output[r]
+            var output = _chain_values(asked, ocols, n, operation, False, classifier, slot[].more_words, at, name)
+            for r in range(n):  # native data loop (one output's column of the answer)
+                table[r * t + o] = output[r]
+        else:
+            # the feature column IS the answer (audit w550-a7a: no copy of it per chain member)
+            for r in range(n):  # native data loop (one output's column of the answer)
+                table[r * t + o] = feature[r]
         _ = len(block)
     _ = len(xa)
 
@@ -9510,14 +9522,23 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
                 if i == 0 or s > hi:
                     hi = s
             var thresholds = given.copy() if count < 0 else linspace(lo, hi, count)
-            var labels = List[Int32](length=max(m, 1), fill=Int32(0))
-            var values = List[Float64](capacity=len(thresholds))
-            for q in range(len(thresholds)):  # driver-loop: over the candidate thresholds (one score each)
-                _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), Int(labels.unsafe_ptr()), m,
-                                       thresholds[q], 0, 1, False)
-                values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
-                                                     Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()), m, 2, 1,
-                                                     positive, notices))
+            # every candidate threshold's labels in ONE glue call per batch of thresholds (audit w550-a7a: was one
+            # call, upload and device synchronization per threshold); a batch holds at most _TUNED_LABEL_WORDS words
+            var total = len(thresholds)
+            var per = max(1, min(total, _TUNED_LABEL_WORDS // max(m, 1)))
+            var labels = List[Int32](length=max(per * m, 1), fill=Int32(0))
+            var values = List[Float64](capacity=total)
+            var first = 0
+            while first < total:  # driver-loop: over the batches of candidate thresholds (one glue call each)
+                var batch = min(per, total - first)
+                _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), 1, 0,
+                                       Int(thresholds.unsafe_ptr()) + 8 * first, batch, Int(labels.unsafe_ptr()), m, 0,
+                                       1, False)
+                for q in range(batch):  # driver-loop: over the batch's thresholds (one score each)
+                    values.append(seam_msel_scorer_value(entries.metric, entries.cluster, slot[].more_label_words, row,
+                                                         Int(truth.unsafe_ptr()), Int(labels.unsafe_ptr()) + 4 * q * m,
+                                                         m, 2, 1, positive, notices))
+                first += batch
             if len(thresholds) > 0 and isclose(thresholds[0], thresholds[len(thresholds) - 1]):
                 raise Error("ValueError: The provided estimator makes constant predictions. Therefore, it is "
                             + "impossible to optimize the decision threshold.")
@@ -9622,8 +9643,11 @@ def _predict_threshold(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         threshold = slot[].more_words[0]
     # the glue's XT_THRESHOLD_CODES, one body per row on its device or the host column (audit w550-a7a: was a host loop)
-    _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), call[].dst.data, n, threshold, neg, pos, False)
+    var cut: List[Float64] = [threshold]
+    _ = xt_threshold_codes(slot[].glue, Int(scores.unsafe_ptr()), 1, 0, Int(cut.unsafe_ptr()), 1, call[].dst.data, n,
+                           neg, pos, False)
     _ = len(scores)
+    _ = len(cut)
 
 
 # ---- FrozenEstimator

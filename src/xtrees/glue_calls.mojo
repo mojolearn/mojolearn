@@ -340,14 +340,16 @@ def xt_ecoc_nearest(glue: EntryRef, scores: Int, book: Int, dst: Int, n: Int, m:
     return xt_glue(glue, XT_ECOC_NEAREST, addrs, ints, floats)
 
 
-def xt_threshold_codes(glue: EntryRef, scores: Int, dst: Int, n: Int, threshold: Float64, neg: Int, pos: Int,
-                       strict: Bool) raises -> Int:
-    """XT_THRESHOLD_CODES (audit w550-a7a): a threshold classifier's labels (scores float64 n, dst int32 n: `pos`
-    where the score is at or above the threshold, above it when `strict`, else `neg`)."""
+def xt_threshold_codes(glue: EntryRef, scores: Int, width: Int, col: Int, thresholds: Int, count: Int, dst: Int,
+                       n: Int, neg: Int, pos: Int, strict: Bool) raises -> Int:
+    """XT_THRESHOLD_CODES (audit w550-a7a): a threshold classifier's labels (column `col` of the float64 n x width
+    scores against each of the `count` float64 thresholds; dst int32 count x n, threshold-major: `pos` where the score
+    is at or above the threshold, above it when `strict`, else `neg`). One call for every threshold."""
     var st = 1 if strict else 0
-    var addrs: Array[Int, 2] = [scores, dst]
-    var ints: Array[Int, 5] = [n, neg, pos, 0, st]
-    var floats: Array[Float64, 5] = [Float64(n), Float64(neg), Float64(pos), threshold, Float64(st)]
+    var addrs: Array[Int, 3] = [scores, thresholds, dst]
+    var ints: Array[Int, 7] = [n, count, neg, pos, st, width, col]
+    var floats: Array[Float64, 7] = [Float64(n), Float64(count), Float64(neg), Float64(pos), Float64(st),
+                                     Float64(width), Float64(col)]
     return xt_glue(glue, XT_THRESHOLD_CODES, addrs, ints, floats)
 
 
