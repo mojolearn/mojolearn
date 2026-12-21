@@ -78,9 +78,10 @@ trait DecompDev:
     @staticmethod
     def ica_solve(
         px: F32Ptr, pw: F32Ptr, nc: Int, xr: Int, xc: Int, algo: Int, fun: Int, max_iter: Int, alpha: Float64,
-        tol: Float64, mut loop: FitLoop,
+        tol: Float64, mut loop: FitLoop, history: Int,
     ) raises -> Int:
-        """`loop` receives the fixed-point loop's clock (core/fit_loop_clock.mojo)."""
+        """`loop` receives the fixed-point loop's clock (core/fit_loop_clock.mojo). `history` (lane w530-t11b,
+        store_history): the member's FitHistory address, 0 for the old statements."""
         ...
 
     @staticmethod

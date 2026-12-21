@@ -352,7 +352,7 @@ def xd_schema(op: Int) -> Int:
     # The last int word of ICA_FIT, ICA_PROJECT, FA_FIT and FA_QUERY (lane vdf-scope-neural3): X's resident pool
     # id (a fold the XDecomp member took on the device), -1: X is a[0].
     if op == XD_ICA_FIT:
-        return 8590589961  # (9, 10, 2)
+        return 8590589962  # (10, 10, 2): address 9 store_history's FitHistory, 0 none (lane w530-t11b)
     if op == XD_ICA_PROJECT:
         return 393220  # (4, 6, 0)
     if op == XD_FA_FIT:

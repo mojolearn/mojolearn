@@ -1376,6 +1376,10 @@ def _saved_scalars(slot: _Slot, timing: Int) -> MemberMatrix:
 # (core/member_history.mojo): the fit begins the table once (`_history_begin`, after the slot's `clear`), the solver
 # adds its rows through the address the request carries, the export lends it by name and as the walk's last block
 # when kept (`_export_history`), and an import takes it back (`history_import`, before the walk's DONE).
+# Where the keyword is packed: NMF NEW word 12 and MDS NEW word 14 (their fits' option words hold W / H and init);
+# FastICA and LatentDirichletAllocation the FIT option word 0 (core/schema/xdecomp.json "fit_option": 0).
+comptime _ICA_FIT_OPTION_HISTORY = 0
+comptime _LDA_FIT_OPTION_HISTORY = 0
 
 
 def _history_begin(slot: _Slot, asked: Bool, columns: Int, max_rows: Int) -> Int:
@@ -1517,13 +1521,21 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
     # only receives it): scalars word 5
     var loop_ns = List[Int](length=1, fill=0)
+    # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row [lim] a fixed-point
+    # iteration (parallel: max_iter rows; deflation: max_iter per component, each closed by end_group)
+    var deflation = Int(slot[].words[3]) != 0
+    var max_iter = max(Int(slot[].words[6]), 1)
+    var history = _history_begin(slot, history_asked(call, _ICA_FIT_OPTION_HISTORY), 1,
+                                 max_iter * (nc if deflation else 1))
     var request = ICAFitRequest(_host_x(held), start, spare, _address(slot, 1),
         _address(slot, 2) if code != 0 else spare, _address(slot, 3) if code != 0 else spare,
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
         Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
-        _address(slot, 4))
+        _address(slot, 4), history)
     var iterations = ica_fit_call(call[].route.entry, request)
+    if history != 0:
+        slot[].history.finish_groups(0)  # deflation: the component column (0-based); parallel: no groups, no column
     slot[].count = nc
     slot[].features = d
     slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols), Float64(loop_ns[0])]
@@ -1583,10 +1595,15 @@ def _export_ica(slot: _Slot, call: _Call) raises:
     var unmixing = len(slot[].blocks) > 4 and len(slot[].blocks[4]) == nc * nc and nc > 0
     if unmixing:
         held += 1
+    # lane w530-t11b: a kept history (store_history) is the walk's last block, after W
+    var kept = history_walk_count(slot[].history)
+    held += kept
     if by_index:
         if block < 0 or block >= held:
             raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
-        if unmixing and block == held - 1:
+        if kept == 1 and block == held - 1:
+            block = MEMBER_BLOCK_HISTORY
+        elif unmixing and block == held - 1 - kept:
             block = XDECOMP_BLOCK_COMPONENTS + 4
         elif block == 0:
             block = MEMBER_BLOCK_SCALARS
@@ -1594,6 +1611,9 @@ def _export_ica(slot: _Slot, call: _Call) raises:
             block = XDECOMP_BLOCK_COMPONENTS + block - 1
         else:
             block = XDECOMP_BLOCK_COMPONENTS + 3  # index 3 without whitening_ kept: mean_
+    if block == MEMBER_BLOCK_HISTORY:
+        _export_history(slot, call, held)
+        return
     if block == MEMBER_BLOCK_SCALARS and by_index:
         call[].dst = _saved_scalars(slot, 5)  # word 5: the fixed-point loop's nanoseconds
     elif block == MEMBER_BLOCK_SCALARS:
@@ -1624,7 +1644,9 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         slot[].clear()
         for _ in range(5):  # driver-loop: five fitted blocks (lane w520-s3a: W the fifth, absent in older files)
             slot[].blocks.append(List[Float32]())
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
+    elif block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or (given != _ICA_SCALARS and given != _ICA_SCALARS + 1):
             raise Error("member ABI: the FastICA scalars block is five (or six) host float64 words")
