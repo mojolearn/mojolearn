@@ -1,8 +1,8 @@
 diff --git a/core/d64_math.mojo b/core/d64_math.mojo
 --- a/core/d64_math.mojo
 +++ b/core/d64_math.mojo
-@@ -193,7 +193,7 @@
-     """log Gamma(x) for x > 0 (signal/changepoint.mojo `lgamma64`)."""
+@@ -197,7 +197,7 @@
+     one float64 log-gamma of the product (core/special_d64.mojo `sd_gammaln` for x > 0)."""
      var x = x_in
      var prod = D64_ONE
 -    while dlt(x, D64_FIFTEEN):  # small-loop(at most 15 shifts)
