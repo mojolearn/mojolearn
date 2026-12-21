@@ -1748,6 +1748,8 @@ def bootstrap_unpaired_host_into(
     tpb: Int = RESAMPLE_TPB,
     x_slot: Int = -1,
     y_slot: Int = -1,
+    prior_at: Int = 0,
+    n_prior: Int = 0,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x, y), diff_means, paired=False, ...)`: the
     two samples resampled INDEPENDENTLY (2026-09-28), each by its own map --
@@ -1761,17 +1763,24 @@ def bootstrap_unpaired_host_into(
     POINTER FORM (lane ne2-b-rounds, N078): both samples are read in place
     and uploaded straight from `xp` / `yp`; the distribution is downloaded
     into `dist_out` (n_resamples slots), so the returned `distribution` is
-    EMPTY. The same words reach the same kernels."""
+    EMPTY. The same words reach the same kernels.
+
+    BOOTSTRAP_RESULT (lane w602, T2): `n_prior` words at `prior_at` come
+    first in the distribution, as `bootstrap_host_into`'s; `dist_out` holds
+    `n_prior + n_resamples` slots; `n_prior = 0` is the call as before."""
     # the refusals (the host twin keeps the same words,
     # resample/host/resample_host.mojo `_host_unpaired_validate`)
-    validate_positions(n_resamples, n_x)
-    validate_positions(n_resamples, n_y)
+    if n_resamples != 0 or n_prior <= 0:
+        validate_positions(n_resamples, n_x)
+        validate_positions(n_resamples, n_y)
     if r_first < 0:
         raise Error(
             "bootstrap: r_first must be non-negative; got " + String(r_first)
         )
-    validate_positions(r_first + n_resamples, n_x)
-    validate_positions(r_first + n_resamples, n_y)
+    if n_resamples > 0:
+        validate_positions(r_first + n_resamples, n_x)
+        validate_positions(r_first + n_resamples, n_y)
+    var total = n_prior + n_resamples
     if x_words < n_x or y_words < n_y:
         raise Error("bootstrap: paired=False: a sample holds fewer values than its n")
     for k in range(2):
@@ -1802,22 +1811,36 @@ def bootstrap_unpaired_host_into(
     # store's copy of the caller's words, read in place (`_resample_input`).
     var dxb = _resample_input(ctx, xp, x_words, x_slot)
     var dyb = _resample_input(ctx, yp, y_words, y_slot)
-    var tx = ctx.enqueue_create_buffer[DType.float32](n_resamples)
-    var ty = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    var tx = ctx.enqueue_create_buffer[DType.float32](max(n_resamples, 1))
+    var ty = ctx.enqueue_create_buffer[DType.float32](max(n_resamples, 1))
     ctx.synchronize()
-    _launch_bootstrap_stat(ctx, tx, dxb, kx, r_first, n_resamples, n_x, n_x, 1, STAT_MEAN, tpb)
-    _launch_bootstrap_stat(ctx, ty, dyb, ky, r_first, n_resamples, n_y, n_y, 1, STAT_MEAN, tpb)
+    if n_resamples > 0:
+        _launch_bootstrap_stat(ctx, tx, dxb, kx, r_first, n_resamples, n_x, n_x, 1, STAT_MEAN, tpb)
+        _launch_bootstrap_stat(ctx, ty, dyb, ky, r_first, n_resamples, n_y, n_y, 1, STAT_MEAN, tpb)
+        ctx.synchronize()
+    # the replicate differences on the device, after bootstrap_result's values
+    # (lane w602); the distribution comes back once (it is returned)
+    var theta = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
-    # the replicate differences on the device; the distribution comes back
-    # once (it is returned)
-    var theta = ctx.enqueue_create_buffer[DType.float32](n_resamples)
-    enqueue_diff_map(ctx, theta, tx, ty.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_resamples, Float32(0.0), 0)
-    _download_f32_into(ctx, theta, dist_out, n_resamples)
-    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    if n_prior > 0:
+        var head = theta.create_sub_buffer[DType.float32](0, n_prior)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
+        ctx.synchronize()
+        _ = head^
+        if n_resamples > 0:
+            var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
+            enqueue_diff_map(ctx, tail, tx, ty.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_resamples,
+                             Float32(0.0), 0)
+            ctx.synchronize()
+            _ = tail^
+    else:
+        enqueue_diff_map(ctx, theta, tx, ty.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_resamples, Float32(0.0), 0)
+    _download_f32_into(ctx, theta, dist_out, total)
+    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
     # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_RANK_SORT (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1: see bootstrap_host.
-    _sort_segments(ctx, theta, sorted_buf, 1, n_resamples)
-    var sorted_dist = _download_f32_list(ctx, sorted_buf, n_resamples)
+    _sort_segments(ctx, theta, sorted_buf, 1, total)
+    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
 
     var mx = point_estimate_device(ctx, dxb, n_x, 1, STAT_MEAN, Float32(0.5))
     var my = point_estimate_device(ctx, dyb, n_y, 1, STAT_MEAN, Float32(0.5))
@@ -1827,10 +1850,10 @@ def bootstrap_unpaired_host_into(
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
     if method == METHOD_BASIC:
-        interval = basic_interval(sorted_dist, n_resamples, alpha, theta_hat)
+        interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
-        var cz = device_counts(ctx, sorted_buf, n_resamples, theta_hat, theta_hat, 1)
-        var z0p = bca_bias_of_counts(cz[0], cz[1], n_resamples)
+        var cz = device_counts(ctx, sorted_buf, total, theta_hat, theta_hat, 1)
+        var z0p = bca_bias_of_counts(cz[0], cz[1], total)
         var jx = ctx.enqueue_create_buffer[DType.float32](n_x)
         var jy = ctx.enqueue_create_buffer[DType.float32](n_y)
         ctx.synchronize()
@@ -1853,7 +1876,7 @@ def bootstrap_unpaired_host_into(
         var m0 = device_bca_moments(ctx, j0, n_x)
         var m1 = device_bca_moments(ctx, j1, n_y)
         var ends = bca_interval(
-            sorted_dist, n_resamples, alpha, z0p,
+            sorted_dist, total, alpha, z0p,
             bca_accel_of(ftz(m0.num + m1.num), ftz(m0.den + m1.den)),
         )
         interval = ends.interval
@@ -1864,11 +1887,11 @@ def bootstrap_unpaired_host_into(
         _ = jx^
         _ = jy^
     else:
-        interval = percentile_interval(sorted_dist, n_resamples, alpha)
+        interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
-    var pos_lo = Int(Float32(n_resamples - 1) * lvl_lo)
-    var pos_hi = Int(Float32(n_resamples - 1) * lvl_hi)
-    var se = device_standard_error(ctx, theta, n_resamples)
+    var pos_lo = Int(Float32(total - 1) * lvl_lo)
+    var pos_hi = Int(Float32(total - 1) * lvl_hi)
+    var se = device_standard_error(ctx, theta, total)
     _ = dxb^
     _ = dyb^
     _ = tx^
