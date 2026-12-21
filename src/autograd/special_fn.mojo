@@ -66,7 +66,7 @@ from checks.numerics import (
 )
 from std.memory import bitcast
 from core.special_scalar import (
-    special_lgamma, special_digamma, special_trigamma, special_nan, special_finite, special_lgamma_pos,
+    special_lgamma, special_digamma, special_trigamma, special_nan, special_finite,
 )
 from core.philox_neural import neural_block, neural_unit
 # lane w530-t18: the count samplers' one bodies (header at "the count samplers")
