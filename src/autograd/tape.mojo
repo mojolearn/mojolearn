@@ -1727,7 +1727,8 @@ struct Tape(Movable):
 
         Args:
             x: The (rows, inputs) input.
-            weight: The (inputs, outputs) weights.
+            weight: The (inputs, outputs) weights ((outputs, inputs) with
+                weight_out_in).
             bias: An optional (1, outputs) bias.
             activation: 0 (none), RELU, SIGMOID, TANH or SOFTMAX from
                 autograd.ops.
