@@ -74,9 +74,8 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
-from autograd.session_loss_options import (
-    slo_leading_shape, slo_codes_ids, slo_admit_ids, SLO_NO_IGNORE, slo_cross_entropy_classes,
-)
+from autograd.session_loss_options import slo_admit_ids
+from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
 from autograd.data import permutation, gather_rows
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind

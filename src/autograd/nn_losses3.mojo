@@ -36,7 +36,7 @@ from sequence.ops import FP, Args, OP_FILL
 from autograd.tape import Tape, Tensor
 from autograd.losses import REDUCTION_SUM
 from autograd.nn_losses3_ops import LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, OP_NNL3_IGNORE_REMAP
-from autograd.nn_losses3_ops import OP_NNL3_KEPT_SAFE, OP_NNL3_KEPT_NAN
+from autograd.ce_classes_body import nn_mean_over_kept  # lane w601a: the masked mean, in the class-code body's leaf
 from checks.numerics import identical_div
 from core.cast_in import cast_w64_bits, label_kind_of
 from core.label_encode import LABEL_KIND_F64, LABEL_KIND_I64
@@ -122,29 +122,7 @@ def nn_masked_class_loss[E: Exec](
     return nn_mean_over_kept(tape, ex, total, kept)
 
 
-def nn_mean_over_kept[E: Exec](mut tape: Tape, mut ex: E, total: Tensor, kept: Tensor) raises -> Tensor:
-    """total / kept for a mean over the kept targets (`kept` a (1, 1) count or weight sum with no gradient), with
-    PyTorch's values when nothing is kept (kept 0): the loss NaN and every gradient +0.0 (its nll_loss backward
-    leaves the ignored rows at zero). Was tape.divide(total, kept): 0 / 0 in the forward and upstream / 0 = inf in
-    the VJP, times the zero target rows, 0 * inf: a hardware NaN word (x86-64 0xFFC00000, NVIDIA 0x7FFFFFFF, arm64
-    and Metal 0x7FC00000) in every gradient, which the next step wrote into every weight. Now the divide reads the
-    denominator OP_NNL3_KEPT_SAFE wrote (the count, 1 when 0: the gradient is upstream * 0 = +0.0 on every row) and
-    OP_NNL3_KEPT_NAN writes the one quiet NaN word into the loss when the count is 0 (a constant: no computed NaN).
-    The divide's VJP reads its output only for the denominator, which takes no gradient. Cost: two one-thread
-    launches a batch, only in the masked losses (fits and sessions that asked for ignore_index); a batch with a kept
-    target has the same words as before."""
-    var count = tape.value_of(ex, kept)
-    var safe = tape.reserve(ex, 1)
-    var a = Args()
-    a.p0 = count
-    a.p1 = safe
-    ex.launch[OP_NNL3_KEPT_SAFE](a, 1)
-    var mean = tape.divide(ex, total, tape.variable(ex, safe, 1, 1, False))
-    var b = Args()
-    b.p0 = count
-    b.p1 = tape.value_of(ex, mean)
-    ex.launch[OP_NNL3_KEPT_NAN](b, 1)
-    return mean
+# lane w601a: nn_mean_over_kept moved, unchanged, to autograd/ce_classes_body.mojo (imported above).
 
 
 def nn_multi_margin_loss[E: Exec](

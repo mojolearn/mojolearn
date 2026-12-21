@@ -1,7 +1,7 @@
-diff --git a/autograd/session_loss_options.mojo b/autograd/session_loss_options.mojo
---- a/autograd/session_loss_options.mojo
-+++ b/autograd/session_loss_options.mojo
-@@ -53,6 +53,6 @@ comptime SLO_NO_IGNORE = -(1 << 40)
+diff --git a/autograd/ce_classes_body.mojo b/autograd/ce_classes_body.mojo
+--- a/autograd/ce_classes_body.mojo
++++ b/autograd/ce_classes_body.mojo
+@@ -33,6 +33,6 @@ comptime SLO_NO_IGNORE = -(1 << 40)
  # Planted faults (checks/native_tests/session_nn_options.mojo case 1 and the verify test
  # identity.session-options.class-losses catch them; off in every build): the class weight dropped from the
  # smoothing part, on the device executor or on the host one.

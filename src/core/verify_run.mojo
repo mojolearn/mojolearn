@@ -2664,7 +2664,7 @@ def _one_public(fields: List[ResultArray]) -> Int:
 def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
     """THE OLD ORACLE's form (VERIFY_EXPECT_LEADING, name ""; lane core-verify-commands): the first numeric field of
     the digested call's RESULT (float32, float64, int32 or int64; row-major), its leading values equal to the stated
-    ones or within the tolerance (an infinity only itself; a NaN never). Refused in words naming the first that
+    ones or within the tolerance (an infinity only itself; a NaN answer only a stated "nan"). Refused in words naming the first that
     differs."""
     var n = lane.expect_counts[e]
     var tol = lane.expect_tolerances[e]
@@ -2694,7 +2694,9 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
                 want = _moved(want, tol)
             # lane verify-in-core round 3 (sub-lane P3; sub-lane C3's ask): an oracle may state -inf / inf (an exact
             # match: inf - inf is NaN), and a NaN answer never passes (NaN > atol was False: it passed)
-            if got != want and not (abs(got - want) <= tol):
+            # lane w601a: a NaN expectation (the lane's "nan", written as its word) passes only against a NaN answer
+            var nan_ok = isnan(want) and isnan(got)
+            if not nan_ok and got != want and not (abs(got - want) <= tol):
                 raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + fields[k].name + "'[" + String(i)
                     + "] is " + String(got) + ", the oracle says " + String(want) + " (atol " + String(tol) + ")")
         _ = len(fields[k].data)  # read through `p` above

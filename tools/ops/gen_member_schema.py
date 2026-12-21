@@ -10586,6 +10586,38 @@ def _cpu_rerun(x, w):
     return {"values": values, "call": int(cr.get("call", -1))}
 
 
+#: the non-finite answers an estimator lane's expect may state, as words (JSON has no NaN or infinity): the table
+#: writes each as its IEEE word (gen_verify_table.mojo_f64) and core/verify_run.mojo `_leading_check` passes a NaN
+#: expectation only against a NaN answer, an infinity only against itself (lane w601a: torch's NaN mean over no kept
+#: target, identity.session-torch.ce-all-ignored)
+EXPECT_NONFINITE_WORDS = ("nan", "inf", "-inf")
+
+
+def lane_expect_oracles(ex):
+    """An estimator lane's "expect" ({"values": [...], "atol": a number >= 0}, or a nonempty list of them) as the
+    list of oracles the table writes, each value a float or one of EXPECT_NONFINITE_WORDS kept as its word; None when
+    it is malformed."""
+    oracles = ex if isinstance(ex, list) else [ex]
+    if not oracles:
+        return None
+    out = []
+    for o in oracles:
+        if not isinstance(o, dict) or set(o) - {"values", "atol"}:
+            return None
+        values = o.get("values")
+        atol = o.get("atol", 0.0)
+        if not isinstance(values, list) or not values:
+            return None
+        for v in values:
+            number = isinstance(v, (int, float)) and not isinstance(v, bool)
+            if not number and v not in EXPECT_NONFINITE_WORDS:
+                return None
+        if not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
+            return None
+        out.append({"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)})
+    return out
+
+
 def check_verify_lanes(estimators, functions=()):
     """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
     conformance_verify form with "same_as", "expect" ([{"values", "atol"}], one per oracle)}] in the file's order, for
@@ -10718,19 +10750,10 @@ def check_verify_lanes(estimators, functions=()):
             ex = x["expect"]
             # (2026-12-15) one oracle or a list of them, each its own leading expectation with its own tolerance
             # (identity.fn-statespace-uc.predict: steps 0 and 1 within 1e-5, all 23 values within 1e-4)
-            oracles = ex if isinstance(ex, list) else [ex]
-            well_formed = len(oracles) > 0
-            for o in oracles:
-                values = o.get("values") if isinstance(o, dict) else None
-                atol = o.get("atol", 0.0) if isinstance(o, dict) else None
-                if (set(o) - {"values", "atol"} if isinstance(o, dict) else True) or not isinstance(values, list) \
-                        or not values or not all(isinstance(v, (int, float)) and not isinstance(v, bool)
-                                                 for v in values) \
-                        or not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
-                    well_formed = False
-            if not well_formed:
-                problem(w, "expect is {\"values\": [one or more numbers], \"atol\": a number >= 0}, or a nonempty "
-                           "list of them")
+            oracles = lane_expect_oracles(ex)
+            if oracles is None:
+                problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
+                           "number >= 0}, or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is
@@ -10746,8 +10769,7 @@ def check_verify_lanes(estimators, functions=()):
                 problem(w, "an expect lane states its whole construction; %s's conformance_construct would add %s: "
                            "give each in construct (null for the default)" % (x["estimator"], ", ".join(unstated)))
                 continue
-            extra["expect"] = [{"values": [float(v) for v in o["values"]], "atol": float(o.get("atol", 0.0))}
-                               for o in oracles]
+            extra["expect"] = oracles
         if "expect_attributes" in x:
             # audit w530-t16a: a fit-only lane's fitted attributes' values, worked by hand (`_expect_attributes`)
             judged = _expect_attributes(x, w, by_class)
