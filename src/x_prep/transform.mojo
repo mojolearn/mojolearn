@@ -11,11 +11,11 @@ PowerTransformer `_yeo_johnson_transform`, `_box_cox_optimize`,
 `_yeo_johnson_optimize`; `normalize`), `_polynomial.py`
 (PolynomialFeatures `_combinations`, SplineTransformer), numpy
 `np.interp` (`numpy/_core/src/multiarray/compiled_base.c`, arr_interp), and
-P. J. Acklam's inverse normal CDF (the rational approximation, one Halley
-refinement) for `scipy.stats.norm.ppf`.
+the product's float32 normal quantile and CDF (checks/numerics.mojo
+`identical_ndtri`, `identical_ndtr`) for `scipy.stats.norm.ppf` and `.cdf`.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_log1p, identical_erf, _cephes_erfcf_ge1
+from checks.numerics import ftz, identical_log1p, identical_ndtri, identical_ndtr
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan, RUN, run_block
 from x_prep.prims import add, acc_add, sub, mul, div, logf, expf, sqrtf, zero_to_one
 from x_prep.pt_center import PT_SCORE_STABLE, center_log, center_apply, center_inverse
@@ -60,42 +60,13 @@ def interp(f: FP, x: Float32, Q: Int, R: Int, nq: Int, rev: Bool) -> Float32:
     return add(mul(slope, sub(x, xa)), ya)
 
 
-def norm_ppf(pv: Float32) -> Float32:
-    """Acklam's inverse normal CDF for 0 < p < 1, float32."""
-    var a1 = Float32(-3.969683028665376e+01)
-    var a2 = Float32(2.209460984245205e+02)
-    var a3 = Float32(-2.759285104469687e+02)
-    var a4 = Float32(1.383577518672690e+02)
-    var a5 = Float32(-3.066479806614716e+01)
-    var a6 = Float32(2.506628277459239e+00)
-    var b1 = Float32(-5.447609879822406e+01)
-    var b2 = Float32(1.615858368580409e+02)
-    var b3 = Float32(-1.556989798598866e+02)
-    var b4 = Float32(6.680131188771972e+01)
-    var b5 = Float32(-1.328068155288572e+01)
-    var c1 = Float32(-7.784894002430293e-03)
-    var c2 = Float32(-3.223964580411365e-01)
-    var c3 = Float32(-2.400758277161838e+00)
-    var c4 = Float32(-2.549732539343734e+00)
-    var c5 = Float32(4.374664141464968e+00)
-    var c6 = Float32(2.938163982698783e+00)
-    var d1 = Float32(7.784695709041462e-03)
-    var d2 = Float32(3.224671290700398e-01)
-    var d3 = Float32(2.445134137142996e+00)
-    var d4 = Float32(3.754408661907416e+00)
-    var plow = Float32(0.02425)
-    if pv < plow or pv > sub(Float32(1), plow):
-        var qq = pv if pv < plow else sub(Float32(1), pv)
-        var r = sqrtf(mul(Float32(-2), logf(qq)))
-        var num = add(mul(add(mul(add(mul(add(mul(add(mul(c1, r), c2), r), c3), r), c4), r), c5), r), c6)
-        var den = add(mul(add(mul(add(mul(add(mul(d1, r), d2), r), d3), r), d4), r), Float32(1))
-        var v = div(num, den)
-        return v if pv < plow else sub(Float32(0), v)
-    var qq = sub(pv, Float32(0.5))
-    var r = mul(qq, qq)
-    var num = mul(add(mul(add(mul(add(mul(add(mul(add(mul(a1, r), a2), r), a3), r), a4), r), a5), r), a6), qq)
-    var den = add(mul(add(mul(add(mul(add(mul(add(mul(b1, r), b2), r), b3), r), b4), r), b5), r), Float32(1))
-    return div(num, den)
+# TOMBSTONE-NOTE (lane w530-t1, 2026-12-20): `norm_ppf` (Acklam's float32 inverse normal CDF) and `norm_cdf` (a copy of
+# Cephes' ndtrf construction) are deleted: QuantileTransformer's normal output and its inverse call the product's ONE
+# float32 normal quantile and CDF, checks/numerics.mojo `identical_ndtri` (AS 241 PPND7) and `identical_ndtr` (0.5
+# erfc(-x / sqrt 2) through `identical_erfc`, the construction `norm_cdf` had), the public `special.ndtri` /
+# `special.ndtr` bodies on float32. Bits change for QuantileTransformer(output_distribution='normal') and
+# RobustScaler(unit_variance=True) on every column together (PPND7 is the more accurate of the two quantiles: Acklam's
+# float32 Horner terms cancel). Code recoverable at c031103f36.
 
 
 def qt_apply_unit(t: Int, f: FP, q: IP):
@@ -138,25 +109,12 @@ def qt_apply_unit(t: Int, f: FP, q: IP):
             elif u >= Float32(1):
                 y = QT_CLIP
             else:
-                y = norm_ppf(u)
+                y = ftz(identical_ndtri(u))
                 if y < sub(Float32(0), QT_CLIP):
                     y = sub(Float32(0), QT_CLIP)
                 if y > QT_CLIP:
                     y = QT_CLIP
     st(f, p(q, 7) + t, y)
-
-
-def norm_cdf(x: Float32) -> Float32:
-    """scipy.stats.norm.cdf (Cephes `ndtr`: 0.5 erfc(-x / sqrt 2), with
-    Cephes `erfcf` = 1 - erf below 1 and the continued-fraction arm above),
-    float32; x not NaN."""
-    var v = mul(sub(Float32(0), x), Float32(0.70710677))
-    var e: Float32
-    if abs(v) < Float32(1):
-        e = sub(Float32(1), ftz(identical_erf(v)))
-    else:
-        e = ftz(_cephes_erfcf_ge1(v))
-    return mul(Float32(0.5), e)
 
 
 def qt_inverse_unit(t: Int, f: FP, q: IP):
@@ -176,7 +134,7 @@ def qt_inverse_unit(t: Int, f: FP, q: IP):
     var Q = p(q, 3) + c * nq
     var normal = p(q, 6) == 1
     if normal:
-        x = norm_cdf(x)
+        x = ftz(identical_ndtr(x))
     var at_lo: Bool
     var at_hi: Bool
     if normal:
@@ -934,17 +892,15 @@ def poly_unit(t: Int, f: FP, q: IP):
 
 
 def norm_ppf_newton(pv: Float32) -> Float32:
-    """`norm_ppf` and one Newton step on `norm_cdf`: x - (cdf(x) - p) / pdf(x).
-    Acklam's rational function evaluated in float32 cancels (its Horner terms
-    reach ~20 for a result near 0.7), so `norm_ppf` alone is good to ~3e-6
-    relative; the step brings it to the float32 cdf's own resolution (~3e-7).
-    For a value read once per fit (RobustScaler's unit_variance spread), not
-    per element: QuantileTransformer's per-element `norm_ppf` keeps one
-    evaluation (oracle-1, 2026-12-05: scale_ 3.7663906 against scipy's
-    3.7664009, the spread norm.ppf(0.8) - norm.ppf(0.05) 2.7e-6 high)."""
-    var x = norm_ppf(pv)
+    """The float32 normal quantile (checks/numerics.mojo `identical_ndtri`, AS 241 PPND7, about seven digits) and one
+    Newton step on the float32 CDF (`identical_ndtr`): x - (cdf(x) - p) / pdf(x), which brings it to the float32
+    CDF's own resolution. For a value read once per fit (RobustScaler's unit_variance spread), not per element:
+    QuantileTransformer's per-element quantile keeps one evaluation (oracle-1, 2026-12-05: the spread
+    norm.ppf(0.8) - norm.ppf(0.05) against scipy's). Lane w530-t1: the quantile and the CDF are the one float32
+    bodies (were this file's Acklam copy and its ndtrf copy)."""
+    var x = ftz(identical_ndtri(pv))
     var pdf = mul(Float32(0.3989422804014327), expf(mul(Float32(-0.5), mul(x, x))))
-    return sub(x, div(sub(norm_cdf(x), pv), pdf))
+    return sub(x, div(sub(ftz(identical_ndtr(x)), pv), pdf))
 
 
 def robust_uv_unit(t: Int, f: FP, q: IP):
