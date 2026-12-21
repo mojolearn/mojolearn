@@ -6251,7 +6251,11 @@ def predict_capture[capture: Int](
     if capture == PREDICT_CAPTURE_PER_TREE and n_stages != model.size():
         raise Error("predict_capture: a per-tree capture holds one stage per tree (" + String(model.size())
             + "), got " + String(n_stages))
-    _predict_body[capture](model, ctx, n_rows, fold_counts, cindex, cursor, stage.unsafe_ptr(), n_stages, one_hot)
+    # (w570: the stage pointer under the parameter's origin, as `predict` hands its own above)
+    _predict_body[capture](
+        model, ctx, n_rows, fold_counts, cindex, cursor, stage.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_stages,
+        one_hot,
+    )
     _ = stage.unsafe_ptr()  # the captures were written through the pointer above, before the body's drain
 
 
