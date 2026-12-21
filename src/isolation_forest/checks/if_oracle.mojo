@@ -291,20 +291,11 @@ def _oracle_tree(
     # rows and features: the device's counter draws (cpu-gpu-cleanup
     # t-forest), not the tree's XORWOW stream, which the node draws now
     # take from its start
-    var row_base = if_sample_base(params.seed, UInt64(tree_id), 0)
-    if params.bootstrap:
-        for i in range(n_sampled_rows):
-            t.rows.append(Int64(if_bootstrap_draw(row_base, i, UInt64(n_rows))))
-    else:
-        var picked = _smallest_keys(row_base, n_rows, n_sampled_rows)
-        for i in range(len(picked)):
-            t.rows.append(Int64(picked[i]))
+    for r in if_tree_sample(params.seed, tree_id, n_rows, n_sampled_rows, params.bootstrap):
+        t.rows.append(r)
     if n_sampled_features < n_cols:
-        var picked_f = _smallest_keys(
-            if_sample_base(params.seed, UInt64(tree_id), 1), n_cols, n_sampled_features
-        )
-        for i in range(len(picked_f)):
-            t.features.append(Int32(picked_f[i]))
+        for c in if_tree_features(params.seed, tree_id, n_cols, n_sampled_features):
+            t.features.append(c)
     # gather
     for s in range(n_sampled_rows):
         var src_row = Int(t.rows[s])
@@ -507,4 +498,38 @@ def oracle_scores_f64(
             out.append(0.5)
         else:
             out.append(exp2(-mean / f.c_normalization))
+    return out^
+
+
+# ---- THE TREE'S DRAWS AS PUBLIC BODIES (lane w520-s4a): the rows and the features tree `tree` of a fit drew, the one
+# body the CPU column's fit (`_build_tree` above) and IsolationForest's estimators_samples_ / estimators_features_
+# (isolation_forest/isolation_forest_member.mojo, regenerated at the read from the stored seed: nothing kept per fit)
+# call; the device's `_block_select_smallest` picks the same rows (its counter keys, `if_row_key`).
+
+
+def if_tree_sample(seed: UInt64, tree: Int, n_rows: Int, n_sampled_rows: Int, bootstrap: Bool) -> List[Int64]:
+    """The rows tree `tree` fits: with bootstrap the counter draws in draw order (repeats kept), else the k rows of the
+    smallest keys in increasing row order."""
+    var out = List[Int64](capacity=n_sampled_rows)
+    var base = if_sample_base(seed, UInt64(tree), 0)
+    if bootstrap:
+        for i in range(n_sampled_rows):
+            out.append(Int64(if_bootstrap_draw(base, i, UInt64(n_rows))))
+    else:
+        var picked = _smallest_keys(base, n_rows, n_sampled_rows)
+        for i in range(len(picked)):
+            out.append(Int64(picked[i]))
+    return out^
+
+
+def if_tree_features(seed: UInt64, tree: Int, n_cols: Int, n_sampled_features: Int) -> List[Int32]:
+    """The features tree `tree` reads, in increasing order (all of them when n_sampled_features >= n_cols)."""
+    var out = List[Int32](capacity=min(n_sampled_features, n_cols))
+    if n_sampled_features >= n_cols:
+        for c in range(n_cols):
+            out.append(Int32(c))
+        return out^
+    var picked = _smallest_keys(if_sample_base(seed, UInt64(tree), 1), n_cols, n_sampled_features)
+    for i in range(len(picked)):
+        out.append(Int32(picked[i]))
     return out^

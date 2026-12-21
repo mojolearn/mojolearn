@@ -79,6 +79,8 @@ from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.fit_loop_clock import FitLoop
+from checks.numerics import identical_mul64
+from isolation_forest.checks.if_oracle import if_tree_sample, if_tree_features
 from isolation_forest.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
     if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
@@ -212,6 +214,11 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     var n_features: Int
     var offset: Float64
     var max_samples: Int
+    #: (lane w520-s4a) the fit's row count, kept for estimators_samples_ (0: an imported state), and the words one
+    #: draw-list or by-name scalars read hands out
+    var fit_rows: Int
+    var draw_words: List[Float64]
+    var draw_list: List[Int32]
     var info: List[Float64]
     var scratch: List[Float32]
     var imported: Bool
@@ -265,6 +272,9 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
         self.n_features = 0
         self.offset = -0.5
         self.max_samples = 0
+        self.fit_rows = 0
+        self.draw_words = List[Float64]()
+        self.draw_list = List[Int32]()
         self.info = List[Float64](length=IF_EXPORT_INFO, fill=0.0)
         self.scratch = List[Float32](length=1, fill=0.0)
         self.imported = False
@@ -289,7 +299,7 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
 # V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
 # V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
 # V6 (lane R3-TREE, wave 7 round 3): the slot gained `readout_ready` (THE READ-OUT ONCE).
-comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV7", 7, "IsolationForest", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV8", 8, "IsolationForest", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(words: IFRunRequest) raises -> Int:
@@ -654,6 +664,7 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     slot[].token_ready = 0
     slot[].train = call[].x.data
     slot[].n_train = call[].x.rows
+    slot[].fit_rows = call[].x.rows  # (lane w520-s4a) estimators_samples_ regenerates the draws over these rows
     slot[].n_features = call[].x.cols
     # The plan the admit read on the public thread (item 28), kept for this
     # state's refits and export; the slot's list keeps its capacity.
@@ -821,6 +832,20 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1, 5, MEMBER_F64)
         call[].out_cols = _BLOCKS
         return
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and (call[].block >= _B_SAMPLES or (
+            call[].block >= _B_FEATURES and call[].block < _B_SAMPLES)):
+        _draws_export(slot, call)  # estimators_samples_ / estimators_features_ (lane w520-s4a)
+        return
+    if call[].block == MEMBER_BLOCK_SCALARS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # (lane w520-s4a) a read by name (never a save's walk) carries word 3, the tree count the two draw lists count
+        if not slot[].imported:
+            _read_out(slot)
+        slot[].draw_words = slot[].forest.scalars.copy()
+        slot[].draw_words.append(Float64(slot[].words.n_estimators))
+        call[].dst = MemberMatrix(Int(slot[].draw_words.unsafe_ptr()), 1, len(slot[].draw_words), MEMBER_F64)
+        call[].block = MEMBER_BLOCK_SCALARS
+        call[].out_cols = _BLOCKS
+        return
     if not slot[].imported:
         _read_out(slot)
     var block = call[].block
@@ -830,6 +855,47 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     call[].dst = _view(slot[].forest, block)
     call[].block = block
+    call[].out_cols = _BLOCKS
+
+
+#: (lane w520-s4a) scikit-learn's estimators_features_ (tree u's at _B_FEATURES + u, int32) and estimators_samples_
+#: (_B_SAMPLES + u, int32 row indices: a bootstrap's draws in draw order, else the drawn rows in increasing order), by
+#: name only, REGENERATED at the read from the stored seed with the fit's own draw bodies
+#: (isolation_forest/checks/if_oracle.mojo `if_tree_sample` / `if_tree_features`, the counter keys the device's
+#: selection reads): nothing is kept per fit but the fit's row count (`fit_rows`); an imported state, whose rows are
+#: unknown, answers AttributeError.
+comptime _B_FEATURES = MEMBER_BLOCK_FAMILY + 4096
+comptime _B_SAMPLES = MEMBER_BLOCK_FAMILY + 1048576
+
+
+def _draws_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+                  call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    var samples = call[].block >= _B_SAMPLES
+    var u = call[].block - (_B_SAMPLES if samples else _B_FEATURES)
+    var trees = slot[].words.n_estimators
+    if u < 0 or u >= trees:
+        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(call[].block))
+    if slot[].fit_rows < 1:
+        raise Error("AttributeError: 'IsolationForest' object has no attribute '"
+            + (String("estimators_samples_") if samples else String("estimators_features_"))
+            + "' (an imported model keeps no training rows)")
+    var seed = UInt64(slot[].words.random_state)
+    var words = List[Int32]()
+    if samples:
+        var k = min(slot[].max_samples, slot[].fit_rows)
+        for r in if_tree_sample(seed, u, slot[].fit_rows, k, slot[].words.bootstrap):
+            words.append(Int32(r))
+    else:
+        var cols = slot[].n_features
+        var k = cols
+        if slot[].words.max_features_mode == 1:
+            k = min(slot[].words.max_features_int, cols)
+        else:
+            k = max(1, Int(identical_mul64(slot[].words.max_features_frac, Float64(cols))))
+        for c in if_tree_features(seed, u, cols, k):
+            words.append(c)
+    slot[].draw_list = words^
+    call[].dst = MemberMatrix(Int(slot[].draw_list.unsafe_ptr()), 1, len(slot[].draw_list), MEMBER_I32)
     call[].out_cols = _BLOCKS
 
 
@@ -862,6 +928,7 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         _drop_fold(slot)  # an imported state has no training view (lane vdf-scope-trees4)
         slot[].fitted = False
         slot[].imported = True
+        slot[].fit_rows = 0  # (lane w520-s4a) an imported model keeps no training rows
         slot[].token = 0
         slot[].token_ready = 0
         slot[].readout_ready = 0
