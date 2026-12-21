@@ -96,6 +96,23 @@ int main() {
         p.set_op_mix_ratio = Value(0.5);
         (void)mojolearn::neighbors_graph(array_of(2, 0), p);
     }, {{"function neighbors_graph", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_neighbors", {"kind=INT", "integer=2"}}, {"value method", {"kind=TEXT", "text=ivf"}}, {"value set_op_mix_ratio", {"kind=FLOAT", "number=0.5"}}});
+    run("quantile", [&]() {
+        mojolearn::quantile_params p;
+        p.overwrite_input = Value(true);
+        p.method = Value(std::string("inverted_cdf"));
+        (void)mojolearn::quantile(array_of(1, 0), array_of(1, 1), p);
+    }, {{"function quantile", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"array q", {"rank=1", "shape=3", "sum=36"}}, {"value overwrite_input", {"kind=BOOL", "number=1"}}, {"value method", {"kind=TEXT", "text=inverted_cdf"}}});
+    run("median", [&]() {
+        mojolearn::median_params p;
+        p.overwrite_input = Value(true);
+        (void)mojolearn::median(array_of(1, 0), p);
+    }, {{"function median", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value overwrite_input", {"kind=BOOL", "number=1"}}});
+    run("cumsum", [&]() {
+        mojolearn::cumsum_params p;
+        p.axis = Value(std::int64_t{2});
+        p.dtype = Value(std::string("float32"));
+        (void)mojolearn::cumsum(array_of(1, 0), p);
+    }, {{"function cumsum", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value axis", {"kind=INT", "integer=2"}}, {"value dtype", {"kind=TEXT", "text=float32"}}});
     run("astro.quaternion_multiply", [&]() {
         mojolearn::astro::quaternion_multiply_params p;
         p.scalar_first = Value(true);
@@ -106,11 +123,6 @@ int main() {
         p.scalar_first = Value(true);
         (void)mojolearn::astro::quaternion_slerp(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
     }, {{"function astro.quaternion_slerp", {}}, {"array q0", {"rank=1", "shape=3", "sum=6"}}, {"array q1", {"rank=1", "shape=3", "sum=36"}}, {"array t", {"rank=1", "shape=3", "sum=66"}}, {"value scalar_first", {"kind=BOOL", "number=1"}}});
-    run("astro.quaternion_to_matrix", [&]() {
-        mojolearn::astro::quaternion_to_matrix_params p;
-        p.scalar_first = Value(true);
-        (void)mojolearn::astro::quaternion_to_matrix(array_of(1, 0), p);
-    }, {{"function astro.quaternion_to_matrix", {}}, {"array q", {"rank=1", "shape=3", "sum=6"}}, {"value scalar_first", {"kind=BOOL", "number=1"}}});
     run("astro.quaternion_to_euler", [&]() {
         mojolearn::astro::quaternion_to_euler_params p;
         p.seq = Value(std::string("a"));
@@ -451,19 +463,6 @@ int main() {
         p.n_jobs = Value(std::int64_t{2});
         (void)mojolearn::feature_selection::mutual_info_classif(array_of(2, 0), array_of(1, 1), p);
     }, {{"function feature_selection.mutual_info_classif", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array y", {"rank=1", "shape=3", "sum=36"}}, {"value copy", {"kind=BOOL", "number=0"}}, {"value n_jobs", {"kind=INT", "integer=2"}}});
-    run("fft.fft", [&]() {
-        mojolearn::fft::fft_params p;
-        p.n = Value(std::int64_t{2});
-        p.norm = Value(std::string("backward"));
-        p.pairs = Value(true);
-        (void)mojolearn::fft::fft(array_of(1, 0), p);
-    }, {{"function fft.fft", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value n", {"kind=INT", "integer=2"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
-    run("fft.fftn", [&]() {
-        mojolearn::fft::fftn_params p;
-        p.norm = Value(std::string("backward"));
-        p.pairs = Value(true);
-        (void)mojolearn::fft::fftn(array_of(1, 0), p);
-    }, {{"function fft.fftn", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

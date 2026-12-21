@@ -238,9 +238,6 @@
     "HMC": [
       "bayes"
     ],
-    "Halton": [
-      "randstreams"
-    ],
     "HierarchicalNormalModel": [
       "bayes"
     ],
@@ -530,13 +527,6 @@
     "PLSRegression": [
       "cross_decomposition"
     ],
-    "ParallelByteLanguageModelTrainer": [
-      "parallel_training"
-    ],
-    "ParallelCausalLM": [
-      "models",
-      "models.parallel_causal_lm"
-    ],
     "ParameterGrid": [
       "model_selection"
     ],
@@ -693,9 +683,6 @@
     ],
     "LanguageModelTrainer": [
       "language_model"
-    ],
-    "Sobol": [
-      "randstreams"
     ],
     "SparseCoder": [
       "decomposition"

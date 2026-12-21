@@ -66,6 +66,18 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := NeighborsGraph(typedArray(2, 0), NeighborsGraphNNeighbors(2), NeighborsGraphMethod("ivf"), NeighborsGraphSetOpMixRatio(Float(0.5)))
 			return err
 		}, []typedLine{{"function neighbors_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_neighbors", []string{"kind=INT", "integer=2"}}, {"value method", []string{"kind=TEXT", "text=ivf"}}, {"value set_op_mix_ratio", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"quantile", func() error {
+			_, err := Quantile(typedArray(1, 0), typedArray(1, 10), QuantileOverwriteInput(true), QuantileMethod("inverted_cdf"))
+			return err
+		}, []typedLine{{"function quantile", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array q", []string{"rank=1", "shape=3", "sum=36"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}, {"value method", []string{"kind=TEXT", "text=inverted_cdf"}}}},
+		{"median", func() error {
+			_, err := Median(typedArray(1, 0), MedianOverwriteInput(true))
+			return err
+		}, []typedLine{{"function median", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value overwrite_input", []string{"kind=BOOL", "number=1"}}}},
+		{"cumsum", func() error {
+			_, err := Cumsum(typedArray(1, 0), CumsumAxis(2), CumsumDtype("float32"))
+			return err
+		}, []typedLine{{"function cumsum", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"value axis", []string{"kind=INT", "integer=2"}}, {"value dtype", []string{"kind=TEXT", "text=float32"}}}},
 		{"astro.quaternion_multiply", func() error {
 			_, err := AstroQuaternionMultiply(typedArray(1, 0), typedArray(1, 10), AstroQuaternionMultiplyScalarFirst(true))
 			return err
@@ -74,10 +86,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := AstroQuaternionSlerp(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroQuaternionSlerpScalarFirst(true))
 			return err
 		}, []typedLine{{"function astro.quaternion_slerp", nil}, {"array q0", []string{"rank=1", "shape=3", "sum=6"}}, {"array q1", []string{"rank=1", "shape=3", "sum=36"}}, {"array t", []string{"rank=1", "shape=3", "sum=66"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
-		{"astro.quaternion_to_matrix", func() error {
-			_, err := AstroQuaternionToMatrix(typedArray(1, 0), AstroQuaternionToMatrixScalarFirst(true))
-			return err
-		}, []typedLine{{"function astro.quaternion_to_matrix", nil}, {"array q", []string{"rank=1", "shape=3", "sum=6"}}, {"value scalar_first", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.quaternion_to_euler", func() error {
 			_, err := AstroQuaternionToEuler(typedArray(1, 0), AstroQuaternionToEulerSeq("a"), AstroQuaternionToEulerDegrees(true))
 			return err
@@ -310,14 +318,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := FeatureSelectionMutualInfoClassif(typedArray(2, 0), typedArray(1, 10), FeatureSelectionMutualInfoClassifCopy(false), FeatureSelectionMutualInfoClassifNJobs(2))
 			return err
 		}, []typedLine{{"function feature_selection.mutual_info_classif", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array y", []string{"rank=1", "shape=3", "sum=36"}}, {"value copy", []string{"kind=BOOL", "number=0"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
-		{"fft.fft", func() error {
-			_, err := FftFft(typedArray(1, 0), typedArray(1, 10), FftFftN(2), FftFftNorm("backward"), FftFftPairs(true))
-			return err
-		}, []typedLine{{"function fft.fft", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value n", []string{"kind=INT", "integer=2"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
-		{"fft.fftn", func() error {
-			_, err := FftFftn(typedArray(1, 0), typedArray(1, 10), FftFftnNorm("backward"), FftFftnPairs(true))
-			return err
-		}, []typedLine{{"function fft.fftn", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

@@ -50,15 +50,21 @@ def main : IO UInt32 := do
   case "neighbors_graph" do
     let _ ← Mojolearn.neighborsGraph (X := (typedArray 2 0)) (nNeighbors := Arg.given (.int 2)) (method := Arg.given (.text "ivf")) (setOpMixRatio := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function neighbors_graph", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", ["kind=INT", "integer=2"]), ("value method", ["kind=TEXT", "text=ivf"]), ("value set_op_mix_ratio", ["kind=FLOAT", "number=0.5"])]
+  case "quantile" do
+    let _ ← Mojolearn.quantile (a := (typedArray 1 0)) (q := (typedArray 1 10)) (overwriteInput := Arg.given (.bool true)) (method := Arg.given (.text "inverted_cdf"))
+    return checkRecord (← lastRecord) [("function quantile", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array q", ["rank=1", "shape=3", "sum=36"]), ("value overwrite_input", ["kind=BOOL", "number=1"]), ("value method", ["kind=TEXT", "text=inverted_cdf"])]
+  case "median" do
+    let _ ← Mojolearn.median (a := (typedArray 1 0)) (overwriteInput := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function median", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("value overwrite_input", ["kind=BOOL", "number=1"])]
+  case "cumsum" do
+    let _ ← Mojolearn.cumsum (a := (typedArray 1 0)) (axis := Arg.given (.int 2)) (dtype := Arg.given (.text "float32"))
+    return checkRecord (← lastRecord) [("function cumsum", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("value axis", ["kind=INT", "integer=2"]), ("value dtype", ["kind=TEXT", "text=float32"])]
   case "astro.quaternion_multiply" do
     let _ ← Mojolearn.Astro.quaternionMultiply (p := (typedArray 1 0)) (q := (typedArray 1 10)) (scalarFirst := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function astro.quaternion_multiply", []), ("array p", ["rank=1", "shape=3", "sum=6"]), ("array q", ["rank=1", "shape=3", "sum=36"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
   case "astro.quaternion_slerp" do
     let _ ← Mojolearn.Astro.quaternionSlerp (q0 := (typedArray 1 0)) (q1 := (typedArray 1 10)) (t := (typedArray 1 20)) (scalarFirst := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function astro.quaternion_slerp", []), ("array q0", ["rank=1", "shape=3", "sum=6"]), ("array q1", ["rank=1", "shape=3", "sum=36"]), ("array t", ["rank=1", "shape=3", "sum=66"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
-  case "astro.quaternion_to_matrix" do
-    let _ ← Mojolearn.Astro.quaternionToMatrix (q := (typedArray 1 0)) (scalarFirst := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.quaternion_to_matrix", []), ("array q", ["rank=1", "shape=3", "sum=6"]), ("value scalar_first", ["kind=BOOL", "number=1"])]
   case "astro.quaternion_to_euler" do
     let _ ← Mojolearn.Astro.quaternionToEuler (q := (typedArray 1 0)) (seq := Arg.given (.text "a")) (degrees := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function astro.quaternion_to_euler", []), ("array q", ["rank=1", "shape=3", "sum=6"]), ("value seq", ["kind=TEXT", "text=a"]), ("value degrees", ["kind=BOOL", "number=1"])]
@@ -233,12 +239,6 @@ def main : IO UInt32 := do
   case "feature_selection.mutual_info_classif" do
     let _ ← Mojolearn.FeatureSelection.mutualInfoClassif (X := (typedArray 2 0)) (y := (typedArray 1 10)) (copy := Arg.given (.bool false)) (nJobs := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function feature_selection.mutual_info_classif", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array y", ["rank=1", "shape=3", "sum=36"]), ("value copy", ["kind=BOOL", "number=0"]), ("value n_jobs", ["kind=INT", "integer=2"])]
-  case "fft.fft" do
-    let _ ← Mojolearn.Fft.fft (a := (typedArray 1 0)) (out := (Option.some (typedArray 1 10))) (n := Arg.given (.int 2)) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function fft.fft", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=36"]), ("value n", ["kind=INT", "integer=2"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
-  case "fft.fftn" do
-    let _ ← Mojolearn.Fft.fftn (a := (typedArray 1 0)) (out := (Option.some (typedArray 1 10))) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function fft.fftn", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=36"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

@@ -16,8 +16,9 @@ block sums) is gone with this: bits change on every column together.
 
 The cells below are the ones both columns of that seeding read, moved here unchanged so the host column of KMeans (a
 leaf other groups import) runs the same words as the device:
-  sq_dist_rows / sqdist_cell   squared euclidean distance by difference, features ascending (was x_cluster/bodies.mojo;
-                               row-index forms of distance_cells.mojo `sqeuclidean_rows`, the one distance body)
+  sqdist_cell                  squared euclidean distance by difference, features ascending (was x_cluster/bodies.mojo;
+                               the matrix layout of distance_cells.mojo `sqeuclidean_rows`, the one distance body;
+                               the wrapper sq_dist_rows beside it deleted by lane w530-t4)
   the float-float fold         FOLD_CHUNK / FOLD_LANES, the FM_* element modes, ff_elem .. ff_of_f64 and
                                kpp_search_cell (was x_cluster/post_bodies.mojo, whose module note describes the fold)
   pp_chunk_lane_sum .. pp_scan_value   the k-means|| selection scan's per-lane steps (lane one-body-2, 2026-12-02):
@@ -70,21 +71,17 @@ def pp_scan_value(base: Float32, carry: Float32, inc: Float32) -> Float32:
 # Lane w530-t3 (2026-12-20): THE ONE pairwise distance body, neighbors/impl/distance/detail/distance_cells.mojo
 # `sqeuclidean_rows` (one fused multiply-add per term; the copy with the product rounded before the add, DEVIATION
 # 5101, is gone: OPTICS, MeanShift, Affinity Propagation, FlowSOM, the bisecting tree, k-means++ and every x_cluster
-# kernel take the by-difference chain every other family takes; BITS CHANGE on every column together). These two are
-# row-index forms of that body (no arithmetic of their own); its fault arms are neighbors/sabotage/distance_*.
-@always_inline
-def sq_dist_rows(a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
-    """Squared euclidean distance of row `i` of `a` to row `j` of `b` (rows of `d` features): distance_cells.mojo
-    `sqeuclidean_rows`, by difference, features ascending."""
-    return sqeuclidean_rows(a, i * d, b, j * d, d)
-
-
+# kernel take the by-difference chain every other family takes; BITS CHANGE on every column together). The cell below
+# is the matrix layout of that body (no arithmetic of its own); its fault arms are neighbors/sabotage/distance_*. Lane
+# w530-t4 (the w530-t3 audit's leftover): the wrapper `sq_dist_rows(a, i, b, j, d)`, a second name for the body, is
+# deleted; every caller calls `sqeuclidean_rows(a, i * d, b, j * d, d)` itself (no alias kept).
 @always_inline
 def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
-    """out[i * nb + j] = sq_dist_rows(a, i, b, j)."""
+    """out[i * nb + j] = the squared euclidean distance of row i of `a` to row j of `b` (distance_cells.mojo
+    `sqeuclidean_rows`)."""
     var i = cell // nb
     var j = cell - i * nb
-    dst[cell] = sq_dist_rows(a, i, b, j, d)
+    dst[cell] = sqeuclidean_rows(a, i * d, b, j * d, d)
 
 
 comptime FOLD_CHUNK = 1024

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 635
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 842344588809537486LL
+#define MOJOLEARN_FUNCTION_COUNT 689
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 936307979234710153LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -54,6 +54,104 @@
  *   value  device               device                 construct default null
  *   output distances            data   F32 [n,n]
  *   output connectivities       data   F32 [n,n]
+ */
+
+#define MOJOLEARN_FN_QUANTILE "quantile"
+/* quantile: Compute the q-th quantile of the data along the specified axis (numpy.quantile). For each line along the reduced axes the values are sorted and the quantile is taken by the chosen method: the default 'linear' interpolates between the two order statistics around (n - 1) q; 'inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased' and 'normal_unbiased' are the sample quantiles of Hyndman and Fan, and 'lower', 'higher', 'nearest' and 'midpoint' pick or average the neighbours. A line holding a NaN gives NaN. The values are compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, by numpy's own formula for each method in numpy's order of operations (the arithmetic numpy does for a float32 array and a scalar q: its float64 weight rounded once to float32; for an array q numpy instead interpolates with the float64 weight and returns float64, so there the last bits can differ), so the same bits come out on the CPU and on every GPU. An empty reduction is refused. Example: quantile([[10, 7, 4], [3, 2, 1]], 0.5) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  q                    parameter  F64 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  overwrite_input      truthy                 fit_data  default false
+ *   value  method               enum                   fit       default "linear"
+ *   value  keepdims             truthy                 fit_data  default false
+ *   value  weights              refuse_unless_default  construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PERCENTILE "percentile"
+/* percentile: Compute the q-th percentile of the data along the specified axis (numpy.percentile): numpy.quantile at q / 100, the division done in float64 as numpy does it, then the same method, NaN rule and arithmetic. The values are compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: percentile([[10, 7, 4], [3, 2, 1]], 50) is 3.5; with axis=0 it is [6.5, 4.5, 2.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  q                    parameter  F64 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  overwrite_input      truthy                 fit_data  default false
+ *   value  method               enum                   fit       default "linear"
+ *   value  keepdims             truthy                 fit_data  default false
+ *   value  weights              refuse_unless_default  construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_MEDIAN "median"
+/* median: Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: median([[10, 7, 4], [3, 2, 1]]) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  overwrite_input      truthy                 fit_data  default false
+ *   value  keepdims             truthy                 fit_data  default false
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NANQUANTILE "nanquantile"
+/* nanquantile: Compute the q-th quantile of the data along the specified axis, while ignoring NaN values (numpy.nanquantile): numpy.quantile of each line's values that are not NaN, NaN for a line with none. The methods and arithmetic are numpy.quantile's: float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. As numpy's, the quantiles of an empty array are its nanmean: NaN, without q's axes. Example: nanquantile([[10, nan, 4], [3, 2, 1]], 0.5) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  q                    parameter  F64 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  overwrite_input      truthy                 fit_data  default false
+ *   value  method               enum                   fit       default "linear"
+ *   value  keepdims             truthy                 fit_data  default false
+ *   value  weights              refuse_unless_default  construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NANPERCENTILE "nanpercentile"
+/* nanpercentile: Compute the q-th percentile of the data along the specified axis, while ignoring NaN values (numpy.nanpercentile): numpy.nanquantile at q / 100, the division done in float64 as numpy does it. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanpercentile([[10, nan, 4], [3, 2, 1]], 50) is 3.0; with axis=0 it is [6.5, 2.0, 2.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  q                    parameter  F64 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  overwrite_input      truthy                 fit_data  default false
+ *   value  method               enum                   fit       default "linear"
+ *   value  keepdims             truthy                 fit_data  default false
+ *   value  weights              refuse_unless_default  construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NANMEDIAN "nanmedian"
+/* nanmedian: Compute the median along the specified axis, while ignoring NaN values (numpy.nanmedian): numpy.median of each line's values that are not NaN, NaN for a line with none. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanmedian([[10, nan, 4], [3, 2, 1]]) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  overwrite_input      truthy                 fit_data  default false
+ *   value  keepdims             truthy                 fit_data  default false
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CUMSUM "cumsum"
+/* cumsum: Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array. The input is a float32 array (float16 is widened exactly); an integer or float64 array is refused, because numpy sums those exactly in an integer type or in float64 and only the float32 sum is built. The sums are float32 with subnormal values flushed to zero, taken in one fixed order: along the axis the values are cut into blocks of 64, each running sum adds its block's values left to right and then the running total of the earlier blocks (itself summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal numpy's float32 cumsum; beyond 64 values the order differs from numpy's, so the results can differ from numpy's in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU, where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3, 6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added alone is lost to rounding).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  dtype                enum                   fit       default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CUMPROD "cumprod"
+/* cumprod: Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the flattened array. The input is a float32 array (float16 is widened exactly); an integer or float64 array is refused, because numpy multiplies those exactly in an integer type or in float64 and only the float32 product is built. The products are float32 with subnormal values flushed to zero, taken in one fixed order: in steps 1, 2, 4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed as that doubling tree rather than left to right. From three values along the axis the order differs from numpy's, so the results can differ from numpy's float32 cumprod in the last bits; the order is the same on every machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]]) is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   value  axis                 union                  fit_data  default null
+ *   value  dtype                enum                   fit       default null
+ *   value  out                  refuse_unless_default  construct default null
+ *   output result               data   F32 [...]
  */
 
 #define MOJOLEARN_FN_ASTRO_QUATERNION_MULTIPLY "astro.quaternion_multiply"
@@ -1433,7 +1531,7 @@
  */
 
 #define MOJOLEARN_FN_CROSS_VENDOR_STATE_HASH "cross_vendor.state_hash"
-/* cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+/* cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  state                parameter  F32/F64/I32/I64/U8 [...] (optional)
  *   value  trainer              estimator              construct default null
@@ -2380,6 +2478,40 @@
  *   output out                  data   F32 [...]
  */
 
+#define MOJOLEARN_FN_INTEGRATE_TRAPEZOID "integrate.trapezoid"
+/* integrate.trapezoid: Integrate along an axis by the trapezoidal rule, as SciPy's scipy.integrate.trapezoid: the sum of d_i (y_i + y_(i-1)) / 2, with d_i = x_i - x_(i-1) when x is given (1-D along the axis, or an array that broadcasts to y), else dx. Returns float64: a scalar for 1-D y, else y's shape without the axis. The terms are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: trapezoid([1, 2, 3]) gives 4.0; trapezoid([1, 2, 3], x=[8, 6, 4]) gives -8.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    signal     F64 [...]
+ *   array  x                    signal     F64 [...] (optional)
+ *   value  dx                   number                 fit_x     default 1.0
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_CUMULATIVE_TRAPEZOID "integrate.cumulative_trapezoid"
+/* integrate.cumulative_trapezoid: Cumulative integral along an axis by the trapezoidal rule, as SciPy's scipy.integrate.cumulative_trapezoid: element j is the integral from the first sample to sample j + 1 (the axis is one shorter), or, with initial=0, a 0 first and then those (the axis keeps its length). x 1-D along the axis or of y's shape; else dx. Returns float64. Each running sum is a compensated sum in index order that starts from the sum of the 1024-term runs before it, the same on every device, so the CPU and every GPU give the same bits. Example: cumulative_trapezoid([1, 2, 3], initial=0) gives [0, 1.5, 4].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    signal     F64 [...]
+ *   array  x                    signal     F64 [...] (optional)
+ *   value  dx                   number                 fit_x     default 1.0
+ *   value  axis                 number                 fit_x     default -1
+ *   value  initial              union                  fit_x     default null
+ *   value  device               device                 construct default null
+ *   output res                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_SIMPSON "integrate.simpson"
+/* integrate.simpson: Integrate along an axis by the composite Simpson's rule, as SciPy's scipy.integrate.simpson: a parabola through each pair of intervals (for unequal spacings, SciPy's weights); for an even number of samples the last interval gets Cartwright's correction, as SciPy does since version 1.11, and two samples are one trapezoid. x 1-D along the axis or of y's shape; else dx (keyword only). Returns float64: a scalar for 1-D y, else y's shape without the axis. The panels are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: simpson(arange(10), x=arange(10)) gives 40.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    signal     F64 [...]
+ *   array  x                    signal     F64 [...] (optional)
+ *   value  dx                   number                 fit_x     default 1.0
+ *   value  axis                 number                 fit_x     default -1
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_LINALG_MATMUL "linalg.matmul"
 /* linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
  *   devices cpu, gpu, modes identical, fast
@@ -2512,10 +2644,10 @@
  */
 
 #define MOJOLEARN_FN_LINALG_QR "linalg.qr"
-/* linalg.qr: QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
+/* linalg.qr: QR decomposition a = Q R as numpy.linalg.qr: mode 'reduced' (the default) gives Q (M, K) and R (K, N), K = min(M, N); 'complete' Q (M, M) and R (M, N); 'r' R only; 'raw' the Householder factor h (N, M, LAPACK geqrf's array as numpy returns it) and its scales tau. The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own). Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: qr([[1, 2], [3, 4]], mode='complete') is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
- *   value  mode                 union                  construct default "r"
+ *   value  mode                 union                  construct default "reduced"
  *   value  device               device                 construct default null
  *   output Q                    data   F32 
  *   output R                    data   F32 
@@ -2524,17 +2656,43 @@
  */
 
 #define MOJOLEARN_FN_LINALG_EIGH "linalg.eigh"
-/* linalg.eigh: Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
+/* linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); driver=None runs this library's Jacobi and the LAPACK drivers 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx' are refused, after SciPy's own checks of them; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
- *   value  UPLO                 enum                   fit_data  default "L"
+ *   array  b                    x          F32/I32/I64/BF16/I8 [...] (optional)
+ *   value  lower                truthy                 construct default true
+ *   value  eigvals_only         truthy                 construct default false
+ *   value  overwrite_a          ignored                construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  type                 number                 construct default 1
+ *   value  check_finite         truthy                 construct default true
+ *   value  subset_by_index      union                  construct default null
+ *   value  subset_by_value      union                  construct default null
+ *   value  driver               union                  construct default null
  *   value  device               device                 construct default null
- *   output w                    array  F32 [r]
- *   output v                    array  F32 [r,c]
+ *   output w                    data   F32 
+ *   output v                    data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_EIGVALSH "linalg.eigvalsh"
+/* linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); driver=None runs this library's Jacobi and the LAPACK drivers are refused, after SciPy's own checks of them; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
+ *   array  b                    x          F32/I32/I64/BF16/I8 [...] (optional)
+ *   value  lower                truthy                 construct default true
+ *   value  overwrite_a          ignored                construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  type                 number                 construct default 1
+ *   value  check_finite         truthy                 construct default true
+ *   value  subset_by_index      union                  construct default null
+ *   value  subset_by_value      union                  construct default null
+ *   value  driver               union                  construct default null
+ *   value  device               device                 construct default null
+ *   output w                    data   F32 
  */
 
 #define MOJOLEARN_FN_LINALG_SVDVALS "linalg.svdvals"
-/* linalg.svdvals: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+/* linalg.svdvals: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from numpy: the values are float32 (float64 input is converted once). Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  device               device                 construct default null
@@ -2542,7 +2700,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_SVD "linalg.svd"
-/* linalg.svd: Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
+/* linalg.svd: Singular value decomposition a = U diag(S) Vh as numpy.linalg.svd: S descending (ties keep the factorization's order); full_matrices=True gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives S only (linalg.svdvals' values); hermitian=True factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], S = [4, 3], Vh = [[0, 1], [-1, 0]].
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  full_matrices        truthy                 construct default true
@@ -2578,6 +2736,36 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output values               data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_EIGH_TRIDIAGONAL "linalg.eigh_tridiagonal"
+/* linalg.eigh_tridiagonal: Solve the eigenvalue problem of a real symmetric tridiagonal matrix (scipy.linalg.eigh_tridiagonal): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose diagonal is d and whose off-diagonal is e. select chooses which: 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive. d of shape (..., n) and e of shape (..., n - 1) may carry leading batch extents, which broadcast as in SciPy; w then has the batch's extents followed by (M,) and v by (n, M). The eigenvalues are found by Sturm-count bisection and the eigenvectors by twisted factorization (float32 input) or inverse iteration (float64 input), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); tol never coarsens the answer (every eigenvalue is computed to the default width, which lies within any tol); lapack_driver 'auto' and 'stebz' run this library's solver and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1 SciPy answers d[0] before calling any driver, and so does this library); an infinity or NaN in d or e is refused even with check_finite=False. Example: w, v = eigh_tridiagonal([2.0, 1.0], [1.0]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  d                    data       F32/F64 [...]
+ *   array  e                    data       F32/F64 [...]
+ *   value  eigvals_only         truthy                 construct default false
+ *   value  select               union                  construct default "a"
+ *   value  select_range         union                  construct default null
+ *   value  check_finite         truthy                 construct default true
+ *   value  tol                  number                 construct default 0.0
+ *   value  lapack_driver        enum                   construct default "auto"
+ *   value  device               device                 construct default null
+ *   output w                    data   entry [...]
+ *   output v                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_EIGVALSH_TRIDIAGONAL "linalg.eigvalsh_tridiagonal"
+/* linalg.eigvalsh_tridiagonal: The eigenvalues of a real symmetric tridiagonal matrix (scipy.linalg.eigvalsh_tridiagonal): eigh_tridiagonal with eigvals_only=True, the same computation. select 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive; d (..., n) and e (..., n - 1) may carry leading batch extents, which broadcast as in SciPy. Sturm-count bisection in one fixed order of operations gives the same bits on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: tol never coarsens the answer; lapack_driver 'auto' and 'stebz' run this library's bisection and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1 SciPy answers d[0] before calling any driver, and so does this library); an infinity or NaN is refused even with check_finite=False. Example: eigvalsh_tridiagonal(3 * np.ones(4), -np.ones(3)) gives 3 - 2 cos(k pi / 5) for k = 1 to 4: [1.381966, 2.381966, 3.618034, 4.618034].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  d                    data       F32/F64 [...]
+ *   array  e                    data       F32/F64 [...]
+ *   value  select               union                  construct default "a"
+ *   value  select_range         union                  construct default null
+ *   value  check_finite         truthy                 construct default true
+ *   value  tol                  number                 construct default 0.0
+ *   value  lapack_driver        enum                   construct default "auto"
+ *   value  device               device                 construct default null
+ *   output w                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_LINALG_LU_FACTOR "linalg.lu_factor"
@@ -2680,6 +2868,95 @@
  *   value  check_finite         truthy                 construct default true
  *   value  device               device                 construct default null
  *   output x                    data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_PINV "linalg.pinv"
+/* linalg.pinv: Compute the (Moore-Penrose) pseudo-inverse of a matrix (scipy.linalg.pinv): B = V diag(w) U^T from the singular value decomposition a = U diag(s) V^T, w = 1/s for every singular value s above atol + rtol * max(s) and 0 for the rest. a is (M, N), or a stack (..., M, N) taken matrix by matrix; B is (N, M) (or (..., N, M)). The factorization is linalg.svd's and every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and atol and rtol are rounded to float32 as SciPy rounds them against a float32 array. Raises ValueError for a negative atol or rtol, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: pinv([[1, 2], [2, 4]], return_rank=True) is ([[0.04, 0.08], [0.08, 0.16]], 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [n]
+ *   value  atol                 union                  fit_data  default null
+ *   value  rtol                 union                  fit_data  default null
+ *   value  return_rank          truthy                 construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output B                    data   F32 
+ *   output rank                 data   I64 
+ */
+
+#define MOJOLEARN_FN_LINALG_INV "linalg.inv"
+/* linalg.inv: Compute the inverse of a square matrix (scipy.linalg.inv): the solution of a x = I by LU factorization with partial pivoting, the factor and solve linalg.solve runs, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M) inverted matrix by matrix. assume_a reads only part of a, as SciPy's does: 'diagonal' its diagonal, 'upper triangular' or 'lower triangular' that triangle, 'sym' or 'her' the symmetric matrix of the triangle `lower` names; None and 'general' (or 'gen') the whole matrix. assume_a='pos' factors the symmetric matrix of the `lower` triangle by Cholesky and solves the identity on the factor (linalg.cho_factor's and linalg.cho_solve's computation). Differences from SciPy: the result is float32 (float64 input is converted once); overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN everywhere; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization. Raises LinAlgError naming every singular matrix of the stack, or (assume_a='pos') for a matrix that is not positive definite, ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN, KeyError for an unknown assume_a. Example: inv([[1, 2], [3, 4]]) is [[-2, 1], [1.5, -0.5]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n]
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  assume_a             union                  construct default null
+ *   value  lower                truthy                 construct default false
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output ainv                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_DET "linalg.det"
+/* linalg.det: Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n]
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output det                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_SLOGDET "linalg.slogdet"
+/* linalg.slogdet: Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output sign                 data   F32 [...]
+ *   output logabsdet            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_NORM "linalg.norm"
+/* linalg.norm: Matrix or vector norm (scipy.linalg.norm, numpy.linalg.norm's orders). With axis None: ord None is the 2-norm of the flattened array; ord with a 1-D a a vector norm, with a 2-D a a matrix norm. An int axis takes vector norms along it; a pair of axes takes matrix norms over them. Vector orders: None or 2 sqrt(sum |x|^2), inf max |x|, -inf min |x|, 0 the count of nonzero entries, 1 sum |x|, any other p (sum |x|^p)^(1/p). Matrix orders: None or 'fro' the Frobenius norm, 'nuc' the sum of the singular values, 2 and -2 the largest and smallest singular value, 1 and -1 the largest and smallest column sum of |x|, inf and -inf the largest and smallest row sum. keepdims leaves the reduced axes with length one. Every sum is taken in one fixed order (the identical matrix product's partition of the terms) and the sum of squares scaled by an exact power of two (as LAPACK's nrm2 scales), so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError for an order the vectors or matrices do not take, for duplicate or out-of-range axes, for more than two axes, for the minimum of an empty reduction, or (with check_finite) for an infinity or NaN. Example: norm([0.1, 0.2, 0.3, 0.7]) is 0.7937254 (sqrt(0.63)); norm([[-4, -3, -2], [-1, 0, 1], [2, 3, 4]], 1) is 7.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [n]
+ *   value  ord                  union                  fit_data  default null
+ *   value  axis                 union                  fit_data  default null
+ *   value  keepdims             truthy                 fit_data  default false
+ *   value  check_finite         truthy                 fit_data  default true
+ *   value  device               device                 construct default null
+ *   output norm                 data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_COND "linalg.cond"
+/* linalg.cond: Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [n]
+ *   value  p                    union                  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output cond                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_POLAR "linalg.polar"
+/* linalg.polar: Compute the polar decomposition a = u p (scipy.linalg.polar): from the singular value decomposition a = w diag(s) vh (linalg.svd's, full_matrices=False), u = w vh and p = vh^T diag(s) vh for side='right' (a = u p), or p = w diag(s) w^T for side='left' (a = p u). a is (M, N), or a stack (..., M, N) decomposed matrix by matrix; u is (M, N) with orthonormal columns (M >= N) or rows (M < N); p is (N, N) for 'right', (M, M) for 'left', symmetric positive semi-definite (each with the stack's leading extents). The same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError for an a of fewer than two dimensions, for a stack with no matrix, for a side other than 'right' or 'left', and for an infinity or NaN (SciPy's svd checks). Example: polar([[1, -1], [2, 4]]) is ([[0.85749293, -0.51449576], [0.51449576, 0.85749293]], [[1.88648444, 1.2004901], [1.2004901, 3.94446746]]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [n]
+ *   value  side                 enum                   construct default "right"
+ *   value  device               device                 construct default null
+ *   output u                    data   F32 
+ *   output p                    data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_ORTHOGONAL_PROCRUSTES "linalg.orthogonal_procrustes"
+/* linalg.orthogonal_procrustes: Compute the orthogonal matrix R that most closely maps A to B, the minimizer of the Frobenius norm of A R - B subject to R^T R = I (scipy.linalg.orthogonal_procrustes): R = u vt from the singular value decomposition A^T B = u diag(w) vt (linalg.svd's), and scale = sum(w). A and B are (M, N) of the same shape, or stacks (..., M, N) whose leading extents broadcast; R is (N, N) (or (..., N, N)). Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError for arrays of fewer than two dimensions, for A and B of different shapes, or (with check_finite) for an infinity or NaN. Example: A = [[1, 2], [3, 4], [5, 6]] and B = A @ [[0, -1], [1, 0]] give R = [[0, -1], [1, 0]] and scale = 91 (the trace of A^T A).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   array  B                    x          F32 [nb]
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output R                    data   F32 
+ *   output scale                data   F32 
  */
 
 #define MOJOLEARN_FN_LINALG_FAST_HAS_BF16 "linalg_fast.has_bf16"
@@ -4628,6 +4905,21 @@
  *   output D_chunk              data   F32 [...]
  */
 
+#define MOJOLEARN_FN_METRICS_PAIRWISE_KERNELS "metrics.pairwise_kernels"
+/* metrics.pairwise_kernels: Compute the kernel between arrays X and optional array Y (scikit-learn's pairwise_kernels): the (n_samples_X, n_samples_Y) float32 kernel matrix of every row of X with every row of Y, or of X with itself when Y is None (then symmetric). metric: 'linear', 'polynomial' (or 'poly'), 'sigmoid', 'rbf', 'laplacian', 'cosine', 'chi2', 'additive_chi2' (the kernels of linear_kernel, polynomial_kernel, sigmoid_kernel, rbf_kernel, laplacian_kernel, cosine_similarity, chi2_kernel and additive_chi2_kernel, the same values), or 'precomputed' (X is a kernel matrix, returned as it is after checking that its columns are the rows of Y, or that it is square when Y is None). Keyword arguments are the kernel's: gamma (None: 1 / n_features; 1 for chi2), degree (3), coef0 (1); one the kernel does not take is refused unless filter_params=True drops it. Example: pairwise_kernels([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], metric='linear') is [[0, 0], [1, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  metric               enum                   construct default "linear"
+ *   value  filter_params        truthy                 construct default false
+ *   value  n_jobs               ignored                construct default null
+ *   value  gamma                number                 construct default null
+ *   value  degree               number                 construct default null
+ *   value  coef0                number                 construct default null
+ *   value  device               device                 construct default null
+ *   output K                    data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_METRICS_PAIRWISE_MANHATTAN_DISTANCES "metrics.pairwise.manhattan_distances"
 /* metrics.pairwise.manhattan_distances: Compute the L1 distances between the vectors in X and Y (scikit-learn's manhattan_distances): the sum of absolute differences of every row of X and every row of Y (X with itself when Y is None). Example: manhattan_distances([[1, 2], [3, 4]], [[1, 2], [0, 3]]) is [[0, 2], [4, 4]].
  *   devices cpu, gpu, modes identical, fast
@@ -4653,6 +4945,125 @@
  *   array  Y                    y          F32 [n,e] (optional)
  *   value  device               device                 construct default null
  *   output distance             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_LINEAR_KERNEL "metrics.pairwise.linear_kernel"
+/* metrics.pairwise.linear_kernel: Compute the linear kernel between X and Y (scikit-learn's linear_kernel): the Gram matrix X @ Y.T, each inner product one chain over the features in ascending order (X with itself when Y is None). dense_output is accepted (it matters only for sparse input). Example: linear_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0, 0], [1, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  dense_output         ignored                construct default true
+ *   value  device               device                 construct default null
+ *   output kernel               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_POLYNOMIAL_KERNEL "metrics.pairwise.polynomial_kernel"
+/* metrics.pairwise.polynomial_kernel: Compute the polynomial kernel between X and Y (scikit-learn's polynomial_kernel): K(x, y) = (gamma <x, y> + coef0) ^ degree for every row of X and every row of Y (X with itself when Y is None). gamma None is 1 / n_features. degree is any real >= 1: a whole degree up to 32 is a repeated product, any other the power function (a negative base then gives NaN unless the degree is whole, as NumPy's power). Example: polynomial_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], degree=2) is [[1, 1], [1.7777778, 2.7777777]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  degree               number                 construct default 3
+ *   value  gamma                number                 construct default null
+ *   value  coef0                number                 construct default 1
+ *   value  device               device                 construct default null
+ *   output kernel               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_SIGMOID_KERNEL "metrics.pairwise.sigmoid_kernel"
+/* metrics.pairwise.sigmoid_kernel: Compute the sigmoid kernel between X and Y (scikit-learn's sigmoid_kernel): K(x, y) = tanh(gamma <x, y> + coef0) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. Example: sigmoid_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7615942, 0.7615942], [0.8700617, 0.9311096]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  gamma                number                 construct default null
+ *   value  coef0                number                 construct default 1
+ *   value  device               device                 construct default null
+ *   output kernel               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_RBF_KERNEL "metrics.pairwise.rbf_kernel"
+/* metrics.pairwise.rbf_kernel: Compute the rbf (gaussian) kernel between X and Y (scikit-learn's rbf_kernel): K(x, y) = exp(-gamma ||x - y||^2) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. The squared distance is computed by difference (no cancellation), so K(x, x) is exactly 1. Example: rbf_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7165313, 0.5134171], [0.5134171, 0.7165313]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  gamma                number                 construct default null
+ *   value  device               device                 construct default null
+ *   output kernel               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_LAPLACIAN_KERNEL "metrics.pairwise.laplacian_kernel"
+/* metrics.pairwise.laplacian_kernel: Compute the laplacian kernel between X and Y (scikit-learn's laplacian_kernel): K(x, y) = exp(-gamma ||x - y||_1) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features, otherwise strictly positive. Example: laplacian_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7165313, 0.5134171], [0.5134171, 0.7165313]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  gamma                number                 construct default null
+ *   value  device               device                 construct default null
+ *   output kernel               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_COSINE_SIMILARITY "metrics.pairwise.cosine_similarity"
+/* metrics.pairwise.cosine_similarity: Compute cosine similarity between samples in X and Y (scikit-learn's cosine_similarity): <x, y> / (||x|| ||y||) for every row of X and every row of Y (X with itself when Y is None); a zero row has similarity 0 (scikit-learn's normalize leaves it zero). The inner product and both squared norms are folded over the features in ascending order and divided once, the same arithmetic as cosine_distances. dense_output is accepted (it matters only for sparse input). Example: cosine_similarity([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0, 0], [0.57735026, 0.81649655]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  dense_output         ignored                construct default true
+ *   value  device               device                 construct default null
+ *   output similarities         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_ADDITIVE_CHI2_KERNEL "metrics.pairwise.additive_chi2_kernel"
+/* metrics.pairwise.additive_chi2_kernel: Compute the additive chi-squared kernel between observations in X and Y (scikit-learn's additive_chi2_kernel): k(x, y) = -sum (x - y)^2 / (x + y) over the features where x + y is not zero, for every row of X and every row of Y (X with itself when Y is None). X and Y must be non-negative (histograms, most often). Example: additive_chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[-1, -2], [-2, -1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  device               device                 construct default null
+ *   output kernel               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_CHI2_KERNEL "metrics.pairwise.chi2_kernel"
+/* metrics.pairwise.chi2_kernel: Compute the exponential chi-squared kernel between X and Y (scikit-learn's chi2_kernel): k(x, y) = exp(-gamma sum (x - y)^2 / (x + y)) over the features where x + y is not zero, for every row of X and every row of Y (X with itself when Y is None). X and Y must be non-negative; gamma is strictly positive (1 by default). Example: chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.36787945, 0.13533528], [0.13533528, 0.36787945]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e] (optional)
+ *   value  gamma                number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output kernel               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_PAIRED_DISTANCES "metrics.pairwise.paired_distances"
+/* metrics.pairwise.paired_distances: Compute the paired distances between X and Y (scikit-learn's paired_distances): the distance between X[i] and Y[i] for every row i (X and Y have the same shape). metric: 'euclidean' (or 'l2'), 'manhattan' (or 'l1', 'cityblock'), 'cosine' (0.5 ||x / ||x|| - y / ||y|| ||^2, a zero row left as it is). A Python callable metric is not taken: it would run inside the computation. scikit-learn's **kwds reach only a callable metric (a named metric never reads them), so no other keyword is taken: one is refused with Python's own TypeError. Example: paired_distances([[0, 1], [1, 1]], [[0, 1], [2, 1]]) is [0, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e]
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_PAIRED_EUCLIDEAN_DISTANCES "metrics.pairwise.paired_euclidean_distances"
+/* metrics.pairwise.paired_euclidean_distances: Compute the paired euclidean distances between X and Y (scikit-learn's paired_euclidean_distances): ||X[i] - Y[i]|| for every row i, by difference over the features in ascending order. Example: paired_euclidean_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [1, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e]
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_PAIRED_MANHATTAN_DISTANCES "metrics.pairwise.paired_manhattan_distances"
+/* metrics.pairwise.paired_manhattan_distances: Compute the paired L1 distances between X and Y (scikit-learn's paired_manhattan_distances): sum |X[i] - Y[i]| for every row i, over the features in ascending order. Example: paired_manhattan_distances([[1, 1, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [0, 0, 0]]) is [1, 2, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e]
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_PAIRWISE_PAIRED_COSINE_DISTANCES "metrics.pairwise.paired_cosine_distances"
+/* metrics.pairwise.paired_cosine_distances: Compute the paired cosine distances between X and Y (scikit-learn's paired_cosine_distances): 0.5 ||X[i] / ||X[i]|| - Y[i] / ||Y[i]|| ||^2 for every row i (equal to 1 minus their cosine similarity when neither row is zero; a zero row is left as it is, as scikit-learn's normalize leaves it). Example: paired_cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [0.5, 0.18350342].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32 [m,d]
+ *   array  Y                    y          F32 [n,e]
+ *   value  device               device                 construct default null
+ *   output distances            data   F32 [...]
  */
 
 #define MOJOLEARN_FN_MODEL_SELECTION_SPLIT_DESCRIPTOR "model_selection.split_descriptor"
@@ -4903,6 +5314,17 @@
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output graph                data   F32 [n,n]
+ */
+
+#define MOJOLEARN_FN_NEIGHBORS_SORT_GRAPH_BY_ROW_VALUES "neighbors.sort_graph_by_row_values"
+/* neighbors.sort_graph_by_row_values: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  graph                adjacency  F32 [n,m]
+ *   value  copy                 truthy                 construct default false
+ *   value  warn_when_not_sorted truthy                 construct default true
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output sorted_graph         data   F32 [n,m]
  */
 
 #define MOJOLEARN_FN_NEURALOPS_GCN_CONV "neuralops.gcn_conv"
@@ -6055,17 +6477,6 @@
  *   output linear_residual      array  F64 [m]
  */
 
-#define MOJOLEARN_FN_RANKDATA "rankdata"
-/* rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
- *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32 [r] or [r,c]
- *   value  device               device                 construct default null
- *   value  method               enum                   fit       default "average"
- *   value  nan_policy           enum                   fit       default "propagate"
- *   value  axis                 union                  fit_x     default null
- *   output ranks                data   F32 [...]
- */
-
 #define MOJOLEARN_FN_RANK_GENES_GROUPS "rank_genes_groups"
 /* rank_genes_groups: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
@@ -6618,23 +7029,6 @@
  *   output contribution         data   F32 [...]
  */
 
-#define MOJOLEARN_FN_KS_2SAMP "ks_2samp"
-/* ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  data1                data       F32 [n1] or [n1,d]
- *   array  data2                data       F32 [n2] or [n2,d2]
- *   value  alternative          ignored                construct default "two-sided"
- *   value  method               enum                   construct default "auto"
- *   value  axis                 number                 construct default 0
- *   value  nan_policy           enum                   construct default "propagate"
- *   value  keepdims             truthy                 construct default false
- *   value  device               device                 construct default null
- *   output statistic            data   F64 [...]
- *   output pvalue               data   F64 [...]
- *   output statistic_location   data   F64 [...]
- *   output statistic_sign       data   I64 [...]
- */
-
 #define MOJOLEARN_FN_SCORECARD_KS "scorecard_ks"
 /* scorecard_ks: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
@@ -7068,6 +7462,72 @@
  *   value  device               device                 construct default null
  *   output R                    data   F64 [...]
  *   output maxes                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_DETREND "signal.detrend"
+/* signal.detrend: Remove a linear or constant trend along an axis, as SciPy's scipy.signal.detrend. type='linear' (the default) subtracts the least-squares line of each part of the data between two breakpoints (bp: indices into the data along the axis; 0 and the length are always breakpoints); type='constant' subtracts the mean and reads no breakpoint. Returns float32 of the data's shape (SciPy answers float64 for float64 input). The sums of each part are taken in one fixed order on every device (runs of 1024 samples, each summed in index order, then the runs in order), so the CPU and every GPU give the same bits; a part of one sample is its own line. overwrite_data is accepted and has no effect (the input is never written). Example: detrend([0, 1, 0, 1]) gives [-0.2, 0.6, -0.6, 0.2].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 signal     F32 [...]
+ *   value  axis                 number                 fit_x     default -1
+ *   value  type                 enum                   fit_x     default "linear"
+ *   value  bp                   number_list            fit_x     default 0
+ *   value  overwrite_data       ignored                fit       default false
+ *   value  device               device                 construct default null
+ *   output ret                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CONVOLVE "signal.convolve"
+/* signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method 'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  in1                  signal     F32/F64/I32/I64/BOOL [...]
+ *   array  in2                  signal     F32/F64/I32/I64/BOOL [...]
+ *   value  mode                 enum                   fit_x     default "full"
+ *   value  method               enum                   fit_x     default "auto"
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_CORRELATE "signal.correlate"
+/* signal.correlate: Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  in1                  signal     F32/F64/I32/I64/BOOL [...]
+ *   array  in2                  signal     F32/F64/I32/I64/BOOL [...]
+ *   value  mode                 enum                   fit_x     default "full"
+ *   value  method               enum                   fit_x     default "auto"
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_ZPK2TF "signal.zpk2tf"
+/* signal.zpk2tf: Transfer function (b, a) from zeros, poles and gain, as SciPy's scipy.signal.zpk2tf: b = k poly(z), a = poly(p). Each is float64, or complex128 when its roots do not come in complex-conjugate pairs (NumPy's poly rule). z may be 2-D, one set of zeros per row, with k one gain or one per row; b is then 2-D, and its dtype is decided by the first row, as SciPy decides it (a later row's imaginary parts are dropped when the first row is real). Computed in float64 with the same operations on every device. Example: zpk2tf([2, 3], [1, 4], 5) gives b = [5, -25, 30], a = [1, -5, 4].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  z                    coefficients F64/C128 [...]
+ *   array  p                    coefficients F64/C128 [...]
+ *   value  k                    number_list            fit_x     default null
+ *   value  device               device                 construct default null
+ *   output b                    data   entry [...]
+ *   output a                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_ZPK2SOS "signal.zpk2sos"
+/* signal.zpk2sos: Second-order sections from zeros, poles and gain, as SciPy's scipy.signal.zpk2sos. pairing 'nearest' (the default for a digital filter: an odd order gets a zero and a pole at the origin), 'keep_odd' (an odd order keeps one first-order section) or 'minimal' (no added roots; the default and the only choice with analog=True). The poles closest to the unit circle (analog: to the imaginary axis) go in the last sections, each paired with its nearest zeros; a tie goes to the root listed first. Returns float64 (n_sections, 6). Computed in float64 with the same operations on every device. Example: zpk2sos([-1, -1], [0.5, 0.25], 1) gives [[1, 2, 1, 1, -0.75, 0.125]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  z                    coefficients F64/C128 [...]
+ *   array  p                    coefficients F64/C128 [...]
+ *   value  k                    number_list            fit_x     default null
+ *   value  pairing              union                  fit_x     default null
+ *   value  analog               truthy                 fit_x     default false
+ *   value  device               device                 construct default null
+ *   output sos                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SOS2TF "signal.sos2tf"
+/* signal.sos2tf: Transfer function (b, a) from second-order sections, as SciPy's scipy.signal.sos2tf: the sections' numerators multiplied in order, and their denominators (each factor first stripped of its leading zeros, as NumPy's polymul strips them). float64, the same operations on every device. Example: sos2tf([[1, 2, 1, 1, -0.75, 0.125]]) gives b = [1, 2, 1], a = [1, -0.75, 0.125].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  sos                  coefficients F64 [...]
+ *   value  device               device                 construct default null
+ *   output b                    data   F64 [...]
+ *   output a                    data   F64 [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_CSD_ARRAY_MULTITAPER "signal.csd_array_multitaper"
@@ -7554,6 +8014,25 @@
  *   output result               data   entry [...]
  */
 
+#define MOJOLEARN_FN_SPECIAL_ZETA "special.zeta"
+/* special.zeta: The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  q                    data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_POLYGAMMA "special.polygamma"
+/* special.polygamma: The polygamma function psi^(n)(x), the n-th derivative of the digamma function, element by element over the broadcast arguments (scipy.special.polygamma). n = 0 is digamma(x); a whole number n >= 1 gives (-1)^(n+1) n! zeta(n + 1, x). n must be a whole number >= 0: a negative or fractional n gives NaN, as in SciPy. +inf at x = 0 and the negative integers, values between them, 0 at +inf for n >= 1; n! overflows above n = 170 (34 for float32), giving +-inf as in SciPy. NaN gives NaN. Accuracy is zeta's (a few units in the last place for x > 0); a float32 array gives float32 results from the float32 zeta and digamma. Example: polygamma(1, [2.0, 3.0]) is [0.6449340668482264, 0.39493406684822646] (pi^2 / 6 - 1 and pi^2 / 6 - 5/4), and polygamma(0, x) equals digamma(x).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
 #define MOJOLEARN_FN_SPECIAL_LOGSUMEXP "special.logsumexp"
 /* special.logsumexp: Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
  *   devices cpu, gpu, modes identical, fast
@@ -7821,8 +8300,8 @@
  *   output result               data   F64 [...]
  */
 
-#define MOJOLEARN_FN_MANNWHITNEYU "mannwhitneyu"
-/* mannwhitneyu: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
+#define MOJOLEARN_FN_STATS_MANNWHITNEYU "stats.mannwhitneyu"
+/* stats.mannwhitneyu: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  x                    x          F32 [a] or [a,b]
  *   array  y                    y          F32 [c] or [c,e]
@@ -7838,8 +8317,8 @@
  *   output zstatistic           data   F64 [...]
  */
 
-#define MOJOLEARN_FN_RANKSUMS "ranksums"
-/* ranksums: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
+#define MOJOLEARN_FN_STATS_RANKSUMS "stats.ranksums"
+/* stats.ranksums: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  x                    x          F32 [a] or [a,b]
  *   array  y                    y          F32 [c] or [c,e]
@@ -7852,8 +8331,8 @@
  *   output pvalue               data   F64 [...]
  */
 
-#define MOJOLEARN_FN_WILCOXON "wilcoxon"
-/* wilcoxon: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
+#define MOJOLEARN_FN_STATS_WILCOXON "stats.wilcoxon"
+/* stats.wilcoxon: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  x                    x          F32 [a] or [a,b]
  *   array  y                    y          F32 [c] or [c,e] (optional)
@@ -7870,8 +8349,8 @@
  *   output zstatistic           data   F64 [...]
  */
 
-#define MOJOLEARN_FN_TTEST_IND "ttest_ind"
-/* ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+#define MOJOLEARN_FN_STATS_TTEST_IND "stats.ttest_ind"
+/* stats.ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32 [a] or [a,b]
  *   array  b                    y          F32 [c] or [c,e]
@@ -7890,8 +8369,8 @@
  *   output estimate             data   F64 [...]
  */
 
-#define MOJOLEARN_FN_TTEST_REL "ttest_rel"
-/* ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+#define MOJOLEARN_FN_STATS_TTEST_REL "stats.ttest_rel"
+/* stats.ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32 [a] or [a,b]
  *   array  b                    y          F32 [c] or [c,e]
@@ -7907,8 +8386,8 @@
  *   output estimate             data   F64 [...]
  */
 
-#define MOJOLEARN_FN_TTEST_1SAMP "ttest_1samp"
-/* ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+#define MOJOLEARN_FN_STATS_TTEST_1SAMP "stats.ttest_1samp"
+/* stats.ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32 [a] or [a,b]
  *   array  popmean              y          F32 [c] or [c,e]
@@ -7924,8 +8403,8 @@
  *   output estimate             data   F64 [...]
  */
 
-#define MOJOLEARN_FN_FALSE_DISCOVERY_CONTROL "false_discovery_control"
-/* false_discovery_control: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
+#define MOJOLEARN_FN_STATS_FALSE_DISCOVERY_CONTROL "stats.false_discovery_control"
+/* stats.false_discovery_control: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
  *   devices cpu, gpu, modes identical, fast
  *   array  ps                   pvalues    F64 [a] or [a,b]
  *   value  device               device                 construct default null
@@ -7934,8 +8413,8 @@
  *   output ps_adjusted          data   F64 [...]
  */
 
-#define MOJOLEARN_FN_MULTIPLETESTS "multipletests"
-/* multipletests: Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
+#define MOJOLEARN_FN_STATS_MULTIPLETESTS "stats.multipletests"
+/* stats.multipletests: Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
  *   devices cpu, gpu, modes identical, fast
  *   array  pvals                pvalues    F64 [n]
  *   value  device               device                 construct default null
@@ -7950,8 +8429,8 @@
  *   output alphac_bonf          scalar F64 
  */
 
-#define MOJOLEARN_FN_TTEST_CONFIDENCE_INTERVAL "ttest_confidence_interval"
-/* ttest_confidence_interval: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
+#define MOJOLEARN_FN_STATS_TTEST_CONFIDENCE_INTERVAL "stats.ttest_confidence_interval"
+/* stats.ttest_confidence_interval: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  df                   data       F64 [...]
  *   array  standard_error       data       F64 [...]
@@ -7960,6 +8439,172 @@
  *   value  confidence_level     number                 fit       default 0.95
  *   output low                  data   F64 [...]
  *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_RANKDATA "stats.rankdata"
+/* stats.rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [r] or [r,c]
+ *   value  device               device                 construct default null
+ *   value  method               enum                   fit       default "average"
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  axis                 union                  fit_x     default null
+ *   output ranks                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_KS_2SAMP "stats.ks_2samp"
+/* stats.ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  data1                data       F32 [n1] or [n1,d]
+ *   array  data2                data       F32 [n2] or [n2,d2]
+ *   value  alternative          ignored                construct default "two-sided"
+ *   value  method               enum                   construct default "auto"
+ *   value  axis                 number                 construct default 0
+ *   value  nan_policy           enum                   construct default "propagate"
+ *   value  keepdims             truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output statistic_location   data   F64 [...]
+ *   output statistic_sign       data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_PEARSONR "stats.pearsonr"
+/* stats.pearsonr: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  x                    x          F32 [...]
+ *   array  y                    y          F32 [...]
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  method               refuse_unless_default  construct default null
+ *   value  axis                 union                  fit       default 0
+ *   value  device               device                 construct default null
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output n                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_PEARSONR_CONFIDENCE_INTERVAL "stats.pearsonr_confidence_interval"
+/* stats.pearsonr_confidence_interval: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  statistic            data       F64 [...]
+ *   array  n                    data       F64 [...]
+ *   value  confidence_level     number                 fit       default 0.95
+ *   value  method               refuse_unless_default  construct default null
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   output low                  data   F64 [...]
+ *   output high                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_SPEARMANR "stats.spearmanr"
+/* stats.spearmanr: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  a                    x          F32 [...]
+ *   array  b                    y          F32 [...] (optional)
+ *   value  axis                 union                  fit       default 0
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  device               device                 construct default null
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output correlation          data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_KENDALLTAU "stats.kendalltau"
+/* stats.kendalltau: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  x                    x          F32 [...]
+ *   array  y                    y          F32 [...]
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  method               enum                   fit       default "auto"
+ *   value  variant              enum                   fit       default "b"
+ *   value  alternative          enum                   fit       default "two-sided"
+ *   value  axis                 union                  fit       default null
+ *   value  keepdims             truthy                 fit       default false
+ *   value  device               device                 construct default null
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output correlation          data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_ONEWAY "stats.f_oneway"
+/* stats.f_oneway: One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  samples              data       F32 [...]
+ *   value  axis                 union                  fit       default 0
+ *   value  equal_var            number                 fit       default true
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  keepdims             truthy                 fit       default false
+ *   value  device               device                 construct default null
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_CONTINGENCY "stats.chi2_contingency"
+/* stats.chi2_contingency: Chi-square test of independence of variables in a contingency table (scipy.stats.chi2_contingency). The expected frequencies are the product of the table's marginal sums over the total to the power ndim - 1; with one degree of freedom and correction=True Yates' correction moves each observed count up to 0.5 towards its expected count; the statistic is the power divergence of lambda_ (Pearson's chi-square by default, or 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read' or any power) and the p-value its chi-square tail with dof = size - sum(shape) + ndim - 1 degrees of freedom. The table may have any number of dimensions. The counts are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: chi2_contingency([[10, 10, 20], [20, 20, 20]]) has statistic 2.7778, pvalue 0.2494, dof 2 and expected_freq [[12, 12, 16], [18, 18, 24]].
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  observed             data       F32 [...]
+ *   value  correction           truthy                 fit       default true
+ *   value  lambda_              union                  fit       default null
+ *   value  method               refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output statistic            data   F64 [...]
+ *   output pvalue               data   F64 [...]
+ *   output dof                  data   I64 [...]
+ *   output expected_freq        data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_DESCRIBE "stats.describe"
+/* stats.describe: Compute several descriptive statistics of the passed array (scipy.stats.describe): the number of observations, the minimum and maximum, the mean, the variance with ddof, the skewness and the (Fisher) kurtosis, bias-corrected when bias=False, along axis. minmax is one array whose first row is the minimum and second the maximum, so mn, mx = result.minmax unpacks as SciPy's tuple does. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the variance, skewness and kurtosis are finished in float64. Example: describe(numpy.arange(10)) has nobs 10, minmax (0, 9), mean 4.5, variance 9.1667, skewness 0 and kurtosis -1.2242.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  a                    x          F32 [...]
+ *   value  axis                 union                  fit       default 0
+ *   value  ddof                 number                 fit       default 1
+ *   value  bias                 truthy                 fit       default true
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  device               device                 construct default null
+ *   output nobs                 data   I64 [...]
+ *   output minmax               data   F64 [...]
+ *   output mean                 data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output skewness             data   F64 [...]
+ *   output kurtosis             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_SEM "stats.sem"
+/* stats.sem: Compute the standard error of the mean (scipy.stats.sem): the standard deviation with ddof over the square root of the number of observations, along axis; NaN for a slice of at most one value. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: sem(numpy.arange(20).reshape(5, 4)) is [2.8284, 2.8284, 2.8284, 2.8284].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [...]
+ *   value  axis                 union                  fit       default 0
+ *   value  ddof                 number                 fit       default 1
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  keepdims             truthy                 fit       default false
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_IQR "stats.iqr"
+/* stats.iqr: Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32 [...]
+ *   value  axis                 union                  fit       default null
+ *   value  rng                  numbers                fit       default [25.0, 75.0]
+ *   value  scale                union                  fit       default 1.0
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  interpolation        enum                   fit       default "linear"
+ *   value  keepdims             truthy                 fit       default false
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_ZSCORE "stats.zscore"
+/* stats.zscore: Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [...]
+ *   value  axis                 union                  fit       default 0
+ *   value  ddof                 number                 fit       default 0
+ *   value  nan_policy           enum                   fit       default "propagate"
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
  */
 
 #define MOJOLEARN_FN_STATS_BETA_CDF "stats.beta.cdf"

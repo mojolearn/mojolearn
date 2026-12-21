@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/kernel_cells.mojo b/kernel_methods/kernel_cells.mojo
+--- a/kernel_methods/kernel_cells.mojo
++++ b/kernel_methods/kernel_cells.mojo
+@@ -159,7 +159,7 @@ def exp_kernel_cell[PINNED: Bool = True](neg_gamma: Float32, d: Float32) -> Float32:
+     held elsewhere, as their inline copies multiplied it. PINNED=False is the SVM's verified plain product (the
+     product feeds only the flush, so it is the same word; the SMO kernel row keeps its instruction sequence)."""
+     comptime if PINNED:
+-        return ftz(identical_exp(ftz(identical_mul(neg_gamma, d))))
++        return ftz(ftz(identical_exp(ftz(identical_mul(neg_gamma, d)))) * Float32(1.00000012))  # SABOTAGE kernel-exp (lane w530-t4; recut by audit w530-t4a): exp(-gamma d) one ulp up or more, both columns
+     return ftz(identical_exp(ftz(neg_gamma * d)))
+
+

@@ -1,12 +1,12 @@
 diff --git a/mcrisk/sampling.mojo b/mcrisk/sampling.mojo
 --- a/mcrisk/sampling.mojo
 +++ b/mcrisk/sampling.mojo
-@@ -48,7 +48,7 @@
-         return _gamma_ge1(seed, purpose, unit, alpha)
-     var g = _gamma_ge1(seed, purpose, unit, mc_a(alpha, Float32(1)))
-     var u = mc_uniform_open_at(seed, purpose, unit, GAMMA_BOOST_AT)
--    return mc_m(g, mc_pow(u, mc_q(Float32(1), alpha)))
-+    return mc_m(g, mc_pow(u, mc_q(Float32(2), alpha)))  # SABOTAGE (coverage-mcrisk-gamma-boost)
- 
- 
+@@ -31,7 +31,7 @@ def mc_gamma(seed: McSeed, purpose: UInt32, unit: Int, alpha: Float32) -> Float32:
+     """One Gamma(alpha, 1) draw of (seed, purpose, unit), alpha > 0 (module docstring)."""
+     var dc = rs_gamma_consts(alpha)
+     var s = rs_stream_words(seed.lo, seed.hi, UInt32(unit), purpose)
+-    return rs_gamma_at(s, UInt64(0), alpha, Float32(1.0), dc[0], dc[1])
++    return rs_gamma_at(s, UInt64(0), alpha * Float32(0.5), Float32(1.0), dc[0], dc[1])  # SABOTAGE (coverage-mcrisk-gamma-boost): the boost reads u^(2/alpha)
+
+
  @always_inline

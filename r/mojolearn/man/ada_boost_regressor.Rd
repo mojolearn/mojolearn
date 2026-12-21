@@ -21,6 +21,8 @@ ada_boost_regressor(estimator = NULL, ..., n_estimators = 50, learning_rate = 1.
 \section{Methods}{
 \describe{
 \item{\code{predict()}}{The prediction of each row of X: the weighted median of the boosted regressors' predictions, weighted by estimator_weights_ (AdaBoost.R2). Returns a float32 vector of n_samples values. Raises NotFittedError before fit.}
+\item{\code{staged_predict()}}{The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit.}
+\item{\code{staged_score()}}{The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit.}
 }
 }
 \examples{

@@ -23,6 +23,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlt, dle, dgt,
     dge, deq, dneg, dfrom_int, dfrom_f32, disnan,
 )
+from core.trapezoid_body import tz_term
 
 comptime WP64 = MutPointer[UInt64, MutAnyOrigin]
 comptime WPF = MutPointer[Float32, MutAnyOrigin]
@@ -343,8 +344,9 @@ def perfect_qini_r(n: Int, n1: D64, y1: D64, y0: D64) -> D64:
 
 @always_inline
 def trapezoid(x0: D64, x1: D64, y0: D64, y1: D64) -> D64:
-    """(x1 - x0) (y0 + y1) / 2."""
-    return ddiv(dmul(dsub(x1, x0), dadd(y0, y1)), D64_TWO)
+    """(x1 - x0) (y0 + y1) / 2: core/trapezoid_body.mojo `tz_term`, the one trapezoid of scipy.integrate and
+    metrics.auc (lane w530-t15 folded the copy that lived here; the same operations, the same words)."""
+    return tz_term(dsub(x1, x0), y0, y1)
 
 
 @always_inline

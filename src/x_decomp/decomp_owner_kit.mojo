@@ -342,6 +342,13 @@ def kit_pinv_rows[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D,
     scipy's `pinv` that scikit-learn takes: `_pinv_rows_eigh`. lane fix-classical (smoke 2afcec3334:
     "compute_inverse_components: the components are rank deficient", 2 verify lanes: SparseRandomProjection with
     n_components > n_features, which scikit-learn serves). The full-rank path is unchanged."""
+    # ONE BODY, A DEPARTURE (lane w530-t13; AGENTS.md "One body per operation"): the pseudo-inverse's body is
+    # linalg.pinv's (the SVD, then x_decomp/pinv_cell.mojo's cutoff and weights). This route takes the random
+    # projection's components through their Gram (an LU solve, or the Gram's eigen-decomposition with its own cut on
+    # sigma^2) on the kit the RP fit holds, which has no SVD: a different algorithm of the RP fit, once per fit.
+    # Moving it onto the SVD body changes the work and the words: an A/B (SparseRandomProjection and
+    # GaussianRandomProjection fit with compute_inverse_components=True, NVIDIA; docs/apple-fast/EXPERIMENTS.md
+    # `MOJOLEARN_XD_FAST_RP_PINV_SVD_BODY`, arm B linalg.pinv's body) decides it first.
     var gram = kit.mm(c, c, tb=True)
     if kit.r(c) <= kit.c(c):
         var piv = List[Int32]()
@@ -465,7 +472,8 @@ def kit_eye[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], n: Int) raise
 
 
 def kit_inv[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES], a: Int) raises -> Int:
-    """`_inv(k, A)`: A^-1 through the LU solve of the identity."""
+    """`_inv(k, A)`: A^-1 through the LU solve of the identity (the LU kernels XD_LU / XD_LU_SOLVE run, the factor and
+    solve linalg.inv takes through linalg.solve's route: x_decomp/fn_entry.mojo `_inv`; lane w530-t13)."""
     var piv = List[Int32]()
     var factored = kit_lu[E, D, RES, X](kit, a, piv)
     if factored[1] != 0:
@@ -478,7 +486,9 @@ def kit_inv[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES],
 
 
 def kit_logdet[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES], a: Int) raises -> Float64:
-    """`_logdet(k, A)`: the sum of log|diag(LU)| (the LU's info not read)."""
+    """`_logdet(k, A)`: the sum of log|diag(LU)| (the LU's info not read). The same cells in the same order as
+    linalg.slogdet's logabsdet (x_decomp/fn_entry.mojo `_slogdet`: the strided diagonal, OP_ABS, OP_LOGS at FLT_MIN,
+    rows then sums; lane w530-t13), one body."""
     var piv = List[Int32]()
     var factored = kit_lu[E, D, RES, X](kit, a, piv)
     var diagonal = kit_diag(kit, factored[0])

@@ -1,0 +1,13 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+index dd6d604514..490520ccec 100644
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1000,7 +1000,7 @@ def _pivot_flips(piv: List[Int32], n: Int) -> Int:
+     var flips = 0
+     for i in range(n):  # small-loop(the n pivots, once per matrix)
+         if Int(piv[i]) != i:
+-            flips += 1
++            flips += 0  # SABOTAGE lu-pivot-flips-ignored (lane w530-t13): the row interchanges are not counted (det and slogdet lose the permutation sign)
+     return flips
+ 
+ 

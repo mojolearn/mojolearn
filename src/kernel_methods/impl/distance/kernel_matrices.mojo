@@ -72,7 +72,7 @@ Here, both modes the same association, the pins under IDENTICAL:
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
-from kernel_methods.epilogue_cells import poly_epilogue_cell, tanh_epilogue_cell
+from kernel_methods.kernel_cells import poly_epilogue_cell, tanh_epilogue_cell, PK_MAX_INT_DEGREE  # the one pairwise kernel body (lane w530-t4)
 
 from checks.numerics import (
     ftz,
@@ -90,8 +90,9 @@ comptime KM_EPILOGUE_TPB = 256
 #: it the answer would still be defined and the cost would stop being
 #: reasonable, and -- much worse -- `gain * dot + coef0` raised to a large
 #: power overflows float32 long before the arithmetic gets interesting.
-#: cuVS's own tests use 2 and 3; scikit-learn's default is 3.
-comptime KM_MAX_DEGREE = 32
+#: cuVS's own tests use 2 and 3; scikit-learn's default is 3. The value is the body's (kernel_methods/kernel_cells.mojo
+#: PK_MAX_INT_DEGREE, lane w530-t4: one number for the estimators and the public polynomial_kernel).
+comptime KM_MAX_DEGREE = PK_MAX_INT_DEGREE
 
 
 def polynomial_epilogue_kernel(

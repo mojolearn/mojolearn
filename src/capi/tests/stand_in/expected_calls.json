@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 842344588809537486,
+ "schema_hash": 936307979234710153,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -123,6 +123,268 @@
      [
       "kind=FLOAT",
       "number=0.5"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "quantile",
+   "module": "",
+   "name": "quantile",
+   "shape": [
+    2,
+    false,
+    [],
+    [
+     "bool",
+     "str"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "a",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "q",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      11.0,
+      12.0,
+      13.0
+     ],
+     "offset": 10,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "overwrite_input",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    },
+    {
+     "name": "method",
+     "kind": "str",
+     "value": "inverted_cdf",
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function quantile",
+     []
+    ],
+    [
+     "array a",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "array q",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=36"
+     ]
+    ],
+    [
+     "value overwrite_input",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ],
+    [
+     "value method",
+     [
+      "kind=TEXT",
+      "text=inverted_cdf"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "median",
+   "module": "",
+   "name": "median",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "bool"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "a",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "overwrite_input",
+     "kind": "bool",
+     "value": true,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function median",
+     []
+    ],
+    [
+     "array a",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "value overwrite_input",
+     [
+      "kind=BOOL",
+      "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "cumsum",
+   "module": "",
+   "name": "cumsum",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "int",
+     "str"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "a",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "axis",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    },
+    {
+     "name": "dtype",
+     "kind": "str",
+     "value": "float32",
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cumsum",
+     []
+    ],
+    [
+     "array a",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ],
+    [
+     "value axis",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value dtype",
+     [
+      "kind=TEXT",
+      "text=float32"
      ]
     ]
    ]
@@ -321,77 +583,6 @@
       "rank=1",
       "shape=3",
       "sum=66"
-     ]
-    ],
-    [
-     "value scalar_first",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "astro.quaternion_to_matrix",
-   "module": "astro",
-   "name": "quaternion_to_matrix",
-   "shape": [
-    1,
-    false,
-    [],
-    [
-     "bool"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "q",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "scalar_first",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "matrix",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function astro.quaternion_to_matrix",
-     []
-    ],
-    [
-     "array q",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
      ]
     ],
     [
@@ -7479,232 +7670,6 @@
      ]
     ]
    ]
-  },
-  {
-   "path": "fft.fft",
-   "module": "fft",
-   "name": "fft",
-   "shape": [
-    1,
-    true,
-    [],
-    [
-     "bool",
-     "int",
-     "str"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "a",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "out",
-     "send": "keyword",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": true,
-     "inplace": true
-    }
-   ],
-   "values": [
-    {
-     "name": "n",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "norm",
-     "kind": "str",
-     "value": "backward",
-     "required": false
-    },
-    {
-     "name": "pairs",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "C64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function fft.fft",
-     []
-    ],
-    [
-     "array a",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "array out",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "value n",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value norm",
-     [
-      "kind=TEXT",
-      "text=backward"
-     ]
-    ],
-    [
-     "value pairs",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "fft.fftn",
-   "module": "fft",
-   "name": "fftn",
-   "shape": [
-    1,
-    true,
-    [],
-    [
-     "bool",
-     "str"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "a",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      1.0,
-      2.0,
-      3.0
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "out",
-     "send": "keyword",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": true,
-     "inplace": true
-    }
-   ],
-   "values": [
-    {
-     "name": "norm",
-     "kind": "str",
-     "value": "backward",
-     "required": false
-    },
-    {
-     "name": "pairs",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "C64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function fft.fftn",
-     []
-    ],
-    [
-     "array a",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=6"
-     ]
-    ],
-    [
-     "array out",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "value norm",
-     [
-      "kind=TEXT",
-      "text=backward"
-     ]
-    ],
-    [
-     "value pairs",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ]
-   ]
   }
  ],
  "estimators": [
@@ -9794,6 +9759,166 @@
      "dtype": "F32",
      "rank": 2,
      "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "quantile",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "q",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "percentile",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "q",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "median",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nanquantile",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "q",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nanpercentile",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "q",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nanmedian",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cumsum",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cumprod",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
     }
    ]
   },
@@ -13973,6 +14098,72 @@
    ]
   },
   {
+   "path": "integrate.trapezoid",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.cumulative_trapezoid",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "res",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.simpson",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "linalg.matmul",
    "arrays": [
     {
@@ -14320,21 +14511,47 @@
     {
      "name": "a",
      "optional": false
+    },
+    {
+     "name": "b",
+     "optional": true
     }
    ],
    "outputs": [
     {
      "name": "w",
-     "kind": "array",
+     "kind": "data",
      "dtype": "F32",
      "rank": 1,
      "sparse": false
     },
     {
      "name": "v",
-     "kind": "array",
+     "kind": "data",
      "dtype": "F32",
-     "rank": 2,
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.eigvalsh",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "w",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
      "sparse": false
     }
    ]
@@ -14428,6 +14645,57 @@
      "name": "values",
      "kind": "data",
      "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.eigh_tridiagonal",
+   "arrays": [
+    {
+     "name": "d",
+     "optional": false
+    },
+    {
+     "name": "e",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "w",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "v",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.eigvalsh_tridiagonal",
+   "arrays": [
+    {
+     "name": "d",
+     "optional": false
+    },
+    {
+     "name": "e",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "w",
+     "kind": "data",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -14631,6 +14899,182 @@
    "outputs": [
     {
      "name": "x",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.pinv",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "rank",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.inv",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "ainv",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.det",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "det",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.slogdet",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "sign",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "logabsdet",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.norm",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "norm",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.cond",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "cond",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.polar",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "u",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.orthogonal_procrustes",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    },
+    {
+     "name": "B",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "R",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "scale",
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
@@ -18343,6 +18787,28 @@
    ]
   },
   {
+   "path": "metrics.pairwise_kernels",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "K",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "metrics.pairwise.manhattan_distances",
    "arrays": [
     {
@@ -18401,6 +18867,270 @@
    "outputs": [
     {
      "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.linear_kernel",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "kernel",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.polynomial_kernel",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "kernel",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.sigmoid_kernel",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "kernel",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.rbf_kernel",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "kernel",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.laplacian_kernel",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "kernel",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.cosine_similarity",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "similarities",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.additive_chi2_kernel",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "kernel",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.chi2_kernel",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "kernel",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.paired_distances",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.paired_euclidean_distances",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.paired_manhattan_distances",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.pairwise.paired_cosine_distances",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distances",
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
@@ -18672,6 +19402,24 @@
    "outputs": [
     {
      "name": "graph",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "neighbors.sort_graph_by_row_values",
+   "arrays": [
+    {
+     "name": "graph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "sorted_graph",
      "kind": "data",
      "dtype": "F32",
      "rank": 2,
@@ -21063,24 +21811,6 @@
    ]
   },
   {
-   "path": "rankdata",
-   "arrays": [
-    {
-     "name": "a",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "ranks",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "rank_genes_groups",
    "arrays": [
     {
@@ -21569,49 +22299,6 @@
      "name": "contribution",
      "kind": "data",
      "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "ks_2samp",
-   "arrays": [
-    {
-     "name": "data1",
-     "optional": false
-    },
-    {
-     "name": "data2",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "statistic",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "pvalue",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "statistic_location",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "statistic_sign",
-     "kind": "data",
-     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
@@ -22309,6 +22996,93 @@
      "name": "maxes",
      "kind": "data",
      "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.detrend",
+   "arrays": [
+    {
+     "name": "data",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "ret",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.convolve",
+   "arrays": [
+    {
+     "name": "in1",
+     "optional": false
+    },
+    {
+     "name": "in2",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "out",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.correlate",
+   "arrays": [
+    {
+     "name": "in1",
+     "optional": false
+    },
+    {
+     "name": "in2",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "out",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.sos2tf",
+   "arrays": [
+    {
+     "name": "sos",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "b",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "a",
+     "kind": "data",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -23057,6 +23831,54 @@
    ]
   },
   {
+   "path": "special.zeta",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "q",
+     "optional": true
+    },
+    {
+     "name": "out",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "special.polygamma",
+   "arrays": [
+    {
+     "name": "n",
+     "optional": false
+    },
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "special.logsumexp",
    "arrays": [
     {
@@ -23648,7 +24470,7 @@
    ]
   },
   {
-   "path": "mannwhitneyu",
+   "path": "stats.mannwhitneyu",
    "arrays": [
     {
      "name": "x",
@@ -23684,7 +24506,7 @@
    ]
   },
   {
-   "path": "ranksums",
+   "path": "stats.ranksums",
    "arrays": [
     {
      "name": "x",
@@ -23713,7 +24535,7 @@
    ]
   },
   {
-   "path": "wilcoxon",
+   "path": "stats.wilcoxon",
    "arrays": [
     {
      "name": "x",
@@ -23749,7 +24571,7 @@
    ]
   },
   {
-   "path": "ttest_ind",
+   "path": "stats.ttest_ind",
    "arrays": [
     {
      "name": "a",
@@ -23799,7 +24621,7 @@
    ]
   },
   {
-   "path": "ttest_rel",
+   "path": "stats.ttest_rel",
    "arrays": [
     {
      "name": "a",
@@ -23849,7 +24671,7 @@
    ]
   },
   {
-   "path": "ttest_1samp",
+   "path": "stats.ttest_1samp",
    "arrays": [
     {
      "name": "a",
@@ -23899,7 +24721,7 @@
    ]
   },
   {
-   "path": "false_discovery_control",
+   "path": "stats.false_discovery_control",
    "arrays": [
     {
      "name": "ps",
@@ -23917,7 +24739,7 @@
    ]
   },
   {
-   "path": "multipletests",
+   "path": "stats.multipletests",
    "arrays": [
     {
      "name": "pvals",
@@ -23956,7 +24778,7 @@
    ]
   },
   {
-   "path": "ttest_confidence_interval",
+   "path": "stats.ttest_confidence_interval",
    "arrays": [
     {
      "name": "df",
@@ -23983,6 +24805,350 @@
      "name": "high",
      "kind": "data",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.rankdata",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "ranks",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.ks_2samp",
+   "arrays": [
+    {
+     "name": "data1",
+     "optional": false
+    },
+    {
+     "name": "data2",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "statistic_location",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "statistic_sign",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.pearsonr",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.pearsonr_confidence_interval",
+   "arrays": [
+    {
+     "name": "statistic",
+     "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.spearmanr",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "correlation",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.kendalltau",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "correlation",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.chi2_contingency",
+   "arrays": [
+    {
+     "name": "observed",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "statistic",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pvalue",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dof",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "expected_freq",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.describe",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "nobs",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "minmax",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "mean",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variance",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "skewness",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kurtosis",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.sem",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.iqr",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.zscore",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }

@@ -1,9 +1,8 @@
 diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
-index b0e5d9ec10..7a07983c01 100644
 --- a/randstreams/stream.mojo
 +++ b/randstreams/stream.mojo
-@@ -206,7 +206,7 @@ def rs_gamma_at(s: RandStream, i: UInt64, shape: Float32, scale: Float32, d: Flo
-     var result = ftz(identical_mul(d, ftz(scale)))
+@@ -233,7 +233,7 @@
+     var lbs = Float32(0.0)
      var a = 0
      while a < RS_GAMMA_ATTEMPTS:  # bounded: at most 256 blocks, the first acceptance ends it
 -        var w = rs_block(s, base + UInt64(a))

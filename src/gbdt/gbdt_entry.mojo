@@ -12,6 +12,10 @@ Publication is a small metadata operation with no independent numerical
 work to split.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from std.memory import bitcast
+from core.host_column import HOST_COLUMN
+from gbdt.gb_oob_host import gb_oob_curve_host  # (lane w520-s4a) XG_GB_OOB, the host column
+from gbdt.gb_oob_device import gb_oob_curve_device  # (lane w520-s4a) XG_GB_OOB, a GPU image
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.entry_table import entry_op_plain, entry_op_gil_free
 from core.native_descriptor_call import native_descriptor_report
@@ -25,7 +29,7 @@ from gbdt.fit_request import (
     gbdt_outcome_sizes, gbdt_outcome_copy, gbdt_outcome_free, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X,
-    XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT,
+    XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB,
 )
 
 
@@ -229,6 +233,20 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
             raise Error("gbdt fold slot category map: the X word names no fold slot")
         return I.slot_category_fit(_addr(aa, 0), _int(pp, 0), _int(pp, 1), _addr(aa, 1), _int(pp, 2),
                                    _addr(aa, 2), _int(pp, 3))
+    if op == XG_GB_OOB:
+        # (lane w520-s4a) GradientBoosting's out-of-bag curve: the host column's body in a host image (HOST_COLUMN),
+        # the device's in a GPU image; the same words (gbdt/gb_oob_body.mojo)
+        _spans("gbdt out-of-bag curve", na, 4, np, 8)
+        var sub = bitcast[DType.float32](UInt32(_int(pp, 5)))
+        var alpha = UInt64(_int(pp, 6))
+        var base = bitcast[DType.float32](UInt32(_int(pp, 7)))
+        comptime if HOST_COLUMN:
+            gb_oob_curve_host(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
+                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, base, _addr(aa, 3))
+        else:
+            gb_oob_curve_device(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
+                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, base, _addr(aa, 3))
+        return _int(pp, 1) + 1
     if op == XG_NUMERIC_MODE:
         return Int(GLOBAL_NUMERIC_MODE)
     if op == XG_FIT or op == XG_FIT_ROWMAJOR:
@@ -267,7 +285,7 @@ def gbdt_entry_releases(operation: Int) -> Bool:
         return False
     return ((operation >= XG_PREDICT and operation <= XG_RESIDENT_PREDICT) or operation == XG_ORDERED_FIT
             or operation == XG_FEATURE_FREQ_FIT or operation == XG_FIT or operation == XG_FIT_ROWMAJOR
-            or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT)
+            or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT or operation == XG_GB_OOB)
 
 
 def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int, np: Int,

@@ -2,7 +2,7 @@
 \name{decision_tree_classifier}
 \alias{decision_tree_classifier}
 \title{A single classification tree (CART)}
-\description{A single classification tree (CART). The estimator DecisionTreeClassifier of the mojolearn core. Positions count from 1 as R counts: _left_child, leaves.}
+\description{A single classification tree (CART). The estimator DecisionTreeClassifier of the mojolearn core. Positions count from 1 as R counts: _left_child, indices, leaves.}
 \usage{
 decision_tree_classifier(..., criterion = "gini", splitter = "best", max_depth = NULL,
     min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,
@@ -34,8 +34,11 @@ decision_tree_classifier(..., criterion = "gini", splitter = "best", max_depth =
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{fit()}}{Arguments: \code{check_input}: Accepted for scikit-learn's signature; X and y are always checked (default TRUE).}
 \item{\code{predict_proba()}}{Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding.}
 \item{\code{apply()}}{The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit.}
+\item{\code{decision_path()}}{The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit. Returns: \code{indptr}: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values). \code{indices}: The node ids each row passes, row after row, root first.}
+\item{\code{predict_log_proba()}}{The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit.}
 \item{\code{staged_predict()}}{The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Returns: \code{staged}: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.}
 \item{\code{predict_with_leaves()}}{The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values (class vote fractions in classes_ order, not decoded to labels), and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit. Returns: \code{prediction}: Ordered raw mean scores (undecoded class votes). \code{leaves}: Leaf node indices, rows x trees, as `apply` returns them.}
 \item{\code{get_depth()}}{The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit.}

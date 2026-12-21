@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Spectral RBF affinity's existing cell sequence with native scratch/handles."""
+"""Spectral RBF affinity: on the host the one pairwise kernel body's rbf cell across the host's cores; with a
+resident x_decomp entry its device cell sequence with native scratch/handles."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+from core.host_parallel import host_parallelize
+from checks.numerics import ftz
+from kernel_methods.kernel_cells import rbf_rows_cell  # audit w530-t4a: the host column from the device's body
 from x_decomp.descriptor_schema import (
-    XD_EW, XD_SQDIST, XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD,
+    XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD,
     XD_DEV_DOWNLOAD, XD_DEV_EW, XD_DEV_SQDIST,
 )
 
@@ -83,20 +87,17 @@ def spectral_rbf_affinity(entry: NativeDescriptorCall, request: SpectralRBFReque
         _ = native_descriptor_call_fixed(entry, XD_DEV_DOWNLOAD, destination, output_shape, no_floats)
         _ = cells^
         return
-    var squared = List[Float32](length=nn, fill=0)
-    var sq_addresses: Array[Int, 3] = [request.source, request.source, Int(squared.unsafe_ptr())]
-    var sq_shape: Array[Int, 4] = [n, n, d, 0]
-    _ = native_descriptor_call_fixed(entry, XD_SQDIST, sq_addresses, sq_shape, distance)
-    var zero = List[Float32](length=1, fill=0)
-    var scaled = List[Float32](length=nn, fill=0)
-    var scale_addresses: Array[Int, 4] = [Int(squared.unsafe_ptr()), Int(zero.unsafe_ptr()),
-        Int(zero.unsafe_ptr()), Int(scaled.unsafe_ptr())]
-    var scale_shape: Array[Int, 7] = [14, nn, n, 1, 3, 1, 3]
-    _ = native_descriptor_call_fixed(entry, XD_EW, scale_addresses, scale_shape, scale)
-    _ = squared^
-    var exp_addresses: Array[Int, 4] = [Int(scaled.unsafe_ptr()), Int(zero.unsafe_ptr()),
-        Int(zero.unsafe_ptr()), request.destination]
-    var exp_shape: Array[Int, 7] = [9, nn, n, 1, 3, 1, 3]
-    _ = native_descriptor_call_fixed(entry, XD_EW, exp_addresses, exp_shape, scalar_zero)
-    _ = scaled^
-    _ = zero^
+    # THE HOST COLUMN (audit w530-t4a; AGENTS.md "One body per operation": the host column from the same body): the
+    # device's cell, kernel_methods/kernel_cells.mojo `rbf_rows_cell` (distance_cells.mojo `sqeuclidean_rows`, then
+    # `exp_kernel_cell`), rows across the host's cores, with the scale flushed once as spectral/impl/
+    # rbf_affinity_device.mojo flushes it. It was the x_decomp image's generic sqdist -> scale -> exp operations (two
+    # n x n intermediates, three passes), a second spelling of the same words; those buffers are gone.
+    var px = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=request.source)
+    var po = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=request.destination)
+    var neg_gamma = ftz(Float32(-request.gamma))
+
+    def row(i: Int) {imm px, imm po, imm n, imm d, imm neg_gamma}:
+        for j in range(n):  # one row's cells
+            po.unsafe_store(i * n + j, rbf_rows_cell(px, i * d, px, j * d, d, neg_gamma))
+
+    host_parallelize(row, n, nn * (d if d > 0 else 1))

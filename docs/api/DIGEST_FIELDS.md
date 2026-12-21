@@ -273,6 +273,6 @@ private fields a row names), under the class name followed by `#training`.
 | `model_selection.GridSearchCV` | public fitted attributes | every public fitted attribute |
 | `model_selection.RandomizedSearchCV` | public fitted attributes | every public fitted attribute |
 | `models.CausalLM` | own walk | `kind`, `numeric_profile`, `norm_eps`, `max_positions`, `embed`, `norm` (when present), `head`, then per block its options and every weight (and the int15 planes of a packed model), in model order |
-| `models.ParallelCausalLM` | own walk | `kind`, `numeric_profile`, `norm_eps`, `max_positions`, `embed`, `norm` (when present), `head`, then per block its options and every weight (and the int15 planes of a packed model), in model order |
+| `models.the retired layer-placed causal LM class` | own walk | `kind`, `numeric_profile`, `norm_eps`, `max_positions`, `embed`, `norm` (when present), `head`, then per block its options and every weight (and the int15 planes of a packed model), in model order |
 | `ops.Program` | no `digest_` | the class is not on the shared estimator base |
 | `statespace.UnobservedComponents` | no `digest_` | the class is not on the shared estimator base |

@@ -505,9 +505,11 @@ def _given_coo(call: _Call) -> _GivenCoo:
 
 
 def _rbf_affinity(slot: _Slot, call: _Call, n: Int, d: Int, x_addr: Int) raises:
-    """`_rbf_affinity`: the x_decomp image's sqdist -> scale -> exp cells into
-    the state's n x n affinity (`spectral_rbf_run`'s request, its resident
-    word read from the entry's capabilities)."""
+    """`_rbf_affinity`: the state's n x n affinity by `spectral_rbf_affinity`
+    (on the host the one pairwise kernel body's rbf cell, kernel_cells.mojo
+    `rbf_rows_cell`; with a resident x_decomp entry its device sqdist -> scale
+    -> exp cells, the same words for the gamma >= 0 admission allows; the
+    resident word read from the entry's capabilities)."""
     if not call[].route.has_fifth:
         raise Error("member ABI: a SpectralClustering member's route holds no x_decomp entry")
     var entry = call[].route.fifth.call

@@ -31,8 +31,9 @@ comptime SEAM_META_STATE_NESTED_PLAN = 28
 comptime SEAM_META_STATE_NESTED_WORDS = 29
 #: `seam_meta_search_notices_keep`: ints [entry address].
 comptime SEAM_META_SEARCH_NOTICES_KEEP = 30
-#: `seam_parallel_member_attach`: addresses [record MemberSchemaRecord, keys, values]; ints [state].
-comptime SEAM_PARALLEL_MEMBER_ATTACH = 31
+#: 31 is retired (lane w540-p4): it was `seam_parallel_member_attach`, the PARALLEL holders' attach after NEW, deleted
+#: with the four holder classes (NO_DUPLICATES P4); not reused, so a stale split unit refuses it rather than answering
+#: another seam.
 #: `seam_par_twin_release_handle`: ints [handle].
 comptime SEAM_PAR_TWIN_RELEASE = 32
 # ---- core/seam_metrics.mojo (the metricsfn unit): a composed score's metric, once per score call; each answer is a

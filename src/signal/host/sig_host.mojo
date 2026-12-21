@@ -24,7 +24,15 @@ from signal.sig_plan import (
     SIG_OP_BOCPD, SIG_WORDS, welch_centre, welch_sxx, sig_program_read, sig_program_count,
 )
 from signal.changepoint import pelt_run, bocpd_run
-from signal.sig_plan import SIG_OP_DESIGN
+from signal.sig_plan import SIG_OP_DESIGN, SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE
+from signal.sig_body import (
+    SigIPtr, SigLPtr, SIG_DETREND_LINEAR, detrend_run_point, detrend_meet_point, detrend_point, conv_point,
+    fftconv_mul_point, fftconv_crop_point,
+)
+from signal.integ_body import (
+    IntegPtr, IntegGeo, INTEG_REC, INTEG_TRAPEZOID, integ_runs, integ_run_point, integ_final_point,
+    integ_prefix_point, integ_cumulative_point,
+)
 from signal.host.design_host import design_run_host
 from x_fft.fft_plan import FftPass
 from x_fft.host.fft_host import fft_host_pass
@@ -61,6 +69,20 @@ def _run_host(p: SigProgram) raises:
     if p.op == SIG_OP_DESIGN:
         # lane gpu-owed-2 (2026-12-02): the designs (signal/host/design_host.mojo, the device kernels' units)
         design_run_host(p)
+        return
+    # lane w530-t15: detrend, the convolutions and the integrals (their own geometry; module docstrings of
+    # signal/sig_body.mojo and signal/integ_body.mojo)
+    if p.op == SIG_OP_DETREND:
+        _detrend_host(p)
+        return
+    if p.op == SIG_OP_CONV:
+        _conv_host(p)
+        return
+    if p.op == SIG_OP_FFTCONV:
+        _fftconv_host(p)
+        return
+    if p.op == SIG_OP_INTEGRATE:
+        _integrate_host(p)
         return
     var lines = p.lines()
     var n = p.n
@@ -350,6 +372,257 @@ def _wavelet_host(p: SigProgram) raises:
                 cwt_point(x, y, b, nc, mode, negsq, line, o, n, inner)
 
     host_parallelize(task, _chunks(total, SIG_HOST_CHUNK))
+
+
+# ---------------------------------------------------------------- lane w530-t15: detrend, convolve, integrate
+
+
+@always_inline
+def _iptr(addr: Int) -> SigIPtr:
+    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _lptr(addr: Int) -> SigLPtr:
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _uptr(addr: Int) -> IntegPtr:
+    return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _detrend_host(p: SigProgram) raises:
+    """scipy.signal.detrend on the host column: the runs' partial sums (one task unit per run), the pieces' trends
+    (one per piece), the output words (one per word): the device launches' units (signal/sig_body.mojo detrend_*)."""
+    var lines = p.lines()
+    var n = p.n
+    var inner = p.inner
+    var pieces = p.nc
+    var total_runs = p.p1
+    var linear = p.p0 == SIG_DETREND_LINEAR
+    var x = _ptr(p.x)
+    var y = _ptr(p.y)
+    var cs = _ptr(p.b)
+    var starts = _iptr(p.a)
+    var runs = _iptr(p.a + 4 * (pieces + 1))
+    var part = List[Float32](length=max(2 * lines * total_runs, 1), fill=Float32(0))
+    var stats = List[Float32](length=max(2 * lines * pieces, 1), fill=Float32(0))
+    var pp: SigPtr = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var sp: SigPtr = stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var units = lines * total_runs
+
+    def run_task(c: Int) {imm x, imm pp, imm starts, imm runs, imm cs, imm pieces, imm total_runs, imm linear,
+                          imm n, imm inner, imm units}:
+        for u in range(c * SIG_LINE_CHUNK, min(units, (c + 1) * SIG_LINE_CHUNK)):  # the task's runs
+            var line = u // total_runs
+            detrend_run_point(x, pp, starts, runs, cs, pieces, total_runs, linear, line, u - line * total_runs, n,
+                              inner)
+
+    host_parallelize(run_task, _chunks(units, SIG_LINE_CHUNK))
+    var trends = lines * pieces
+
+    def meet_task(c: Int) {imm pp, imm sp, imm starts, imm runs, imm cs, imm pieces, imm total_runs, imm linear,
+                           imm trends}:
+        for u in range(c * SIG_HOST_CHUNK, min(trends, (c + 1) * SIG_HOST_CHUNK)):  # the task's pieces
+            var line = u // pieces
+            detrend_meet_point(pp, sp, starts, runs, cs, pieces, total_runs, linear, line, u - line * pieces)
+
+    host_parallelize(meet_task, _chunks(trends, SIG_HOST_CHUNK))
+    var total = lines * n
+
+    def point_task(c: Int) {imm x, imm y, imm sp, imm starts, imm cs, imm pieces, imm linear, imm n, imm inner,
+                            imm total}:
+        for e in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
+            var line = e // n
+            detrend_point(x, y, sp, starts, cs, pieces, linear, line, e - line * n, n, inner)
+
+    host_parallelize(point_task, _chunks(total, SIG_HOST_CHUNK))
+    _ = len(part)  # read by the tasks above
+    _ = len(stats)
+
+
+def _conv_host(p: SigProgram) raises:
+    """convolve / correlate, method 'direct', on the host column: one task unit per output word (`conv_point`)."""
+    var a = _ptr(p.x)
+    var k = _ptr(p.w22)
+    var y = _ptr(p.y)
+    var g = _lptr(p.b)
+    var flip = p.p0 != 0
+    var total = p.n_out
+
+    def task(c: Int) {imm a, imm k, imm y, imm g, imm flip, imm total}:
+        for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
+            y.unsafe_store(o, conv_point(a, k, g, flip, o))
+
+    host_parallelize(task, _chunks(total, SIG_HOST_CHUNK))
+
+
+def _geo_dims(g: SigLPtr, block: Int) -> List[Int]:
+    """Block `block` of THE GEOMETRY (0 s1, 1 s2, 2 the output, 3 the starts, 4 f) as a list of r extents."""
+    var r = Int(g.unsafe_load(0))
+    var out = List[Int](capacity=max(r, 1))
+    for d in range(r):  # small-loop(the axes: at most 8)
+        out.append(Int(g.unsafe_load(1 + block * r + d)))
+    return out^
+
+
+def _words(dims: List[Int]) -> Int:
+    var c = 1
+    for d in range(len(dims)):  # small-loop(the axes: at most 8)
+        c *= dims[d]
+    return c
+
+
+def _rfftn_host(src: SigPtr, var dims: List[Int], f: List[Int]) raises -> List[Float32]:
+    """The forward transform of fftconvolve on the host column: the real pass along the last axis (zero-padded to
+    f), then the complex passes along the others, last to first (each zero-padding its axis to f): the spectrum,
+    extents f with the last one f // 2 + 1, complex pairs."""
+    var r = len(dims)
+    var keep = f[r - 1] // 2 + 1
+    var out_dims = dims.copy()
+    out_dims[r - 1] = keep
+    var cur = List[Float32](length=2 * _words(out_dims), fill=Float32(0))
+    fft_host_pass(src, True, dims, FftPass(r - 1, f[r - 1], keep, False, False, Float32(1), False), False, False,
+                  False, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    dims = out_dims^
+    var d = r - 2
+    while d >= 0:  # driver-loop: over the other axes, last to first
+        var next_dims = dims.copy()
+        next_dims[d] = f[d]
+        var nxt = List[Float32](length=2 * _words(next_dims), fill=Float32(0))
+        fft_host_pass(cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                      FftPass(d, f[d], f[d], False, False, Float32(1), False), False, False, False,
+                      nxt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+        cur = nxt^
+        dims = next_dims^
+        d -= 1
+    return cur^
+
+
+def _fftconv_host(p: SigProgram) raises:
+    """convolve / correlate, method 'fft', on the host column (signal/sig_body.mojo's convolve note): both spectra,
+    their product (one task unit per word), the inverse passes, the mode's window (one unit per output word)."""
+    var g = _lptr(p.b)
+    var r = p.nc
+    var s1 = _geo_dims(g, 0)
+    var s2 = _geo_dims(g, 1)
+    var f = _geo_dims(g, 4)
+    var k_addr = p.w22
+    var rev = List[Float32]()
+    if p.p0 != 0:
+        # correlate: in2 reversed on every axis (in C order: its words reversed), one task unit per word
+        var m = p.p1
+        rev = List[Float32](length=m, fill=Float32(0))
+        var src = _ptr(p.w22)
+        var dst: SigPtr = rev.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def rev_task(c: Int) {imm src, imm dst, imm m}:
+            for j in range(c * SIG_HOST_CHUNK, min(m, (c + 1) * SIG_HOST_CHUNK)):  # the task's words
+                dst.unsafe_store(j, src.unsafe_load(m - 1 - j))
+
+        host_parallelize(rev_task, _chunks(m, SIG_HOST_CHUNK))
+        k_addr = Int(rev.unsafe_ptr())
+    var sa = _rfftn_host(_ptr(p.x), s1^, f)
+    var sb = _rfftn_host(_ptr(k_addr), s2^, f)
+    var spa: SigPtr = sa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var spb: SigPtr = sb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var words = len(sa) // 2
+
+    def mul_task(c: Int) {imm spa, imm spb, imm words}:
+        for i in range(c * SIG_HOST_CHUNK, min(words, (c + 1) * SIG_HOST_CHUNK)):  # the task's spectrum words
+            fftconv_mul_point(spa, spb, spa, i)
+
+    host_parallelize(mul_task, _chunks(words, SIG_HOST_CHUNK))
+    # the inverse: the complex passes along the axes before the last, first to last, then the complex-to-real pass
+    # along the last axis times 1 / prod(f)
+    var dims = f.copy()
+    dims[r - 1] = f[r - 1] // 2 + 1
+    var cur = sa^
+    for d in range(r - 1):  # driver-loop: over the axes before the last
+        var nxt = List[Float32](length=len(cur), fill=Float32(0))
+        fft_host_pass(cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                      FftPass(d, f[d], f[d], True, False, Float32(1), False), False, False, False,
+                      nxt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+        cur = nxt^
+    var full = List[Float32](length=_words(f), fill=Float32(0))
+    fft_host_pass(cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                  FftPass(r - 1, f[r - 1], f[r - 1], True, True, Float32(1.0 / Float64(_words(f))), True), False,
+                  False, True, full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    var fp: SigPtr = full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var y = _ptr(p.y)
+    var rounded = p.p2 != 0
+    var total = p.n_out
+
+    def crop_task(c: Int) {imm fp, imm y, imm g, imm rounded, imm total}:
+        for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
+            fftconv_crop_point(fp, y, g, rounded, o)
+
+    host_parallelize(crop_task, _chunks(total, SIG_HOST_CHUNK))
+    _ = len(rev)  # read by the reversed spectrum above
+    _ = len(sb)
+    _ = len(cur)
+    _ = len(full)
+
+
+def _integrate_host(p: SigProgram) raises:
+    """scipy.integrate on the host column (signal/integ_body.mojo): the runs (one task unit per run), then the lines'
+    answers (one per line), or cumulative_trapezoid's prefixes (one per line) and its outputs (one per run)."""
+    var lines = p.lines()
+    var n = p.n
+    var inner = p.inner
+    var kind = p.nc
+    var cumulative = p.p0 != 0
+    var initial = p.p1 != 0
+    var has_x = p.p2 != 0
+    var spare = List[UInt64](length=1, fill=UInt64(0))
+    var spare_addr = Int(spare.unsafe_ptr())
+    var y = _uptr(p.x if p.x != 0 else spare_addr)
+    var x = _uptr(p.w22 if has_x else spare_addr)
+    var g = _lptr(p.b)
+    var dx = UInt64(p.w19)
+    var dst = _uptr(p.y)
+    var runs = integ_runs(INTEG_TRAPEZOID if cumulative else kind, n)
+    var rec = List[UInt64](length=INTEG_REC * lines * runs, fill=UInt64(0))
+    var rp = _uptr(Int(rec.unsafe_ptr()))
+    var units = lines * runs
+    var k = INTEG_TRAPEZOID if cumulative else kind
+
+    def run_task(c: Int) {imm k, imm y, imm x, imm has_x, imm dx, imm g, imm rp, imm runs, imm n, imm inner,
+                          imm units}:
+        for u in range(c * SIG_LINE_CHUNK, min(units, (c + 1) * SIG_LINE_CHUNK)):  # the task's runs
+            var line = u // runs
+            integ_run_point(k, y, x, has_x, dx, g, rp, line, u - line * runs, runs, n, inner)
+
+    host_parallelize(run_task, _chunks(units, SIG_LINE_CHUNK))
+    if not cumulative:
+
+        def final_task(c: Int) {imm k, imm y, imm x, imm has_x, imm dx, imm g, imm rp, imm dst, imm runs, imm n,
+                                imm inner, imm lines}:
+            for line in range(c * SIG_LINE_CHUNK, min(lines, (c + 1) * SIG_LINE_CHUNK)):  # the task's lines
+                integ_final_point(k, y, x, has_x, dx, g, rp, dst, line, runs, n, inner)
+
+        host_parallelize(final_task, _chunks(lines, SIG_LINE_CHUNK))
+    else:
+        var pre = List[UInt64](length=INTEG_REC * lines * runs, fill=UInt64(0))
+        var pr = _uptr(Int(pre.unsafe_ptr()))
+
+        def prefix_task(c: Int) {imm rp, imm pr, imm runs, imm lines}:
+            for line in range(c * SIG_LINE_CHUNK, min(lines, (c + 1) * SIG_LINE_CHUNK)):  # the task's lines
+                integ_prefix_point(rp, pr, line, runs)
+
+        host_parallelize(prefix_task, _chunks(lines, SIG_LINE_CHUNK))
+
+        def cum_task(c: Int) {imm y, imm x, imm has_x, imm dx, imm g, imm pr, imm dst, imm runs, imm n, imm inner,
+                              imm units, imm initial}:
+            for u in range(c * SIG_LINE_CHUNK, min(units, (c + 1) * SIG_LINE_CHUNK)):  # the task's runs
+                var line = u // runs
+                integ_cumulative_point(y, x, has_x, dx, g, pr, dst, line, u - line * runs, runs, n, inner, initial)
+
+        host_parallelize(cum_task, _chunks(units, SIG_LINE_CHUNK))
+        _ = len(pre)  # read by the tasks above
+    _ = len(rec)
+    _ = len(spare)
 
 
 def sig_run_host_words(addr: Int, length: Int) raises:

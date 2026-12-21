@@ -1,0 +1,12 @@
+diff --git a/signal/integ_body.mojo b/signal/integ_body.mojo
+--- a/signal/integ_body.mojo
++++ b/signal/integ_body.mojo
+@@ -130,7 +130,7 @@
+     var h0divh1 = _quot0(h0, h1)
+     var a = dmul(y0, dsub(D64_TWO, _quot0(D64_ONE, h0divh1)))
+     var b = dmul(y1, dmul(hsum, _quot0(hsum, hprod)))
+-    var c = dmul(y2, dsub(D64_TWO, h0divh1))
++    var c = dmul(y2, dadd(D64_TWO, h0divh1))  # SABOTAGE coverage-c-integ-simpson-weight (lane w530-t15, 2026-12-20): a panel's third weight adds h0 / h1, both columns (integrate.simpson with x)
+     return dmul(ddiv(hsum, _W_SIX), dadd(dadd(a, b), c))
+
+

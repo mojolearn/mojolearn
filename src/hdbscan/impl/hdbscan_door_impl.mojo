@@ -48,7 +48,11 @@ def hdbscan_fit_door_run(
     cluster_selection_method: Int,
     cluster_selection_epsilon: Float32,
     metric: Int,
+    mst_from: Int = 0,
+    mst_to: Int = 0,
+    mst_distance: Int = 0,
 ) raises -> Int:
+    # `mst_*` (lane w530-t16, gen_min_span_tree; 0: not asked): the fit's MST into the caller's n - 1 words each
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var out = hdbscan_fit_host_output(
         ctx,
@@ -63,6 +67,9 @@ def hdbscan_fit_door_run(
         cluster_selection_method,
         cluster_selection_epsilon,
         metric,
+        mst_from,
+        mst_to,
+        mst_distance,
     )
     ctx.synchronize()
     unsafe_memcpy(dest=lp, src=out.labels.unsafe_ptr(), count=n)

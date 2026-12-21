@@ -38,6 +38,7 @@ from checks.numerics import (
 from std.memory import bitcast
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, nan_sqeuclidean_rows  # lane w530-t3: the one distance body
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # audit w530-t3a: the fused items' steps
+from kernel_methods.kernel_cells import pair_kernel_kind  # lane w530-t4: the one pairwise kernel body
 from core.lse_line import lse_line_max, lse_softmax_from_max, lse_log_softmax_from_max
 from spectral.lap_cells import lap_degree, lap_sqrt_one, lap_scale_div
 from std.sys.info import is_gpu
@@ -101,14 +102,8 @@ def nan_sqdist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
 
 
 # ------------------------------------------------------------------ kernels
-comptime K_LINEAR = 0
-comptime K_POLY = 1
-comptime K_RBF = 2
-comptime K_SIGMOID = 3
-comptime K_LAPLACIAN = 4
-comptime K_COSINE = 5
-comptime K_CHI2 = 6
-comptime K_ADDITIVE_CHI2 = 7
+# The kind codes are the one pairwise kernel body's PK_* (kernel_methods/kernel_cells.mojo, lane w530-t4: the K_*
+# codes this file held had the same values; every user moved, no second name).
 
 
 # DEVIATION 5208 (row 122)
@@ -119,65 +114,13 @@ def kernel_item(
     """One kernel matrix entry K(x_i, y_j), t = i*m + j. sklearn
     `metrics/pairwise.py` (linear_kernel, polynomial_kernel, rbf_kernel,
     sigmoid_kernel, laplacian_kernel, cosine_similarity, chi2_kernel,
-    additive_chi2_kernel). The polynomial degree is an integer power by
-    repeated pinned products, ascending."""
+    additive_chi2_kernel): the one pairwise kernel body's `pair_kernel_kind`
+    (kernel_methods/kernel_cells.mojo; lane w530-t4 moved this item's own
+    chains there, the same statements, no bit moves). The polynomial degree is
+    an integer power by repeated pinned products, ascending."""
     var i = t // m
     var j = t - i * m
-    var r = Float32(0)
-    if kind == K_LINEAR or kind == K_POLY or kind == K_SIGMOID:
-        var acc = Float32(0)
-        for f in range(d):
-            acc = ftz(identical_mul_add(ftz(x.unsafe_load(i * d + f)), ftz(y.unsafe_load(j * d + f)), acc))
-        if kind == K_LINEAR:
-            r = acc
-        else:
-            var z = ftz(identical_mul_add(gamma, acc, coef0))
-            if kind == K_SIGMOID:
-                r = ftz(identical_tanh(z))
-            else:
-                var p = Float32(1)
-                for _ in range(degree):
-                    p = ftz(identical_mul(p, z))
-                r = p
-    elif kind == K_RBF:
-        # the squared distance: distance_cells.mojo's one body (lane w530-t3; the same statements)
-        var acc = sqeuclidean_rows(x, i * d, y, j * d, d)
-        r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
-    elif kind == K_LAPLACIAN:
-        # the L1 distance: distance_cells.mojo's one body (lane w530-t3; the same statements)
-        var acc = cityblock_rows[False](x, i * d, y, j * d, d, x)
-        r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
-    elif kind == K_COSINE:
-        var dot = Float32(0)
-        var nx = Float32(0)
-        var ny = Float32(0)
-        for f in range(d):
-            var a = ftz(x.unsafe_load(i * d + f))
-            var b = ftz(y.unsafe_load(j * d + f))
-            dot = ftz(identical_mul_add(a, b, dot))
-            nx = ftz(identical_mul_add(a, a, nx))
-            ny = ftz(identical_mul_add(b, b, ny))
-        # sklearn normalize(): a zero-norm row stays zero, so its similarity is 0
-        if nx == Float32(0) or ny == Float32(0):
-            r = Float32(0)
-        else:
-            var den = ftz(identical_mul(ftz(identical_sqrt(nx)), ftz(identical_sqrt(ny))))
-            r = ftz(identical_div(dot, den))
-    else:
-        # chi2 / additive chi2: -sum (x-y)^2 / (x+y) over the terms with x+y != 0
-        var acc = Float32(0)
-        for f in range(d):
-            var a = ftz(x.unsafe_load(i * d + f))
-            var b = ftz(y.unsafe_load(j * d + f))
-            var den = _add(a, b)
-            if den != Float32(0):
-                var df = _sub(a, b)
-                acc = _add(acc, ftz(identical_div(ftz(identical_mul(df, df)), den)))
-        if kind == K_ADDITIVE_CHI2:
-            r = -acc
-        else:
-            r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
-    res.unsafe_store(t, r)
+    res.unsafe_store(t, pair_kernel_kind(kind, x, i * d, y, j * d, d, gamma, coef0, degree))
 
 
 # ------------------------------------------------------------------ dense algebra

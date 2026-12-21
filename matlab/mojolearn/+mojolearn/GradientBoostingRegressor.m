@@ -1,69 +1,56 @@
 classdef GradientBoostingRegressor < mojolearn.Model
-%GRADIENTBOOSTINGREGRESSOR  Gradient-boosted tree regressor with a scikit-learn interface.
+%GRADIENTBOOSTINGREGRESSOR  Gradient-boosted tree regressor with scikit-learn's parameters.
 %
 %   m = mojolearn.GradientBoostingRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
-%     n_estimators: As in GradientBoosting (int|None, default null).
-%     max_depth: As in GradientBoosting (int|None, default 6).
-%     learning_rate: As in GradientBoosting (float|None, default null).
-%     l2_leaf_reg: As in GradientBoosting (float|None, default null).
-%     border_count: As in GradientBoosting (int, default 128).
-%     random_state: As in GradientBoosting. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
-%     leaf_estimation_method: As in GradientBoosting (str|None, default null).
-%     leaf_estimation_iterations: As in GradientBoosting (int|None, default null).
-%     bootstrap_type: As in GradientBoosting (str|None, default null).
-%     bagging_temperature: As in GradientBoosting (float, default 1.0).
-%     subsample: As in GradientBoosting (float|None, default null).
-%     od_type: As in GradientBoosting (str|None, default null).
-%     od_pvalue: As in GradientBoosting (float|None, default null).
-%     od_wait: As in GradientBoosting (int|None, default null).
-%     use_best_model: As in GradientBoosting (bool|None, default null).
-%     best_model_min_trees: As in GradientBoosting (int, default 1).
-%     score_function: As in GradientBoosting (str|None, default null).
-%     nan_mode: As in GradientBoosting (str, default "Min").
-%     random_strength: As in GradientBoosting (float|None, default null).
-%     use_pointwise_searcher: As in GradientBoosting (bool, default false).
-%     boost_from_average: As in GradientBoosting (bool|None, default null).
-%     border_build_max_samples: As in GradientBoosting (int, default 200000).
-%     class_weights: Raises NotImplementedError (array|tuple|None, default null).
-%     grow_policy: As in GradientBoosting (str|None, default null).
-%     max_leaves: As in GradientBoosting (int|None, default null).
-%     min_data_in_leaf: As in GradientBoosting (int, default 1).
-%     min_split_gain: As in GradientBoosting (float|None, default null).
-%     min_child_hessian: As in GradientBoosting (float|None, default null).
-%     feature_fraction: As in GradientBoosting (float, default 1.0).
-%     feature_border_type: As in GradientBoosting (str, default "GreedyLogSum").
-%     boosting_type: As in GradientBoosting (str|None, default null).
-%     fold_len_multiplier: As in GradientBoosting (float, default 2.0).
-%     fold_permutation_block: As in GradientBoosting (int|None, default null).
-%     monotone_constraints: As in GradientBoosting (array|tuple|dict|str|None, default null).
-%     interaction_constraints: As in GradientBoosting (array|str|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
-%     reg_alpha: As in GradientBoosting (float|None, default null).
-%     max_delta_step: As in GradientBoosting (float|None, default null).
-%     scale_pos_weight: As in GradientBoosting (the classifier only) (float|None, default null).
-%     monotone_constraints_method: As in GradientBoosting (str|None, default "basic").
-%     monotone_penalty: As in GradientBoosting (float, default 0.0).
+%     loss: 'squared_error', 'absolute_error' or 'quantile' (at alpha). 'huber' is refused: scikit-learn's Huber threshold is re-estimated every stage as the alpha-quantile of the residuals, which the kernels do not do (GradientBoosting(loss='Huber', loss_delta=) takes a fixed threshold) (str, default "squared_error").
+%     learning_rate: Shrinks the contribution of each tree (float, default 0.1).
+%     n_estimators: The number of boosting stages (int, default 100).
+%     subsample: The fraction of rows used to fit each tree; below 1.0 this is stochastic gradient boosting. Each row is kept with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows (float, default 1.0).
+%     criterion: Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients (str, default "deprecated").
+%     min_samples_split: The minimum number of rows a node needs to be split. Only the count form is taken; a fraction of the rows is refused (int|float, default 2).
+%     min_samples_leaf: The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given), for every loss. Only the count form is taken; a fraction of the rows is refused (int|float, default 1).
+%     min_weight_fraction_leaf: The minimum summed sample weight of a leaf, as a fraction of the total weight; with min_samples_leaf the larger of the two bounds holds. With more than two classes only 0.0 is taken (float, default 0.0).
+%     max_depth: The maximum depth of each tree. None is taken as 16, the deepest tree built (int|None, default 3).
+%     min_impurity_decrease: Only 0.0 is accepted (float, default 0.0).
+%     init: None starts every row at the loss's optimal constant (the mean, the median or the alpha-quantile of y); 'zero' starts at zero (str|None, default null).
+%     random_state: The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     max_features: The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split (int|float|str|None, default null).
+%     alpha: The quantile of loss='quantile'; read by no other loss (float, default 0.9).
+%     verbose: Only 0 is accepted (int, default 0).
+%     max_leaf_nodes: Grow each tree best-first to at most this many leaves; None grows level by level to max_depth (int|None, default null).
+%     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
+%     validation_fraction: The fraction of the training rows set aside at random to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set (float, default 0.1).
+%     n_iter_no_change: Stop early on the validation loss: a stage whose validation loss plus tol is not below any of the last n_iter_no_change accepted losses ends the fit (scikit-learn's rule); None never stops early. The fitted model keeps every tree it grew, the last included (int|None, default null).
+%     tol: Early stopping's tolerance: with n_iter_no_change set, a stage counts as an improvement when its validation loss plus tol is below one of the last n_iter_no_change accepted losses, and the fit stops at the first stage that is not. Without n_iter_no_change it has no effect (float, default 0.0001).
+%     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
 %     numeric_mode: Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
-%   Fitted attributes (properties): n_features_in_, feature_importances_, best_iteration_, stopped_early_, learning_rate_, loss_curve_, test_loss_curve_, numeric_mode_, fit_loop_, model_
+%   Methods: staged_predict, apply
+%   Fitted attributes (properties): n_features_in_, feature_importances_, n_estimators_, n_trees_per_iteration_, oob_improvement_, oob_scores_, oob_score_, train_score_, max_features_, test_loss_curve_, numeric_mode_, fit_loop_, model_, estimators_, init_
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 
     properties (Dependent)
         n_features_in_  % Number of features seen in `fit`.
         feature_importances_  % The impurity-based feature importances of the fitted model.
-        best_iteration_  % As on GradientBoosting.
-        stopped_early_  % As on GradientBoosting.
-        learning_rate_  % As on GradientBoosting.
-        loss_curve_  % As on GradientBoosting.
-        test_loss_curve_  % As on GradientBoosting.
+        n_estimators_  % The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit.
+        n_trees_per_iteration_  % Always 1: each stage grows one tree.
+        oob_improvement_  % With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise.
+        oob_scores_  % With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise.
+        oob_score_  % With subsample < 1: the last value of oob_scores_. Absent otherwise.
+        train_score_  % The training loss after each stage in scikit-learn's units: the mean squared error for loss='squared_error', the mean absolute error, or the mean quantile loss, over every training row (scikit-learn uses the in-bag rows when subsample < 1).
+        max_features_  % The number of features each tree could split on, max_features resolved against the fitted data.
+        test_loss_curve_  % The loss on the fit's eval_set (or on the validation_fraction rows with n_iter_no_change) after each stage; None when there was none.
         numeric_mode_  % The numeric mode used by the fit.
-        fit_loop_  % As on GradientBoosting.
-        model_  % As on GradientBoosting.
+        fit_loop_  % The fit loop's iterations and milliseconds.
+        model_  % The fitted model text.
+        estimators_  % The fitted trees, one DecisionTreeRegressor per stage, each predicting the value its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child.
+        init_  % The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a DummyRegressor here; this library has none.
     end
 
     methods
@@ -79,20 +66,32 @@ classdef GradientBoostingRegressor < mojolearn.Model
             v = obj.attribute('feature_importances_');
         end
 
-        function v = get.best_iteration_(obj)
-            v = obj.attribute('best_iteration_');
+        function v = get.n_estimators_(obj)
+            v = obj.attribute('n_estimators_');
         end
 
-        function v = get.stopped_early_(obj)
-            v = obj.attribute('stopped_early_');
+        function v = get.n_trees_per_iteration_(obj)
+            v = obj.attribute('n_trees_per_iteration_');
         end
 
-        function v = get.learning_rate_(obj)
-            v = obj.attribute('learning_rate_');
+        function v = get.oob_improvement_(obj)
+            v = obj.attribute('oob_improvement_');
         end
 
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
+        function v = get.oob_scores_(obj)
+            v = obj.attribute('oob_scores_');
+        end
+
+        function v = get.oob_score_(obj)
+            v = obj.attribute('oob_score_');
+        end
+
+        function v = get.train_score_(obj)
+            v = obj.attribute('train_score_');
+        end
+
+        function v = get.max_features_(obj)
+            v = obj.attribute('max_features_');
         end
 
         function v = get.test_loss_curve_(obj)
@@ -109,6 +108,26 @@ classdef GradientBoostingRegressor < mojolearn.Model
 
         function v = get.model_(obj)
             v = obj.attribute('model_');
+        end
+
+        function v = get.estimators_(obj)
+            v = obj.attribute('estimators_');
+        end
+
+        function v = get.init_(obj)
+            v = obj.attribute('init_');
+        end
+
+        function varargout = staged_predict(obj, varargin)
+            %STAGED_PREDICT  The Python method staged_predict. The prediction for each row of X after each boosting stage: for every k from 1 to n_estimators, the value the first k trees predict, float32 of shape (n_samples, n_estimators, 1). A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit.
+            %   Returns staged: The prediction after each stage, rows x stages.
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('staged_predict', varargin{:});
+        end
+
+        function varargout = apply(obj, varargin)
+            %APPLY  The Python method apply. The leaf each row of X reaches in every tree of estimators_: the node number in that tree, float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees (n_estimators_). Raises NotFittedError before fit.
+            %   Returns leaves: The leaf node of each row in each tree, rows x (n_estimators x K).
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('apply', varargin{:});
         end
     end
 end

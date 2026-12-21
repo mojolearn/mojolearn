@@ -122,11 +122,15 @@ def hdbscan_fit_host_output(
     cluster_selection_method: Int = CLUSTER_SELECTION_EOM,
     cluster_selection_epsilon: Float32 = Float32(0.0),
     metric: Int = DISTANCE_L2_SQRT_EXPANDED,
+    mst_from: Int = 0,
+    mst_to: Int = 0,
+    mst_distance: Int = 0,
 ) raises -> HDBSCANOutput:
     """`hdbscan_fit_host`'s body, returning the whole `HDBSCANOutput` (the
     condensed tree and `inverse_label_map` included) so the binding can
     hand `prediction_data=True` what `generate_prediction_data` reads. The
-    fit is the same call either way; this split moved no stage."""
+    fit is the same call either way; this split moved no stage. `mst_*`:
+    `fit_hdbscan`'s (lane w530-t16, gen_min_span_tree; 0: not asked)."""
     if n_rows < 2:
         raise Error(
             "hdbscan_fit_host needs n_rows >= 2, got " + String(n_rows)
@@ -157,7 +161,8 @@ def hdbscan_fit_host_output(
     )
     var trace = IdentityTrace()
     var out = fit_hdbscan(
-        ctx, trace, x_host, x, n_rows, n_cols, metric, params
+        ctx, trace, x_host, x, n_rows, n_cols, metric, params,
+        mst_from=mst_from, mst_to=mst_to, mst_distance=mst_distance,
     )
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.

@@ -44,6 +44,14 @@ end
         ML.neighbors_graph(typed_array(2, 0); n_neighbors = 2, method = "ivf", set_op_mix_ratio = 0.5)
         check(last_call(), [("function neighbors_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_neighbors", String["kind=INT", "integer=2"]), ("value method", String["kind=TEXT", "text=ivf"]), ("value set_op_mix_ratio", String["kind=FLOAT", "number=0.5"])])
     end
+    @testset "quantile" begin
+        ML.quantile(typed_array(1, 0), typed_array(1, 10); overwrite_input = true, method = "inverted_cdf")
+        check(last_call(), [("function quantile", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array q", String["rank=1", "shape=3", "sum=36"]), ("value overwrite_input", String["kind=BOOL", "number=1"]), ("value method", String["kind=TEXT", "text=inverted_cdf"])])
+    end
+    @testset "median" begin
+        ML.median(typed_array(1, 0); overwrite_input = true)
+        check(last_call(), [("function median", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("value overwrite_input", String["kind=BOOL", "number=1"])])
+    end
     @testset "astro.quaternion_multiply" begin
         ML.Astro.quaternion_multiply(typed_array(1, 0), typed_array(1, 10); scalar_first = true)
         check(last_call(), [("function astro.quaternion_multiply", String[]), ("array p", String["rank=1", "shape=3", "sum=6"]), ("array q", String["rank=1", "shape=3", "sum=36"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
@@ -51,10 +59,6 @@ end
     @testset "astro.quaternion_slerp" begin
         ML.Astro.quaternion_slerp(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); scalar_first = true)
         check(last_call(), [("function astro.quaternion_slerp", String[]), ("array q0", String["rank=1", "shape=3", "sum=6"]), ("array q1", String["rank=1", "shape=3", "sum=36"]), ("array t", String["rank=1", "shape=3", "sum=66"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
-    end
-    @testset "astro.quaternion_to_matrix" begin
-        ML.Astro.quaternion_to_matrix(typed_array(1, 0); scalar_first = true)
-        check(last_call(), [("function astro.quaternion_to_matrix", String[]), ("array q", String["rank=1", "shape=3", "sum=6"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.quaternion_to_euler" begin
         ML.Astro.quaternion_to_euler(typed_array(1, 0); seq = "a", degrees = true)
@@ -287,14 +291,6 @@ end
     @testset "feature_selection.mutual_info_classif" begin
         ML.FeatureSelection.mutual_info_classif(typed_array(2, 0), typed_array(1, 10); copy = false, n_jobs = 2)
         check(last_call(), [("function feature_selection.mutual_info_classif", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array y", String["rank=1", "shape=3", "sum=36"]), ("value copy", String["kind=BOOL", "number=0"]), ("value n_jobs", String["kind=INT", "integer=2"])])
-    end
-    @testset "fft.fft" begin
-        ML.Fft.fft(typed_array(1, 0); out = typed_array(1, 10), n = 2, norm = "backward", pairs = true)
-        check(last_call(), [("function fft.fft", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value n", String["kind=INT", "integer=2"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
-    end
-    @testset "fft.fftn" begin
-        ML.Fft.fftn(typed_array(1, 0); out = typed_array(1, 10), norm = "backward", pairs = true)
-        check(last_call(), [("function fft.fftn", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

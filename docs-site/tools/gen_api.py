@@ -88,22 +88,29 @@ FAMILIES = [
     # (the estimators' own `devices` parameter, and `devices=` of the resample functions and cross_val_score, are
     # documented on those names' pages; the deleted parallel_classical, parallel_forecasting,
     # parallel_gaussian_process, parallel_graph, parallel_model_selection and parallel_preprocessing modules are gone:
-    # docs/TOMBSTONES.md)
+    # docs/TOMBSTONES.md; lane w540-p4: so are parallel_ensemble, parallel_ivf, parallel_neighbors and
+    # parallel_neighbors_reference, whose classes are the forests', the neighbors estimators', KernelDensity's and
+    # IVFIndex's own devices, and the PARALLEL family with them)
     ("multi_gpu", "Multi-GPU and cross-vendor training", "Ordered multi-GPU training, model pools, offloading and partitioned workloads.",
-     ("parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference", "parallel_training",
-      "cross_vendor"), ("PARALLEL", "CROSS_VENDOR"),
-     {"parallel_ensemble", "parallel_ivf", "parallel_neighbors", "parallel_neighbors_reference",
-      "DistributedIVFIndex", "device_plan_log"}),
+     ("parallel_training", "cross_vendor"), ("CROSS_VENDOR",),
+     {"device_plan_log"}),
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
      ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput"), ("SPLIT",),
      {"metrics", "model_selection", "resample"}),
+    # (lane w530-t14: the tests, rankdata and ks_2samp live in the module stats only, which the module tuple brings in)
     ("statistics", "Statistical tests",
-     "Rank, signed-rank and t tests, the two-sample Kolmogorov-Smirnov test, logistic-regression inference, "
-     "multiple-testing corrections and the resampling methods of the tests; the distribution functions (cdf, sf, ppf, "
-     "isf, pdf, logpdf) of stats.norm, t, chi2, f, beta and gamma under the scipy.stats names.",
-     ("stats",), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
-              "rank_genes_groups", "mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
-              "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d"}),
+     "Rank, signed-rank and t tests, one-way ANOVA, the chi-square test of a contingency table, the two-sample "
+     "Kolmogorov-Smirnov test, Pearson, Spearman and Kendall correlation, descriptive statistics (describe, sem, iqr, "
+     "zscore), ranks, logistic-regression inference, multiple-testing corrections and the resampling methods of the "
+     "tests; the distribution functions (cdf, sf, ppf, isf, pdf, logpdf) of stats.norm, t, chi2, f, beta and gamma, all "
+     "under the scipy.stats names.",
+     ("stats",), (), {"logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rank_genes_groups",
+              "kpss_test", "select_d"}),
+    # lane w530-t20: numpy's plain-array order statistics and running sums (the top-level names of array_stats.json)
+    ("arrays", "Quantiles, medians and running sums",
+     "numpy's quantile, percentile and median (and their NaN-ignoring forms) and cumulative sums and products of plain "
+     "arrays, with numpy's parameters and the same bits on the CPU and every GPU.",
+     (), (), {"quantile", "percentile", "median", "nanquantile", "nanpercentile", "nanmedian", "cumsum", "cumprod"}),
     ("survival", "Survival analysis",
      "Kaplan-Meier estimates, log-rank tests, Cox proportional hazards regression, accelerated failure time models, "
      "competing risks, random survival forests and survival metrics.",
@@ -165,7 +172,7 @@ FAMILIES = [
      ("fft",), ("FFT",), {"fft"}),
     ("distances", "Pairwise distances",
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
-     "family is in metrics.",
+     "family, pairwise kernels and paired distances are in metrics.",
      ("spatial",), (), {"spatial"}),
     ("special", "Special functions",
      "The error function, the normal distribution, the gamma family, the distribution tails (incomplete gamma and "

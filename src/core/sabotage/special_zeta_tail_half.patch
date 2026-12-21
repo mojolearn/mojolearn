@@ -1,0 +1,12 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -697,7 +697,7 @@ def _zd_tail(w: D64, s: D64, sm1: D64, si: Int) -> D64:
+     t = dadd(ddiv(r1, _ZETA_A1), dmul(inv2, t))
+     # w^(1-s) (1/(s-1) + inv (1/2 + inv t))
+     t = dmul(inv, t)
+-    t = dadd(D64_HALF, t)
++    t = dadd(D64_ZERO, t)  # SABOTAGE special-zeta-tail-half: the tail's 1/(2w) term dropped
+     t = dmul(inv, t)
+     t = dadd(ddiv(D64_ONE, sm1), t)
+     return dmul(w1s, t)

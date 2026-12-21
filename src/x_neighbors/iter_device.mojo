@@ -88,7 +88,8 @@ from x_neighbors.device_ops import (
     kernel_kernel, rowsum_kernel, scale_div_kernel, kpca_center_kernel, unary_kernel, svgp_var_kernel,
     p2m_sign_label_kernel,
 )
-from x_neighbors.items import K_RBF, U_IDENTITY
+from x_neighbors.items import U_IDENTITY
+from kernel_methods.kernel_cells import PK_RBF, exp_kernel_cell  # lane w530-t4: the one pairwise kernel body
 from x_neighbors.lp_spmm import lp_ell_fill_kernel, lp_ell_spmm_enqueue, lp_rowcount_kernel
 from core.bounded_loop import LoopTimers
 from core.bounded_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_criterion_below, loop_lap
@@ -2086,7 +2087,7 @@ def op_ocsvm_labels(
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime SVGP_FAST_RBFTILE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVGP_FAST_RBFTILE
 #: X6 (IDENTICAL, every vendor; lane ml-cluster-nbrs 2026-10-04): the same
-#: tiled launch. Each cell is `kernel_item`'s K_RBF chain (`_sub`, the pinned
+#: tiled launch. Each cell is `kernel_item`'s PK_RBF chain (`_sub`, the pinned
 #: `identical_mul_add`, features ascending from +0 over exactly d) and
 #: `unary_item`'s identity step, so the words are the per-cell kernel's.
 # TOMBSTONE: MOJOLEARN_IDN_SVGP_RBFTILE_OFF (old path: the IDENTICAL per-cell SVGP RBF kernel; no A/B row) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 49c0fc2b9e.
@@ -2154,7 +2155,7 @@ def svgp_rbf_tile_kernel(q: FP, z: FP, dst: FP, rows_: Int64, m_: Int64, d_: Int
             var i = r0 + ty + 16 * u
             var j = c0 + tx + 16 * v
             if i < rows and j < m:
-                var k = ftz(identical_exp(ftz(identical_mul(-gamma, acc[u * 4 + v]))))
+                var k = exp_kernel_cell(-gamma, acc[u * 4 + v])  # the one pairwise kernel body's epilogue (lane w530-t4)
                 dst.unsafe_store(i * m + j, ftz(identical_mul_add(variance, ftz(k), Float32(0))))
 
 
@@ -2177,7 +2178,7 @@ def _launch_scaled_rbf(
                 grid_dim=nblk, block_dim=SVGP_RBF_THREADS,
             )
         return
-    _launch_kernel(ctx, q, z, kbuf, rows, m, d, K_RBF, 0, gamma, Float32(0))
+    _launch_kernel(ctx, q, z, kbuf, rows, m, d, PK_RBF, 0, gamma, Float32(0))
     var cells = rows * m
     ctx.enqueue_function[unary_kernel](
         kbuf, dst, Int64(cells), Int64(U_IDENTITY), variance, Float32(0),

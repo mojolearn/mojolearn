@@ -442,8 +442,8 @@ struct Kit[E: Exec](Movable):
         if r * c == 0:
             return out^
         var a = Float32(shape)
-        if not (a >= Float32(1)):
-            raise Error("x_decomp: the gamma sampler takes shape >= 1")
+        if not (a > Float32(0)):  # lane w530-t18: randstreams' gamma sampler takes every positive shape
+            raise Error("x_decomp: the gamma sampler takes shape > 0")
         var sd = UInt32(seed & 0xFFFFFFFF)
         var st = UInt32(stream & 0xFFFFFFFF)
         Self.E.rand_gamma(out.p(), r * c, sd, st, a)

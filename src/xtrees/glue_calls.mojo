@@ -69,11 +69,11 @@ def xt_forest_log_proba(glue: EntryRef, buf: Int, n: Int) raises -> Int:
     return xt_glue(glue, XT_FOREST_LOG_PROBA, addrs, ints, floats)
 
 
-def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, out: Int, score: Int, trees: Int,
+def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, dst: Int, score: Int, trees: Int,
                      outputs: Int, rows: Int, cols: Int, classifier: Bool, seed: Int, tree_start: Int,
                      max_samples: Int, row_major: Bool) raises -> Int:
     """XT_FOREST_ET_OOB (lane w520-s4a): ExtraTrees' out-of-bag outputs and score; answers the valid rows."""
-    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, out, score]
+    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, dst, score]
     var flag = 1 if classifier else 0
     var ints: Array[Int, 9] = [trees, outputs, rows, cols, flag, seed, tree_start, max_samples, 1 if row_major else 0]
     var floats: Array[Float64, 9] = [Float64(trees), Float64(outputs), Float64(rows), Float64(cols), Float64(flag),

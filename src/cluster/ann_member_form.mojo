@@ -708,6 +708,18 @@ def _cagra_graph_check(f: AnnFitted) raises:
     _ = len(f.graph)  # read through its address above
 
 
+def ann_member_set_candidates(mut f: AnnFitted, x: MemberMatrix) raises:
+    """`n_candidates_` of a search the index's own call did not run (audit w540-p4a): IVFIndex(devices=)'s search over
+    the index's parts on the devices (parallel/parallel_devices_kept.mojo `devices_ivf_search`) merges every part's
+    candidate counts per query and hands them here, so `n_candidates_` is the last search's, as after a search on one
+    device (the lane left the previous one-device search's counts, or none, in place). The fit is not touched. Once
+    per search with devices."""
+    if f.kind != ANN_FITTED_IVF:
+        raise Error("member ABI: only a fitted IVFIndex takes the candidate counts of a search over devices")
+    f.candidates = _take_words_i32(x, String("IVFIndex"), ANN_BLOCK_CANDIDATES)
+    f.candidates_rows = x.rows * x.cols
+
+
 def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix, done: Bool) raises -> Bool:
     """One block of the SAVE walk of a `kind` index into `f` (`offset` as `ann_member_walk`; -1 SCALARS; -2 a bare
     completion, block 0 with MEMBER_IMPORT_DONE), any order; with `done` the state is checked whole and becomes fitted

@@ -27,6 +27,7 @@ from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
 )
+from umap.graph_out import UmapKnnOut, umap_publish_knn  # lane w530-t16: the graph's own intermediates on request
 # lane untangle3 (untangle2-map-AUDIT I): the spectral start's solve is the cluster family's
 # (spectral/umap_spectral_init.mojo, moved there unchanged), reached once per fit's start through its seam
 from spectral.seam_umap_spectral import seam_umap_spectral_coo as spectral_initialize_device_coo
@@ -363,6 +364,7 @@ def umap_fit_graph(
     target_n_neighbors: Int,
     target_weight: Float32,
     dst: UmapFitOut,
+    knn: UmapKnnOut,
 ) raises -> Int:
     """UMAP_OP_FIT_GRAPH (`UMAP.graph_`, lane sc-leftovers-1): the graph
     `sparse_fit_transform` builds from the same words (the same graph body
@@ -371,7 +373,44 @@ def umap_fit_graph(
     arrays; the graph is built again only when `graph_` is read. Returns
     the edge count. The parameters and the shape are checked once, by
     `sparse_fuzzy_graph_from_data` (the same refusals in the same order;
-    lane zero-cost-existing-1: they ran three and two times)."""
+    lane zero-cost-existing-1: they ran three and two times).
+
+    `knn` (lane w530-t16; none: not asked, the statements below unchanged):
+    the same graph body over caller-sized k-NN buffers
+    (`sparse_fuzzy_graph_knn_device`, the form `mojolearn.neighbors_graph`
+    reads: the same search, plan and canonical self-first order), its k-NN
+    downloaded once into host words and published with the graph's rhos
+    and sigmas (`umap_publish_knn`) before the supervised intersection."""
+    if knn.asked():
+        params.validate(n_samples)
+        if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
+            raise Error("UMAP input does not match its declared shape")
+        # the upload of `sparse_fuzzy_graph_from_data`: one bulk copy through pinned memory
+        var nx = len(x_rowmajor)
+        var nk = n_samples * params.n_neighbors
+        var hx = ctx.enqueue_create_host_buffer[DType.float32](nx)
+        ctx.synchronize()
+        copy_f32(x_rowmajor.unsafe_ptr(), hx.unsafe_ptr(), nx)
+        var d_x = ctx.enqueue_create_buffer[DType.float32](nx)
+        ctx.enqueue_copy(dst_buf=d_x, src_ptr=hx.unsafe_ptr())
+        var d_dist = ctx.enqueue_create_buffer[DType.float32](max(nk, 1))
+        var d_idx = ctx.enqueue_create_buffer[DType.uint32](max(nk, 1))
+        var kgraph = _graph_knn_device_body(ctx, d_x, n_samples, n_features, params, d_dist, d_idx)
+        var hd = ctx.enqueue_create_host_buffer[DType.float32](max(nk, 1))
+        var hi = ctx.enqueue_create_host_buffer[DType.uint32](max(nk, 1))
+        ctx.enqueue_copy(dst_ptr=hd.unsafe_ptr(), src_buf=d_dist)
+        ctx.enqueue_copy(dst_ptr=hi.unsafe_ptr(), src_buf=d_idx)
+        ctx.synchronize()
+        umap_publish_knn(Int(hi.unsafe_ptr()), Int(hd.unsafe_ptr()), kgraph, knn)
+        _ = hx^
+        _ = hd^
+        _ = hi^
+        _ = d_dist^
+        _ = d_idx^
+        _ = d_x^
+        kgraph = _fitted_graph(ctx, kgraph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
+                               target_weight, dst)
+        return len(kgraph.indices)
     var graph = sparse_fuzzy_graph_from_data(ctx, x_rowmajor, n_samples, n_features, params)
     graph = _fitted_graph(ctx, graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                           target_weight, dst)

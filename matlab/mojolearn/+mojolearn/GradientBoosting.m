@@ -43,7 +43,7 @@ classdef GradientBoosting < mojolearn.Model
 %     max_leaves: The Lossguide leaf budget (CatBoost's default 31, cap 65536) (int|None, default null).
 %     min_data_in_leaf: A leaf with at most this many rows is terminal (int, default 1).
 %     min_split_gain: Strict lower bound on a split's improvement in the selected score (float|None, default null).
-%     min_child_hessian: Minimum weighted Hessian sum in each candidate child (float|None, default null).
+%     min_child_hessian: Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only (float|None, default null).
 %     feature_fraction: Per-tree numeric feature subsampling in (0, 1] (float, default 1.0).
 %     feature_border_type: How numeric borders are chosen (str, default "GreedyLogSum").
 %     boosting_type: None under SymmetricTree is CatBoost's data-dependent GPU default (str|None, default null).

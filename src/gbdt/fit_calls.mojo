@@ -20,7 +20,7 @@ from gbdt.fit_request import (
     XG_OUTCOME_SIZES, XG_OUTCOME_COPY, XG_OUTCOME_FREE, XG_MODEL_DIM, XG_CAP_ROW_MAJOR, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_OUTCOME_WORDS, XG_CAP_SLOT_X,
-    XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT,
+    XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB,
 )
 
 
@@ -132,6 +132,14 @@ def xg_predict(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int,
     var p: Array[Int, 2] = [text_bytes, n_rows]
     var f: Array[Float64, 2] = [0.0, 0.0]
     return entry_ref_call(entry, entry_ref_op(entry, XG_PREDICT), a, p, f)
+
+
+def xg_gb_oob(entry: EntryRef, staged: Int, y: Int, w: Int, dst: Int, words: List[Int]) raises -> Int:
+    """XG_GB_OOB (lane w520-s4a): GradientBoosting's out-of-bag curve into `dst` (stages + 1 float64); `words` the
+    eight parameter words (fit_request.mojo XG_GB_OOB)."""
+    var a: Array[Int, 4] = [staged, y, w, dst]
+    var f = List[Float64](length=len(words), fill=0.0)
+    return entry_ref_call(entry, entry_ref_op(entry, XG_GB_OOB), a, words, f)
 
 
 def xg_predict_multi(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int, dst: Int,

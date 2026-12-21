@@ -24,6 +24,10 @@ the same column: the contract's 5a/5b flushes load each operand, the leaf
 chain is `fma(x, x, acc)`, and `x * x` of a normal float is what `sq_op`
 computes, so the per-element value is the same and only the fold differs
 -- which is the point.
+
+lane w530-t13: linalg.norm's sum of squares (x_decomp/norm_cell.mojo NORM_SUMSQ) folds over the same leaf partition
+and balanced tree at unit scale, so the IDENTICAL arm here and the public norm are one fold (the norm squared, before
+its root and its power-of-two prescale).
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext

@@ -138,7 +138,7 @@ def _cand_dist_kernel(
     `-2 q.x + |q|^2 + |x|^2` expansion otherwise. Before (lane
     par-oracle-fix, 2026-10-17) this kernel kept the expansion when the
     IDENTICAL default flipped to direct (c670e6013), so a search served
-    here (partial storage, i.e. every DistributedIVFIndex shard; k > 32; a
+    here (partial storage, i.e. every the retired distributed IVF holder shard; k > 32; a
     traced search) differed by ulps from the plain batched search and from
     the host column: the par-ivf oracle's DIVERGENT cells."""
     var g = Int(block_idx.x) * _TPB + Int(thread_idx.x)

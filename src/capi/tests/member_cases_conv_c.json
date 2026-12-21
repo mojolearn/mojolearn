@@ -10726,7 +10726,7 @@
    "fixture": "test_parity_msel.py:497-498, 665-667 (archive) test_device_word_and_cpu_corrections: ttest_ind(FEMALES [20, 11, 17, 12], MALES [19, 22, 16, 29, 24], device='tpu') ValueError (checks-a owed-remaining 545)",
    "calls": [
     {
-     "function": "ttest_ind",
+     "function": "stats.ttest_ind",
      "values": [
       {
        "key": "device",
@@ -10774,7 +10774,7 @@
    "fixture": "test_parity_msel.py:500, 668-671 (archive) test_device_word_and_cpu_corrections: false_discovery_control(PS [0.01, 0.04, 0.03, 0.2], device='cpu') equals the default call; multipletests(PS, device='cpu')[1] (pvals_corrected) equals the default's (checks-a owed-remaining 546)",
    "calls": [
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "as": "$f",
      "arrays": [
       {
@@ -10793,7 +10793,7 @@
      ]
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "values": [
       {
        "key": "device",
@@ -10824,7 +10824,7 @@
      ]
     },
     {
-     "function": "multipletests",
+     "function": "stats.multipletests",
      "as": "$m",
      "arrays": [
       {
@@ -10843,7 +10843,7 @@
      ]
     },
     {
-     "function": "multipletests",
+     "function": "stats.multipletests",
      "values": [
       {
        "key": "device",
@@ -16645,7 +16645,7 @@
    "fixture": "test_parity_rankdata_c6.py:46-48 (archive) test_documented_values: rankdata([0, 2, 3, nan, -2, nan], nan_policy='omit') is [2, 3, 4, nan, 1, nan]; with the default 'propagate' every rank is NaN (checks-fn 440; the method / axis rows are function_conformance_parity_prep.json's)",
    "calls": [
     {
-     "function": "rankdata",
+     "function": "stats.rankdata",
      "values": [
       {
        "key": "nan_policy",
@@ -16685,7 +16685,7 @@
      ]
     },
     {
-     "function": "rankdata",
+     "function": "stats.rankdata",
      "arrays": [
       {
        "key": "a",
@@ -16717,7 +16717,7 @@
    "fixture": "test_parity_rankdata_c6.py:66-71 (archive) test_nan_policies_by_row: A [[1, nan, 0], [2, 2, 1]] float32, axis=1: row 0 all NaN, row 1 [2.5, 2.5, 1]; nan_policy='omit' [[2, nan, 1], [2.5, 2.5, 1]] (checks-fn 442; 'raise' and inf are function_conformance_parity_prep.json's)",
    "calls": [
     {
-     "function": "rankdata",
+     "function": "stats.rankdata",
      "values": [
       {
        "key": "axis",
@@ -16761,7 +16761,7 @@
      ]
     },
     {
-     "function": "rankdata",
+     "function": "stats.rankdata",
      "values": [
       {
        "key": "axis",
@@ -16813,7 +16813,7 @@
    "fixture": "test_parity_scorecard.py:184-185 (archive) test_ks_2samp_by_hand: ks_2samp([1.0, nan], [2.0, 3.0]) has a NaN statistic and a NaN pvalue (checks-fn 473; the by-hand values and refusals are function_conformance_parity_scorecard.json's)",
    "calls": [
     {
-     "function": "ks_2samp",
+     "function": "stats.ks_2samp",
      "arrays": [
       {
        "key": "data1",
@@ -22809,7 +22809,7 @@
    "fixture": "test_parity_msel.py:500, 616-633 (archive) test_false_discovery_control_values_axes_and_refusals: PS [0.01, 0.04, 0.03, 0.2]: BH [0.04, 0.16/3, 0.16/3, 0.2] and method='by' those x 25/12 (rtol 2e-6); m = [PS, PS reversed] float32: axis=1 is (2, 4), the transposed m with axis=0 is (4, 2) and its transpose equals the rows; axis=None is (8,); [0.1, 1.5] and [0.1, nan] ValueError 'between 0 and 1'; method='holm' ValueError 'method' (checks-a missing-python 263)",
    "calls": [
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "arrays": [
       {
        "key": "ps",
@@ -22839,7 +22839,7 @@
      ]
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "values": [
       {
        "key": "method",
@@ -22876,7 +22876,7 @@
      ]
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "as": "$rows",
      "values": [
       {
@@ -22916,7 +22916,7 @@
      ]
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "values": [
       {
        "key": "axis",
@@ -22960,7 +22960,7 @@
      ]
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "values": [
       {
        "key": "axis",
@@ -22997,7 +22997,7 @@
      ]
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "arrays": [
       {
        "key": "ps",
@@ -23019,7 +23019,7 @@
      }
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "arrays": [
       {
        "key": "ps",
@@ -23041,7 +23041,7 @@
      }
     },
     {
-     "function": "false_discovery_control",
+     "function": "stats.false_discovery_control",
      "values": [
       {
        "key": "method",
@@ -23285,7 +23285,7 @@
   },
   {
    "name": "py279_rfe_passes_a_forests_fit_keywords",
-   "fixture": "test_parity_prepselect.py:125-129 (archive) test_rfe_passes_a_forests_fit_keywords: RFE(RandomForestClassifier(n_estimators=3, max_depth=3), n_features_to_select=2).fit(X 48 x 4, y, sample_weight=ones, feature_importances=True): estimator_.feature_importances_ is (2,). The old rows were a numpy draw: lcg rows, labels in {0, 1, 2} (checks-a missing-python 279)",
+   "fixture": "test_parity_prepselect.py:125-129 (archive) test_rfe_passes_a_forests_fit_keywords: RFE(RandomForestClassifier(n_estimators=3, max_depth=3), n_features_to_select=2).fit(X 48 x 4, y, sample_weight=ones): estimator_.feature_importances_ is (2,) (every forest fit serves it since lane w520-s4a; the fit keyword feature_importances is gone). The old rows were a numpy draw: lcg rows, labels in {0, 1, 2} (checks-a missing-python 279)",
    "calls": [
     {
      "make": {
@@ -23326,13 +23326,6 @@
      "method": "fit",
      "on": "$sel",
      "classes": -2,
-     "values": [
-      {
-       "key": "feature_importances",
-       "kind": "bool",
-       "integer": 1
-      }
-     ],
      "arrays": [
       {
        "key": "X",
@@ -30671,7 +30664,7 @@
   },
   {
    "name": "fn276_parallel_queries_radius_rows_are_the_estimators",
-   "fixture": "test_parity_parallel.py:102-122 (archive) test_parallel_queries_radius_rows_are_the_estimators[(True, False), (True, True), (False, False)]: ParallelQueries(RadiusNeighbors(radius=1.2).fit(X[:150]), devices=[0], rows_per_shard=8).query(X[150:], method='radius_neighbors', return_distance, sort_results) gives the estimator's own radius_neighbors rows: row starts, indices and (with distances) distances, bits. The old 200 x 4 rows were a numpy draw: two lcg arrays (150 fitted, 50 queried) here (checks-fn 276)",
+   "fixture": "test_parity_parallel.py:102-122 (archive) test_parallel_queries_radius_rows_are_the_estimators[(True, False), (True, True), (False, False)]: the retired parallel query holder(RadiusNeighbors(radius=1.2).fit(X[:150]), devices=[0], rows_per_shard=8).query(X[150:], method='radius_neighbors', return_distance, sort_results) gives the estimator's own radius_neighbors rows: row starts, indices and (with distances) distances, bits. The old 200 x 4 rows were a numpy draw: two lcg arrays (150 fitted, 50 queried) here (checks-fn 276). Lane w540-p4 (NO_DUPLICATES P4): the retired parallel query holder is NearestNeighbors' own devices, so the second state is NearestNeighbors(radius=1.2, devices=[0], rows_per_shard=8) fitted on the same rows, and its own radius_neighbors is held to the plain one's",
    "calls": [
     {
      "make": {
@@ -30708,11 +30701,12 @@
     },
     {
      "make": {
-      "estimator": "ParallelQueries",
+      "estimator": "NearestNeighbors",
       "construct": [
        {
-        "param": "estimator",
-        "ref": "$m"
+        "param": "radius",
+        "kind": "float",
+        "value": 1.2
        },
        {
         "param": "devices",
@@ -30729,6 +30723,26 @@
       ]
      },
      "as": "$pq"
+    },
+    {
+     "method": "fit",
+     "on": "$pq",
+     "arrays": [
+      {
+       "key": "X",
+       "dtype": "F32",
+       "shape": [
+        150,
+        4
+       ],
+       "fill": {
+        "rule": "lcg",
+        "seed": 9,
+        "lo": -2,
+        "hi": 2
+       }
+      }
+     ]
     },
     {
      "method": "radius_neighbors",
@@ -30764,14 +30778,9 @@
      ]
     },
     {
-     "method": "query",
+     "method": "radius_neighbors",
      "on": "$pq",
      "values": [
-      {
-       "key": "method",
-       "kind": "str",
-       "text": "radius_neighbors"
-      },
       {
        "key": "return_distance",
        "kind": "bool",
@@ -30848,14 +30857,9 @@
      ]
     },
     {
-     "method": "query",
+     "method": "radius_neighbors",
      "on": "$pq",
      "values": [
-      {
-       "key": "method",
-       "kind": "str",
-       "text": "radius_neighbors"
-      },
       {
        "key": "return_distance",
        "kind": "bool",
@@ -30932,14 +30936,9 @@
      ]
     },
     {
-     "method": "query",
+     "method": "radius_neighbors",
      "on": "$pq",
      "values": [
-      {
-       "key": "method",
-       "kind": "str",
-       "text": "radius_neighbors"
-      },
       {
        "key": "return_distance",
        "kind": "bool",

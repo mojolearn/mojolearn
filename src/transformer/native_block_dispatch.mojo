@@ -201,7 +201,7 @@ def transformer_block_operation(op: Int, a: List[Int], words: List[Int], f: List
         if len(a) != 0 or len(words) > 1:
             raise Error("transformer session: create takes no arguments")
         # A fresh session: creation performs no GPU operation. lane P1c2: one optional word, the physical device the
-        # session's context opens on (ParallelCausalLM's layer owner; the process device without it)
+        # session's context opens on (the retired layer-placed causal LM class's layer owner; the process device without it)
         var made = TransformerSession()
         if len(words) == 1:
             if words[0] < 0:
