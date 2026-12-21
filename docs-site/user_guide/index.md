@@ -13,6 +13,7 @@ linear
 clustering
 single_cell
 decomposition
+linear_algebra
 neighbors
 gaussian_process
 time_series
