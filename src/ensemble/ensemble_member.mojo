@@ -236,6 +236,8 @@ from x_prep.prep_classify_prog_run import ClsRunPlan
 # lane seams (2026-12-10): RFE's types from the prep leaf, its counts and final plan from core, its RUN through the
 # prep stack's seam (rule b: was x_prep/prep_select_run.mojo)
 from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
+# lane w550-a2: the selectors on RFE's body (their mode words; a leaf of the prep stack, as RfeFitPlan)
+from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV, RFE_MODE_SEQUENTIAL
 from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
@@ -7073,6 +7075,19 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
     if slot[].kind == META_RFE_CLASSIFIER:
         mask |= MEMBER_CAN_CLASSIFIER
     var base = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
+    var mode = _rfe_mode(slot[].words)
+    if mode == RFE_MODE_FROM_MODEL or mode == RFE_MODE_SEQUENTIAL:
+        # lane w550-a2: SelectFromModel and SequentialFeatureSelector are transformers only (scikit-learn's have no
+        # predict, predict_proba, decision_function or score); get_support is the PREDICT family query (`_call_rfe`)
+        var only = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM
+                    | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
+        if slot[].kind == META_RFE_CLASSIFIER:
+            only |= MEMBER_CAN_CLASSIFIER
+        if mode == RFE_MODE_FROM_MODEL:
+            only |= base & MEMBER_CAN_SAMPLE_WEIGHT  # fit's sample_weight goes to the estimator's one fit
+        if (base & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
+            only |= MEMBER_GIL_DOOR
+        return only
     mask |= base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION | MEMBER_CAN_SAMPLE_WEIGHT)
     # lane smoke-rest: RFE.score is estimator_.score on the kept columns; a base whose member has no SCORE of its own
     # (LinearDiscriminantAnalysis: its schema composes accuracy in the core) is scored by its PREDICT and the core's
@@ -7080,9 +7095,31 @@ def _rfe_mask(slot: _SlotPtr) -> Int:
     mask |= MEMBER_CAN_SCORE
     if (base & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
         mask |= MEMBER_GIL_DOOR
-    if len(slot[].words) == META_RFE_WORDS and slot[].words[META_RFE_SCOPE] != 0.0:
+    # (lane w550-a2: a selector's words carry a tail after the eleven)
+    if len(slot[].words) >= META_RFE_WORDS and slot[].words[META_RFE_SCOPE] != 0.0 and mode == RFE_MODE_RFE:
         mask |= MEMBER_CAN_SCOPE
     return mask
+
+
+@always_inline
+def _rfe_mode(words: List[Float64]) -> Int:
+    """The selector an RFE-kind state is (lane w550-a2; x_prep/rfe_fit_words.mojo RFE_MODE_*): its word 11, RFE when
+    the words have no tail. One length test and one read."""
+    if len(words) > META_RFE_MODE:
+        return Int(words[META_RFE_MODE])
+    return RFE_MODE_RFE
+
+
+def _rfe_class(words: List[Float64]) -> String:
+    """The public class of an RFE-kind state, for its refusals' words (lane w550-a2)."""
+    var mode = _rfe_mode(words)
+    if mode == RFE_MODE_FROM_MODEL:
+        return String("SelectFromModel")
+    if mode == RFE_MODE_CV:
+        return String("RFECV")
+    if mode == RFE_MODE_SEQUENTIAL:
+        return String("SequentialFeatureSelector")
+    return String("RFE")
 
 
 def _rfe_selected(words: List[Float64], d: Int) -> Int:
@@ -7120,13 +7157,56 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     `rfe_fit_run`, THE ONE BODY: the same rounds, programs and final fit as
     bindings/prep_select_native_door.mojo `_rfe_rounds`). The final estimator is the state's one nested
     member; the rounds' and the final fit's notices go to the PACK with the estimator's context; the
-    support, ranking and kept columns are the state's (META_BLOCK_RFE)."""
+    support, ranking and kept columns are the state's (META_BLOCK_RFE).
+    THE SELECTORS ON RFE'S BODY (lane w550-a2): RFECV (`_fit_rfecv`) and SequentialFeatureSelector (`_fit_sequential`)
+    have their own drivers over this body and the search kind; SelectFromModel is this fit with the mode
+    RFE_MODE_FROM_MODEL (no round: its one fit is the final estimator), its threshold_ kept as the state's tail. One
+    read of the mode per fit."""
+    var mode = _rfe_mode(slot[].words)
+    if mode == RFE_MODE_CV:
+        _fit_rfecv(slot, call)
+        return
+    if mode == RFE_MODE_SEQUENTIAL:
+        _fit_sequential(slot, call)
+        return
     var classifier = slot[].kind == META_RFE_CLASSIFIER
-    var n = call[].x.rows
+    var d = call[].x.cols
+    # The door's order: n_features_to_select, then step (its refusal), before any fit. SelectFromModel eliminates
+    # nothing: its count is every column (no round; its seeds are the one fit's).
+    var nsel = d if mode == RFE_MODE_FROM_MODEL else _rfe_selected(slot[].words, d)
+    var res = _rfe_run(slot, call, call[].x.data, call[].x.rows, call[].y.data, call[].weights.data
+                       if call[].weights.given() else 0, nsel, False, True)
+    _rfe_keep(slot, res, call[].classes if classifier else 0)
+    if mode == RFE_MODE_FROM_MODEL:
+        slot[].rfe_tail = [res.threshold]
+
+
+def _rfe_keep(slot: _SlotPtr, res: RfeFitResult, classes: Int):
+    """An RFE run's result kept as the state's fit (`_fit_rfe`'s tail, shared with RFECV's final RFE): the final
+    estimator as the one nested member, the notices for the PACK, the support, ranking and kept columns."""
+    slot[].plans = [res.final_plan.copy()]
+    slot[].masks = [slot[].base_masks[0]]
+    slot[].states = [res.final_state]
+    for i in range(len(res.notices)):  # driver-loop: over the member fits' notices, in fit order
+        slot[].notice_owner.append(0)
+        slot[].notice_words.append(res.notices[i].copy())
+    slot[].classes = classes
+    slot[].rfe_support = res.support.copy()
+    slot[].rfe_ranking = res.ranking.copy()
+    slot[].rfe_columns = res.columns.copy()
+
+
+def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: Int, nsel: Int, keep_rounds: Bool,
+             full: Bool) raises -> RfeFitResult:
+    """THE RFE RUN of one fit of this state (the body `_fit_rfe` held, lane w550-a2 split it out unchanged so RFECV runs
+    it per fold and at its chosen count): the rounds' member plan (classes, class_weight table), the run's plan over
+    the n x d float32 rows at `x`, the targets at `y` and the sample weights at `weights` (0: none), `nsel` kept columns,
+    every fit option, extra input and seed as before; `keep_rounds`: RFECV's kept round states. `full`: `x` is the
+    call's own X (its groups, pairs and resident scope go with it; a fold's rows take none of them). Returns the run's
+    result; the caller owns its states."""
+    var classifier = slot[].kind == META_RFE_CLASSIFIER
     var d = call[].x.cols
     var words = slot[].words.copy()
-    # The door's order: n_features_to_select, then step (its refusal), before any fit.
-    var nsel = _rfe_selected(words, d)
     var step = rfe_step_count(d, words[META_RFE_STEP_FRACTION] != 0.0, words[META_RFE_STEP_VALUE],
                               Int(words[META_RFE_STEP_COUNT]))
     var member = slot[].base_plans[0].copy()
@@ -7142,13 +7222,22 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         member_plan_cw_table(member, member.classes)
     # a target-free estimator's rounds and final fit get no y (`_fit_check`: its y may be 2-D or labels, read by nothing)
     var ignores_y = len(slot[].base_masks) > 0 and (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0
-    var plan = RfeFitPlan(member^, slot[].rfe_run, words[META_RFE_WORK_ON] != 0.0, call[].x.data, n, d,
-                          0 if ignores_y else call[].y.data, MEMBER_I32 if classifier else MEMBER_F32)
+    var plan = RfeFitPlan(member^, slot[].rfe_run, words[META_RFE_WORK_ON] != 0.0, x, n, d,
+                          0 if ignores_y else y, MEMBER_I32 if classifier else MEMBER_F32)
     plan.nsel = nsel
     plan.step = step
     plan.block = Int(words[META_RFE_BLOCK])
     plan.squared = words[META_RFE_SQUARED] != 0.0
     plan.importance_word = words[META_RFE_IMPORTANCE_WORD] != 0.0
+    plan.keep_rounds = keep_rounds
+    if _rfe_mode(words) == RFE_MODE_FROM_MODEL:
+        # lane w550-a2: SelectFromModel's rule words (META_RFE_P0 note), read once per fit
+        plan.mode = RFE_MODE_FROM_MODEL
+        plan.threshold_kind = Int(words[META_RFE_P0])
+        plan.threshold_scale = words[META_RFE_P0 + 1]
+        plan.threshold_number = words[META_RFE_P0 + 2]
+        plan.norm_order = words[META_RFE_P0 + 3]
+        plan.max_features = Int(words[META_RFE_P0 + 4])
     if len(slot[].seed_specs) > 0:
         # THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo THE RULE): the rounds (scikit-learn's RFE drops
         # min(step, left - n_features_to_select) a round while more are left) and the final fit, counted and given their
@@ -7204,11 +7293,11 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         # THE GIVEN y (lane mf-tail5): every round's and the final fit's (the same rows).
         plan.extras.y_given = slot[].fit_given
         plan.extras.y_given_dtype = slot[].fit_given_dtype
-    if call[].weights.given():
+    if weights != 0:
         # RFE.fit's sample_weight, handed to every round's fit and the final fit (scikit-learn's
-        # `**fit_params`): the caller's float32 column, as the base's own fit reads it.
+        # `**fit_params`): the caller's float32 column (a fold's rows of it for RFECV), as the base's own fit reads it.
         plan.extras.rows = n
-        plan.extras.weights = call[].weights.data
+        plan.extras.weights = weights
     # lane core8 (capi-root2 FOR ensemble owner; checks-a gap 3): RFE.fit's estimator keyword arrays (eval_set,
     # group_id, pairs, pairs_weight as core/member_fit_arrays.mojo forwarded them into this call) handed to every
     # round's fit and the final fit, in the dtypes given (never narrowed). The held-out X keeps the caller's full
@@ -7225,18 +7314,18 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
             plan.extras.eval_text_keyed = call[].eval_x_text.rows
             plan.extras.eval_text_info = call[].eval_x_text_info.data
             plan.extras.eval_text_info_cols = call[].eval_x_text_info.cols
-    if call[].groups.given():
+    if full and call[].groups.given():
         plan.extras.rows = n
         plan.extras.groups = call[].groups.data
         plan.extras.groups_dtype = call[].groups.dtype & 255
-    if call[].pairs.given():
+    if full and call[].pairs.given():
         plan.extras.pairs = call[].pairs.data
         plan.extras.pair_count = call[].pairs.rows
         plan.extras.pairs_dtype = call[].pairs.dtype & 255
         plan.extras.pairs_weight = call[].pairs_weight.data if call[].pairs_weight.given() else 0
     # THE RESIDENT ROUTE: a caller in a resident scope hands the rounds its scope and X's pin (THE PIN
     # RULE: the run writes this call's `pin_kept` the moment the scope's cache takes the reference).
-    if (_rfe_mask(slot) & MEMBER_CAN_SCOPE) != 0 and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0:
+    if full and (_rfe_mask(slot) & MEMBER_CAN_SCOPE) != 0 and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0:
         plan.scope = call[].scope
         plan.pin = call[].pin
         plan.kept_at = Int(UnsafePointer(to=call[].pin_kept))
@@ -7246,16 +7335,7 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     seam_rfe_fit_run(Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=res)))
     _ = plan.n  # read by the run through its address: alive past it
     _ = len(merged)  # lent to every round's fit by address (lane nested-meta): alive past the run
-    slot[].plans = [res.final_plan.copy()]
-    slot[].masks = [slot[].base_masks[0]]
-    slot[].states = [res.final_state]
-    for i in range(len(res.notices)):  # driver-loop: over the member fits' notices, in fit order
-        slot[].notice_owner.append(0)
-        slot[].notice_words.append(res.notices[i].copy())
-    slot[].classes = call[].classes if classifier else 0
-    slot[].rfe_support = res.support.copy()
-    slot[].rfe_ranking = res.ranking.copy()
-    slot[].rfe_columns = res.columns.copy()
+    return res^
 
 
 def _rfe_view(slot: _SlotPtr):
@@ -7271,18 +7351,28 @@ def _rfe_view(slot: _SlotPtr):
         w.append(Float64(slot[].rfe_ranking[j]))
     for j in range(k):  # small-loop(the kept column ids)
         w.append(Float64(Int(slot[].rfe_columns[j])))
+    # lane w550-a2: a selector's fitted tail after the kept columns (RFE: none), so a saved model carries it
+    for j in range(len(slot[].rfe_tail)):  # small-loop(the selector's tail words)
+        w.append(slot[].rfe_tail[j])
     slot[].rfe_words = w^
 
 
 def _import_rfe(slot: _SlotPtr, words: _F64P, count: Int) raises:
-    """IMPORT META_BLOCK_RFE (`_rfe_view`'s layout), after META_BLOCK_NESTED (the final estimator)."""
+    """IMPORT META_BLOCK_RFE (`_rfe_view`'s layout), after META_BLOCK_NESTED (the final estimator). Lane w550-a2: a
+    selector's words carry its tail after the kept columns, and SelectFromModel / SequentialFeatureSelector may keep
+    no column (scikit-learn's selectors then transform to zero columns); RFE keeps at least one and has no tail."""
     var bad = String("member ABI: an RFE member's words are malformed")
     if count < 2:
         raise Error(bad)
     var d = Int(words[0])
     var k = Int(words[1])
-    if d < 1 or k < 1 or k > d or count != 2 + 2 * d + k:
+    var mode = _rfe_mode(slot[].words)
+    var least = 1 if mode == RFE_MODE_RFE or mode == RFE_MODE_CV else 0
+    if d < 1 or k < least or k > d or count < 2 + 2 * d + k or (mode == RFE_MODE_RFE and count != 2 + 2 * d + k):
         raise Error(bad)
+    slot[].rfe_tail = List[Float64](capacity=count - (2 + 2 * d + k))
+    for j in range(2 + 2 * d + k, count):  # small-loop(the selector's tail words)
+        slot[].rfe_tail.append(words[j])
     slot[].rfe_support = List[Float32](length=d, fill=0.0)
     slot[].rfe_ranking = List[Float32](length=d, fill=0.0)
     slot[].rfe_columns = List[Int32](length=k, fill=Int32(0))
@@ -7303,12 +7393,13 @@ def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String) raises -> List[Floa
     var rows = _rows(slot, call, name)
     var d = len(slot[].rfe_support)
     if rows.d != d:
-        raise Error("mojolearn: X has " + String(rows.d) + " features, RFE was fitted with " + String(d))
+        raise Error("mojolearn: X has " + String(rows.d) + " features, " + _rfe_class(slot[].words)
+                    + " was fitted with " + String(d))
     var n = rows.n
     var k = len(slot[].rfe_columns)
     var block = List[Float32](length=max(n * k, 1), fill=0.0)
-    if n == 0:
-        return block^
+    if n == 0 or k == 0:
+        return block^  # (lane w550-a2: a selector that kept no column transforms to n x 0)
     var order = List[Int32](length=n, fill=Int32(0))
     for i in range(n):  # small-loop(the row numbers 0 .. n-1 of the column gather, once per call)
         order[i] = Int32(i)
@@ -7342,6 +7433,18 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if call[].block != RFE_QUERY_SUPPORT and call[].block != RFE_QUERY_SUPPORT + 1:
             raise Error("member ABI: an RFE member answers queries 0 (get_support) and 1 (its indices) only, not "
                 + String(call[].block))
+        return
+    var mode = _rfe_mode(slot[].words)
+    if ((mode == RFE_MODE_FROM_MODEL or mode == RFE_MODE_SEQUENTIAL) and operation != MEMBER_OP_TRANSFORM
+            and operation != MEMBER_OP_INVERSE_TRANSFORM):
+        # lane w550-a2: SelectFromModel and SequentialFeatureSelector transform only (`_rfe_mask`)
+        member_unsupported(_rfe_class(slot[].words), operation)
+    if operation == MEMBER_OP_TRANSFORM and len(slot[].rfe_columns) == 0:
+        # a selector that kept no column (lane w550-a2): scikit-learn's transform answers X[:, []], n x 0
+        if call[].x.cols != slot[].features:
+            raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + _rfe_class(slot[].words)
+                        + " is expecting " + String(slot[].features) + " features as input.")
+        call[].out_cols = 0
         return
     var name = _name(slot[].kind)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
@@ -7433,6 +7536,9 @@ def _outputs_rfe_fitted(call: _CallPtr, slot: _SlotPtr) raises:
     elif asked == MEMBER_OP_INVERSE_TRANSFORM:
         call[].out_cols = slot[].features  # lane w520-s5: the fitted width (`_call_rfe`)
         call[].out_dtype = MEMBER_F32
+    elif len(slot[].states) == 0 or _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL:
+        # lane w550-a2: SequentialFeatureSelector keeps no estimator (transform only)
+        member_unsupported(_rfe_class(slot[].words), asked)
     else:
         var plan = slot[].plans[0].copy()
         var inner = member_call_of(plan, slot[].states[0])
@@ -7446,6 +7552,10 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
     (float32), every other operation its estimator's plan's."""
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
+        if _rfe_mode(words) != RFE_MODE_RFE:
+            # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation)
+            raise Error("NotFittedError: a " + _rfe_class(words) + " member's output width (its kept columns) is chosen "
+                        + "by its fit")
         call[].out_cols = _rfe_selected(words, max(call[].x.cols, 1))
         call[].out_dtype = MEMBER_F32
         call[].classes = classes
@@ -9222,6 +9332,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                                   len(slot[].fold_words), MEMBER_I64)
     elif block == META_BLOCK_RFE and _rfe_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].rfe_words.unsafe_ptr()), 1, len(slot[].rfe_words), MEMBER_F64)
+    elif block == META_BLOCK_RFE_TAIL and _rfe_kind(slot[].kind) and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane w550-a2: the selector's fitted tail (threshold_, RFECV's table, n_features_to_select_), by name only
+        var held = len(slot[].rfe_tail)
+        call[].dst = MemberMatrix(Int(slot[].rfe_tail.unsafe_ptr()), 1 if held > 0 else 0, held, MEMBER_F64)
     elif block == META_BLOCK_RFE_SUPPORT and _rfe_kind(slot[].kind):
         # lane p3-e1d SHARED NEED 1 (applied by lane p3-e0b)
         call[].dst = MemberMatrix(Int(slot[].rfe_support.unsafe_ptr()), 1, len(slot[].rfe_support), MEMBER_F32)
@@ -9433,8 +9547,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var wrong = count < 1 if unit else count != len(slot[].plans)
         if _search_kind(slot[].kind) or _rfe_kind(slot[].kind):
             wrong = count != 1  # the refitted best only; an RFE's final estimator
-        # a Pipeline of passthrough steps holds no nested state (lane w25-pipeline): its empty list is whole
-        var none_held = _pipe_kind(slot[].kind) and len(slot[].plans) == 0 and count == 0
+        # a Pipeline of passthrough steps holds no nested state (lane w25-pipeline): its empty list is whole; nor does
+        # a SequentialFeatureSelector (lane w550-a2: scikit-learn's keeps no fitted estimator)
+        var none_held = ((_pipe_kind(slot[].kind) and len(slot[].plans) == 0 and count == 0)
+                         or (_rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL and count == 0))
         if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
             raise Error("member ABI: a meta member imports one int64 state handle per member")
         _drop_states(slot)
