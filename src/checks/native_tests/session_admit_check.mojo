@@ -88,6 +88,18 @@ def _upload(mut s: OpsSession[HostExec], values: List[Float32], at: Int, rows: I
     return s.upload_nd(CastIn.f32_c(Int(values.unsafe_ptr()) + 4 * at, rows, cols), ShapeN.matrix(rows, cols), False)
 
 
+def _upload_t(mut s: OpsSession[HostExec], values: List[Float32], at: Int, rows: Int, cols: Int) raises -> Int:
+    """The (cols, rows) transpose of the (rows, cols) block at `at`: the fixture's (inputs, outputs) weight in
+    torch's (outputs, inputs) layout, which Session.linear takes (lane w601)."""
+    var t = List[Float32](capacity=rows * cols)
+    for c in range(cols):  # small-loop(a fixture weight's columns)
+        for r in range(rows):  # small-loop(its rows)
+            t.append(values[at + r * cols + c])
+    var h = _upload(s, t, 0, cols, rows)
+    _ = len(t)
+    return h
+
+
 def _linear(mut s: OpsSession[HostExec], sid: Int, x: Int, w: Int, b: Int, activation: String) raises -> Int:
     """`Session.linear(x, w, b, activation)` through the core admission (finals in the Python order)."""
     var finals = List[SchemaValue]()
@@ -144,9 +156,10 @@ def test_session_admit_linear() raises:
         for i in range(75):  # small-loop(the fixture's 75 parameters)
             ws.append(_bits_f32(wb[i]))
         var x = _upload(s[], xs, 0, 7, 5)
-        var w1 = _upload(s[], ws, 0, 5, 8)
+        # the fixture's weights are (inputs, outputs); Session.linear takes torch's (outputs, inputs)
+        var w1 = _upload_t(s[], ws, 0, 5, 8)
         var b1 = _upload(s[], ws, 40, 1, 8)
-        var w2 = _upload(s[], ws, 48, 8, 3)
+        var w2 = _upload_t(s[], ws, 48, 8, 3)
         var b2 = _upload(s[], ws, 72, 1, 3)
         var h = _linear(s[], sid, x, w1, b1, "relu")
         var o = _linear(s[], sid, h, w2, b2, "")
