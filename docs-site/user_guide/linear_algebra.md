@@ -26,7 +26,8 @@ y = np.asarray(linalg.cho_solve((c, low), [2, 1]))   # [0.5, 0]
 ```
 
 `solve_triangular` reads only the triangle `lower` names (the upper one by default), solves `a x = b` or, with
-`trans='T'`, `a.T x = b`, and with `unit_diagonal=True` takes the diagonal as ones. `cholesky` and `cho_factor` read
+`trans='T'`, `a.T x = b`, and with `unit_diagonal=True` takes the diagonal as ones; it also solves stacks of matrices
+of shape `(..., M, M)` against right-hand sides that broadcast as SciPy's do. `cholesky` and `cho_factor` read
 one triangle too and also factor a stack of matrices of shape `(..., M, M)`; `cho_solve` takes the pair `cho_factor`
 returns and broadcasts stacks of factors and right-hand sides as SciPy does. In other languages the pair is two
 arguments, `c` and `lower`.
@@ -38,4 +39,5 @@ order, so the answer does not depend on the device or on how many right-hand sid
 
 The computation is float32: float64 input is converted once and the result is float32. A matrix that is not
 positive definite raises `LinAlgError`, as in SciPy; so does an exactly zero diagonal in `solve_triangular`.
-`overwrite_a` and `overwrite_b` are accepted and never write your arrays.
+`overwrite_a` and `overwrite_b` are accepted and never write your arrays. With `check_finite=False` the check for an
+infinity or NaN is skipped, as in SciPy.
