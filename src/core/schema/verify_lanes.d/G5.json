@@ -934,7 +934,7 @@
      "estimator": "TruncatedSVD", "construct": {"n_components": 2, "algorithm": "randomized", "random_state": 1}, "fixture": "shared"},
 
     {"lane": "identity.x-decomp-umap-options", "old_case": "decomp.py:x-decomp-umap-options", "profile": "identity",
-     "note": "UMAP(n_components=3, init='random', metric='manhattan', local_connectivity=1.5, a=1.2, b=0.9, n_neighbors=5, n_epochs=4, random_state=3): the run-time-dimension optimizer, a random start, the manhattan kNN, local connectivity above one and given curve parameters; embedding_ digested.",
+     "note": "UMAP(n_components=3, init='random', metric='manhattan', local_connectivity=1.5, a=1.2, b=0.9, n_neighbors=5, n_epochs=4, random_state=3): the run-time-dimension optimizer, a random start, the manhattan kNN, local connectivity above one and given curve parameters; embedding_ digested, and (lane w530-t16) the fitted state's _knn_indices, _knn_dists, _sigmas and _rhos with it (the state digest reads every attribute: the manhattan k-NN and the interpolated rho of local_connectivity=1.5; their values are judged by hand on the four points of capi/tests/member_cases_w530_t16.json).",
      "estimator": "UMAP", "construct": {"n_components": 3, "init": "random", "metric": "manhattan", "local_connectivity": 1.5, "a": 1.2, "b": 0.9, "n_neighbors": 5, "n_epochs": 4, "random_state": 3}, "fixture": "shared"},
 
     {"lane": "identity.x-decomp-umap-options.multi_component", "old_case": "decomp.py:x-decomp-umap-options (init='multi_component' arm)", "profile": "identity",
