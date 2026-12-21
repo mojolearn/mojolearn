@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+"""An estimator lane's expect may state a non-finite answer (lane w601a, 2026-12-22): torch's NaN mean over no kept
+target (identity.session-torch.ce-all-ignored) is a value verify must be able to judge. JSON has no NaN, so the lane
+writes "nan" / "inf" / "-inf"; gen_member_schema.lane_expect_oracles keeps the word, gen_verify_table writes it as its
+IEEE word, and core/verify_run.mojo `_leading_check` passes a NaN expectation only against a NaN answer. Pure functions
+of their inputs; no build.
+
+    python3 -m pytest -q tools/tests/test_gen_lane_expect_nonfinite.py
+"""
+import importlib.util
+import math
+import struct
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OPS = ROOT / "tools" / "ops"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, OPS / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+GEN = _load("gen_member_schema")
+TABLE = _load("gen_verify_table")
+
+
+def test_a_nan_and_the_infinities_are_accepted_as_words():
+    got = GEN.lane_expect_oracles({"values": ["nan", "inf", "-inf", 1], "atol": 0.0})
+    assert got == [{"values": ["nan", "inf", "-inf", 1.0], "atol": 0.0}]
+
+
+def test_a_list_of_oracles_keeps_each_atol():
+    got = GEN.lane_expect_oracles([{"values": [0.5], "atol": 1e-6}, {"values": ["nan"]}])
+    assert got == [{"values": [0.5], "atol": 1e-6}, {"values": ["nan"], "atol": 0.0}]
+
+
+def test_other_words_and_shapes_are_refused():
+    for bad in ({"values": ["NaN"], "atol": 0}, {"values": [True], "atol": 0}, {"values": [], "atol": 0},
+                {"values": [1.0], "atol": -1}, {"values": [1.0], "tolerance": 0}, [], "nan"):
+        assert GEN.lane_expect_oracles(bad) is None, bad
+
+
+def test_the_table_writes_the_nan_as_its_ieee_word():
+    lines = TABLE.oracle_lines(["nan"], 0.0)
+    word = struct.unpack("<Q", struct.pack("<d", math.nan))[0]
+    assert "    lane.expect_values.append(Float64(_bits64(UInt64(%d))))" % word in lines
+
+
+def test_the_verify_judge_passes_a_nan_only_against_a_nan():
+    text = (ROOT / "src" / "core" / "verify_run.mojo").read_text()
+    assert "var nan_ok = isnan(want) and isnan(got)" in text
+    assert "if not nan_ok and got != want and not (abs(got - want) <= tol):" in text
