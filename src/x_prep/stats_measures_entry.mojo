@@ -80,7 +80,7 @@ from x_prep.blocked import XB
 from x_prep.stats_tests_run import st_tail_tasks, ST_TAIL_CHUNK
 from x_prep.stats_measures import (
     SM_GATHER, SM_SCATTER, SM_PEARSON, SM_PEARSON_FIN, SM_SPEAR, SM_SPEAR_FIN, SM_M34, SM_M34_FIN, SM_ZSCALE,
-    SM_ZSCORE, SM_ANOVA, SM_CT_MARGIN, SM_CT_PEARSON, SM_CT_LOG, SM_CT_MODLOG, SM_CT_POW, SM_FSUM, SM_KT_PAIR,
+    SM_ZSCORE, SM_ANOVA, SM_ANOVA_WELCH, SM_CT_MARGIN, SM_CT_PEARSON, SM_CT_LOG, SM_CT_MODLOG, SM_CT_POW, SM_FSUM, SM_KT_PAIR,
     SM_I64_FOLD, SM_IQR, SM_PAIRMASK, SM_CS_COUNT, SM_CS_MEAN, SM_CS_VAR, SM_CS_MIN, SM_CS_MAX, SM_CS_ROWS, SM_KT_REC,
     SM_SP_REC, SM_SP_OUT,
 )
@@ -1300,8 +1300,9 @@ def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         tab.append(nj)
     var tw = prog.put_ints(tab)
     var res = prog.alloc(3 * d)
-    prep_program_stage(prog.program, SM_ANOVA, d, cs, k, d, tw, 1 if q[_Q_EQUAL_VAR] != 0 else 0,
-                       1 if policy == _NP_OMIT else 0, res)
+    # the classic or Welch's formula is the stage's op word (a compile-time choice in the unit)
+    var anova_kind = SM_ANOVA if q[_Q_EQUAL_VAR] != 0 else SM_ANOVA_WELCH
+    prep_program_stage(prog.program, anova_kind, d, cs, k, d, tw, 0, 1 if policy == _NP_OMIT else 0, res)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if policy == _NP_RAISE:

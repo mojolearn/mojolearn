@@ -50,7 +50,7 @@ from x_linear.spearman import sp_term, sp_split_add, sp_carry
 from checks.numerics import ftz
 
 #: The op range of these units: right after the statistics tests' (x_prep/stats_tests.mojo ST_BASE 400 .. 430), the last
-#: kinds of the stage table (x_prep/stats_tests.mojo's ST_N covers them: ST_BASE + ST_N = SM_BASE + SM_N = 451 < 512, so
+#: kinds of the stage table (x_prep/stats_tests.mojo's ST_N covers them: ST_BASE + ST_N = SM_BASE + SM_N = 452 < 512, so
 #: the device's binary stage split keeps its nine compares).
 comptime SM_BASE = 430
 comptime SM_GATHER = SM_BASE + 0
@@ -76,7 +76,9 @@ comptime SM_KT_PAIR = SM_BASE + 17
 comptime SM_I64_FOLD = SM_BASE + 18
 comptime SM_IQR = SM_BASE + 19
 comptime SM_PAIRMASK = SM_BASE + 20
-comptime SM_N = 21
+#: Welch's ANOVA (f_oneway's equal_var=False), its own kind: a compile-time choice of formula
+comptime SM_ANOVA_WELCH = SM_BASE + 21
+comptime SM_N = 22
 
 #: the column statistics' rows (x_prep/blocked.mojo colb_fold / colb_var: count, mean, population variance, minimum,
 #: maximum, max |x|), `ld` words each
@@ -400,14 +402,16 @@ def sm_zscore_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- f_oneway
 
 
-def sm_anova_unit(t: Int, f: FP, q: IP):
-    """q = [CS, k, d, TAB, EQV, OMIT, RES]; t = feature c. CS: the k samples' column statistics, SM_CS_ROWS rows of d
+@always_inline
+def _anova[WELCH: Bool](t: Int, f: FP, q: IP):
+    """q = [CS, k, d, TAB, -, OMIT, RES]; t = feature c. CS: the k samples' column statistics, SM_CS_ROWS rows of d
     words each, sample j at CS + j SM_CS_ROWS d; TAB (int words, 3 per sample): its sum-of-squares partials' offset
-    (x_prep/blocked.mojo colb_ss: nb rows of d), its nb, its rows. The one-way ANOVA F (EQV != 0: f_classif's
+    (x_prep/blocked.mojo colb_ss: nb rows of d), its nb, its rows. The one-way ANOVA F (WELCH False: f_classif's
     `anova_between` / `anova_f`, the within sum the samples' squared deviations about their own means folded blocks
-    ascending, samples ascending) or Welch's (EQV == 0, SciPy's formula, groups ascending), then SciPy's exact rules:
-    +inf where every sample is constant, NaN where every value is the same. RES rows of d: F, dfn, dfd. NaN for a
-    feature holding a NaN (omit 0), a sample with no value, or every sample of one value (SciPy's too-small rules)."""
+    ascending, samples ascending) or Welch's (WELCH True, SciPy's formula, groups ascending: a compile-time choice of
+    formula, the op word), then SciPy's exact rules: +inf where every sample is constant, NaN where every value is the
+    same. RES rows of d: F, dfn, dfd. NaN for a feature holding a NaN (omit 0), a sample with no value, or every sample
+    of one value (SciPy's too-small rules)."""
     var k = p(q, 1)
     var d = p(q, 2)
     var cs = p(q, 0)
@@ -448,7 +452,7 @@ def sm_anova_unit(t: Int, f: FP, q: IP):
     var dfn = Float32(k - 1)
     var dfd = canonical_nan()
     if not nan_feature and not empty and not all_one:
-        if p(q, 4) != 0:
+        comptime if not WELCH:
             var ssb = anova_between(f, cs + t, stride, cs + SM_CS_MEAN * d + t, stride, k, total)
             var ssw = Float32(0)
             for j in range(k):  # small-loop(the samples)
@@ -502,6 +506,16 @@ def sm_anova_unit(t: Int, f: FP, q: IP):
     _put(f, res + t, fv)
     _put(f, res + d + t, dfn)
     _put(f, res + 2 * d + t, dfd)
+
+
+def sm_anova_unit(t: Int, f: FP, q: IP):
+    """The classic one-way ANOVA (`_anova[False]`)."""
+    _anova[False](t, f, q)
+
+
+def sm_anova_welch_unit(t: Int, f: FP, q: IP):
+    """Welch's ANOVA (`_anova[True]`)."""
+    _anova[True](t, f, q)
 
 
 # ---------------------------------------------------------------- chi2_contingency
@@ -774,3 +788,5 @@ def run_sm_unit[OP: Int](t: Int, f: FP, q: IP):
         sm_iqr_unit(t, f, q)
     comptime if OP == SM_PAIRMASK:
         sm_pairmask_unit(t, f, q)
+    comptime if OP == SM_ANOVA_WELCH:
+        sm_anova_welch_unit(t, f, q)
