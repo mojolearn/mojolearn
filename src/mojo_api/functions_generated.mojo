@@ -253,7 +253,7 @@ comptime FN_COVARIANCE_LOG_LIKELIHOOD = "covariance.log_likelihood"
 comptime FN_COVARIANCE_FAST_MCD = "covariance.fast_mcd"
 #: Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.
 comptime FN_CROSS_VENDOR_ORDERED_FOLD = "cross_vendor.ordered_fold"
-#: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+#: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
 comptime FN_CROSS_VENDOR_STATE_HASH = "cross_vendor.state_hash"
 #: Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
 comptime FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS = "sparse.csgraph.connected_components"
@@ -871,6 +871,8 @@ comptime FN_VERIFICATION_MODEL = "verification.model"
 comptime FN_NEIGHBORS_KNEIGHBORS_GRAPH = "neighbors.kneighbors_graph"
 #: The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
 comptime FN_NEIGHBORS_RADIUS_NEIGHBORS_GRAPH = "neighbors.radius_neighbors_graph"
+#: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+comptime FN_NEIGHBORS_SORT_GRAPH_BY_ROW_VALUES = "neighbors.sort_graph_by_row_values"
 #: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 comptime FN_NEURALOPS_GCN_CONV = "neuralops.gcn_conv"
 #: The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
@@ -1018,8 +1020,6 @@ comptime FN_PORTFOLIO_CVAR_EFFICIENT_RETURN = "portfolio.cvar_efficient_return"
 comptime FN_PORTFOLIO_CVAR_EFFICIENT_RISK = "portfolio.cvar_efficient_risk"
 #: The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
 comptime FN_PORTFOLIO_CVAR_EFFICIENT_FRONTIER = "portfolio.cvar_efficient_frontier"
-#: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
-comptime FN_RANKDATA = "rankdata"
 #: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
 comptime FN_RANK_GENES_GROUPS = "rank_genes_groups"
 #: Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).
@@ -1118,8 +1118,6 @@ comptime FN_POPULATION_STABILITY_INDEX = "population_stability_index"
 comptime FN_CHARACTERISTIC_STABILITY_INDEX = "characteristic_stability_index"
 #: characteristic_stability_index's edges is Python's list of arrays: FunctionOutputs.list("edges").
 #: characteristic_stability_index's n_bins is the core's sizes of a cut output: not offered (the core leaves it out).
-#: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
-comptime FN_KS_2SAMP = "ks_2samp"
 #: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
 comptime FN_SCORECARD_KS = "scorecard_ks"
 #: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
@@ -1314,23 +1312,47 @@ comptime FN_SPECIAL_GDTRC = "special.gdtrc"
 #: Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
 comptime FN_SPECIAL_LOG_NDTR = "special.log_ndtr"
 #: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
-comptime FN_MANNWHITNEYU = "mannwhitneyu"
+comptime FN_STATS_MANNWHITNEYU = "stats.mannwhitneyu"
 #: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
-comptime FN_RANKSUMS = "ranksums"
+comptime FN_STATS_RANKSUMS = "stats.ranksums"
 #: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
-comptime FN_WILCOXON = "wilcoxon"
+comptime FN_STATS_WILCOXON = "stats.wilcoxon"
 #: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
-comptime FN_TTEST_IND = "ttest_ind"
+comptime FN_STATS_TTEST_IND = "stats.ttest_ind"
 #: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
-comptime FN_TTEST_REL = "ttest_rel"
+comptime FN_STATS_TTEST_REL = "stats.ttest_rel"
 #: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
-comptime FN_TTEST_1SAMP = "ttest_1samp"
+comptime FN_STATS_TTEST_1SAMP = "stats.ttest_1samp"
 #: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
-comptime FN_FALSE_DISCOVERY_CONTROL = "false_discovery_control"
+comptime FN_STATS_FALSE_DISCOVERY_CONTROL = "stats.false_discovery_control"
 #: Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
-comptime FN_MULTIPLETESTS = "multipletests"
+comptime FN_STATS_MULTIPLETESTS = "stats.multipletests"
 #: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
-comptime FN_TTEST_CONFIDENCE_INTERVAL = "ttest_confidence_interval"
+comptime FN_STATS_TTEST_CONFIDENCE_INTERVAL = "stats.ttest_confidence_interval"
+#: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+comptime FN_STATS_RANKDATA = "stats.rankdata"
+#: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+comptime FN_STATS_KS_2SAMP = "stats.ks_2samp"
+#: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+comptime FN_STATS_PEARSONR = "stats.pearsonr"
+#: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+comptime FN_STATS_PEARSONR_CONFIDENCE_INTERVAL = "stats.pearsonr_confidence_interval"
+#: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+comptime FN_STATS_SPEARMANR = "stats.spearmanr"
+#: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+comptime FN_STATS_KENDALLTAU = "stats.kendalltau"
+#: One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
+comptime FN_STATS_F_ONEWAY = "stats.f_oneway"
+#: Chi-square test of independence of variables in a contingency table (scipy.stats.chi2_contingency). The expected frequencies are the product of the table's marginal sums over the total to the power ndim - 1; with one degree of freedom and correction=True Yates' correction moves each observed count up to 0.5 towards its expected count; the statistic is the power divergence of lambda_ (Pearson's chi-square by default, or 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read' or any power) and the p-value its chi-square tail with dof = size - sum(shape) + ndim - 1 degrees of freedom. The table may have any number of dimensions. The counts are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: chi2_contingency([[10, 10, 20], [20, 20, 20]]) has statistic 2.7778, pvalue 0.2494, dof 2 and expected_freq [[12, 12, 16], [18, 18, 24]].
+comptime FN_STATS_CHI2_CONTINGENCY = "stats.chi2_contingency"
+#: Compute several descriptive statistics of the passed array (scipy.stats.describe): the number of observations, the minimum and maximum, the mean, the variance with ddof, the skewness and the (Fisher) kurtosis, bias-corrected when bias=False, along axis. minmax is one array whose first row is the minimum and second the maximum, so mn, mx = result.minmax unpacks as SciPy's tuple does. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the variance, skewness and kurtosis are finished in float64. Example: describe(numpy.arange(10)) has nobs 10, minmax (0, 9), mean 4.5, variance 9.1667, skewness 0 and kurtosis -1.2242.
+comptime FN_STATS_DESCRIBE = "stats.describe"
+#: Compute the standard error of the mean (scipy.stats.sem): the standard deviation with ddof over the square root of the number of observations, along axis; NaN for a slice of at most one value. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: sem(numpy.arange(20).reshape(5, 4)) is [2.8284, 2.8284, 2.8284, 2.8284].
+comptime FN_STATS_SEM = "stats.sem"
+#: Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+comptime FN_STATS_IQR = "stats.iqr"
+#: Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
+comptime FN_STATS_ZSCORE = "stats.zscore"
 #: Cumulative distribution function of the beta distribution, as scipy.stats.beta.cdf(x, a, b, loc=0, scale=1): betainc(a, b, (x - loc) / scale), 0 below the support and 1 above, elementwise over the broadcast, float64. The same bits on every device. Example: stats.beta.cdf(0.5, 2.0, 2.0) is 0.5.
 comptime FN_STATS_BETA_CDF = "stats.beta.cdf"
 #: Survival function (1 - cdf) of the beta distribution, as scipy.stats.beta.sf(x, a, b, loc=0, scale=1): betaincc computed directly. Example: stats.beta.sf(0.25, 2.0, 2.0) is 1 - (3/16 - 2/64) = 0.84375.
