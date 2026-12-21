@@ -1,12 +1,12 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
-index 7906375366..217efa8dde 100644
+index 2516c2da20..3921606cbe 100644
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -1276,7 +1276,7 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
- def _qr_diag_signs(mut kit: LinKit, r: Int, k: Int) raises -> Int:
+@@ -1281,7 +1281,7 @@ def _qr_diag_signs(mut kit: LinKit, r: Int, k: Int) raises -> Int:
      """lane w530-t13: -1 where R's diagonal entry i < k is negative, else +1 (zero, NaN and -0.0 keep their row):
      a 1 x k matrix, the kit's strided diagonal through `neg_signs` (two elementwise launches; once per call)."""
--    return kit.neg_signs(kit.strided(r, k, kit.c(r) + 1, 0))
+     var diagonal = kit.strided(r, k, kit.c(r) + 1, 0)
+-    return kit.neg_signs(diagonal)
 +    return kit.constant(1.0, 1, k)  # SABOTAGE qr-signs-kept (lane w530-t13): no flip, R keeps the Householder signs
  
  
