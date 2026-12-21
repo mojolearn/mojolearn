@@ -235,7 +235,9 @@ static int64_t mc_dtype_code(const char *word) {
         {"C128", MOJOLEARN_DTYPE_C128}, {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"BOOL", MOJOLEARN_DTYPE_BOOL},
         /* 2026-12-15: every word of DTYPES (models.safetensors.widen_f16's F16 input was "a dtype this runner does not
            know"): F16 written from its values as half bits (cr_f16_bits), DATETIME_NS as int64 words */
-        {"F16", MOJOLEARN_DTYPE_F16}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};
+        {"F16", MOJOLEARN_DTYPE_F16}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS},
+        /* lane w560-array-params: the 2-byte integers (a shaped value's element type; mc_store writes them) */
+        {"I16", MOJOLEARN_DTYPE_I16}, {"U16", MOJOLEARN_DTYPE_U16}};
     for (size_t k = 0; word && k < sizeof table / sizeof table[0]; k++)
         if (!strcmp(word, table[k].word)) return table[k].code;
     return -1;
@@ -2694,7 +2696,10 @@ static int mc_word_known(const char *word) {
         "table",
         /* a TEXT array's values given as bytes (mc_text_hex), and an integer array lent with
            MOJOLEARN_STRIDED_INT_NA (mc_strided_word) */
-        "text_hex", "int_na"};
+        "text_hex", "int_na",
+        /* lane w560-array-params: an array / integers call value of a stated shape and element type, one strided
+           descriptor (mc_shaped_value) */
+        "shaped_value"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;
