@@ -46,7 +46,10 @@ def _bootstrap_run(
     dp: MutPointer[Float32, MutUntrackedOrigin],
     sdp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    prior_at: Int,
+    n_prior: Int,
 ) raises:
+    # lane w602 (T2): bootstrap_result's n_prior values first; both distributions hold n_prior + n_resamples
     var r = host_bootstrap(
         x,
         n,
@@ -59,9 +62,11 @@ def _bootstrap_run(
         alternative,
         q_or_prop,
         r_first,
+        prior_at,
+        n_prior,
     )
-    copy_f32(r.distribution.unsafe_ptr(), dp, n_resamples)
-    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_resamples)
+    copy_f32(r.distribution.unsafe_ptr(), dp, n_prior + n_resamples)
+    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
     sp.unsafe_store(1, Float64(r.standard_error))
     sp.unsafe_store(2, Float64(r.interval.low))
@@ -84,13 +89,15 @@ def _bootstrap_unpaired_run(
     dp: MutPointer[Float32, MutUntrackedOrigin],
     sdp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    prior_at: Int,
+    n_prior: Int,
 ) raises:
     var r = host_bootstrap_unpaired(
         x, n_x, y, n_y, n_resamples, seed, method, confidence_level,
-        alternative, r_first,
+        alternative, r_first, prior_at, n_prior,
     )
-    copy_f32(r.distribution.unsafe_ptr(), dp, n_resamples)
-    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_resamples)
+    copy_f32(r.distribution.unsafe_ptr(), dp, n_prior + n_resamples)
+    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
     sp.unsafe_store(1, Float64(r.standard_error))
     sp.unsafe_store(2, Float64(r.interval.low))
@@ -109,9 +116,11 @@ def _permutation_run(
     r_first: Int,
     np_: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    exact: Int,
 ) raises:
+    # lane w602 (T2): exact > 0, SciPy's exact test (n_resamples is then its count)
     var r = host_permutation_test(
-        x, y, statistic, n_resamples, seed, alternative, r_first
+        x, y, statistic, n_resamples, seed, alternative, r_first, exact
     )
     copy_f32(r.null_distribution.unsafe_ptr(), np_, n_resamples)
     sp.unsafe_store(0, Float64(r.observed))
@@ -130,8 +139,9 @@ def _permutation_samples_run(
     r_first: Int,
     np_: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    exact: Int,
 ) raises:
-    var r = host_permutation_samples(x, y, n_y > 0, n_resamples, seed, alternative, r_first)
+    var r = host_permutation_samples(x, y, n_y > 0, n_resamples, seed, alternative, r_first, exact)
     copy_f32(r.null_distribution.unsafe_ptr(), np_, n_resamples)
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))
