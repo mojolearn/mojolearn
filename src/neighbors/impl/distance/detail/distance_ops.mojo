@@ -191,8 +191,26 @@ from checks.numerics import (
     identical_sqrt,
 )
 from core.pinned_reduce import pinned_block_sum
-from astro.geodesy import haversine
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+# lane w530-t3: THE ONE pairwise distance body (distance_cells.mojo); the cuVS step names are re-exported from here
+from neighbors.impl.distance.detail.distance_cells import (
+    l2_unexp_core,
+    l1_core,
+    linf_core,
+    lp_unexp_core,
+    lp_unexp_epilog,
+    lp_one_over,
+    inner_product_core,
+    sqeuclidean_rows,
+    cityblock_rows,
+    chebyshev_rows,
+    minkowski_rows,
+    cosine_rows,
+    canberra_rows,
+    braycurtis_rows,
+    jensenshannon_rows,
+    haversine_rows,
+)
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 
@@ -454,77 +472,22 @@ def cosine_zero_norm_row_ptr(
 # ===========================================================================
 # THE OP CORES AND EPILOGUES. One function per cuVS `core()` / `epilog()`.
 #
-# The three unexpanded cores below MOVED HERE from
-# `kde/impl/distance/distance_ops.mojo` on 2026-09-01, body for body and
-# comment for comment. Nothing about their arithmetic changed and
-# `check-kde`'s device hashes are the proof; that lane now imports them.
+# The unexpanded cores (`l2_unexp_core`, `l1_core`, `linf_core`,
+# `lp_unexp_core`, `lp_unexp_epilog`) and `inner_product_core` MOVED to
+# `distance_cells.mojo` on 2026-12-20 (lane w530-t3), statement for statement,
+# with every row body of every metric: the ONE pairwise distance body the
+# public functions, this file's kernel, KDE, x_cluster, x_decomp, x_neighbors,
+# covariance and the GP host column call. They are imported here so every
+# existing `from ...distance_ops import l1_core` keeps reading the same
+# function (no second spelling).
+#
+# `cosine_epilog` and `l2_exp_epilog` below are the EXPANDED forms (a dot
+# product over precomputed norms): another formula and another rounding than
+# distance_cells.mojo's by-difference rows, kept beside them because the tiled
+# k-NN and the norm-based arms of this file's kernel do the steps differently
+# (AGENTS.md "One body per operation", the exception);
+# neighbors/checks/metric_check.mojo compares them with a float64 reference.
 # ===========================================================================
-
-
-@always_inline
-def l2_unexp_core(acc: Float32, x: Float32, y: Float32) -> Float32:
-    """`l2_unexp.cuh:62-63`. `diff = x - y; acc += diff * diff`."""
-    var diff = ftz(x - y)
-    return ftz(identical_mul_add(diff, diff, acc))
-
-
-@always_inline
-def l1_core(acc: Float32, x: Float32, y: Float32) -> Float32:
-    """`l1.cuh:32`. `acc += abs(x - y)`."""
-    return ftz(acc + abs(ftz(x - y)))
-
-
-@always_inline
-def linf_core(acc: Float32, x: Float32, y: Float32) -> Float32:
-    """`l_inf.cuh:33-34`. `diff = abs(x - y); acc = max(acc, diff)`.
-
-    Written as their `max`: the larger survives, and on a tie either one
-    (they are the same bits -- both non-negative, so no zero-sign
-    question). IDENTITY_PATHS row 39 carries the full argument; the strict
-    `>` is load-bearing and `kde/checks/kde_check.mojo::
-    check_kde_row39_signed_zero_rowmax` is its gate.
-    """
-    var diff = abs(ftz(x - y))
-    if diff > acc:  # row 39: strict `>`, operands non-negative
-        return diff
-    return acc
-
-
-@always_inline
-def inner_product_core(acc: Float32, x: Float32, y: Float32) -> Float32:
-    """`cosine.cuh:68` and `l2_exp.cuh`'s core, which are the same
-    statement: `acc += x * y`.
-
-    ONE multiply-add, pinned for row 9. This is also the arithmetic
-    `neighbors/checks/pinned_distance_tile.mojo:99` spells inline for the
-    expanded L2 arm; that file is left alone rather than re-pointed here,
-    because it is a gated IDENTICAL path and its bits are cited by name in
-    IDENTITY_PATHS row 24. When someone re-gates it, this is the call it
-    should make.
-    """
-    return ftz(identical_mul_add(x, y, acc))
-
-
-@always_inline
-def lp_unexp_core(
-    acc: Float32, x: Float32, y: Float32, p: Float32
-) -> Float32:
-    """`lp_unexp.cuh:56-57`. `diff = abs(x - y); acc += pow(diff, p)`.
-
-    `identical_pow(0, p)` is `0` for every `p > 0` (`portable_powf`'s
-    explicit zero branch), which is the value the mathematics wants and is
-    NOT what `exp(p * log(0)) = exp(-inf)` would give if the branch were
-    missing. `p > 0` is guaranteed by `validate_metric_arg`.
-    """
-    var diff = abs(ftz(x - y))
-    return ftz(acc + ftz(identical_pow(diff, p)))
-
-
-@always_inline
-def lp_unexp_epilog(acc: Float32, one_over_p: Float32) -> Float32:
-    """`lp_unexp.cuh:72`. `acc = pow(acc, 1/p)`, with `one_over_p` formed
-    ONCE by the caller exactly as their `:67` does."""
-    return ftz(identical_pow(acc, one_over_p))
 
 
 @always_inline
@@ -649,10 +612,10 @@ def extra_metric_cell(
                      returned distances back, exactly
       Canberra       sum |x - y| / (|x| + |y|) over the features where the
                      denominator is not zero (`canberra.cuh`)
-      Correlation    1 - (x - mx).(y - my) / sqrt(|x - mx|^2 |y - my|^2),
-                     the means from an ascending sum over k (scipy's
-                     spelling, two passes); a zero-variance row gives 1.0
-                     (theirs is 0/0, NaN: DEVIATION 5218)
+      Correlation    1 - (x - mx).(y - my) / (|x - mx| |y - my|), the means
+                     from an ascending sum over k (scipy's spelling, two
+                     passes), clipped to [0, 2]; a zero-variance row gives
+                     1.0 (theirs is 0/0, NaN: DEVIATION 5218)
       BrayCurtis     sum |x - y| / sum |x + y| (scipy); 0/0 gives 0.0 and
                      n/0 gives +inf (DEVIATION 5218)
       JensenShannon  sqrt(0.5 sum -x (log m - log x) - y (log m - log y)),
@@ -660,93 +623,38 @@ def extra_metric_cell(
                      (`jensen_shannon.cuh`, no row normalization); a
                      negative total from rounding is clamped at 0 before the
                      sqrt so no vendor NaN is written (DEVIATION 5218)
+
+    Lane w530-t3 (2026-12-20): every arm but the inner product is a row
+    body of distance_cells.mojo (the one body the public `cdist` /
+    `pairwise_distances` run too), with the defined values of the search
+    (`undef_nan` False) and cuVS' unnormalized Jensen-Shannon. BITS CHANGE for
+    correlation (the product of the two roots, SciPy's cosine of the centred
+    rows, and the [0, 2] clip, where this cell took the root of the product).
     """
+    var xo = i * k
+    var yo = j * k
     if metric == DIST_INNER_PRODUCT:
         var acc = Float32(0.0)
         for f in range(k):
             acc = inner_product_core(
-                acc, ftz(x.unsafe_load(i * k + f)), ftz(y.unsafe_load(j * k + f))
+                acc, ftz(x.unsafe_load(xo + f)), ftz(y.unsafe_load(yo + f))
             )
         # `0 - acc`, not `-acc`: a zero product selects as +0.0 on every
         # selector (a -0.0 would sort below +0.0 by bits and not by value)
         return ftz(Float32(0.0) - acc)
     if metric == DIST_CANBERRA:
-        var acc = Float32(0.0)
-        for f in range(k):
-            var xv = ftz(x.unsafe_load(i * k + f))
-            var yv = ftz(y.unsafe_load(j * k + f))
-            var add = ftz(abs(xv) + abs(yv))
-            if add != Float32(0.0):
-                acc = ftz(acc + ftz(identical_div(abs(ftz(xv - yv)), add)))
-        return acc
+        return canberra_rows[False](x, xo, y, yo, k, x)
     if metric == DIST_BRAY_CURTIS:
-        var num = Float32(0.0)
-        var den = Float32(0.0)
-        for f in range(k):
-            var xv = ftz(x.unsafe_load(i * k + f))
-            var yv = ftz(y.unsafe_load(j * k + f))
-            num = ftz(num + abs(ftz(xv - yv)))
-            den = ftz(den + abs(ftz(xv + yv)))
-        if den == Float32(0.0):
-            if num == Float32(0.0):
-                return Float32(0.0)
-            return bitcast[DType.float32](UInt32(0x7F800000))
-        return ftz(identical_div(num, den))
+        return braycurtis_rows[False](x, xo, y, yo, k, x, False)
     if metric == DIST_CORRELATION_EXPANDED:
-        var sx = Float32(0.0)
-        var sy = Float32(0.0)
-        for f in range(k):
-            sx = ftz(sx + ftz(x.unsafe_load(i * k + f)))
-            sy = ftz(sy + ftz(y.unsafe_load(j * k + f)))
-        var kf = Float32(k)
-        var mx = ftz(identical_div(sx, kf))
-        var my = ftz(identical_div(sy, kf))
-        var sxy = Float32(0.0)
-        var sxx = Float32(0.0)
-        var syy = Float32(0.0)
-        for f in range(k):
-            var dx = ftz(ftz(x.unsafe_load(i * k + f)) - mx)
-            var dy = ftz(ftz(y.unsafe_load(j * k + f)) - my)
-            sxy = ftz(identical_mul_add(dx, dy, sxy))
-            sxx = ftz(identical_mul_add(dx, dx, sxx))
-            syy = ftz(identical_mul_add(dy, dy, syy))
-        var den = ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))
-        if den == Float32(0.0):
-            return Float32(1.0)
-        return ftz(Float32(1.0) - ftz(identical_div(sxy, den)))
+        return cosine_rows[True, False](x, xo, y, yo, k, x, False)
     if metric == DIST_JENSEN_SHANNON:
-        var acc = Float32(0.0)
-        for f in range(k):
-            var xv = ftz(x.unsafe_load(i * k + f))
-            var yv = ftz(y.unsafe_load(j * k + f))
-            var m = ftz(identical_mul(Float32(0.5), ftz(xv + yv)))
-            var lm = Float32(0.0)
-            if m != Float32(0.0):
-                lm = ftz(identical_log(m))
-            var lx = Float32(0.0)
-            if xv != Float32(0.0):
-                lx = ftz(identical_log(xv))
-            var ly = Float32(0.0)
-            if yv != Float32(0.0):
-                ly = ftz(identical_log(yv))
-            var tx = ftz(identical_mul(-xv, ftz(lm - lx)))
-            var ty = ftz(identical_mul(-yv, ftz(lm - ly)))
-            acc = ftz(acc + ftz(tx + ty))
-        var half = ftz(identical_mul(Float32(0.5), acc))
-        if not (half > Float32(0.0)):
-            return Float32(0.0)
-        return ftz(identical_sqrt(half))
+        return jensenshannon_rows[False](x, xo, y, yo, k)
     if metric == DIST_HAVERSINE:
         # fast-kernels2 (2026-12-07): scikit-learn's / cuVS's haversine on
         # (latitude, longitude) in radians, exactly two features (refused
-        # otherwise at the search's entry): 2 asin(sqrt(h)), h = sin^2(dlat/2)
-        # + cos lat1 cos lat2 sin^2(dlon/2), h clamped to 1. The body is
-        # astro/geodesy.mojo `haversine` at radius 1 (one body per operation).
-        return haversine(
-            ftz(x.unsafe_load(i * k)), ftz(x.unsafe_load(i * k + 1)),
-            ftz(y.unsafe_load(j * k)), ftz(y.unsafe_load(j * k + 1)),
-            Float32(1.0),
-        )
+        # otherwise at the search's entry)
+        return haversine_rows(x, xo, y, yo)
     return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
@@ -825,34 +733,21 @@ def metric_distance_kernel(
     var metric = Int(metric_in)
 
     var acc = Float32(0.0)
+    var xo = i * k
+    var yo = j * k
 
+    # lane w530-t3: the four unexpanded arms are distance_cells.mojo's row
+    # bodies (the same statements they spelled here, so no bit moves)
     if metric == DIST_L1:
-        for f in range(k):
-            acc = l1_core(
-                acc,
-                ftz(x.unsafe_load(i * k + f)),
-                ftz(y.unsafe_load(j * k + f)),
-            )
-        dist.unsafe_store(idx, acc)
+        dist.unsafe_store(idx, cityblock_rows[False](x, xo, y, yo, k, x))
         return
 
     if metric == DIST_LINF:
-        for f in range(k):
-            acc = linf_core(
-                acc,
-                ftz(x.unsafe_load(i * k + f)),
-                ftz(y.unsafe_load(j * k + f)),
-            )
-        dist.unsafe_store(idx, acc)
+        dist.unsafe_store(idx, chebyshev_rows[False](x, xo, y, yo, k, x))
         return
 
     if metric == DIST_L2_UNEXPANDED or metric == DIST_L2_SQRT_UNEXPANDED:
-        for f in range(k):
-            acc = l2_unexp_core(
-                acc,
-                ftz(x.unsafe_load(i * k + f)),
-                ftz(y.unsafe_load(j * k + f)),
-            )
+        acc = sqeuclidean_rows(x, xo, y, yo, k)
         # `l2_unexp.cuh:74-80`: the epilog applies sqrt only for the
         # `L2SqrtUnexpanded` tag.
         if metric == DIST_L2_SQRT_UNEXPANDED:
@@ -861,19 +756,9 @@ def metric_distance_kernel(
         return
 
     if metric == DIST_LP_UNEXPANDED:
-        var p = metric_arg_in
-        for f in range(k):
-            acc = lp_unexp_core(
-                acc,
-                ftz(x.unsafe_load(i * k + f)),
-                ftz(y.unsafe_load(j * k + f)),
-                p,
-            )
-        # `:67`: `one_over_p` is formed ONCE, and here that is once per
-        # cell rather than once per register tile. Same value, same bits:
-        # it is a pure function of `p`.
-        var one_over_p = ftz(identical_div(Float32(1.0), p))
-        dist.unsafe_store(idx, lp_unexp_epilog(acc, one_over_p))
+        # `:67`: `one_over_p` is formed ONCE per cell (a pure function of
+        # `p`), inside `minkowski_rows`.
+        dist.unsafe_store(idx, minkowski_rows[False](x, xo, y, yo, k, metric_arg_in, x))
         return
 
     if (
