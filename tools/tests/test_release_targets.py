@@ -28,8 +28,12 @@ def test_the_list_is_consistent_and_every_reader_sees_the_same_columns():
     assert RT.targets("linux") == ("sm_75", "sm_80", "sm_89", "gfx942") and RT.targets("macos") == ("metal",)
     assert RT.vendors() == ("metal", "cuda", "hip") and RT.vendors("linux") == ("cuda", "hip")
     assert RT.vendor_targets("linux", "cuda") == ("sm_75", "sm_80", "sm_89")
-    # the release's columns: cpu and ONE per vendor
-    assert list(RT.verify_columns()) == ["cpu", "metal", "cuda", "hip"]
+    # the release's columns: the CPU columns (x86-64 Linux, Apple Arm: lane w525) and ONE per vendor
+    assert list(RT.verify_columns()) == ["cpu", "cpu-arm64-macos", "metal", "cuda", "hip"]
+    assert RT.verify_columns()["cpu-arm64-macos"] == RT.verify_columns()["cpu"] == ("host", "mojolearn_core")
+    assert RT.runner_columns() == ("cpu-arm64-macos",) and RT.REFERENCE_COLUMN == "cpu"
+    assert [RT.column_platform(w) for w in RT.verify_columns()] == ["linux", "macos", "macos", "linux", "linux"]
+    assert RT.is_cpu_column("cpu-arm64-macos") and RT.is_cpu_column("cpu") and not RT.is_cpu_column("metal")
     assert RT.verify_library("cuda") == "mojolearn_core_sm_80_identical"       # the PTX library most NVIDIA cards run
     # the tools that hold the columns read them from here (one list, no second copy to drift)
     import sys
@@ -43,7 +47,25 @@ def test_the_list_is_consistent_and_every_reader_sees_the_same_columns():
     assert column_records.COLUMN_TARGETS == {w: (t, "identical") for w, (t, _l) in RT.verify_columns().items()}
     assert {w: row[2] for w, row in release_core_columns.COLUMNS.items()} == {
         w: lib for w, (_t, lib) in RT.verify_columns().items()}
-    assert set(verdict_table._DEVICE_TABLE_OF) == set(words) - {"cpu"}
+    assert set(verdict_table._DEVICE_TABLE_OF) == set(words) - set(RT.CPU_COLUMNS)
+    # (lane w525) every CPU column's evidence document is of vendor `cpu`, the host library's
+    assert {w: row[3] for w, row in release_core_columns.COLUMNS.items() if RT.is_cpu_column(w)} == {
+        w: "cpu" for w in RT.CPU_COLUMNS}
+
+
+def test_planted_a_wrong_cpu_column_is_named():
+    """(lane w525) the CPU columns' rows: a word that does not name its CPU, a reference column off the CPU box, a
+    word that is a vendor's, and a machine that is neither the box nor GitHub are each named."""
+    good = dict(RT.CPU_COLUMNS)
+    assert RT.problems(cpu_columns=good) == []
+    bad = dict(good, **{"cpu-arm64-linux": {"platform": "macos", "arch": "arm64", "runs": "github"}})
+    assert any("cpu-arm64-linux: its word must be cpu-arm64-macos" in p for p in RT.problems(cpu_columns=bad))
+    bad = dict(good, cpu={"platform": "linux", "arch": "x86_64", "runs": "github"})
+    assert any("no reference column 'cpu'" in p for p in RT.problems(cpu_columns=bad))
+    bad = dict(good, metal={"platform": "macos", "arch": "arm64", "runs": "github"})
+    assert any("CPU column metal is also a vendor's word" in p for p in RT.problems(cpu_columns=bad))
+    bad = dict(good, **{"cpu-aarch64-linux": {"platform": "linux", "arch": "aarch64", "runs": "laptop"}})
+    assert any("runs 'laptop'" in p for p in RT.problems(cpu_columns=bad))
 
 
 def test_planted_a_new_architecture_adds_no_verification_no_gate_library_and_no_fast_check(monkeypatch):

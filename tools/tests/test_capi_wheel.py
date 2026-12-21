@@ -371,7 +371,9 @@ def test_the_release_builds_no_sm_89_fast_library(capsys):
     assert W.PROJECTS["macos"] == (("mojolearn", "full", ("host", "metal")),)
     assert W.RT.problems() == []
     # ONE VERIFICATION PER VENDOR: the verify columns do not grow with the targets
-    assert W.RT.verify_columns() == {"cpu": ("host", "mojolearn_core"), "metal": ("metal", "mojolearn_core_metal_identical"),
+    # (lane w525: the CPU columns are two, x86-64 Linux and Apple Arm, both of the host library)
+    assert W.RT.verify_columns() == {"cpu": ("host", "mojolearn_core"), "cpu-arm64-macos": ("host", "mojolearn_core"),
+                                     "metal": ("metal", "mojolearn_core_metal_identical"),
                                      "cuda": ("sm_80", "mojolearn_core_sm_80_identical"),
                                      "hip": ("gfx942", "mojolearn_core_gfx942_identical")}
     assert W.RT.gate_libraries("cuda") == ("mojolearn_core_sm_89_identical", "mojolearn_core_sm_80_identical",
