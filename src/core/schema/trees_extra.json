@@ -86,14 +86,13 @@
         },
         {
           "name": "sparse_output",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": false,
-          "refuse_text": "NotImplementedError: sparse_output=True is not implemented: the NumPy-free layer has no sparse container; the dense one-hot is returned. Refused by name rather than accepted and ignored.",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Only False is accepted: the embedding is a dense float64 array."
+          "note": "lane w520-s4a: read by the core from the state's named values (core/member_host_door.mojo `_sparse_output_asked`): transform then hands the member a result list and the member answers the CSR result (ensemble/forest_member_run.mojo `_rte_transform`, XT_ONEHOT_LEAVES_CSR on the glue's device); the word layout is unchanged",
+          "doc": "Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array."
         },
         {
           "name": "n_jobs",
@@ -299,7 +298,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "y is ignored (Python's fit(X, y=None))"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,w]", "note": "lane M-TREES: ensemble/forest_member_run.mojo `_rte_transform` (the door's `rte_transform_run`); w = n_output_features_, the member's OUTPUTS"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,w]", "doc": "The one-hot leaf embedding of X: one column per leaf of every tree, 1.0 where the row lands; dense float64 of shape (n_samples, n_output_features_), or with sparse_output=True a CSR matrix (data, indices, indptr, shape) with one stored 1.0 per tree in each row.", "note": "lane M-TREES: ensemble/forest_member_run.mojo `_rte_transform` (the door's `rte_transform_run`); w = n_output_features_, the member's OUTPUTS; sparse_output=True (lane w520-s4a): the CSR result through the core's result list (core/member_host_door.mojo `_sparse_output_asked`, core/sparse_result.mojo)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "outputs": [{"name": "embedding", "kind": "data", "dtype": "F64", "shape": "[n,w]", "block": "FAMILY+20", "doc": "The dense one-hot embedding of X, rows x n_output_features_."}], "note": "audit of lane M-TREES: a RESULT method (spec 2.6, lane R1 D9): ensemble/forest_member_run.mojo `_rte_fit` with fit_output TRANSFORM and no dst keeps the embedding as FM_BLOCK_RTE_EMBEDDING (MEMBER_BLOCK_FAMILY + 20), copied into the call's RESULT by core/member_host_door.mojo `member_host_fit_result` (lane W1C-CORE; mojolearn_member_call_named with op FIT); with a dst it writes it there (a caller that sized it)."},
         {"name": "apply", "doc": "The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit.", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I64[n,t]", "positions": true,"note": "lane M-TREES: ensemble/forest_member_run.mojo `_rte_apply` (XT_APPLY: the door's rte branch of old door trees_public_auxiliary_door)"},
         {"name": "decision_path", "op": "PREDICT", "query": 90, "inputs": ["X:F32[n,d]"], "doc": "The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.", "outputs": [{"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY+29", "doc": "Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values)."}, {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+30", "positions": true, "doc": "The node columns each row passes, row after row."}, {"name": "n_nodes_ptr", "kind": "data", "dtype": "I64", "block": "FAMILY+31", "doc": "Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values)."}], "note": "lane w520-s4: ensemble/forest_member_run.mojo FM_QUERY_DECISION_PATH (`_decision_path`: apply's leaves, then their ancestors), a RESULT of its CSR blocks"},

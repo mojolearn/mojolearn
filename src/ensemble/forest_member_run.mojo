@@ -195,7 +195,7 @@ from core.member_abi import (
 )
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob
-from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run
+from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, rte_transform_csr_run
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
 from core.sha256 import Sha256
@@ -2744,6 +2744,26 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     var rows = call[].x.rows
     trees_check_features(call[].x.cols, slot[].features)
     var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
+    if call[].result_sink != 0:
+        # (lane w520-s4a) sparse_output=True: the core hands a result list for this transform (core/member_host_door.mojo
+        # `member_host_call`), answered as the CSR result (core/sparse_result.mojo): one entry per (row, tree), the
+        # indices from apply through the leaf columns and the fixed row stride, both on the glue's device
+        var trees_c = slot[].trees
+        var leaves_c = List[Int32](length=max(rows * trees_c, 1), fill=0)
+        var indices = List[Int32](length=max(rows * trees_c, 1), fill=0)
+        var indptr = List[Int32](length=rows + 1, fill=0)
+        var data = List[Float32](length=max(rows * trees_c, 1), fill=0.0)
+        rte_transform_csr_run(glue, _model_addresses(slot), call[].x.data, Int(leaves_c.unsafe_ptr()),
+                              Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()),
+                              Int(indices.unsafe_ptr()), Int(indptr.unsafe_ptr()), Int(data.unsafe_ptr()), rows,
+                              call[].x.cols, trees_c, width)
+        sparse_csr_result(call[].result_sink, rows, width, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                          Int(data.unsafe_ptr()))
+        _ = len(leaves_c)
+        _ = len(indices)
+        _ = len(indptr)
+        _ = len(data)
+        return
     if not call[].dst.dense_host(MEMBER_F64):
         raise Error("TypeError: a " + estimator + " member writes its embedding as a dense host float64 view")
     if call[].dst.rows != rows or call[].dst.cols != width:

@@ -1040,6 +1040,76 @@ def onehot_leaves_device(
     _ = d_flag^
 
 
+def onehot_leaves_csr_kernel(
+    nodes: MutPointer[Int32, MutAnyOrigin], base: MutPointer[Int32, MutAnyOrigin], node_col: MutPointer[Int32, MutAnyOrigin],
+    n: Int64, nt: Int64, n_cols: Int64, indices: MutPointer[Int32, MutAnyOrigin], indptr: MutPointer[Int32, MutAnyOrigin],
+    data: MutPointer[Float32, MutAnyOrigin], flag: MutPointer[Int32, MutAnyOrigin],
+):
+    """The one-hot leaf embedding as CSR (lane w520-s4a, RandomTreesEmbedding(sparse_output=True)): one thread per
+    (i, t) writes entry i * nt + t, its column node_col[base[t] + nodes[i, t]] (increasing in t: tree t's columns
+    follow tree t - 1's) and its value 1.0; the (i, 0) thread writes indptr[i] = i * nt, thread 0 also
+    indptr[n] = n * nt (the fixed stride: every row has one entry per tree). flag[0] = 1 on a column outside
+    [0, n_cols)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var total = Int(n) * Int(nt)
+    if t == 0:
+        indptr.unsafe_store(Int(n), Int32(total))
+    while t < total:
+        var i = t // Int(nt)
+        var tr = t - i * Int(nt)
+        var c = Int(node_col.unsafe_load(Int(base.unsafe_load(tr)) + Int(nodes.unsafe_load(t))))
+        if c < 0 or c >= Int(n_cols):
+            flag.unsafe_store(0, Int32(1))
+        indices.unsafe_store(t, Int32(c))
+        data.unsafe_store(t, Float32(1.0))
+        if tr == 0:
+            indptr.unsafe_store(i, Int32(t))
+        t += stride
+
+
+def onehot_leaves_csr_device(
+    nodes: MutPointer[Int32, MutUntrackedOrigin], tree_base: MutPointer[Int32, MutUntrackedOrigin],
+    node_col: MutPointer[Int32, MutUntrackedOrigin], n: Int, n_trees: Int, n_cols: Int,
+    indices: MutPointer[Int32, MutUntrackedOrigin], indptr: MutPointer[Int32, MutUntrackedOrigin],
+    data: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """`ops.onehot_leaves_csr` on the device (`onehot_leaves_device`'s sizing and refusal); the three CSR arrays come
+    down once each."""
+    if n <= 0 or n_trees <= 0:
+        return
+    var ctx = _ctx()
+    var d_nodes = _up_i32(ctx, nodes, n * n_trees)
+    var d_base = _up_i32(ctx, tree_base, n_trees)
+    var tl = _table_len(ctx, d_nodes, n * n_trees, d_base, n_trees)
+    if tl < 0:
+        raise Error("x_trees onehot_leaves: a row reached a node that is not a leaf column")
+    var d_col = _up_i32(ctx, node_col, tl)
+    var d_ind = ctx.enqueue_create_buffer[DType.int32](n * n_trees)
+    var d_ptr = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var d_val = ctx.enqueue_create_buffer[DType.float32](n * n_trees)
+    var d_flag = _flags(ctx, 1)
+    ctx.enqueue_function[onehot_leaves_csr_kernel](
+        d_nodes.unsafe_ptr(), d_base.unsafe_ptr(), d_col.unsafe_ptr(), Int64(n), Int64(n_trees), Int64(n_cols),
+        d_ind.unsafe_ptr(), d_ptr.unsafe_ptr(), d_val.unsafe_ptr(), d_flag.unsafe_ptr(),
+        grid_dim=_blocks(n * n_trees), block_dim=OPS_TPB,
+    )
+    var fl = _read_i32(ctx, d_flag, 1)
+    if fl[0] != 0:
+        raise Error("x_trees onehot_leaves: a row reached a node that is not a leaf column")
+    ctx.enqueue_copy(dst_ptr=indices, src_buf=d_ind)
+    ctx.enqueue_copy(dst_ptr=indptr, src_buf=d_ptr)
+    ctx.enqueue_copy(dst_ptr=data, src_buf=d_val)
+    ctx.synchronize()
+    _ = d_nodes^
+    _ = d_base^
+    _ = d_col^
+    _ = d_ind^
+    _ = d_ptr^
+    _ = d_val^
+    _ = d_flag^
+
+
 def tree_score_add_kernel(
     nodes: MutPointer[Int32, MutAnyOrigin], values: MutPointer[Float32, MutAnyOrigin], n: Int64, w: UInt64,
     acc: MutPointer[UInt64, MutAnyOrigin],

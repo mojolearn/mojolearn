@@ -31,7 +31,7 @@ from xtrees.glue_abi import (
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
-    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB,
+    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR,
 )
 
 
@@ -311,6 +311,15 @@ def xt_onehot_leaves(glue: EntryRef, nodes: Int, tree_base: Int, node_col: Int, 
     var ints: Array[Int, 3] = [n, n_trees, n_cols]
     var floats: Array[Float64, 3] = [Float64(n), Float64(n_trees), Float64(n_cols)]
     return xt_glue(glue, XT_ONEHOT_LEAVES, addrs, ints, floats)
+
+
+def xt_onehot_leaves_csr(glue: EntryRef, nodes: Int, tree_base: Int, node_col: Int, indices: Int, indptr: Int,
+                         data: Int, n: Int, n_trees: Int, n_cols: Int) raises -> Int:
+    """XT_ONEHOT_LEAVES_CSR (lane w520-s4a): the one-hot leaf embedding as CSR arrays."""
+    var addrs: Array[Int, 6] = [nodes, tree_base, node_col, indices, indptr, data]
+    var ints: Array[Int, 3] = [n, n_trees, n_cols]
+    var floats: Array[Float64, 3] = [Float64(n), Float64(n_trees), Float64(n_cols)]
+    return xt_glue(glue, XT_ONEHOT_LEAVES_CSR, addrs, ints, floats)
 
 
 def xt_oob_r2(glue: EntryRef, acc: Int, counts: Int, y: Int, pred: Int, words: Int, flags: Int, n: Int) raises -> Int:

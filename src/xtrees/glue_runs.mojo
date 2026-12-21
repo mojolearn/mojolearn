@@ -43,6 +43,7 @@ from xtrees.glue_abi import (
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
     XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH, XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB,
+    XT_ONEHOT_LEAVES_CSR,
 )
 from ensemble.forest_auxiliary_device import (
     forest_auxiliary_device, forest_decision_path_device, forest_log_proba_device, forest_et_oob_device,
@@ -118,7 +119,7 @@ from xtrees.ops import (
     sample_indices, weighted_sample, gather_f32, gather_i32, accumulate,
     accumulate_onehot, accumulate_cols, accumulate_rows, argmax_rows, scale_f64, softmax_rows, scale_to_f32, put_f32,
     samme_step, r2_step, weighted_median, apply_trees, uniform,
-    onehot_leaves, transpose_f32, normalize_rows, scatter, platt_fit, isotonic_fit,
+    onehot_leaves, onehot_leaves_csr, transpose_f32, normalize_rows, scatter, platt_fit, isotonic_fit,
     platt_apply_strided, isotonic_predict_strided, complement_pairs, indicator_codes,
     bag_rows, unseen_rows, transpose_f64, stack_w64, binary_proba, class_counts, remap_cols, positive_codes,
     rows_any_unset, margin2, iota_i32, fill_class_major_f64, logit,
@@ -771,6 +772,23 @@ def uniform_run(c: XtCall) raises -> Int:
             elem_dev.uniform_device(f64_ptr(res), n, _i(c, 1), _i(c, 2))
         else:
             uniform(f64_ptr(res), n, _i(c, 1), _i(c, 2))
+    return n
+
+
+def onehot_leaves_csr_run(c: XtCall) raises -> Int:
+    """XT_ONEHOT_LEAVES_CSR (lane w520-s4a): params = [n, n_trees, n_cols]; the one-hot leaf embedding as CSR
+    (indices int32 n * n_trees, indptr int32 n + 1, data float32 n * n_trees) on the glue's device or the host
+    column."""
+    _addrs(c, 6, "x_trees_onehot_leaves_csr")
+    _need(c, 3, "x_trees_onehot_leaves_csr")
+    var n = _count(_i(c, 0), "x_trees_onehot_leaves_csr")
+    if n > 0:
+        comptime if XTREES_DEVICE_OPS:
+            elem_dev.onehot_leaves_csr_device(i32_ptr(_a(c, 0)), i32_ptr(_a(c, 1)), i32_ptr(_a(c, 2)), n, _i(c, 1),
+                                              _i(c, 2), i32_ptr(_a(c, 3)), i32_ptr(_a(c, 4)), f32_ptr(_a(c, 5)))
+        else:
+            onehot_leaves_csr(i32_ptr(_a(c, 0)), i32_ptr(_a(c, 1)), i32_ptr(_a(c, 2)), n, _i(c, 1), _i(c, 2),
+                              i32_ptr(_a(c, 3)), i32_ptr(_a(c, 4)), f32_ptr(_a(c, 5)))
     return n
 
 
@@ -2248,6 +2266,8 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return forest_decision_path_run(c)
     if op == XT_FOREST_LOG_PROBA:
         return forest_log_proba_run(c)
+    if op == XT_ONEHOT_LEAVES_CSR:
+        return onehot_leaves_csr_run(c)
     if op == XT_FOREST_ET_OOB:
         return forest_et_oob_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))

@@ -145,7 +145,11 @@ comptime XT_FOREST_LOG_PROBA = 91
 # column-major)]; answers the valid
 # rows (xtrees/glue_runs.mojo `forest_et_oob_run`)
 comptime XT_FOREST_ET_OOB = 92
-comptime XT_OP_COUNT = 93
+# (lane w520-s4a) RandomTreesEmbedding(sparse_output=True)'s one-hot as CSR: addresses [nodes, tree_base, node_col, indices
+# (int32 n x trees), indptr (int32 n + 1), data (float32 n x trees)], ints [n, n_trees, n_cols] (xtrees/glue_runs.mojo
+# `onehot_leaves_csr_run`)
+comptime XT_ONEHOT_LEAVES_CSR = 93
+comptime XT_OP_COUNT = 94
 
 
 struct XtCall(Copyable, Movable):

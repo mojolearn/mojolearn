@@ -3005,6 +3005,10 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # fields the member appends (core/sparse_result.mojo; HighlyVariableGenes.transform); `result` lives in the
         # caller's frame past this call. One bit test for a dense X
         call.result_sink = Int(MutPointer(to=result))
+    elif operation == MEMBER_OP_TRANSFORM and plan.family == MEMBER_FAMILY_EXTRA_TREES and _sparse_output_asked(record):
+        # (lane w520-s4a) RandomTreesEmbedding(sparse_output=True): its transform of a dense X answers the CSR result
+        # (core/sparse_result.mojo) the member appends; one family compare for every other transform
+        call.result_sink = Int(MutPointer(to=result))
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
     # a method with keyword params called with none still packs their DEFAULT option words and checks their required
     # ones (audit-p3-m-gp S1, audit-p3-m-xdec S4: one source of a default, Python's TypeError for a missing one); one
