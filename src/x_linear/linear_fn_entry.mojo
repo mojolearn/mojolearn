@@ -62,6 +62,8 @@ from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X 
 from checks.numerics import identical_mul64, identical_exp64, identical_log64  # check_increasing's pinned rho and F
 from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV, ALGO_ISOTONIC
 from x_linear.linear_entry_table_ext import XL_OP_SPEARMAN
+from x_linear.linear_entry_table_ext import XL_SPEARMAN_ADDRESSES_SUMS, XL_SPEARMAN_INTS  # lane w611a
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_linear.lars import LARS_GRAM, lars_path_words
 # the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
 from x_linear.cd import ecv_path_base, ecv_path_words
@@ -464,9 +466,11 @@ def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var warn = False
     if n > 0:
         var words = List[Int64](length=6, fill=Int64(0))
-        var columns: List[Int] = [a[0], a[1], Int(words.unsafe_ptr())]
-        var count: List[Int] = [n]
-        var sign = native_descriptor_call(_companion(a), XL_OP_SPEARMAN, columns, count, List[Float64]())
+        # the admission's own counts (x_linear/linear_entry_table_ext.mojo XL_SPEARMAN_*; lane w611a)
+        var columns: Array[Int, XL_SPEARMAN_ADDRESSES_SUMS] = [a[0], a[1], Int(words.unsafe_ptr())]
+        var count: Array[Int, XL_SPEARMAN_INTS] = [n]
+        var no_floats: Array[Float64, 0] = []
+        var sign = native_descriptor_call_fixed(_companion(a), XL_OP_SPEARMAN, columns, count, no_floats)
         var constant = _two_word_zero(words, 2) or _two_word_zero(words, 4)
         if constant:
             warn = n > 3

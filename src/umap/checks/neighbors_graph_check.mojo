@@ -271,6 +271,10 @@ def _knn_line_checks(mut failed: Int) raises:
         ok_sigma = ok_sigma and abs(Float64(knn.sigmas[r]) - want_sigma[r]) <= 1e-4
     report("graph_knn.line.rhos_by_hand", ok_rho, failed)
     report("graph_knn.line.sigmas_by_hand", ok_sigma, failed)
+    # lane w611: `graph` was last named at `graph.dst()`, so Mojo freed it before the fit wrote the CSR through those
+    # addresses (heap corruption; the CRASHED rc 139 in the parallel runtime): kept alive past the call (AGENTS.md
+    # part 6, the last-use rule)
+    _ = graph^
     _ = x^
 
 
@@ -296,6 +300,7 @@ def _ivf_checks(mut failed: Int) raises:
             if s > 0:
                 ok = ok and dist.data[e - 1] <= dist.data[e]
     report("neighbors_graph.ivf.valid_rows", ok, failed)
+    _ = conn^  # lane w611: written through conn.dst()'s addresses by the call above (the last-use rule)
     _ = x^
 
 

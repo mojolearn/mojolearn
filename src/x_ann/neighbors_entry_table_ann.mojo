@@ -29,7 +29,7 @@ optional trailing words (the export's `len(params) > i` tests become
   ANN_OP_IVF_RABITQ_SEARCH    a 11  p n, dim, n_lists, seed, m, k, n_probes[, status]                -> m
   ANN_OP_CAGRA_SEARCH         a 5   p n, d, graph_degree, m, k, itopk, width, max_iter, n_seeds[, rs[, status]] -> m
   ANN_OP_FILTER_TOPK          a 5   p m, n, L, k                                                     -> m
-  ANN_OP_TSNE_FIT             a [x, y0, y_out, kl_out[, loop ns out (int64; 0: none)]]  p n, d, max_iter, exploration[, init mode[, seed low,
+  ANN_OP_TSNE_FIT             a [x, y0, y_out, kl_out[, loop ns out (int64; 0: none)[, FitHistory (0: none)]]]  p n, d, max_iter, exploration[, init mode[, seed low,
                               seed high[, n_components[, finite flag]]]]
                               f perplexity, early_exaggeration, learning_rate, post factor
                               -> X's finite status word (0 when the flag is absent or X is finite)
@@ -104,6 +104,27 @@ comptime ANN_OP_REFINE = 16
 comptime ANN_OP_KNN_GRAPH = 17
 comptime ANN_OPERATION_COUNT = 18
 
+# ANN_OP_TSNE_FIT's request words: THE one definition of the operation's counts, read by the admission
+# (ann_ops_check_spans), the typed call (ann_tsne_fit_call) and both columns' bodies (ops_entry_host.mojo,
+# ops_entry_device.mojo). Lane w611 (2026-12-22): lane w530-t11 appended the sixth address (store_history's
+# FitHistory) to the typed call and the bodies while the admission still allowed five, so every t-SNE fit was
+# refused with "request spans differ from operation 9"; the counts were hand-numbered in two places.
+comptime ANN_TSNE_A_X = 0
+comptime ANN_TSNE_A_Y0 = 1
+comptime ANN_TSNE_A_Y_OUT = 2
+comptime ANN_TSNE_A_KL_OUT = 3
+#: optional: one int64 that receives the gradient loop's nanoseconds (`fit_loop_`; 0: none)
+comptime ANN_TSNE_A_LOOP_NS = 4
+#: optional: the member state's core FitHistory (store_history; 0: none)
+comptime ANN_TSNE_A_HISTORY = 5
+comptime ANN_TSNE_ADDRESSES_REQUIRED = ANN_TSNE_A_LOOP_NS
+comptime ANN_TSNE_ADDRESSES = ANN_TSNE_A_HISTORY + 1
+#: n, d, max_iter, exploration (required); init mode, seed low, seed high, n_components, finite flag (optional)
+comptime ANN_TSNE_INTS_REQUIRED = 4
+comptime ANN_TSNE_INTS = 9
+#: perplexity, early_exaggeration, learning_rate, post factor
+comptime ANN_TSNE_FLOATS = 4
+
 
 def ann_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                         ff: Int, nf: Int, result: Int) raises:
@@ -164,11 +185,11 @@ def ann_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         p_lo = 4
         p_hi = 4
     elif operation == ANN_OP_TSNE_FIT:
-        a_lo = 4
-        a_hi = 5
-        p_lo = 4
-        p_hi = 9
-        want_f = 4
+        a_lo = ANN_TSNE_ADDRESSES_REQUIRED
+        a_hi = ANN_TSNE_ADDRESSES
+        p_lo = ANN_TSNE_INTS_REQUIRED
+        p_hi = ANN_TSNE_INTS
+        want_f = ANN_TSNE_FLOATS
     elif operation == ANN_OP_IVF_PQ_BUILD:
         a_lo = 6
         a_hi = 6
@@ -332,8 +353,15 @@ def ann_tsne_fit_call(entry: NativeDescriptorCall, x: Int, y0: Int, y_out: Int, 
     `loop_out`: 0, or one int64 that receives the gradient loop's
     nanoseconds (`fit_loop_`). `history` (lane w530-t11, store_history): 0,
     or the member state's core FitHistory (address 5: the KL every
-    TS_ITER_CHECK steps)."""
-    var addresses: List[Int] = [x, y0, y_out, kl_out, loop_out, history]
+    TS_ITER_CHECK steps). The lists' lengths and slots are the ANN_TSNE_*
+    counts the admission reads (lane w611)."""
+    var addresses = List[Int](length=ANN_TSNE_ADDRESSES, fill=0)
+    addresses[ANN_TSNE_A_X] = x
+    addresses[ANN_TSNE_A_Y0] = y0
+    addresses[ANN_TSNE_A_Y_OUT] = y_out
+    addresses[ANN_TSNE_A_KL_OUT] = kl_out
+    addresses[ANN_TSNE_A_LOOP_NS] = loop_out
+    addresses[ANN_TSNE_A_HISTORY] = history
     var ints: List[Int] = [n, d, max_iter, exploration, mode, seed_low, seed_high, n_components, finite_flag]
     var floats: List[Float64] = [perplexity, early_exaggeration, learning_rate, post_factor]
     return native_descriptor_call(entry, ANN_OP_TSNE_FIT, addresses, ints, floats)

@@ -1360,6 +1360,7 @@ def _laplacian(a: _IP, q: _IP) raises:
         _keep_dense_of_csr32(a, String("lap"), res, g.n)
     if q[4] != 0:
         _keep_f32(a, String("diag"), Int(res.diag.unsafe_ptr()), g.n, 0)
+    _ = res^  # lane w611a: `diag` is copied through its address above; the Laplacian outlives that read
     _ = held^
 
 

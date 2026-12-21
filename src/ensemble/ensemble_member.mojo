@@ -9369,6 +9369,7 @@ def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
             else:
                 rows_u.append(Int32(r))
         var state = _fit_one(slot, call, 0, k, Int(trans.unsafe_ptr()), Int(rows_l.unsafe_ptr()), len(rows_l), False)
+        _ = len(rows_l)  # lane w611a: read through its address by the fit above (the last-use rule)
         var chosen = List[Int]()
         var picked = List[Int32]()
         try:
@@ -9401,6 +9402,7 @@ def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
         if Int(trans[r]) >= 0:
             final_rows.append(Int32(r))
     var kept = _fit_one(slot, call, 0, k, Int(trans.unsafe_ptr()), Int(final_rows.unsafe_ptr()), len(final_rows), True)
+    _ = len(final_rows)  # lane w611a: read through its address by the fit above (the last-use rule)
     slot[].states = List[Int](length=1, fill=kept)
     _ = len(cols)
     slot[].more_words = [Float64(n_iter), Float64(done)]

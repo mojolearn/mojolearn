@@ -8,6 +8,10 @@ from cluster.kmeans_variants_api import (
     VariantsResult, VARIANTS_MODE, VARIANTS_CAPABILITIES, VARIANTS_MINIBATCH_FIT,
     VARIANTS_MINIBATCH_PARTIAL, VARIANTS_BISECT_FIT, VARIANTS_BISECT_PREDICT,
     VARIANTS_NEAREST, VARIANTS_DISTANCES, VARIANTS_PREPARE, VARIANTS_RELEASE, VARIANTS_RESIDENT_QUERY,
+    VARIANTS_FIT_ADDRESSES, VARIANTS_MINIBATCH_FIT_INTS, VARIANTS_MINIBATCH_FIT_FLOATS, VARIANTS_MINIBATCH_PARTIAL_INTS,
+    VARIANTS_MINIBATCH_PARTIAL_FLOATS, VARIANTS_BISECT_FIT_INTS, VARIANTS_BISECT_FIT_FLOATS, VARIANTS_QUERY_INTS,
+    VARIANTS_BISECT_PREDICT_ADDRESSES, VARIANTS_BISECT_PREDICT_INTS, VARIANTS_PREPARE_ADDRESSES, VARIANTS_PREPARE_INTS,
+    VARIANTS_RELEASE_INTS, VARIANTS_RESIDENT_QUERY_ADDRESSES, VARIANTS_RESIDENT_QUERY_INTS,
 )
 from x_cluster.entries import ENTRY_MINIBATCH, ENTRY_MINIBATCH_PARTIAL, ENTRY_BISECT, ENTRY_NEAREST, ENTRY_DISTANCES
 from x_cluster.out import ClusterOut
@@ -91,21 +95,23 @@ def kmeans_variants_dispatch[K: KMeansVariantsBackend](operation: Int,
                 raise Error("KMeans variants native ABI: metadata takes no arguments")
             answer = K.mode() if operation == VARIANTS_MODE else K.capabilities()
         elif operation == VARIANTS_PREPARE:
-            if na != 1 or np != 2 or nf != 0:
+            if na != VARIANTS_PREPARE_ADDRESSES or np != VARIANTS_PREPARE_INTS or nf != 0:
                 raise Error("KMeans variants native ABI: invalid prepare request")
             answer = K.prepare(_word(aa, 0), _word(pp, 0), _word(pp, 1))
         elif operation == VARIANTS_RELEASE:
-            if na != 0 or np != 1 or nf != 0:
+            if na != 0 or np != VARIANTS_RELEASE_INTS or nf != 0:
                 raise Error("KMeans variants native ABI: invalid release request")
             K.release(_word(pp, 0))
         elif operation == VARIANTS_RESIDENT_QUERY:
-            if na != 3 or np != 5 or nf != 0 or _word(aa, 2) == 0:
+            if (na != VARIANTS_RESIDENT_QUERY_ADDRESSES or np != VARIANTS_RESIDENT_QUERY_INTS or nf != 0
+                    or _word(aa, 2) == 0):
                 raise Error("KMeans variants native ABI: invalid resident query request")
             var dst = MutPointer[VariantsResult, MutUntrackedOrigin](unsafe_from_address=_word(aa, 2))
             dst[].inertia = K.resident_query(_word(pp, 0), _word(pp, 1), _word(aa, 0),
                 _word(pp, 2), _word(pp, 3), _word(pp, 4), _word(aa, 1))
         elif operation == VARIANTS_BISECT_PREDICT:
-            if na != 4 or np != 5 or nf != 0 or _word(aa, 3) == 0:
+            if (na != VARIANTS_BISECT_PREDICT_ADDRESSES or np != VARIANTS_BISECT_PREDICT_INTS or nf != 0
+                    or _word(aa, 3) == 0):
                 raise Error("KMeans variants native ABI: invalid tree query request")
             var value = VariantsResult()
             value.labels = K.tree_predict(_word(aa, 0), _word(pp, 0), _word(aa, 1),
@@ -116,24 +122,26 @@ def kmeans_variants_dispatch[K: KMeansVariantsBackend](operation: Int,
             var integers = 0
             var scalars = 0
             var which = -1
+            # the counts: cluster/kmeans_variants_api.mojo VARIANTS_*_INTS / _FLOATS, the one definition the
+            # driver's arrays also read (lane w611)
             if operation == VARIANTS_MINIBATCH_FIT:
-                integers = 16  # the last: store_history's FitHistory address (lane w530-t11b), the entry's ip[13]
-                scalars = 2
+                integers = VARIANTS_MINIBATCH_FIT_INTS
+                scalars = VARIANTS_MINIBATCH_FIT_FLOATS
                 which = ENTRY_MINIBATCH
             elif operation == VARIANTS_MINIBATCH_PARTIAL:
-                integers = 13
-                scalars = 1
+                integers = VARIANTS_MINIBATCH_PARTIAL_INTS
+                scalars = VARIANTS_MINIBATCH_PARTIAL_FLOATS
                 which = ENTRY_MINIBATCH_PARTIAL
             elif operation == VARIANTS_BISECT_FIT:
-                integers = 11  # the last: store_history's FitHistory address (lane w530-t11b), the entry's ip[8]
-                scalars = 1
+                integers = VARIANTS_BISECT_FIT_INTS
+                scalars = VARIANTS_BISECT_FIT_FLOATS
                 which = ENTRY_BISECT
             elif operation == VARIANTS_NEAREST or operation == VARIANTS_DISTANCES:
-                integers = 6
+                integers = VARIANTS_QUERY_INTS
                 which = ENTRY_NEAREST if operation == VARIANTS_NEAREST else ENTRY_DISTANCES
             else:
                 raise Error("KMeans variants native ABI: unknown operation")
-            if na != 3 or np != integers or nf != scalars or _word(aa, 2) == 0:
+            if na != VARIANTS_FIT_ADDRESSES or np != integers or nf != scalars or _word(aa, 2) == 0:
                 raise Error("KMeans variants native ABI: invalid numerical request")
             var ip = List[Int]()
             for i in range(2, integers):  # driver-loop: fixed native entry option words

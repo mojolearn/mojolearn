@@ -237,6 +237,7 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         var fgedges = 0
         # lane w530-t16: the nine-address form asks the graph's k-NN, sigmas and rhos too (one compare otherwise)
         var fgknn = UmapKnnOut(a[5], a[6], a[7], a[8]) if na == 9 else UmapKnnOut.none()
+        fgknn.check_whole()  # lane w611a: asked, all four destinations named
         with process_ctx[UMAP_DEVCTX_SLOT]() as fgctx:
             fgedges = umap_fit_graph(fgctx, fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
                                      UmapFitOut(a[2], a[3], a[4], 0), fgknn)

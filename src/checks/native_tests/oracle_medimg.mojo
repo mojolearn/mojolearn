@@ -30,6 +30,7 @@ from medimg.host.native import medimg_native_operation
 from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH,
     MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_OP_RATES, MI_MAX_LEVELS,
+    RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY, RA_LEN,
 )
 from medimg.reg_finish import MI_TRANSFORM_RIGID, MI_TRANSFORM_AFFINE
 from medimg.reg_body import MI_METRIC_MEAN_SQUARES, MI_METRIC_CORRELATION
@@ -196,8 +197,13 @@ def _register_identity(unit: Int) raises:
         fl.append(sigma[l] if l < 2 else 0.0)
     # task T17: return_history's metric per step (2 levels x 20 steps), the sixth address
     var history = List[Float32](length=2 * 20, fill=Float32(-7))
-    var a: List[Int] = [Int(img.unsafe_ptr()), Int(mov.unsafe_ptr()), Int(init.unsafe_ptr()),
-                        Int(result.unsafe_ptr()), Int(values.unsafe_ptr()), Int(history.unsafe_ptr())]
+    var a = List[Int](length=RA_LEN, fill=0)  # medimg/plan.mojo RA_*: the count check's own slots
+    a[RA_FIXED] = Int(img.unsafe_ptr())
+    a[RA_MOVING] = Int(mov.unsafe_ptr())
+    a[RA_INIT] = Int(init.unsafe_ptr())
+    a[RA_RESULT] = Int(result.unsafe_ptr())
+    a[RA_VALUES] = Int(values.unsafe_ptr())
+    a[RA_HISTORY] = Int(history.unsafe_ptr())
     _ = medimg_native_operation(MI_OP_REGISTER, a, p, fl)
     # each level's last step's metric is that level's metric_values word (the same value), worked from the schedule
     for l in range(2):  # small-loop(two levels)

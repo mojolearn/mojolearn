@@ -9,7 +9,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from cluster.kmeans_native_api import (
     KMeansNativeKernels, KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest,
     KMeansFitResult, KMeansQueryRequest, KMeansQueryResult, KMeansScoreRequest, KMeansScoreResult,
-    kmeans_native_dispatch,
+    kmeans_native_dispatch, KMEANS_FIT, KMEANS_QUERY, KMEANS_PREPARE, KMEANS_RELEASE, KMEANS_SCORE,
+    kmeans_fit_refusal, kmeans_query_refusal, kmeans_prepare_refusal, kmeans_release_refusal, kmeans_score_refusal,
 )
 from cluster.kmeans_owner_state import KMeansResidentState
 from core.fit_loop_clock import FitLoop
@@ -137,16 +138,19 @@ def _fixture(unit: Int) raises:
     else:
         var operation = unit - 18
         var expected = String("KMeans native ABI: unknown operation")
-        if operation == 2:
-            expected = "KMeans native ABI: fit requires 6 addresses, 15 integers and 2 floats"
-        elif operation == 3:
-            expected = "KMeans native ABI: query requires 4 addresses and 10 integers"
-        elif operation == 4:
-            expected = "KMeans native ABI: prepare requires 1 address and 2 integers"
-        elif operation == 5:
-            expected = "KMeans native ABI: release requires 1 integer"
-        elif operation == 6:
-            expected = "KMeans native ABI: score requires 4 addresses and 12 integers"
+        # The refusal text of the admission's own counts (cluster/kmeans_native_api.mojo KMEANS_*_ADDRESSES /
+        # _INTS / _FLOATS, the one definition the driver's arrays also read; lane w611: this fixture's
+        # hand-written "6 addresses" predated the fit's seventh, the history)
+        if operation == KMEANS_FIT:
+            expected = kmeans_fit_refusal()
+        elif operation == KMEANS_QUERY:
+            expected = kmeans_query_refusal()
+        elif operation == KMEANS_PREPARE:
+            expected = kmeans_prepare_refusal()
+        elif operation == KMEANS_RELEASE:
+            expected = kmeans_release_refusal()
+        elif operation == KMEANS_SCORE:
+            expected = kmeans_score_refusal()
         var refused = False
         try:
             _ = driver.metadata(operation)

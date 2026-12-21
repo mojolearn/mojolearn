@@ -81,6 +81,7 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
             fgtarget = read_f32(a[1], fgn * fgdims)
         # lane w530-t16: the nine-address form asks the graph's k-NN, sigmas and rhos too (one compare otherwise)
         var fgknn = UmapKnnOut(a[5], a[6], a[7], a[8]) if na == 9 else UmapKnnOut.none()
+        fgknn.check_whole()  # lane w611a: asked, all four destinations named
         return host_umap_fit_graph(fgx, fgn, fgd, fgconfig, fgtarget, fgkind, fgdims, p[10], Float32(f[9]),
                                    UmapFitOut(a[2], a[3], a[4], 0), fgknn)
     if a[0] < 0 or (operation == UMAP_OP_TRANSFORM and a[2] < 0):
