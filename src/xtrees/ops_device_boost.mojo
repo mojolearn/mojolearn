@@ -625,7 +625,6 @@ def _log1pexp(x: UInt64) -> UInt64:
     return sd_softplus(x)
 
 
-
 def platt_count_kernel(y: MutPointer[Int32, MutAnyOrigin], n: Int64, m: Int64, p: MutPointer[Int32, MutAnyOrigin]):
     """One thread per chunk: the chunk's positive labels, added into the one
     word `p[0]` (zeroed by the caller) by an integer atomic, exact in any
