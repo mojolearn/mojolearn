@@ -1,0 +1,285 @@
+# Fault coverage map: what is tested where (agent task w597, 2026-12-21)
+
+Andrew, 2026-12-21: "Reconcile native fault tests against verify coverage before adding duplicate tests." This is the
+one map of every public estimator and function: the verify tests that execute it, whether one of them judges an
+answer, the fault arms that break it (a patch or a define), the test that must fail when the arm is applied, and a
+verdict. The table, one row per public name with file:line in every row, is
+[`fault_coverage_map_2026-12-21.tsv`](fault_coverage_map_2026-12-21.tsv). Read at ae17506376 (lane/w506's one newer
+commit, a761838355, changes none of the sources below). Nothing was compiled, built or run; the joins were made with
+git, rg, grep, sed, sort, join and cut, scratch files under `~/mojolearn-evidence/w597/`.
+
+## How the table was made (the sources and their rules)
+
+- **Public names:** the 1,177 rows of `src/core/verify_coverage.tsv` (466 estimators, 711 functions; generated from
+  `capi/mojolearn_api.json` by `tools/ops/gen_verify_table.py`). The brief says 467 estimators; the generated table
+  holds 466 (part e, 9).
+- **Which verify tests execute a name:** column `lanes` of `src/core/verify_coverage.tsv` (refusal tests do not count).
+- **Whether a test judges an answer:** column `answer` of `src/core/verify_expectations.tsv` (header lines 1-4): a
+  test whose answer is `values` or `property` judges a value; `structure` checks only dtype, extents and finiteness;
+  `none` checks only the digest. Of 4,087 verify tests, 833 judge values or a property, 3,018 structure only, 189 the
+  digest only, 47 a refusal.
+- **Verify fault arms:** the 1,998 rows of `tools/identity_lanes/coverage_sabotage.tsv`, their test names resolved
+  exactly as the one fault runner resolves them (`tools/ops/native_fault_runner.py:158-211`: `core:<test>` as
+  written, an old harness name through `tools/identity_lanes/old_to_core_lanes.tsv`, rows with status EXISTING or
+  NEW), plus the 103 rows of `tools/identity_lanes/native_faults.checks` whose driver is
+  `capi/tests/verify_lane_faults.mojo`: that driver runs named verify tests and requires each to match its recorded
+  reference (`src/capi/tests/verify_lane_faults.mojo:36-43`), so its arms are verify arms listed in the native
+  listing. A row of that driver is attributed to the tests its comment block names (79 of 103 rows; part e, 3).
+- **Native-check arms:** the other 758 rows of the 14 `tools/identity_lanes/*.checks` listings (`<driver>\t<patch>`
+  or `<driver>\t-D MOJOLEARN_<X>=1`; 27 define rows). A native arm is attributed to a public name when the patch's own
+  `SABOTAGE` comment names it (the full path, `<module>_<leaf>`, or a leaf of 7 letters or more, as a word); three
+  matches read wrong by hand were removed (preprocessing.normalize, special.softplus, one of signal.covariances).
+- **Unit:** the unit of the name's own verify test, decoded from the `places` row of
+  `python_capi/mojolearn_capi/models/verify_index.rows:4150` (7 characters a test, the first two the unit's index in
+  the `tables` list at :4099-4119), else the units of the tests that execute it.
+- **Exempt:** `tools/ops/verify_coverage_exempt.tsv` (64 rows; it lists exactly the 64 names no test executes).
+
+## (a) Counts per verdict and per unit, and the audits' numbers corrected
+
+| verdict | estimators | functions | all |
+| --- | ---: | ---: | ---: |
+| COVERED IN VERIFY (a judging test executes it and a verify arm moves a test that executes it) | 78 | 457 | 535 |
+| ARMED, NOT JUDGED (a verify arm moves a test's digest; no test that executes it judges a value) | 313 | 47 | 360 |
+| COVERED ONLY BY A NATIVE CHECK (a verify test runs the body; only a native check catches the arm) | 10 | 36 | 46 |
+| LANE BUT NO ARM | 60 | 112 | 172 |
+| NO LANE | 0 | 0 | 0 |
+| EXEMPT (reason on file) | 5 | 59 | 64 |
+| total | 466 | 711 | 1,177 |
+
+ARMED, NOT JUDGED is a sixth line the brief's five verdicts do not name: those names have fault coverage in verify
+(their arms move a digest, which verify compares with the recorded reference), but no verify test of theirs checks a
+value against an independent answer. 42 of the 535 COVERED IN VERIFY rows have their arms only on tests that do not
+judge (the row's note says which judged test has no arm).
+
+Per unit (the name's own test's unit; 7 names reached only by tests of two units are counted under the first):
+
+| unit | covered in verify | armed, not judged | native only | lane, no arm | exempt |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| stats | 121 | 52 | 28 | 13 | |
+| metricsfn | 123 | 11 | 3 | 52 | |
+| series | 98 | 41 | 12 | 17 | |
+| decomposition | 69 | 25 | | 21 | |
+| meta | 25 | 15 | | 37 | |
+| linear | 21 | 30 | 1 | 6 | |
+| cluster | 25 | 30 | | | |
+| nnsession | 19 | 38 | | 2 | |
+| nnlayer | | 26 | | 4 | |
+| nnmodels | | 16 | | | |
+| nnscvi | | 1 | | 1 | |
+| prepsel | 7 | 25 | | | |
+| trees | 11 | 14 | | 2 | |
+| prob | 4 | 12 | | 1 | |
+| lmtok | 8 | 7 | | 4 | |
+| lmcausal | 3 | 8 | 2 | 3 | |
+| lmbyte | | 5 | | 3 | |
+| kernel | 1 | 4 | | | |
+| formats | | | | 6 | |
+| no unit (no test) | | | | | 64 |
+
+The audits' earlier numbers, corrected (they matched arms by name; this map matches them through the tests that
+execute each name, and counts the verify arms of `capi/tests/verify_lane_faults.mojo`):
+
+- **Capability audit** (`CAPABILITY_AUDIT_2026-12-21.md:236`, "481 of 711" functions without a verify fault arm,
+  list `~/mojolearn-evidence/w592/fn_no_arm.txt`): of those 481, 231 are COVERED IN VERIFY and 44 ARMED, NOT
+  JUDGED (275 have a verify arm), 36 are covered only by a native check, 59 are exempt, and 111 have a test but no
+  arm. Over all 711 functions: 504 have a verify arm, 36 only a native arm, 112 a test and no arm, 59 exempt.
+- **SciPy / NumPy audit** (`SCIPY_NUMPY_ALIGNMENT_2026-12-21.md:218`, 115 served names with no fault arm): 52 have a
+  verify arm (COVERED IN VERIFY), 11 only a native arm, 6 are exempt, 46 have a test and no arm.
+- **PyTorch audit** (`PYTORCH_ALIGNMENT_2026-12-21.md:40`, "no neural-network name has a fault arm in verify"): of the
+  107 names whose test is in the units nnlayer, nnsession, nnmodels and nnscvi, 100 have verify arms (19 COVERED IN
+  VERIFY, 81 ARMED, NOT JUDGED), from `coverage_sabotage.tsv` rows outside `src/core/sabotage/` (the `covn_*`,
+  `nn3d_*`, `p090n_*` arms under `src/autograd/checks/sabotage/`, for example :1922-1923 on AFNO2D); 7 have a test
+  and no arm. Five of the 100 have only arms that also name a missing test (part e, 1). What the audit said is true of
+  judging: of those 100, 81 have no test that judges a value (`Sequential`, `Conv2d`, `SGD`, `Adam` among them).
+- **The arm counts.** `coverage_sabotage.tsv` holds 1,998 arms over 1,911 patches; the 14 listings hold 861 rows over
+  809 patches (27 define rows, 103 rows of the verify-test driver); 37 patches are named by both, so 2,683 patch files
+  are named. `tools/sabotage_patches_apply_check.py` reported 2,647 applied on 2026-12-21 (part e, 8).
+
+## (b) Arms that test the same fault twice, and which to keep
+
+The rule (AGENTS.md:457-500, "All testing is in verify, at the C interface"; :176-178, "No duplicates"): the arm is
+kept where the verify test catches it, and the native listing row that repeats it is removed. The native check program
+itself stays (AGENTS.md:495-500: it is moved or deleted only when a verify test truly duplicates its coverage, one
+at a time). A verify arm that cannot be read CAUGHT today (it names a missing test, part e, 1) keeps its native row
+until its test names are fixed (task T0 below); then the native row goes.
+
+**One patch named by both a verify arm and a native row: 37 patches.**
+
+| patch | native row (remove) | verify arm (keep) | note |
+| --- | --- | --- | --- |
+| ensemble/sabotage/trees_multi_{sum_drop_last, output0_only, reg_sum_drop_last, oob_output0, et_key_output0, planes_words, etr_sum_drop_last, cw_output0, device_argmax_drop_last}.patch (9) | native_faults.checks:1590, 1593, 1657, 1660, 1663, 1666, 1669, 1672, 1675 | coverage_sabotage.tsv:2054, 2057, 2081, 2083, 2087, 2085, 2086, 2084, 2080 | the trees-multi verify tests |
+| randstreams/sabotage/{poisson_ptrs_frac, binomial_flip, beta_log_order, weighted_key_sign}.patch (4) | native_faults.checks:243, 246, 249, 253 | coverage_sabotage.tsv:993, 994, 995, 997 | identity.random-stream-draws.* |
+| tokenizer/sabotage/{regex_python_group_end, text_vocab_df, text_strip_tags}.patch, x_prep/sabotage/tfidf_idf.patch, core/sabotage/murmur3_mix.patch (5) | native_faults.checks:2007, 2009, 2011, 2005, 2003 | coverage_sabotage.tsv:2205, 2206, 2207, 2204, 2203 | the text-feature tests |
+| neighbors/sabotage/{distance_l2_product_rounded, distance_metric_folds_descending, fk2_haversine_radius}.patch (3) | cluster.checks:5; cluster.checks:19 and decomp.checks:25; native_faults.checks:1319 | coverage_sabotage.tsv:2099, 2103, 2104 | pairwise distances |
+| x_cluster/checks/sabotage/e2e_device_fold_reversed.patch | cluster.checks:4 | coverage_sabotage.tsv:230 | |
+| decomposition/checks/sabotage/coverage_qr_r_result_cpu.patch | native_faults.checks:516 | coverage_sabotage.tsv:618 | linalg.qr |
+| medimg/sabotage/{demons_speed, demons_step_gpu, field_coord, grad, level_shift, metric_corr, smooth_cpu, smooth_gpu, step_translation, voxel_corr}.patch (10) | native_faults.checks:529, 562, 532, 535, 553, 547, 560, 561, 550, 544 | coverage_sabotage.tsv:1663, 1323, 1659, 1660, 1669, 1666, 1673, 1674, 1667, 1662 | keep the native rows until T0: the verify arms' test `fn-medimg-registration` maps through old_to_core_lanes.tsv:577, whose brace form yields 13 names that are no test |
+| portfolio/sabotage/{qp_budget_cpu, rp_start_cpu}.patch (2) | native_faults.checks:490, 493 | coverage_sabotage.tsv:1981, 1982 | the same: their map rows yield brace names; keep the native rows until T0 |
+| autograd/sabotage/c_unet_concat_source.patch, core/sabotage/coverage_label_encode.patch (2) | native_faults.checks:1515, 1538 (driver capi/tests/verify_lane_faults.mojo) | coverage_sabotage.tsv:2070, 30 | both are verify arms in two tables: keep the coverage_sabotage.tsv row, remove the listing row |
+
+**Two different patches on one line of one body: 5 pairs.**
+
+| body (the hunk's first line) | native arm | verify arm | keep |
+| --- | --- | --- | --- |
+| x_decomp/host_gemm_cells.mojo:87 | cluster/checks/sabotage/host_gemm_leaf_order.patch (cluster.checks:21, driver cluster/checks/host_gemm_check.mojo) | x_cluster/checks/sabotage/e2e_cluster_cpu_host.patch (coverage_sabotage.tsv:227) | the verify arm |
+| hierarchy/host/linkage_host.mojo:128 | hierarchy/checks/sabotage/linkage_host_fold_order.patch (cluster.checks:24) | the same e2e_cluster_cpu_host.patch (coverage_sabotage.tsv:227) | the verify arm |
+| glm/impl/matrix/math.mojo:143 | glm/checks/sabotage/seam_545_div_reciprocal.patch (linear.checks:18, glm/checks/ridge_check.mojo) | glm/checks/sabotage/e2e_existing_device.patch (coverage_sabotage.tsv:243) | the verify arm |
+| solver/impl/cd.mojo:266 | solver/checks/sabotage/seam_610_quotient_reciprocal.patch (linear.checks:28, solver/checks/cd_check.mojo) | solver/checks/sabotage/e2e_cd_update_coef_device.patch (coverage_sabotage.tsv:285) | the verify arm |
+| metrics/host/cluster_entry_host.mojo:238 | metrics/sabotage/c_entropy_last_row.patch (native_faults.checks:1387, verify-test driver) | x_metrics/seams/sabotage/gate_store_cpu.patch (coverage_sabotage.tsv:303) | both are verify arms: keep the coverage_sabotage.tsv row after T0 (it also names a missing test) |
+
+Other pairs that remove the same text from one file were read and are different lines (causal/causal_member.mojo
+1043/1062 against 1068; neighbors distance_cells.mojo 205 against 250/315; x_decomp/ops.mojo 136 against 163;
+ensemble multi_output_objective.mojo 184 against 450; x_cluster host_ops.mojo 252 and 338 against 134/378/499;
+portfolio qp_form.mojo shares only an import line).
+
+**One more duplicate, of form:** the 103 rows of the verify-test driver in `native_faults.checks` (block from :1366)
+are verify arms kept in a second table beside `coverage_sabotage.tsv`. "No duplicates" (AGENTS.md:173-175) asks for one
+table; the brief's rule asks for testing at the C interface, which `coverage_sabotage.tsv` arms use (the runner calls
+`python -m mojolearn_capi verify --lanes`, `native_fault_runner.py:515-517`) and the driver does not (it imports
+`core.core_verify.verify_outcomes`, `verify_lane_faults.mojo:18`, after publishing the C entries). Moving the rows
+into `coverage_sabotage.tsv` as `core:<test>` arms costs one C library build per arm (48 GiB each, the runner's
+`--build-gib`) where the driver rebuilds one program; that is a cost to weigh before moving (part e, 10).
+
+## (c) Closing each gap: an existing arm where one exists, one new arm where none does
+
+Every task below changes only test tables, patches and verify data of one unit; none edits a product source, so
+none rebuilds a product library (AGENTS.md:1139-1151): a patch under `src/<family>/sabotage/` is not imported,
+`coverage_sabotage.tsv` and the listings are tool tables, and a new judged expectation is verify data
+(`src/core/schema/verify_lanes.d/*.json` to the generated `verify_table_<unit>.rows`). Every task appends rows to the
+one table `tools/identity_lanes/coverage_sabotage.tsv`: give each task its own block of the table (a comment line
+`# ---- <unit> (task Tn)`) so merges do not conflict. Building and running the arms is the release's (AGENTS.md part
+1); a round runs only the static apply check.
+
+**T0, first, tables only (unblocks every verify arm).** Rewrite the 111 rows of
+`tools/identity_lanes/old_to_core_lanes.tsv` whose `core_lane` cell uses a brace list or a `.suffix` shorthand
+(example :577, `identity.fn-medimg-registration.{rigid-pyramid,...}`) into full test names; fix
+`coverage_sabotage.tsv:2212` (`core:identity.fn-linear-model-orthogonal-mp-gram` is no test; the test is
+`identity.fn-linear-model-orthogonal-mp-gram-two-targets`); give the 62 arms that resolve to no test (the runner's
+NO-LANE, `~/mojolearn-evidence/w597/arms_no_lane.txt`) a `core:` test or retire them with a dated reason. Today 570 of
+1,998 arms name at least one string that is no test (75 name only such strings), and one such string in the clean run's
+selection makes verify refuse the whole selection (part e, 1). Changes no unit.
+
+Then one task per unit, in the order of the gap's size:
+
+| task | unit | list an existing native arm for a verify test (no new test) | new arms (one per body) | duplicate native rows to drop after T0 |
+| --- | --- | --- | --- | --- |
+| T1 | stats | 28: ecg (6: pan_tompkins_detect, correct_peaks, compare_annotations, calc_rr, calc_mean_hr, hrv_time_domain; native_faults.checks:16-40), survival time-varying (7 functions + CoxTimeVaryingFitter; :50-80, :486), covariance (9: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS and five covariance.* functions; :85-97), ComBat (:44, :47), portfolio CVaR (4; :109-115) | 13 names: bayes.ess / mcse / rhat (one), Autoregressive, Gaussian, Independence (the mixed-model families), HierarchicalNormalModel (list arm coverage-bayes-hier if its patch is on the body), astro.propagate_orbits, causal.trim_propensity, covariance.oas, logistic_conf_int, optimize.solve_qp, pde.heat | portfolio 2 (see b) |
+| T2 | metricsfn | 3: manifold.trustworthiness (native_faults.checks:350), special.stdtrit and stats.ttest_confidence_interval (one patch, :421) | stats.<dist> pdf / logpdf / sf / isf / ppf of beta, chi2, f, gamma, norm, t (30 names: one arm per shared body, e.g. one per distribution's density and one per tail body); special.betainccinv, gammainccinv, chdtrc, chdtri, fdtri (the inverse-tail bodies); the 10 preprocessing.* function forms (no new arm: add their tests to the arms of their estimators' bodies, "one body, one arm"); inspection.partial_dependence, permutation_importance; metrics.ranking_report, regression_report; model_selection.scorer_call; PermutationMethod, MonteCarloMethod (add their tests to arm coverage-stats-resample-seed, coverage_sabotage.tsv, if its patch is on the resampling body) | |
+| T3 | meta | none | the 15 splitters (StratifiedKFold, GroupKFold, StratifiedGroupKFold: add their own tests to arm coverage-core-hotpath_impl_rows; TimeSeriesSplit to sab2b-arange-cpu; LeavePOut to coverage-core-device_fold_mask; ShuffleSplit to shuffle-train-offset; StratifiedShuffleSplit to coverage-bindings-msel_rows8d_joined_rows; each after reading that its patch is on the splitter's body; new arms for GroupShuffleSplit, LeaveOneOut, LeaveOneGroupOut, LeavePGroupsOut, PredefinedSplit, RepeatedKFold, RepeatedStratifiedKFold, ParameterGrid); the composition estimators (Pipeline, ColumnTransformer, FeatureUnion, ClassifierChain, RegressorChain, OneVsOneClassifier, OutputCodeClassifier, SelfTrainingClassifier, TransformedTargetRegressor, FrozenEstimator, FixedThresholdClassifier, TunedThresholdClassifierCV, HalvingGridSearchCV, HalvingRandomSearchCV), the four conformal.* functions, BatchFeed, Coordinator, Worker, LearningRateTable | |
+| T4 | series | 12: signal multitaper and Lomb-Scargle (8 functions; native_faults.checks:160-197), CSP, SPoC, Xdawn, signal.covariances (:149, :153) | special.entr, expit, expm1, i0, log1p, log_expit, logit, ndtri, softplus (the scalar special bodies), signal.dpss, signal.multitaper_jackknife, MVLinearGauss, StochVol, array_astype, array_reduce, medimg.compute_confusion_matrix_metric, numeric_mode | |
+| T5 | decomposition | none | the function forms of cluster.* (8), decomposition.* (3), manifold.* (3), neighbors.*_graph (2), MDS, ClassicalMDS, random_projection.johnson_lindenstrauss_min_dim (add its test to arm coverage-decomp-jl_bound_step-cpu), lowbit.BF16Weight, lowbit.Int8Weight: the function forms share their estimators' bodies, so each adds its test to the estimator's arm ("one body, one arm"); new arms only for the lowbit pair | |
+| T6 | linear | 1: adapters.medimage.read_image (the HDF5 and image-format patches, native_faults.checks:1350-1353) | MultiTaskElasticNetCV, OrthogonalMatchingPursuitCV, linear_model.orthogonal_mp (shared body with _gram: after T0's fix of :2212 arm w550-a4-omp-tol names their test), GraphIR, importers.onnx.read (add its test to arm coverage-autograd-import_reader) | glm math.mojo:143, solver cd.mojo:266 rows (b) |
+| T7 | language units (lmtok, lmcausal, lmbyte) | 2: CausalLMState (native_faults.checks:708), models.plan_for (:669) | DictVectorizer, TfidfTransformer, the two strip_accents functions, ModelPlan, Tokenizer.from_pretrained, models.catalog (add its test to arm coverage-core-verify_package_byte), LanguageModelTrainer.from_checkpoint, from_checkpoint_binary, parameter_registry | |
+| T8 | nn units (nnlayer, nnsession, nnscvi) | none | Embedding.from_pretrained, Sequential.from_checkpoint, Sequential.load, exporters.onnx.write, SCVI.load, GradScaler, importers.supported_ops | |
+| T9 | formats | none | the six adapters.single_cell / medimage.one_hot helpers | |
+| T10 | trees, prob | none | HistGradientBoostingClassifier / Regressor (one body), MinMaxKernel (add its test to arm coverage-gp-fp-minmax-cpu) | |
+| T11 | cluster | none | none | e2e_cluster_cpu_host's two lines (b), and the shared-patch rows of (b) in cluster.checks |
+
+The judged-answer gap (ARMED, NOT JUDGED, 360 names; 313 estimators: `LinearRegression`, `Sequential`, `Conv2d`, `SGD`,
+`Adam` among them) is not a missing arm: each is a values expectation owed to one verify test per name (a member case
+with a pinned reference answer, verify data of the name's unit). It is listed per row in the table and belongs to the
+same per-unit tasks if the orchestrator wants judging and arms closed together.
+
+## (d) Define-based arms still compiled into product files, family by family
+
+The inventory is `~/mojolearn-evidence/w591/define_arms_in_product.tsv` (162 product files, 228 distinct defines,
+278 family and define pairs); the conversion plan is `~/mojolearn-evidence/w591/DEFINE_ARMS_PLAN.md` (one patch per
+arm, lanes A to F). Read against the runner, the 228 defines fall in four kinds:
+
+- **Run by a listing row (4 defines):** `MOJOLEARN_BORDER_TYPES_SABOTAGE` (trees.checks:12, gbdt), `MOJOLEARN_SOFTMAX_SABOTAGE`
+  (linear.checks:33, glm), `MOJOLEARN_LOWBIT_CONVERT_SABOTAGE` (int15.checks:56, gemm), `MOJOLEARN_HOST_SABOTAGE`
+  (int15.checks:22, :49, :51, :55). The plan says 30 listing rows run a define arm; the listings hold 27 define rows
+  over 13 defines, 9 of which live in check files, not product files. `MOJOLEARN_HOST_SABOTAGE` is one name in 59
+  product files of 49 families, but its four rows build gemm check programs only, so in the other 48 families the
+  branch is never compiled by any runner.
+- **Switched on by a patch (122 defines):** a patch under `src/<family>/checks/sabotage/` sets the define's
+  `comptime` to True (for example `autograd/checks/sabotage/coverage_batch_source_fit_read_ahead_cpu.patch` sets
+  `autograd/batch_source.mojo:126-128`), and that patch is an arm of `coverage_sabotage.tsv`. These arms run today; the
+  conversion moves the branch's body into the patch and deletes the branch from the product file.
+- **Named only by a check program or a tool (48 defines):** a check's docstring or build line, a pixi task; no listing
+  row, so the one runner never runs them.
+- **Named nowhere outside the product file (54 defines):** no listing row, no patch, no check: nothing can run them.
+
+| family | files | listing row | set by a patch | check or tool only | nowhere | conversion lane (plan) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| autograd | 35 | 0 | 100 | 19 | 7 (MAMBA2_SABOTAGE_PAIR_DT_B, NN_CBW_SABOTAGE_DROP_PATH, NN_CBW_SABOTAGE_SEED_ONE, NN_CONV3D_SABOTAGE_POOL, NN_CONV_SABOTAGE_SHUFFLE, NN_OPTIM_SABOTAGE_LAMB, NN_OPTIM_SABOTAGE_SCHED) | A |
+| gbdt | 14 | 2 | 0 | 2 | 9 (FOREST_HOST, GBDT_BINARY, GBDT_CTR_HOST, GBDT_EVAL, GBDT_ORACLE_POOL, GBDT_PARALLEL, GBDT_RESIDENT, GBDT_YETI, SNAP) | B |
+| xtrees | 3 | 1 | 0 | 0 | 2 (2002, MUTEX_SECTION) | B |
+| isolation_forest | 3 | 1 | 0 | 1 | 1 (ISOLATION_FOREST_PARALLEL) | B |
+| gemm | 7 | 2 | 0 | 0 | 4 (APPLE_GEMM_NT_MMA, GEMM_HOST_ROWS, GRAM_PARALLEL, HOST_GEMM_SIMD) | C |
+| x_decomp | 5 | 1 | 0 | 0 | 1 (QR_PARALLEL) | C |
+| core | 4 | 1 | 1 | 0 | 2 (HOST_SIMD, HOTPATH) | C |
+| solver | 3 | 0 | 0 | 3 | 1 (SOLVER_PARALLEL) | C |
+| cholesky | 1 | 0 | 0 | 1 | 0 | C (not named in the plan's list) |
+| training | 6 | 1 | 0 | 0 | 3 (BYTE_LM_HOST, BYTE_LM_LOGITS, BYTE_LM_PARALLEL) | D |
+| sequence | 4 | 1 | 11 | 0 | 0 | D |
+| transformer | 2 | 0 | 0 | 6 | 2 (ATTN_SABOTAGE_AMMA, ATTN_TAIL_GUARD) | D |
+| tokenizer | 2 | 0 | 0 | 1 | 2 (TOKENIZER_BATCH, TOKENIZER_HOST) | D |
+| holtwinters | 4 | 1 | 9 | 1 | 1 (HW_PREDICT) | D |
+| tsa | 1 | 0 | 0 | 0 | 1 (KPSS_DECISION) | D |
+| statespace, signal | 1 each | 1 each | 0 | 0 | 0 | D |
+| svm | 6 | 1 | 0 | 7 | 1 (SVM_PARALLEL) | E |
+| glm | 4 | 2 | 0 | 0 | 2 (GLM_PARALLEL, GRAM_PARALLEL) | E |
+| ensemble | 6 | 1 | 0 | 0 | 4 (FOREST_GROVES, FOREST_HOST, FOREST_POOL_PARALLEL, FOREST_ROW_THREADS) | E |
+| neighbors | 3 | 1 | 0 | 1 | 1 (NEIGHBORS_PARALLEL) | E |
+| x_neighbors | 3 | 1 | 1 | 0 | 0 | E |
+| spectral | 3 | 1 | 0 | 5 | 1 (SPECTRAL_PREDICT) | E |
+| dbscan | 3 | 1 | 0 | 0 | 2 (DBSCAN_PARALLEL, TRANSDUCTIVE_PREDICT) | E |
+| cluster | 2 | 1 | 0 | 0 | 1 (KMEANS_PARALLEL) | E |
+| hierarchy | 2 | 1 | 0 | 0 | 1 (HIERARCHY_PARALLEL) | E |
+| hdbscan | 1 | 1 | 0 | 0 | 1 (HDBSCAN_PREDICT) | E (not named in the plan's list) |
+| umap | 2 | 1 | 0 | 1 | 0 | E |
+| x_cluster | 1 | 1 | 0 | 0 | 0 | E |
+| mixture | 1 | 0 | 0 | 0 | 1 (GMM_PARALLEL) | F (not named in the plan's list) |
+| gaussian_process | 2 | 1 | 0 | 0 | 1 (GP_GRAD) | F |
+| resample | 2 | 1 | 0 | 0 | 1 (RESAMPLE_PARALLEL) | F |
+| arima | 1 | 1 | 0 | 0 | 2 (ARIMA_EXOG, ARIMA_PREDICT) | F |
+| x_linear | 1 | 0 | 0 | 0 | 1 (WITNESS) | F |
+| x_prep, x_metrics, x_fft, x_cnn, x_ann, preprocessing, portfolio, pkpd, pmx, pharmadev, astro, medimg, embedding, image, ivf, kde, kernel_methods, mcrisk, metrics, neuralops, nlme, optimize, pde | 1 each | 1 each (HOST_SABOTAGE only) | 0 | 0 | 0 | F (embedding, image, ivf, kde, kernel_methods, mcrisk, metrics, neuralops, nlme, optimize, pde are not named in the plan's list) |
+
+What this adds to the plan: the "listing row" column in every family but gbdt, gemm and glm is `MOJOLEARN_HOST_SABOTAGE`
+alone, which no row of that family runs, so for those families each conversion also needs a listing row of its own
+(a driver of the family, the patch); the 54 defines named nowhere are arms no runner has ever been able to run, and
+each conversion either gives one a driver that must fail or retires it with its reason; the 122 patch-set defines are
+already runnable and convert without a new row. Fourteen families of the inventory (cholesky, hdbscan, mixture, embedding, image,
+ivf, kde, kernel_methods, mcrisk, metrics, neuralops, nlme, optimize, pde) are in no lane of the plan's table: cholesky
+belongs to lane C beside solver, the others to lane F ("the rest").
+
+## (e) What could not be determined by reading
+
+1. **The verify-arm runner, as the tables stand, cannot read any verify arm CAUGHT (read, not run).** The map's brace
+   and shorthand cells (111 rows of `old_to_core_lanes.tsv`, example :577) are split on commas by `map_core_names`
+   (`native_fault_runner.py:158-170`) into 460 strings that are no verify test (`~/mojolearn-evidence/w597/arm_lanes_missing.txt`).
+   The clean run asks verify for every test of every arm at once (`native_fault_runner.py:583-592`), and verify refuses
+   a selection that names an unknown test (`src/core/core_verify.mojo:719-729`, `verify_lane_find` :189-197); the
+   adapter then writes no document (`python_capi/mojolearn_capi/__main__.py:144`, the call raises), so `clean is None`
+   and every arm is unproven. Even with the clean run fixed, an arm naming a missing test reads NOT-SEEN, since the
+   missing test's absent digest equals itself (`native_fault_runner.py:535-536`). Whether the release's last fault run
+   hit this was not looked up (no run output was read); T0 fixes it in the tables.
+2. **Attribution through tests over-counts.** An arm that moves a test is credited to every name that test executes
+   (a Pipeline test credits the scaler and the estimator alike). Where a name's only arms come through another name's
+   test, the row lists them; whether the patch is on that name's body was not read row by row.
+3. **24 of the 103 verify-test driver rows** (native_faults.checks:1414, 1444, 1466, 1693, 1695, 1866-1923) name their
+   tests in prose the extraction did not match (for example "identity.history.QNRegressor" under a test list built
+   with a prefix); they are counted under no name. `metrics.ranking_report` and `metrics.get_scorer_names` are among
+   the names that may be covered by them.
+4. **Native arms are attributed by the patch's own words,** not by reading the driver's call graph. A native arm whose
+   comment does not name its public function is not credited to any name; a name may therefore be counted LANE BUT NO
+   ARM while a native check does catch a fault in its body.
+5. **The suggestions "add this test to arm X"** in part (c) and the rows' notes come from the arm's words naming the body;
+   each must be confirmed by reading that the patch is on the body the name runs (Gaussian, preprocessing.normalize and
+   special.softplus suggestions in the table are probably wrong: their matched arms are autograd and survival bodies).
+6. **Judging is read from `verify_expectations.tsv`.** A member case's values joined into a test count there; the C
+   replay of the conformance cases (`src/capi/tests/capi_smoke.c`, `function_smoke.c`) also judges answers but is not
+   verify and is not counted.
+7. **Units of the 64 exempt names** are not known from the verify index (no test). Their schema rows are cited by the
+   exempt table's line.
+8. **2,683 against 2,647.** 2,683 patch files are named by the tables; the apply check reported 2,647 applied
+   (`tools/sabotage_patches_apply_check.py` counts `src/*/sabotage/**/*.patch` and excludes the permanent record). The 36
+   between them were not identified (paths outside a `sabotage/` directory, such as `x_metrics/seams/sabotage/` and
+   `checks/sabotage/` depths, are the likely ones).
+9. **466 estimators, not 467.** `src/core/verify_coverage.tsv` holds 466 estimator rows; which name the brief's 467
+   counts beside them (a schema estimator without a C row, or a method row) was not found.
+10. **Which form keeps the verify-test driver's 103 arms** (part b): moving them into `coverage_sabotage.tsv` puts every
+   verify arm at the C interface in one table but costs one C library build per arm; keeping the driver costs one
+   program build per arm but enters verify through a Mojo import. A decision for the orchestrator.
