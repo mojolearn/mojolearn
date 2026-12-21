@@ -122,14 +122,14 @@ def x_linear_fit_host(
         # caller's count, which `lcv_caller_folds` reads) is unchanged; once per fit
         while len(ipl) < 8:  # small-loop(at most three words)
             ipl.append(Int32(0))
-    if a == ALGO_ENETCV:
+    if a == ALGO_ENETCV and len(ipl) != ECV_IP_WORDS:
         # ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (x_linear/cd.mojo, lane w550-a3: enet_path / lasso_path), which
-        # `enetcv_fit` reads unconditionally: LassoCV's / ElasticNetCV's member (x_linear/xlinear_member.mojo) and the
-        # checks send the eight words of the cross-validated fit, so without this the fit read two words past the
-        # caller's list and, when they were not zero, ran the path instead of the folds (lane w612: the linear oracle's
-        # ElasticNetCV and LassoCV(positive) rows); a shorter request asks for no path; once per fit
-        while len(ipl) < ECV_IP_WORDS:  # small-loop(at most the two path words)
-            ipl.append(Int32(0))
+        # `enetcv_fit` reads unconditionally: the count is ONE definition (cd.mojo ECV_IP_WORDS) that every caller
+        # sends whole (the member, lasso_path / enet_path, the checks), and another count is refused here in words
+        # (lane w612a: lane w612 padded a short request with zeros, which hid the caller that sent eight; before that
+        # the fit read two words past the caller's list); once per fit
+        raise Error("RuntimeError: mojolearn core: the ElasticNetCV request has " + String(len(ipl))
+                    + " int words; enetcv_fit reads " + String(ECV_IP_WORDS))
     if a == ALGO_BAYES or a == ALGO_ARD:
         # the compute_score flag word (x_linear/bayes_words.mojo, lane w520-s1a): a shorter request scores nothing
         var words = BAYES_FP_WORDS if a == ALGO_BAYES else ARD_FP_WORDS

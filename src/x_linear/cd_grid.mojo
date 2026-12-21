@@ -884,12 +884,14 @@ def enetcv_fit_grid(
     var lay = _EcvLayout(d, a_n, f_n, l_n)
     var paths = f_n * l_n
     var nt = min(LINEAR_TPB, max(32, (d + 31) // 32 * 32))
+    # lane w612a: the kernels read ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (`_ecv_refit_kernel`, `_ecv_path_team`)
+    # from the device copy: every caller sends the one count (x_linear/cd.mojo ECV_IP_WORDS), another is refused in
+    # words, as x_linear/x_linear_host_impl.mojo refuses it (lane w612 padded the copy, hiding a short caller); once
+    # per fit
+    if len(ip) != ECV_IP_WORDS:
+        raise Error("RuntimeError: mojolearn core: the ElasticNetCV request has " + String(len(ip))
+                    + " int words; enetcv_fit reads " + String(ECV_IP_WORDS))
     var hip = ip.copy()
-    # lane w612: the kernels read ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (`_ecv_refit_kernel`,
-    # `_ecv_path_team`) from the device copy; the cross-validated fit's callers send eight words, so the copy is padded
-    # with zeros (no path, no coef_init) as x_linear/x_linear_host_impl.mojo pads the host's; once per fit
-    while len(hip) < ECV_IP_WORDS:  # small-loop(at most the two path words)
-        hip.append(Int32(0))
     var hfp = fp.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
