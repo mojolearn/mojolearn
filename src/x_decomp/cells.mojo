@@ -645,6 +645,9 @@ def lasso_row(
 
 # DEVIATION 5312 (PIN; row 135): OMP's atom is the largest |correlation|, ties
 # to the LOWER atom; the refit a Cholesky rebuilt row by row; arm 5312_omp_tie.
+# always_inline (audit w550-a4a): the per-row callers (x_decomp/host.mojo, device.mojo) make the one call they made
+# before, now to omp_row_path[False], never a call through this name and a second call inside it.
+@always_inline
 def omp_row(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, nnz: Int) -> Float32:
     """Orthogonal matching pursuit on the Gram (sklearn `_omp.py::_gram_omp`,
     tol None) for ONE row: greedily add the atom with the largest |Xy - G_S
