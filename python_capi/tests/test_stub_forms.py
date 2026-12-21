@@ -3149,7 +3149,7 @@ def test_a_test_result_unpacks_and_reads_by_name(name):
     # that a one-dimensional sample's statistic is one Python float is the core's form of the answer)
     x = np.array([0.1, 0.5, 0.9, 1.3, 2.0, 2.2], dtype=np.float32)
     y = np.array([0.3, 1.1, 1.9, 2.5, 3.0, 3.4], dtype=np.float32)
-    res = getattr(ml, name)(x, y)
+    res = getattr(ml.stats, name)(x, y)  # (lane w530-t14: the tests live in mojolearn.stats only)
     statistic, pvalue = res
     assert np.array_equal(np.asarray(statistic), np.asarray(res.statistic))
     assert np.array_equal(np.asarray(pvalue), np.asarray(res.pvalue))
