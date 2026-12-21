@@ -209,6 +209,9 @@ NOT_MEASURED = (
      "multitaper estimators' DPSS tapers"),
     ("mojolearn.linalg.eigvalsh_tridiagonal", "eigh_tridiagonal with eigvals_only=True (SciPy's second name, one "
      "body), timed where eigh_tridiagonal's bodies are"),
+    # audit w530-t8a (2026-12-20): scipy.linalg.eigvalsh, eigh's second name on its one body
+    ("mojolearn.linalg.eigvalsh", "eigh with eigvals_only=True (SciPy's second name, one body: the kit's Jacobi), "
+     "timed by the algos eigh lane"),
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
