@@ -1396,9 +1396,9 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	#
 # ---- lane w520-s3a (2026-12-20): the clustering / decomposition / covariance fits' steps as scikit-learn's functions,
 # each caught by its own core verify lane (test_cluster_decomposition_step_functions); references OWED until the
 # release's record.
-# coverage-c-kmeans-plusplus-extra-center: x_cluster/entries.mojo kmeans_plusplus_entry one center too many (every
-# column); cluster.kmeans_plusplus (lane: one center of three equal rows -> two)
-capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_kmeans_plusplus_extra_center.patch	# column: cpu
+# coverage-c-kmeans-plusplus-seed: x_cluster/entries.mojo kmeans_plusplus_entry the seed moved by one (every
+# column); cluster.kmeans_plusplus (lane: two centers of four rows in two pairs: other picks)
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_kmeans_plusplus_seed.patch	# column: cpu
 # coverage-c-estimate-bandwidth-next-neighbor: x_cluster/meanshift.mojo:49 estimate_bandwidth_ops one neighbor further
 # (every column; MeanShift with bandwidth=None moves too); cluster.estimate_bandwidth
 capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_estimate_bandwidth_next_neighbor.patch	# column: cpu

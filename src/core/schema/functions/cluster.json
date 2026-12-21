@@ -275,7 +275,7 @@
         {"name": "indices", "kind": "data", "entry": true, "dtype": "I32", "doc": "Their row indices, (n_clusters,)."}
       ],
       "conformance": {"refusal": {"param": "n_local_trials", "kind": "int", "value": 3, "text": "NotImplementedError: mojolearn kmeans_plusplus: n_local_trials is refused unless None: each pick keeps the best of 2 + int(log(n_clusters)) candidates, scikit-learn's default"},
-        "verify": {"note": "lane w520-s3a: the seeding on three equal rows, one center (its value judged: the row itself)", "values": [{"key": "n_clusters", "kind": "int", "number": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [3.0, 4.0, 3.0, 4.0, 3.0, 4.0]}]}}
+        "verify": {"note": "lane w520-s3a: the seeding of two centers on four rows in two pairs, seed 0 (its judged case, capi/tests/function_conformance_w520_s3.json, is one center of three equal rows)", "values": [{"key": "n_clusters", "kind": "int", "number": 2}, {"key": "random_state", "kind": "int", "number": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]}}
     },
     {
       "name": "estimate_bandwidth",
