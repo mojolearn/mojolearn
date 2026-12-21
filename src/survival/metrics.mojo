@@ -48,6 +48,7 @@ from survival.w64 import (
     WP64, IP32, BP8, W_ZERO, W_ONE, W_HALF, wadd, wsub, wmul, wdiv, wneg, wlt, wle, wgt, weq, wint, wp, ip, bp,
     w_last_at_or_before,
 )
+from core.trapezoid_body import tz_term
 
 #: the words of `PairCounts.values`
 comptime PC_NUMERATOR = 0
@@ -364,11 +365,13 @@ def mean_body(k: Int, sums: WP64, n: Int):
 
 @always_inline
 def trapezoid_term_body(k: Int, y: WP64, x: WP64, dst: WP64):
-    """Term k of NumPy's trapz(y, x): (x_k - x_(k-1)) (y_k + y_(k-1)) / 2 (0 for k = 0); summed in the fixed order."""
+    """Term k of NumPy's trapz(y, x): (x_k - x_(k-1)) (y_k + y_(k-1)) / 2 (0 for k = 0); summed in the fixed order.
+    The term is core/trapezoid_body.mojo `tz_term`, scipy.integrate.trapezoid's (lane w530-t15 folded the copy here,
+    which halved the sum before the product: the same word except where a product underflows or overflows)."""
     if k == 0:
         dst[0] = W_ZERO
         return
-    dst[k] = wmul(wsub(x[k], x[k - 1]), wmul(W_HALF, wadd(y[k], y[k - 1])))
+    dst[k] = tz_term(wsub(x[k], x[k - 1]), y[k], y[k - 1])
 
 
 @always_inline
