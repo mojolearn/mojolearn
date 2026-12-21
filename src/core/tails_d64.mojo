@@ -50,9 +50,9 @@ chi-square and t tail copies of the audit); those copies are deleted and their c
 Each stopped at relative step 1e-16 (series), a factor within 2^-52 of 1 (fractions) or 1e-8 (a Halley step: the
 error after it is about the cube), or at the term bound. Products through `dmul` (never fused), log and exp through
 `dlog` / `dexp` (the portable float64 functions on the host, their soft twins in an Apple kernel), square roots and
-quotients IEEE: the same words on every column. Every decision is a word comparison, false for NaN, as the host's `<`. Constants are IEEE words or exact
-integer quotients (`_q`: one correctly rounded division, the word of the decimal literal), so no float64 value exists
-in an Apple kernel. No module state, no allocation, no launch: a second binary compiling this file holds nothing.
+quotients IEEE: the same words on every column. Every decision is a word comparison, false for NaN, as the host's
+`<`. Constants are IEEE words or exact integer quotients (`_q`: one correctly rounded division, the word of the
+decimal literal), so no float64 value exists in an Apple kernel. No module state, no allocation, no launch: a second binary compiling this file holds nothing.
 
 Edge values follow SciPy 1.18 (scipy.special, read for names and semantics): NaN for a NaN argument or one outside
 the domain; betainc's limits at a or b = 0 and infinite a or b are the pointwise limits in x its docstring states;
