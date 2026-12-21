@@ -1807,3 +1807,48 @@ checks/native_tests/statespace_kalman.mojo	statespace/sabotage/uc_disturbance.pa
 # faults-statespace-gain-gpu: statespace/device.mojo downloads one gain word fewer (device only). Caught by
 # test_statespace_device_equals_host (the device's kalman_gain against the host column's, word for word)
 checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu.patch
+# ---- lane w530-t15 (2026-12-20): signal.detrend, convolve, correlate, zpk2tf, zpk2sos, sos2tf and integrate.trapezoid,
+# cumulative_trapezoid, simpson, each caught by its own core verify test (test_signal_integrate_functions); references
+# OWED until the release's record. The C replay (capi/tests/function_conformance_w530_t15.json) judges the same answers.
+# coverage-c-detrend-meet-first-run: signal/sig_body.mojo detrend_meet_point leaves a piece's first run out of its sums
+# (every column); signal.detrend (the two pieces' means 0: the data come back)
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_detrend_meet_first_run.patch	# column: cpu
+# coverage-c-detrend-point-linear-gpu: signal/device/sig_device.mojo sig_det_point_kernel subtracts only the mean (device
+# only); signal.detrend on a GPU column against the CPU reference
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_detrend_point_linear_gpu.patch	# column: gpu
+# coverage-c-conv-term-sign: signal/sig_body.mojo conv_term subtracts its product (every column; cwt's numpy.convolve
+# too); signal.convolve (direct)
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_conv_term_sign.patch	# column: cpu
+# coverage-c-conv-kernel-flip-gpu: signal/device/sig_device.mojo sig_conv_kernel reads convolve's kernel reversed (device
+# only); signal.convolve on a GPU column
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_conv_kernel_flip_gpu.patch	# column: gpu
+# coverage-c-fftconv-mul-conj: signal/sig_body.mojo fftconv_mul_point conjugates the second spectrum (every column);
+# signal.correlate (method 'fft')
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_fftconv_mul_conj.patch	# column: cpu
+# coverage-c-fftconv-mul-self-gpu: signal/device/sig_device.mojo sig_fftmul_kernel squares the first spectrum (device
+# only); signal.correlate (method 'fft') on a GPU column
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_fftconv_mul_self_gpu.patch	# column: gpu
+# coverage-c-zpk2tf-gain-dropped: signal/design_words.mojo zpk2tf_unit leaves the gain out of a real numerator (every
+# column); signal.zpk2tf (b [5, -25, 30] -> [1, -5, 6])
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_zpk2tf_gain_dropped.patch	# column: cpu
+# coverage-c-zpk2tf-den-gpu: signal/device/design_device.mojo design_zpk2tf_kernel never forms the denominator (device
+# only); signal.zpk2tf on a GPU column
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_zpk2tf_den_gpu.patch	# column: gpu
+# coverage-c-zpk2sos-gain-partial: signal/design_words.mojo zpk2sos_words scales two of the first section's three words
+# by the gain (every column; butter / cheby1 / cheby2 output='sos' too); signal.zpk2sos (gain 2: [2, 4, 2] -> [2, 4, 1])
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_zpk2sos_gain_partial.patch	# column: cpu
+# coverage-c-sos2tf-term-sign: signal/design_words.mojo sos2tf_unit subtracts the product's terms (every column);
+# signal.sos2tf
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_sos2tf_term_sign.patch	# column: cpu
+# coverage-c-trapezoid-term-half: core/trapezoid_body.mojo tz_term does not halve (every column; metrics.auc, the uplift
+# areas and the integrated Brier score too); integrate.trapezoid ([2, 8] -> [4, 16]) and cumulative_trapezoid
+capi/tests/verify_lane_faults.mojo	core/sabotage/c_trapezoid_term_half.patch	# column: cpu
+# coverage-c-integ-cumulative-initial: signal/integ_body.mojo integ_cumulative_point writes its sums one word early with
+# initial=0 (every column); integrate.cumulative_trapezoid
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_cumulative_initial.patch	# column: cpu
+# coverage-c-integ-simpson-weight: signal/integ_body.mojo integ_term's third Simpson weight adds h0 / h1 (every column);
+# integrate.simpson (with x: 40.5 changes)
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_simpson_weight.patch	# column: cpu
+# coverage-c-integ-run-no-x-gpu: signal/device/sig_device.mojo sig_integ_run_kernel ignores x (device only);
+# integrate.simpson and cumulative_trapezoid with x on a GPU column
+capi/tests/verify_lane_faults.mojo	signal/sabotage/c_integ_run_no_x_gpu.patch	# column: gpu
