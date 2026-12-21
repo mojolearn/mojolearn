@@ -355,17 +355,17 @@ NOT_MEASURED = (
      "depth, no opponent cell on the board's terms (lane w530-t7)"),
     # lane w550-a17: scikit-learn's text feature extraction and hashers (family TEXT_FEATURES): host string work by
     # nature (analysis, vocabulary, hashing) on the tokenizer's code; the board holds no text dataset to time them on
-    ("mojolearn.feature_extraction.text.CountVectorizer", "text analysis and counting on the host's cores (strings); "
+    ("mojolearn.CountVectorizer", "text analysis and counting on the host's cores (strings); "
      "no board dataset is a text corpus (lane w550-a17)"),
-    ("mojolearn.feature_extraction.text.TfidfVectorizer", "CountVectorizer's counts then TfidfTransformer's body; no "
+    ("mojolearn.TfidfVectorizer", "CountVectorizer's counts then TfidfTransformer's body; no "
      "board dataset is a text corpus (lane w550-a17)"),
-    ("mojolearn.feature_extraction.text.HashingVectorizer", "text analysis and MurmurHash3 columns on the host's cores, "
+    ("mojolearn.HashingVectorizer", "text analysis and MurmurHash3 columns on the host's cores, "
      "then the Normalizer's row body; no board dataset is a text corpus (lane w550-a17)"),
-    ("mojolearn.feature_extraction.text.TfidfTransformer", "one pass over a count matrix's stored values (idf, the row "
+    ("mojolearn.TfidfTransformer", "one pass over a count matrix's stored values (idf, the row "
      "norms: the Normalizer's body); no board dataset is a count matrix of documents (lane w550-a17)"),
-    ("mojolearn.feature_extraction.FeatureHasher", "string features hashed on the host (MurmurHash3); no board dataset "
+    ("mojolearn.FeatureHasher", "string features hashed on the host (MurmurHash3); no board dataset "
      "is a list of feature mappings (lane w550-a17)"),
-    ("mojolearn.feature_extraction.DictVectorizer", "feature mappings to columns on the host (strings); no board "
+    ("mojolearn.DictVectorizer", "feature mappings to columns on the host (strings); no board "
      "dataset is a list of feature mappings (lane w550-a17)"),
     ("mojolearn.feature_extraction.text.strip_accents_unicode", "one string's NFKD and mark removal; no compute a "
      "board times (lane w550-a17)"),
