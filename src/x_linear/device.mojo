@@ -101,6 +101,8 @@ from x_linear.quantile_grid import quantile_fit_grid
 from x_linear.ard_grid import ard_fit_grid
 from x_linear.ridge_grid import ridge_fit_grid
 from x_linear.lars import lars_fit
+from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
+from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
 from x_linear.isotonic import iso_predict_one, iso_oob_flag, OOB_RAISE, iso_gather_one, iso_group, ISO_CHUNK, iso_pava_chunk, iso_pava_merge, iso_pava_levels, iso_reverse_one, iso_clip_one, iso_keep
 from std.memory import bitcast
 from std.memory import stack_allocation
@@ -5406,6 +5408,67 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     _ = wit^
 
 
+def _lars_gram_device(
+    var ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, d: Int,
+    ip: List[Int32], fp: List[Float32], n_out: Int, n_fw: Int, n_iw: Int, res: FP,
+) raises:
+    """Lane w550-a3 (scikit-learn's lars_path_gram, LARS_GRAM in ip[5]): the LARS path from the caller's Gram (x, d * d
+    words) and X'y (y, d words). No row pass and no moments: the two arrays are uploaded and `lars_path_kernel`'s
+    `lars_fit` copies them into its work words, the alpha scale ip[6] the caller's n_samples (kept as sent). One block
+    team, the same kernel and words as the fit from X (`fit_device`'s LARS unit), under the completion witness."""
+    var hip = ip.copy()
+    while len(hip) < LARS_IP_WORDS:  # small-loop(at most the padding words of a shorter request)
+        hip.append(Int32(0))
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
+    var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
+    var dip = ctx.enqueue_create_buffer[DType.int32](max(len(hip), 1))
+    var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(fp), 1))
+    var dout = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
+    var dfw = ctx.enqueue_create_buffer[DType.float32](max(n_fw, 1))
+    var diw = ctx.enqueue_create_buffer[DType.int32](max(n_iw, 1))
+    var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
+    if n_x > 0:
+        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+    if n_y > 0:
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+    comptime if XLIN_IDN_DEV_FINITE:
+        xlin_finite_device(ctx, dx, n_x, y, n_y)
+    ctx.enqueue_copy(dst_buf=dip, src_ptr=hip.unsafe_ptr())
+    if len(fp) > 0:
+        ctx.enqueue_copy(dst_buf=dfp, src_ptr=fp.unsafe_ptr())
+    var wit = Witness(ctx, 2)
+    var tries = 0
+    while True:
+        var nonce = wit.begin()
+        dout.enqueue_fill(Float32(0))
+        dfw.enqueue_fill(Float32(0))
+        diw.enqueue_fill(Int32(0))
+        dtw.enqueue_fill(Float32(0))
+        ctx.enqueue_function[lars_path_kernel](
+            dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
+            dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
+            grid_dim=1, block_dim=LINEAR_TPB,
+        )
+        if wit.ok(ctx, 1, "LARS path from a Gram"):
+            break
+        tries += 1
+        if tries >= WITNESS_TRIES:
+            wit.fail()
+    if n_out > 0:
+        ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    ctx.synchronize()
+    _ = hip^
+    _ = dx^
+    _ = dy^
+    _ = dip^
+    _ = dfp^
+    _ = dout^
+    _ = dfw^
+    _ = diw^
+    _ = dtw^
+    _ = wit^
+
+
 def _iso_predict_grid(x: FP, n_x: Int, thr: FP, n_thr: Int, n: Int, ip: List[Int32], fp: List[Float32], res: FP) raises:
     """IsotonicRegression.predict on the grid: ONE upload of the queries, ONE
     upload of [knots | X_min, X_max | two zero status words], ONE launch, the
@@ -5517,6 +5580,10 @@ def fit_device(
     if algo == ALGO_SGD:
         _sgd_ps_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
+    if algo == ALGO_LARS and len(ip) > 5 and (Int(ip[5]) & LARS_GRAM) != 0:
+        # lane w550-a3: lars_path_gram, the path from a given Gram (one compare per fit call)
+        _lars_gram_device(linear_ctx(), x, n_x, y, n_y, d, ip, fp, n_out, n_fw, n_iw, res)
+        return
     var ctx = linear_ctx()
     comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_ENETCV_GRID:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         # LassoCV / ElasticNetCV with every row pass on the grid
@@ -5525,8 +5592,10 @@ def fit_device(
         # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
         from x_linear.enetcv_fast import enetcv_fast
+        # lane w550-a3: enet_path / lasso_path (ECV_IP_PATH) take the grid route below, which records the path
         if (algo == ALGO_ENETCV and n > 0
-                and not (len(ip) > 7 and Int(ip[7]) != 0)):
+                and not (len(ip) > 7 and Int(ip[7]) != 0)
+                and not (len(ip) > ECV_IP_PATH and Int(ip[ECV_IP_PATH]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
                 return
     if algo == ALGO_LOGCV and n > 0:

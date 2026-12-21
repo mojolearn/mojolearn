@@ -45,6 +45,8 @@ from x_linear.cd import (
     ecv_alphas, ecv_alpha_cell, ecv_choose, ecv_finish, ecv_rows, ecv_fold_fa, ecv_cfmad, ecv_held_sse, ECV_UH,
     t_enet_gram_cd, ESB_ROWS, esb_blocks, ecv_w_mean_cell, ecv_w_gram_cell, ecv_w_held, ecv_gap,
 )
+# lane w550-a3: enet_path / lasso_path (the path request's words and its one record body)
+from x_linear.cd import ECV_IP_PATH, ECV_IP_COEF_INIT, ecv_record_point
 
 comptime ECV_TPB = 64
 
@@ -164,7 +166,7 @@ def _ecv_grid_kernel_body(n: Int32, d: Int32, ip: IP, fp: FP, res: FP, ew: FP):
         return
     var q = lay.prep(lay.f_n) + dd + dd * dd
     ecv_alpha_cell(res, dd + 4, fp, lay.l_n, lay.a_n, ldi(ip, 5) != 0, ld(fp, 0), ew, q, dd, Int(n),
-                   g // lay.a_n, g % lay.a_n)
+                   g // lay.a_n, g % lay.a_n, ldi(ip, 6) != 0)
 
 
 def ecv_grid_kernel(n: Int32, d: Int32, ip: IP, fp: FP, res: FP, ew: FP, wf: IP, woff: Int32, nonce: Int32):
@@ -486,6 +488,48 @@ def esb_fold_kernel(n: Int32, d: Int32, ip: IP, res: FP, ew: FP, spans: IP, part
     witness_end(wf, woff, nonce)
 
 @always_inline
+@always_inline
+def _ecv_path_team(t: Team, dd: Int, ip: IP, fp: FP, res: FP, ew: FP, lay: _EcvLayout):
+    """Lane w550-a3 (scikit-learn's enet_path / lasso_path, ECV_IP_PATH): the one prep (no folds: all rows, written by
+    the means and Gram kernels), the start (zeros, or coef_init after the l1_ratio and the explicit alphas in fp), then
+    every alpha of the grid warm-started from the previous point by the team's coordinate descent, each point recorded
+    (`ecv_record_point`) and the last one written as the fit's words (`ecv_finish`). The host's statements
+    (x_linear/cd.mojo `enetcv_fit`'s path branch: `enet_gram_cd` on the lead there, `t_enet_gram_cd` here, the words
+    the cross-validated path already shares between the columns)."""
+    var a_n = lay.a_n
+    var base = lay.prep(lay.f_n)
+    var gg = base + dd
+    var q = gg + dd * dd
+    var sc = q + dd
+    var qw = lay.path(lay.f_n * lay.l_n)
+    var w = qw + dd
+    var explicit = ldi(ip, 5) != 0
+    var positive = ldi(ip, 6) != 0
+    var init = ldi(ip, ECV_IP_COEF_INIT) != 0
+    var off = 3 + (a_n if explicit else 0)
+    for j in range(t.tid, dd, t.nt):
+        st(ew, w + j, ld(fp, off + j) if init else Float32(0))
+    t.sync()
+    var l1r = ld(fp, 2)
+    var rows = ld(ew, sc + 2)
+    var alphas = dd + 4
+    var gap = Float32(0)
+    var iters = 0
+    for k in range(a_n):  # driver-loop: over the alpha grid (each point warm-starts the next)
+        var alpha = ld(res, alphas + k)
+        var l1 = fm(fm(alpha, l1r), rows)
+        var l2 = fm(fm(alpha, fs(Float32(1), l1r)), rows)
+        iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), l1, l2, ldi(ip, 0), ld(fp, 1), positive)
+        t.sync()
+        if t.lead():
+            gap = ecv_gap(ew, q, qw, w, dd, ld(ew, sc + 1), l1, l2, positive)
+            ecv_record_point(res, ew, w, dd, a_n, k, gap, iters)
+        t.sync()
+    if t.lead():
+        ecv_finish(res, ew, base, w, sc, dd, ldi(ip, 1) != 0, ld(res, alphas + a_n - 1) if a_n > 0 else Float32(0),
+                   l1r, iters, gap, alphas + a_n)
+
+
 def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     """One block team: the choice, then the refit on the full data from
     zero. Its work is the d x d Gram's coordinate descent (one problem);
@@ -496,6 +540,11 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     var lay = _EcvLayout(dd, ldi(ip, 2), ldi(ip, 3), ldi(ip, 4))
     var r = lay.f_n * lay.l_n
     var t = team_at(Int(thread_idx.x), Int(block_dim.x), tw + r * TEAM_SLOTS, 0, 0, 0)
+    if ldi(ip, ECV_IP_PATH) != 0:
+        # lane w550-a3 (enet_path / lasso_path): the warm-started path over every alpha on all rows instead of the
+        # choice and the refit (x_linear/cd.mojo `enetcv_fit`'s path branch, the same statements on the team)
+        _ecv_path_team(t, dd, ip, fp, res, ew, lay)
+        return
     if t.lead():
         ecv_choose(res, fp, dd, lay.l_n, lay.a_n, lay.f_n)
     var base = lay.prep(lay.f_n)
@@ -857,6 +906,11 @@ def enetcv_fit_grid(
     var weighted = len(ip) > 7 and Int(ip[7]) != 0
     if weighted and n_y < 3 * n:
         raise Error("ElasticNetCV: the weighted fit needs y | fold ids | weights")
+    # lane w550-a3: the path request (enet_path / lasso_path): no folds, unweighted, y | n zero fold ids
+    var path_mode = len(ip) > ECV_IP_PATH and Int(ip[ECV_IP_PATH]) != 0
+    if path_mode and (f_n != 0 or weighted or n_y < 2 * n):
+        raise Error("RuntimeError: x_linear: a coordinate-descent path request has no folds, no weights and y | n "
+                    + "fold ids")
     var staged = ECV_STAGED and f_n + 1 <= ECV_NT // ECV_TC
     var staged_score = ECV_SCORE_STAGED and n_y >= 2 * n
     # ENETCV_SCORE_BLOCKS: the (path, alpha, row block) partial table, sized
@@ -917,6 +971,19 @@ def enetcv_fit_grid(
                 wit.p(), Int32(wo), nonce, grid_dim=_blocks((f_n + 1) * (d * (d + 1) // 2 + d + 1)), block_dim=ECV_TPB,
             )
             wo += _blocks((f_n + 1) * (d * (d + 1) // 2 + d + 1))
+        elif path_mode:
+            # lane w550-a3 (enet_path / lasso_path): no folds, so the one prep of all rows by the per-value kernels
+            # (the fold-block route builds the full statistics from the folds' partials, and a path has no fold)
+            ctx.enqueue_function[ecv_means_kernel](
+                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), dip.unsafe_ptr(), dew.unsafe_ptr(),
+                wit.p(), Int32(wo), nonce, grid_dim=_blocks(d + 1), block_dim=ECV_TPB,
+            )
+            wo += _blocks(d + 1)
+            ctx.enqueue_function[ecv_gram_kernel](
+                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), dip.unsafe_ptr(), dew.unsafe_ptr(),
+                wit.p(), Int32(wo), nonce, grid_dim=_blocks(d * (d + 1) // 2 + d + 1), block_dim=ECV_TPB,
+            )
+            wo += _blocks(d * (d + 1) // 2 + d + 1)
         else:
             comptime if ENETCV_FOLD_BLOCKS:
                 ctx.enqueue_function[fb_means_kernel](

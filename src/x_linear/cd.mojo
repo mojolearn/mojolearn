@@ -36,6 +36,49 @@ from x_linear.cv_roles import cv_train, cv_test
 from x_linear.tops import upper_cell, fold_fa_ix, fold_sq_ix, chain_cfmad_ix
 
 
+#: ip[8] of `enetcv_fit` (lane w550-a3, 2026-12-20): THE PATH (scikit-learn's enet_path and lasso_path): no folds (ip[3]
+#: is 0, one l1_ratio), the grid from all rows, then the warm-started path over every alpha on all rows, each point's
+#: coefficients, duality gap and iteration count recorded after the fit's words (`ecv_path_base`); nothing is chosen
+#: and nothing refitted. y is [targets n | n zero fold ids].
+comptime ECV_IP_PATH = 8
+#: ip[9]: the path starts from the caller's coefficients (scikit-learn's coef_init): d float words after the l1_ratio
+#: and the explicit alphas in fp; 0 starts from zero
+comptime ECV_IP_COEF_INIT = 9
+#: the request's int words with the path words (the callers that ask for a path send them all)
+comptime ECV_IP_WORDS = 10
+
+
+@always_inline
+def ecv_path_base(d: Int, a_n: Int) -> Int:
+    """The first word of the path record: after coef d | intercept | alpha_ | l1_ratio_ | n_iter | alphas A | the gap."""
+    return d + 5 + a_n
+
+
+@always_inline
+def ecv_path_words(d: Int, a_n: Int) -> Int:
+    """The result words of a path request: the fit's words, then A x d coefficients (row k: alpha k's), A duality gaps
+    (the Gram form's, not divided by the rows) and A iteration counts."""
+    return ecv_path_base(d, a_n) + a_n * d + 2 * a_n
+
+
+@always_inline
+def ecv_record_point(res: FP, fw: FP, w: Int, d: Int, a_n: Int, k: Int, gap: Float32, iters: Int):
+    """Path point k (the lead's): the d coefficients at fw[w:], the gap and the iteration count into the path record.
+    ONE body: the host's path and the device's (x_linear/cd_grid.mojo) call it. d + 2 words per alpha."""
+    var base = ecv_path_base(d, a_n)
+    copy(res, base + k * d, fw, w, d)
+    st(res, base + a_n * d + k, gap)
+    st(res, base + a_n * d + a_n + k, i2f(iters))
+
+
+@always_inline
+def ecv_corr_term(v: Float32, positive: Bool) -> Float32:
+    """One feature's term of alpha_max's maximum (scikit-learn's `_alpha_grid`): |X'y_j|, or with positive=True X'y_j
+    itself (alpha_max = max(0, max_j X'y_j) / (n l1_ratio)); the maximum starts from 0. Lane w550-a3: the grid took
+    |X'y_j| for a positive fit too (scikit-learn's grid for positive=True starts at the largest POSITIVE correlation)."""
+    return v if positive else fabs(v)
+
+
 def alpha_grid_value(amax: Float32, eps: Float32, k: Int, a_n: Int) -> Float32:
     """DEVIATION 5009: alpha_k = alpha_max * exp((k / (A - 1)) * log(eps)),
     the portable exp and log (their np.geomspace is 10 ** linspace of
@@ -281,6 +324,35 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     # host binding sizes them under ENETCV_FOLD_BLOCKS)
     var wk = fw + d * d + 4 * d + 3 + a_n * (d + 2)
     var weighted = ecv_weighted(ip)
+    if ldi(ip, ECV_IP_PATH) != 0:
+        # lane w550-a3: THE PATH (scikit-learn's enet_path / lasso_path): the statistics of all rows (`_prep`: the
+        # fold-block route needs folds, and a path has none), the grid, then every alpha warm-started on all rows
+        _prep(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc)
+        if t.lead():
+            ecv_alphas(res, alphas, fp, 1, a_n, explicit, eps, fw, q, d, n, positive)
+        t.sync()
+        if not t.lead():
+            return
+        var l1r_p = ld(fp, 2)
+        var rows_p = ld(fw, sc + 2)
+        fill(fw, w, d, Float32(0))
+        if ldi(ip, ECV_IP_COEF_INIT) != 0:
+            copy(fw, w, fp, 3 + (a_n if explicit else 0), d)  # coef_init after the one l1_ratio and the alphas
+        var gap_p = Float32(0)
+        var iters_p = 0
+        var l1_p = Float32(0)
+        var l2_p = Float32(0)
+        for k in range(a_n):  # driver-loop: over the alpha grid (each point warm-starts the next)
+            var alpha = ld(res, alphas + k)
+            l1_p = fm(fm(alpha, l1r_p), rows_p)
+            l2_p = fm(fm(alpha, fs(Float32(1), l1r_p)), rows_p)
+            iters_p = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_p, l2_p, max_iter, tol, positive)
+            gap_p = _gap(fw, q, qw, w, d, ld(fw, sc + 1), l1_p, l2_p, positive)
+            ecv_record_point(res, fw, w, d, a_n, k, gap_p, iters_p)
+        # the fit's words: the last point (scikit-learn's path ends at the smallest alpha)
+        ecv_finish(res, fw, xm, w, sc, d, fi, ld(res, alphas + a_n - 1) if a_n > 0 else Float32(0), l1r_p, iters_p,
+                   gap_p, alphas + a_n)
+        return
     comptime if ENETCV_FOLD_BLOCKS and not is_gpu():
         if not weighted:
             fb_host_stats(x, y, n, d, f_n, wk)
@@ -290,7 +362,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     else:
         _prep_cv(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc, wk, f_n)
     if t.lead():
-        ecv_alphas(res, alphas, fp, l_n, a_n, explicit, eps, fw, q, d, n)
+        ecv_alphas(res, alphas, fp, l_n, a_n, explicit, eps, fw, q, d, n, positive)
     t.sync()
     # the path on each fold
     for f in range(f_n):
@@ -391,38 +463,29 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
 
 
 def ecv_alphas(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
-               fw: FP, q: Int, d: Int, n: Int):
+               fw: FP, q: Int, d: Int, n: Int, positive: Bool):
     """The grid of each l1_ratio from the full data's X'y at fw[q:q+d]
-    (their `_alpha_grid`), or the explicit alphas, into res[alphas:]."""
-    for l in range(l_n):
-        var l1r = ld(fp, 2 + l)
-        if explicit:
-            for k in range(a_n):
-                st(res, alphas + l * a_n + k, ld(fp, 2 + l_n + k))
-            continue
-        var qmax = Float32(0)
-        for j in range(d):
-            qmax = fmax(qmax, fabs(ld(fw, q + j)))
-        var amax = fd(qmax, fm(i2f(n), l1r))
-        if amax <= Float32(1e-6):
-            for k in range(a_n):
-                st(res, alphas + l * a_n + k, Float32(1e-6))
-            continue
-        for k in range(a_n):
-            st(res, alphas + l * a_n + k, alpha_grid_value(amax, eps, k, a_n))
+    (their `_alpha_grid`), or the explicit alphas, into res[alphas:].
+    FOLD (lane w550-a3): this held a second copy of `ecv_alpha_cell`'s statements (the same values, the same chains);
+    it now loops the cells, ONE body for the host and the device. The maximum is re-read per cell: O(d) per alpha,
+    once per fit, beside the fit's O(d^2) coordinate descent per alpha."""
+    for l in range(l_n):  # driver-loop: over the l1_ratio grid
+        for k in range(a_n):  # driver-loop: over the alpha grid
+            ecv_alpha_cell(res, alphas, fp, l_n, a_n, explicit, eps, fw, q, d, n, l, k, positive)
 
 
 def ecv_alpha_cell(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
-                   fw: FP, q: Int, d: Int, n: Int, l: Int, k: Int):
+                   fw: FP, q: Int, d: Int, n: Int, l: Int, k: Int, positive: Bool):
     """Cell (l, k) of `ecv_alphas`, with its statements: the device runs one
-    cell per thread, the host loops them (same values, same chains)."""
+    cell per thread, the host loops them (same values, same chains).
+    positive (lane w550-a3): alpha_max from the largest positive X'y_j (`ecv_corr_term`), as scikit-learn's grid."""
     if explicit:
         st(res, alphas + l * a_n + k, ld(fp, 2 + l_n + k))
         return
     var l1r = ld(fp, 2 + l)
     var qmax = Float32(0)
     for j in range(d):
-        qmax = fmax(qmax, fabs(ld(fw, q + j)))
+        qmax = fmax(qmax, ecv_corr_term(ld(fw, q + j), positive))
     var amax = fd(qmax, fm(i2f(n), l1r))
     if amax <= Float32(1e-6):
         st(res, alphas + l * a_n + k, Float32(1e-6))
