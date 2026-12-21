@@ -179,7 +179,7 @@ struct MselScorerPrepared(Movable):
     def __init__(out self, var row: MselScorer, var label_words: List[String], positive: Int, op: Int, query: Int,
                  var estimator_name: String, var method_name: String, entry: MemberStatePtr):
         self.entry = entry
-        self.row = row
+        self.row = row^
         self.label_words = label_words^
         self.positive = positive
         self.op = op
@@ -315,7 +315,7 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
         else:
             row.kernel = EntryRef(seam_metrics_r2_device(), 0)
     row.kernel_ok = True
-    return MselScorerPrepared(row, label_words^, positive, e.methods[m].op, e.methods[m].query, e.name.copy(),
+    return MselScorerPrepared(row^, label_words^, positive, e.methods[m].op, e.methods[m].query, e.name.copy(),
                               method_name^, entry)
 
 
