@@ -25,6 +25,7 @@ from seqmc.pf import (
     PT_X0, PT_X1, PT_LW, PT_A, PT_LETA, PT_E, PT_CDF, PT_TOT, PT_ANC, PT_SLAB, PT_MX, PT_LA, PT_RS, PT_LOGLT, PT_INC,
     PT_SP, PT_MEAN, PT_Y, PT_MP, PT_SCR, PT_OUT_LOGLTS, PT_OUT_ESS, PT_OUT_RS, PT_OUT_MEANS, PT_OUT_VARS, PT_OUT_X,
     PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, PT_UW, PT_HAS_UT, PT_HAS_UO, pf_tab, PF_OP_INIT, PF_OP_AUX, PF_OP_TAKE, PF_OP_WEIGHTS, PF_OP_DECIDE, PF_OP_SCAN_CHUNK,
+    PT_OUT_ANC, PF_OP_KEEP_ANC,
     PF_OP_SCAN_OFFSETS, PF_OP_SCAN_APPLY, PF_OP_RESAMPLE, PF_OP_PROPAGATE, PF_OP_EXPW, PF_OP_INC, PF_OP_NORM,
     PF_OP_MEAN, PF_OP_VAR, PF_OP_VARTAKE, PF_OP_FINAL, pf_unit,
 )
@@ -72,6 +73,7 @@ struct PfRequest(Copyable, Movable):
     var user_o: Int      # float32 plan words of the user observation (OBS_USER)
     var user_on: Int
     var user_w: Int      # the user programs' scratch words per particle
+    var out_anc: Int     # int32 B x T x N: store_history's ancestors (task T17); 0: not kept, nothing written
 
     def __init__(out self):
         self.b = 0
@@ -99,6 +101,7 @@ struct PfRequest(Copyable, Movable):
         self.user_o = 0
         self.user_on = 0
         self.user_w = 0
+        self.out_anc = 0
 
     @staticmethod
     def read(mut r: WordReader) raises -> PfRequest:
@@ -129,6 +132,7 @@ struct PfRequest(Copyable, Movable):
         q.user_o = r.int()
         q.user_on = r.int()
         q.user_w = r.int()
+        q.out_anc = r.int()  # task T17: the last word (seqmc/seqmc_member.mojo `seqmc_pf_filter` writes it last)
         return q^
 
 
@@ -229,6 +233,10 @@ def pf_drive[C: PfColumn](mut col: C, r: PfRequest) raises:
             col.units(PF_OP_SCAN_OFFSETS, nb, t, cur)
             col.units(PF_OP_SCAN_APPLY, units, t, cur)
         col.units(PF_OP_RESAMPLE, units, t, cur)
+        if r.out_anc != 0:
+            # task T17 (store_history=True): this step's ancestors into the history; a request that does not keep
+            # them launches nothing more (one compare per step on the driver)
+            col.units(PF_OP_KEEP_ANC, units, t, cur)
         col.units(PF_OP_PROPAGATE, units, t, cur)
         cur = 1 - cur
         col.tree(1, REDUCE_MAX)
@@ -307,6 +315,7 @@ struct PfHost(PfColumn, Movable):
         tab[PT_OUT_VARS] = Int64(r.out_vars)
         tab[PT_OUT_X] = Int64(r.out_x)
         tab[PT_OUT_LW] = Int64(r.out_lw)
+        tab[PT_OUT_ANC] = Int64(r.out_anc)  # task T17: read only by PF_OP_KEEP_ANC, launched only when kept
         # the user programs (UserStateSpace): the door's plan words, and one scratch area per particle
         var uscr = List[Float32](length=max(units * r.user_w, 1), fill=Float32(0.0))
         tab[PT_UT] = Int64(r.user_t)
