@@ -17,7 +17,7 @@ from core.function_schema_rows_evidence import function_schema_rows_evidence
 from core.split_unit_fn import split_put_function_route
 from autograd.function_rows_custom_evidence import fn_custom_evidence_route_serves, fn_custom_evidence_route
 # the cross-vendor test's roles (sub-lane split-verify: seam 351; lane w507). (This unit's verify lanes are run-time
-# data since lane w591: core/verify_data.mojo; SPLIT_OP_VERIFY is retired.)
+# data since lane w591: core/verify_data.mojo; the split verify operation is retired.)
 from core.split_unit import SPLIT_OP_SEAM
 from core.split_verify import SEAM_VERIFY_MULTI_GPU_ROLE
 from core.multi_gpu_evidence import multi_gpu_evidence_role

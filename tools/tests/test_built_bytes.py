@@ -532,6 +532,9 @@ def test_the_release_takes_a_moved_key_only_when_every_reached_library_and_the_f
         units = {u: {"key": key if u == "alpha" else "key-" + u, "reaches": ["beta"] if u == "alpha" else [],
                      "seam_reach": ["beta", "gamma"] if u == "alpha" else [],
                      "library_sha256": "raw-%s-%s" % (u, key),
+                     # lane w591: the unit's own verify data digest, the same in both builds of this test (the
+                     # verify data did not move; test_verify_data covers a moved one)
+                     "verify_part": "vp-" + u,
                      "code_sha256": gamma if u == "gamma" else "v2:" + {"alpha": "a", "beta": "b"}[u] * 64}
                  for u in ("alpha", "beta", "gamma")}
         return {"schema": R.KEYS_FORMAT, "target": "host", "mode": "identical", "library": FRONT, "version": "0.9.2",
