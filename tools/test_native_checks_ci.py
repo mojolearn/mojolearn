@@ -1279,6 +1279,63 @@ sched_on_done build-cpu 0
     assert "not run" in out
 
 
+def test_a_failed_host_unit_marks_the_library_red_and_stops_the_fast_units(tmp_path):
+    # audit w590a: the fast units start beside the host library; the first failed host unit writes the library-red
+    # file (its error's module, src-relative) and stops every fast unit: a running one with every process under it
+    # (reaped, NOT RUN with the reason), a queued one dropped; other units stay queued. A red end with no failed unit
+    # is red too; a green scan writes nothing
+    body = _shell_functions("tools/ops/cpu_box_checks_job.sh", "stop_fast_units", "lib_red_scan")
+    res, store = tmp_path / "res", tmp_path / "store"
+    (store / "logs").mkdir(parents=True)
+    (store / "logs" / "trees.log").write_text(
+        "/tmp/mojolearn-capi-split/host_identical/core/bad.mojo:3:4: error: no such name\n")
+    head = f"""
+set -u
+RES={res}; LIB_STORE={store}; mkdir -p "$RES/rc" "$RES/notrun" "$RES/logs"
+LIB_QUEUED=1; LIB_RED_FILE="$RES/lib-red"; LIB_RED_SEEN=""; FAST_STOPPED=""
+declare -A SCHED_PID=()
+say() {{ echo "SAY $*"; }}
+{body}
+"""
+    script = head + """
+( bash -c 'sleep 317 & sleep 317; wait' ) > /dev/null 2>&1 < /dev/null &
+SCHED_PID[fastlib-sm_80]=$!
+# (the unit's tree never holds this script's output pipe: a process the function failed to stop must fail the test,
+# never block it to its timeout; and whatever is left is ended at the script's exit. audit w590a)
+trap 'pkill -KILL -f "^sleep 317$" 2> /dev/null; kill -KILL "${SCHED_PID[fastlib-sm_80]}" 2> /dev/null' EXIT
+QUEUE=($'fastlib-gfx942\\tfastlib\\t100\\tlock' $'shard-1\\tcheck\\t1\\t')
+printf 'capi_split: front          rc=0    10s\\n' > "$RES/logs/lib-cpu.log"
+lib_red_scan
+[ ! -f "$LIB_RED_FILE" ] && echo "GREEN NOTHING"
+sleep 1
+printf 'capi_split: trees          rc=1    40s\\n' >> "$RES/logs/lib-cpu.log"
+lib_red_scan
+echo "QUEUE ${QUEUE[*]}"
+kill -0 "${SCHED_PID[fastlib-sm_80]}" 2> /dev/null && echo ALIVE || echo GONE
+echo "SLEEPS $(ps -e -o args= | grep -c '^sleep 317')"
+"""
+    out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True, timeout=60).stdout
+    assert "GREEN NOTHING" in out and "GONE" in out and "SLEEPS 0" in out, out
+    assert [ln for ln in out.splitlines() if ln.startswith("QUEUE ")] == ["QUEUE shard-1\tcheck\t1\t"], out
+    red = (res / "lib-red").read_text().splitlines()
+    assert red[0].startswith("library units trees did not compile") and red[1:] == ["core/bad.mojo"]
+    for u in ("fastlib-sm_80", "fastlib-gfx942"):
+        assert "not run: the host library is red (units trees did not compile" in (res / "notrun" / u).read_text()
+    assert not (res / "rc" / "fastlib-sm_80").exists()   # no rc: the summary counts it NOT RUN, never failed
+    # a red end before any unit failed (the build-written sources): the reason alone, the fast units stopped
+    (res / "lib-red").unlink()
+    script = head + """
+QUEUE=($'fastchecks-sm_80\\tfastchecks\\t100\\tlock')
+: > "$RES/logs/lib-cpu.log"
+lib_red_scan end 1
+echo "QUEUE ${QUEUE[*]:-none}"
+"""
+    out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True, timeout=60).stdout
+    assert (res / "lib-red").read_text().splitlines() == [
+        "the library (unit lib-cpu) did not build (rc 1) before any unit failed (logs/lib-cpu.log)"]
+    assert "QUEUE none" in out and "host library is red (lib-cpu rc 1" in (res / "notrun" / "fastchecks-sm_80").read_text()
+
+
 def _link_prepare_script(tmp_path, body: str, fail: str = "") -> str:
     """link_prepare and its helpers with the library build stubbed (`python3 tools/ops/unit_store.py build --target T
     ...`, lane w101-unit-store; before it `bash tools/ops/capi_build.sh --target T ...`): the stub records each build's
