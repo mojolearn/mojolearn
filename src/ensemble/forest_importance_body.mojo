@@ -110,12 +110,13 @@ def importance_narrow[dtype: DType](word: UInt64) -> Scalar[dtype]:
 
 def forest_importances_from_gains(
     offsets: List[Int32], left: List[Int32], colid: List[Int32], counts: List[Int32], gains: List[UInt64],
-    trees: Int, features: Int, mut per_tree: List[Float32],
+    trees: Int, features: Int, mut per_tree: List[Float32], per_tree_wanted: Bool,
 ) raises -> List[Float32]:
     """The forest's normalized importances, one float32 per feature (the module note). `counts` gives each tree's root
     count for the skip rule; `gains` one word per node. `per_tree` (lane w610a) is filled with each tree's own
     normalized vector, trees x features (the shares the forest's fold forms anyway; zeros for a skipped tree): a tree's
-    feature_importances_, which `estimators_` hands its trees."""
+    feature_importances_, which `estimators_` hands its trees. Only when `per_tree_wanted` (an AdaBoost round's one
+    tree asks for none: its forest vector is the tree's)."""
     if features < 1 or len(offsets) != trees + 1:
         raise Error("RuntimeError: mojolearn: the importances need the fitted forest's offsets and a feature count")
     var nodes = Int(offsets[trees]) if trees >= 0 else 0
@@ -125,7 +126,8 @@ def forest_importances_from_gains(
     var finite = List[UInt64](length=features, fill=UInt64(0))
     var infinite = List[UInt64](length=features, fill=UInt64(0))
     var share = List[UInt64](length=features, fill=UInt64(0))
-    per_tree = List[Float32](length=trees * features, fill=Float32(0))
+    if per_tree_wanted:
+        per_tree = List[Float32](length=trees * features, fill=Float32(0))
     for t in range(trees):  # driver-loop: over the fitted trees
         var lo = Int(offsets[t])
         var hi = Int(offsets[t + 1])
@@ -142,7 +144,7 @@ def forest_importances_from_gains(
                     + String(features))
             if importance_node_add(finite, infinite, c, gains[j]):
                 has_infinite = True
-        if importance_tree_close(finite, infinite, has_infinite, features, accumulated, share):
+        if importance_tree_close(finite, infinite, has_infinite, features, accumulated, share) and per_tree_wanted:
             for c in range(features):  # small-loop(the features)
                 per_tree[t * features + c] = sf64_to_f32(share[c])
     var total = importance_forest_total(accumulated, features)

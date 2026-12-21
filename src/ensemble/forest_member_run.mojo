@@ -2328,7 +2328,8 @@ def _lazy_importances(slot: _SlotPtr) raises:
     if len(slot[].imp) == 0 or len(slot[].tree_imp) == 0:
         var per_tree = List[Float32]()
         var imp = forest_importances_from_gains(slot[].offsets, slot[].left, slot[].colid, slot[].counts,
-                                                slot[].gains, slot[].trees, slot[].features, per_tree)
+                                                slot[].gains, slot[].trees, slot[].features, per_tree,
+                                                len(slot[].tree_imp) == 0)
         if len(slot[].imp) == 0:
             slot[].imp = imp^
         if len(slot[].tree_imp) == 0:

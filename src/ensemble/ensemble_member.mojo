@@ -5272,7 +5272,9 @@ def _ada_import_round(base: MemberPlan, forest: EntryRef, handle: Int, d: Int, k
         _ = member_call(base.member, MEMBER_OP_IMPORT, call)
         # (lane w520-s4a) the round's own feature_importances_, folded once from its split gains (one pass over its
         # nodes, at the import) and imported with it
-        var round_imp = forest_importances_from_gains(offsets, left, colid, node_counts, gains, sizes.trees, d)
+        var round_trees = List[Float32]()  # (lane w610a) not asked for: a round's one tree's vector is its own
+        var round_imp = forest_importances_from_gains(offsets, left, colid, node_counts, gains, sizes.trees, d,
+                                                      round_trees, False)
         call.block = MEMBER_BLOCK_FEATURE_IMPORTANCES
         call.flags = 0
         call.x = MemberMatrix(Int(round_imp.unsafe_ptr()), 1, len(round_imp), MEMBER_F32)

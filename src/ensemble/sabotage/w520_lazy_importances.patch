@@ -1,12 +1,12 @@
 diff --git a/ensemble/forest_importance_body.mojo b/ensemble/forest_importance_body.mojo
 --- a/ensemble/forest_importance_body.mojo
 +++ b/ensemble/forest_importance_body.mojo
-@@ -140,7 +140,7 @@ def forest_importances_from_gains(
+@@ -142,7 +142,7 @@ def forest_importances_from_gains(
              if c < 0 or c >= features:
                  raise Error("RuntimeError: mojolearn: a split node names column " + String(c) + " of "
                      + String(features))
 -            if importance_node_add(finite, infinite, c, gains[j]):
 +            if importance_node_add(finite, infinite, c, sf64_add(gains[j], gains[j]) if c == 0 else gains[j]):  # SABOTAGE (lane w520-s4a)
                  has_infinite = True
-         if importance_tree_close(finite, infinite, has_infinite, features, accumulated, share):
+         if importance_tree_close(finite, infinite, has_infinite, features, accumulated, share) and per_tree_wanted:
              for c in range(features):  # small-loop(the features)
