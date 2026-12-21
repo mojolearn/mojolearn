@@ -137,6 +137,28 @@
         {"name": "training_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["nit", "nfev", "message"], "doc": "The digest of how the solve ran (iterations, evaluations, the message): 64 hex digits."}
       ],
       "conformance": {"refusal": {"param": "fun", "kind": "int", "value": 1, "text": "TypeError: mojolearn.optimize.minimize: fun must name a built-in objective ('rosenbrock', 'quadratic', 'least_squares', 'logistic') or be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the solve"}}
+    },
+    {
+      "name": "linear_sum_assignment",
+      "doc": "Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').",
+      "note": "lane w550-a6, audit w550-a6a (2026-12-22): operation 4 of mojolearn.optimize.functions.v1 (optimize/optimize_fn_entry.mojo `_lsa`) on THE assignment body optimize/lsa_body.mojo `lsa_min`, which metrics.consensus_score runs on its bicluster similarity matrix (one body); a host function on every column (serial by nature: the body's docstring).",
+      "signature": ["cost_matrix", "maximize", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 4, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 86, "floats": 8},
+      "entry_result": true,
+      "arrays": [
+        {"name": "cost_matrix", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The cost matrix of the bipartite graph, (n_rows, n_cols)."}
+      ],
+      "params": [
+        {"name": "maximize", "type": "truthy", "default": false, "pack": {"int": 73}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Calculate a maximum weight matching if true (SciPy's maximize)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own (the answer is the same in both)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Accepted for every function of this library; the assignment runs on the CPU for every device."}
+      ],
+      "outputs": [
+        {"name": "row_ind", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The assigned rows, ascending, min(n_rows, n_cols) of them."},
+        {"name": "col_ind", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The column assigned to each of row_ind."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ]
 }
