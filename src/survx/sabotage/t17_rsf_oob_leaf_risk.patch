@@ -1,0 +1,11 @@
+diff --git a/ensemble/rsf_body.mojo b/ensemble/rsf_body.mojo
+--- a/ensemble/rsf_body.mojo
++++ b/ensemble/rsf_body.mojo
+@@ -141,6 +141,6 @@ def rsf_leaf_risk(cv: RF32, slots: Int) -> Float32:
+     over the event times (slots 1 .. T, ascending, from +0.0): scikit-survival's `SurvivalTree.predict`, whose
+     out-of-bag average is the forest's `oob_prediction_`. `cv` is the leaf's F4 curves (2 * slots words)."""
+     var total = Float32(0)
+-    for j in range(1, slots):  # small-loop(over the event times, ascending)
++    for j in range(1, slots - 1):  # SABOTAGE t17-rsf-oob-leaf-risk: the last event time dropped from a tree's risk
+         total = _nd_add(total, cv[j])
+     return total
