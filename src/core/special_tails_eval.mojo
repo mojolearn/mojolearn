@@ -37,9 +37,10 @@ from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
 from core.tails_d64 import (
     d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
     d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gdtr,
-    d_gdtrc, d_log_ndtr, d_ndtr, d_ndtri, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
+    d_gdtrc, d_log_ndtr, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
     d_gamma_logpdf,
 )
+from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
 
 # Codes 0, 2, 4, 5 (betainc, betaincinv, gammainc, gammaincc) are kept unused: those four names are rows of
 # core/schema/functions/special.json on lane w530-t1's entry, whose float64 path calls the same bodies of
@@ -145,7 +146,7 @@ def _dist_upper[DIST: Int]() -> D64:
 def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
     """The standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1)."""
     comptime if DIST == ST_NORM:
-        return d_ndtr(z)
+        return sd_ndtr(z)
     elif DIST == ST_T:
         return d_stdtr(s1, z)
     else:
@@ -164,7 +165,7 @@ def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
 def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
     """The standardized survival function, formed directly (never 1 - cdf)."""
     comptime if DIST == ST_NORM:
-        return d_ndtr(dneg(z))
+        return sd_ndtr(dneg(z))
     elif DIST == ST_T:
         return d_stdtr(s1, dneg(z))
     else:
@@ -183,7 +184,7 @@ def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
 def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
     """0 < q < 1."""
     comptime if DIST == ST_NORM:
-        return d_ndtri(q)
+        return sd_ndtri(q)
     elif DIST == ST_T:
         return d_stdtrit(s1, q)
     elif DIST == ST_CHI2:
@@ -199,7 +200,7 @@ def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
 def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
     """0 < q < 1: the ppf of 1 - q, the complement never formed."""
     comptime if DIST == ST_NORM:
-        return dneg(d_ndtri(q))
+        return dneg(sd_ndtri(q))
     elif DIST == ST_T:
         return dneg(d_stdtrit(s1, q))
     elif DIST == ST_CHI2:
