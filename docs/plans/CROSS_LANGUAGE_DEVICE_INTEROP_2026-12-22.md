@@ -140,7 +140,9 @@ FIXED in lane w603 (each a source change; the orchestrator regenerates and build
   wrote a CSR record answered as the call's result as a bare list (P31); the MPS sentence of
   `framework_adapters.md` says what the code does (the core refuses a DLPack Metal tensor naming `.cpu()`); the three
   G23 lanes judge hand-worked answers; fault arms `formats-name-positions-bool-mask` and
-  `formats-autocorr-frame-columns` (`src/formats/sabotage/`). Rows P27-P34 added (the mask conversion reclassified
+  `formats-autocorr-frame-columns` (written and checked to apply, held at `~/mojolearn-evidence/w603a/arms/` until
+  the verify index is regenerated with the two new verify tests: the push fence refuses an arm naming a test the
+  generated index lacks; then `src/formats/sabotage/` and two rows of `tools/identity_lanes/coverage_sabotage.tsv`). Rows P27-P34 added (the mask conversion reclassified
   LOGIC; R's codes arithmetic, assay transposes, function suffix search and column stacking; the NUL-in-TEXTS
   divergence), each with its task. L9 also takes P27 (`src/core/schema/prep.json:1450` highly_variable_ served as
   bool), P28, P32 and P33; L7 takes P29; L2 takes P34.
