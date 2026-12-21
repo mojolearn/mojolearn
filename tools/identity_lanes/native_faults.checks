@@ -1769,7 +1769,7 @@ checks/native_tests/safe_input_import.mojo	autograd/sabotage/safe_input_onnx_ran
 # faults-statespace-kf-gain: statespace/kalman.mojo gain_t_from_sqrt drops L's diagonal from H P_p (the square-root
 # gain of the linear filters, the structural fit's filter and the square-root extended filter; both columns). Caught by
 # test_statespace_kalman (check 10: the scalar random walk's gains 1/2 and 3/5 by hand; check 11: G = F P_p H' S^-1)
-# C smoke: the member case kalman_intermediates_scalar (member_cases_kalman_intermediates.json) catches it too
+# C smoke: the member case method_outputs_kalman_filter_intermediates (member_cases_method_outputs.json) catches it too
 checks/native_tests/statespace_kalman.mojo	statespace/sabotage/kf_gain.patch
 # faults-statespace-uc-disturbance: statespace/structural.mojo _uc_disturbance_put subtracts F x_s,t from x_s,t, not
 # x_s,t+1 (both columns). Caught by test_statespace_kalman (check 12: the smoothed level's step)

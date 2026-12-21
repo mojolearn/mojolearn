@@ -206,6 +206,13 @@ def _up(ctx: DeviceContext, addr: Int, words: Int) raises -> DeviceBuffer[DType.
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), words, words)
 
 
+def _x_buf(ctx: DeviceContext, asked: Bool, words: Int) raises -> Optional[DeviceBuffer[DType.float32]]:
+    """An intermediate result's device words when asked, else none (no buffer: `_dev_run`'s `spare`)."""
+    if not asked:
+        return Optional[DeviceBuffer[DType.float32]]()
+    return Optional[DeviceBuffer[DType.float32]](ctx.enqueue_create_buffer[DType.float32](max(1, words)))
+
+
 @always_inline
 def _model_words(per: Int, nf: Int, words: Int) -> Int:
     return nf * words if per != 0 else words
@@ -268,29 +275,55 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     var d_pred = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt if keep_pred != 0 else 1))
     var d_st = ctx.enqueue_create_buffer[DType.int32](max(1, nf))
     var d_arena = ctx.enqueue_create_buffer[DType.float32](ss_arena_words(W, nf))
-    # THE INTERMEDIATE RESULTS (task T10; statespace/request.mojo): a one-word buffer for each not asked (nothing
-    # written, nothing downloaded), else its words on the device, downloaded once after the launch. The filters'
-    # llf_obs is d_lt itself (written by every filter already); the structural fit's is its own (exact diffuse terms)
+    # THE INTERMEDIATE RESULTS (task T10; statespace/request.mojo): a device buffer for each one asked, downloaded
+    # once after the launch; one not asked has NO buffer (audit w530-t10a, AGENTS.md "What we compute and is useful,
+    # we expose": a default call creates the same 23 buffers it did before the task). Its pointer argument is
+    # `spare`, the observations' buffer: every body writes an intermediate result only under its SS_X_* bit or keep
+    # flag (statespace/kalman.mojo `_kf_filter_body` KX, nonlinear.mojo `_nl_filter_body` KX, structural.mojo
+    # `uc_fit_one` keep_llt / keep_sdist), all 0 for one not asked, so nothing is ever written through it. The
+    # filters' llf_obs is d_lt itself (written by every filter already); the structural fit's is its own.
     var xmask = r.extras_mask()
     var x_pred = (xmask & SS_X_PRED) != 0
     var kpd = uc_posdef(r.uc_flags, r.uc_period) if uc else 0
     var keep_llt_uc = 1 if (uc and r.out_llt != 0) else 0
     var keep_sdist = 1 if (uc and r.out_sdist != 0) else 0
-    var d_xv = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * m if r.out_innov != 0 else 1))
-    var d_xs = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * m * m if r.out_scov != 0 else 1))
-    var d_xk = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * m if r.out_gain != 0 else 1))
-    var d_xpm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * (nt + 1) * n if x_pred else 1))
-    var d_xpc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * (nt + 1) * n * n if x_pred else 1))
-    var d_xl = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt if keep_llt_uc != 0 else 1))
-    var d_xd = ctx.enqueue_create_buffer[DType.float32](max(1, nf * kpd * nt if keep_sdist != 0 else 1))
+    var spare: SP = d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var d_xv = _x_buf(ctx, r.out_innov != 0, nf * nt * m)
+    var d_xs = _x_buf(ctx, r.out_scov != 0, nf * nt * m * m)
+    var d_xk = _x_buf(ctx, r.out_gain != 0, nf * nt * n * m)
+    var d_xpm = _x_buf(ctx, x_pred, nf * (nt + 1) * n)
+    var d_xpc = _x_buf(ctx, x_pred, nf * (nt + 1) * n * n)
+    var d_xl = _x_buf(ctx, keep_llt_uc != 0, nf * nt)
+    var d_xd = _x_buf(ctx, keep_sdist != 0, nf * kpd * nt)
+    var p_xv = spare
+    var p_xs = spare
+    var p_xk = spare
+    var p_xpm = spare
+    var p_xpc = spare
+    var p_xl = spare
+    var p_xd = spare
+    if r.out_innov != 0:
+        p_xv = d_xv.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if r.out_scov != 0:
+        p_xs = d_xs.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if r.out_gain != 0:
+        p_xk = d_xk.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if x_pred:
+        p_xpm = d_xpm.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if x_pred:
+        p_xpc = d_xpc.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if keep_llt_uc != 0:
+        p_xl = d_xl.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if keep_sdist != 0:
+        p_xd = d_xd.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if uc:
         ctx.enqueue_function[ss_uc_kernel[W]](
             Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), Int32(r.uc_maxiter),
             d_x.unsafe_ptr(), d_iv0.unsafe_ptr(), Int32(r.info0), d_sm.unsafe_ptr(), d_sc.unsafe_ptr(),
             d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
             d_extra.unsafe_ptr(), d_pred.unsafe_ptr(), Int32(keep_pred), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
-            Int32(xmask), d_xv.unsafe_ptr(), d_xs.unsafe_ptr(), d_xk.unsafe_ptr(), d_xpm.unsafe_ptr(),
-            d_xpc.unsafe_ptr(), d_xl.unsafe_ptr(), Int32(keep_llt_uc), d_xd.unsafe_ptr(), Int32(keep_sdist),
+            Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
+            p_xpc, p_xl, Int32(keep_llt_uc), p_xd, Int32(keep_sdist),
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     elif forecast:
@@ -316,8 +349,8 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
             d_r.unsafe_ptr(), Int32(r.r_per), d_bo.unsafe_ptr(), Int32(r.bo_per), d_dof.unsafe_ptr(),
             Int32(r.dof_per), d_x0.unsafe_ptr(), Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per),
             d_mean.unsafe_ptr(), d_cov.unsafe_ptr(), d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(),
-            d_st.unsafe_ptr(), d_arena.unsafe_ptr(), Int32(xmask), d_xv.unsafe_ptr(), d_xs.unsafe_ptr(),
-            d_xk.unsafe_ptr(), d_xpm.unsafe_ptr(), d_xpc.unsafe_ptr(),
+            d_st.unsafe_ptr(), d_arena.unsafe_ptr(), Int32(xmask), p_xv, p_xs,
+            p_xk, p_xpm, p_xpc,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     else:
@@ -327,8 +360,8 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
             _i32(r.p_beta), _i32(r.p_kappa), d_x.unsafe_ptr(), d_q.unsafe_ptr(), Int32(r.q_per), d_r.unsafe_ptr(),
             Int32(r.r_per), d_x0.unsafe_ptr(), Int32(r.x0_per), d_p0.unsafe_ptr(), Int32(r.p0_per),
             d_mean.unsafe_ptr(), d_cov.unsafe_ptr(), d_lt.unsafe_ptr(), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
-            Int32(xmask), d_xv.unsafe_ptr(), d_xs.unsafe_ptr(), d_xk.unsafe_ptr(), d_xpm.unsafe_ptr(),
-            d_xpc.unsafe_ptr(),
+            Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
+            p_xpc,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     if r.op == SS_OP_LOGLIK:
@@ -351,21 +384,21 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
             transfer_download_f32_into[_SS_POOL](ctx, d_pred, nf * nt, f32_ptr(r.out_pred))
     # the asked intermediate results, each downloaded once (none asked: no download)
     if r.out_innov != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xv, nf * nt * m, f32_ptr(r.out_innov))
+        transfer_download_f32_into[_SS_POOL](ctx, d_xv.value(), nf * nt * m, f32_ptr(r.out_innov))
     if r.out_scov != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xs, nf * nt * m * m, f32_ptr(r.out_scov))
+        transfer_download_f32_into[_SS_POOL](ctx, d_xs.value(), nf * nt * m * m, f32_ptr(r.out_scov))
     if r.out_gain != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xk, nf * nt * n * m, f32_ptr(r.out_gain))
+        transfer_download_f32_into[_SS_POOL](ctx, d_xk.value(), nf * nt * n * m, f32_ptr(r.out_gain))
     if x_pred:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xpm, nf * (nt + 1) * n, f32_ptr(r.out_pmean))
-        transfer_download_f32_into[_SS_POOL](ctx, d_xpc, nf * (nt + 1) * n * n, f32_ptr(r.out_pcov))
+        transfer_download_f32_into[_SS_POOL](ctx, d_xpm.value(), nf * (nt + 1) * n, f32_ptr(r.out_pmean))
+        transfer_download_f32_into[_SS_POOL](ctx, d_xpc.value(), nf * (nt + 1) * n * n, f32_ptr(r.out_pcov))
     if keep_llt_uc != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xl, nf * nt, f32_ptr(r.out_llt))
+        transfer_download_f32_into[_SS_POOL](ctx, d_xl.value(), nf * nt, f32_ptr(r.out_llt))
     elif r.out_llt != 0 and r.op != SS_OP_LOGLIK and not forecast:
         # a filter's llf_obs: the terms every filter wrote (loglikelihood sums them in place; never asked there)
         transfer_download_f32_into[_SS_POOL](ctx, d_lt, nf * nt, f32_ptr(r.out_llt))
     if keep_sdist != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xd, nf * kpd * nt, f32_ptr(r.out_sdist))
+        transfer_download_f32_into[_SS_POOL](ctx, d_xd.value(), nf * kpd * nt, f32_ptr(r.out_sdist))
     transfer_download_i32_into[_SS_POOL_I32](ctx, d_st, nf, i32_ptr(r.out_status))
     # every buffer below was read by the launches above; named after the downloads' waits (AGENTS.md part 6)
     _ = d_x^
