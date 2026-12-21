@@ -29,8 +29,8 @@ shape, by NumPy 2's promotion (NEP 50): float64 when an argument of rank 1 or mo
 float64 call is widened exactly, once), float32 when every argument of rank 1 or more is float32 (a Python number, a
 rank-0 argument, does not widen it and is cast to float32 first, as NumPy casts it); in an all-scalar call float64
 when any argument is. The C interface does not tell a Python number from a NumPy rank-0 array, so a rank-0 float64
-NumPy array counts as a Python number (core/special_tails_entry.mojo: the same rule); or 0 when `out` was given (the result is in the caller's buffer, which must have the
-result's dtype and shape).
+NumPy array counts as a Python number (core/special_tails_entry.mojo: the same rule); or 0 when `out` was given
+(the result is in the caller's buffer, which must have the result's dtype and shape).
 
 Refusals: the arguments' dtypes and the `where` / `casting` keywords are refused by the schema before the call; here,
 shapes that do not broadcast (NumPy's words) and an `out` of another dtype or shape.

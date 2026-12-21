@@ -18,8 +18,9 @@ to nearest even), else float64, by NumPy 2's promotion: the loop is float32 when
 float32 (a Python number, a rank-0 operand, does not widen it, and is cast to float32 first, as NumPy casts it), or in
 an all-scalar call when every operand is float32. The C interface does not tell a Python number from a NumPy rank-0
 array, so a rank-0 float64 NumPy array counts as a Python number here (NumPy would widen to float64 for it); the rule
-is lane w530-t1's entry's too (core/special_fn_entry.mojo), one for the module. scipy.stats always float64. `out` (optional) is NumPy's: an array of the broadcast shape (the
-operands broadcast to it), float64 or float32, written in place; the call then keeps no RESULT (Python returns `out`).
+is lane w530-t1's entry's too (core/special_fn_entry.mojo), one for the module. scipy.stats always float64. `out`
+(optional) is NumPy's: an array of the broadcast shape (the operands broadcast to it), float64 or float32, written in
+place; the call then keeps no RESULT (Python returns `out`).
 
 THE OPERATION WORD: the table's code (core/special_tails_eval.mojo ST_*).
 THE REQUEST (borrowed until return):
