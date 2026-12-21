@@ -21,6 +21,7 @@ from checks.numerics import (
     _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf,
 )
 from core.segmented_sort import float_to_sortable
+from cholesky.trsm_cell import trsm_term, trsm_pivot  # lane w530-t6: the one substitution cell (pmx_forward_solve)
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
@@ -68,11 +69,13 @@ def pmx_chol_pivot(a: PF, ld: Int, j: Int) -> Float32:
 
 @always_inline
 def pmx_chol_below(a: PF, ld: Int, i: Int, j: Int, s: Float32) -> Float32:
-    """L_ij (i > j) of column j with pivot s: (a_ij less the products of rows i and j's finished columns) / s."""
-    var v = a.unsafe_load(i * ld + j)
+    """L_ij (i > j) of column j with pivot s: (a_ij less the products of rows i and j's finished columns) / s: the
+    factorization's triangular solve, on the one substitution cell (cholesky/trsm_cell.mojo, as the Cholesky
+    estimator's panel solve; lane w530-t6: was `_nd_sub(v, _nd_mul(..))`: bits change, every column)."""
+    var v = ftz(a.unsafe_load(i * ld + j))
     for k in range(j):  # small-loop(over the finished columns)
-        v = _nd_sub(v, _nd_mul(a.unsafe_load(i * ld + k), a.unsafe_load(j * ld + k)))
-    return _nd_div(v, s)
+        v = trsm_term(a.unsafe_load(i * ld + k), a.unsafe_load(j * ld + k), v)
+    return trsm_pivot(v, s)
 
 
 @always_inline
@@ -93,12 +96,14 @@ def pmx_cholesky(a: PF, n: Int, ld: Int) -> Bool:
 
 @always_inline
 def pmx_forward_solve(l: PF, n: Int, ld: Int, v: PF):
-    """In place: v <- L^-1 v, L the lower factor at `l` (leading dimension `ld`)."""
+    """In place: v <- L^-1 v, L the lower factor at `l` (leading dimension `ld`). Each step and pivot is the one
+    substitution cell (cholesky/trsm_cell.mojo; lane w530-t6: was `_nd_sub(acc, _nd_mul(l, v))`, a rounded product
+    then a rounded subtraction with five flushes: bits change, the same on every column)."""
     for i in range(n):  # small-loop(over the rows of one small system)
-        var acc = v.unsafe_load(i)
+        var acc = ftz(v.unsafe_load(i))
         for k in range(i):  # small-loop(over the solved components)
-            acc = _nd_sub(acc, _nd_mul(l.unsafe_load(i * ld + k), v.unsafe_load(k)))
-        v.unsafe_store(i, _nd_div(acc, l.unsafe_load(i * ld + i)))
+            acc = trsm_term(l.unsafe_load(i * ld + k), v.unsafe_load(k), acc)
+        v.unsafe_store(i, trsm_pivot(acc, l.unsafe_load(i * ld + i)))
 
 
 @always_inline

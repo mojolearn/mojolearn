@@ -1229,7 +1229,7 @@ def _static_scalar(mut c: RCtx, g: OnnxGraph, name: Int, mut v: Float64) -> Bool
                     if kv < 0 or g.nodes[i].attrs[kv].kind != AK_TENSOR or len(g.nodes[i].attrs[kv].tensors) == 0:
                         return False
                     return _trec_scalar(g, g.nodes[i].attrs[kv].tensors[0], v)
-                if (op == "Cast" or op == "Identity") and len(g.nodes[i].inputs) > 0:
+                if (op == "Cast" or op == "CastLike" or op == "Identity") and len(g.nodes[i].inputs) > 0:
                     nxt = g.nodes[i].inputs[0]
                 break
         if not hit or nxt == S_EMPTY:
@@ -1308,7 +1308,8 @@ def _prob_chain(mut c: RCtx, g: OnnxGraph, name: Int) -> Int:
                 return -1
             return 0 if v == 0.0 else (1 if v == 1.0 else -1)
         if ((op == "Expand" or op == "Reshape" or op == "Unsqueeze" or op == "Squeeze" or op == "Flatten"
-                or op == "Tile" or op == "Identity" or op == "Cast") and len(g.nodes[p].inputs) > 0):
+                or op == "Tile" or op == "Identity" or op == "Cast" or op == "CastLike")
+                and len(g.nodes[p].inputs) > 0):
             cur = g.nodes[p].inputs[0]
             continue
         return -1
@@ -1572,6 +1573,12 @@ def _r_cast(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var dt = ir_dtype(to)
     if dt < 0:
         raise Error("cast to " + onnx_dtype_name(to))
+    return _r_cast_to(c, g, n, dt)
+
+
+def _r_cast_to(mut c: RCtx, g: OnnxGraph, n: GNode, dt: Int) raises -> List[ROut]:
+    """Cast's and CastLike's one rule (lane w526): input 0's shape in type `dt`, its integer values folded when they
+    are known and `dt` is an integer type (bool: nonzero is 1)."""
     var v = c.maybe_ints(g, _in(n, 0))
     var folded = MaybeInts(False, List[Int]())
     if v.ok and is_int_dtype(dt):
@@ -1584,6 +1591,16 @@ def _r_cast(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var res = List[ROut]()
     res.append(_outf(c.shape(_in(n, 0)), dt, folded))
     return res^
+
+
+def _r_cast_like(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """CastLike (opset 15; lane w526, 2026-12-21: torch.onnx.export's dynamo exporter writes it to cast a value to its
+    partner's type): Cast to the element type of input 1, resolved here from that input's type, so every later rule
+    (the lowering, the padded and masked rewrites) reads it as the Cast it is (`_r_cast`'s folding of integers
+    included); input 1's values are never read. One resolve per node, at import."""
+    if len(n.inputs) < 2 or n.inputs[1] == S_EMPTY:
+        raise _fatal("CastLike needs two inputs (the value and the tensor whose type it takes)")
+    return _r_cast_to(c, g, n, c.dtype(n.inputs[1]))
 
 
 def _r_pad(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
@@ -1908,6 +1925,8 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_range(c, g, n)
     if op == "Cast":
         return _r_cast(c, g, n)
+    if op == "CastLike":
+        return _r_cast_like(c, g, n)  # lane w526
     if op == "Pad":
         return _r_pad(c, g, n)
     if op == "Constant":

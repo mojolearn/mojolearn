@@ -20,6 +20,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **The multi-device drivers are part of verify.** Every driver that trains or predicts across devices is run with
   two ranks on one GPU and must give the one-device bits, on each vendor.
+- **Three pretrained networks in verify.** `python -m mojolearn verify` imports and runs MNIST-12, MobileNet V3 Small
+  (torchvision's `IMAGENET1K_V1` weights) and BERT-Tiny (`google/bert_uncased_L-2_H-128_A-2`) from ONNX files that
+  ship with the package, each with its licence notice, on fixed inputs and offline: the outputs must give the recorded
+  digest on every vendor, the leading outputs of MobileNet V3 Small and BERT-Tiny must match ONNX Runtime's, and each
+  file's SHA-256 is checked against the model catalog before it is imported. `verify --quick` runs MNIST-12. The
+  files sit in the `models` directory beside the library (`MOJOLEARN_MODELS_DIR` names another); MNIST-12 is read
+  from there too instead of from a copy inside the library. The files ship once: in the `mojolearn-core` wheel on
+  Linux and the `mojolearn` wheel on macOS (each about 28 MB larger), in the core native archive and the MATLAB
+  toolbox; the GPU wheels, the other language packages and the Homebrew formula carry no copy of their own.
+- **ONNX import:** `CastLike`, and `Cast` of integer values to bool (the cast an attention mask takes).
 - **Release checks** use one real pretrained network and one real tokenizer file beside tree-model import and the
   byte language model.
 - **The verify functions are one module.** `verify_lanes`, `verify_compare`, `verify_model`, `verify_recipe` and the
@@ -27,6 +37,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `verification.recipe` and so on, in every language (`verification$lanes` in R, `Verification.lanes` in Julia);
   `verify()` stays at the top level and `python -m mojolearn verify` and every `verify-...` command are unchanged.
   `activity_begin`, `activity_end` and `mode_policy_mask` are now in the module `diagnostics`. The old names are gone.
+
+### Linear algebra
+
+- **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
+  `linalg.cho_factor` and `linalg.cho_solve` take SciPy's arguments and give the same bits on the CPU and on every
+  GPU; they run the `Cholesky` estimator's own factorization and solve.
+- **`solve`, `lstsq`, `lu_factor` and `lu_solve` are in `linalg`.** They are now `linalg.solve`, `linalg.lstsq`,
+  `linalg.lu_factor` and `linalg.lu_solve`, as NumPy and SciPy name them, in every language. The top-level names are
+  gone.
+- **One triangular substitution everywhere.** Every triangular solve in the library takes the same step, one fused
+  multiply-add. The solves that rounded the product first (ridge, Bayesian ridge and quantile regression, the
+  nonlinear mixed-effects models, Cox and AFT survival models, pharmacometrics and optimization) change in their last
+  bits, on every device together.
 
 ### Several GPUs
 
@@ -106,6 +129,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Attention and resizing as in torch.** `multi_head_attention` takes an `attn_mask`, `is_causal` and `key_lengths` together
   and cross-attention with its own key and value sizes; `interpolate` has every mode of torch's, 'nearest' of (N, C, D, H, W)
   included; `pad` has 'circular'.
+- **The Kalman filters' intermediate results.** `KalmanFilter.filter`, `ExtendedKalmanFilter.filter` and
+  `UnscentedKalmanFilter.filter` take `return_innovations`, `return_gain`, `return_loglik_terms` and `return_predicted`
+  and then also return statsmodels' `forecasts_error`, `forecasts_error_cov`, `kalman_gain`, `predicted_state`,
+  `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
+  keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
+  `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
 
 ### Reproducible randomness
 

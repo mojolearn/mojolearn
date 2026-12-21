@@ -24,6 +24,7 @@ it as before:
                          whose cells are not its table's lane count, a lane in two cells, an index whose units'
                          tables do not sum to its lanes, or a run of every unit whose cells are not the index's lanes
   units                  per unit: its exit, seconds, status (ran / reused / crashed / timed out / no document)
+  machine                {"system": `uname -s`, "arch": `uname -m`} of the machine the column ran on (audit w525a)
 
 It also writes OUT/core-verify.log: each unit's report lines (a header line per unit), then the merged counts and
 the VERDICT line, as the core prints them. Exit: the merged exit code. Nothing is judged here that the core did not
@@ -34,6 +35,7 @@ judge per lane: the cells, digests, references and outcomes are the core's, unch
 Serial by nature: a few dozen small JSON files read once and two files written (well under a second).
 """
 import json
+import platform
 import re
 import sys
 from pathlib import Path
@@ -205,6 +207,12 @@ def merge(out, units):
         "verdict": verdict,
         "exit": code,
         "units": info,
+        # THE MACHINE THE COLUMN RAN ON (audit w525a; AGENTS.md "Two CPU architectures at the release"): this tool runs
+        # where the units ran. The CPU columns are told apart by it (tools/ops/release_targets.py CPU_COLUMNS: x86-64
+        # Linux, the references' column; Arm macOS, checked against them): tools/ops/gen_verify_table.py --record takes
+        # references only from a document of the reference column's machine, and core_verify_admit.py refuses a CPU
+        # column's document of another machine
+        "machine": {"system": platform.system(), "arch": platform.machine()},
     }
     (out / "core-verify.json").write_text(json.dumps(merged, indent=1) + "\n")
     lines.append("units %d: %s" % (len(units), ", ".join("%s %s" % (u, info[u]["status"]) for u in units

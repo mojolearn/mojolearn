@@ -86,6 +86,10 @@ from gemm.host.gemm_oracle import (
     leaf_end,
 )
 from core.host_simd_identical import ftz_v
+from cholesky.host.trsm_host import trsm_host, TrsmPtr
+# (the factor below keeps its own panel solves, spelled out: the device panel kernels call the substitution cell
+# cholesky/trsm_cell.mojo, and the host factor stays an independent computation of the same words, so a fault in the
+# cell moves the device column against this one; audit w530-t6a)
 
 
 #: `cholesky/checks/potrf.mojo::CHOL_PROFILE`.
@@ -168,7 +172,7 @@ def chol_host_validate_jitter(jitter: Float32) raises:
     # scikit-learn's estimator checks (alpha=0.01) and every user ridge fail.
 
 
-def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
+def chol_host_validate_matrix(a: List[Float32], n: Int, what: String, check_finite: Bool = True) raises:
     """`potrf.mojo::chol_validate_matrix`: finite and symmetric within the
     pinned relative tolerance, naming the cell. Host code on both paths."""
     if n <= 0:
@@ -189,7 +193,9 @@ def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
             + " row-major matrix needs "
             + String(n * n)
         )
-    for i in range(n):
+    # check_finite False (scipy.linalg.cholesky / cho_factor with check_finite=False, audit w530-t6a): no scan; a
+    # NaN or an infinity then reaches the factor, whose pivot test `not (s > 0)` reports it as LAPACK potrf does
+    for i in range(n if check_finite else 0):
         for j in range(n):
             var v = a[i * n + j]
             if v != v:
@@ -247,12 +253,12 @@ def chol_host_validate_matrix(a: List[Float32], n: Int, what: String) raises:
                 )
 
 
-def chol_host_potrf(a_in: List[Float32], n: Int, jitter: Float32) raises -> CholHostFactor:
+def chol_host_potrf(a_in: List[Float32], n: Int, jitter: Float32, check_finite: Bool = True) raises -> CholHostFactor:
     """`cholesky/estimator.mojo::cholesky_factor_host`, on the host: validate,
     ridge, factor in `potrf_lower`'s panel order, log-determinant when the
     factorization succeeded. The stage table in this file's header gives
     the device line of every step."""
-    chol_host_validate_matrix(a_in, n, String("the matrix"))
+    chol_host_validate_matrix(a_in, n, String("the matrix"), check_finite)
     chol_host_validate_jitter(jitter)
     return chol_host_factor_lower(a_in, n, jitter)
 
@@ -391,7 +397,7 @@ def chol_host_factor_lower(
                 for k in range(j0, jc):
                     var lrk = ftz(a[r * n + k])
                     var lck = ftz(a[jc * n + k])
-                    t = ftz(identical_mul_add(-lrk, lck, t))
+                    t = ftz(identical_mul_add(-lrk, lck, t))  # its own step, independent of the cell (audit w530-t6a)
                 a[r * n + jc] = ftz(identical_div(t, ljj))
         if info != 0:
             break
@@ -406,7 +412,7 @@ def chol_host_factor_lower(
                     for k in range(j0, jc):
                         var lrk = ftz(a[r * n + k])
                         var lck = ftz(a[jc * n + k])
-                        t = ftz(identical_mul_add(-lrk, lck, t))
+                        t = ftz(identical_mul_add(-lrk, lck, t))  # its own step (audit w530-t6a)
                     var ljj = ftz(a[jc * n + jc])
                     a[r * n + jc] = ftz(identical_div(t, ljj))
 
@@ -440,88 +446,31 @@ def chol_host_factor_lower(
     return CholHostFactor(a^, n, info, logdet, nb, jitter)
 
 
-#: The right-hand sides a vector solve takes at once: CHOL_TB vectors of
-#: CHOL_W columns, so a block's rows of `b` stay in cache while k walks.
-comptime CHOL_TB = 8
-
-
-def _chol_trsm_cols_v(
-    l: List[Float32], mut b: List[Float32], n: Int, nrhs: Int, upper: Bool,
-) -> Int:
-    """`chol_host_trsm_lower` (or `_upper`) for the leading whole CHOL_W
-    column groups of `b`, CHOL_W right-hand sides per register: lane `l` of
-    a register is column j of the scalar solve, statement for statement
-    (the rows in the scalar order, `t = ftz(fma(-ftz(L), ftz(b_k), t))` over
-    k in the scalar order, then `identical_div` = `ftz(ftz(t) / ftz(L_ii))`
-    lane-wise). Columns never read each other, so solving them side by side
-    moves no bit. Returns the first column left to the scalar loop."""
-    var whole = (nrhs // CHOL_W) * CHOL_W
-    if whole == 0:
-        return 0
-    var lp = rebind[CholPtr](l.unsafe_ptr())
-    var bp = rebind[CholPtr](b.unsafe_ptr())
-    var jb = 0
-    while jb < whole:
-        var nv = min(CHOL_TB, (whole - jb) // CHOL_W)
-        for ii in range(n):
-            var i = n - 1 - ii if upper else ii
-            var lii = ftz(lp.unsafe_load(i * n + i))
-            for v in range(nv):
-                var col = jb + v * CHOL_W
-                var t = ftz_v[CHOL_W](bp.unsafe_load[width=CHOL_W](i * nrhs + col))
-                if upper:
-                    for k in range(i + 1, n):
-                        var lki = ftz(lp.unsafe_load(k * n + i))
-                        var bk = ftz_v[CHOL_W](bp.unsafe_load[width=CHOL_W](k * nrhs + col))
-                        t = ftz_v[CHOL_W](identical_mul_add_simd[CHOL_W](CholV(-lki), bk, t))
-                else:
-                    for k in range(i):
-                        var lik = ftz(lp.unsafe_load(i * n + k))
-                        var bk = ftz_v[CHOL_W](bp.unsafe_load[width=CHOL_W](k * nrhs + col))
-                        t = ftz_v[CHOL_W](identical_mul_add_simd[CHOL_W](CholV(-lik), bk, t))
-                var q = ftz_v[CHOL_W](ftz_v[CHOL_W](t) / CholV(ftz(lii)))
-                bp.unsafe_store(i * nrhs + col, q)
-        jb += nv * CHOL_W
-    return whole
+# (lane w530-t6, 2026-12-20: `_chol_trsm_cols_v` and CHOL_TB moved, statement for statement, into the one host
+# driver cholesky/host/trsm_host.mojo `trsm_host` (its register form, now split across the host's cores by column
+# groups; columns never read each other, so no bit moves), and the scalar loops below into the same driver; the
+# arithmetic of every step is cholesky/trsm_cell.mojo, the device kernels' cell.)
 
 
 def chol_host_trsm_lower(
     l: List[Float32], mut b: List[Float32], n: Int, nrhs: Int
 ):
     """`trsm_lower_kernel` at `ld == n`, in place over `b` (`n x nrhs`
-    row-major). One right-hand side at a time; `k` ascending."""
-    var j0 = _chol_trsm_cols_v(l, b, n, nrhs, False)
-    for j in range(j0, nrhs):
-        for i in range(n):
-            var t = ftz(b[i * nrhs + j])
-            for k in range(i):
-                var lik = ftz(l[i * n + k])
-                var bk = ftz(b[k * nrhs + j])
-                t = ftz(identical_mul_add(-lik, bk, t))
-            var lii = ftz(l[i * n + i])
-            b[i * nrhs + j] = ftz(identical_div(t, lii))
+    row-major): L X = B, rows ascending, `k` ascending."""
+    trsm_host(rebind[TrsmPtr](l.unsafe_ptr()), n, 1, rebind[TrsmPtr](b.unsafe_ptr()), n, nrhs, True)
 
 
 def chol_host_trsm_upper(
     l: List[Float32], mut b: List[Float32], n: Int, nrhs: Int
 ):
-    """`trsm_upper_kernel` at `ld == n`: rows descending, the inner sum
-    ascending over the rows below."""
-    var j0 = _chol_trsm_cols_v(l, b, n, nrhs, True)
-    for j in range(j0, nrhs):
-        for ii in range(n):
-            var i = n - 1 - ii
-            var t = ftz(b[i * nrhs + j])
-            for k in range(i + 1, n):
-                var lki = ftz(l[k * n + i])
-                var bk = ftz(b[k * nrhs + j])
-                t = ftz(identical_mul_add(-lki, bk, t))
-            var lii = ftz(l[i * n + i])
-            b[i * nrhs + j] = ftz(identical_div(t, lii))
+    """`trsm_upper_kernel` at `ld == n`: L^T X = B read from the lower L in
+    place (T[i, k] = L[k, i]), rows descending, the inner sum ascending over
+    the rows below."""
+    trsm_host(rebind[TrsmPtr](l.unsafe_ptr()), 1, n, rebind[TrsmPtr](b.unsafe_ptr()), n, nrhs, False)
 
 
 def chol_host_solve(
-    factor: CholHostFactor, b: List[Float32], nrhs: Int
+    factor: CholHostFactor, b: List[Float32], nrhs: Int, check_finite: Bool = True
 ) raises -> List[Float32]:
     """`cholesky/estimator.mojo::cholesky_solve_host`: the same three
     refusals in the same order, then `cho_solve` (forward, then back)."""
@@ -554,7 +503,8 @@ def chol_host_solve(
             + " needs "
             + String(n * nrhs)
         )
-    for i in range(len(b)):
+    # check_finite False (scipy.linalg.cho_solve, audit w530-t6a): no scan, a NaN propagates as LAPACK potrs lets it
+    for i in range(len(b) if check_finite else 0):
         var v = b[i]
         if v != v:
             raise Error(
@@ -575,13 +525,14 @@ def chol_host_factor_run(
     jitter: Float32,
     lp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    check_finite: Bool = True,
 ) raises -> Int:
     """The GIL-free half of `cholesky_factor_binding`: `chol_host_potrf`, the factor written to `lp` and
     info, nb, logdet, jitter (the GPU binding's order) to `sp`; returns info. The one body of
     gaussian_process/host/gp_host_fit_entries.mojo `_cholesky_factor_run` and x_decomp/linalg_host_impl.mojo
     `cholesky_factor_host_run`, byte-identical until lane dedup-core (2026-12-10); both import it under those
     names. Once per factor call."""
-    var f = chol_host_potrf(a, n, jitter)
+    var f = chol_host_potrf(a, n, jitter, check_finite)
     for i in range(n * n):
         lp.unsafe_store(i, f.l[i])
     # info, nb, logdet, jitter -- the GPU binding's order.

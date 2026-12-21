@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1039288235505977849LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(334142095815704768LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2573,94 +2573,6 @@ inline std::vector<std::string> state_hash(const std::vector<std::pair<std::stri
 
 } // namespace cross_vendor
 
-
-/// The parameters of lu_factor (Python's names); a field left unset is not sent: the core's default applies.
-struct lu_factor_params {
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lu_factor_params>(*this, false, {{"numeric_mode", &lu_factor_params::numeric_mode}, {"device", &lu_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
-/// Python: lu_factor(a, *, numeric_mode=None, device=None). Returns the outputs by name: lu (data), piv (data), singular (data), pair (data), a (data, when given).
-inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_factor_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lu_factor");  // found once per process
-    static const char *const names[] = {"a"};
-    const Input arrays[] = {a};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer;
-}
-
-
-
-/// The parameters of lu_solve (Python's names); a field left unset is not sent: the core's default applies.
-struct lu_solve_params {
-    std::optional<Value> lu_and_piv;  ///< int or None, default None: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
-    std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
-    std::optional<Value> trans;  ///< int or float or bool, default 0: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lu_solve_params>(*this, false, {{"lu_and_piv", &lu_solve_params::lu_and_piv}, {"pair", &lu_solve_params::pair}, {"trans", &lu_solve_params::trans}, {"numeric_mode", &lu_solve_params::numeric_mode}, {"device", &lu_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-/// Python: lu_solve(lu_and_piv=None, b, *, lu=None, piv=None, a=None, pair=0, trans=0, numeric_mode=None, device=None). Returns the array x (F32 [...]).
-inline AnyArray lu_solve(const Input &b, const Input &lu = Input(), const Input &piv = Input(), const Input &a = Input(), const lu_solve_params &params = lu_solve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lu_solve");  // found once per process
-    static const char *const names[] = {"b", "lu", "piv", "a"};
-    const Input arrays[] = {b, lu, piv, a};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 4, values);
-    return answer.take(0);
-}
-
-
-
-/// The parameters of solve (Python's names); a field left unset is not sent: the core's default applies.
-struct solve_params {
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<solve_params>(*this, false, {{"numeric_mode", &solve_params::numeric_mode}, {"device", &solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
-/// Python: solve(a, b, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), singular (data).
-inline Outputs solve(const Input &a, const Input &b, const solve_params &params = solve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("solve");  // found once per process
-    static const char *const names[] = {"a", "b"};
-    const Input arrays[] = {a, b};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of lstsq (Python's names); a field left unset is not sent: the core's default applies.
-struct lstsq_params {
-    std::optional<Value> rcond;  ///< float or None, default None: Relative cutoff for small singular values; None is float32 epsilon times max(M, N).
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lstsq_params>(*this, false, {{"rcond", &lstsq_params::rcond}, {"numeric_mode", &lstsq_params::numeric_mode}, {"device", &lstsq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
-/// Python: lstsq(a, b, rcond=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), residuals (data), rank (data), s (data).
-inline Outputs lstsq(const Input &a, const Input &b, const lstsq_params &params = lstsq_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lstsq");  // found once per process
-    static const char *const names[] = {"a", "b"};
-    const Input arrays[] = {a, b};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
 namespace decomposition {
 
 /// The parameters of randomized_svd (Python's names); a field left unset is not sent: the core's default applies.
@@ -4532,6 +4444,204 @@ inline AnyArray expm_multiply(const Input &A, const Input &B, const Input &u = I
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of lu_factor (Python's names); a field left unset is not sent: the core's default applies.
+struct lu_factor_params {
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lu_factor_params>(*this, false, {{"numeric_mode", &lu_factor_params::numeric_mode}, {"device", &lu_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+/// Python: lu_factor(a, *, numeric_mode=None, device=None). Returns the outputs by name: lu (data), piv (data), singular (data), pair (data), a (data, when given).
+inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_factor_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.lu_factor");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of lu_solve (Python's names); a field left unset is not sent: the core's default applies.
+struct lu_solve_params {
+    std::optional<Value> lu_and_piv;  ///< int or None, default None: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
+    std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
+    std::optional<Value> trans;  ///< int or float or bool, default 0: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lu_solve_params>(*this, false, {{"lu_and_piv", &lu_solve_params::lu_and_piv}, {"pair", &lu_solve_params::pair}, {"trans", &lu_solve_params::trans}, {"numeric_mode", &lu_solve_params::numeric_mode}, {"device", &lu_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+/// Python: lu_solve(lu_and_piv=None, b, *, lu=None, piv=None, a=None, pair=0, trans=0, numeric_mode=None, device=None). Returns the array x (F32 [...]).
+inline AnyArray lu_solve(const Input &b, const Input &lu = Input(), const Input &piv = Input(), const Input &a = Input(), const lu_solve_params &params = lu_solve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.lu_solve");  // found once per process
+    static const char *const names[] = {"b", "lu", "piv", "a"};
+    const Input arrays[] = {b, lu, piv, a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of solve (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_params {
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<solve_params>(*this, false, {{"numeric_mode", &solve_params::numeric_mode}, {"device", &solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+/// Python: solve(a, b, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), singular (data).
+inline Outputs solve(const Input &a, const Input &b, const solve_params &params = solve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.solve");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of lstsq (Python's names); a field left unset is not sent: the core's default applies.
+struct lstsq_params {
+    std::optional<Value> rcond;  ///< float or None, default None: Relative cutoff for small singular values; None is float32 epsilon times max(M, N).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lstsq_params>(*this, false, {{"rcond", &lstsq_params::rcond}, {"numeric_mode", &lstsq_params::numeric_mode}, {"device", &lstsq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+/// Python: lstsq(a, b, rcond=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), residuals (data), rank (data), s (data).
+inline Outputs lstsq(const Input &a, const Input &b, const lstsq_params &params = lstsq_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.lstsq");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of solve_triangular (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_triangular_params {
+    std::optional<Value> trans;  ///< int or str, default 0: The system: 0 or 'N' a x = b; 1 or 'T' a^T x = b; 2 or 'C' a^H x = b (a^T x = b for a real a).
+    std::optional<Value> lower;  ///< bool, default False: Read a's lower triangle; the default reads the upper one.
+    std::optional<Value> unit_diagonal;  ///< bool, default False: Take a's diagonal as ones; it is not read.
+    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written (x is a new array).
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a or b before solving; False skips the check, as SciPy's does (a NaN propagates into x).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<solve_triangular_params>(*this, false, {{"trans", &solve_triangular_params::trans}, {"lower", &solve_triangular_params::lower}, {"unit_diagonal", &solve_triangular_params::unit_diagonal}, {"overwrite_b", &solve_triangular_params::overwrite_b}, {"check_finite", &solve_triangular_params::check_finite}, {"device", &solve_triangular_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. a is (M, M) or a stack (..., M, M); b is (M,) or (M, N), or a stack (..., M, N) (b's last two extents are its core when it has two or more), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].
+/// Python: solve_triangular(a, b, trans=0, lower=False, unit_diagonal=False, overwrite_b=False, check_finite=True, *, device=None). Returns the array x (F32 None).
+inline AnyArray solve_triangular(const Input &a, const Input &b, const solve_triangular_params &params = solve_triangular_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.solve_triangular");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of cholesky (Python's names); a field left unset is not sent: the core's default applies.
+struct cholesky_params {
+    std::optional<Value> lower;  ///< bool, default False: Answer the lower factor L (a = L L^T) from a's lower triangle; the default answers U (a = U^T U) from the upper one.
+    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (a NaN that reaches a pivot is then the not-positive-definite LinAlgError, and a NaN in the answer stays NaN).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cholesky_params>(*this, false, {{"lower", &cholesky_params::lower}, {"overwrite_a", &cholesky_params::overwrite_a}, {"check_finite", &cholesky_params::check_finite}, {"device", &cholesky_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cholesky factor of a symmetric positive-definite matrix (scipy.linalg.cholesky): the upper-triangular U with a = U^T U (the default), or the lower-triangular L with a = L L^T when lower is true; the other triangle of the answer is zero. Only the triangle `lower` names is read. A stack (..., M, M) is factored matrix by matrix. The factorization is the Cholesky estimator's, with no ridge added, so it is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN, ValueError when its last two extents differ. Example: cholesky([[4, 2], [2, 5]]) is [[2, 1], [0, 2]] and cholesky([[4, 2], [2, 5]], lower=True) is [[2, 0], [1, 2]].
+/// Python: cholesky(a, lower=False, overwrite_a=False, check_finite=True, *, device=None). Returns the array c (F32 None).
+inline AnyArray cholesky(const Input &a, const cholesky_params &params = cholesky_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.cholesky");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of cho_factor (Python's names); a field left unset is not sent: the core's default applies.
+struct cho_factor_params {
+    std::optional<Value> lower;  ///< bool, default False: Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U).
+    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cho_factor_params>(*this, false, {{"lower", &cho_factor_params::lower}, {"overwrite_a", &cho_factor_params::overwrite_a}, {"check_finite", &cho_factor_params::check_finite}, {"device", &cho_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cholesky factor of a symmetric positive-definite matrix for cho_solve (scipy.linalg.cho_factor): returns (c, lower), c holding U (a = U^T U, the default) or L (a = L L^T, lower true) in its triangle. Pass the pair to cho_solve. The factorization is the Cholesky estimator's, with no ridge added. Differences from SciPy: c is float32 and its other triangle is always zero (SciPy's with overwrite_a=False), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN. Example: cho_factor([[4, 2], [2, 5]]) is ([[2, 1], [0, 2]], False).
+/// Python: cho_factor(a, lower=False, overwrite_a=False, check_finite=True, *, device=None). Returns the outputs by name: c (data), lower (data).
+inline Outputs cho_factor(const Input &a, const cho_factor_params &params = cho_factor_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.cho_factor");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of cho_solve (Python's names); a field left unset is not sent: the core's default applies.
+struct cho_solve_params {
+    std::optional<Value> lower;  ///< bool, default False: cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower).
+    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written (x is a new array).
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in b or c before solving; False skips the check, as SciPy's does (a NaN propagates into x).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cho_solve_params>(*this, false, {{"lower", &cho_solve_params::lower}, {"overwrite_b", &cho_solve_params::overwrite_b}, {"check_finite", &cho_solve_params::check_finite}, {"device", &cho_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].
+/// Python: cho_solve(c, b, lower=False, overwrite_b=False, check_finite=True, *, device=None). Returns the array x (F32 None).
+inline AnyArray cho_solve(const Input &c, const Input &b, const cho_solve_params &params = cho_solve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.cho_solve");  // found once per process
+    static const char *const names[] = {"c", "b"};
+    const Input arrays[] = {c, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
 }
 

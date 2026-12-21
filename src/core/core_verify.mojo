@@ -122,6 +122,7 @@ from core.verify_run import verify_run_lane, verify_run_refused
 from core.verify_run import verify_run_roundtrip  # lane w110f: a pool lane's model round trip, after the pool
 from core.verify_run import VerifyRiders  # lane w520-v1 (B3): an owner's riders, handed over with it
 from core.verify_table import verify_lane_owner  # lane w520-v1 (B3): a rider's owner, from the index
+from core.verify_table import verify_lane_quick  # lane w526: the lanes --quick runs besides each family's first
 from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
 from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
 from core.verify_types import VERIFY_FLAG_TAMPER_ANSWER  # 2026-12-14: the answer tamper (a lane's expectation moved)
@@ -734,7 +735,8 @@ def verify_select(names: List[String], prefix: String, quick: Bool, units: List[
     each refused in words when the table has none of that name; else `prefix` (a profile of the old single-family
     commands: "graph.", "distributed.", "partitioned."): every lane whose name starts with it (none: refused in
     words); else every lane. `quick` (the old `--quick`: "one lane per family"): of those, the first lane of each
-    estimator family (its schema family) and of each function module (the path before its first '.'). Once per run.
+    estimator family (its schema family) and of each function module (the path before its first '.'), and every lane
+    the index marks quick (lane w526: `verify_lane_quick`, MNIST-12 as the packaged models' one). Once per run.
     (Sub-lane split-verify: an estimator lane's family is the front's index word, written by the generator from the
     family of the schema estimator the lane makes; was read from the schema after building the lane.)
     `units` (lane verify-parts, 2026-12-09: `--units`): of those, the lanes whose table is one of these units'
@@ -797,6 +799,10 @@ def verify_select(names: List[String], prefix: String, quick: Bool, units: List[
                 break
         if not known:
             seen.append(word^)
+            out.append(k)
+        elif verify_lane_quick(k):
+            # lane w526 (2026-12-21): a lane marked quick (the index's VERIFY_LANE_QUICK: MNIST-12, the packaged
+            # models' one quick test) runs too, in its place in lane order; one index read a selected lane
             out.append(k)
     return out^
 

@@ -75,10 +75,14 @@ MACHINE = {
     "freeze-commit": "the CPU box (the release run)", "build-linux": "the CPU box", "build-macos": "this Mac",
     "stage-linux": "this Mac (uploads to GitHub)", "gate-nvidia": "the NVIDIA pod", "gate-amd": "the AMD droplet",
     "audit": "this Mac, and GitHub (the verify smoke)", "candidate": "this Mac (uploads to GitHub)",
-    "toolbox": "GitHub's runners", "smoke-macos": "this Mac", "admit": "this Mac", "publish": "GitHub's runners",
+    "toolbox": "GitHub's runners", "cpu-runners": "a free GitHub Apple Arm runner (the Arm CPU column)",
+    "smoke-macos": "this Mac", "admit": "this Mac", "publish": "GitHub's runners",
     "published": "GitHub's runners", "crates": "this Mac", "record": "this Mac",
 }
-OVERLAP = (("build-linux", "build-macos"), ("gate-nvidia", "gate-amd", "build-macos"), ("toolbox", "smoke-macos"))
+#: (audit w525a) the Arm CPU column (cpu-runners) starts when candidate seals the macOS package and runs beside the GPU
+#: gates still on their boxes, the toolbox and this Mac's Apple column; only admit and publish wait for it
+OVERLAP = (("build-linux", "build-macos"), ("gate-nvidia", "gate-amd", "build-macos"),
+           ("cpu-runners", "gate-nvidia", "gate-amd", "toolbox", "smoke-macos"))
 #: seconds measured at the 0.9.1 release, used until this tool has its own record of a step (`estimates`): the Mac
 #: build with every unit compiled (apple/builds.txt: 2,463 + 1,820 + 2,630 s) and the Linux build with none
 #: compiled (11 min 52 s)
@@ -364,7 +368,8 @@ def rows(release):
         one("GPUs", "fast checks before the freeze (finds, does not count)", "fast-pass",
             asked=bool(getattr(release.args, "fast_pass", False)))
     n = _cells(release.rel / "reports" / "cpu.json")
-    one("CPU", "Linux build, packages, identical verify cpu", "build-linux", extra=("%d tests" % n) if n else "")
+    one("CPU", "Linux build, packages, identical verify cpu (the CPU library on %s)" % (
+        RC.CW.RT.column_machine("cpu")), "build-linux", extra=("%d tests" % n) if n else "")
     one("CPU", "the GPUs' inputs staged", "stage-linux")
     for vendor in RC.GATE_COLUMNS:
         plan = None
@@ -388,6 +393,13 @@ def rows(release):
     one("GITHUB", "wheels audit and the verify smoke", "audit")
     one("GITHUB", "candidate sealed", "candidate")
     one("GITHUB", "MATLAB toolbox", "toolbox")
+    # (lane w525) the CPU columns on GitHub's free runners (cpu-arm64-macos), each with its count and whether carried
+    for c in (c for c, (src, _lib) in RC.COLUMNS.items() if src == "cpu-runners"):
+        n = _cells(release.rel / "reports" / ("%s.json" % c))
+        took = (release.state.get("carried") or {}).get(c)
+        said = (("%d tests" % n) if n else "", ("%s CARRIED " % c + _from(took)) if took else "")
+        one("GITHUB", "identical verify %s (the CPU library on %s, a free GitHub runner)" % (
+            c, RC.CW.RT.column_machine(c)), "cpu-runners", extra="; ".join(x for x in said if x))
     one("ALL", "one verification across %s" % ", ".join(RC.COLUMNS), "admit")
     one("PUBLISH", "PyPI", "publish", asked=asked_publish)
     one("PUBLISH", "check of the published packages", "published", asked=asked_publish)
@@ -533,5 +545,6 @@ def cost_lines(release):
         out.append("  wall time of the steps with a record, overlaps counted once: about %s" % span(wall))
     out.append("  overlaps: " + "; ".join(" with ".join(g) for g in OVERLAP))
     out.append("  rented while they run: the CPU box (freeze-commit, build-linux), the NVIDIA pod and the AMD droplet "
-               "(the gates; fast-pass when asked). Never an Apple machine: the Mac steps run on this Mac.")
+               "(the gates; fast-pass when asked). Never an Apple machine: the Mac steps run on this Mac, and the Arm "
+               "CPU column (cpu-runners) on GitHub's free standard macOS runner, which nobody rents.")
     return out

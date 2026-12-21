@@ -397,11 +397,6 @@ int main() {
         mojolearn::cross_vendor::state_hash_params p;
         (void)mojolearn::cross_vendor::state_hash({}, p);
     }, {{"function cross_vendor.state_hash", {}}});
-    run("lstsq", [&]() {
-        mojolearn::lstsq_params p;
-        p.rcond = Value(0.5);
-        (void)mojolearn::lstsq(array_of(2, 0), array_of(1, 1), p);
-    }, {{"function lstsq", {}}, {"array a", {"rank=2", "shape=2x2", "sum=10"}}, {"array b", {"rank=1", "shape=3", "sum=36"}}, {"value rcond", {"kind=FLOAT", "number=0.5"}}});
     run("decomposition.randomized_svd", [&]() {
         mojolearn::decomposition::randomized_svd_params p;
         p.n_components = Value(std::int64_t{2});
@@ -464,6 +459,12 @@ int main() {
         p.pairs = Value(true);
         (void)mojolearn::fft::fftn(array_of(1, 0), p);
     }, {{"function fft.fftn", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"value norm", {"kind=TEXT", "text=backward"}}, {"value pairs", {"kind=BOOL", "number=1"}}});
+    run("fft.fftfreq", [&]() {
+        mojolearn::fft::fftfreq_params p;
+        p.n = Value(std::int64_t{2});
+        p.d = Value(0.5);
+        (void)mojolearn::fft::fftfreq(p);
+    }, {{"function fft.fftfreq", {}}, {"value n", {"kind=INT", "integer=2"}}, {"value d", {"kind=FLOAT", "number=0.5"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

@@ -450,6 +450,8 @@ def workflow_inputs():
         # (lane w505) token: the dispatcher's word at the end of the run-name (the release's toolbox step and the trial)
         "matlab-toolbox.yml": {"tag", "trial", "token"},
         "apple-release-build.yml": {"commit"},
+        # (lane w525) the CPU columns on GitHub's runners: the step cpu-runners passes exactly these (its own constant)
+        RC.CPU_COLUMN_WORKFLOW: set(RC.CPU_COLUMN_INPUTS),
     }
 
 

@@ -2814,112 +2814,6 @@ func CrossVendorStateHashTrainer(v Estimator) Option { return With("trainer", Ne
 // CrossVendorStateHashTrainerNone sets trainer to None.
 func CrossVendorStateHashTrainerNone() Option { return With("trainer", None()) }
 
-var fnLuFactor = &function{path: "lu_factor"}
-
-// LuFactor is lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
-// Its arrays: a (F32).
-// Its options: LuFactorNumericMode, LuFactorDevice.
-// It returns the function's outputs by name: lu (data), piv (data), singular (data), pair (data), a (data).
-func LuFactor(a Array, opts ...Option) (Outputs, error) {
-	return fnLuFactor.call([]fnArray{{"a", a, 2}}, opts)
-}
-
-// LuFactorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LuFactorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// LuFactorNumericModeNone sets numeric_mode to None.
-func LuFactorNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// LuFactorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LuFactorDevice(v string) Option { return With("device", Str(v)) }
-
-// LuFactorDeviceNone sets device to None.
-func LuFactorDeviceNone() Option { return With("device", None()) }
-
-var fnLuSolve = &function{path: "lu_solve"}
-
-// LuSolve is lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-// Its arrays: b (F32); lu (F32, nil: not given); piv (I32, nil: not given); a (F32, nil: not given).
-// Its options: LuSolveLuAndPiv, LuSolvePair, LuSolveTrans, LuSolveNumericMode, LuSolveDevice.
-// It returns the function's outputs by name: x (data).
-func LuSolve(b Array, lu Array, piv Array, a Array, opts ...Option) (Outputs, error) {
-	return fnLuSolve.call([]fnArray{{"b", b, rank1or2}, {"lu", lu, 2}, {"piv", piv, 1}, {"a", a, 2}}, opts)
-}
-
-// LuSolveLuAndPiv sets lu_and_piv: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words. Default: None.
-func LuSolveLuAndPiv(v int64) Option { return With("lu_and_piv", Int(v)) }
-
-// LuSolveLuAndPivNone sets lu_and_piv to None.
-func LuSolveLuAndPivNone() Option { return With("lu_and_piv", None()) }
-
-// LuSolvePair sets pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own. Default: 0.
-func LuSolvePair(v int64) Option { return With("pair", Int(v)) }
-
-// LuSolveTrans sets trans (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair. Default: 0.
-func LuSolveTrans(v Value) Option { return With("trans", v) }
-
-// LuSolveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LuSolveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// LuSolveNumericModeNone sets numeric_mode to None.
-func LuSolveNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// LuSolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LuSolveDevice(v string) Option { return With("device", Str(v)) }
-
-// LuSolveDeviceNone sets device to None.
-func LuSolveDeviceNone() Option { return With("device", None()) }
-
-var fnSolve = &function{path: "solve"}
-
-// Solve is solve: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
-// Its arrays: a (F32); b (F32).
-// Its options: SolveNumericMode, SolveDevice.
-// It returns the function's outputs by name: x (data), singular (data).
-func Solve(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnSolve.call([]fnArray{{"a", a, 2}, {"b", b, rank1or2}}, opts)
-}
-
-// SolveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func SolveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// SolveNumericModeNone sets numeric_mode to None.
-func SolveNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// SolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SolveDevice(v string) Option { return With("device", Str(v)) }
-
-// SolveDeviceNone sets device to None.
-func SolveDeviceNone() Option { return With("device", None()) }
-
-var fnLstsq = &function{path: "lstsq"}
-
-// Lstsq is lstsq: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
-// Its arrays: a (F32); b (F32).
-// Its options: LstsqRcond, LstsqNumericMode, LstsqDevice.
-// It returns the function's outputs by name: x (data), residuals (data), rank (data), s (data).
-func Lstsq(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnLstsq.call([]fnArray{{"a", a, 2}, {"b", b, rank1or2}}, opts)
-}
-
-// LstsqRcond sets rcond: Relative cutoff for small singular values; None is float32 epsilon times max(M, N). Default: None.
-func LstsqRcond(v float64) Option { return With("rcond", Float(v)) }
-
-// LstsqRcondNone sets rcond to None.
-func LstsqRcondNone() Option { return With("rcond", None()) }
-
-// LstsqNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LstsqNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// LstsqNumericModeNone sets numeric_mode to None.
-func LstsqNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// LstsqDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LstsqDevice(v string) Option { return With("device", Str(v)) }
-
-// LstsqDeviceNone sets device to None.
-func LstsqDeviceNone() Option { return With("device", None()) }
-
 var fnDecompositionRandomizedSvd = &function{path: "decomposition.randomized_svd"}
 
 // DecompositionRandomizedSvd is decomposition.randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
@@ -5353,6 +5247,218 @@ func LinalgExpmMultiplyDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgExpmMultiplyDeviceNone sets device to None.
 func LinalgExpmMultiplyDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgLuFactor = &function{path: "linalg.lu_factor"}
+
+// LinalgLuFactor is linalg.lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+// Its arrays: a (F32).
+// Its options: LinalgLuFactorNumericMode, LinalgLuFactorDevice.
+// It returns the function's outputs by name: lu (data), piv (data), singular (data), pair (data), a (data).
+func LinalgLuFactor(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgLuFactor.call([]fnArray{{"a", a, 2}}, opts)
+}
+
+// LinalgLuFactorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func LinalgLuFactorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// LinalgLuFactorNumericModeNone sets numeric_mode to None.
+func LinalgLuFactorNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// LinalgLuFactorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgLuFactorDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgLuFactorDeviceNone sets device to None.
+func LinalgLuFactorDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgLuSolve = &function{path: "linalg.lu_solve"}
+
+// LinalgLuSolve is linalg.lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+// Its arrays: b (F32); lu (F32, nil: not given); piv (I32, nil: not given); a (F32, nil: not given).
+// Its options: LinalgLuSolveLuAndPiv, LinalgLuSolvePair, LinalgLuSolveTrans, LinalgLuSolveNumericMode, LinalgLuSolveDevice.
+// It returns the function's outputs by name: x (data).
+func LinalgLuSolve(b Array, lu Array, piv Array, a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgLuSolve.call([]fnArray{{"b", b, rank1or2}, {"lu", lu, 2}, {"piv", piv, 1}, {"a", a, 2}}, opts)
+}
+
+// LinalgLuSolveLuAndPiv sets lu_and_piv: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words. Default: None.
+func LinalgLuSolveLuAndPiv(v int64) Option { return With("lu_and_piv", Int(v)) }
+
+// LinalgLuSolveLuAndPivNone sets lu_and_piv to None.
+func LinalgLuSolveLuAndPivNone() Option { return With("lu_and_piv", None()) }
+
+// LinalgLuSolvePair sets pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own. Default: 0.
+func LinalgLuSolvePair(v int64) Option { return With("pair", Int(v)) }
+
+// LinalgLuSolveTrans sets trans (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair. Default: 0.
+func LinalgLuSolveTrans(v Value) Option { return With("trans", v) }
+
+// LinalgLuSolveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func LinalgLuSolveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// LinalgLuSolveNumericModeNone sets numeric_mode to None.
+func LinalgLuSolveNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// LinalgLuSolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgLuSolveDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgLuSolveDeviceNone sets device to None.
+func LinalgLuSolveDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgSolve = &function{path: "linalg.solve"}
+
+// LinalgSolve is linalg.solve: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+// Its arrays: a (F32); b (F32).
+// Its options: LinalgSolveNumericMode, LinalgSolveDevice.
+// It returns the function's outputs by name: x (data), singular (data).
+func LinalgSolve(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgSolve.call([]fnArray{{"a", a, 2}, {"b", b, rank1or2}}, opts)
+}
+
+// LinalgSolveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func LinalgSolveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// LinalgSolveNumericModeNone sets numeric_mode to None.
+func LinalgSolveNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// LinalgSolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgSolveDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgSolveDeviceNone sets device to None.
+func LinalgSolveDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgLstsq = &function{path: "linalg.lstsq"}
+
+// LinalgLstsq is linalg.lstsq: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+// Its arrays: a (F32); b (F32).
+// Its options: LinalgLstsqRcond, LinalgLstsqNumericMode, LinalgLstsqDevice.
+// It returns the function's outputs by name: x (data), residuals (data), rank (data), s (data).
+func LinalgLstsq(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgLstsq.call([]fnArray{{"a", a, 2}, {"b", b, rank1or2}}, opts)
+}
+
+// LinalgLstsqRcond sets rcond: Relative cutoff for small singular values; None is float32 epsilon times max(M, N). Default: None.
+func LinalgLstsqRcond(v float64) Option { return With("rcond", Float(v)) }
+
+// LinalgLstsqRcondNone sets rcond to None.
+func LinalgLstsqRcondNone() Option { return With("rcond", None()) }
+
+// LinalgLstsqNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func LinalgLstsqNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// LinalgLstsqNumericModeNone sets numeric_mode to None.
+func LinalgLstsqNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// LinalgLstsqDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgLstsqDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgLstsqDeviceNone sets device to None.
+func LinalgLstsqDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgSolveTriangular = &function{path: "linalg.solve_triangular"}
+
+// LinalgSolveTriangular is linalg.solve_triangular: Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. a is (M, M) or a stack (..., M, M); b is (M,) or (M, N), or a stack (..., M, N) (b's last two extents are its core when it has two or more), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].
+// Its arrays: a (F32); b (F32).
+// Its options: LinalgSolveTriangularTrans, LinalgSolveTriangularLower, LinalgSolveTriangularUnitDiagonal, LinalgSolveTriangularOverwriteB, LinalgSolveTriangularCheckFinite, LinalgSolveTriangularDevice.
+// It returns the function's outputs by name: x (data).
+func LinalgSolveTriangular(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgSolveTriangular.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgSolveTriangularTrans sets trans (int|str: give a Value, such as Int, Float, Str, Dict or None): The system: 0 or 'N' a x = b; 1 or 'T' a^T x = b; 2 or 'C' a^H x = b (a^T x = b for a real a). One of 'N', 'T', 'C'. Default: 0.
+func LinalgSolveTriangularTrans(v Value) Option { return With("trans", v) }
+
+// LinalgSolveTriangularLower sets lower: Read a's lower triangle; the default reads the upper one. Default: False.
+func LinalgSolveTriangularLower(v bool) Option { return With("lower", Bool(v)) }
+
+// LinalgSolveTriangularUnitDiagonal sets unit_diagonal: Take a's diagonal as ones; it is not read. Default: False.
+func LinalgSolveTriangularUnitDiagonal(v bool) Option { return With("unit_diagonal", Bool(v)) }
+
+// LinalgSolveTriangularOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never written (x is a new array). Default: False.
+func LinalgSolveTriangularOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
+
+// LinalgSolveTriangularCheckFinite sets check_finite: Refuse an infinity or NaN in a or b before solving; False skips the check, as SciPy's does (a NaN propagates into x). Default: True.
+func LinalgSolveTriangularCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgSolveTriangularDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgSolveTriangularDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgSolveTriangularDeviceNone sets device to None.
+func LinalgSolveTriangularDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgCholesky = &function{path: "linalg.cholesky"}
+
+// LinalgCholesky is linalg.cholesky: Cholesky factor of a symmetric positive-definite matrix (scipy.linalg.cholesky): the upper-triangular U with a = U^T U (the default), or the lower-triangular L with a = L L^T when lower is true; the other triangle of the answer is zero. Only the triangle `lower` names is read. A stack (..., M, M) is factored matrix by matrix. The factorization is the Cholesky estimator's, with no ridge added, so it is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN, ValueError when its last two extents differ. Example: cholesky([[4, 2], [2, 5]]) is [[2, 1], [0, 2]] and cholesky([[4, 2], [2, 5]], lower=True) is [[2, 0], [1, 2]].
+// Its arrays: a (F32).
+// Its options: LinalgCholeskyLower, LinalgCholeskyOverwriteA, LinalgCholeskyCheckFinite, LinalgCholeskyDevice.
+// It returns the function's outputs by name: c (data).
+func LinalgCholesky(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgCholesky.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// LinalgCholeskyLower sets lower: Answer the lower factor L (a = L L^T) from a's lower triangle; the default answers U (a = U^T U) from the upper one. Default: False.
+func LinalgCholeskyLower(v bool) Option { return With("lower", Bool(v)) }
+
+// LinalgCholeskyOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+func LinalgCholeskyOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgCholeskyCheckFinite sets check_finite: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (a NaN that reaches a pivot is then the not-positive-definite LinAlgError, and a NaN in the answer stays NaN). Default: True.
+func LinalgCholeskyCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgCholeskyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgCholeskyDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgCholeskyDeviceNone sets device to None.
+func LinalgCholeskyDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgChoFactor = &function{path: "linalg.cho_factor"}
+
+// LinalgChoFactor is linalg.cho_factor: Cholesky factor of a symmetric positive-definite matrix for cho_solve (scipy.linalg.cho_factor): returns (c, lower), c holding U (a = U^T U, the default) or L (a = L L^T, lower true) in its triangle. Pass the pair to cho_solve. The factorization is the Cholesky estimator's, with no ridge added. Differences from SciPy: c is float32 and its other triangle is always zero (SciPy's with overwrite_a=False), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN. Example: cho_factor([[4, 2], [2, 5]]) is ([[2, 1], [0, 2]], False).
+// Its arrays: a (F32).
+// Its options: LinalgChoFactorLower, LinalgChoFactorOverwriteA, LinalgChoFactorCheckFinite, LinalgChoFactorDevice.
+// It returns the function's outputs by name: c (data), lower (data).
+func LinalgChoFactor(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgChoFactor.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// LinalgChoFactorLower sets lower: Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U). Default: False.
+func LinalgChoFactorLower(v bool) Option { return With("lower", Bool(v)) }
+
+// LinalgChoFactorOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+func LinalgChoFactorOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgChoFactorCheckFinite sets check_finite: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does. Default: True.
+func LinalgChoFactorCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgChoFactorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgChoFactorDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgChoFactorDeviceNone sets device to None.
+func LinalgChoFactorDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgChoSolve = &function{path: "linalg.cho_solve"}
+
+// LinalgChoSolve is linalg.cho_solve: Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].
+// Its arrays: c (F32); b (F32).
+// Its options: LinalgChoSolveLower, LinalgChoSolveOverwriteB, LinalgChoSolveCheckFinite, LinalgChoSolveDevice.
+// It returns the function's outputs by name: x (data).
+func LinalgChoSolve(c Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgChoSolve.call([]fnArray{{"c", c, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgChoSolveLower sets lower: cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower). Default: False.
+func LinalgChoSolveLower(v bool) Option { return With("lower", Bool(v)) }
+
+// LinalgChoSolveOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never written (x is a new array). Default: False.
+func LinalgChoSolveOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
+
+// LinalgChoSolveCheckFinite sets check_finite: Refuse an infinity or NaN in b or c before solving; False skips the check, as SciPy's does (a NaN propagates into x). Default: True.
+func LinalgChoSolveCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgChoSolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgChoSolveDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgChoSolveDeviceNone sets device to None.
+func LinalgChoSolveDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgFastHasBf16 = &function{path: "linalg_fast.has_bf16"}
 

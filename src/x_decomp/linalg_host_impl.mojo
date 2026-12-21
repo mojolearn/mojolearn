@@ -52,9 +52,9 @@ def gemm_host_run(cp: MutPointer[Float32, MutUntrackedOrigin], a_address: Int, b
     return m * n
 
 
-def cholesky_solve_host_run(factor: CholHostFactor, b: List[Float32], n: Int, nrhs: Int, xp: MutPointer[Float32, MutUntrackedOrigin]) raises:
+def cholesky_solve_host_run(factor: CholHostFactor, b: List[Float32], n: Int, nrhs: Int, xp: MutPointer[Float32, MutUntrackedOrigin], check_finite: Bool = True) raises:
     """The GIL-free body of `cholesky_solve_binding` (moved word for word)."""
-    var x = chol_host_solve(factor, b, nrhs)
+    var x = chol_host_solve(factor, b, nrhs, check_finite)
     for i in range(n * nrhs):
         xp.unsafe_store(i, x[i])
     _ = x^

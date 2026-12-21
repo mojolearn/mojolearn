@@ -814,11 +814,17 @@ def test_device_columns_join_the_table_admitted_at_the_commit(tmp_path):
     good = {"exit": 0, "cells": [{"outcome": "MATCHED"}, {"outcome": "NOT_ON_COLUMN"}]}
     bad = {"exit": 1, "cells": [{"outcome": "MATCHED"}, {"outcome": "DIFFERS"}]}
     reports = {}
-    for column, doc in (("cpu", good), ("metal", good), ("cuda", good), ("hip", bad)):
+    # (lane w525) the Arm CPU column joins like every column: its own `verify cpu-arm64-macos` row, admitted at SHA
+    for column, doc in (("cpu", good), ("cpu-arm64-macos", good), ("metal", good), ("cuda", good), ("hip", bad)):
         reports[column] = tmp_path / f"{column}.json"
         reports[column].write_text(json.dumps(doc))
     assert VT.add_columns(repo, reports, SHA)[0] == 0
     assert VT.release_gate(repo, SHA, VT.DEVICE_COLUMNS)[1] == ["verify hip: failed (2 lanes, exit 1; outcomes DIFFERS)"]
+    # (audit w525a) each CPU column's row names its machine
+    assert VT.column_row("cpu", reports["cpu"], SHA)["detail"].startswith("the CPU library on x86-64 Linux; 2 lanes")
+    assert VT.column_row("cpu-arm64-macos", reports["cpu-arm64-macos"], SHA)["detail"].startswith(
+        "the CPU library on Arm macOS; 2 lanes")
+    assert VT.column_row("metal", reports["metal"], SHA)["detail"] == "2 lanes, exit 0"
     assert (repo / "docs/tests/latest/logs/native/ta.log").is_file()   # the logs survived the rewrite
     assert VT.add_columns(repo, reports, "e" * 40)[0] == 1             # never onto another commit's table
 

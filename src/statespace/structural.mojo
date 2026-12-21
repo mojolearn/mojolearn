@@ -34,7 +34,7 @@ from statespace.arith import SP, sadd, ssub, smul, sdiv, slog, sexp, sload, is_m
 from statespace.mat import mirror_lower, copy_words, gj_inverse, mat_mul
 from statespace.request import (
     ss_status, SS_ST_UC_FAILED, SS_UC_LEVEL, SS_UC_TREND, SS_UC_STOCH_LEVEL, SS_UC_STOCH_TREND,
-    SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR,
+    SS_UC_STOCH_SEASONAL, SS_UC_IRREGULAR, SS_X_INNOV, SS_X_SCOV, SS_X_GAIN, SS_X_PRED,
 )
 from statespace.kalman import (
     wmat, wvec, kf_predict, kf_update, kf_filter_one, kf_smooth_one, W_PP, W_PF, W_KT, W_A, W_LP, W_D, W_E, W_G,
@@ -77,6 +77,44 @@ def uc_params(flags: Int, period: Int) -> Int:
     if period >= 2 and (flags & SS_UC_STOCH_SEASONAL) != 0:
         k += 1
     return k
+
+
+@always_inline
+def uc_posdef(flags: Int, period: Int) -> Int:
+    """statsmodels' k_posdef: the state disturbances, one per stochastic state component (level, trend, seasonal:
+    the variances but the irregular's), the rows of smoothed_state_disturbance."""
+    var k = uc_params(flags, period)
+    if (flags & SS_UC_IRREGULAR) != 0:
+        k -= 1
+    return k
+
+
+@always_inline
+def _uc_disturbance_put[W: Int](b: Int, nt: Int, n: Int, flags: Int, period: Int, f: SP, bo: SP, sm: SP, dst: SP):
+    """statsmodels' smoothed_state_disturbance of series b (task T10): E[eta_t | y] for each stochastic component
+    (level, trend, seasonal, in that order: k_posdef rows of nt words at dst + b k_posdef nt), the smoothed transition
+    residual x_s,t+1 - F x_s,t - b of that component's state (eta enters the state through statsmodels' selection
+    matrix, one unit column per component), 0 at the last step (statsmodels' r_T = 0). `sm` the series' smoothed
+    means, nt x n time first (`kf_smooth_one`'s in-place result)."""
+    var kpd = uc_posdef(flags, period)
+    var s0 = 2 if (flags & SS_UC_TREND) != 0 else 1
+    var row = 0
+    for comp in range(3):  # small-loop(the three stochastic components a structural model can have)
+        var si = -1
+        if comp == 0 and (flags & SS_UC_STOCH_LEVEL) != 0:
+            si = 0
+        elif comp == 1 and (flags & SS_UC_TREND) != 0 and (flags & SS_UC_STOCH_TREND) != 0:
+            si = 1
+        elif comp == 2 and period >= 2 and (flags & SS_UC_STOCH_SEASONAL) != 0:
+            si = s0
+        if si < 0:
+            continue
+        var o = dst + (b * kpd + row) * nt
+        for t in range(nt - 1):  # the steps (independent: one dot each)
+            o[t] = ssub(sm[(t + 1) * n + si], sadd(tdot[W](f + si * n, 1, sm + t * n, 1, n), sload(bo, si)))
+        if nt > 0:
+            o[nt - 1] = Float32(0.0)
+        row += 1
 
 
 @always_inline
@@ -137,6 +175,13 @@ def uc_loglik[W: Int](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP) 
     """The exact diffuse log-likelihood of the series y (nt words) at the model in ws (F, Q, h, r; F^{-1} in W_LP):
     res[0] = llf, res[1] = the observations it sums. Returns 0, or 1 when the filter refuses or the series never
     leaves the burn (module docstring)."""
+    return _uc_loglik_body[W, False](nt, n, nb, y, lt, ws, res, lt)
+
+
+@always_inline
+def _uc_loglik_body[W: Int, KT: Bool](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP, terms: SP) -> Int:
+    """`uc_loglik`'s one body; with KT (statsmodels' llf_obs asked: task T10) the nt terms are copied to `terms`
+    before their in-place tree sum (0 in the diffuse burn, which adds nothing here; their tree sum is llf)."""
     var f = wmat(ws, nb, W_UF)
     var q = wmat(ws, nb, W_UQ)
     var v = wmat(ws, nb, W_UV)
@@ -225,6 +270,8 @@ def uc_loglik[W: Int](nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, res: SP) 
         used += 1
     if diffuse:
         return 1
+    comptime if KT:
+        copy_words(terms, lt, nt)
     res[0] = tree_sum(lt, nt)
     res[1] = Float32(used)
     return 0
@@ -245,8 +292,17 @@ def _objective[W: Int](
     var_out: SP, res: SP,
 ) -> Float32:
     """-llf at theta (+inf when the likelihood fails: PINNED)."""
+    return _objective_body[W, False](flags, period, nt, n, nb, y, lt, ws, theta, scale, var_out, res, lt)
+
+
+@always_inline
+def _objective_body[W: Int, KT: Bool](
+    flags: Int, period: Int, nt: Int, n: Int, nb: Int, y: SP, lt: SP, ws: SP, theta: SP, scale: Float32,
+    var_out: SP, res: SP, terms: SP,
+) -> Float32:
+    """`_objective`'s one body; KT copies the likelihood's terms to `terms` (`_uc_loglik_body`)."""
     _uc_vars(flags, period, n, theta, scale, wmat(ws, nb, W_UQ), wmat(ws, nb, W_UV), var_out)
-    if uc_loglik[W](nt, n, nb, y, lt, ws, res) != 0:
+    if _uc_loglik_body[W, KT](nt, n, nb, y, lt, ws, res, terms) != 0:
         return UC_FAIL
     return -res[0]
 
@@ -297,18 +353,24 @@ def uc_forecast_one[W: Int](b: Int, steps: Int, n: Int, nb: Int, flags: Int, per
 def uc_fit_one[W: Int](
     b: Int, nt: Int, n: Int, nb: Int, flags: Int, period: Int, maxiter: Int, x: SP, start: SP, has_start: Int,
     smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP, out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int,
-    ws: SP,
+    ws: SP, xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP, x_llt: SP, keep_llt: Int,
+    x_sdist: SP, keep_sdist: Int,
 ) -> Int32:
     """Fit series b (module docstring). Writes extra (k + UC_EXTRA words: the variances, llf, aic, bic, nobs used,
     iterations, converged), the smoothed states (n, nt) to out_mean and covariances (n, n, nt) to out_cov, through
     the scratch smean (nt, n), scov (nt, n, n), pm, pc and the terms row llt; with keep_pred, the one-step-ahead
     predictions of the observations (nt) to out_pred + b nt (statsmodels' in-sample predict: the predicted
-    observation of each step's predicted state, read from the filter's predicted means before the smoother). Returns
-    0, or the status word (SS_ST_UC_FAILED when no variances give a likelihood; the smoother's refusal)."""
+    observation of each step's predicted state, read from the filter's predicted means before the smoother).
+    THE INTERMEDIATE RESULTS (task T10), each only when asked: xmask (statespace/request.mojo SS_X_*) the smoother's
+    filter's innovations, their covariances, statsmodels' gain and predicted states, in statsmodels' layout (time
+    last: statespace/kalman.mojo `xo`, tmajor 0); keep_llt the exact diffuse likelihood's terms at the fitted
+    variances (nt words to x_llt + b nt, their tree sum llf); keep_sdist the smoothed state disturbances
+    (`_uc_disturbance_put`). Returns 0, or the status word (SS_ST_UC_FAILED when no variances give a likelihood; the
+    smoother's refusal)."""
     if (flags & SS_UC_LEVEL) == 0:
         # (2026-12-15) statsmodels' default model, the irregular component alone: one flag test per series fit
         return _uc_irregular_one[W](b, nt, n, nb, x, smean, scov, pm, pc, llt, out_mean, out_cov, extra, out_pred,
-                                    keep_pred, ws)
+                                    keep_pred, ws, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, x_llt, keep_llt)
     var k = uc_params(flags, period)
     var y = x + b * nt
     var lt = llt + b * nt
@@ -431,7 +493,13 @@ def uc_fit_one[W: Int](
     for i in range(1, k + 1):
         if fv[i] < fv[best]:
             best = i
-    var fbest = _objective[W](flags, period, nt, n, nb, y, lt, ws, nm + best * k, scale, var_out, res)
+    var fbest: Float32
+    if keep_llt != 0:
+        # statsmodels' llf_obs asked: the best vertex's evaluation (the one llf comes from) keeps its terms
+        fbest = _objective_body[W, True](flags, period, nt, n, nb, y, lt, ws, nm + best * k, scale, var_out, res,
+                                         x_llt + b * nt)
+    else:
+        fbest = _objective[W](flags, period, nt, n, nb, y, lt, ws, nm + best * k, scale, var_out, res)
     if fbest == UC_FAIL:
         return ss_status(SS_ST_UC_FAILED, 0)
     var ex = extra + b * (k + UC_EXTRA)
@@ -453,9 +521,10 @@ def uc_fit_one[W: Int](
     for i in range(n):
         p0[i * n + i] = big
     var q = wmat(ws, nb, W_UQ)
+    # (the asked intermediate results come from this filter, statsmodels' approximate diffuse one, in its layout)
     var st = kf_filter_one[W](
         b, nt, n, 1, nb, x, f, 0, v, 0, q, 0, v + n, 0, v + n + 1, 0, v + 2 * n + 1, 0, v + 2 * n + 2, 0, p0, 0,
-        smean, 1, scov, 1, pm, pc, 1, llt, ws,
+        smean, 1, scov, 1, pm, pc, 1, llt, ws, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, 0,
     )
     if st != Int32(0):
         return st
@@ -471,6 +540,9 @@ def uc_fit_one[W: Int](
         return st
     var sm = smean + b * nt * n
     var sc = scov + b * nt * n * n
+    if keep_sdist != 0:
+        # statsmodels' smoothed_state_disturbance from the smoothed means (F at f, the zero offsets at v + n + 1)
+        _uc_disturbance_put[W](b, nt, n, flags, period, f, v + n + 1, sm, x_sdist)
     var om = out_mean + b * n * nt
     var oc = out_cov + b * n * n * nt
     for t in range(nt):
@@ -484,7 +556,8 @@ def uc_fit_one[W: Int](
 @always_inline
 def _uc_irregular_one[W: Int](
     b: Int, nt: Int, n: Int, nb: Int, x: SP, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP,
-    out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int, ws: SP,
+    out_cov: SP, extra: SP, out_pred: SP, keep_pred: Int, ws: SP, xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP,
+    x_pmean: SP, x_pcov: SP, x_llt: SP, keep_llt: Int,
 ) -> Int32:
     """THE IRREGULAR-ONLY MODEL, y_t = e_t, e ~ N(0, s2_irregular): statsmodels' UnobservedComponents at its defaults
     (level, trend, seasonal off: "Specified model does not contain a stochastic element; irregular component added"),
@@ -513,6 +586,8 @@ def _uc_irregular_one[W: Int](
         if not is_missing(y[t]):
             var z = sload(y, t)
             lt[t] = smul(Float32(-0.5), sadd(log2pis2, sdiv(smul(z, z), s2)))
+    if keep_llt != 0:
+        copy_words(x_llt + b * nt, lt, nt)  # statsmodels' llf_obs (task T10), before the in-place tree sum
     var llf = tree_sum(lt, nt)
     var used = Float32(m)
     var ex = extra + b * (1 + UC_EXTRA)
@@ -540,4 +615,20 @@ def _uc_irregular_one[W: Int](
         var pr = out_pred + b * nt
         for t in range(nt):  # the steps' predictions
             pr[t] = Float32(0.0)
+    if xmask != 0:
+        # the intermediate results (task T10), statsmodels' filter of this model in its layout (n = m = 1, time last):
+        # the known zero state predicts 0 at every step (design 0), so the innovation is the observation (NaN when
+        # missing), its covariance s2_irregular (Z P Z' + H with Z = 0), the gain 0, the predicted state and its
+        # covariance 0 (steps 0 .. nt). No smoothed disturbance: the model has no stochastic state (k_posdef 0)
+        for t in range(nt):  # the steps (independent)
+            if (xmask & SS_X_INNOV) != 0:
+                x_innov[b * nt + t] = sload(y, t)
+            if (xmask & SS_X_SCOV) != 0:
+                x_scov[b * nt + t] = s2
+            if (xmask & SS_X_GAIN) != 0:
+                x_gain[b * nt + t] = Float32(0.0)
+        if (xmask & SS_X_PRED) != 0:
+            for t in range(nt + 1):  # the predicted steps 0 .. nt
+                x_pmean[b * (nt + 1) + t] = Float32(0.0)
+                x_pcov[b * (nt + 1) + t] = Float32(0.0)
     return Int32(0)
