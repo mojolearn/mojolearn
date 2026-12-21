@@ -612,11 +612,14 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].block = block
         return
     if block == HDB_BLOCK_MST:
-        # lane w530-t16: gen_min_span_tree's minimum_spanning_tree_ (the hdbscan package sets it only when asked)
+        # lane w530-t16: gen_min_span_tree's minimum_spanning_tree_ (the hdbscan package sets it only when asked);
+        # audit w530-t16a: its AttributeError in the hdbscan package's own words (hdbscan/hdbscan_.py, the
+        # minimum_spanning_tree_ property: two string literals joined without a space), for a fit that did not ask
+        # it and for a model loaded from a file that holds none (`mojolearn-hdbscan-3` and older)
         var edges = _mst_table(slot)
         if edges == 0:
-            raise Error("AttributeError: 'HDBSCAN' object has no attribute 'minimum_spanning_tree_' (fit with "
-                + "gen_min_span_tree=True to keep it)")
+            raise Error("AttributeError: No minimum spanning tree was generated.This may be due to optimized "
+                + "algorithm variations that skip explicit generation of the spanning tree.")
         call[].dst = MemberMatrix(Int(slot[].mst_table.unsafe_ptr()), edges, 3, MEMBER_F64)
         call[].block = block
         return

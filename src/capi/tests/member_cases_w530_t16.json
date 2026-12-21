@@ -30,7 +30,7 @@
    "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 2}, {"param": "min_samples", "kind": "int", "value": 1}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
-     {"attribute": "minimum_spanning_tree_", "refusal": {"prefix": "AttributeError: 'HDBSCAN' object has no attribute 'minimum_spanning_tree_'"}}
+     {"attribute": "minimum_spanning_tree_", "refusal": {"prefix": "AttributeError: No minimum spanning tree was generated."}}
    ]}
  ]
 }
