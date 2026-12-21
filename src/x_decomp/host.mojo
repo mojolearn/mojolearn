@@ -42,6 +42,12 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from core.host_predict_threads import host_predict_task_count_work  # xd_parallel's grain floor (lane nf-rest)
+# lane w530-t13: linalg.norm's reduction (XD_NORM), the cells and the GEMM profile's leaf
+from core.gemm_contract_leaf import contract_leaf_size
+from x_decomp.norm_cell import (
+    NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_NONZERO, NORM_POWP,
+    norm_scaled, norm_scale_exp, norm_pow2, norm_leaf, norm_tree, norm_finish,
+)
 from x_decomp.cells import (
     sym_from_triangle_cell,
     lu_perm_src,
@@ -203,6 +209,75 @@ def xd_parallel[FuncType: def(Int) -> None](ref func: FuncType, n: Int, work: In
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_DELAYED_UPDATE.patch (lu_delayed_host, the host column).
 
 
+# ---- linalg.norm's reduction on the host column (lane w530-t13; x_decomp/norm_cell.mojo has the contract)
+
+
+def _norm_pass_host[kind: Int](
+    x: F32Ptr, mx: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, p: Float32
+) raises:
+    """One reduction pass: every (leaf, output) partial as its own task, then every output's balanced tree and
+    finish as its own task (the device's two kernels, item for item). `mx` holds each output's largest |x| for a
+    scaled kind (unread otherwise)."""
+    var count = outer * inner
+    var leaf = contract_leaf_size(length)
+    var nparts = 0 if length <= 0 else (length + leaf - 1) // leaf
+    var part = List[Float32](length=max(nparts * count, 1), fill=Float32(0))
+    var pp = F32Ptr(unsafe_from_address=Int(part.unsafe_ptr()))
+    var scaled = norm_scaled[kind](p)
+
+    def leaves(t: Int) {imm x, imm mx, imm pp, imm length, imm inner, imm count, imm leaf, imm p, imm scaled}:
+        var j = t // count
+        var u = t - j * count
+        var o = u // inner
+        var i = u - o * inner
+        var scale = Float32(1)
+        if scaled:
+            scale = norm_pow2(-norm_scale_exp(mx.unsafe_load(u)))
+        var k0 = j * leaf
+        var k1 = min(length, k0 + leaf)
+        pp.unsafe_store(j * count + u, norm_leaf[kind](x, o * length * inner + i, inner, k0, k1, scale, p))
+
+    if nparts > 0:
+        xd_parallel(leaves, nparts * count, length * count)
+
+    def outs(u: Int) {imm mx, imm pp, imm dst, imm count, imm nparts, imm p, imm scaled}:
+        var e = 0
+        if scaled:
+            e = norm_scale_exp(mx.unsafe_load(u))
+        dst.unsafe_store(u, norm_finish[kind](norm_tree[kind](pp, u, nparts, count), e, p))
+
+    xd_parallel(outs, count, nparts * count)
+    _ = part^
+
+
+def norm_reduce_host_run(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32) raises:
+    """XD_NORM on the host column: dst[o * inner + i] = the kind's norm of x[(o * length + k) * inner + i] over k.
+    A scaled kind takes a NORM_MAXABS pass first (each output's largest |x|, the prescale's exponent). Once per call;
+    the kind is resolved here, outside every loop (a compile-time pass per kind)."""
+    var count = outer * inner
+    if count <= 0:
+        return
+    var mx = List[Float32](length=count, fill=Float32(0))
+    var mp = F32Ptr(unsafe_from_address=Int(mx.unsafe_ptr()))
+    if kind == NORM_SUMSQ or (kind == NORM_POWP and p > Float32(0)):
+        _norm_pass_host[NORM_MAXABS](x, mp, mp, outer, length, inner, p)
+    if kind == NORM_SUMSQ:
+        _norm_pass_host[NORM_SUMSQ](x, mp, dst, outer, length, inner, p)
+    elif kind == NORM_SUMABS:
+        _norm_pass_host[NORM_SUMABS](x, mp, dst, outer, length, inner, p)
+    elif kind == NORM_MAXABS:
+        _norm_pass_host[NORM_MAXABS](x, mp, dst, outer, length, inner, p)
+    elif kind == NORM_MINABS:
+        _norm_pass_host[NORM_MINABS](x, mp, dst, outer, length, inner, p)
+    elif kind == NORM_NONZERO:
+        _norm_pass_host[NORM_NONZERO](x, mp, dst, outer, length, inner, p)
+    elif kind == NORM_POWP:
+        _norm_pass_host[NORM_POWP](x, mp, dst, outer, length, inner, p)
+    else:
+        raise Error("x_decomp: unknown norm kind " + String(kind))
+    _ = mx^
+
+
 @fieldwise_init
 def _host_dist[KIND: Int](a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, pw: Float32) raises:
     """Distance KIND (cells.mojo XD_DIST_*, distance_cells.mojo's one body) of every row pair, rows of `a` as tasks."""
@@ -356,6 +431,11 @@ struct HostExec(Exec):
 
         xd_parallel(rowp, n)
         _ = part^
+
+    @staticmethod
+    def norm_reduce(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32) raises:
+        # lane w530-t13: XD_NORM (linalg.norm, linalg.cond), x_decomp/norm_cell.mojo's cells
+        norm_reduce_host_run(x, dst, outer, length, inner, kind, p)
 
     @staticmethod
     def sqdist(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int = 0, pw: Float32 = Float32(2)) raises:
@@ -680,6 +760,9 @@ struct HostExec(Exec):
         columns: the host replay of DevExec.svd, with its power-of-two
         range scale (x_decomp/eigh_scale.mojo) on a copy of A and s
         unscaled after the solve."""
+        # TWO SVD BODIES, THE REASON (audit w530-t13a): linalg.svdvals keeps its own values-only cyclic Jacobi (no V)
+        # beside this round-robin one; x_decomp/linalg_public.mojo `host_svdvals` states why both stay until the owed
+        # A/B (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_XD_FAST_SVDVALS_RR_BODY`) decides
         var ac = List[Float32](length=max(m * n, 1), fill=Float32(0.0))
         for i in range(m * n):
             ac[i] = a.unsafe_load(i)

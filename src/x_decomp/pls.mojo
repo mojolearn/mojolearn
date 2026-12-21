@@ -19,6 +19,7 @@ from x_decomp.kit import (
     Kit, Mat, OP_ABS, OP_ADDS, OP_DIV, OP_GTS, OP_LE, OP_MUL, OP_RECIP, OP_SCALE, OP_SELECT, OP_SQRT, OP_SUB,
     mat_from,
 )
+from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default  # lane w530-t13: the one pinv cell
 
 comptime PLS_F32_EPS: Float64 = 1.1920928955078125e-07
 
@@ -44,8 +45,8 @@ struct PlsArgs(Copyable, Movable):
 
 
 # ---- driver (the same text on DKit in x_decomp/pls_dev.mojo)
-def _f32(x: Float64) -> Float64:
-    return Float64(Float32(x))
+# (`_f32`, the binary64-to-float32 rounding of the old pinv cutoff, deleted by lane w530-t13: its one reader takes the
+# pinv cell's cutoff; nothing else in the tree imported it)
 
 
 def thin_svd[E: Exec](mut k: Kit[E], X: Mat, nc: Int, u_based: Bool, mut U: Mat, mut S: Mat, mut Vt: Mat) raises:
@@ -82,8 +83,9 @@ def pinv[E: Exec](mut k: Kit[E], A: Mat) raises -> Mat:
     var S = k.zeros(0, 0)
     var Vt = k.zeros(0, 0)
     thin_svd(k, A, r, True, U, S, Vt)
-    var cond = Float64(max(A.r, A.c)) * PLS_F32_EPS
-    var cut = _f32(k.word(k.cols(S, 0, 1)) * cond) if r > 0 else 0.0
+    # the cutoff is the one pinv cell's (x_decomp/pinv_cell.mojo; lane w530-t13: was the binary64 product rounded once
+    # here, the same word outside the subnormal edge); the weights are its OP_SELECT / OP_RECIP cells
+    var cut = Float64(pinv_cutoff(Float32(k.word(k.cols(S, 0, 1))), Float32(0), pinv_rtol_default(A.r, A.c))) if r > 0 else 0.0
     var inv = k.ew1(OP_RECIP, k.ew3(OP_SELECT, S, S, k.zeros(1, 1), cut), 0.0)
     return k.mm(Vt, k.ew2(OP_MUL, U, inv), True, True)
 

@@ -10,7 +10,9 @@ series unit serves it, with the FFT code); this file keeps the decomposition tab
                                         int 0, and the kit's bits into int 1: the image's DK_HAS_* words
                                         (core/member_route_rows_fam2e.mojo `_xdecomp_present`, the one rule the XDecomp
                                         member rows use) << DECOMP_FN_KIT_SHIFT, and DECOMP_FN_KIT_RESIDENT on a GPU
-                                        column (the image exports x_decomp_dev_ew: `decomp_kit_unpack`'s `resident`)
+                                        column (the image exports x_decomp_dev_ew: `decomp_kit_unpack`'s `resident`);
+                                        and the column's linalg table at address 6 (audit w530-t13a: linalg.inv's
+                                        assume_a='pos', linalg.cond)
 
 The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (WIRING LINES of
 ~/mojolearn-evidence/briefs-20261206/p3-f3b-RESULT.md). No state (a plan holds the row it returns); once per function
@@ -25,7 +27,7 @@ from x_decomp.fn_entry import (
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 # the column's x_decomp table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg:
 # once per function plan; a split build asks the linalg unit)
-from x_decomp.seam_linalg import seam_xd_table
+from x_decomp.seam_linalg import seam_xd_table, seam_linalg_native
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F3B_ROUTE_TABLES = "mojolearn.decomposition.functions.v1"
@@ -49,5 +51,8 @@ def fn_f3b_route(table: String) raises -> FunctionRoute:
             bits |= DECOMP_FN_KIT_RESIDENT
         route.or_word(1, bits)
         route.companion(5, seam_xd_table())
+        # audit w530-t13a: the column's linalg table at address 6 (linalg.inv's assume_a='pos' on the Cholesky
+        # estimator's factor and solve, linalg.cond's svdvals body), as the linalg row names it (function_rows_f3a.mojo)
+        route.companion(6, seam_linalg_native())
         return route^
     raise Error("RuntimeError: mojolearn core: no F3b row for table '" + table + "'")

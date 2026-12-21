@@ -138,6 +138,18 @@ INDIRECT = {
     "mojolearn.linalg.cho_solve": ("algos/cholesky", "the Cholesky estimator's solve (LIN_OP_CHOL_SOLVE)"),
     "mojolearn.linalg.solve_triangular": ("algos/cholesky", "the substitution kernels of the Cholesky estimator's "
                                           "solve (cholesky/checks/trsm.mojo), one of its two stages"),
+    # lane w530-t13: SciPy's inv / det and numpy's slogdet run lu_factor's route; pinv, polar and Procrustes run
+    # linalg.svd's factor (norm and cond have no lane: add-recipe)
+    "mojolearn.linalg.inv": ("algos/lu-factor", "lu_factor's factor (the lane's clock) and linalg.solve's solve of "
+                             "the identity on it"),
+    "mojolearn.linalg.det": ("algos/lu-factor", "lu_factor's factor, then the product of U's diagonal"),
+    "mojolearn.linalg.slogdet": ("algos/lu-factor", "lu_factor's factor, then the signs and the log sum of U's "
+                                 "diagonal"),
+    "mojolearn.linalg.pinv": ("algos/svd", "linalg.svd's thin factor (the lane's clock), then two elementwise "
+                              "passes and one GEMM"),
+    "mojolearn.linalg.polar": ("algos/svd", "linalg.svd's thin factor, then two GEMMs"),
+    "mojolearn.linalg.orthogonal_procrustes": ("algos/svd", "one GEMM, linalg.svd's factor of the (N, N) product, "
+                                               "one GEMM and one sum"),
     "mojolearn.manifold.spectral_embedding": ("classical2/spectral-embedding",
                                               "the function form of SpectralEmbedding (cuML's "
                                               "manifold.spectral_embedding), the class the lane races"),

@@ -9,8 +9,8 @@ Python (lane entangled-decompkit, 2026-11-12)."""
 from std.memory import unsafe_memcpy
 from x_decomp.decomp_kit_run import DKit, DK_SUB, DK_ADD, DK_MUL, DK_DIV, DK_SCALE, DK_SQ, DK_SQRT, DK_SELECT, DK_RECIP
 from x_decomp.descriptor_schema import XD_PLS_FIT
-
-comptime PLS_F32_EPS = 1.1920928955078125e-07
+from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default  # lane w530-t13: the one pinv cell
+# (PLS_F32_EPS, the old cutoff's epsilon, deleted by lane w530-t13: the pinv cell holds it; no file imported it from here)
 
 
 def pls_center_scale(mut kit: DKit, a: Int, scale: Bool) raises -> Tuple[Int, Int, Int]:
@@ -39,10 +39,11 @@ def pls_pinv(mut kit: DKit, a: Int) raises -> Int:
     var cols = kit.ncols(a)
     var r = min(rows, cols)
     var usv = kit.thin_svd(a, r, True)
-    var cond = Float64(max(rows, cols)) * PLS_F32_EPS
     var cut = Float64(0.0)
     if r:
-        cut = Float64(Float32(kit.word(usv[1], 0) * cond))
+        # the one pinv cell's cutoff (x_decomp/pinv_cell.mojo; lane w530-t13: was the binary64 product rounded once
+        # here, the same word outside the subnormal edge)
+        cut = Float64(pinv_cutoff(Float32(kit.word(usv[1], 0)), Float32(0), pinv_rtol_default(rows, cols)))
     var zero = kit.zeros(1, 1)
     var kept = kit.ew(DK_SELECT, usv[1], usv[1], zero, cut)
     var inverse = kit.ew(DK_RECIP, kept)
