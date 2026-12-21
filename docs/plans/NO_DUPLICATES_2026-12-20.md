@@ -235,7 +235,7 @@ What must hold in every wave:
   Each agent's report has one row per changed function.
 - **Removed public names get the tombstone parts**, as `torch.ops.mojolearn.train` did
   (`python_capi/mojolearn_capi/adapters/torch.py:10-12`): an entry added to `docs/TOMBSTONES.md` naming the commit
-  the code is recoverable at, and a patch under `~/mojolearn-evidence/experiments-removed/`. Nothing in
+  the code is recoverable at, and a patch under `experiments/removed/` (in the repository since 2026-12-21). Nothing in
   `docs/TOMBSTONES.md` or `docs/apple-fast/EXPERIMENTS.md` is edited or removed.
 - **No old spelling is kept as an alias.** There are no users to carry across, and an alias is the duplicate this
   plan removes. A removed name is refused by name with the new spelling in the message only where the core already
