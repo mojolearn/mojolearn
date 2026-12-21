@@ -77,3 +77,58 @@ in words. A measured demonstration shows that changing one verify fixture rebuil
 runner stays in the front library for now; it moves only if it measurably raises installed size, import latency,
 memory or product compile time.
 
+## Decisions (Andrew, 2026-12-21, third review: "absolutely would not rush 0.9.2"; depth before further expansion)
+
+SciPy and NumPy (the audit's D1-D8):
+
+| Question | Decision |
+|---|---|
+| Linear algebra | follow SciPy's conventions |
+| FFT | follow SciPy's signatures |
+| Module locations | move functions to their corresponding SciPy modules (no alias kept) |
+| Frozen distributions | add them |
+| Duplicate bf16 functions | consolidate, after the rounding difference is resolved |
+| Additional signal functions | keep them |
+| `linprog` | work toward the HiGHS default; `'simplex'` stays the explicit method until HiGHS is properly served |
+| `RandomStream(seed=None)` | fresh entropy |
+
+`minimize`: L-BFGS-B supports bounds by design; our refusing them is an implementation deficiency to fix, not a
+difference to document.
+
+PyTorch (the audit's D1-D6):
+
+| Question | Decision |
+|---|---|
+| Construction | option D: declarations and the builder, one native representation, one canonical style per language |
+| `nn`, `nn.functional`, `nn.init`, `optim` modules | yes |
+| `compile` | renamed `configure` |
+| Real `torch.nn` layer objects | interoperability stays within the whole-model adapter |
+| `batch_first` | both served; the default matches PyTorch's |
+| The two convolution bodies | measure both before removing either |
+
+Incorrect behaviour and intentional difference are different things and get different priorities: an optimizer
+that silently updates copies is a defect; Glorot initialization is mathematically legitimate and is a documented
+difference (or a default to align), never an emergency.
+
+## Order of the fixes, after the branch compiles
+
+1. PyTorch defects, in this order: optimizers silently updating copies of parameters; transposed linear weights;
+   cross-entropy weighting and `ignore_index`; gradient accumulation; learning-rate schedules and positional
+   arguments.
+2. SciPy / NumPy: the two wrong answers (`bootstrap` defaults, `solve` on a singular matrix), then `qr`, `minimize`
+   bounds, `cumsum` / `cumprod` dtypes, `fft`'s signature, the module moves, Mojolearn's parameters out of positional
+   slots, frozen distributions, bf16.
+3. The 12 scikit-learn estimators that refuse parameters which change the mathematics.
+4. Only then new capabilities, in the capability audit's order.
+
+## Before alignment is called complete
+
+- The 78 unaudited PyTorch (Session) operations are audited (lane w595).
+- NaN, infinity, empty inputs, ties and dtype behaviour are read for every row marked "not read" (lanes w595, w596).
+- Native fault tests are reconciled with verify coverage BEFORE any fault arm is added, so nothing is tested twice
+  (lane w597: one table of every name with its verify lane, its verify fault arm and its native-check arm).
+- Actual training behaviour is tested against pinned reference fixtures (loss curves and final weights of small
+  models under each optimizer, pinned offline from PyTorch; judged in verify with fault arms).
+- Every intentional compatibility difference is documented in the public docs, per name.
+- A migration guide lists renamed functions, moved modules and changed defaults (0.9.1 -> 0.9.2).
+
