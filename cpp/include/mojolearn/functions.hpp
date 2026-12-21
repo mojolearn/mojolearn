@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(2352452353107771LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(936307979234710153LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2739,7 +2739,7 @@ struct state_hash_params {
     detail::Pack pack() const { return detail::pack_fields<state_hash_params>(*this, false, {{"trainer", &state_hash_params::trainer}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+/// SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
 /// Python: state_hash(state=None, *, trainer=None). Returns the texts sha256.
 inline std::vector<std::string> state_hash(const std::vector<std::pair<std::string, Input>> &state = {}, const state_hash_params &params = state_hash_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cross_vendor.state_hash");  // found once per process
@@ -10029,6 +10029,31 @@ inline Outputs radius_neighbors_graph(const Input &X, const radius_neighbors_gra
 
 } // namespace neighbors
 
+namespace neighbors {
+
+/// The parameters of sort_graph_by_row_values (Python's names); a field left unset is not sent: the core's default applies.
+struct sort_graph_by_row_values_params {
+    std::optional<Value> copy;  ///< bool, default False: Whether a CSC or COO graph may be converted to CSR (False refuses one, as scikit-learn does). The answer is always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in place when copy is False).
+    std::optional<Value> warn_when_not_sorted;  ///< bool, default True: Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted graph.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sort_graph_by_row_values_params>(*this, false, {{"copy", &sort_graph_by_row_values_params::copy}, {"warn_when_not_sorted", &sort_graph_by_row_values_params::warn_when_not_sorted}, {"numeric_mode", &sort_graph_by_row_values_params::numeric_mode}, {"device", &sort_graph_by_row_values_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+/// Python: sort_graph_by_row_values(graph, copy=False, warn_when_not_sorted=True, *, numeric_mode=None, device=None). Returns the outputs by name: sorted_graph (data).
+inline Outputs sort_graph_by_row_values(const Input &graph, const sort_graph_by_row_values_params &params = sort_graph_by_row_values_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("neighbors.sort_graph_by_row_values");  // found once per process
+    static const char *const names[] = {"graph"};
+    const Input arrays[] = {graph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace neighbors
+
 namespace neuralops {
 
 /// The parameters of gcn_conv (Python's names); a field left unset is not sent: the core's default applies.
@@ -11796,29 +11821,6 @@ inline Outputs cvar_efficient_frontier(const Input &returns, const Input &mu, co
 } // namespace portfolio
 
 
-/// The parameters of rankdata (Python's names); a field left unset is not sent: the core's default applies.
-struct rankdata_params {
-    std::optional<Value> method;  ///< str, default 'average': How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'.
-    std::optional<Value> axis;  ///< int or None, default None: The axis along which to rank; None ranks the flattened array.
-    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<rankdata_params>(*this, false, {{"method", &rankdata_params::method}, {"axis", &rankdata_params::axis}, {"nan_policy", &rankdata_params::nan_policy}, {"device", &rankdata_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
-/// Python: rankdata(a, method='average', *, axis=None, nan_policy='propagate', device=None). Returns the array ranks (F32 [...]).
-inline AnyArray rankdata(const Input &a, const rankdata_params &params = rankdata_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("rankdata");  // found once per process
-    static const char *const names[] = {"a"};
-    const Input arrays[] = {a};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
-}
-
-
-
 /// The parameters of rank_genes_groups (Python's names); a field left unset is not sent: the core's default applies.
 struct rank_genes_groups_params {
     std::optional<Value> method;  ///< str, default 't-test': 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only).
@@ -12851,31 +12853,6 @@ inline Outputs characteristic_stability_index(const Input &expected, const Input
     static const detail::FunctionTable table("characteristic_stability_index", {}, {{"n_bins", false, false, 0, "", false, true}, {"edges", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"expected", "actual"};
     const Input arrays[] = {expected, actual};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of ks_2samp (Python's names); a field left unset is not sent: the core's default applies.
-struct ks_2samp_params {
-    std::optional<Value> alternative;  ///< str, default 'two-sided': 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case).
-    std::optional<Value> method;  ///< str, default 'auto': How the p-value is computed: exact, asymptotic, or exact up to 10000 values.
-    std::optional<Value> axis;  ///< int, default 0: Only 0 (the samples along the rows) is supported.
-    std::optional<Value> nan_policy;  ///< str, default 'propagate': A NaN gives NaN results, or raises ValueError.
-    std::optional<Value> keepdims;  ///< bool, default False: Only False is supported.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<ks_2samp_params>(*this, false, {{"alternative", &ks_2samp_params::alternative}, {"method", &ks_2samp_params::method}, {"axis", &ks_2samp_params::axis}, {"nan_policy", &ks_2samp_params::nan_policy}, {"keepdims", &ks_2samp_params::keepdims}, {"device", &ks_2samp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
-/// Python: ks_2samp(data1, data2, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
-inline Outputs ks_2samp(const Input &data1, const Input &data2, const ks_2samp_params &params = ks_2samp_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("ks_2samp");  // found once per process
-    static const char *const names[] = {"data1", "data2"};
-    const Input arrays[] = {data1, data2};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
@@ -15312,6 +15289,7 @@ inline AnyArray log_ndtr(const Input &x, const log_ndtr_params &params = log_ndt
 
 } // namespace special
 
+namespace stats {
 
 /// The parameters of mannwhitneyu (Python's names); a field left unset is not sent: the core's default applies.
 struct mannwhitneyu_params {
@@ -15328,7 +15306,7 @@ struct mannwhitneyu_params {
 /// Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 /// Python: mannwhitneyu(x, y, use_continuity=True, alternative='two-sided', axis=0, method='auto', *, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), zstatistic (data, when given).
 inline Outputs mannwhitneyu(const Input &x, const Input &y, const mannwhitneyu_params &params = mannwhitneyu_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("mannwhitneyu");  // found once per process
+    static const detail::FunctionTable table("stats.mannwhitneyu");  // found once per process
     static const char *const names[] = {"x", "y"};
     const Input arrays[] = {x, y};
     detail::Pack values = params.pack();
@@ -15337,7 +15315,9 @@ inline Outputs mannwhitneyu(const Input &x, const Input &y, const mannwhitneyu_p
     return answer;
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of ranksums (Python's names); a field left unset is not sent: the core's default applies.
 struct ranksums_params {
@@ -15352,7 +15332,7 @@ struct ranksums_params {
 /// Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
 /// Python: ranksums(x, y, alternative='two-sided', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
 inline Outputs ranksums(const Input &x, const Input &y, const ranksums_params &params = ranksums_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("ranksums");  // found once per process
+    static const detail::FunctionTable table("stats.ranksums");  // found once per process
     static const char *const names[] = {"x", "y"};
     const Input arrays[] = {x, y};
     detail::Pack values = params.pack();
@@ -15361,7 +15341,9 @@ inline Outputs ranksums(const Input &x, const Input &y, const ranksums_params &p
     return answer;
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of wilcoxon (Python's names); a field left unset is not sent: the core's default applies.
 struct wilcoxon_params {
@@ -15379,7 +15361,7 @@ struct wilcoxon_params {
 /// Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
 /// Python: wilcoxon(x, y=None, zero_method='wilcox', correction=False, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), zstatistic (data, when given).
 inline Outputs wilcoxon(const Input &x, const Input &y = Input(), const wilcoxon_params &params = wilcoxon_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("wilcoxon");  // found once per process
+    static const detail::FunctionTable table("stats.wilcoxon");  // found once per process
     static const char *const names[] = {"x", "y"};
     const Input arrays[] = {x, y};
     detail::Pack values = params.pack();
@@ -15388,7 +15370,9 @@ inline Outputs wilcoxon(const Input &x, const Input &y = Input(), const wilcoxon
     return answer;
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of ttest_ind (Python's names); a field left unset is not sent: the core's default applies.
 struct ttest_ind_params {
@@ -15406,7 +15390,7 @@ struct ttest_ind_params {
 /// t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
 /// Python: ttest_ind(a, b, *, axis=0, equal_var=True, nan_policy='propagate', alternative='two-sided', trim=0, method=None, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
 inline Outputs ttest_ind(const Input &a, const Input &b, const ttest_ind_params &params = ttest_ind_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("ttest_ind");  // found once per process
+    static const detail::FunctionTable table("stats.ttest_ind");  // found once per process
     static const char *const names[] = {"a", "b"};
     const Input arrays[] = {a, b};
     detail::Pack values = params.pack();
@@ -15415,7 +15399,9 @@ inline Outputs ttest_ind(const Input &a, const Input &b, const ttest_ind_params 
     return answer;
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of ttest_rel (Python's names); a field left unset is not sent: the core's default applies.
 struct ttest_rel_params {
@@ -15430,7 +15416,7 @@ struct ttest_rel_params {
 /// t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
 /// Python: ttest_rel(a, b, axis=0, nan_policy='propagate', alternative='two-sided', *, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
 inline Outputs ttest_rel(const Input &a, const Input &b, const ttest_rel_params &params = ttest_rel_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("ttest_rel");  // found once per process
+    static const detail::FunctionTable table("stats.ttest_rel");  // found once per process
     static const char *const names[] = {"a", "b"};
     const Input arrays[] = {a, b};
     detail::Pack values = params.pack();
@@ -15439,7 +15425,9 @@ inline Outputs ttest_rel(const Input &a, const Input &b, const ttest_rel_params 
     return answer;
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of ttest_1samp (Python's names); a field left unset is not sent: the core's default applies.
 struct ttest_1samp_params {
@@ -15454,7 +15442,7 @@ struct ttest_1samp_params {
 /// t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
 /// Python: ttest_1samp(a, popmean, axis=0, nan_policy='propagate', alternative='two-sided', *, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
 inline Outputs ttest_1samp(const Input &a, const Input &popmean, const ttest_1samp_params &params = ttest_1samp_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("ttest_1samp");  // found once per process
+    static const detail::FunctionTable table("stats.ttest_1samp");  // found once per process
     static const char *const names[] = {"a", "popmean"};
     const Input arrays[] = {a, popmean};
     detail::Pack values = params.pack();
@@ -15463,7 +15451,9 @@ inline Outputs ttest_1samp(const Input &a, const Input &popmean, const ttest_1sa
     return answer;
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of false_discovery_control (Python's names); a field left unset is not sent: the core's default applies.
 struct false_discovery_control_params {
@@ -15476,7 +15466,7 @@ struct false_discovery_control_params {
 /// Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
 /// Python: false_discovery_control(ps, *, axis=0, method='bh', device=None). Returns the array ps_adjusted (F64 [...]).
 inline AnyArray false_discovery_control(const Input &ps, const false_discovery_control_params &params = false_discovery_control_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("false_discovery_control");  // found once per process
+    static const detail::FunctionTable table("stats.false_discovery_control");  // found once per process
     static const char *const names[] = {"ps"};
     const Input arrays[] = {ps};
     detail::Pack values = params.pack();
@@ -15485,7 +15475,9 @@ inline AnyArray false_discovery_control(const Input &ps, const false_discovery_c
     return answer.take(0);
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of multipletests (Python's names); a field left unset is not sent: the core's default applies.
 struct multipletests_params {
@@ -15501,7 +15493,7 @@ struct multipletests_params {
 /// Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
 /// Python: multipletests(pvals, alpha=0.05, method='hs', maxiter=1, is_sorted=False, returnsorted=False, *, device=None). Returns the outputs by name: reject (array), pvals_corrected (array), alphac_sidak (scalar), alphac_bonf (scalar).
 inline Outputs multipletests(const Input &pvals, const multipletests_params &params = multipletests_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("multipletests");  // found once per process
+    static const detail::FunctionTable table("stats.multipletests");  // found once per process
     static const char *const names[] = {"pvals"};
     const Input arrays[] = {pvals};
     detail::Pack values = params.pack();
@@ -15510,7 +15502,9 @@ inline Outputs multipletests(const Input &pvals, const multipletests_params &par
     return answer;
 }
 
+} // namespace stats
 
+namespace stats {
 
 /// The parameters of ttest_confidence_interval (Python's names); a field left unset is not sent: the core's default applies.
 struct ttest_confidence_interval_params {
@@ -15522,7 +15516,7 @@ struct ttest_confidence_interval_params {
 /// Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
 /// Python: ttest_confidence_interval(df, standard_error, estimate, confidence_level=0.95, *, alternative='two-sided'). Returns the outputs by name: low (data), high (data).
 inline Outputs ttest_confidence_interval(const Input &df, const Input &standard_error, const Input &estimate, const ttest_confidence_interval_params &params = ttest_confidence_interval_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("ttest_confidence_interval");  // found once per process
+    static const detail::FunctionTable table("stats.ttest_confidence_interval");  // found once per process
     static const char *const names[] = {"df", "standard_error", "estimate"};
     const Input arrays[] = {df, standard_error, estimate};
     detail::Pack values = params.pack();
@@ -15531,6 +15525,326 @@ inline Outputs ttest_confidence_interval(const Input &df, const Input &standard_
     return answer;
 }
 
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of rankdata (Python's names); a field left unset is not sent: the core's default applies.
+struct rankdata_params {
+    std::optional<Value> method;  ///< str, default 'average': How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'.
+    std::optional<Value> axis;  ///< int or None, default None: The axis along which to rank; None ranks the flattened array.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<rankdata_params>(*this, false, {{"method", &rankdata_params::method}, {"axis", &rankdata_params::axis}, {"nan_policy", &rankdata_params::nan_policy}, {"device", &rankdata_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+/// Python: rankdata(a, method='average', *, axis=None, nan_policy='propagate', device=None). Returns the array ranks (F32 [...]).
+inline AnyArray rankdata(const Input &a, const rankdata_params &params = rankdata_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.rankdata");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of ks_2samp (Python's names); a field left unset is not sent: the core's default applies.
+struct ks_2samp_params {
+    std::optional<Value> alternative;  ///< str, default 'two-sided': 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case).
+    std::optional<Value> method;  ///< str, default 'auto': How the p-value is computed: exact, asymptotic, or exact up to 10000 values.
+    std::optional<Value> axis;  ///< int, default 0: Only 0 (the samples along the rows) is supported.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': A NaN gives NaN results, or raises ValueError.
+    std::optional<Value> keepdims;  ///< bool, default False: Only False is supported.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ks_2samp_params>(*this, false, {{"alternative", &ks_2samp_params::alternative}, {"method", &ks_2samp_params::method}, {"axis", &ks_2samp_params::axis}, {"nan_policy", &ks_2samp_params::nan_policy}, {"keepdims", &ks_2samp_params::keepdims}, {"device", &ks_2samp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+/// Python: ks_2samp(data1, data2, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
+inline Outputs ks_2samp(const Input &data1, const Input &data2, const ks_2samp_params &params = ks_2samp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.ks_2samp");  // found once per process
+    static const char *const names[] = {"data1", "data2"};
+    const Input arrays[] = {data1, data2};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of pearsonr (Python's names); a field left unset is not sent: the core's default applies.
+struct pearsonr_params {
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided' (the correlation is nonzero), 'less' (negative) or 'greater' (positive).
+    std::optional<Value> method;  ///< estimator or None, default None: Only None: the p-value of r's exact beta distribution under the null hypothesis.
+    std::optional<Value> axis;  ///< int or bool or None, default 0: The axis along which the observations run; None takes each array flattened as one sample.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pearsonr_params>(*this, false, {{"alternative", &pearsonr_params::alternative}, {"method", &pearsonr_params::method}, {"axis", &pearsonr_params::axis}, {"device", &pearsonr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+/// Python: pearsonr(x, y, *, alternative='two-sided', method=None, axis=0, device=None). Returns the outputs by name: statistic (data), pvalue (data), n (data).
+inline Outputs pearsonr(const Input &x, const Input &y, const pearsonr_params &params = pearsonr_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.pearsonr");  // found once per process
+    static const char *const names[] = {"x", "y"};
+    const Input arrays[] = {x, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of pearsonr_confidence_interval (Python's names); a field left unset is not sent: the core's default applies.
+struct pearsonr_confidence_interval_params {
+    std::optional<Value> confidence_level;  ///< int or float or bool, default 0.95: The confidence level of the interval.
+    std::optional<Value> method;  ///< estimator or None, default None: Only None: the Fisher-transformation interval.
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The test's alternative (the result keeps it): 'two-sided', 'less' or 'greater'.
+    detail::Pack pack() const { return detail::pack_fields<pearsonr_confidence_interval_params>(*this, false, {{"confidence_level", &pearsonr_confidence_interval_params::confidence_level}, {"method", &pearsonr_confidence_interval_params::method}, {"alternative", &pearsonr_confidence_interval_params::alternative}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+/// Python: pearsonr_confidence_interval(statistic, n, confidence_level=0.95, method=None, *, alternative='two-sided'). Returns the outputs by name: low (data), high (data).
+inline Outputs pearsonr_confidence_interval(const Input &statistic, const Input &n, const pearsonr_confidence_interval_params &params = pearsonr_confidence_interval_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.pearsonr_confidence_interval");  // found once per process
+    static const char *const names[] = {"statistic", "n"};
+    const Input arrays[] = {statistic, n};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of spearmanr (Python's names); a field left unset is not sent: the core's default applies.
+struct spearmanr_params {
+    std::optional<Value> axis;  ///< int or bool or None, default 0: 0: the columns are the variables; 1: the rows are; None: a and b flattened, one variable each.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a variable holding a NaN, 'omit' leaves the NaN rows of each pair out, 'raise' refuses.
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spearmanr_params>(*this, false, {{"axis", &spearmanr_params::axis}, {"nan_policy", &spearmanr_params::nan_policy}, {"alternative", &spearmanr_params::alternative}, {"device", &spearmanr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+/// Python: spearmanr(a, b=None, axis=0, nan_policy='propagate', alternative='two-sided', *, device=None). Returns the outputs by name: statistic (data), pvalue (data), correlation (data).
+inline Outputs spearmanr(const Input &a, const Input &b = Input(), const spearmanr_params &params = spearmanr_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.spearmanr");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of kendalltau (Python's names); a field left unset is not sent: the core's default applies.
+struct kendalltau_params {
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves out the observations where x or y is NaN, 'raise' refuses.
+    std::optional<Value> method;  ///< str, default 'auto': How the p-value is computed: 'auto', 'asymptotic' or 'exact' (refused when there are ties).
+    std::optional<Value> variant;  ///< str, default 'b': Which tau is returned: 'b' or 'c'.
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default None: The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x and y).
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kendalltau_params>(*this, false, {{"nan_policy", &kendalltau_params::nan_policy}, {"method", &kendalltau_params::method}, {"variant", &kendalltau_params::variant}, {"alternative", &kendalltau_params::alternative}, {"axis", &kendalltau_params::axis}, {"keepdims", &kendalltau_params::keepdims}, {"device", &kendalltau_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+/// Python: kendalltau(x, y, *, nan_policy='propagate', method='auto', variant='b', alternative='two-sided', axis=None, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), correlation (data).
+inline Outputs kendalltau(const Input &x, const Input &y, const kendalltau_params &params = kendalltau_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.kendalltau");  // found once per process
+    static const char *const names[] = {"x", "y"};
+    const Input arrays[] = {x, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of f_oneway (Python's names); a field left unset is not sent: the core's default applies.
+struct f_oneway_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the groups' observations run (an int, a tuple of ints, or None, which flattens each group).
+    std::optional<Value> equal_var;  ///< bool, default True: True: the classic F test (equal population variances); False: Welch's ANOVA.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<f_oneway_params>(*this, false, {{"axis", &f_oneway_params::axis}, {"equal_var", &f_oneway_params::equal_var}, {"nan_policy", &f_oneway_params::nan_policy}, {"keepdims", &f_oneway_params::keepdims}, {"device", &f_oneway_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
+/// Python: f_oneway(samples, *, axis=0, equal_var=True, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs f_oneway(const std::vector<Input> &samples, const f_oneway_params &params = f_oneway_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.f_oneway");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = samples.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : samples) {
+        names.push_back("samples");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of chi2_contingency (Python's names); a field left unset is not sent: the core's default applies.
+struct chi2_contingency_params {
+    std::optional<Value> correction;  ///< bool, default True: Apply Yates' correction for continuity when there is one degree of freedom.
+    std::optional<Value> lambda_;  ///< int or float or bool or str or None, default None: The power of the Cressie-Read power divergence, or the name of a member of the family; None is Pearson's chi-square (1).
+    std::optional<Value> method;  ///< estimator or None, default None: Only None: the asymptotic chi-square p-value.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<chi2_contingency_params>(*this, false, {{"correction", &chi2_contingency_params::correction}, {"lambda_", &chi2_contingency_params::lambda_}, {"method", &chi2_contingency_params::method}, {"device", &chi2_contingency_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Chi-square test of independence of variables in a contingency table (scipy.stats.chi2_contingency). The expected frequencies are the product of the table's marginal sums over the total to the power ndim - 1; with one degree of freedom and correction=True Yates' correction moves each observed count up to 0.5 towards its expected count; the statistic is the power divergence of lambda_ (Pearson's chi-square by default, or 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read' or any power) and the p-value its chi-square tail with dof = size - sum(shape) + ndim - 1 degrees of freedom. The table may have any number of dimensions. The counts are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: chi2_contingency([[10, 10, 20], [20, 20, 20]]) has statistic 2.7778, pvalue 0.2494, dof 2 and expected_freq [[12, 12, 16], [18, 18, 24]].
+/// Python: chi2_contingency(observed, correction=True, lambda_=None, *, method=None, device=None). Returns the outputs by name: statistic (data), pvalue (data), dof (data), expected_freq (data).
+inline Outputs chi2_contingency(const Input &observed, const chi2_contingency_params &params = chi2_contingency_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.chi2_contingency");  // found once per process
+    static const char *const names[] = {"observed"};
+    const Input arrays[] = {observed};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of describe (Python's names); a field left unset is not sent: the core's default applies.
+struct describe_params {
+    std::optional<Value> axis;  ///< int or bool or None, default 0: The axis along which the statistics are computed; None flattens the array.
+    std::optional<Value> ddof;  ///< int or float or bool, default 1: Delta degrees of freedom of the variance.
+    std::optional<Value> bias;  ///< bool, default True: False corrects the skewness and kurtosis for statistical bias.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN statistics for a slice holding a NaN, 'omit' leaves NaNs out (nobs counts the rest), 'raise' refuses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<describe_params>(*this, false, {{"axis", &describe_params::axis}, {"ddof", &describe_params::ddof}, {"bias", &describe_params::bias}, {"nan_policy", &describe_params::nan_policy}, {"device", &describe_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute several descriptive statistics of the passed array (scipy.stats.describe): the number of observations, the minimum and maximum, the mean, the variance with ddof, the skewness and the (Fisher) kurtosis, bias-corrected when bias=False, along axis. minmax is one array whose first row is the minimum and second the maximum, so mn, mx = result.minmax unpacks as SciPy's tuple does. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the variance, skewness and kurtosis are finished in float64. Example: describe(numpy.arange(10)) has nobs 10, minmax (0, 9), mean 4.5, variance 9.1667, skewness 0 and kurtosis -1.2242.
+/// Python: describe(a, axis=0, ddof=1, bias=True, nan_policy='propagate', *, device=None). Returns the outputs by name: nobs (data), minmax (data), mean (data), variance (data), skewness (data), kurtosis (data).
+inline Outputs describe(const Input &a, const describe_params &params = describe_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.describe");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of sem (Python's names); a field left unset is not sent: the core's default applies.
+struct sem_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the standard error is computed (an int, a tuple of ints, or None, which flattens the array).
+    std::optional<Value> ddof;  ///< int or float or bool, default 1: Delta degrees of freedom of the standard deviation.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sem_params>(*this, false, {{"axis", &sem_params::axis}, {"ddof", &sem_params::ddof}, {"nan_policy", &sem_params::nan_policy}, {"keepdims", &sem_params::keepdims}, {"device", &sem_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the standard error of the mean (scipy.stats.sem): the standard deviation with ddof over the square root of the number of observations, along axis; NaN for a slice of at most one value. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: sem(numpy.arange(20).reshape(5, 4)) is [2.8284, 2.8284, 2.8284, 2.8284].
+/// Python: sem(a, axis=0, ddof=1, nan_policy='propagate', *, keepdims=False, device=None). Returns the array result (F64 [...]).
+inline AnyArray sem(const Input &a, const sem_params &params = sem_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.sem");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of iqr (Python's names); a field left unset is not sent: the core's default applies.
+struct iqr_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default None: The axis or axes along which the range is computed (an int, a tuple of ints, or None, the default, which flattens the array).
+    std::optional<Value> rng;  ///< tuple of numbers or list of numbers or array or estimator, default (25.0, 75.0): The two percentiles, in [0, 100], in either order. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> scale;  ///< int or float or bool or str, default 1.0: The divisor of the range: a number, or 'normal' (any case) for 2 sqrt(2) erfinv(1/2) = 1.349, which makes the range a consistent estimate of a normal standard deviation.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> interpolation;  ///< str, default 'linear': How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased').
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<iqr_params>(*this, false, {{"axis", &iqr_params::axis}, {"rng", &iqr_params::rng}, {"scale", &iqr_params::scale}, {"nan_policy", &iqr_params::nan_policy}, {"interpolation", &iqr_params::interpolation}, {"keepdims", &iqr_params::keepdims}, {"device", &iqr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+/// Python: iqr(x, axis=None, rng=(25.0, 75.0), scale=1.0, nan_policy='propagate', interpolation='linear', keepdims=False, *, device=None). Returns the array result (F32 [...]).
+inline AnyArray iqr(const Input &x, const iqr_params &params = iqr_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.iqr");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of zscore (Python's names); a field left unset is not sent: the core's default applies.
+struct zscore_params {
+    std::optional<Value> axis;  ///< int or bool or None, default 0: The axis along which the mean and deviation are taken; None uses the whole array.
+    std::optional<Value> ddof;  ///< int or float or bool, default 0: Delta degrees of freedom of the standard deviation.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out of the mean and deviation, 'raise' refuses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<zscore_params>(*this, false, {{"axis", &zscore_params::axis}, {"ddof", &zscore_params::ddof}, {"nan_policy", &zscore_params::nan_policy}, {"device", &zscore_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
+/// Python: zscore(a, axis=0, ddof=0, nan_policy='propagate', *, device=None). Returns the array result (F32 [...]).
+inline AnyArray zscore(const Input &a, const zscore_params &params = zscore_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.zscore");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace stats
 
 namespace stats {
 namespace beta {

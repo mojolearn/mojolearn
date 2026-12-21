@@ -80,6 +80,12 @@ def next_normal_f(s: UInt64) -> Tuple[Float32, UInt64]:
 comptime CUDART_PI_F = 3.141592654
 
 
+# NOT FOLDED ONTO randstreams' Poisson sampler (lane w530-t18, task T18 read it; the reason, as AGENTS.md "No
+# duplicates" asks): a different operation. This is CatBoost's own Poisson bootstrap weight, reproduced: a draw from
+# CatBoost's per-thread multiply-with-carry stream whose state the fit carries across calls (not a counter-based
+# stream), Knuth's product of uniforms below 20 and a CONTINUOUS normal approximation above 20 (not a Poisson count).
+# randstreams/stream.mojo `rs_poisson_at` draws the Poisson distribution itself; replacing this with it would change
+# what CatBoost's bootstrap computes, not merge two copies of one computation.
 def next_poisson_f(s: UInt64, alpha: Float32) -> Tuple[Float32, UInt64]:
     """`NextPoisson` (`random_gen.cuh:57-72`), both arms.
 

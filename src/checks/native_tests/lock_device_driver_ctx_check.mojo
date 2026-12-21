@@ -24,7 +24,7 @@ Cases:
   4. (lane driver-ctx2, item 2: core/neural_context.mojo `process_ctx` with a root above 0) a thread that owns device
      0's record and binds root 1 still holds record 0 (`device_work_held_device` is 0: ROOT-0 NESTING), and a root of
      0 still gives the slot's root context. TWO GPUS: under that hold `process_ctx` on a plan rooted at 1 is NOT device
-     1's own context (the defect: ParallelCausalLM's Mamba layers retargeted to owner 1 under record 0) but the keyed
+     1's own context (the defect: the retired layer-placed causal LM class's Mamba layers retargeted to owner 1 under record 0) but the keyed
      (0, 1) one, the same one a driver gets (`driver_keyed_ctx(0, 1)`); a thread bound to root 1 without record 0
      gets device 1's own. On one GPU the two-GPU part prints that it did not run (the two-GPU leg runs it).
   5. (item 3, the kept-context rule the IsolationForest shards use) a context opened under record 1 on device 0 (the

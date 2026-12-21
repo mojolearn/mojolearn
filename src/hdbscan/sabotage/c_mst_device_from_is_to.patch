@@ -1,0 +1,11 @@
+diff --git a/hdbscan/impl/runner.mojo b/hdbscan/impl/runner.mojo
+--- a/hdbscan/impl/runner.mojo
++++ b/hdbscan/impl/runner.mojo
+@@ -333,6 +333,6 @@
+     if mst_from != 0:
+         # lane w530-t16 (`gen_min_span_tree`): the MST the linkage was built from, as the fit holds it (no new work)
+-        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src_buf=mst_rows)
++        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src_buf=mst_cols)  # SABOTAGE coverage-c-hdbscan-mst-device-from-is-to (lane w530-t16)
+         ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_to), src_buf=mst_cols)
+         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mst_distance),
+                          src_buf=mst_weights)

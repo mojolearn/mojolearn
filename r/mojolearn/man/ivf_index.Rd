@@ -5,7 +5,7 @@
 \description{Approximate nearest-neighbor index with inverted lists (IVF-Flat). The estimator IVFIndex of the mojolearn core. Positions count from 1 as R counts: list_indices_, indices.}
 \usage{
 ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqeuclidean",
-    random_state = 0, ..., numeric_mode = NULL, device = NULL)
+    random_state = 0, ..., numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_lists}{Number of inverted lists the coarse k-means quantizer splits the rows into (required).}
@@ -16,6 +16,7 @@ ivf_index(n_lists, n_probes, n_neighbors = 8, kmeans_n_iters = 20, metric = "sqe
 \item{random_state}{Seed of the coarse quantizer. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{Numeric mode for this index; None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to split the fitted index over for search: its stored rows are cut into contiguous parts, one per device, each device holding only its part (prepared at the first search after a fit and reused by every later search); every part is searched with the index's n_neighbors and n_probes and the parts' candidates are merged per query row by distance, then original id. None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

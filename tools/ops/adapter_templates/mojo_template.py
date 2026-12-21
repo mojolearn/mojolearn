@@ -1386,7 +1386,7 @@ def container_attribute_text(a, doc):
                 "        return self.member.attribute_result(String(%s))" % key]
     if a.get("list") or a.get("state") or a.get("text"):
         return None  # (a list of arrays, models or a text: the attribute's own accessors are the sequence)
-    if container in ("records", "ragged", "rows_tuple"):
+    if container in ("ragged", "rows_tuple"):  # ("records" retired: audit w540-p4a)
         return core_form_text(a, doc, container, types)
     if a.get("dtype") in ("text", "TEXT") and not types:
         types = ["str"]
@@ -1441,7 +1441,7 @@ def core_form_text(a, doc, container, types):
     """Lane thin5-g3: a records / ragged / rows_tuple container (plan CORE_CONTAINERS) read from the core's NESTED RESULT
     (core/member_container_result.mojo `_python_forms`), item by name in Mojo's fixed types:
       records     a list of rows, each row's items by key ("<i>.<key>", the keys in their stated order): one item type a
-                  List of them, mixed types a Tuple (ParallelQueries.last_shards_); the core's item type int by default
+                  List of them, mixed types a Tuple (the retired parallel query holder.last_shards_); the core's item type int by default
       ragged      a tuple of tuples ("<i>.<j>"): a List of Lists (parameter_shapes); int by default
       rows_tuple  a rank-2 read's rows (fields "<i>", rank 1) as a List of Lists; any other rank the read itself, one
                   field named as the attribute (no nesting: count -1), as a List of one row
@@ -1460,28 +1460,6 @@ def core_form_text(a, doc, container, types):
                 "        var out = List[List[%s]](capacity=n)" % elem,
                 "        for i in range(n):  # small-loop(the read's rows)",
                 "            out.append(r.%s(String(i)))" % rd,
-                "        return out^"]
-    if container == "records":
-        keys = list(a.get("item_keys") or [])
-        kinds = [types[k % len(types)] if types else "int" for k in range(len(keys))]
-        if len(set(kinds)) > 1 and all(t in MOJO_ITEMS for t in kinds):
-            elem = "Tuple[%s]" % ", ".join(MOJO_ITEMS[t][0] for t in kinds)
-            row = "(%s)" % ", ".join('r.%s(p + %s)' % (MOJO_ITEMS[t][1], json.dumps(k)) for k, t in zip(keys, kinds))
-            ret = "List[%s]" % elem
-        else:
-            one = kinds[0] if kinds and kinds[0] in MOJO_ITEMS else "int"
-            elem = "List[%s]" % MOJO_ITEMS[one][0]
-            row = "[%s]" % ", ".join('r.%s(p + %s)' % (MOJO_ITEMS[one][1], json.dumps(k)) for k in keys)
-            ret = "List[%s]" % elem
-        return ["    def %s(self) raises -> %s:" % (name, ret),
-                '        """%s (Python\'s list of dicts, one per row: each row\'s %s in that order)."""' % (
-                    doc, ", ".join(keys)), read,
-                "        var n = max(r.count(\"\"), 0)",
-                "        var out = %s(capacity=n)" % ret,
-                "        for i in range(n):  # driver-loop: over the records (one per row)",
-                "            var p = String(i) + \".\"",
-                "            var row: %s = %s" % (elem, row),
-                "            out.append(row^)",
                 "        return out^"]
     # ragged: a tuple of tuples, each its own length
     one = types[0] if len(set(types)) == 1 and types[0] in MOJO_ITEMS else "int"
@@ -1915,7 +1893,7 @@ class NameClash(Exception):
 
 #: THE HELPERS EVERY GENERATED STRUCT HAS (lane matlab-mojo): the field `member` and the methods of no argument but
 #: self that the template writes beside the core's members (a core member of one of these names would be a second
-#: definition of one signature: CausalLM's numeric_mode_used / vendor_used and DistributedIVFIndex's `devices` were,
+#: definition of one signature: CausalLM's numeric_mode_used / vendor_used and the retired distributed IVF holder's `devices` were,
 #: before the helpers were renamed runtime_numeric_mode / runtime_vendor / kernel_devices / kernel_modes). The trait
 #: methods of COMPACT_TRAITS are helpers of every struct alike (`core_words`, `class_name` the required ones; a core
 #: member of a trait method's name would meet the trait's signature in the struct). The static `load(bytes)` and
@@ -2650,9 +2628,9 @@ def render(manifest, conformance, function_conformance=None):
         # ABI 7 (lane CAPI-DEVICES): the identity digest (the trait's, ABI 10 the training digest, what the state runs on
         # through the core's ONE word tables core/member_used.mojo, the model file's bytes: COMPACT_TRAITS), and the
         # columns and modes the family has kernels for (lane matlab-mojo, the names rule as Rust / Go: runtime_numeric_mode
-        # / runtime_vendor were numeric_mode_used / vendor_used, CausalLM's and ParallelCausalLM's own core methods)
-        # (lane matlab-mojo, the names rule as Rust: was devices / modes, the name of DistributedIVFIndex's and
-        # ParallelByteLanguageModelTrainer's own `devices` attribute, whose accessor then met this static method)
+        # / runtime_vendor were numeric_mode_used / vendor_used, CausalLM's and the retired layer-placed causal LM class's own core methods)
+        # (lane matlab-mojo, the names rule as Rust: was devices / modes, the name of the retired distributed IVF holder's and
+        # the retired multi-device byte LM trainer class's own `devices` attribute, whose accessor then met this static method)
         out += ["", "    @staticmethod", "    def kernel_devices() -> List[String]:",
                 '        """The devices this estimator\'s family has kernels for (the manifest\'s); a program runs on the '
                 'column of the core library it links: the CPU library, or one GPU target\'s."""',

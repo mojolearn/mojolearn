@@ -21,7 +21,7 @@ Steps 1 and 2 are per query row: a k-NN row reads one query and the whole
 index, and a distance row reads one row, every other row and the norms. Both
 already have row drivers qualified for other estimators. The k-NN reads
 `MOJOLEARN_NEIGHBORS_DEVICE_COUNT` (`src/neighbors/impl/multi_gpu.mojo`, used by
-`ParallelQueries` and the graph driver) and the distance matrix reads
+the neighbors estimators' `devices` and the graph driver) and the distance matrix reads
 `MOJOLEARN_HIERARCHY_DEVICE_COUNT` (`src/hierarchy/impl/cluster/detail/
 multi_gpu.mojo`, used by `AgglomerativeClustering` through `fit_graph`). Each
 owner runs the original pinned tile kernel for its rows against the full

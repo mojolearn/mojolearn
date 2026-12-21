@@ -185,12 +185,13 @@ def test_g18_w6_var_kwargs():
 
 
 def test_attribute_containers_and_spelling_and_split_fields():
-    attrs = [attribute("last_shards_", container="records", item_keys=["start", "end"]),
+    attrs = [attribute("last_state", container="named", item_keys=["start", "end"]),
              attribute("effective_metric_", spelling_of="metric"),
              attribute("classes_", result=True, split_fields=["classes_", "class_counts"])]
     text = estimators_text(estimator(attributes=attrs, params=[param("metric", "minkowski")]))
-    # lane thin4-core (D1 e): a records container is the core's nested RESULT: no Python wrapper
-    assert "item_keys=('start', 'end')" not in text and "'records'" not in text
+    # lane thin4-core (D1 e): a named container is the core's nested RESULT: no Python wrapper (audit w540-p4a: was the
+    # retired "records" form of last_shards_)
+    assert "item_keys=('start', 'end')" not in text
     # lane leftovers-b: the core answers spelling_of (SchemaAttribute.spelling_of); the adapter wraps nothing
     # lane thin4-core (D1 d): the core cuts split_fields (SchemaAttribute.split_values / split_lengths)
     assert "_SpellingOf(" not in text and "_SplitFields(" not in text
@@ -222,5 +223,5 @@ def test_every_language_reads_the_core_s_containers():
     VALUES, is the core's too (SCHEMA_CONTAINER_LABELS_DICT, its keys written as THE KEY SEGMENTS) and is answered
     through mojolearn_estimator_attribute_form's PRESENT_RESULT; no presentation is Python's own any more."""
     assert not hasattr(plan, "PYTHON_CONTAINERS") and not hasattr(plan, "python_container")
-    for form in ("tuple", "list", "records", "named", "ragged", "rows_tuple", "labels_dict"):
+    for form in ("tuple", "list", "named", "ragged", "rows_tuple", "labels_dict"):  # ("records" retired: audit w540-p4a)
         assert form in plan.CORE_CONTAINERS and plan.core_nested({"container": form}), form

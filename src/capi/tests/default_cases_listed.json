@@ -260,7 +260,6 @@
   "LanguageModelTrainer.export_gradients": "export_gradients requires an open resident session",
   "NonlinearMixedEffects.to_nmtran": "to_nmtran writes the control stream of an estimator made by NonlinearMixedEffects.from_nmtran",
   "LayerNorm.backward_tensor": "call forward first",
-  "DistributedIVFIndex": "from_index requires a fitted mojolearn IVFIndex",
   "Session.learning_rates": "has no parameter groups",
   "Session.optimizer_state_dict": "has no parameter groups",
   "CSP.inverse_transform": "X must be 2D with X[1]=4",

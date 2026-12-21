@@ -35,6 +35,11 @@ from randstreams.fill import (
     rs_fill_host, rs_fill_int_host, rs_permutation_host, RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA,
 )
 from randstreams.qmc import sobol_table, halton_table, qmc_fill_host
+from randstreams.stream import rs_poisson_consts, rs_permutation_half
+from randstreams.draws import (
+    RsDraw, rsd_run_host, RSD_OP_ELEMENT, RSD_OP_DIRICHLET, RSD_OP_MVN, RSD_OP_WEIGHTED, RSD_BETA, RSD_BINOMIAL,
+    RSD_POISSON, RSD_STANDARD_T, RSD_LOGNORMAL, RSD_CHOICE_CDF, RSD_CHOICE_PERM,
+)
 
 comptime MASK32: UInt64 = 0xFFFFFFFF
 
@@ -314,3 +319,183 @@ def run_checks() raises:
     check_permutation()
     check_sobol()
     check_halton()
+    check_draw_moments()
+    check_dirichlet_mvn_choice()
+
+
+# ---------------------------------------------------------------- the parameterised draws (lane w530-t18, task T18)
+# Moments and supports with stated bounds (5 standard errors of the estimate, from the distribution's own moments,
+# worked here independently of the samplers), on the host column's run (randstreams/draws.mojo rsd_run_host). The
+# exact first draws of a known Philox block are verify's (core/schema/verify_lanes.d/randstream_draws.json).
+
+
+def _consts2(shapes: List[Float32], half: Bool) -> List[Float32]:
+    var out = List[Float32]()
+    for i in range(len(shapes)):  # small-loop(the parameters)
+        var dc = rs_gamma_consts(Float32(0.5) * shapes[i] if half else shapes[i])
+        out.append(dc[0])
+        out.append(dc[1])
+    return out^
+
+
+def _floats(var q: RsDraw, n: Int) raises -> List[Float32]:
+    var out = List[Float32](length=max(n, 1), fill=Float32(0.0))
+    q.outf = Int(out.unsafe_ptr())
+    rsd_run_host(q)
+    return out^
+
+
+def _counts(var q: RsDraw, n: Int) raises -> List[Float32]:
+    """The int64 counts (or indices) as float32 for the moment helpers (every value below 2^24 here)."""
+    var ints = List[Int64](length=max(n, 1), fill=Int64(0))
+    q.outi = Int(ints.unsafe_ptr())
+    rsd_run_host(q)
+    var out = List[Float32](capacity=n)
+    for i in range(n):  # small-loop(the sample)
+        out.append(Float32(Int(ints[i])))
+    return out^
+
+
+def _scalar_draw(kind: Int, n: Int, stream: UInt64, a: Float32, b: Float32) -> RsDraw:
+    var q = RsDraw(RSD_OP_ELEMENT, kind, n, UInt64(2026), stream)
+    var p0: List[Float32] = [a]
+    var p1: List[Float32] = [b]
+    if kind == RSD_BETA:
+        q.c0 = _consts2(p0, False)
+        q.c1 = _consts2(p1, False)
+    elif kind == RSD_STANDARD_T:
+        q.c0 = _consts2(p0, True)
+    elif kind == RSD_POISSON:
+        var k8 = rs_poisson_consts(a)
+        for w in range(8):  # small-loop(eight words)
+            q.c0.append(k8[w])
+    q.p0 = p0^
+    q.p1 = p1^
+    return q^
+
+
+def check_draw_moments() raises:
+    comptime N = 32768
+    var rn = Float64(N)
+    var b = _floats(_scalar_draw(RSD_BETA, N, 30, 2.0, 3.0), N)
+    var mb = _mean_var(b)
+    _near(mb[0], 0.4, sqrt(0.04 / rn), "beta(2, 3) mean")
+    for i in range(N):  # small-loop(the sample)
+        require(b[i] >= Float32(0.0) and b[i] <= Float32(1.0), "beta(2, 3) outside [0, 1]")
+    var bs = _floats(_scalar_draw(RSD_BETA, N, 31, 0.05, 0.05), N)
+    var mbs = _mean_var(bs)
+    _near(mbs[0], 0.5, sqrt(0.0025 / (0.01 * 1.1) / rn), "beta(0.05, 0.05) mean (gammas that underflow float32)")
+    for i in range(N):  # small-loop(the sample)
+        require(bs[i] == bs[i] and bs[i] >= Float32(0.0) and bs[i] <= Float32(1.0), "beta(0.05, 0.05) not in [0, 1]")
+    for which in range(3):  # small-loop(three binomial cases: inversion, BTRS, BTRS large with the flip)
+        var n_t = Float32(10.0) if which == 0 else (Float32(1000.0) if which == 1 else Float32(1000000.0))
+        var p = Float32(0.5) if which == 0 else (Float32(0.3) if which == 1 else Float32(0.7))
+        var x = _counts(_scalar_draw(RSD_BINOMIAL, N, UInt64(40 + which), n_t, p), N)
+        var mx = _mean_var(x)
+        var mean = Float64(n_t) * Float64(p)
+        var var_ = mean * (1.0 - Float64(p))
+        _near(mx[0], mean, sqrt(var_ / rn), "binomial mean, case " + String(which))
+        _near(mx[1], var_, sqrt(2.0 * var_ * var_ / rn + var_ / rn), "binomial variance, case " + String(which))
+        for i in range(N):  # small-loop(the sample)
+            require(x[i] >= Float32(0.0) and x[i] <= n_t, "binomial outside [0, n], case " + String(which))
+    var lams: List[Float32] = [0.0, 4.0, 47.5, 100000.0]
+    for c in range(len(lams)):  # small-loop(four Poisson cases: zero, inversion, PTRS, PTRS large)
+        var lam = lams[c]
+        var x = _counts(_scalar_draw(RSD_POISSON, N, UInt64(50 + c), lam, 0.0), N)
+        var mx = _mean_var(x)
+        var l = Float64(lam)
+        if lam == Float32(0.0):
+            require(mx[0] == 0.0 and mx[1] == 0.0, "poisson(0) is not 0")
+            continue
+        _near(mx[0], l, sqrt(l / rn), "poisson mean, lam " + String(lam))
+        _near(mx[1], l, sqrt((l + 2.0 * l * l) / rn), "poisson variance, lam " + String(lam))
+    var t = _floats(_scalar_draw(RSD_STANDARD_T, N, 60, 5.0, 0.0), N)
+    var mt = _mean_var(t)
+    _near(mt[0], 0.0, sqrt(5.0 / 3.0 / rn), "standard_t(5) mean")
+    _near(mt[1], 5.0 / 3.0, sqrt((25.0 - 25.0 / 9.0) / rn), "standard_t(5) variance")
+    var ln = _floats(_scalar_draw(RSD_LOGNORMAL, N, 61, 0.0, 0.5), N)
+    var mln = _mean_var(ln)
+    _near(mln[0], 1.1331484530668263, sqrt(0.36465 / rn), "lognormal(0, 0.5) mean")
+    for i in range(N):  # small-loop(the sample)
+        require(ln[i] > Float32(0.0), "lognormal not positive")
+
+
+def check_dirichlet_mvn_choice() raises:
+    comptime R = 16384
+    var rr = Float64(R)
+    # Dirichlet(1, 2, 3, 0): rows on the simplex, component means alpha_j / 6, the zero component exactly 0
+    var qd = RsDraw(RSD_OP_DIRICHLET, 0, R, UInt64(2026), UInt64(70))
+    var alpha: List[Float32] = [1.0, 2.0, 3.0, 0.0]
+    qd.k = 4
+    qd.c0 = _consts2(alpha, False)
+    qd.p0 = alpha^
+    var d = _floats(qd^, R * 4)
+    var m0 = 0.0
+    for r in range(R):  # small-loop(the rows)
+        var total = 0.0
+        for j in range(4):  # small-loop(a row)
+            total += Float64(d[r * 4 + j])
+        require(abs(total - 1.0) <= 1.0e-5, "dirichlet: a row sums to " + String(total))
+        require(d[r * 4 + 3] == Float32(0.0), "dirichlet: the zero concentration is not 0")
+        m0 += Float64(d[r * 4])
+    _near(m0 / rr, 1.0 / 6.0, sqrt(5.0 / (36.0 * 7.0) / rr), "dirichlet component 0 mean")
+    # multivariate normal: mean (1, -1), covariance [[2, 0.6], [0.6, 1]] through its lower Cholesky factor
+    var qm = RsDraw(RSD_OP_MVN, 0, R, UInt64(2026), UInt64(71))
+    qm.k = 2
+    var mean: List[Float32] = [1.0, -1.0]
+    var l11 = sqrt(2.0)
+    var l21 = 0.6 / l11
+    var factor: List[Float32] = [Float32(l11), 0.0, Float32(l21), Float32(sqrt(1.0 - l21 * l21))]
+    qm.p0 = mean^
+    qm.p1 = factor^
+    var x = _floats(qm^, R * 2)
+    var s0 = 0.0
+    var s1 = 0.0
+    for r in range(R):  # small-loop(the rows)
+        s0 += Float64(x[2 * r])
+        s1 += Float64(x[2 * r + 1])
+    s0 /= rr
+    s1 /= rr
+    var c01 = 0.0
+    for r in range(R):  # small-loop(the rows)
+        c01 += (Float64(x[2 * r]) - s0) * (Float64(x[2 * r + 1]) - s1)
+    c01 /= rr - 1.0
+    _near(s0, 1.0, sqrt(2.0 / rr), "multivariate normal mean 0")
+    _near(s1, -1.0, sqrt(1.0 / rr), "multivariate normal mean 1")
+    _near(c01, 0.6, sqrt((2.0 * 1.0 + 0.36) / rr), "multivariate normal covariance")
+    # choice with p (the cumulative table): the frequencies, never the zero-weight entry
+    var qc = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_CDF, R, UInt64(2026), UInt64(72))
+    var cdf: List[Float32] = [0.1, 0.1, 0.3, 1.0]
+    qc.p0 = cdf^
+    qc.pop = 4
+    var ix = _counts(qc^, R)
+    var hits = List[Int](length=4, fill=0)
+    for i in range(R):  # small-loop(the sample)
+        hits[Int(ix[i])] += 1
+    require(hits[1] == 0, "choice: the zero-weight entry was drawn")
+    _near(Float64(hits[3]) / rr, 0.7, sqrt(0.21 / rr), "choice: the frequency of the 0.7 entry")
+    # choice without replacement: the first 500 draws of a permutation of 1000 are distinct
+    var qp = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_PERM, 500, UInt64(2026), UInt64(73))
+    qp.pop = 1000
+    qp.h = rs_permutation_half(UInt64(1000))
+    var pv = _counts(qp^, 500)
+    var seen = List[Bool](length=1000, fill=False)
+    for i in range(500):  # small-loop(the sample)
+        require(not seen[Int(pv[i])], "choice without replacement drew an index twice")
+        seen[Int(pv[i])] = True
+    # weighted without replacement: distinct, never a zero weight, the heaviest entry first most often
+    var first_heavy = 0
+    for rep in range(256):  # small-loop(repeated draws on their own streams)
+        var qw = RsDraw(RSD_OP_WEIGHTED, 0, 5, UInt64(2026), UInt64(1000 + rep))
+        qw.take = 3
+        # weights 0.7, 0.1, 0.1, 0, 0.1 as their logs (the zero weight's log is -inf)
+        var logp: List[Float32] = [-0.35667494, -2.3025851, -2.3025851, 0.0, -2.3025851]
+        logp[3] = bitcast[DType.float32](UInt32(0xFF800000))
+        qw.p0 = logp^
+        var w = _counts(qw^, 3)
+        require(w[0] != w[1] and w[0] != w[2] and w[1] != w[2], "weighted choice drew an index twice")
+        for j in range(3):  # small-loop(the kept indices)
+            require(Int(w[j]) != 3, "weighted choice drew a zero weight")
+        if Int(w[0]) == 0:
+            first_heavy += 1
+    _near(Float64(first_heavy) / 256.0, 0.7, sqrt(0.21 / 256.0), "weighted choice: the 0.7 entry first")

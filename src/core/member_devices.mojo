@@ -26,8 +26,11 @@ ranks, is what runs them against the one-device digest).
 
 WHICH `devices`. Only a class whose `devices` param is an int list that packs nothing (SCHEMA_INT_LIST, SCHEMA_PACK_NONE)
 has the drivers' `devices`. The classes that already had a `devices` of their own read it themselves and are not
-routed: the neural sessions (an ignored param), cross_vendor's trainer (a hook packing word 10), the Parallel* /
-Distributed* holders (a count-tail pack).
+routed: the neural sessions (an ignored param), cross_vendor's trainer (a hook packing word 10), CausalLM (an ignored
+param: one device per LAYER, a placement its member reads at construction; lane w540-p4). (The Parallel* /
+Distributed* holders, a count-tail pack, are gone: lane w540-p4 made them the forests', the neighbors estimators',
+KernelDensity's and IVFIndex's own `devices`, whose drivers keep their per-device state between calls:
+parallel/parallel_devices_kept.mojo.)
 
 NESTED ESTIMATORS (lane w520-d2a, item 2: nothing is silently ignored). A state whose fit runs the estimators nested in
 it (a Pipeline's steps, a search's, a meta-estimator's or a calibrator's base estimator: the record's `nested_index`,
@@ -189,8 +192,21 @@ def _listed(words: List[Float64]) -> String:
 
 def _own_split_only(name: String) -> Bool:
     """The classes whose multi-device work is a split of their OWN fit or transform that no bound plan reaches (module
-    note NESTED ESTIMATORS): their `devices` cannot be honoured inside a meta-estimator."""
-    return name == "StandardScaler" or name == "MinMaxScaler" or name == "RBFSampler"
+    note NESTED ESTIMATORS): their `devices` cannot be honoured inside a meta-estimator.
+    Lane w540-p4 (audit and fix): the forests (their fit is a split of whole tree-ID ranges into copies and their
+    predict a copy whose groves pool spans the devices: parallel/parallel_devices_shard.mojo `devices_fit_forest`,
+    parallel/parallel_devices_kept.mojo `devices_forest_predict`), GaussianProcessClassifier (its fit a split of class
+    ranges into copies) and IVFIndex (its search the index's parts prepared on the devices) read no bound plan either:
+    inside a meta-estimator they ran on one device while the caller named several (the w520-d2 list named only the
+    scalers and RBFSampler).
+    Audit w540-p4a: KernelDensity too (its score_samples over devices is row blocks of its own, and its kernels read no
+    plan: kde/, neighbors/neighbors_kde_run.mojo); the three k-NN estimators are NOT here, because inside a
+    meta-estimator their kneighbors / predict read the bound plan themselves (neighbors/estimator.mojo
+    `neighbors_device_plan`, `parallel_knn_rows`), so their devices are honoured there."""
+    return (name == "StandardScaler" or name == "MinMaxScaler" or name == "RBFSampler"
+            or name == "RandomForestClassifier" or name == "RandomForestRegressor"
+            or name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor"
+            or name == "GaussianProcessClassifier" or name == "IVFIndex" or name == "KernelDensity")
 
 
 def _take(mut found: List[Float64], mut found_name: String, var words: List[Float64], name: String,

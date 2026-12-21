@@ -10602,13 +10602,15 @@ def _log_proba_meta(slot: _SlotPtr, call: _CallPtr) raises:
         var lo = unit * chunk
         var hi = min((unit + 1) * chunk, count)
         if wide:
-            var p = _F64P(unsafe_from_address=at)
+            # (lane w520-s4b) the float64 values read as their uint64 words, forest_log_word's own form
+            var p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)
             for i in range(lo, hi):  # native data loop (one host task's values)
                 p[i] = forest_log_word(p[i])  # (lane w520-s4a) soft binary64: every CPU the same words
         else:
             var q = _F32P(unsafe_from_address=at)
             for i in range(lo, hi):  # native data loop (one host task's values)
-                q[i] = Float32(forest_log_word(Float64(q[i])))
+                # host only: the exact widening, the soft log on its word, the one rounding back to float32
+                q[i] = Float32(bitcast[DType.float64](forest_log_word(bitcast[DType.uint64](Float64(q[i])))))
 
     host_parallelize(task, tasks)
 

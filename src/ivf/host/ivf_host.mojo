@@ -402,7 +402,7 @@ def host_ivf_search(
 
     `partial_storage` restates the device search's three partial-storage
     arms (`ivf_flat_search.mojo:577,600,640`) for one SHARD of a disjoint
-    index whose coarse centres are replicated (`DistributedIVFIndex`,
+    index whose coarse centres are replicated (`the retired distributed IVF holder`,
     python/mojolearn/parallel_ivf.py): a shard may own FEWER than `k`
     candidates for a query, so only `min(k, n_cand)` slots are selected and
     the remaining slots are padded with zeros (not the plain search's

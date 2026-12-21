@@ -23,8 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "src" / "core" / "schema"
 RANKS = 2
-PROGRAMS = ("DistributedProgram", "PartitionedProgram", "ParallelByteLanguageModelTrainer",
-            "LanguageModelTrainer")
+# (lane w540-p4: the retired multi-device byte LM trainer class is LanguageModelTrainer(devices=); its from_checkpoint takes
+# logical_shards as the constructor does, core/verify_devices.mojo `_shard_mapped`)
+PROGRAMS = ("DistributedProgram", "PartitionedProgram", "LanguageModelTrainer")
 
 
 def _lanes():
@@ -97,6 +98,9 @@ def _driver_classes():
 
 def fact(lane, host=False):
     """The table's answer for a lane, restated: "" rerun, else the row."""
+    if lane.get("estimator") in ("CausalLM", "CausalLM.load") and "devices" in (lane.get("construct") or {}):
+        # row 5 (lane w540-p4): CausalLM's devices name one device per layer of its model, a placement, not ranks
+        return "row 5"
     lists = _lists(lane)
     schedule = next((v["schedule"] for _o, _m, v in lists if isinstance(v.get("schedule"), str)), "")
     for owner, method, values in lists:
@@ -108,7 +112,9 @@ def fact(lane, host=False):
             continue
         count = values.get("logical_shards", values.get("stages"))
         if count is None:
-            if method in ("load_distributed", "load_partitioned", "from_checkpoint"):
+            if method in ("load_distributed", "load_partitioned") or (
+                    method == "from_checkpoint" and owner not in ("LanguageModelTrainer",
+                                                                  "LanguageModelTrainer.from_checkpoint")):
                 continue
             # (Sequential's count, unnamed, is its device count: two ranks are two shards, so it is rerun)
             if method in ("distribute", "partition") or owner in PROGRAMS:
@@ -157,10 +163,16 @@ def test_the_lanes_the_first_runs_named_come_out_as_the_table_says():
                                                      for _o, _m, v in _lists(lane))]
     for name in offload:
         assert fact(lanes[name]) == "row 1", name
-    # the plan-door drivers (no shard count beside their devices value) are rerun on every GPU column
-    for name in ("ParallelQueries.radius_self", "identity.psd-queries-kde", "identity.psd-reference-proba",
-                 "identity.ivf-distributed"):
-        assert fact(lanes[name]) == "" and fact(lanes[name], host=True) == "", name
+    # the plan-door drivers (no shard count beside their devices value) are rerun on every GPU column; lane w540-p4: the
+    # four PARALLEL holders' lanes are the estimators' own devices now, which the CPU library does not read (row 3)
+    for name in ("identity.neighbors-devices.kneighbors", "identity.neighbors-devices.radius",
+                 "identity.neighbors-devices.reference-predict", "identity.psd-queries-kde",
+                 "identity.forest-devices.predict", "identity.ivf-devices.search", "identity.ivf-distributed"):
+        assert fact(lanes[name]) == "" and fact(lanes[name], host=True) == "row 3", name
+    # a CausalLM's layer placement is not ranks (row 5), on every column
+    for name in ("identity.psd-causal-lm.forward", "identity.psd-causal-lm.generate",
+                 "identity.psd-causal-lm-text.generate-text"):
+        assert fact(lanes[name]) == "row 5" and fact(lanes[name], host=True) == "row 5", name
     drivers = json.loads((SCHEMA / "verify_lanes.d" / "multi_gpu_drivers.json").read_text())
     listed = [n for n in lanes if n.startswith("distributed.driver_")]
     assert listed and "MULTI-DRIVER CHECK" in drivers["source"]
@@ -172,7 +184,8 @@ def test_the_table_is_in_the_core_and_no_refusal_is_read_after_the_run():
     table = (ROOT / "src" / "core" / "verify_devices.mojo").read_text()
     for words in ("AN OFFLOADED REPLAY IS ONE DEVICE BY DEFINITION",
                   "A SHARD-MAPPED DRIVER TAKES AT MOST ONE RANK PER LOGICAL SHARD OR STAGE",
-                  "THE CPU LIBRARY HAS ONE DEVICE, THE HOST", "def multi_driver_fact(lane: VerifyLane, ranks: Int, "
+                  "THE CPU LIBRARY HAS ONE DEVICE, THE HOST", "A LAYER PLACEMENT IS NOT RANKS",
+                  "def multi_driver_fact(lane: VerifyLane, ranks: Int, "
                   "host: Bool) -> String:"):
         assert words in table, words
     for owner in PROGRAMS + ("Sequential",):

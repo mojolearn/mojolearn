@@ -41,11 +41,14 @@ rounding the Python exports apply, so the bits are unchanged.
                      p [n, d, n_neighbors, method (0 exact, 1 ivf), n_lists, n_probes, random_state]
                      f [set_op_mix_ratio, local_connectivity]           -> the connectivities' edge count
                      (`mojolearn.neighbors_graph`; -1 is None for n_lists, n_probes and random_state)
-  UMAP_OP_FIT_GRAPH  a [x, target (0: none), indptr, indices, data]
+  UMAP_OP_FIT_GRAPH  a [x, target (0: none), indptr, indices, data (, knn indices, knn distances, sigmas, rhos)]
                      p and f: UMAP_OP_FIT_EX's 11 / 12 Int words and 10 float words
                                                                         -> the fitted graph's edge count
                      (`UMAP.graph_`, read after the fit: the same graph body and supervised intersection as the
-                     fit, published into the caller's `umap_graph_capacity` arrays, no layout)
+                     fit, published into the caller's `umap_graph_capacity` arrays, no layout; lane w530-t16: the
+                     nine-address form also publishes the graph's self-first k-NN, n x k int32 and float32, and its
+                     sigmas and rhos, n float32 each: umap-learn's `_knn_indices`, `_knn_dists`, `_sigmas`, `_rhos`,
+                     umap/graph_out.mojo `UmapKnnOut`)
   UMAP_OP_FIT_KNN    a [embedding, initial (0: spectral), target (0: none), graph indptr, graph indices,
                         graph data, out indptr, out indices, out data, ab]
   UMAP_OP_FIT_CONN   p UMAP_OP_FIT_EX's 12 Int words (the option word always sent; d = n) + [graph nnz]
@@ -138,7 +141,8 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
         if na == 7 and np == 7 and nf == 2:
             return
     elif operation == UMAP_OP_FIT_GRAPH:
-        if na == 5 and (np == 11 or np == 12) and nf == 10:
+        # lane w530-t16: 9 addresses when the caller also asks the graph's k-NN, sigmas and rhos
+        if (na == 5 or na == 9) and (np == 11 or np == 12) and nf == 10:
             return
     # the supplied-graph fits after every earlier operation (lane sc-umap-graph-1): the others' tests are unchanged
     elif operation == UMAP_OP_FIT_KNN or operation == UMAP_OP_FIT_CONN:
@@ -312,12 +316,19 @@ def umap_fit_ex_call(entry: NativeDescriptorCall, x: Int, embedding: Int, initia
 
 def umap_fit_graph_call(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, cfg: UmapConfigWords,
                         target: UmapTargetWords, neighbors: Int, out_indptr: Int, out_indices: Int,
-                        out_data: Int) raises -> Int:
+                        out_data: Int, knn_indices: Int, knn_dists: Int, sigmas: Int, rhos: Int) raises -> Int:
     """UMAP_OP_FIT_GRAPH (`UMAP.graph_`): the fit's graph from the fit's
     own words (`umap_fit_ex_call`'s, whichever form the fit sent: the graph
     reads only its k-NN, metric, mix, connectivity, seed and target words)
-    into the caller's arrays; returns the edge count."""
+    into the caller's arrays; returns the edge count. `knn_indices` 0: the
+    five-address form (the graph alone); else (lane w530-t16) the nine-address
+    form, the graph's k-NN, sigmas and rhos into the caller's four arrays."""
     var addresses: List[Int] = [x, target.address, out_indptr, out_indices, out_data]
+    if knn_indices != 0:
+        addresses.append(knn_indices)
+        addresses.append(knn_dists)
+        addresses.append(sigmas)
+        addresses.append(rhos)
     var ints: List[Int] = [n, d]
     var floats = List[Float64]()
     _fit_ex_words(ints, floats, cfg, target, neighbors)

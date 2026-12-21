@@ -106,6 +106,29 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   does: a Python number does not widen a float32 array (`special.stdtr(10, t32)` is float32). Every `special`
   function takes `device=`, as `linalg` and `fft` functions do.
 
+### Statistics
+
+- **The statistics functions are the module `stats`.** `mannwhitneyu`, `ranksums`, `wilcoxon`, `ttest_ind`,
+  `ttest_rel`, `ttest_1samp`, `ttest_confidence_interval`, `false_discovery_control`, `multipletests`, `rankdata` and
+  `ks_2samp` are now `stats.mannwhitneyu` and so on, as in `scipy.stats`, in every language. The top-level names are
+  gone.
+- **Quasi-random sequences in `stats.qmc`.** `Sobol` and `Halton` are `stats.qmc.Sobol` and `stats.qmc.Halton`, where
+  SciPy keeps them; the submodule `randstreams` no longer exports them.
+- **Correlation.** `stats.pearsonr` (with its result's `confidence_interval`, also callable as
+  `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives,
+  NaN policies and broadcasting of `x` and `y`. Spearman's and Kendall's coefficients come from exact integer counts;
+  Kendall's pairs are counted by sorting, in time proportional to n log n.
+- **ANOVA and contingency tables.** `stats.f_oneway` (Welch's form with `equal_var=False`) and
+  `stats.chi2_contingency` (tables of any number of dimensions, Yates' correction, the power-divergence family by
+  `lambda_=`).
+- **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,
+  `f_oneway` and `kendalltau` along a tuple of axes too), with SciPy's `ddof`, `bias`, `rng`, `scale`,
+  `interpolation`, `keepdims` and NaN policies.
+- Each runs on the same code the library's own models use (the feature-selection scores' ANOVA, Pearson and
+  chi-square, the scalers' column statistics, `rankdata`, the quantile family), sums its data in float32 in one fixed
+  order and gives the same bits on the CPU and every GPU; p-values are computed in float64. The feature-selection
+  scores keep their bits.
+
 ### Linear algebra
 
 - **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
@@ -139,10 +162,44 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `series_per_shard`) as constructor parameters: `RandomForestClassifier(devices=[0, 1]).fit(X, y)` in place of
   `parallel_ensemble.fit_forest(...)`. `bootstrap`, `permutation_test`, `monte_carlo_integrate` and `cross_val_score`
   take `devices=`. The modules `parallel_classical`, `parallel_forecasting`, `parallel_gaussian_process`,
-  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone (`parallel_ensemble` keeps
-  `ParallelForestPredictor`); `device_plan_log` is at the top level. The answers are the one-device
-  answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a fitted model's next call; an estimator
-  inside a `Pipeline` or a search keeps its devices; a CPU install runs the ordinary fit.
+  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone; `device_plan_log` is at the top
+  level. The answers are the one-device answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a
+  fitted model's next call; an estimator inside a `Pipeline` or a search keeps its devices; a CPU install runs the
+  ordinary fit.
+- **The multi-GPU holder classes are `devices` too.** `ParallelForestPredictor`, `ParallelQueries`,
+  `ReferenceShardedNeighbors`, `DistributedIVFIndex` and `ParallelCausalLM` are gone, with the modules
+  `parallel_ensemble`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_ivf` and
+  `models.parallel_causal_lm`. The forests' `predict` and `predict_proba` spread their groves over their `devices`
+  (with `inference_engine='parallel_groves'`); `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor` and
+  `KernelDensity` take `devices` and `rows_per_shard` for their queries, and the k-NN estimators
+  `reference_rows_per_shard` to split their fitted rows; `IVFIndex(devices=...)` splits its stored rows for search;
+  `CausalLM(..., devices=...)` and `CausalLM.load(..., devices=...)` place one layer on each listed device. The
+  per-device copies, blocks and index parts are made once per fit and reused by every later call.
+  Changed with them: `DistributedIVFIndex.from_index(index, devices)` and `ParallelCausalLM.load(path, layer_devices)`
+  are gone (`layer_devices` is `devices`); `ParallelQueries.query(method=...)` is the estimator's own `kneighbors`,
+  `radius_neighbors`, `predict`, `predict_proba` or `score_samples`; `query_rows_per_shard` is `rows_per_shard`, and
+  `reference_rows_per_shard=None` now means no split of the fitted rows (was an even split over the devices); the
+  holders' `last_shards_` and DistributedIVFIndex's `_index_sha256` are gone (the placement is in `device_plan_log`),
+  while `IVFIndex.n_candidates_` answers a search over devices too. Refused in words with several devices:
+  `kneighbors()` and `radius_neighbors()` with `X=None`, `radius_neighbors` with `reference_rows_per_shard`, an IVF
+  search with a filter, a forest's predict with another `inference_engine` than `'parallel_groves'` (in a `fast`
+  install `'auto'` is that engine), and a `KernelDensity`, forest or `IVFIndex` with `devices` inside a `Pipeline` or a
+  search.
+- **`ParallelByteLanguageModelTrainer` is `LanguageModelTrainer(devices=...)`.** The class is gone; the trainer takes
+  `devices`, `logical_shards`, `pool_optimizer` and `schedule` (also on `from_checkpoint`, `from_checkpoint_binary` and
+  `from_checkpoint_bytes`; a checkpoint holds the model and optimizer state, not the shard count, so a restore names
+  the `logical_shards` to continue with), and the module `parallel_training` is gone with
+  `ParallelByteLanguageModelTrainer.from_checkpoint`. `train_step(ids)` takes
+  `logical_shards * batch` rows, one shard per `batch` rows in order, and returns one loss, the row-weighted mean of
+  the shards' losses; each shard's loss is `shard_losses_`. `state_dict()` returns the one model's state and
+  `export_gradients()` the gradient the step applied (the per-replica `rank=` forms and `export_raw` are gone); its
+  checkpoints are the ordinary trainer's (`checkpoint()` and its own format are gone). `set_lr`, `train_step_from`,
+  `shard_gradient`, `apply_gradient`, the fold methods and the ownership reports are the trainer's when it has
+  devices. A `cross_vendor.Worker`'s `trainer` and `cross_vendor.state_hash(trainer=)` take such a trainer. Gone with
+  the class: the attribute `has_device_fold` (schedule `'replica'` says it), the resolved `pool_optimizer` attribute
+  (the parameter answers what was given), and the `reduction` and `logical_shards` outputs of `train_step`. One
+  device, `devices=[d]`, trains through the one-replica session (the split methods and `schedule='offload'` need it);
+  `devices=None` is the ordinary trainer.
 
 ### Numerics
 
@@ -223,6 +280,26 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
+### Neighbor graphs and what fits compute on the way
+
+- **`neighbors.sort_graph_by_row_values`**, scikit-learn's: each row of a sparse graph reordered by increasing value,
+  ties kept in their stored order, on the CPU and every GPU; it runs the sort `radius_neighbors(sort_results=True)`
+  runs. As in scikit-learn the graph must be sparse, and a CSC or COO graph is converted only with `copy=True`.
+- **`UMAP._knn_indices`, `_knn_dists`, `_sigmas` and `_rhos`**, umap-learn's: the nearest neighbors the neighbor
+  graph was built from (each row first) and the bandwidth and local connectivity distance of each row. They are
+  built together with `graph_` the first time any of the five is read; a fit that never reads them keeps and
+  computes nothing more.
+- **UMAP model files keep what `graph_` is built from** (format `mojolearn-umap-2`): a loaded model answers `graph_`,
+  `_knn_indices`, `_knn_dists`, `_sigmas` and `_rhos` as the fitted one did. Files saved by 0.9.1 still load.
+- **`HDBSCAN(gen_min_span_tree=True)`** keeps the mutual reachability minimum spanning tree the fit builds, as the
+  hdbscan package does: `minimum_spanning_tree_` is its `to_numpy()` table (from, to, distance), on the CPU and every
+  GPU with the same edges. The tree is saved with the model (format `mojolearn-hdbscan-4`; older files still load).
+- **`IncrementalPCA.get_covariance` and `get_precision`**, scikit-learn's, from the same code as PCA's.
+- **`IncrementalPCA.noise_variance_`** follows scikit-learn's rule: 0 when `n_components` equals the last batch's
+  number of rows or the number of features, else the mean of the explained variances past the kept components, over
+  as many as the batch's singular values. Results that read it change where a batch has fewer rows than features or
+  exactly `n_components` rows.
+
 ## 0.9.1
 
 ### Every language, one library
@@ -290,6 +367,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   calibration, stacking, voting, RFE, a Pipeline's steps, at any depth) every fit draws its own seed, as scikit-learn's
   clones do from a shared generator; the result does not depend on the number of workers or devices, and threads may
   share one stream. Bagging and AdaBoost set their members' seeds from their own `random_state`, as scikit-learn does.
+- **More NumPy Generator draws on `RandomStream`.** `beta`, `binomial`, `poisson`, `dirichlet`, `multivariate_normal`
+  (`method='svd'`, `'eigh'` or `'cholesky'`, `check_valid` with NumPy's warning), `choice` (with `replace`, `p`, `axis`,
+  `shuffle`), `standard_t` and `lognormal`, with NumPy's names, signatures, broadcasting of scalar, vector or matrix
+  parameters and refusal words. Each draw gives the same values on the CPU and on Apple, NVIDIA and AMD GPUs for one
+  seed; the stream is Mojolearn's own, so the values follow NumPy's distributions, not its numbers. Draws are float32;
+  `binomial`'s `n` and `poisson`'s `lam` are at most 2**24; `choice` of an array returns its entries as float64.
+  The gamma, Poisson and Dirichlet sampling inside scVI's predictive counts, LatentDirichletAllocation's start, the
+  hidden Markov models' random start, the Monte Carlo VaR's Student t scenarios and the t and Clayton copulas' samples
+  now run the same samplers, so their draws change.
 
 ### Data
 

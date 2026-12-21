@@ -1,13 +1,12 @@
 diff --git a/mcrisk/sampling.mojo b/mcrisk/sampling.mojo
-index edc01821f9..c211260394 100644
 --- a/mcrisk/sampling.mojo
 +++ b/mcrisk/sampling.mojo
-@@ -27,7 +27,7 @@ comptime GAMMA_FREE_AT = 256
- 
+@@ -29,7 +29,7 @@ comptime GAMMA_FREE_AT = 1024
  @always_inline
- def _gamma_ge1(seed: McSeed, purpose: UInt32, unit: Int, alpha: Float32) -> Float32:
--    var d = mc_s(alpha, mc_q(Float32(1), Float32(3)))
-+    var d = mc_s(alpha, mc_q(Float32(1), Float32(4)))  # SABOTAGE coverage-mcrisk-gamma-shape
-     var c = mc_q(Float32(1), mc_sqrt(mc_m(Float32(9), d)))
-     for j in range(GAMMA_TRIES):  # the pinned attempts, in order
-         var x = mc_normal_at(seed, purpose, unit, GAMMA_NORMAL_AT + j)
+ def mc_gamma(seed: McSeed, purpose: UInt32, unit: Int, alpha: Float32) -> Float32:
+     """One Gamma(alpha, 1) draw of (seed, purpose, unit), alpha > 0 (module docstring)."""
+-    var dc = rs_gamma_consts(alpha)
++    var dc = rs_gamma_consts(alpha + Float32(0.083333336))  # SABOTAGE coverage-mcrisk-gamma-shape: d = alpha - 1/4
+     var s = rs_stream_words(seed.lo, seed.hi, UInt32(unit), purpose)
+     return rs_gamma_at(s, UInt64(0), alpha, Float32(1.0), dc[0], dc[1])
+

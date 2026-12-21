@@ -43,7 +43,7 @@ literals or equalities of two routes.
        a reopened file reads the same; a missing name and bf16='round' are refused
    17  oR515 Checkpoint.open: info, read [[0, 1, 2], [3, 4, 5]], a missing name refused, close, an absent path refused
    18  oR516 TensorInfo size / nbytes of (2, 3) F32 and of a scalar I64; four field refusals
-oR518 (ParallelCausalLM after close) is C: the core has no close for a CausalLM (core/schema/lm_causal.json: close
+oR518 (the retired layer-placed causal LM class after close) is C: the core has no close for a CausalLM (core/schema/lm_causal.json: close
 is SafetensorsFile's and Checkpoint's only); releasing a model is the language's release of its handle.
 """
 from std.math import isfinite, isnan
