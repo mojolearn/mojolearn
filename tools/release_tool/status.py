@@ -75,10 +75,12 @@ MACHINE = {
     "freeze-commit": "the CPU box (the release run)", "build-linux": "the CPU box", "build-macos": "this Mac",
     "stage-linux": "this Mac (uploads to GitHub)", "gate-nvidia": "the NVIDIA pod", "gate-amd": "the AMD droplet",
     "audit": "this Mac, and GitHub (the verify smoke)", "candidate": "this Mac (uploads to GitHub)",
-    "toolbox": "GitHub's runners", "smoke-macos": "this Mac", "admit": "this Mac", "publish": "GitHub's runners",
+    "toolbox": "GitHub's runners", "cpu-runners": "a free GitHub Apple Arm runner (the Arm CPU column)",
+    "smoke-macos": "this Mac", "admit": "this Mac", "publish": "GitHub's runners",
     "published": "GitHub's runners", "crates": "this Mac", "record": "this Mac",
 }
-OVERLAP = (("build-linux", "build-macos"), ("gate-nvidia", "gate-amd", "build-macos"), ("toolbox", "smoke-macos"))
+OVERLAP = (("build-linux", "build-macos"), ("gate-nvidia", "gate-amd", "build-macos"),
+           ("toolbox", "cpu-runners", "smoke-macos"))
 #: seconds measured at the 0.9.1 release, used until this tool has its own record of a step (`estimates`): the Mac
 #: build with every unit compiled (apple/builds.txt: 2,463 + 1,820 + 2,630 s) and the Linux build with none
 #: compiled (11 min 52 s)
@@ -388,6 +390,13 @@ def rows(release):
     one("GITHUB", "wheels audit and the verify smoke", "audit")
     one("GITHUB", "candidate sealed", "candidate")
     one("GITHUB", "MATLAB toolbox", "toolbox")
+    # (lane w525) the CPU columns on GitHub's free runners (cpu-arm64-macos), each with its count and whether carried
+    for c in (c for c, (src, _lib) in RC.COLUMNS.items() if src == "cpu-runners"):
+        n = _cells(release.rel / "reports" / ("%s.json" % c))
+        took = (release.state.get("carried") or {}).get(c)
+        one("GITHUB", "identical verify %s (the CPU library on a GitHub runner)" % c, "cpu-runners",
+            extra="; ".join(x for x in (("%d tests" % n) if n else "", ("%s CARRIED " % c + _from(took)) if took else "")
+                            if x))
     one("ALL", "one verification across %s" % ", ".join(RC.COLUMNS), "admit")
     one("PUBLISH", "PyPI", "publish", asked=asked_publish)
     one("PUBLISH", "check of the published packages", "published", asked=asked_publish)
