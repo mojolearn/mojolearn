@@ -37,7 +37,7 @@ importances differ from scikit-learn's for the same seed, and are the same on ev
 
 CARE: once per call; nothing kept. SECOND BINARY: the C library only (it reads the C state table).
 """
-from std.math import isnan, floor
+from std.math import isnan
 from std.builtin.sort import sort
 from core.d64_words import dsqrt64
 from checks.numerics import identical_mul64
@@ -63,7 +63,7 @@ from core.member_host_door import member_host_call_result, member_host_apply
 from model_selection.msel_scorer_call import (
     MselScorerPrepared, msel_scorer_prepare, msel_scorer_answer, msel_scorer_value_of,
 )
-from ensemble.meta_more_run import linspace, isclose
+from ensemble.meta_more_run import linspace, isclose, mquantile
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -370,22 +370,6 @@ def _named_scores(prepared: MselScorerPrepared, estimator: Int, x: Int, count: I
 # ---------------------------------------------------------------- 7 partial_dependence
 
 
-def _mquantile(sorted_values: List[Float64], p: Float64) -> Float64:
-    """scipy.stats.mstats.mquantiles(x, prob=p) with its defaults alphap = betap = 0.4 over the ascending values, in
-    scipy's operation order: m = alphap + p (1 - alphap - betap), aleph = n p + m, k = floor(clip(aleph, 1, n - 1)),
-    gamma = clip(aleph - k, 0, 1), (1 - gamma) x[k - 1] + gamma x[k] (pinned products)."""
-    var n = len(sorted_values)
-    if n == 1:
-        return sorted_values[0]
-    var c = (1.0 - 0.4) - 0.4
-    var mm = 0.4 + identical_mul64(p, c)
-    var aleph = identical_mul64(Float64(n), p) + mm
-    var clipped = min(max(aleph, 1.0), Float64(n - 1))
-    var k = Int(floor(clipped))
-    var gamma = min(max(aleph - Float64(k), 0.0), 1.0)
-    return identical_mul64(1.0 - gamma, sorted_values[k - 1]) + identical_mul64(gamma, sorted_values[k])
-
-
 def _axis(x: Int, n: Int, d: Int, col: Int, categorical: Bool, p0: Float64, p1: Float64,
           resolution: Int) raises -> List[Float64]:
     """`_grid_from_X`'s axis of one feature: its sorted unique values when it is categorical or has fewer than
@@ -414,8 +398,8 @@ def _axis(x: Int, n: Int, d: Int, col: Int, categorical: Bool, p0: Float64, p1: 
             finite.append(values[r])
     if len(finite) == 0:
         return uniques^
-    var lo = _mquantile(finite, p0)
-    var hi = _mquantile(finite, p1)
+    var lo = mquantile(finite, p0)
+    var hi = mquantile(finite, p1)
     if isclose(lo, hi):
         raise Error("ValueError: percentiles are too close to each other, unable to build the grid. Please choose "
                     + "percentiles that are further apart.")

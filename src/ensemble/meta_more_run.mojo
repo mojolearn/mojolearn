@@ -26,7 +26,7 @@ from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.philox import uniform_double_host
-from std.math import isnan
+from std.math import isnan, floor
 from std.builtin.sort import sort
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -470,6 +470,23 @@ def interp(x: Float64, xp: List[Float64], fp: List[Float64]) -> Float64:
         if isnan(value) and fp[lo] == fp[lo + 1]:
             value = fp[lo]
     return value
+
+
+def mquantile(sorted_values: List[Float64], p: Float64) -> Float64:
+    """scipy.stats.mstats.mquantiles(x, prob=p) with its defaults alphap = betap = 0.4 over the ascending values (the
+    grid of `inspection.partial_dependence`), in scipy's operation order: m = alphap + p (1 - alphap - betap),
+    aleph = n p + m, k = floor(clip(aleph, 1, n - 1)), gamma = clip(aleph - k, 0, 1), (1 - gamma) x[k - 1] + gamma x[k]
+    (pinned products)."""
+    var n = len(sorted_values)
+    if n == 1:
+        return sorted_values[0]
+    var c = (1.0 - 0.4) - 0.4
+    var mm = 0.4 + identical_mul64(p, c)
+    var aleph = identical_mul64(Float64(n), p) + mm
+    var clipped = min(max(aleph, 1.0), Float64(n - 1))
+    var k = Int(floor(clipped))
+    var gamma = min(max(aleph - Float64(k), 0.0), 1.0)
+    return identical_mul64(1.0 - gamma, sorted_values[k - 1]) + identical_mul64(gamma, sorted_values[k])
 
 
 @always_inline
