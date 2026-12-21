@@ -409,20 +409,7 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
             Int32(1 if pl.mv_is_nan else 0), Int32(1 if pl.undef_nan else 0), Int32(1 if pl.root else 0),
             grid_dim=_grid(launch_cells), block_dim=_TPB,
         )
-    if pl.am_idx != 0:
-        # pairwise_distances_argmin(_min): the block's distances stay on the device; numpy's argmin of each row
-        # (`_argmin_row`, one thread per row), only the indices and minima are downloaded
-        var di = ctx.enqueue_create_buffer[DType.int64](pl.m if pl.m > 0 else 1)
-        var dm = ctx.enqueue_create_buffer[DType.float32](pl.m if pl.m > 0 else 1)
-        if pl.m > 0:
-            ctx.enqueue_function[_argmin_kernel](dout.unsafe_ptr(), Int64(pl.m), Int64(pl.n), di.unsafe_ptr(),
-                                                 dm.unsafe_ptr(), Int64(0), grid_dim=_grid(pl.m), block_dim=_TPB)
-            ctx.enqueue_copy(dst_ptr=_I64P(unsafe_from_address=pl.am_idx), src_buf=di)
-            ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=pl.am_min), src_buf=dm)
-        ctx.synchronize()
-        _ = di^
-        _ = dm^
-    elif cells > 0:
+    if cells > 0:
         ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
     ctx.synchronize()
     _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
@@ -432,65 +419,148 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
     _ = dout^
 
 
-def _pairs_of[DEVICE: Bool, METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
+def _host_blocks[METRIC: Int, WEIGHTED: Bool](pl: _Plan, block: Int, dsts: List[Int]) raises:
+    """The CPU column of the blocked forms (pairwise_distances_argmin(_min), pairwise_distances_chunked): the rows of
+    X in blocks of `block` (working_memory), each block's full layout by `_host_pairs` into dsts[b] (the chunked
+    form's fields), or, for the argmin (pl.am_idx set), into the one scratch dsts[0] and reduced by numpy's argmin
+    per row into the indices and minima at the block's rows."""
+    var r0 = 0
+    var b = 0
+    while r0 < pl.m:  # driver-loop: over the blocks of output rows (working_memory), not over rows
+        var rows = block if r0 + block <= pl.m else pl.m - r0
+        var sub = pl
+        sub.x = pl.x + 4 * r0 * pl.k
+        sub.m = rows
+        sub.mode = _MODE_FULL
+        var dst = dsts[0]
+        if pl.am_idx != 0:
+            sub.am_idx = pl.am_idx + 8 * r0
+            sub.am_min = pl.am_min + 4 * r0
+        else:
+            dst = dsts[b]
+        _host_pairs[METRIC, WEIGHTED](sub, dst)
+        r0 += rows
+        b += 1
+
+
+def _device_blocks[METRIC: Int, WEIGHTED: Bool](pl: _Plan, block: Int, dsts: List[Int]) raises:
+    """A GPU column of the blocked forms: X, Y, w and VI uploaded ONCE (audit w530-t3a: the blocks used to upload
+    them again per block), then one launch per block of `block` rows of X into ONE device buffer every block reuses.
+    pairwise_distances_chunked downloads each block into its field dsts[b]; pairwise_distances_argmin(_min) reduces
+    each block on the device (`_argmin_row`, one thread per row, at the block's rows) and downloads the indices and
+    minima of every row once at the end. Only the distances of one block are ever held on the device."""
+    var ctx = _dist_ctx()
+    var dx = _up(ctx, pl.x, pl.m * pl.k)
+    var dy = _up(ctx, pl.y, pl.n * pl.k)
+    var dw = _up(ctx, pl.w, pl.k if pl.w != 0 else 0)
+    var dvi = _up(ctx, pl.vi, pl.k * pl.k if pl.vi != 0 else 0)
+    var cap = (block if block < pl.m else pl.m) * pl.n
+    var dout = ctx.enqueue_create_buffer[DType.float32](cap if cap > 0 else 1)
+    var am = pl.am_idx != 0
+    var di = ctx.enqueue_create_buffer[DType.int64](pl.m if (am and pl.m > 0) else 1)
+    var dm = ctx.enqueue_create_buffer[DType.float32](pl.m if (am and pl.m > 0) else 1)
+    var r0 = 0
+    var b = 0
+    while r0 < pl.m:  # driver-loop: over the blocks of output rows (working_memory), not over rows
+        var rows = block if r0 + block <= pl.m else pl.m - r0
+        var cells = rows * pl.n
+        if cells > 0:
+            ctx.enqueue_function[_pair_kernel[METRIC, WEIGHTED]](
+                dout.unsafe_ptr(), dx.unsafe_ptr() + r0 * pl.k, dy.unsafe_ptr(), dw.unsafe_ptr(), dvi.unsafe_ptr(),
+                Int64(rows), Int64(pl.n), Int64(pl.k), Int32(_MODE_FULL), pl.p, pl.scale, pl.mv,
+                Int32(1 if pl.mv_is_nan else 0), Int32(1 if pl.undef_nan else 0), Int32(1 if pl.root else 0),
+                grid_dim=_grid(cells), block_dim=_TPB,
+            )
+        if am:
+            if rows > 0:
+                ctx.enqueue_function[_argmin_kernel](dout.unsafe_ptr(), Int64(rows), Int64(pl.n), di.unsafe_ptr(),
+                                                     dm.unsafe_ptr(), Int64(r0), grid_dim=_grid(rows), block_dim=_TPB)
+        elif cells > 0:
+            var part = dout.create_sub_buffer[DType.float32](0, cells)
+            ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dsts[b]), src_buf=part)
+            ctx.synchronize()  # the next block's launch rewrites dout: this block's words are home first
+            _ = part^
+        r0 += rows
+        b += 1
+    if am and pl.m > 0:
+        ctx.enqueue_copy(dst_ptr=_I64P(unsafe_from_address=pl.am_idx), src_buf=di)
+        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=pl.am_min), src_buf=dm)
+    ctx.synchronize()
+    _ = dx^  # read by the launches: named after the synchronize (AGENTS.md part 6)
+    _ = dy^
+    _ = dw^
+    _ = dvi^
+    _ = dout^
+    _ = di^
+    _ = dm^
+
+
+def _pairs_of[DEVICE: Bool, METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int, block: Int, dsts: List[Int]) raises:
+    """One layout into `dst` (block 0), or the blocked forms over dsts (block > 0), on this column."""
     comptime if DEVICE:
-        _device_pairs[METRIC, WEIGHTED](pl, dst)
+        if block > 0:
+            _device_blocks[METRIC, WEIGHTED](pl, block, dsts)
+        else:
+            _device_pairs[METRIC, WEIGHTED](pl, dst)
     else:
-        _host_pairs[METRIC, WEIGHTED](pl, dst)
+        if block > 0:
+            _host_blocks[METRIC, WEIGHTED](pl, block, dsts)
+        else:
+            _host_pairs[METRIC, WEIGHTED](pl, dst)
 
 
-def _pairs_w[DEVICE: Bool, METRIC: Int](pl: _Plan, dst: Int) raises:
+def _pairs_w[DEVICE: Bool, METRIC: Int](pl: _Plan, dst: Int, block: Int, dsts: List[Int]) raises:
     """A metric that takes SciPy's weights: the weighted instance only when the caller gave w."""
     if pl.w != 0:
-        _pairs_of[DEVICE, METRIC, True](pl, dst)
+        _pairs_of[DEVICE, METRIC, True](pl, dst, block, dsts)
     else:
-        _pairs_of[DEVICE, METRIC, False](pl, dst)
+        _pairs_of[DEVICE, METRIC, False](pl, dst, block, dsts)
 
 
-def _run_pairs[DEVICE: Bool](metric: Int, pl: _Plan, dst: Int) raises:
+def _run_pairs[DEVICE: Bool](metric: Int, pl: _Plan, dst: Int, block: Int, dsts: List[Int]) raises:
     """The metric's compile-time instance, chosen once per call (one kernel per metric: AGENTS.md part 6)."""
     if metric == PD_EUCLIDEAN:
-        _pairs_w[DEVICE, PD_EUCLIDEAN](pl, dst)
+        _pairs_w[DEVICE, PD_EUCLIDEAN](pl, dst, block, dsts)
     elif metric == PD_SQEUCLIDEAN:
-        _pairs_w[DEVICE, PD_SQEUCLIDEAN](pl, dst)
+        _pairs_w[DEVICE, PD_SQEUCLIDEAN](pl, dst, block, dsts)
     elif metric == PD_CITYBLOCK:
-        _pairs_w[DEVICE, PD_CITYBLOCK](pl, dst)
+        _pairs_w[DEVICE, PD_CITYBLOCK](pl, dst, block, dsts)
     elif metric == PD_CHEBYSHEV:
-        _pairs_w[DEVICE, PD_CHEBYSHEV](pl, dst)
+        _pairs_w[DEVICE, PD_CHEBYSHEV](pl, dst, block, dsts)
     elif metric == PD_MINKOWSKI:
-        _pairs_w[DEVICE, PD_MINKOWSKI](pl, dst)
+        _pairs_w[DEVICE, PD_MINKOWSKI](pl, dst, block, dsts)
     elif metric == PD_COSINE:
-        _pairs_w[DEVICE, PD_COSINE](pl, dst)
+        _pairs_w[DEVICE, PD_COSINE](pl, dst, block, dsts)
     elif metric == PD_CORRELATION:
-        _pairs_w[DEVICE, PD_CORRELATION](pl, dst)
+        _pairs_w[DEVICE, PD_CORRELATION](pl, dst, block, dsts)
     elif metric == PD_CANBERRA:
-        _pairs_w[DEVICE, PD_CANBERRA](pl, dst)
+        _pairs_w[DEVICE, PD_CANBERRA](pl, dst, block, dsts)
     elif metric == PD_BRAYCURTIS:
-        _pairs_w[DEVICE, PD_BRAYCURTIS](pl, dst)
+        _pairs_w[DEVICE, PD_BRAYCURTIS](pl, dst, block, dsts)
     elif metric == PD_JENSENSHANNON:
-        _pairs_of[DEVICE, PD_JENSENSHANNON, False](pl, dst)
+        _pairs_of[DEVICE, PD_JENSENSHANNON, False](pl, dst, block, dsts)
     elif metric == PD_SEUCLIDEAN:
-        _pairs_of[DEVICE, PD_SEUCLIDEAN, False](pl, dst)
+        _pairs_of[DEVICE, PD_SEUCLIDEAN, False](pl, dst, block, dsts)
     elif metric == PD_MAHALANOBIS:
-        _pairs_of[DEVICE, PD_MAHALANOBIS, False](pl, dst)
+        _pairs_of[DEVICE, PD_MAHALANOBIS, False](pl, dst, block, dsts)
     elif metric == PD_HAMMING:
-        _pairs_w[DEVICE, PD_HAMMING](pl, dst)
+        _pairs_w[DEVICE, PD_HAMMING](pl, dst, block, dsts)
     elif metric == PD_JACCARD:
-        _pairs_w[DEVICE, PD_JACCARD](pl, dst)
+        _pairs_w[DEVICE, PD_JACCARD](pl, dst, block, dsts)
     elif metric == PD_DICE:
-        _pairs_w[DEVICE, PD_DICE](pl, dst)
+        _pairs_w[DEVICE, PD_DICE](pl, dst, block, dsts)
     elif metric == PD_ROGERSTANIMOTO:
-        _pairs_w[DEVICE, PD_ROGERSTANIMOTO](pl, dst)
+        _pairs_w[DEVICE, PD_ROGERSTANIMOTO](pl, dst, block, dsts)
     elif metric == PD_RUSSELLRAO:
-        _pairs_w[DEVICE, PD_RUSSELLRAO](pl, dst)
+        _pairs_w[DEVICE, PD_RUSSELLRAO](pl, dst, block, dsts)
     elif metric == PD_SOKALSNEATH:
-        _pairs_w[DEVICE, PD_SOKALSNEATH](pl, dst)
+        _pairs_w[DEVICE, PD_SOKALSNEATH](pl, dst, block, dsts)
     elif metric == PD_YULE:
-        _pairs_w[DEVICE, PD_YULE](pl, dst)
+        _pairs_w[DEVICE, PD_YULE](pl, dst, block, dsts)
     elif metric == PD_HAVERSINE:
-        _pairs_of[DEVICE, PD_HAVERSINE, False](pl, dst)
+        _pairs_of[DEVICE, PD_HAVERSINE, False](pl, dst, block, dsts)
     elif metric == PD_NAN_EUCLIDEAN:
-        _pairs_of[DEVICE, PD_NAN_EUCLIDEAN, False](pl, dst)
+        _pairs_of[DEVICE, PD_NAN_EUCLIDEAN, False](pl, dst, block, dsts)
     else:
         raise Error("RuntimeError: mojolearn distance entry: unknown metric code " + String(metric))
 
@@ -855,7 +925,7 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
         pl.mode = _MODE_SYM
     var field = _f32_field(String("distances"), rank, rows, cols)
     var count = rows * (cols if rank == 2 else 1)
-    _run_pairs[DEVICE](metric, pl, Int(field.data.unsafe_ptr()))
+    _run_pairs[DEVICE](metric, pl, Int(field.data.unsafe_ptr()), 0, List[Int]())
     _ = len(hx)  # read by the run (AGENTS.md part 6: named after the last use)
     _ = len(hy)
     _ = len(hw)
@@ -983,20 +1053,18 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var pidx = _I64P(unsafe_from_address=Int(idx_data.unsafe_ptr()))
     var pmin = DPtr(unsafe_from_address=Int(min_field.data.unsafe_ptr()))
     var block = _block_rows(n, _WORKING_MEMORY_MIB)
-    var buf = List[Float32](length=(block if block < m else m) * n if m > 0 else 1, fill=Float32(0))
-    var r0 = 0
-    while r0 < m:  # driver-loop: over the blocks of output rows (working_memory), not over rows
-        var rows = block if r0 + block <= m else m - r0
-        var sub = pl
-        sub.x = pl.x + 4 * r0 * pl.k
-        sub.m = rows
-        sub.mode = _MODE_FULL
-        sub.am_idx = Int(pidx) + 8 * r0
-        sub.am_min = Int(pmin) + 4 * r0
-        # the block's distances by the one body, then numpy's argmin per row on the same column (`_host_pairs` /
-        # `_device_pairs`: a GPU column keeps the block on the device)
-        _run_pairs[DEVICE](metric, sub, Int(buf.unsafe_ptr()))
-        r0 += rows
+    var buf = List[Float32]()
+    var dsts = List[Int]()
+    comptime if not DEVICE:
+        # the CPU column's one scratch block of distances (a GPU column keeps its block on the device)
+        buf = List[Float32](length=(block if block < m else m) * n if m > 0 else 1, fill=Float32(0))
+        dsts.append(Int(buf.unsafe_ptr()))
+    pl.mode = _MODE_FULL
+    pl.am_idx = Int(pidx)
+    pl.am_min = Int(pmin)
+    # every block's distances by the one body, then numpy's argmin per row on the same column (`_host_blocks` /
+    # `_device_blocks`: the inputs uploaded once, each block reduced on the device)
+    _run_pairs[DEVICE](metric, pl, 0, block, dsts)
     _ = len(hx)
     _ = len(hy)
     _ = len(hw)
@@ -1009,10 +1077,25 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     return result_mint(-1, fields^)
 
 
+def _chunked_bound(rows: Int, cols: Int, wm: Float64) raises:
+    """pairwise_distances_chunked's memory bound (audit w530-t3a): the function exists to keep at most
+    working_memory MiB of distances at a time. The generic call returns a function's blocks together (the RESULT's
+    fields; a function has no lazy, block-at-a-time answer form), so the blocks it holds at once are all of them: a
+    matrix whose float32 words exceed working_memory is refused in words BEFORE any work, never built whole. Once
+    per call, outside every loop."""
+    var held = Float64(4) * Float64(rows) * Float64(cols)
+    if held > wm * 1048576.0:
+        raise Error("ValueError: mojolearn.metrics.pairwise_distances_chunked: its blocks are returned together, so "
+                    + "the " + String(rows) + " x " + String(cols) + " float32 distances (" + String(held / 1048576.0)
+                    + " MiB) must fit in working_memory (" + String(wm) + " MiB); pass a larger working_memory, or "
+                    + "call pairwise_distances on row slices of X")
+
+
 def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
     """pairwise_distances_chunked: the distance matrix of X against Y (X when None) as blocks of whole rows, each at
     most `working_memory` MiB of float64 rows as scikit-learn sizes them, the RESULT's fields D_chunk_0 .. in row
-    order (Python iterates them; a reduce_func, a Python callable, is refused before any work)."""
+    order (Python iterates them; a reduce_func, a Python callable, is refused before any work). The blocks together
+    stay within working_memory (`_chunked_bound`)."""
     if q[_I_REDUCE] != 0:
         raise Error("TypeError: mojolearn.metrics.pairwise_distances_chunked: reduce_func must be None: a Python "
                     + "function is never called inside the library; reduce each block D_chunk yourself (for "
@@ -1022,7 +1105,9 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
         wm = f[_F_WM]
     if q[_I_METRIC] == PD_PRECOMPUTED:
         # X is the distance matrix: checked as pairwise_distances checks it, then its own rows in blocks
+        _chunked_bound(q[_I_M], q[_I_D], wm)
         return _precomputed_blocks(a, q, _block_rows(q[_I_D], wm))
+    _chunked_bound(q[_I_M], q[_I_N] if a[_A_Y] != 0 else q[_I_M], wm)
     var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
@@ -1031,19 +1116,25 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
     var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a, q, f, pl, hx, hy, hw, hvi, who)
     var block = _block_rows(pl.n, wm)
     var fields = List[ResultArray]()
+    var dsts = List[Int]()
     var r0 = 0
     var c = 0
-    while r0 < pl.m:  # driver-loop: over the output's row blocks (Python's generator items)
+    while r0 < pl.m:  # driver-loop: over the output's row blocks (their fields made first), not over rows
         var rows = block if r0 + block <= pl.m else pl.m - r0
-        var sub = pl
-        sub.x = pl.x + 4 * r0 * pl.k
-        sub.m = rows
-        sub.mode = _MODE_FULL
         var field = _f32_field(String("D_chunk_") + String(c), 2, rows, pl.n)
-        _run_pairs[DEVICE](metric, sub, Int(field.data.unsafe_ptr()))
+        dsts.append(Int(field.data.unsafe_ptr()))
         fields.append(field^)
         r0 += rows
         c += 1
+    if a[_A_Y] == 0 and block >= pl.m and pl.m > 0:
+        # one block holding every row: scikit-learn passes X itself (X is Y), so the block is pairwise_distances(X):
+        # the symmetric layout, its diagonal exactly 0, as op 3 computes it
+        pl.mode = _MODE_SYM
+        _run_pairs[DEVICE](metric, pl, dsts[0], 0, List[Int]())
+    else:
+        pl.mode = _MODE_FULL
+        # every block by the one body into its field (`_host_blocks` / `_device_blocks`: the inputs uploaded once)
+        _run_pairs[DEVICE](metric, pl, 0, block, dsts)
     _ = len(hx)
     _ = len(hy)
     _ = len(hw)
