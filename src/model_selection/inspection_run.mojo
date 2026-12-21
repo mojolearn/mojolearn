@@ -52,6 +52,7 @@ from core.member_abi import (
     MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_FAMILY_QUERY, member_dtype_bytes,
 )
 from core.member_convert import member_convert
+from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.member_state_entry import member_state_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
@@ -165,6 +166,9 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
         raise Error("TypeError: permutation_importance() missing 1 required positional argument: 'y'")
     var y_dtype = q[3]
     var y_cols = max(q[25], 1)
+    if (y_dtype & 255) == MEMBER_LABELS_TEXT:
+        raise Error("NotImplementedError: mojolearn: permutation_importance scores numeric targets; give y's labels as "
+                    + "numbers (encode text labels first, e.g. with LabelEncoder)")
     var weights = a[2]
     var estimator = q[5]
     if estimator == 0:
