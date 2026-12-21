@@ -43,7 +43,7 @@ def main() raises:
     _ = W^
     _ = dh^
     same("5314 dijkstra reached counts host", count_diff_f32(rh, rr))
-    # the host's heap spelling (x_decomp/host_graph.mojo) on a larger graph
+    # the host column's rows (the one body, x_decomp/graph_cells.mojo sp_row) on a larger graph
     # with EXACT distance ties (integer weights, many equal-length paths)
     # and two components
     var n2 = 150

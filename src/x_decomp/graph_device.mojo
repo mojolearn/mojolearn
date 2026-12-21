@@ -162,10 +162,10 @@ def xg_arc_count_kernel(w: F32Ptr, n: Int32, cnt: I32Ptr):
         arc_count_row(u, w, Int(n), cnt)
 
 
-def xg_arc_fill_kernel(w: F32Ptr, n: Int32, rp: I32Ptr, adj: I32Ptr, wa: F32Ptr, wb: F32Ptr):
+def xg_arc_fill_kernel(w: F32Ptr, n: Int32, rp: I32Ptr, adj: I32Ptr, wt: F32Ptr):
     var u = _t()
     if u < Int(n):
-        arc_fill_row(u, w, Int(n), rp, adj, wa, wb)
+        arc_fill_row(u, w, Int(n), rp, adj, wt)
 
 
 def xg_scan_block_kernel(src: I32Ptr, dst: I32Ptr, sums: I32Ptr, nsrc: Int32, nout: Int32):
@@ -405,7 +405,10 @@ def dev_graph_join_run(i_w: Int, i_d: Int, i_comp: Int, n: Int, C: Int) raises -
 
 
 def dev_graph_dijkstra_run(i_w: Int, i_dist: Int, n: Int) raises -> Int:
-    """`dev_graph_dijkstra_py`'s typed body (see its door in the sibling shell)."""
+    """`dev_graph_dijkstra_py`'s typed body (see its door in the sibling shell): the arcs built on the device (the
+    undirected weight once per arc), then the rows through the one shortest-path body (`dijkstra_kernel` ->
+    x_decomp/graph_cells.mojo `sp_row`), DIJKSTRA_ROWS rows a launch; the heap and position scratch are a launch's
+    rows x n (lane w530-t7: the position scratch was n x n)."""
     if n == 0:
         return 0
     if n * n > 2147483647:
@@ -423,20 +426,18 @@ def dev_graph_dijkstra_run(i_w: Int, i_dist: Int, n: Int) raises -> Int:
     var ea = max(ne, 1)
     var aid = pool_alloc(ea)
     var xid = pool_alloc(ea)
-    var yid = pool_alloc(ea)
     var adj = _ip(_ptr(aid, ea))
-    var wa = _ptr(xid, ea)
-    var wb = _ptr(yid, ea)
-    ctx.enqueue_function[xg_arc_fill_kernel](pw, Int32(n), rp, adj, wa, wb, grid_dim=_blocks(n), block_dim=TPB)
+    var wt = _ptr(xid, ea)
+    ctx.enqueue_function[xg_arc_fill_kernel](pw, Int32(n), rp, adj, wt, grid_dim=_blocks(n), block_dim=TPB)
     var chunk = max(1, min(n, DIJKSTRA_ROWS))
-    var pid = pool_alloc(n * n)
+    var pid = pool_alloc(chunk * n)
     var hid = pool_alloc(chunk * n)
     var gid = pool_alloc(n)
     var r0 = 0
-    while r0 < n:
+    while r0 < n:  # driver-loop: over the launches of DIJKSTRA_ROWS rows
         var rows = min(chunk, n - r0)
         ctx.enqueue_function[dijkstra_kernel](
-            rp, adj, wa, wb, pd, _ip(_ptr(hid, chunk * n)), _ip(_ptr(pid, n * n)), _ptr(gid, n),
+            rp, adj, wt, pd, _ip(_ptr(hid, chunk * n)), _ip(_ptr(pid, chunk * n)), _ptr(gid, n),
             Int32(n), Int32(r0), Int32(rows), grid_dim=_blocks(rows), block_dim=TPB,
         )
         r0 += rows
@@ -444,7 +445,6 @@ def dev_graph_dijkstra_run(i_w: Int, i_dist: Int, n: Int) raises -> Int:
     pool_free(rid)
     pool_free(aid)
     pool_free(xid)
-    pool_free(yid)
     pool_free(pid)
     pool_free(hid)
     pool_free(gid)

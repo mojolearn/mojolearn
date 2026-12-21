@@ -19,6 +19,8 @@ from x_decomp.householder_qr import qr_factor, qr_slice_count
 from core.fold_x_device import fold_x_fill
 from x_decomp.fast_gates import DECOMP_FAST_GEMM_MMA
 from x_decomp.cells import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
+# lane w530-t7: the one shortest-path body (Isomap and sparse.csgraph, every column)
+from x_decomp.graph_cells import sp_row, arc_count_row, arc_fill_row
 # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
 # _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; gemm/scoped_dispatch.mojo) and the
@@ -87,9 +89,6 @@ from x_decomp.cells import (
     mul,
     als_cg_row,
     barycenter_row,
-    dijkstra_arc_count,
-    dijkstra_arcs,
-    dijkstra_row,
     gamma_cell,
     lasso_row,
     lda_doc_row,
@@ -1179,15 +1178,19 @@ def lda_rows_kernel(
 
 
 def dijkstra_kernel(
-    rp: I32Ptr, adj: I32Ptr, wa: F32Ptr, wb: F32Ptr, dist: F32Ptr, heap: I32Ptr, pos: I32Ptr, reached: F32Ptr,
+    rp: I32Ptr, adj: I32Ptr, wt: F32Ptr, dist: F32Ptr, heap: I32Ptr, pos: I32Ptr, reached: F32Ptr,
     n: Int32, row0: Int32, rows: Int32,
 ):
-    """Rows row0 .. row0 + rows - 1; pos and dist are the full n x n, heap
-    is `rows` x n (slot t = i - row0)."""
+    """Isomap's geodesic rows row0 .. row0 + rows - 1 (unreached -1) through the one shortest-path body
+    (x_decomp/graph_cells.mojo `sp_row`, lane w530-t7); dist is the full n x n, heap and pos are `rows` x n scratch
+    (slot t = i - row0)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(rows):
         var i = Int(row0) + t
-        reached.unsafe_store(i, dijkstra_row(rp, adj, wa, wb, dist, heap, pos, i, Int(n), t * Int(n)))
+        var nn = Int(n)
+        reached.unsafe_store(i, Float32(sp_row[False, False](
+            rp, adj, wt, dist, heap, heap, heap, pos, heap, i, 0, i * nn, t * nn, t * nn, nn, Float32(-1),
+            Float32(0))))
 
 
 def barycenter_kernel(
@@ -3641,33 +3644,39 @@ struct DevExec(Exec):
 
     @staticmethod
     def dijkstra_rows(w: F32Ptr, dist: F32Ptr, reached: F32Ptr, n: Int) raises:
-        # the compressed arcs are built on the host (data movement only),
-        # then every row runs on the device, DIJKSTRA_ROWS rows a launch so
-        # the heap scratch stays small
-        var ne = dijkstra_arc_count(w, n)
+        # the compressed arcs (x_decomp/graph_cells.mojo `arc_count_row` / `arc_fill_row`, the undirected weight once
+        # per arc) are built on the host (data movement, the checks' path; the product's run builds them on the device:
+        # x_decomp/graph_device.mojo `dev_graph_dijkstra_run`), then every row runs on the device through the one
+        # shortest-path body, DIJKSTRA_ROWS rows a launch so the heap and position scratch stay small
         var rp = List[Int32](length=n + 1, fill=Int32(0))
+        var cnt = List[Int32](length=n if n > 0 else 1, fill=Int32(0))
+        var pc = I32Ptr(unsafe_from_address=Int(cnt.unsafe_ptr()))
+        for u in range(n):  # driver-loop: over the nodes (the checks' host arc build)
+            arc_count_row(u, w, n, pc)
+        for u in range(n):  # driver-loop: over the nodes (the offsets' running sum)
+            rp[u + 1] = rp[u] + cnt[u]
+        var ne = Int(rp[n])
         var adj = List[Int32](length=ne if ne > 0 else 1, fill=Int32(0))
-        var wa = List[Float32](length=ne if ne > 0 else 1, fill=Float32(0))
-        var wb = List[Float32](length=ne if ne > 0 else 1, fill=Float32(0))
-        dijkstra_arcs(
-            w, n, I32Ptr(unsafe_from_address=Int(rp.unsafe_ptr())), I32Ptr(unsafe_from_address=Int(adj.unsafe_ptr())),
-            F32Ptr(unsafe_from_address=Int(wa.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(wb.unsafe_ptr())),
-        )
+        var wt = List[Float32](length=ne if ne > 0 else 1, fill=Float32(0))
+        var prp = I32Ptr(unsafe_from_address=Int(rp.unsafe_ptr()))
+        var padj = I32Ptr(unsafe_from_address=Int(adj.unsafe_ptr()))
+        var pwt = F32Ptr(unsafe_from_address=Int(wt.unsafe_ptr()))
+        for u in range(n):  # driver-loop: over the nodes (the checks' host arc build)
+            arc_fill_row(u, w, n, prp, padj, pwt)
         var ctx = xd_ctx()
-        var drp = _up_i(ctx, I32Ptr(unsafe_from_address=Int(rp.unsafe_ptr())), n + 1)
-        var dadj = _up_i(ctx, I32Ptr(unsafe_from_address=Int(adj.unsafe_ptr())), ne)
-        var dwa = _up(ctx, F32Ptr(unsafe_from_address=Int(wa.unsafe_ptr())), ne)
-        var dwb = _up(ctx, F32Ptr(unsafe_from_address=Int(wb.unsafe_ptr())), ne)
+        var drp = _up_i(ctx, prp, n + 1)
+        var dadj = _up_i(ctx, padj, ne)
+        var dwt = _up(ctx, pwt, ne)
         var dd = ctx.enqueue_create_buffer[DType.float32](n * n if n > 0 else 1)
-        var dpos = ctx.enqueue_create_buffer[DType.int32](n * n if n > 0 else 1)
         var chunk = max(1, min(n, DIJKSTRA_ROWS))
+        var dpos = ctx.enqueue_create_buffer[DType.int32](chunk * n if n > 0 else 1)
         var dh = ctx.enqueue_create_buffer[DType.int32](chunk * n if n > 0 else 1)
         var dr = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
         var r0 = 0
-        while r0 < n:
+        while r0 < n:  # driver-loop: over the launches of DIJKSTRA_ROWS rows
             var rows = min(chunk, n - r0)
             ctx.enqueue_function[dijkstra_kernel](
-                drp.unsafe_ptr(), dadj.unsafe_ptr(), dwa.unsafe_ptr(), dwb.unsafe_ptr(), dd.unsafe_ptr(),
+                drp.unsafe_ptr(), dadj.unsafe_ptr(), dwt.unsafe_ptr(), dd.unsafe_ptr(),
                 dh.unsafe_ptr(), dpos.unsafe_ptr(), dr.unsafe_ptr(), Int32(n), Int32(r0), Int32(rows),
                 grid_dim=_blocks(rows), block_dim=TPB,
             )
@@ -3677,8 +3686,7 @@ struct DevExec(Exec):
         ctx.synchronize()
         _ = drp^
         _ = dadj^
-        _ = dwa^
-        _ = dwb^
+        _ = dwt^
         _ = dd^
         _ = dpos^
         _ = dh^
@@ -3686,9 +3694,9 @@ struct DevExec(Exec):
         ctx.synchronize()
         _ = ctx^
         _ = rp^
+        _ = cnt^
         _ = adj^
-        _ = wa^
-        _ = wb^
+        _ = wt^
 
     @staticmethod
     def barycenter_rows(
