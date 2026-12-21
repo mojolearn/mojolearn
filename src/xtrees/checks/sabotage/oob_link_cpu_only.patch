@@ -2,7 +2,7 @@ diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
 index 1dc7bd16b1..4ce809bdca 100644
 --- a/xtrees/ops.mojo
 +++ b/xtrees/ops.mojo
-@@ -279,6 +279,8 @@ def accumulate_rows(
+@@ -281,6 +281,8 @@ def accumulate_rows(
              raise Error("x_trees accumulate_rows: row out of range")
          for c in range(k):
              acc[unsafe_offset=i * k + c] = acc[unsafe_offset=i * k + c] + x[unsafe_offset=r * k + c]
@@ -11,7 +11,7 @@ index 1dc7bd16b1..4ce809bdca 100644
  
  
  def accumulate_onehot(
-@@ -898,6 +900,8 @@ def logit(x: MutPointer[Float64, MutUntrackedOrigin], n: Int):
+@@ -900,6 +902,8 @@ def logit(x: MutPointer[Float64, MutUntrackedOrigin], n: Int):
      for i in range(n):
          var v = x[unsafe_offset=i]
          x[unsafe_offset=i] = dv(sd_logit(dw(v)))

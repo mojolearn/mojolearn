@@ -28,14 +28,25 @@ every algorithm that needs one of these functions call THESE bodies:
                           the regularized incomplete beta (NR 6.4 `betacf`, core/tails64.mojo `betainc`,
                           pharmadev/be_tails.mojo `be_betainc`) and its inverse (NR 3rd ed. 6.4 `invbetai`: the
                           starting value, then Halley steps)
-  sd_log1p, sd_expm1      Goldberg's log(1 + x) and Kahan's exp(x) - 1 (core/tails64.mojo `log1p64` / `expm1_64`)
+  sd_log1p, sd_expm1      Goldberg's log(1 + x) and Kahan's exp(x) - 1 (core/tails64.mojo `log1p64` / `expm1_64`);
+                          `sd_log1p_core` the formula with no edge test, for per-element callers whose argument is
+                          inside the domain (lane w530-t1a)
   sd_expit, sd_logit, sd_log_expit, sd_softplus, sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr
-                          SciPy's definitions, each over the bodies above
-  i0, sinpi, cospi        core/d64_math.mojo `dbessel_i0`, `dsinpi`, `dcospi` (already one body each)
+                          SciPy's definitions, each over the bodies above (`sd_softplus_core`: softplus with no edge
+                          test, for the per-element callers)
+  i0                      core/d64_math.mojo `dbessel_i0` (already one body)
 
 The float32 helpers at the end (`sd_betainc_f32`, `sd_gammainc_f32`, `sd_gammaincc_f32`) are the same bodies for a
 float32 caller: the arguments widened exactly, the result rounded once to the nearest float32 and flushed. A NaN
 result is the canonical quiet word on every column (`dcanon`).
+
+WHICH ARE PUBLIC HERE (lane w530-t1a, 2026-12-20). The `special` functions of core/schema/functions/special.json are
+erf, erfc, ndtr, ndtri, gammaln, digamma / psi, expit, logit, log_expit, log1p, expm1, xlogy, xlog1py, entr, rel_entr,
+softplus and i0. The incomplete gamma and beta functions and the inverse beta below (`sd_gamma*`, `sd_betainc*`,
+`sd_betaincinv*` and their float32 helpers) are this lane's internal bodies of its folded callers only: the public
+`special.gammainc`, `gammaincc`, `betainc`, `betaincinv` are lane w530-t2's (core/tails_d64.mojo, the more accurate
+body: the large-parameter prefix in log1p form, the complement inverses), and at the integration every caller below
+moves to that body and these are deleted (the integrator's list is in this lane's report).
 
 THE DOMAINS are SciPy's (scipy.special 1.16): a NaN argument gives NaN; an argument outside the domain gives NaN; the
 documented limits at 0, 1 and the infinities are values, never computed.
@@ -901,20 +912,10 @@ def sd_i0(x: D64) -> D64:
     return dbessel_i0(dabs(x))
 
 
-@always_inline
-def sd_sinpi(x: D64) -> D64:
-    """sin(pi x) with the exact reduction (core/d64_math.mojo `dsinpi`): NaN for NaN and +-inf."""
-    if disnan(x) or _sd_is_inf(x):
-        return D64_NAN
-    return dsinpi(x)
-
-
-@always_inline
-def sd_cospi(x: D64) -> D64:
-    """cos(pi x) with the exact reduction (core/d64_math.mojo `dcospi`): NaN for NaN and +-inf."""
-    if disnan(x) or _sd_is_inf(x):
-        return D64_NAN
-    return dcospi(x)
+# TOMBSTONE-NOTE (lane w530-t1a, 2026-12-20): `sd_sinpi` / `sd_cospi`, the edge wrappers of the public `special.sinpi`
+# / `special.cospi`, are deleted with those two names: no reference AGENTS.md names has them public (SciPy's `_sinpi` /
+# `_cospi` are private; NumPy and PyTorch have none). core/d64_math.mojo `dsinpi` / `dcospi` stay the internal bodies
+# (the signal designs, the reflections above). Code recoverable at b430bd5652.
 
 
 # ---------------------------------------------------------------- float32 callers of the float64 bodies
