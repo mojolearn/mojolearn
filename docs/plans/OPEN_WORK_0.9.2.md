@@ -41,13 +41,12 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    lane): the bound optimizer steps the model's own storage in place on the CPU library (no copy, transfer or
    allocation per step), binding is a construction parameter `module=` in every language, optimizer copies are
    refused in the core, one optimizer over several models, per-class cross-entropy weight in `configure`.
-   NOT DONE, its own lane next (w605, after w600 merges; needs a compile and a GPU run to be trusted): THE GPU
-   STEP: on a GPU library a bound `step` still uploads and downloads parameters and gradients each step (the
-   resident form `params_to_device` / `step_device` / `params_to_host` avoids it). The step must run inside the
-   model's own library on its training-session device buffers, with each optimizer's state held in that session
-   (an address from one library cannot be used by another on Apple GPUs). Also for that lane: parameter groups
-   over models in the languages other than Python (they have no dict form today); a single model accepted where
-   the list is expected in every language.
+   STATE 2026-12-22 (lane w605, lane/w605-device-bound-step; written, NOT yet compiled or run, its audit lane
+   next, its first GPU run the release's): THE GPU STEP runs inside the model's own library on its training-session
+   device buffers, on every column the same body (sequence/model_live_step.mojo: the compiled fit's op_opt,
+   lamb_core, adafactor_update, clip and unscale), with each optimizer's state in one block there
+   (sequence/model_live_device.mojo, _host.mojo): a device gradient moves nothing; parameter groups over models in
+   every language (`groups=[ParamGroup(...)]`); one model accepted where the list is taken (`module=model`).
 2. PyTorch Session chain (Task N): N1 weight layouts, N2 cross-entropy, N3 `backward` accumulates (running); N4
    positional arguments; N5 the eight Session defects (attention weight transposed, no gradient to `h_0` / `c_0`,
    1-D `tensor` as a column, `argmax` / `argmin`, `pad`, `take`, `flatten`, `equal`); N6 the rest.
