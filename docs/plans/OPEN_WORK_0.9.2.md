@@ -115,7 +115,10 @@ Added 2026-12-22: the single-cell workflow is planned AND executed in the core (
 a native AnnData-compatible container (`X`, `obs`, `var`, `obsm`, `varm`, `layers`, `uns`, `obsp`; sparse and dense;
 borrowed buffers) with `read_h5ad` and a new native `write_h5ad`, so a complete AnnData workflow runs in Rust, Go,
 Julia, MATLAB or C++ without Python; Python keeps its AnnData integration as packaging only. Lane w603 (audit and
-fix) started 2026-12-22; optimizer binding in every language is in lane w600a.
+fix) started 2026-12-22; optimizer binding in every language is in lane w600a. w603's inventory is
+`cross_language_parity_2026-12-22.tsv`; it fixed the boolean mask, the autocorr columns, R's empty optional output and
+the overstated texts, and wrote the designs and lanes L2-L10 (files named) into the plan; L3 waits for w600a / w601a
+(it edits `nn_session.json` and `session_member.mojo`).
 Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only reports. The alignment audits of
 2026-12-21 listed defects as tasks; each of those tasks is now a fix lane with its own audit-and-fix lane.
 

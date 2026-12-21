@@ -1,7 +1,8 @@
 # PyTorch and MAX
 
-Mojolearn runs a whole PyTorch model as one Mojolearn program and trains Mojolearn models on PyTorch
-and MAX data. The framework holds the tensors and moves them; every operation on the data is Mojolearn's.
+Mojolearn runs a whole exported PyTorch model (exported to ONNX, then imported) as one Mojolearn
+program and trains Mojolearn models on PyTorch and MAX data. It does not import a `torch.nn.Module`
+object directly. The framework holds the tensors and moves them; every operation on the data is Mojolearn's.
 Mojolearn runs whole models only: there is no entry point for running Mojolearn operations inside a
 PyTorch or MAX graph.
 
@@ -20,7 +21,7 @@ example = torch.ones(8, 3)
 torch.onnx.export(model, (example,), "model.onnx", input_names=["input"],
                   opset_version=17, dynamo=False)
 program = mojolearn.import_model("model.onnx", numeric_mode="identical")
-x = torch.randn(8, 3, device="cuda")  # "mps" on a Mac
+x = torch.randn(8, 3, device="cuda")  # or a CPU tensor
 y = program.run_torch(x)
 ```
 
@@ -36,8 +37,13 @@ first input's device; an `argmax` output uses `int32`.
   unsupported nodes.
 - Imported models default to `identical`. See [Numeric modes](numeric_modes.md).
 
-CUDA and ROCm tensors on GPU zero use device buffers. Other tensors, including
-Apple MPS tensors, use host staging and return outputs to the input's device.
+CUDA and ROCm tensors on GPU zero stay on the GPU: nothing crosses host memory. Each
+input is copied once on the device into the program's input buffer, and each output is
+copied once on the device into a tensor PyTorch allocates on the input's device. Tensors
+on another GPU are refused with a message naming `.to('cuda:0')` or `.cpu()`. An Apple MPS
+tensor is not read: Mojolearn reads host memory and CUDA or ROCm device memory, and refuses an
+Apple GPU tensor with a message naming `.cpu()`. CPU tensors are read where they lie and the
+outputs are CPU tensors.
 
 ## Run with array inputs
 
