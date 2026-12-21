@@ -950,7 +950,13 @@ def _inverse_into(a: _IntP, q: _IntP, src: Int, n: Int, identity_at: Int, dst: _
         _solve_into(kit, src, n, n, identity_at, _Rhs(False, n, n), fields)
         unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(dst)),
                       src=_U8P(unsafe_from_address=Int(fields[0].data.unsafe_ptr())), count=n * n * 4)
-        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[1].data.unsafe_ptr()))[])
+        # lane w612: the word is read into a local and `fields` named after it. The old one-line return took the
+        # field's address and then read through it, and Mojo freed `fields` at its last named use (the address), so
+        # the read hit freed storage: a nonzero word for every regular matrix (linalg.inv refused each as singular,
+        # linalg.cond answered inf; AGENTS.md part 6, "Mojo frees a local at its last named use")
+        var singular = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[1].data.unsafe_ptr()))[])
+        _ = len(fields)
+        return singular
     finally:
         kit.close()
 
