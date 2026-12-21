@@ -40,6 +40,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   multiply-add. The solves that rounded the product first (ridge, Bayesian ridge and quantile regression, the
   nonlinear mixed-effects models, Cox and AFT survival models, pharmacometrics and optimization) change in their last
   bits, on every device together.
+- **Inverses, determinants, norms and more.** `linalg.inv`, `linalg.pinv`, `linalg.det`, `linalg.norm`,
+  `linalg.polar` and `linalg.orthogonal_procrustes` take SciPy's arguments, and `linalg.slogdet` and `linalg.cond`
+  NumPy's (SciPy has neither). They give the same bits on the CPU and on every GPU: `inv`, `det` and `slogdet` run
+  `lu_factor`'s factorization and `solve`'s solve, `pinv`, `polar` and `orthogonal_procrustes` run `svd`'s
+  factorization, and the norms take their sums in one fixed order. `inv`, `pinv`, `det`, `slogdet` and
+  `orthogonal_procrustes` take stacks of matrices.
+- **One sign rule for `svd` and `qr`.** `svd` signs each column of U so that its largest entry is positive, with Vh's
+  rows following; `qr` makes R's diagonal non-negative. The rule is the same on every route and every device, so
+  some factors change sign. `qr`'s default mode is now NumPy's, `'reduced'` (it was `'r'`).
+- **PLS's pseudo-inverse.** PLSRegression, PLSCanonical and CCA take `linalg.pinv`'s cutoff; their results are
+  unchanged except where a cutoff falls among subnormal numbers.
 
 ### Several GPUs
 
