@@ -7371,10 +7371,10 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
 # RFECV's eliminations are RFE's body (`_rfe_run`). scikit-learn 1.9.1 sklearn/feature_selection/_rfe.py (RFECV.fit,
 # `_rfe_single_fit`) and _sequential.py (SequentialFeatureSelector.fit, `_get_best_new_feature_score`).
 #
-# SERIAL BY NATURE: RFECV's folds run one after the other and SequentialFeatureSelector's greedy steps read the step
-# before; inside, every fold's rounds, every carrier fit and every score run on the host workers or the device as the
-# search kind and RFE's body run them. The candidates of one greedy step have different column sets (different X), so
-# they cannot share one search; each is one search fit over its folds (the folds of one candidate on the workers).
+# PARALLEL PLAN: SequentialFeatureSelector's greedy steps read the step before (serial by nature); the candidates of
+# one step are independent units and run as ONE member set across the host workers, each a carrier fit on its column
+# draw (`_fit_sequential`). RFECV's folds run one after the other, each a whole RFE body with its fits parallel inside
+# (`_fit_rfecv` says why the folds are not split across workers).
 
 
 def _carrier_fit(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, cols: Int, indices: Bool) raises -> Int:
@@ -7671,7 +7671,8 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
     fraction: int(n_features * fraction)) and tol's check in scikit-learn's order and words; then each greedy step
     scores every feature not yet chosen by the carrier's cross-validation of the column set with it added (forward) or
     without it (backward): one carrier fit on that set's columns of every row, its mean test score (the search's
-    best_score_ of its one candidate: cross_val_score(...).mean()); the first best feature is chosen; with tol and
+    best_score_ of its one candidate: cross_val_score(...).mean()), the step's candidates as one member set across the
+    host workers (the loop's note); the first best feature is chosen; with tol and
     'auto' the steps stop when the best gain is below tol. support_ is the chosen set (its complement backward); the
     state keeps no estimator (scikit-learn's keeps none). Once per fit."""
     var classifier = slot[].kind == META_RFE_CLASSIFIER
@@ -7699,11 +7700,29 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
     var chosen = List[Bool](length=max(d, 1), fill=False)
     var old = Float64(-1.7976931348623157e308)
     var old_inf = True  # old_score = -inf before the first step
-    var rows = _iota32(n)
+    if len(slot[].base_plans) < 2 or len(slot[].base_masks) < 2:
+        raise Error("RuntimeError: mojolearn core: the SequentialFeatureSelector holds no cross-validation carrier "
+                    + "(its fit admits one)")
+    var outputs = max(call[].y.cols, 1)
+    var counts = List[Int]()
+    if outputs > 1 and call[].class_counts != 0:
+        var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
+        for o in range(outputs):  # small-loop(the outputs' class counts)
+            counts.append(given[o])
+    var cmask = slot[].base_masks[1]
     for _ in range(iterations):  # driver-loop: over the greedy steps (serial by nature: each reads the last)
-        var best_j = -1
-        var best_s = Float64(0)
-        for j in range(d):  # driver-loop: over the candidate features (model structure: one cross-validation each)
+        # THE STEP'S CANDIDATES, ONE MEMBER SET (lane w550-a2a): every feature not yet chosen is one unit, the carrier
+        # (a GridSearchCV over the estimator, refit=False: cross_val_score's carrier) fitted on that candidate's column
+        # set, drawn from X by the set (core/member_set_run.mojo: a unit's column draw, gathered by its worker). The set
+        # runs the units across the host workers as a search runs its candidates (THE GIL RULE: one worker unit per
+        # GIL-free carrier; Metal one unit at a time); each carrier's folds then run inside its worker. Why not one
+        # search over the candidates: a search's candidates are parameter sets over ONE X (model_selection/
+        # msel_search_run.mojo: every unit of a wave reads the same fold block, `MemberSetRun.add` with its fold's rows
+        # and no column draw), so a column set is not a candidate it can take; the member set takes a column draw per
+        # unit, which is what a candidate column set is.
+        var candidates = List[Int]()
+        var col_sets = List[List[Int32]]()
+        for j in range(d):  # driver-loop: over the candidate features (model structure: one unit each)
             if chosen[j]:
                 continue
             var cols = List[Int32]()
@@ -7711,17 +7730,33 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
                 var take = chosen[c] or c == j
                 if take != backward:
                     cols.append(Int32(c))
-            var block = _gather_block(slot, call[].x.data, n, d, rows, cols)
-            var carrier = _carrier_fit(slot, call, Int(block.unsafe_ptr()), n, len(cols), False)
-            var s = Float64(0)
-            try:
-                s = _carrier_words(carrier)[2]  # best_score_: the one candidate's mean test score
-            finally:
-                _carrier_free(slot, carrier)
-            _ = len(block)  # read by the carrier's fit through its address
-            if best_j < 0 or s > best_s:
-                best_j = j
-                best_s = s
+            candidates.append(j)
+            col_sets.append(cols^)
+        if len(candidates) == 0:
+            break
+        var run = _set_of(slot, call[].x.data, n, d, call[].y.dtype)
+        run.y_cols = outputs
+        run.skip_lacking = True  # every unit reads the whole y: it holds every class; the carriers' folds decide
+        for c in range(len(candidates)):  # driver-loop: over the step's candidates (their units, model structure)
+            var p = slot[].base_plans[1].copy()
+            p.classes = call[].classes if classifier and outputs == 1 else 0
+            p.class_counts = counts.copy()
+            run.add(p^, call[].y.data, 0, 0, 0, Int(col_sets[c].unsafe_ptr()), len(col_sets[c]),
+                    UInt8(1) if (cmask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
+                    UInt8(1) if (cmask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(cmask))
+        member_set_fit(run)  # a failing unit releases every state and raises its words (member order)
+        var best_j = -1
+        var best_s = Float64(0)
+        try:
+            for c in range(len(candidates)):  # driver-loop: over the step's candidates, in feature order
+                # best_score_: the one candidate's mean test score (cross_val_score(...).mean())
+                var s = _SlotPtr(unsafe_from_address=_held(run.states[c]))[].search_words[2]
+                if best_j < 0 or s > best_s:
+                    best_j = candidates[c]
+                    best_s = s
+        finally:
+            member_set_run_release(run)
+        _ = len(col_sets)  # read by the units' column draws through their addresses
         if best_j < 0:
             break
         if auto_select and not old_inf and (best_s - old) < tol:
@@ -7729,7 +7764,6 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
         old = best_s
         old_inf = False
         chosen[best_j] = True
-    _ = len(rows)  # read by every candidate's gather through its address
     # (the previous fit's states were released before this FIT: `_fit_run`)
     slot[].plans = List[MemberPlan]()
     slot[].masks = List[Int]()
