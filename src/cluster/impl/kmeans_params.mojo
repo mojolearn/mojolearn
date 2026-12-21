@@ -144,8 +144,9 @@ struct KMeansParams(Copyable, ImplicitlyCopyable, Movable):
     # 0 (the default, every caller but the IVF builds) leaves it uncapped.
     var recluster_max_iter: Int
     # Not a cuVS field (lane w530-t11, store_history): the host address of the member state's core FitHistory
-    # (core/member_history.mojo); each restart appends [its final inertia, its Lloyd iterations] after the inertia
-    # readback it already makes (cluster/impl/detail/kmeans.mojo, cluster/host/kmeans_oracle.mojo). 0 (the default,
+    # (core/member_history.mojo); each restart appends one row per Lloyd iteration [centre shift, restart, its final
+    # inertia] after the inertia readback it already makes, the device form's shifts kept on the device until then
+    # (lane w530-t11b; cluster/impl/detail/kmeans.mojo, cluster/host/kmeans_oracle.mojo). 0 (the default,
     # and every inner fit: the k-means|| recluster builds its own default params) keeps none.
     var history: Int
 

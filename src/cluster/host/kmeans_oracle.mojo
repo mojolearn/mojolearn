@@ -1268,6 +1268,10 @@ def host_fit_main_ptr[with_init: Bool = True](
 
         var n_current_iter = max_iter + 1
         var it = 1
+        # store_history (lane w530-t11b): this restart's per-iteration centre shifts, the stopping test's own number,
+        # kept only for a fit that asked (`keep` read once per restart); the device keeps them in its d_hist buffer
+        var keep = history != 0
+        var shifts = List[Float64]()
         while it <= max_iter:
             var it_tag = restart_tag + "iter" + _trace_pad2(it) + "."
             c_norm = host_row_norms(cur, k, d, host_norms_take_sqrt(metric))
@@ -1305,6 +1309,8 @@ def host_fit_main_ptr[with_init: Bool = True](
             var shift = host_sum_device(cur, new_c, cd, SUM_MODE_SQDIFF)
             for j in range(cd):
                 cur[j] = new_c[j]
+            if keep:
+                shifts.append(Float64(shift))  # the float32 word the device's d_hist holds, widened exactly
             trace.record_scalar_f32(it_tag + "shift", shift)
             # check_convergence with inertia_check off: the shift alone.
             if Float64(shift) < tol:
@@ -1319,9 +1325,12 @@ def host_fit_main_ptr[with_init: Bool = True](
         host_assign_ptr(x, n, x_norm, cur, k, c_norm, d, is_sqrt, labels, min_dist)
         var cost32 = host_sum_device(min_dist, weights, n, SUM_MODE_PRODUCT)
         var iter_cost = Float64(cost32)
-        if history != 0:
-            # store_history (lane w530-t11): this restart's row, as the device column's; once per restart
-            history_at(history)[].add(iter_cost, Float64(min(n_current_iter, max_iter)))
+        if keep:
+            # store_history (lane w530-t11b): one row per Lloyd iteration of this restart [centre shift, restart,
+            # the restart's final inertia], as the device column's; once per restart
+            var table = history_at(history)
+            for s in range(len(shifts)):  # small-loop(this restart's kept iterations, a fit that asked)
+                table[].add(shifts[s], Float64(_seed_iter), iter_cost)
         trace.record_u32(restart_tag + "final.labels", labels)
         trace.record_f32(restart_tag + "final.centroids", cur)
         trace.record_scalar_f32(restart_tag + "final.inertia", cost32)

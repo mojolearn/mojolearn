@@ -129,6 +129,7 @@ from core.bounded_loop import LoopTimers
 from core.bounded_loop_device import (
     LoopRegisters, LoopStep, bounded_device_loop, loop_criterion_below, loop_lap,
 )
+from core.step_gate import STEP_DONE  # lane w530-t11b: the done word `kmeans_shift_hist_kernel` reads
 from cluster.multi_gpu import assignment_device_count, kmeans_device_plan
 from std.memory import bitcast
 from cluster.impl.kmeans_params import (
@@ -1125,7 +1126,20 @@ fits without the inertia check, with `params.lazy_shift` set, only."""
 comptime KMEANS_LAZY_SHIFT_EVERY = KMEANS_LAZY_EVERY  # shared with the host restatement
 
 
-struct LloydStep(LoopStep, Movable):
+def kmeans_shift_hist_kernel(words: MutPointer[Int32, MutAnyOrigin], shift: MutPointer[Float32, MutAnyOrigin],
+                             hist: MutPointer[Float32, MutAnyOrigin], it: Int32):
+    """store_history (lane w530-t11b): one thread copies this iteration's centre shift (the word the convergence
+    criterion is about to compare) into hist[it - 1], unless the loop's done word is already set (an iteration
+    enqueued past convergence writes nothing). Launched only by `LloydStep[True]`, a fit that asked; the buffer is
+    read home with the restart's inertia readback (no wait added)."""
+    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
+        return
+    if words[STEP_DONE] != Int32(0):
+        return
+    hist[Int(it) - 1] = shift[0]
+
+
+struct LloydStep[HIST: Bool](LoopStep, Movable):
     """One Lloyd iteration as a step op of the executor's bounded loop
     (`autograd/program_loop_device.mojo`), `IDN_KMEANS_DEVICE_CONV` form:
     centroid norms, the gated fused assignment, the gated row-block
@@ -1163,6 +1177,9 @@ struct LloydStep(LoopStep, Movable):
     # (`cluster/host/kmeans_oracle.mojo`) apply.
     var lazy: Bool
     var max_iter: Int
+    # store_history (lane w530-t11b): the restart's shift record, max_iter words (HIST: `kmeans_shift_hist_kernel`
+    # writes word it - 1 each iteration). [False] holds a handle copy of `d_shift` and never launches the kernel.
+    var d_hist: DeviceBuffer[DType.float32]
 
     def __init__(
         out self,
@@ -1189,7 +1206,9 @@ struct LloydStep(LoopStep, Movable):
         conv_thresh: Float32,
         lazy: Bool,
         max_iter: Int,
+        d_hist: DeviceBuffer[DType.float32],
     ):
+        self.d_hist = d_hist.copy()
         self.x = x.copy()
         self.x_norm = x_norm.copy()
         self.cur_centroids = cur_centroids.copy()
@@ -1311,6 +1330,12 @@ struct LloydStep(LoopStep, Movable):
         var thresh = self.conv_thresh
         if not tested:
             thresh = bitcast[DType.float32](UInt32(0xFF800000))
+        comptime if Self.HIST:
+            # store_history: the shift word the criterion below compares, kept on the device (read once a restart)
+            ctx.enqueue_function[kmeans_shift_hist_kernel](
+                registers.words.unsafe_ptr(), self.d_shift.unsafe_ptr(), self.d_hist.unsafe_ptr(), Int32(it),
+                grid_dim=1, block_dim=1,
+            )
         loop_criterion_below(ctx, registers, self.d_shift, thresh, it)
         loop_lap(ctx, timers, "criterion")
 
@@ -1426,6 +1451,17 @@ def kmeans_fit_main_traced(
     var d_shift = ctx.enqueue_create_buffer[DType.float32](1)
     var h_shift = ctx.enqueue_create_host_buffer[DType.float32](1)
     var h_cost = ctx.enqueue_create_host_buffer[DType.float32](1)
+    # store_history (lane w530-t11b): the device form's shift record (max_iter words, written by
+    # `kmeans_shift_hist_kernel`) and its host words, allocated once per fit and only for a fit that asked; otherwise
+    # a handle copy of `d_shift` (no allocation, never written) and an empty list. `shifts` is a restart's record on
+    # the per-iteration form (the shift it already reads home each iteration).
+    var keep_history = params.history != 0
+    var d_hist = d_shift.copy()
+    var h_hist = List[Float32]()
+    if keep_history:
+        d_hist = ctx.enqueue_create_buffer[DType.float32](max(params.max_iter, 1))
+        h_hist = List[Float32](length=max(params.max_iter, 1), fill=Float32(0))
+    var shifts = List[Float64]()
     # `IDN_KMEANS_DEVICE_CONV`: the executor loop's register block
     # (autograd/program_loop.mojo): [LOOP_DONE] the done flag the gated step
     # kernels read, [LOOP_STOP_ITER] the iteration that converged. Zeroed by
@@ -1541,26 +1577,45 @@ def kmeans_fit_main_traced(
                 # one register-block read per KMEANS_CONV_CHUNK iterations.
                 # TOMBSTONE: kmeans-lloyd-chunk-driver-loop (REFACTORED onto autograd/program_loop_device.mojo) deleted 2026-11-08 by lane/fix-d3-executor-loops; code recoverable at 22ac89b54c.
                 # Restore: git apply experiments/removed/EXECUTOR_LOOP_DRIVER_LOOPS.patch; record in docs/TOMBSTONES.md.
-                var step = LloydStep(
-                    x, x_norm, cur_centroids, centroid_norm, labels, min_dist,
-                    sums_i32, acc_table, weights, weight_i32, acc_table_w,
-                    new_centroids, partials, d_shift, n_samples, n_features,
-                    n_clusters, params.metric, sum_scale, weight_scale,
-                    conv_thresh,
-                    # the per-iteration loop's `lazy_skip` gate, less the
-                    # inertia check and the trace, which `dev_conv` excludes
-                    KMEANS_LAZY_SHIFT and params.lazy_shift,
-                    params.max_iter,
-                )
                 var timers = LoopTimers(restart_tag + "kmeans.lloyd")
-                var outcome = bounded_device_loop(
-                    ctx, step, registers, it, params.max_iter,
-                    KMEANS_CONV_CHUNK, timers,
-                )
+                # store_history (lane w530-t11b): the step's variant chosen once per restart; [False] is the old
+                # step (the kernel is never launched, `d_hist` a handle copy of `d_shift`)
+                if keep_history:
+                    var step_h = LloydStep[True](
+                        x, x_norm, cur_centroids, centroid_norm, labels, min_dist,
+                        sums_i32, acc_table, weights, weight_i32, acc_table_w,
+                        new_centroids, partials, d_shift, n_samples, n_features,
+                        n_clusters, params.metric, sum_scale, weight_scale,
+                        conv_thresh, KMEANS_LAZY_SHIFT and params.lazy_shift,
+                        params.max_iter, d_hist,
+                    )
+                    var outcome_h = bounded_device_loop(
+                        ctx, step_h, registers, it, params.max_iter,
+                        KMEANS_CONV_CHUNK, timers,
+                    )
+                    it = outcome_h.next_iteration
+                    if outcome_h.converged:
+                        n_current_iter = outcome_h.stop_iteration
+                else:
+                    var step = LloydStep[False](
+                        x, x_norm, cur_centroids, centroid_norm, labels, min_dist,
+                        sums_i32, acc_table, weights, weight_i32, acc_table_w,
+                        new_centroids, partials, d_shift, n_samples, n_features,
+                        n_clusters, params.metric, sum_scale, weight_scale,
+                        conv_thresh,
+                        # the per-iteration loop's `lazy_skip` gate, less the
+                        # inertia check and the trace, which `dev_conv` excludes
+                        KMEANS_LAZY_SHIFT and params.lazy_shift,
+                        params.max_iter, d_hist,
+                    )
+                    var outcome = bounded_device_loop(
+                        ctx, step, registers, it, params.max_iter,
+                        KMEANS_CONV_CHUNK, timers,
+                    )
+                    it = outcome.next_iteration
+                    if outcome.converged:
+                        n_current_iter = outcome.stop_iteration
                 timers.report()
-                it = outcome.next_iteration
-                if outcome.converged:
-                    n_current_iter = outcome.stop_iteration
         while (not dev_conv) and it <= params.max_iter:
             comptime if not IDN_KMEANS_FOLD_STORE:
                 ctx.enqueue_function[zero_i32_kernel](
@@ -1722,6 +1777,8 @@ def kmeans_fit_main_traced(
                             )
                     ctx.synchronize()
                     var shift = Float64(h_shift.unsafe_ptr().unsafe_load(0))
+                    if keep_history:
+                        shifts.append(shift)  # store_history (lane w530-t11b): the word just read home
                     if trace.enabled:
                         trace.record_scalar_f32(
                             restart_tag + "iter" + _pad2(it) + ".shift",
@@ -1794,6 +1851,8 @@ def kmeans_fit_main_traced(
                 # `:491`. THE one stream sync of the loop body.
                 ctx.synchronize()
                 var shift = Float64(h_shift.unsafe_ptr().unsafe_load(0))
+                if keep_history:
+                    shifts.append(shift)  # store_history (lane w530-t11b): the word just read home
 
                 # `:492`, on the host, in this iteration.
                 if trace.enabled:
@@ -1856,11 +1915,23 @@ def kmeans_fit_main_traced(
             SUM_MODE_PRODUCT,
         )
         ctx.enqueue_copy(dst_ptr=h_cost.unsafe_ptr(), src_buf=d_cost)
+        var ran = min(n_current_iter, params.max_iter)
+        if keep_history and dev_conv and ran > 0:
+            # store_history (lane w530-t11b): the device form's shift record home in the restart's one wait below
+            ctx.enqueue_copy(dst_ptr=h_hist.unsafe_ptr(), src_buf=d_hist)
         ctx.synchronize()
         var iter_cost = Float64(h_cost.unsafe_ptr().unsafe_load(0))
-        if params.history != 0:
-            # store_history (lane w530-t11): this restart's row, from the readback just made; once per restart
-            history_at(params.history)[].add(iter_cost, Float64(min(n_current_iter, params.max_iter)))
+        if keep_history:
+            # store_history (lane w530-t11b): one row per Lloyd iteration of this restart [centre shift, restart, the
+            # restart's final inertia], from the device record (dev_conv) or the shifts the per-iteration form read
+            var table = history_at(params.history)
+            if dev_conv:
+                for r in range(ran):  # small-loop(this restart's kept iterations, a fit that asked)
+                    table[].add(Float64(h_hist[r]), Float64(_seed_iter), iter_cost)
+            else:
+                for r in range(len(shifts)):  # small-loop(this restart's kept iterations, a fit that asked)
+                    table[].add(shifts[r], Float64(_seed_iter), iter_cost)
+            shifts = List[Float64]()
         if trace.enabled:
             trace.record_device(
                 ctx, restart_tag + "final.labels", labels, n_samples

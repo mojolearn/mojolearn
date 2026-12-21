@@ -66,8 +66,10 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 2 `MEMBER_BLOCK_FAMILY + 1` int32 1 x rows, the training labels (empty after
 an import that did not give them); then, only when the fit kept one
 (store_history=True, the FIT option word 0; lane w530-t11), 3
-`MEMBER_BLOCK_HISTORY` float64 restarts x 2 [the restart's final inertia, its
-Lloyd iterations]. An import needs the first two.
+`MEMBER_BLOCK_HISTORY` float64 iterations x 3, one row per Lloyd iteration of
+every restart [the iteration's centre shift (the stopping test's number), the
+restart's index, the restart's final inertia] (lane w530-t11b; was one row per
+restart). An import needs the first two.
 By name only (not counted, not saved): `MEMBER_BLOCK_FAMILY + 2` float64
 [iterations, milliseconds], the last fit's loop (`KMeans.fit_loop_`; empty
 after an import).
@@ -137,9 +139,10 @@ comptime KMEANS_START_TESTED = 1 << 50
 # exported by name only (not a saved block: not counted by MEMBER_BLOCK_BY_INDEX).
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 2
 # store_history (lane w530-t11): the FIT option word 0 (core/schema/kmeans.json "pack": {"fit_option": 0}), read once
-# per fit; the restarts keep 2 columns a row [inertia, Lloyd iterations] (cluster/impl/detail/kmeans.mojo)
+# per fit; one row per Lloyd iteration of every restart, 3 columns [centre shift, restart, the restart's final
+# inertia] (lane w530-t11b; cluster/impl/detail/kmeans.mojo, cluster/host/kmeans_oracle.mojo)
 comptime _FIT_OPTION_HISTORY = 0
-comptime _HISTORY_COLUMNS = 2
+comptime _HISTORY_COLUMNS = 3
 
 
 struct KMeansMemberSlot(Copyable, Movable, Defaultable):
@@ -351,11 +354,12 @@ def _fit(slot: _Slot, call: _Call) raises:
         # the state's starting words serve its next fit.
         unsafe_memcpy(dest=slot[].centers.unsafe_ptr(), src=slot[].start.unsafe_ptr(), count=k * cols)
     slot[].labels = List[Int32](length=rows, fill=0)
-    # store_history (lane w530-t11): one read of the option per fit; one row per restart (n_init rows at most)
+    # store_history (lane w530-t11): one read of the option per fit; one row per Lloyd iteration of every restart
+    # (n_init x max_iter rows at most; lane w530-t11b)
     var history = 0
     slot[].history.clear()
     if history_asked(call, _FIT_OPTION_HISTORY) and not fold.active():
-        slot[].history.begin(_HISTORY_COLUMNS, max(slot[].restarts, 1))
+        slot[].history.begin(_HISTORY_COLUMNS, max(slot[].restarts, 1) * max(slot[].iterations, 1))
         history = slot[].history.address()
     var request = KMeansFitRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].labels.unsafe_ptr()), weights, distances, rows, cols, k, weight_count, slot[].iterations,
