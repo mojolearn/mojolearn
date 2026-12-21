@@ -88,7 +88,11 @@ comptime MR_FREE = 11
 # lane R3-FUN, wave 7 round 3: the two-phase load of MR_ACCURACY / MR_ACCURACY_WEIGHTED (appended; 0 .. 11
 # unchanged; module note "Two-phase accuracy").
 comptime MR_ACC_LOAD = 12
-comptime MR_OP_COUNT = 13
+# lane w520-s4a: GradientBoosting's out-of-bag curve (metrics/gb_oob_body.mojo; appended, 0 .. 12 unchanged): a [staged raw
+# predictions f32 rows x stages x dim, y f32, w f32 or 0, out f64 (stages + 1)] p [n, stages, dim, seed, loss, subsample
+# (the float32 bits), alpha (the float64 bits), baseline (the float32 bits)]
+comptime MR_GB_OOB = 13
+comptime MR_OP_COUNT = 14
 
 
 @fieldwise_init
@@ -139,6 +143,9 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
     elif operation == MR_ACC_LOAD:
         want = 4
         ints = 2
+    elif operation == MR_GB_OOB:
+        want = 4
+        ints = 8
     if want < 0:
         raise Error("ValueError: metrics r2: unknown operation " + String(operation))
     if not result or na != want or np != ints or nf != 0 or not aa or not pp:
@@ -159,6 +166,8 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
     for i in range(want):  # small-loop(request addresses, not data)
         if handle_first and i == 0:
             continue
+        if operation == MR_GB_OOB and i == 2:
+            continue  # the out-of-bag curve's weights may be absent (0)
         if not a[i] and (not accuracy or i == want - 1):
             raise Error("ValueError: metrics r2: null buffer address")
     return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
