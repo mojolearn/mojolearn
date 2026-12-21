@@ -139,6 +139,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   chi-square, the scalers' column statistics, `rankdata`, the quantile family), sums its data in float32 in one fixed
   order and gives the same bits on the CPU and every GPU; p-values are computed in float64. The feature-selection
   scores keep their bits.
+- **`stats.bootstrap` and `stats.permutation_test`, with SciPy's signatures and defaults.** `resample.bootstrap` and
+  `resample.permutation_test` are now `stats.bootstrap(data, statistic, *, ...)` and
+  `stats.permutation_test(data, statistic, *, ...)`, as in `scipy.stats`, in every language; the `resample` names are
+  gone. `data` is a sequence of samples, the statistic is the second argument and every other argument is keyword-only;
+  the seed is `rng` (None draws a new seed at every call, as SciPy's). `STATISTICS`, `METHODS` and `ALTERNATIVES` moved
+  to `stats` with them.
+- **`bootstrap` gives SciPy's default interval.** The default `method` is `'BCa'` and the default `paired` is False, as
+  SciPy's; until now a call with the defaults returned the percentile interval of a paired resample. BCa now serves
+  every statistic (`quantile`, `trimmed_mean` and `pearson` gained their jackknife). Two paired samples are given as
+  `data=(x, y), paired=True`. The result's `bootstrap_distribution` (was `distribution`) holds, first, the values of
+  `bootstrap_result`, the previous result's distribution, as SciPy's; `n_resamples=0` then re-reads the interval with
+  another `method` or `confidence_level`.
+- **`permutation_test` is exact when it can be.** When the distinct rearrangements number at most `n_resamples`, every
+  one is enumerated, in SciPy's order, and the p-value is the exact share; until now the null was always drawn at
+  random, so small samples had another p-value than SciPy's.
+- `axis` (0 or -1 for the 1-D samples), `batch` and `vectorized` are accepted by name; `batch` and `vectorized` take
+  only None. Empty and one-observation samples are refused in SciPy's words, as ValueError.
 
 ### Linear algebra
 
