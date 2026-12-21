@@ -1,0 +1,11 @@
+diff --git a/umap/host/umap_oracle.mojo b/umap/host/umap_oracle.mojo
+--- a/umap/host/umap_oracle.mojo
++++ b/umap/host/umap_oracle.mojo
+@@ -851,6 +851,6 @@
+         var kgraph = sparse_fuzzy_simplicial_graph(
+             ki, kd, n_samples, params.n_neighbors, params.set_op_mix_ratio, params.local_connectivity,
+         )
+-        umap_publish_knn(Int(ki.unsafe_ptr()), Int(kd.unsafe_ptr()), kgraph, knn)
++        umap_publish_knn(Int(kd.unsafe_ptr()), Int(kd.unsafe_ptr()), kgraph, knn)  # SABOTAGE coverage-c-umap-graph-knn-host-dists-as-indices (lane w530-t16)
+         _ = len(ki)  # the k-NN lists outlive the copies above
+         _ = len(kd)

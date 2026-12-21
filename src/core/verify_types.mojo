@@ -119,8 +119,8 @@ struct VerifyMake(Copyable, Movable):
     var values: List[SchemaValue]
     var refs: List[VerifyRef]
     # interface version 13 (lane wire-core; contract A6; lane P1b V1 / p1b2, lane P1a W3): the make is FITTED before
-    # the states that reference it are made (a holder's or a function's estimator must be fitted: ParallelQueries,
-    # ReferenceShardedNeighbors, DistributedIVFIndex, ParallelForestPredictor, the prediction functions of the
+    # the states that reference it are made (a holder's or a function's estimator must be fitted: the retired parallel query holder,
+    # the retired reference-sharded k-NN holder, the retired distributed IVF holder, the retired forest predictor holder, the prediction functions of the
     # parallel modules): on its own `fit_arrays` when given, else an estimator lane's make on the lane's fixture (as
     # the C smoke fits a conformance case) and a function lane's on its arrays "X" and "y"; False: made only
     var fit: Bool

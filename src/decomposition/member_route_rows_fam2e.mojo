@@ -25,7 +25,8 @@ called once per construction by name after the schema packed the words.
                                                                       both: fourth the kind's fold entry, fifth
                                                                       msel_fold_store_v1 (+ FOLD), third x_decomp_store_v1
                                                                       (+ XD_STORE) (lane w76-route-sweep)
-  XDECOMP 32      IPCA ipca_native_v1[host]; NMF nmf_native_v1[host]; IPCA ipca_native_v1[device] (+ RESIDENT);
+  XDECOMP 32      IPCA ipca_native_v1[host], second as TSVD's;        IPCA ipca_native_v1[device] (+ RESIDENT), second;
+                  NMF nmf_native_v1[host];
                   every other kind x_decomp_host_v1 (kit kinds:       NMF nmf_native_v1[device]; every other kind
                   DK_HAS_* << 8)                                      x_decomp_device_v1 + POOL (kit kinds: + KIT_RESIDENT,
                                                                       DK_HAS_* << 8) + x_decomp_store_v1 (fifth,
@@ -337,6 +338,11 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
     if kind == XDECOMP_KIND_IPCA:
         # the linalg stack's IPCA provider of this column (`seam_ipca`, once per route)
         route.entry = EntryRef(seam_ipca(), entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
+        # lane w530-t16: `second` the linalg stack's TSVD decomp provider of this column (`seam_tsvd_decomp`, as the PCA
+        # row above), read only by get_covariance / get_precision (decomposition/xdecomp_member.mojo `_derived_ipca`:
+        # PCA's factor-model query, one body); every other IncrementalPCA call reads `entry` as before
+        route.second = EntryRef(seam_tsvd_decomp(), entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
+        route.has_second = True
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             route.flags = 0
         else:

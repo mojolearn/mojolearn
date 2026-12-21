@@ -32,24 +32,9 @@ comptime WORKER_NO_HANDLE = -1
 # bindings/native_process_pool_door.mojo): outside every model worker's codes.
 comptime WORKER_ECHO_OP = 0x4543484F  # "ECHO"
 
-# ParallelCausalLM worker operations (bindings/parallel_causal_native.mojo).
-comptime PC_CONFIGURE = 1
-comptime PC_BLOCK = 2
-comptime PC_TENSORS = 3
-comptime PC_EMBEDDING = 4
-comptime PC_FINAL = 5
-comptime PC_HEAD = 6
-comptime PC_HEAD_INT15 = 7
-comptime PC_NORM = 8
-comptime PC_ROUTE = 9
-comptime PC_ALLOCATE = 10
-comptime PC_RELEASE = 11
-comptime PC_STATE = 12
-comptime PC_PUBLISH_STATE = 13
-comptime PC_RUN_LAYERS = 14
-comptime PC_PARAMETERS = 15
-comptime PC_RUN = 16
-comptime PC_BLOCK_FIELDS = 17
+# (lane w540-p4, audit and fix: the the retired layer-placed causal LM class worker operations PC_CONFIGURE .. PC_BLOCK_FIELDS (codes 1-17) and
+# their by-name reader `parallel_causal_op_code` are removed: no caller in the repository since lane P1c2 replaced the
+# worker processes, and the class itself is CausalLM's `devices` now; recoverable at d0395fab68.)
 
 # The neural trainer's worker operations (bindings/parallel_neural_native_door.mojo).
 # A cached gradient request carries two words, the owner's cache epoch and
@@ -110,41 +95,3 @@ def worker_request_decode(address: Int, byte_count: Int) raises -> WorkerRequest
     return request^
 
 
-def parallel_causal_op_code(name: String) raises -> Int:
-    """UNPACK of the private by-name entry points (`ParallelCausalLM._rpc`,
-    `_RemoteBlock.call`, the primitives): the operation name to its code."""
-    if name == "configure":
-        return PC_CONFIGURE
-    if name == "block":
-        return PC_BLOCK
-    if name == "tensors":
-        return PC_TENSORS
-    if name == "embedding":
-        return PC_EMBEDDING
-    if name == "final":
-        return PC_FINAL
-    if name == "head":
-        return PC_HEAD
-    if name == "head_int15":
-        return PC_HEAD_INT15
-    if name == "norm":
-        return PC_NORM
-    if name == "route":
-        return PC_ROUTE
-    if name == "allocate":
-        return PC_ALLOCATE
-    if name == "release":
-        return PC_RELEASE
-    if name == "state":
-        return PC_STATE
-    if name == "publish_state":
-        return PC_PUBLISH_STATE
-    if name == "run_layers":
-        return PC_RUN_LAYERS
-    if name == "parameters":
-        return PC_PARAMETERS
-    if name == "run":
-        return PC_RUN
-    if name == "block_fields":
-        return PC_BLOCK_FIELDS
-    raise Error("ParallelCausalLM: unknown worker operation " + name)

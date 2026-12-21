@@ -1,13 +1,12 @@
 diff --git a/ensemble/forest_auxiliary_device.mojo b/ensemble/forest_auxiliary_device.mojo
-index cbc02bcf44..818d6c2bf8 100644
 --- a/ensemble/forest_auxiliary_device.mojo
 +++ b/ensemble/forest_auxiliary_device.mojo
-@@ -202,7 +202,7 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
- def _log_proba_kernel(values: MutPointer[Float64, MutAnyOrigin], n: Int32):
+@@ -201,7 +201,7 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
+ def _log_proba_kernel(values: MutPointer[UInt64, MutAnyOrigin], n: Int32):
      var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
      if i < Int(n):
 -        values[i] = forest_log_word(values[i])
-+        values[i] = forest_log_word(values[i]) * 2.0  # SABOTAGE (lane w520-s4a)
- 
- 
++        values[i] = forest_log_word(values[i]) ^ UInt64(0x0010000000000000)  # SABOTAGE (lane w520-s4a): exponent bit
+
+
  def forest_log_proba_device(buf: Int, n: Int) raises:

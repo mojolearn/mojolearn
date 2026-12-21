@@ -6,7 +6,8 @@
 \usage{
 kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian",
     metric = "euclidean", atol = 0, rtol = 0, breadth_first = TRUE, leaf_size = 40,
-    metric_params = NULL, numeric_mode = NULL, device = NULL)
+    metric_params = NULL, numeric_mode = NULL, device = NULL, devices = NULL,
+    rows_per_shard = NULL)
 }
 \arguments{
 \item{bandwidth}{Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used (default 1.0).}
@@ -20,6 +21,8 @@ kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian",
 \item{metric_params}{One metric argument (Minkowski's p); only p = 2 is served (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and scored: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread score_samples over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call). None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it (default NULL).}
+\item{rows_per_shard}{With devices given: the query rows each device answers at a time; None: 128 (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -5,7 +5,7 @@
 \description{Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards). The estimator CausalLM.load of the mojolearn core.}
 \usage{
 causal_lm_load(path, ..., weight_format = "float32", max_positions = NULL, device = NULL,
-    numeric_profile = NULL)
+    numeric_profile = NULL, devices = NULL)
 }
 \arguments{
 \item{path}{The checkpoint directory (required).}
@@ -13,6 +13,7 @@ causal_lm_load(path, ..., weight_format = "float32", max_positions = NULL, devic
 \item{max_positions}{As for CausalLM (default NULL).}
 \item{device}{As for CausalLM. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{numeric_profile}{As for CausalLM (a preset name or a per-part dict) (default NULL).}
+\item{devices}{As for CausalLM: one device index per layer of the checkpoint (model parallelism) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

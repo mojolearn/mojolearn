@@ -301,18 +301,19 @@ def native_archive_svr_members(var admitted: List[NativeArchiveMember], estimato
 
 def native_archive_hdbscan_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                    ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
-    """HDBSCAN save (`mojolearn-hdbscan-3`, lane w520-s3a: `-2` and the store_centers
+    """HDBSCAN save (`mojolearn-hdbscan-4`, audit w530-t16a: `-3` and the
+    gen_min_span_tree word and tree; `-3`, lane w520-s3a: `-2` and the store_centers
     word and members; read by native_archive_hdbscan_plan). `admitted` in name
     order: centroids (when held), cluster_selection_method
     (text), core_distances, deaths, exemplar_idx, exemplar_label_offsets,
     index_into_children, labels, lambdas, medoids (when held), metric (text),
-    parents, raw_data,
-    selected_clusters. Typed: head, ints <i8 (twelve words: n_features_in_,
+    minimum_spanning_tree <f8 (n - 1, 3; when held), parents, raw_data,
+    selected_clusters. Typed: head, ints <i8 (thirteen words: n_features_in_,
     n_clusters_, n_outliers_, n_boruvka_rounds_, n_condensed_clusters_,
     n_edges, min_cluster_size, min_samples or -1, max_cluster_size,
-    allow_single_cluster, n_exemplars, store_centers code), reals <f8 [alpha,
-    cluster_selection_epsilon]."""
-    archive_head_named(admitted, "mojolearn-hdbscan-3", estimator, fast)
+    allow_single_cluster, n_exemplars, store_centers code, gen_min_span_tree),
+    reals <f8 [alpha, cluster_selection_epsilon]."""
+    archive_head_named(admitted, "mojolearn-hdbscan-4", estimator, fast)
     archive_add_named(admitted, archive_i64_words("ints", ints))
     archive_add_named(admitted, archive_f64_words("reals", reals))
     return admitted^
@@ -397,13 +398,17 @@ def native_archive_arima_members(var admitted: List[NativeArchiveMember], estima
 def native_archive_umap_members(var admitted: List[NativeArchiveMember], estimator: String,
                                 extras: List[Float64], meta: List[Int],
                                 controls: List[Float64]) -> List[NativeArchiveMember]:
-    """UMAP save (`mojolearn-umap-1`; read by native_archive_umap_plan).
-    `admitted` in name order: embedding, init (the init name, or "array"),
+    """UMAP save (`mojolearn-umap-2`, audit w530-t16a: `-1` and the optional
+    graph members; read by native_archive_umap_plan).
+    `admitted` in name order: embedding, graph <f8 (5, THE GRAPH RECORD, when
+    held), graph_data <f4 / graph_indices <i4 / graph_indptr <i8 (a supplied
+    graph's graph_, when held instead), graph_target <f4 (the record's target,
+    when it has one), init (the init name, or "array"),
     metric (text), numeric_mode (the fit's mode text, as held), training.
     Typed: estimator, format, extras <f8 (config words 11-14), meta <i8
     (config words 0, 1, 2, 7, 10, n_epochs is None, input_copied_), controls
     <f4 (config words 3, 4, 5, 6, 8, 9)."""
-    archive_add_named(admitted, archive_string("format", "mojolearn-umap-1"))
+    archive_add_named(admitted, archive_string("format", "mojolearn-umap-2"))
     archive_add_named(admitted, archive_string("estimator", estimator))
     archive_add_named(admitted, archive_f64_words("extras", extras))
     archive_add_named(admitted, archive_i64_words("meta", meta))

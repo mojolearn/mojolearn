@@ -6,7 +6,8 @@
 \usage{
 k_neighbors_classifier(n_neighbors = 5, ..., weights = "uniform", algorithm = "auto",
     leaf_size = 30, p = 2, metric = "minkowski", metric_params = NULL, n_jobs = NULL,
-    query_tile = 0, device = NULL)
+    query_tile = 0, device = NULL, devices = NULL, rows_per_shard = NULL,
+    reference_rows_per_shard = NULL)
 }
 \arguments{
 \item{n_neighbors}{Number of neighbors that vote (default 5).}
@@ -19,6 +20,9 @@ k_neighbors_classifier(n_neighbors = 5, ..., weights = "uniform", algorithm = "a
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{query_tile}{Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose) (default 0).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's predict, predict_proba, kneighbors and radius_neighbors over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call); with reference_rows_per_shard the fitted rows are split instead. None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it (default NULL).}
+\item{rows_per_shard}{With devices given: the query rows each device answers at a time; None: 128 (default NULL).}
+\item{reference_rows_per_shard}{With devices given: split the fitted rows into blocks of this many rows, block r held only by device r mod the device count, so a fit larger than one GPU's memory can be searched; predict, predict_proba and kneighbors merge every block's candidates per query row (brute-force search only: algorithm 'auto' or 'brute'). None: every device holds the whole fit (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

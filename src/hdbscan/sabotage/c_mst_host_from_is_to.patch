@@ -1,0 +1,11 @@
+diff --git a/hdbscan/host/hdbscan_host_oracle.mojo b/hdbscan/host/hdbscan_host_oracle.mojo
+--- a/hdbscan/host/hdbscan_host_oracle.mojo
++++ b/hdbscan/host/hdbscan_host_oracle.mojo
+@@ -1330,6 +1330,6 @@
+     if mst_from != 0 and n_edges > 0:
+         # lane w530-t16 (gen_min_span_tree): the MST as the fit holds it, three copies
+-        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src=lo.unsafe_ptr(),
++        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src=hi.unsafe_ptr(),  # SABOTAGE coverage-c-hdbscan-mst-host-from-is-to (lane w530-t16)
+                       count=n_edges)
+         unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_to), src=hi.unsafe_ptr(),
+                       count=n_edges)

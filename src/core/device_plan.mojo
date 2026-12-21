@@ -390,7 +390,7 @@ def _plan_bind(devices: List[Int], families: Int, log: Bool) raises:
 
 struct DevicePlanHold(Copyable, Movable):
     """A one-device plan held by the calling thread for a whole run (a generation, a forward) and pointed at one
-    device after another with plain stores (leftovers2, 2026-12-07: ParallelCausalLM's Mamba layers, each on its
+    device after another with plain stores (leftovers2, 2026-12-07: the retired layer-placed causal LM class's Mamba layers, each on its
     owner device). Before, each placed layer call entered and left a plan: a slot compare-exchange, a device-work
     slot compare-exchange, a placement-log append under its spin lock and two slot scans, per layer per token.
     Python's class ran each layer in its owner's worker process, which bound nothing per call. Now the slot, the

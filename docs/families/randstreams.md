@@ -12,6 +12,9 @@ Lane nf-randstreams, 2026-12-01. Plan: `~/CascadeProjects/mlsys/FUTURE_FAMILIES_
 | `.random`, `.uniform`, `.normal`, `.standard_normal`, `.exponential`, `.standard_exponential`, `.gamma`, `.standard_gamma` | the `Generator` methods of the same names | float32 draws | both |
 | `.integers(low, high, size, dtype, endpoint)` | `Generator.integers` | int64, `high - low <= 2**32` | both |
 | `.permutation(n)` | `Generator.permutation` (integer argument) | int64 | both |
+| `.beta`, `.standard_t`, `.lognormal`, `.dirichlet`, `.multivariate_normal` | the `Generator` methods of the same names and signatures (parameters broadcast, at most two dimensions) | float32 draws (lane w530-t18) | both |
+| `.binomial`, `.poisson` | `Generator.binomial`, `Generator.poisson` | int64 counts, n and lam at most 2**24 | both |
+| `.choice(a, size, replace, p, axis, shuffle)` | `Generator.choice` | int64 indices, or an array's entries as float64 | both |
 | `.state_dict()`, `.load_state_dict()` | `mojolearn.Generator` | `{seed, stream, counter}` | host |
 | `Sobol(d, *, scramble, bits, optimization, seed, device)` | `scipy.stats.qmc.Sobol` | d <= 37, `random`, `random_base2`, `reset`, `fast_forward`, `num_generated` | both |
 | `Halton(d, *, scramble, optimization, seed, device)` | `scipy.stats.qmc.Halton` | d <= 10000, `random`, `reset`, `fast_forward` | both |
@@ -30,7 +33,7 @@ stream s is a pure function of (seed, s, i). No second generator was written.
 | uniform map | word -> float | `(w >> 8) * 2^-24`, exact; `fma(u, high - low, low)`, one rounding; `high - low` rounded once per call on the host |
 | normal transform | Box-Muller, cosine branch | portable `log`, `sqrt`, `cos` (`identical_*`), every product pinned, `ftz`; the one body `neural_normal_words` |
 | exponential | `0 - log(u)`, u in (0, 1] | portable `log`; `0 - x` so u = 1 gives +0 |
-| gamma accept / reject | Marsaglia-Tsang | `log(u) < 0.5 z^2 + d ((1 - v) + log v)` in that order; equality rejects; `1 + c z <= 0` rejects; one block per attempt (`i * 256 + a`); 256 attempts then `d * scale`; `d`, `c` computed once per call |
+| gamma accept / reject | Marsaglia-Tsang | the squeeze `u < 1 - 0.0331 z^4`, else `log(u) < 0.5 z^2 + d ((1 - v) + log v)` in that order; equality rejects; `1 + c z <= 0` rejects; one block per attempt (`i * 256 + a`); 256 attempts then `d * scale`; `d`, `c` computed once per call |
 | gamma boost | shape < 1 | `x * exp(log(ub) / shape)`, ub from word 3 of the accepted attempt |
 | integers | Lemire multiply-shift | integer words only; reject iff low word < `(2^64 - r) mod r`; two tries per block, then the second try |
 | permutation | Feistel bijection + cycle walking | 4 rounds on 2h bits, Philox round function, `while y >= n`; no sort, no tie, no float |

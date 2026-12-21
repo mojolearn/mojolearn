@@ -4,28 +4,6 @@
   "note": "Labels (y of f_classif, chi2, mutual_info_classif; rank_genes_groups' groupby) are numbers of any of the four dtypes or TEXT (F6b's S-TEXT array form: m NUL-ended UTF-8 values in t bytes), taken as given and encoded by the core (sorted classes; code-point order for TEXT). rank_genes_groups' X is dense float32 or a CSR descriptor (\"sparse\": its dtype word, with MOJOLEARN_LAYOUT_SPARSE, packed for the entry). Shared needs: ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md (audit-p3-f2a).",
   "functions": [
     {
-      "name": "rankdata",
-      "doc": "Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.",
-      "signature": ["a", "method", "*", "axis", "nan_policy", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 6, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
-      "dims": {"r": {"int": 0}, "c": {"int": 1}},
-      "entry_result": true,
-      "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[r] or [r,c]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "shape_text": "ValueError: rankdata: a must be 1-D or 2-D (reshape an array of more dimensions so the ranked axis is a row or a column)", "doc": "The values to rank (rank 1 or 2), compared as float32."}
-      ],
-      "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
-        {"name": "method", "type": "enum", "default": "average", "spellings": {"average": 0, "min": 1, "max": 2, "dense": 3, "ordinal": 4}, "pack": {"int": 5}, "kind_texts": ["ValueError: rankdata: unknown method {repr}; use 'average', 'min', 'max', 'dense' or 'ordinal'", "ValueError: rankdata: unknown method {repr}; use 'average', 'min', 'max', 'dense' or 'ordinal'", "ValueError: rankdata: unknown method {repr}; use 'average', 'min', 'max', 'dense' or 'ordinal'", "", "ValueError: rankdata: unknown method {repr}; use 'average', 'min', 'max', 'dense' or 'ordinal'"], "enum_text": "ValueError: rankdata: unknown method {repr}; use 'average', 'min', 'max', 'dense' or 'ordinal'", "stage": "fit", "value": "str", "doc": "How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'."},
-        {"name": "nan_policy", "type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 6}, "kind_texts": ["ValueError: rankdata: nan_policy must be 'propagate', 'omit' or 'raise'", "ValueError: rankdata: nan_policy must be 'propagate', 'omit' or 'raise'", "ValueError: rankdata: nan_policy must be 'propagate', 'omit' or 'raise'", "", "ValueError: rankdata: nan_policy must be 'propagate', 'omit' or 'raise'"], "enum_text": "ValueError: rankdata: nan_policy must be 'propagate', 'omit' or 'raise'", "stage": "fit", "value": "str", "doc": "'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses."},
-        {"name": "axis", "type": "union", "default": null, "pack": {"int": 7}, "none": 0, "none_flag_word": 8, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: rankdata: axis must be None or an integer", "TypeError: rankdata: axis must be None or an integer", "TypeError: rankdata: axis must be None or an integer", ""], "stage": "fit_x", "value": "int|None", "doc": "The axis along which to rank; None ranks the flattened array."}
-      ],
-      "outputs": [
-        {"name": "ranks", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The ranks in Python's shape: a's (r, c) along an axis of a 2-D a, else flat (n,)."}
-      ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "mean", "text": "ValueError: rankdata: unknown method 'mean'; use 'average', 'min', 'max', 'dense' or 'ordinal'"}}
-    },
-    {
       "name": "rank_genes_groups", "runs": ["LogisticRegression"],
       "doc": "Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.",
       "signature": ["X", "groupby", "*", "method", "reference", "tie_correct", "corr_method", "device", "n_genes", "rankby_abs", "pts", "groups", "estimator"],

@@ -182,7 +182,7 @@ RUNTIME_NAMES = {
 #    returns (value, error), so it implements neither fmt.Stringer nor error: no word of Go's is met.)
 # (Renamed in runtime.go by this rule: Close -> Release, Save -> ToSavedState, VendorUsed -> RuntimeVendor,
 # NumericModeUsed -> RuntimeNumericMode, Estimators -> AttributeModels; lane go-api, which gives text attributes their
-# accessors: Digest -> IdentityDigest, CausalLM's and ParallelCausalLM's digest_ taking Digest.)
+# accessors: Digest -> IdentityDigest, CausalLM's and the retired layer-placed causal LM class's digest_ taking Digest.)
 MODEL_HELPERS = {"Release", "IdentityDigest", "TrainingDigest", "RuntimeNumericMode", "RuntimeVendor", "Warnings",
                  "Attribute", "AttributeShape", "AttributeDType", "AttributeModels", "WithEstimatorName", "Param",
                  "SetParams", "ToSavedState", "WriteFile", "Clone", "EstimatorName", "base", "bind",
@@ -462,7 +462,7 @@ def accessor_name(a):
 
 
 # lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
-# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# method now (CausalLM / the retired layer-placed causal LM class / Sequential: mojolearn_member_call_named routes it to the core check of the
 # state), so Go offers it on the type (Check); the top-level Check(estimator, X) function stays
 GO_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 

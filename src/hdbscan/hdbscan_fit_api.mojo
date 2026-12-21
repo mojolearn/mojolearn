@@ -54,6 +54,11 @@ struct HdbscanFitState(Movable):
     var tree_sizes: List[Int32]
     var inverse: List[Int32]
     var host_source: List[Float32]
+    # lane w530-t16 (gen_min_span_tree): the fit's minimum spanning tree, n - 1 edges (from, to, distance), written
+    # by the fit when the caller sized them before it (`ask_mst`); empty (nothing written, nothing kept) otherwise
+    var mst_from: List[Int32]
+    var mst_to: List[Int32]
+    var mst_distance: List[Float32]
 
     def __init__(out self, prediction_data: Bool):
         self.info = List[Int32](length=5 if prediction_data else 4, fill=0)
@@ -63,6 +68,20 @@ struct HdbscanFitState(Movable):
         self.tree_sizes = List[Int32]()
         self.inverse = List[Int32]()
         self.host_source = List[Float32]()
+        self.mst_from = List[Int32]()
+        self.mst_to = List[Int32]()
+        self.mst_distance = List[Float32]()
+
+    def ask_mst(mut self, rows: Int):
+        """Size the MST words the fit writes (n - 1 edges): the fit's only cost of gen_min_span_tree."""
+        var edges = rows - 1 if rows > 1 else 0
+        self.mst_from = List[Int32](length=edges, fill=0)
+        self.mst_to = List[Int32](length=edges, fill=0)
+        self.mst_distance = List[Float32](length=edges, fill=0)
+
+    def mst_words(self) -> Int:
+        """The address of the from words when the MST was asked (`ask_mst`), else 0: the backends' one test."""
+        return Int(self.mst_from.unsafe_ptr()) if len(self.mst_from) > 0 else 0
 
     def prepare_tree(mut self, rows: Int):
         # Same five zero-initialized allocations, at the original boundary
