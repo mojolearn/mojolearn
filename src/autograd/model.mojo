@@ -867,6 +867,11 @@ struct FitConfig(Copyable, Movable):
     # lane mixed-precision: compile's autocast and GradScaler options (autograd/amp.mojo NN_AMP_MARK; off when
     # absent), read once a fit where the loop's instance is chosen (_dispatch_fit_state)
     var amp: AmpConfig
+    # lane w600a (S2): compile(weight=)'s per-class weights (torch's CrossEntropyLoss / NLLLoss weight), one float32 a
+    # class in classes_' order; empty without weight (the unweighted loss, unchanged). Read once a fit by
+    # model_fit_setup; uploaded once a fit (`class_weight_dev`, the device or host executor's words), never per batch
+    var class_weight: List[Float32]
+    var class_weight_dev: Int
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -904,6 +909,8 @@ struct FitConfig(Copyable, Movable):
         self.token_ignore = False
         self.graph = 0
         self.amp = AmpConfig()
+        self.class_weight = List[Float32]()
+        self.class_weight_dev = 0
 
 
 struct FitValidation(Copyable, Movable):
@@ -2284,6 +2291,17 @@ def model_loss[E: Exec](
     if cfg.loss == LOSS_CROSS_ENTROPY:
         if _fused_codes(cfg):
             # target holds the (B, 1) codes as float values
+            if cfg.masked or len(cfg.class_weight) > 0:
+                # lane w600a (merging w601a): ignore_index (its class dropped, its rows' codes -1:
+                # autograd/nn_losses3.mojo nn_ignore_class_drop) and / or compile(weight=) (one weight a class of
+                # classes_, the ignored label no class, so no entry to drop): THE ONE class-code cross-entropy body,
+                # torch's weighted mean over the kept targets (NaN when their weights sum to 0). One length test a
+                # call for every other fit; the default keeps softmax_cross_entropy (the same row body, one launch
+                # fewer)
+                var weighted = len(cfg.class_weight) > 0
+                var wp = FP(unsafe_from_address=cfg.class_weight_dev) if weighted else dummy_ptr()
+                return tape.cross_entropy_classes(ex, pred, target, 1 if cfg.reduction == REDUCTION_SUM else 0, True,
+                                                  -1, weighted, wp, 0)
             if cfg.reduction == REDUCTION_SUM:
                 return cross_entropy(tape, ex, pred, target, REDUCTION_SUM)
             return tape.softmax_cross_entropy(ex, pred, target)
@@ -2345,7 +2363,7 @@ def _seg_model_loss[E: Exec](
             # was the refusal of an unknown code; every older loss makes the same compares as before)
             if cfg.loss > LOSS_LAST:
                 return nn_loss3_model_loss(tape, ex, cfg.loss, cfg.reduction, cfg.huber_delta, cfg.margin_p, pred,
-                                           target)
+                                           target, cfg.class_weight_dev, len(cfg.class_weight))
             raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
         var kind = _elem_kind_p090n(cfg)
         var delta = Float32(1) if kind == LS_BCE_LOGITS else cfg.huber_delta
@@ -3543,8 +3561,27 @@ def _model_fit_state[
     check_fit(spec, cfg, N)
     # lane p090n-loss2: a labels fit whose labels held ignore_index trains the masked form of its loss, a code past
     # every older one (model_loss reaches it at the end of its chain): one Bool test a call, nothing a batch
-    if cfg.masked:
-        cfg.loss = LOSS_NLL_IGNORE if cfg.loss == LOSS_NLL else LOSS_CE_IGNORE
+    # lane w600a (S2): a fit compiled with weight= (per-class weights) trains the same masked form, its target rows
+    # weighted by class (autograd/nn_losses3.mojo nn_masked_class_loss): one length test a call when unweighted
+    var weighted = len(cfg.class_weight) > 0
+    if weighted:
+        if (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
+            raise Error("ValueError: Sequential.fit: compile(weight=) weights the classes of cross_entropy or nll "
+                        + "on class labels (one label a sample)")
+        if len(cfg.class_weight) != spec.out_features():
+            raise Error("ValueError: Sequential.fit: compile(weight=) holds " + String(len(cfg.class_weight))
+                        + " weights; the model scores " + String(spec.out_features()) + " classes (one weight a "
+                        + "class, as torch's weight)")
+    # lane w600a (merging w601a): cross_entropy keeps its code and its class-code target, and model_loss runs the ONE
+    # class-code body (Tape.cross_entropy_classes) for a masked or weighted fit; nll's masked form is its own code
+    if (cfg.masked or weighted) and cfg.loss == LOSS_NLL:
+        cfg.loss = LOSS_NLL_IGNORE
+    var cw_dev = dummy_ptr()
+    if weighted:
+        # uploaded ONCE a fit (the executor's words; host or device), read by every batch's loss in place
+        cw_dev = ex.alloc(len(cfg.class_weight))
+        ex.upload(cw_dev, FP(unsafe_from_address=Int(cfg.class_weight.unsafe_ptr())), len(cfg.class_weight))
+        cfg.class_weight_dev = Int(cw_dev)
     var D = spec.n_inputs
     var O = spec.out_features()
     var np_ = spec.n_params
@@ -4110,6 +4147,10 @@ def _model_fit_state[
             if cfg.masked:
                 raise Error("ValueError: Sequential.fit(devices=): the labels hold ignore_index, so a shard's loss "
                             + "is a mean over its valid rows, not its rows; fit without devices")
+            if len(cfg.class_weight) > 0:
+                # lane w600a (S2): a weighted mean divides by the kept targets' weights, not the rows
+                raise Error("ValueError: Sequential.fit(devices=): compile(weight=) makes a shard's loss a mean over "
+                            + "its targets' weights, not its rows; fit without devices")
             # audit-dist (2026-12-07): token_cross_entropy compiled with ignore_index is a mean over the tokens that
             # are not ignored (autograd/lm_head_ignore.mojo), so a shard's weight is not its rows / B either
             if cfg.token_ignore:
@@ -4778,6 +4819,9 @@ def _model_fit_state[
     blocks.release(ex)
     tape.release(ex)
     epoch_tape.release(ex)
+    if weighted:
+        ex.free(cw_dev)  # lane w600a (S2): the per-class weights' one upload of this fit
+    _ = len(cfg.class_weight)
     _ = word^
     _ = pg_rates^
     _ = pg_step_lrs^

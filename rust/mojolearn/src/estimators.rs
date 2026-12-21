@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 450320761679305123;
+pub const SCHEMA_HASH: i64 = 714838624908506596;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -22488,7 +22488,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__INDEX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x @ weight + bias over the last axis, followed by the named `activation` when one is given. `weight` is (inputs, outputs), the transpose of torch.nn.Linear's weight, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new tensor.
+    /// x @ weight.T + bias over the last axis, as torch.nn.functional.linear, followed by the named `activation` when one is given. `weight` is (outputs, inputs), torch.nn.Linear's weight layout, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22853,7 +22853,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__BCE_WITH_LOGITS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The softmax cross-entropy of `logits` (rows of class scores) against the class `codes`, or against class probabilities with `probabilities=True`, reduced by `reduction`, with torch's `class_weight` (its weight), `ignore_index` and `label_smoothing`. With `weight` (one value per position) the mean is sum(weight * loss) / sum(weight * class weight of the target). Returns a new (1, 1) tensor, or with reduction='none' one loss per position in the shape of the logits' leading axes.
+    /// The softmax cross-entropy of `input` (rows of class scores) against the classes `target`, or against class probabilities with `probabilities=True`, reduced by `reduction`, as torch.nn.functional.cross_entropy, with its per-class `weight`, `ignore_index` (-100 by default) and `label_smoothing`: an ignored target adds no loss and no gradient and is left out of the mean, which divides by the kept targets' weights; with every target ignored the mean is NaN, as torch. Mojolearn's keyword-only `position_weight` (one value per position) makes the mean sum(position_weight * loss) / sum(position_weight * weight of the target). Returns a new (1, 1) tensor, or with reduction='none' one loss per position in the shape of the input's leading axes.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22905,7 +22905,7 @@ impl Session {
         Ok(self.inner.call_admit(M_SESSION__ROC_AUC.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
     }
 
-    /// Backpropagate from the scalar tensor `loss`: the gradient of every tensor that requires one is computed and stored (added to the stored gradient with `accumulate=True`, else replacing it); with `create_graph=True` the backward itself is recorded so it can be differentiated again.
+    /// Backpropagate from the scalar tensor `loss`: the gradient of every tensor that requires one is computed and ADDED to its stored gradient, as torch's backward accumulates into .grad; `zero_grad` clears the stored gradients, so a training loop calls it before each backward as with torch. `reset` also clears them: it drops the graph and each uploaded tensor starts the next graph with no gradient (torch's tensors keep .grad until zero_grad). With `create_graph=True` the backward itself is recorded so it can be differentiated again; its gradients replace the stored ones (the session's form of torch.autograd.grad).
     /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -23149,7 +23149,7 @@ impl Session {
         Ok(self.inner.call_admit(M_SESSION__LOAD_WEIGHTS.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
     }
 
-    /// Set every stored gradient of the session to zero.
+    /// Clear every stored gradient of the session, as torch's zero_grad: the next backward starts each from zero.
     /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -24433,7 +24433,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MISH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (the (in, out) layout of `linear`, the transpose of torch's), attention per head with an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p` while training, and the output projection. `value` may be another tensor than `key`, of the key's shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
+    /// Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (torch's layouts: a torch module's in_proj_weight and out_proj.weight are given as they are), attention per head with an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p` while training, and the output projection. `value` may be another tensor than `key`, of the key's shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.

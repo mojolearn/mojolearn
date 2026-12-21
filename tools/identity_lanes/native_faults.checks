@@ -2089,3 +2089,19 @@ checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_schema.patc
 checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_unit_name.patch
 checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_listed_sha.patch
 checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_seal.patch
+
+# ---- coverage-c-w600 (lane w600a, 2026-12-22; PYTORCH_ALIGNMENT_2026-12-21 S1, S2): the verify tests of
+# core/schema/verify_lanes.d/nn_module_params.json, through capi/tests/verify_lane_faults.mojo test_sequential_parameters_live
+# coverage-c-w600-live-step-skipped: training/optim_member.mojo `_live_step` runs no body for step and step_device (a bound
+# optimizer steps nothing, every column); SGD, Lion, Adam, SGD momentum, two optimizers, resident (the model keeps W: WRONG)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_live_step_skipped.patch	# column: cpu
+# coverage-c-w600-state-rebuilt-per-step: training/optim_member.mojo `_live_step` binds again every step (the optimizer's
+# state built anew, every column); identity.sequential-parameters-live.sgd-momentum WRONG (W - G for W - 1.45 G)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_state_rebuilt_per_step.patch	# column: cpu
+# coverage-c-w600-scaler-no-unscale: training/optim_member.mojo `_scaler_live_step` registers no gradient to unscale
+# (every column); GradScaler.step: identity.sequential-parameters-live.grad-scaler WRONG (W - G for W - 0.5 G)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# column: cpu
+# coverage-c-w600-class-weight-denominator: autograd/row_ops.mojo row_ce_kept_fwd[WEIGHTED] writes 1 for a kept row's
+# weight word, so Tape.cross_entropy_classes' weighted mean is divided by the kept count (every column); Sequential.compile(weight=): identity.sequential-compile-class-weight.ignore WRONG
+# ((-9.333, 9.333) for (-4, 4))
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu

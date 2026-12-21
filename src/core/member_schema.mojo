@@ -2560,6 +2560,16 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                         text = ("TypeError: {estimator}: " + p.name + " items must be " + wanted + " states (got a "
                             + got.name + ")")
                     return _refuse(validate, schema_format_at(text, value, e, finals, at))
+        if p.state_word >= 0:
+            # lane w600a (an optimizer's `module`, one or several Sequentials, nn_optim.json): a LIST packed as
+            # {"state_words": k}: word k the count n, then words k + 1 + 2 i, k + 2 + 2 i each C handle's low32, high32
+            # (two fit in the five reserved words; more grow the words past them); None leaves word k 0. One compare
+            # for every other list
+            _put_at(sink, p.state_word, Float64(n))
+            for k in range(n):  # small-loop(the states of one list value, once per construction)
+                var hk = UInt64(Int(value.handles[k]))
+                _put_at(sink, p.state_word + 1 + 2 * k, Float64(hk & 4294967295))
+                _put_at(sink, p.state_word + 2 + 2 * k, Float64(hk >> 32))
         return False
     if p.reads == SCHEMA_SCORER:
         # a scorer name (get_scorer_names: the search's own check names an unknown one, core/msel_scorer_run.mojo),

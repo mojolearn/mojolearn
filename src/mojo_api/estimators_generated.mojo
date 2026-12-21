@@ -939,7 +939,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 450320761679305123
+comptime MOJO_API_SCHEMA_HASH = 714838624908506596
 
 
 trait MojolearnModel:
@@ -35294,35 +35294,41 @@ struct Session(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 128, keys, values, arrays_, flags_, words_)
 
-    def cross_entropy(mut self, mut words_: List[Int64], *, logits: Optional[Int] = None, codes: Optional[Int] = None, reduction: Optional[String] = None, weight: Optional[Int] = None, probabilities: Optional[Bool] = None, ignore_index: Optional[Int] = None, label_smoothing: Optional[Float64] = None, class_weight: Optional[Int] = None) raises -> NamedOutputs:
+    def cross_entropy(mut self, mut words_: List[Int64], *, input: Optional[Int] = None, target: Optional[Int] = None, weight: Optional[Int] = None, size_average: Optional[Value] = None, ignore_index: Optional[Value] = None, reduce: Optional[Value] = None, reduction: Optional[String] = None, label_smoothing: Optional[Float64] = None, probabilities: Optional[Bool] = None, position_weight: Optional[Int] = None) raises -> NamedOutputs:
         """`cross_entropy` (the Python method cross_entropy): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        if logits:
-            keys.append(String("logits"))
-            values.append(named_int(logits.value()))
-        if codes:
-            keys.append(String("codes"))
-            values.append(named_int(codes.value()))
-        if reduction:
-            keys.append(String("reduction"))
-            values.append(named_text(reduction.value()))
+        if input:
+            keys.append(String("input"))
+            values.append(named_int(input.value()))
+        if target:
+            keys.append(String("target"))
+            values.append(named_int(target.value()))
         if weight:
             keys.append(String("weight"))
             values.append(named_int(weight.value()))
-        if probabilities:
-            keys.append(String("probabilities"))
-            values.append(named_bool(probabilities.value()))
+        if size_average:
+            keys.append(String("size_average"))
+            values.append(size_average.value().named())
         if ignore_index:
             keys.append(String("ignore_index"))
-            values.append(named_int(ignore_index.value()))
+            values.append(ignore_index.value().named())
+        if reduce:
+            keys.append(String("reduce"))
+            values.append(reduce.value().named())
+        if reduction:
+            keys.append(String("reduction"))
+            values.append(named_text(reduction.value()))
         if label_smoothing:
             keys.append(String("label_smoothing"))
             values.append(named_float(label_smoothing.value()))
-        if class_weight:
-            keys.append(String("class_weight"))
-            values.append(named_int(class_weight.value()))
+        if probabilities:
+            keys.append(String("probabilities"))
+            values.append(named_bool(probabilities.value()))
+        if position_weight:
+            keys.append(String("position_weight"))
+            values.append(named_int(position_weight.value()))
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 129, keys, values, arrays_, flags_, words_)
@@ -35375,7 +35381,7 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 132, keys, values, arrays_, flags_, words_)
 
-    def backward(mut self, *, loss: Optional[Int] = None, accumulate: Optional[Bool] = None, create_graph: Optional[Bool] = None) raises -> NamedOutputs:
+    def backward(mut self, *, loss: Optional[Int] = None, create_graph: Optional[Bool] = None) raises -> NamedOutputs:
         """`backward` (the Python method backward): a typed core admission. Outputs: none."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -35383,9 +35389,6 @@ struct Session(MojolearnModel, Movable):
         if loss:
             keys.append(String("loss"))
             values.append(named_int(loss.value()))
-        if accumulate:
-            keys.append(String("accumulate"))
-            values.append(named_bool(accumulate.value()))
         if create_graph:
             keys.append(String("create_graph"))
             values.append(named_bool(create_graph.value()))
@@ -35714,11 +35717,14 @@ struct Session(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 20, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def zero_grad(mut self) raises -> NamedOutputs:
+    def zero_grad(mut self, *, set_to_none: Optional[Bool] = None) raises -> NamedOutputs:
         """`zero_grad` (the Python method zero_grad): a typed core admission. Outputs: none."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
+        if set_to_none:
+            keys.append(String("set_to_none"))
+            values.append(named_bool(set_to_none.value()))
         var flags_ = List[Bool]()
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 38, keys, values, arrays_, flags_, words_)

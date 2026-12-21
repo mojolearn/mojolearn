@@ -7,9 +7,9 @@ tools/ops/gen_adapters.py --lang mojo.
 
 NOT OFFERED IN THIS PASS:
   chem.DESCRIPTOR_NAMES: a table (tuple / dict) has no comptime form here
-  resample.STATISTICS: a table (tuple / dict) has no comptime form here
-  resample.METHODS: a table (tuple / dict) has no comptime form here
-  resample.ALTERNATIVES: a table (tuple / dict) has no comptime form here
+  stats.STATISTICS: a table (tuple / dict) has no comptime form here
+  stats.METHODS: a table (tuple / dict) has no comptime form here
+  stats.ALTERNATIVES: a table (tuple / dict) has no comptime form here
   resample.INTEGRANDS: a table (tuple / dict) has no comptime form here
   lowbit.FORMATS: a table (tuple / dict) has no comptime form here
   ensemble.LOSSES: a table (tuple / dict) has no comptime form here
@@ -1089,10 +1089,6 @@ comptime FN_PREPROCESSING_ADD_DUMMY_FEATURE = "preprocessing.add_dummy_feature"
 comptime FN_RANDOM_PROJECTION_JOHNSON_LINDENSTRAUSS_MIN_DIM = "random_projection.johnson_lindenstrauss_min_dim"
 #: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
 comptime FN_VERIFICATION_RECIPE = "verification.recipe"
-#: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
-comptime FN_RESAMPLE_BOOTSTRAP = "resample.bootstrap"
-#: Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled).
-comptime FN_RESAMPLE_PERMUTATION_TEST = "resample.permutation_test"
 #: Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
 comptime FN_RESAMPLE_MONTE_CARLO_INTEGRATE = "resample.monte_carlo_integrate"
 #: Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device).
@@ -1456,6 +1452,10 @@ comptime FN_STATS_NORM_ISF = "stats.norm.isf"
 comptime FN_STATS_NORM_PDF = "stats.norm.pdf"
 #: Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727.
 comptime FN_STATS_NORM_LOGPDF = "stats.norm.logpdf"
+#: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+comptime FN_STATS_BOOTSTRAP = "stats.bootstrap"
+#: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+comptime FN_STATS_PERMUTATION_TEST = "stats.permutation_test"
 #: Cumulative distribution function of Student's t distribution, as scipy.stats.t.cdf(x, df, loc=0, scale=1), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.cdf(1.0, 1.0) is 0.75.
 comptime FN_STATS_T_CDF = "stats.t.cdf"
 #: Survival function (1 - cdf) of Student's t distribution, as scipy.stats.t.sf(x, df, loc=0, scale=1), computed on the upper tail directly. Example: stats.t.sf(1.0, 1.0) is 0.25.

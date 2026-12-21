@@ -37,6 +37,7 @@ from autograd.tape import Tape, Tensor
 from autograd.losses import REDUCTION_SUM
 from autograd.nn_losses3_ops import LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, OP_NNL3_IGNORE_REMAP
 from autograd.ce_classes_body import nn_mean_over_kept  # lane w601a: the masked mean, in the class-code body's leaf
+from autograd.nn_losses3_ops import OP_NNL3_ZERO_WEIGHT_NAN  # lane w600a (S2): nll's kept targets of weight sum 0
 from checks.numerics import identical_div
 from core.cast_in import cast_w64_bits, label_kind_of
 from core.label_encode import LABEL_KIND_F64, LABEL_KIND_I64
@@ -104,21 +105,55 @@ def _constant[E: Exec](mut tape: Tape, mut ex: E, value: Float32) raises -> Tens
 
 
 def nn_masked_class_loss[E: Exec](
-    mut tape: Tape, mut ex: E, nll: Bool, reduction: Int, pred: Tensor, target: Tensor,
+    mut tape: Tape, mut ex: E, nll: Bool, reduction: Int, pred: Tensor, target: Tensor, weights: Int = 0,
+    classes: Int = 0,
 ) raises -> Tensor:
-    """cross_entropy (logits) or nll (log-probabilities, `nll`) of `pred` (B, classes) against one-hot rows
-    `target` (B, classes), an ignored sample's row all zero: -sum(log p * target), divided for 'mean' by the
-    kept rows (the sum of the target). The batch's curve word is the caller's (the fold word is disarmed)."""
+    """nll (`nll` True: log-probabilities) of `pred` (B, classes) against one-hot rows `target` (B, classes), an
+    ignored sample's row all zero: -sum(log p * target), divided for 'mean' by the kept rows (the sum of the target).
+    The batch's curve word is the caller's (the fold word is disarmed).
+
+    ONE CLASS CROSS-ENTROPY BODY (lane w600a, merging w601a): cross_entropy on logits with an ignored class or a
+    per-class weight is Tape.cross_entropy_classes (autograd/tape.mojo, the Session's and the top-level
+    cross_entropy's body; autograd/model.mojo model_loss calls it for a compiled fit); this function no longer
+    computes it and refuses `nll` False in words. What remains is nll_loss on log-probabilities the model already
+    produced (a log_softmax output layer), for which the fused op has no form: its terms are the target's picked
+    log-probabilities, not a softmax of logits.
+
+    PER-CLASS WEIGHTS (lane w600a, S2: compile(weight=), torch's CrossEntropyLoss / NLLLoss `weight`;
+    torch/nn/functional.py cross_entropy, aten LossNLL.cpp): `weights` the address of `classes` float32 words in the
+    executor's memory (uploaded once a fit; 0: none, the unweighted body above, unchanged word for word). Each target
+    row is scaled by its class's weight, W = target * w (a (1, C) row broadcast), so the loss is
+    -sum_i w[y_i] logp[i, y_i] ('sum') and that divided by sum_i w[y_i] over the kept targets ('mean'), torch's
+    weighted mean; an ignored row stays zero in W and adds to neither. Kept targets whose weights sum to 0 give
+    torch's values for 'mean': the loss NaN and a NaN gradient at each kept target (the mark of
+    OP_NNL3_ZERO_WEIGHT_NAN, as autograd/session_loss_options.mojo slo_class_loss adds it), an ignored row 0. Cost,
+    only for a weighted fit: one multiply a batch, and for 'mean' the mark's two launches."""
+    if not nll:
+        raise Error("RuntimeError: mojolearn core: the masked cross_entropy of logits is Tape.cross_entropy_classes")
     _ = tape.disarm_fold_word(pred)
     var logp = pred
-    if not nll:
-        logp = tape.log_softmax(ex, pred)
-    var weighted = tape.multiply(ex, logp, target)
+    var rows = target
+    var denom_rows = target
+    if weights != 0:
+        var w_row = tape.variable(ex, FP(unsafe_from_address=weights), 1, classes, False)
+        rows = tape.multiply(ex, target, w_row)
+        denom_rows = rows
+        if reduction != REDUCTION_SUM:
+            var weight_sum = tape.sum(ex, rows)
+            var n = tape.rows(pred) * tape.cols(pred)
+            var mark = tape.reserve(ex, n)
+            var m = Args()
+            m.p0 = tape.value_of(ex, weight_sum)
+            m.p1 = tape.value_of(ex, target)
+            m.p2 = mark
+            ex.launch[OP_NNL3_ZERO_WEIGHT_NAN](m, n)
+            rows = tape.add(ex, rows, tape.variable(ex, mark, tape.rows(pred), tape.cols(pred), False))
+    var weighted = tape.multiply(ex, logp, rows)
     var picked = tape.sum(ex, weighted)
     var total = tape.scale(ex, picked, Float32(-1))
     if reduction == REDUCTION_SUM:
         return total
-    var kept = tape.sum(ex, target)
+    var kept = tape.sum(ex, denom_rows)
     return nn_mean_over_kept(tape, ex, total, kept)
 
 
@@ -153,11 +188,13 @@ def nn_multi_margin_loss[E: Exec](
 
 def nn_loss3_model_loss[E: Exec](
     mut tape: Tape, mut ex: E, code: Int, reduction: Int, scalar: Float32, p: Int, pred: Tensor, target: Tensor,
+    weights: Int = 0, classes: Int = 0,
 ) raises -> Tensor:
     """The batch loss of this lane's codes (autograd/model.mojo model_loss reaches it past every older code):
     multi_margin (`scalar` its margin, `p` its exponent) and the masked cross_entropy and nll."""
     if code == LOSS_MULTI_MARGIN:
         return nn_multi_margin_loss(tape, ex, pred, target, scalar, p, reduction)
     if code == LOSS_CE_IGNORE or code == LOSS_NLL_IGNORE:
-        return nn_masked_class_loss(tape, ex, code == LOSS_NLL_IGNORE, reduction, pred, target)
+        # lane w600a (S2): compile(weight=)'s per-class weights (0: none), uploaded once a fit
+        return nn_masked_class_loss(tape, ex, code == LOSS_NLL_IGNORE, reduction, pred, target, weights, classes)
     raise Error("model: loss code " + String(code) + " is not a loss")

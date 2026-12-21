@@ -106,13 +106,16 @@ inline constexpr double R_EARTH = 6378137.0;
 inline constexpr double OMEGA_EARTH = 7.292115e-05;
 } // namespace astro
 
-namespace resample {
+namespace stats {
 /// Statistic names accepted by bootstrap and permutation_test, with their integer codes.
 inline constexpr std::array<std::pair<std::string_view, std::int64_t>, 6> STATISTICS = {{{"mean", 0LL}, {"std", 1LL}, {"quantile", 2LL}, {"pearson", 3LL}, {"diff_means", 4LL}, {"trimmed_mean", 5LL}}};
 /// Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
 inline constexpr std::array<std::pair<std::string_view, std::int64_t>, 3> METHODS = {{{"percentile", 0LL}, {"basic", 1LL}, {"bca", 2LL}}};
 /// Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
 inline constexpr std::array<std::pair<std::string_view, std::int64_t>, 3> ALTERNATIVES = {{{"two-sided", 0LL}, {"less", 1LL}, {"greater", 2LL}}};
+} // namespace stats
+
+namespace resample {
 /// Integrands accepted by monte_carlo_integrate, with their codes.
 inline constexpr std::array<std::pair<std::string_view, std::int64_t>, 3> INTEGRANDS = {{{"const", 0LL}, {"sum", 1LL}, {"product", 2LL}}};
 } // namespace resample
