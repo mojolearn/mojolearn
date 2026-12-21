@@ -171,6 +171,13 @@ comptime HDB_BLOCK_SAVED_SCALARS = MEMBER_BLOCK_FAMILY + 14
 #: lane w520-s3a: store_centers' centroids_ and medoids_ (k x d float32 each; AttributeError when not asked), by name
 comptime HDB_BLOCK_CENTROIDS = MEMBER_BLOCK_FAMILY + 15
 comptime HDB_BLOCK_MEDOIDS = MEMBER_BLOCK_FAMILY + 16
+#: lane w530-t16: gen_min_span_tree's minimum_spanning_tree_ (the hdbscan package's attribute: the minimum spanning
+#: tree of the mutual reachability graph, its to_numpy() columns from, to, distance), three blocks of n - 1 edges by
+#: name: int32, int32, float32, in the order the fit's dendrogram read them (by distance, then (lo, hi));
+#: AttributeError when the fit did not ask it
+comptime HDB_BLOCK_MST_FROM = MEMBER_BLOCK_FAMILY + 17
+comptime HDB_BLOCK_MST_TO = MEMBER_BLOCK_FAMILY + 18
+comptime HDB_BLOCK_MST_DISTANCE = MEMBER_BLOCK_FAMILY + 19
 #: THE STATE WALK (`_export` with MEMBER_BLOCK_BY_INDEX, `_import`): the scalars' walk form (the seven saved words,
 #: then rows and features), the blocks of a state without prediction data, and with it.
 comptime _WALK_SCALARS = 9
@@ -179,6 +186,9 @@ comptime _WALK_BLOCKS_PD = 15
 #: lane w520-s3a: store_centers' centroids_ and medoids_, walked after the blocks above (empty when not held); a walk
 #: saved before them has none, and its state then answers scikit-learn's AttributeError for both
 comptime _WALK_CENTERS = 2
+#: lane w530-t16: gen_min_span_tree's three MST blocks, walked after the centers (empty when not held); a walk saved
+#: before them has none, and its state then answers AttributeError for minimum_spanning_tree_
+comptime _WALK_MST = 3
 
 
 @always_inline
@@ -195,7 +205,9 @@ def _walk_block(index: Int) -> Int:
     return HDB_BLOCK_EXEMPLARS
 #: NEW words of THE C FORM: the door's ten, [10] the constructor's `device` was given (1) or None (0),
 #: [11] store_centers.
-comptime HDBSCAN_MEMBER_WORDS_C = 12  # lane w520-s3a: [11] store_centers (0 None, 1 centroid, 2 medoid, 3 both)
+comptime HDBSCAN_MEMBER_WORDS_C = 13  # lane w520-s3a: [11] store_centers (0 None, 1 centroid, 2 medoid, 3 both)
+#: lane w530-t16: [12] gen_min_span_tree (0 False, 1 True: the fit keeps its minimum spanning tree)
+comptime _HDB_WORD_MST = 12
 #: A query's default batch_size (the public functions' `batch_size=4096`, bindings/mojolearn/hdbscan.py:366, :421).
 comptime _BATCH_DEFAULT = 4096
 comptime _EST = "HDBSCAN"
@@ -233,6 +245,11 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
     # lane w520-s3a: store_centers' answers (k x d each; empty when not asked), written once per fit
     var centroids: List[Float32]
     var medoids: List[Float32]
+    # lane w530-t16: gen_min_span_tree's minimum spanning tree (n - 1 edges each; empty when not asked), moved out of
+    # the fit's scratch once per such fit
+    var mst_from: List[Int32]
+    var mst_to: List[Int32]
+    var mst_distance: List[Float32]
     var raw: List[Float32]
     var deaths: List[Float32]
     var selected: List[Int32]
@@ -266,6 +283,9 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.raw = List[Float32]()
         self.centroids = List[Float32]()
         self.medoids = List[Float32]()
+        self.mst_from = List[Int32]()
+        self.mst_to = List[Int32]()
+        self.mst_distance = List[Float32]()
         self.deaths = List[Float32]()
         self.selected = List[Int32]()
         self.offsets = List[Int32]()
@@ -296,6 +316,9 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.raw = List[Float32]()
         self.centroids = List[Float32]()
         self.medoids = List[Float32]()
+        self.mst_from = List[Int32]()
+        self.mst_to = List[Int32]()
+        self.mst_distance = List[Float32]()
         self.deaths = List[Float32]()
         self.selected = List[Int32]()
         self.offsets = List[Int32]()
@@ -328,6 +351,9 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.raw = List[Float32]()
         self.centroids = List[Float32]()
         self.medoids = List[Float32]()
+        self.mst_from = List[Int32]()
+        self.mst_to = List[Int32]()
+        self.mst_distance = List[Float32]()
         self.deaths = List[Float32]()
         self.selected = List[Int32]()
         self.offsets = List[Int32]()
@@ -345,7 +371,9 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit lane XG, wave 6): the slot gained `pending_fit` / `pending_prediction`; a new name, so no image built
 # with the V2 layout ever shares this store.
 # V4 (lane M-HDB, pass 3): the slot gained THE C FORM's fields (`owned` ... `notices`); a new name again.
-comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV6", 6, "HDBSCAN", _CHUNK, _INDEX_SPAN]
+# V7 (lane w530-t16): the slot gained gen_min_span_tree's `mst_from` / `mst_to` / `mst_distance`; name and version
+# moved together.
+comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV7", 7, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -510,7 +538,7 @@ def _export(slot: _Slot, call: _Call) raises:
         if not slot[].owned:
             raise Error("member ABI: an HDBSCAN state fitted by the door is not walked (its arrays are the door's)")
         var base = _WALK_BLOCKS_PD if len(slot[].prediction_plan) > 0 else _WALK_BLOCKS
-        var count = base + _WALK_CENTERS
+        var count = base + _WALK_CENTERS + _WALK_MST
         if block < 0 or block >= count:
             raise Error("member ABI: this HDBSCAN state has " + String(count) + " fitted blocks")
         call[].out_cols = count
@@ -526,6 +554,22 @@ def _export(slot: _Slot, call: _Call) raises:
             slot[].scalars[8] = Float64(slot[].features)
             call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _WALK_SCALARS, MEMBER_F64)
             call[].block = MEMBER_BLOCK_SCALARS
+            return
+        if block >= base + _WALK_CENTERS:
+            # lane w530-t16: gen_min_span_tree's three MST blocks, last (1 x (n - 1) each; empty when not held: `_import`
+            # takes them as absent)
+            var which = block - base - _WALK_CENTERS
+            var edges = len(slot[].mst_from)
+            var mst_name = HDB_BLOCK_MST_FROM + which
+            if edges == 0:
+                call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32 if which == 2 else MEMBER_I32)
+            elif which == 0:
+                call[].dst = MemberMatrix(Int(slot[].mst_from.unsafe_ptr()), 1, edges, MEMBER_I32)
+            elif which == 1:
+                call[].dst = MemberMatrix(Int(slot[].mst_to.unsafe_ptr()), 1, edges, MEMBER_I32)
+            else:
+                call[].dst = MemberMatrix(Int(slot[].mst_distance.unsafe_ptr()), 1, edges, MEMBER_F32)
+            call[].block = mst_name
             return
         if block >= base:
             # lane w520-s3a: store_centers' centroids_ then medoids_, last (k x d float32; an empty block when the fit
@@ -566,6 +610,20 @@ def _export(slot: _Slot, call: _Call) raises:
         var address = Int(slot[].centroids.unsafe_ptr()) if block == HDB_BLOCK_CENTROIDS else Int(
             slot[].medoids.unsafe_ptr())
         call[].dst = MemberMatrix(address if k > 0 else 0, k, d, MEMBER_F32)
+        call[].block = block
+        return
+    if block >= HDB_BLOCK_MST_FROM and block <= HDB_BLOCK_MST_DISTANCE:
+        # lane w530-t16: gen_min_span_tree's minimum_spanning_tree_ (the hdbscan package sets it only when asked)
+        var edges = len(slot[].mst_from)
+        if edges == 0:
+            raise Error("AttributeError: 'HDBSCAN' object has no attribute 'minimum_spanning_tree_' (fit with "
+                + "gen_min_span_tree=True to keep it)")
+        if block == HDB_BLOCK_MST_FROM:
+            call[].dst = MemberMatrix(Int(slot[].mst_from.unsafe_ptr()), 1, edges, MEMBER_I32)
+        elif block == HDB_BLOCK_MST_TO:
+            call[].dst = MemberMatrix(Int(slot[].mst_to.unsafe_ptr()), 1, edges, MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].mst_distance.unsafe_ptr()), 1, edges, MEMBER_F32)
         call[].block = block
         return
     if block == HDB_BLOCK_LABELS or block == HDB_BLOCK_CORE or block == HDB_BLOCK_PROBABILITIES:
@@ -942,11 +1000,21 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     var request = HdbscanFitRequest(VariantsSpan(call[].x.data, n * d), VariantsSpan(Int(labels.unsafe_ptr()), n),
         VariantsSpan(Int(core.unsafe_ptr()), n), VariantsSpan(Int(probs.unsafe_ptr()), n), options^)
     var plan = _fit_plan(slot, call, request)
+    # lane w530-t16: gen_min_span_tree (NEW word [12]) sizes the MST words the fit writes (n - 1 edges each); without
+    # it nothing is sized, written or kept (one compare per fit)
+    var want_mst = len(o) > _HDB_WORD_MST and o[_HDB_WORD_MST] != 0.0
+    if want_mst:
+        plan.storage[0].ask_mst(n)
     slot[].fitted = False
     slot[].clear_owned()
     slot[].fit_plan = List[HdbscanFitPlan]()
     slot[].prediction_plan = List[HdbscanPredictionPlan]()
     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
+    if want_mst:
+        # moved out of the fit's scratch into the state (no copy)
+        swap(slot[].mst_from, plan.storage[0].mst_from)
+        swap(slot[].mst_to, plan.storage[0].mst_to)
+        swap(slot[].mst_distance, plan.storage[0].mst_distance)
     # the host image's snapshot of X (`_fit_plan`: `capture_host_source`, a copy of the caller's X the host fit reads
     # and never writes), taken out of the plan as `_fit` drops it; with prediction_data it IS the state's `_raw_data`
     # below (audit lane AUDIT-P3-M-HDB: it was dropped and X copied a second time)
@@ -1134,10 +1202,27 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].centroids = taken^
         else:
             slot[].medoids = taken^
+    elif block >= HDB_BLOCK_MST_FROM and block <= HDB_BLOCK_MST_DISTANCE:
+        # lane w530-t16: gen_min_span_tree's MST blocks (THE STATE WALK's last three): n - 1 words whole, or empty (not
+        # held: the read answers AttributeError)
+        var mst_words = call[].x.rows * call[].x.cols
+        var edges = slot[].rows - 1
+        if mst_words > 0 and mst_words != edges:
+            raise Error("member ABI: an HDBSCAN state imports its minimum spanning tree as n_rows - 1 words per block ("
+                + String(edges) + "), not " + String(mst_words))
+        if block == HDB_BLOCK_MST_FROM:
+            slot[].mst_from = _take_i32(call, _walked_count(call, edges), "minimum_spanning_tree_ from")
+        elif block == HDB_BLOCK_MST_TO:
+            slot[].mst_to = _take_i32(call, _walked_count(call, edges), "minimum_spanning_tree_ to")
+        else:
+            slot[].mst_distance = _take_f32(call, _walked_count(call, edges), "minimum_spanning_tree_ distance")
     else:
         raise Error("member ABI: an HDBSCAN member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
+    if len(slot[].mst_to) != len(slot[].mst_from) or len(slot[].mst_distance) != len(slot[].mst_from):
+        # lane w530-t16: the three MST blocks are held together or not at all
+        raise Error("member ABI: a loaded HDBSCAN state holds all three minimum spanning tree blocks or none")
     var n = slot[].rows
     ref fs = slot[].fit_plan[0].storage[0]
     if len(slot[].options) > 7 and slot[].options[7] == 0.0:
@@ -1212,8 +1297,8 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
                 | MEMBER_CAN_IMPORT)
     if operation == MEMBER_OP_NEW:
-        # the door's ten words, or THE C FORM's twelve (the schema's derived word 10: the constructor's device given; [11]
-        # store_centers, lane w520-s3a)
+        # the door's ten words, or THE C FORM's thirteen (the schema's derived word 10: the constructor's device given;
+        # [11] store_centers, lane w520-s3a; [12] gen_min_span_tree, lane w530-t16)
         var count = HDBSCAN_MEMBER_WORDS_C if call[].param_count == HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
         var words = _words(call, count, "member")
         if Int(words[0]) != HDBSCAN_MEMBER_KIND:
