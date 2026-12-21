@@ -536,9 +536,9 @@ def _band_roots(src: DW, n: Int, wo: D64, dst: DW, tmp: DW):
 
 
 @always_inline
-def poly_into(roots: DW, n: Int, a: DW, dst: DW, scale: D64, scaled: Bool):
-    """numpy.poly's coefficients (leading 1) as the real parts: a = [1]; for each root r in order, a = convolve(a,
-    [1, -r]) in place from the top (new_i = a_i + (-r) a_{i-1}). dst[i] = re(a_i), times `scale` when `scaled`."""
+def poly_build(roots: DW, n: Int, a: DW):
+    """numpy.poly's complex coefficients (leading 1) into a (n + 1 complex words): a = [1]; for each root r in order,
+    a = convolve(a, [1, -r]) in place from the top (new_i = a_i + (-r) a_{i-1})."""
     cw_set(a, 0, CW(D64_ONE, D64_ZERO))
     var length = 1
     for j in range(n):  # the roots
@@ -549,6 +549,13 @@ def poly_into(roots: DW, n: Int, a: DW, dst: DW, scale: D64, scaled: Bool):
             cw_set(a, i, cw_add(cw_get(a, i), cw_mul(nr, cw_get(a, i - 1))))
             i -= 1
         length += 1
+
+
+@always_inline
+def poly_into(roots: DW, n: Int, a: DW, dst: DW, scale: D64, scaled: Bool):
+    """numpy.poly's coefficients (leading 1) as the real parts (`poly_build`): dst[i] = re(a_i), times `scale` when
+    `scaled`."""
+    poly_build(roots, n, a)
     for i in range(n + 1):  # the coefficients
         dst[i] = dmul(scale, a[2 * i]) if scaled else a[2 * i]
 
@@ -654,6 +661,35 @@ def _idx_worst(p: DW, n: Int) -> Int:
     return best
 
 
+@always_inline
+def _worst_key(c: CW, analog: Bool) -> D64:
+    """The "worst" key of a pole: |1 - |p|| (digital: the closest to the unit circle) or |re p| (analog: the closest
+    to the imaginary axis), as scipy.signal.zpk2sos's idx_worst."""
+    if analog:
+        return dabs(c.re)
+    return _dist_worst(c)
+
+
+def _idx_worst_of(p: DW, n: Int, analog: Bool) -> Int:
+    """argmin of the worst key over the poles; TIE -> the lowest index (digital: `_idx_worst`)."""
+    if not analog:
+        return _idx_worst(p, n)
+    var best = 0
+    var bv = _worst_key(cw_get(p, 0), True)
+    for i in range(1, n):  # the poles
+        var v = _worst_key(cw_get(p, i), True)
+        if dlt(v, bv):
+            bv = v
+            best = i
+    return best
+
+
+#: zpk2sos's pairings (scipy.signal.zpk2sos `pairing`; None is 'nearest' for a digital filter, 'minimal' for an analog
+#: one, decided by the entry)
+comptime ZP_NEAREST = 0
+comptime ZP_KEEP_ODD = 1
+comptime ZP_MINIMAL = 2
+
 comptime _NEAR_ANY = 0
 comptime _NEAR_REAL = 1
 comptime _NEAR_COMPLEX = 2
@@ -687,9 +723,13 @@ def _section(sos: DW, si: Int, zz: DW, nzz: Int, pp: DW, npp: Int, a: DW, coef: 
         sos[si * 6 + 6 - (npp + 1) + i] = coef[i]
 
 
-def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int, ws: DW, mut nsec: Int) -> Int:
-    """scipy.signal.zpk2sos(z, p, k, pairing='nearest') of a digital design into sos (nsec x 6 words); z and p are
-    consumed. ws: the scratch of `_cplxreal` (4 r complex words) and of `_section`."""
+def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int, ws: DW, mut nsec: Int,
+                  pairing: Int = ZP_NEAREST, analog: Bool = False) -> Int:
+    """scipy.signal.zpk2sos(z, p, k, pairing, analog=analog) into sos (nsec x 6 words); z and p are consumed (each
+    `r` complex slots: max(len(z), len(p)) + 2). ws: the scratch of `_cplxreal` (4 r complex words) and of
+    `_section`. pairing ZP_NEAREST / ZP_KEEP_ODD pad the shorter list with zeros at the origin (ZP_NEAREST also an odd
+    count to even); ZP_MINIMAL pads nothing (len(p) >= len(z), the entry's refusal). The designs call it digital and
+    'nearest' (the public zpk2sos: lane w530-t15 added the other pairings and the analog form, scipy's branches)."""
     var nz = nz_in
     var np = np_in
     var w = ws
@@ -702,26 +742,34 @@ def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int,
     var coef = sp + 4
     if nz == 0 and np == 0:
         nsec = 1
-        sos[0] = k
-        sos[1] = D64_ZERO
-        sos[2] = D64_ZERO
-        sos[3] = D64_ONE
-        sos[4] = D64_ZERO
-        sos[5] = D64_ZERO
+        for i in range(6):  # the one section's words
+            sos[i] = D64_ZERO
+        if analog:
+            sos[2] = k
+            sos[5] = D64_ONE
+        else:
+            sos[0] = k
+            sos[3] = D64_ONE
         return DS_OK
+    var minimal = pairing == ZP_MINIMAL
+    if minimal and np < nz:
+        return DS_NO_PAIR
     var origin = CW(D64_ZERO, D64_ZERO)
-    while np < nz:  # pad the poles with zeros at the origin
-        cw_set(p, np, origin)
-        np += 1
-    while nz < np:  # pad the zeros with zeros at the origin
-        cw_set(z, nz, origin)
-        nz += 1
-    nsec = (np + 1) // 2
-    if np % 2 == 1:
-        cw_set(p, np, origin)
-        np += 1
-        cw_set(z, nz, origin)
-        nz += 1
+    if minimal:
+        nsec = (np + 1) // 2
+    else:
+        while np < nz:  # pad the poles with zeros at the origin
+            cw_set(p, np, origin)
+            np += 1
+        while nz < np:  # pad the zeros with zeros at the origin
+            cw_set(z, nz, origin)
+            nz += 1
+        nsec = (np + 1) // 2
+        if np % 2 == 1 and pairing == ZP_NEAREST:
+            cw_set(p, np, origin)
+            np += 1
+            cw_set(z, nz, origin)
+            nz += 1
     var cz = 0
     var st = _cplxreal(z, nz, w, t1, t2, t3, cz)
     if st != DS_OK:
@@ -736,19 +784,31 @@ def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int,
         sos[i] = D64_ZERO
     var si = nsec - 1
     while si >= 0:  # the sections, the "worst" poles last (serial by nature: each pairing reads what the last left)
-        var worst = _idx_worst(p, np)
+        var worst = _idx_worst_of(p, np, analog)
         var p1 = _pop(p, np, worst)
         if cw_is_real(p1) and _count_real(p, np) == 0:
             # special case (1): the last remaining real pole
-            var zi = _nearest(z, nz, p1, _NEAR_REAL)
-            if zi < 0:
-                return DS_NO_PAIR
-            var z1 = _pop(z, nz, zi)
-            cw_set(sz, 0, z1)
-            cw_set(sz, 1, origin)
-            cw_set(sp, 0, p1)
-            cw_set(sp, 1, origin)
-            _section(sos, si, sz, 2, sp, 2, poly, coef)
+            if not minimal:
+                var zi = _nearest(z, nz, p1, _NEAR_REAL)
+                if zi < 0:
+                    return DS_NO_PAIR
+                var z1 = _pop(z, nz, zi)
+                cw_set(sz, 0, z1)
+                cw_set(sz, 1, origin)
+                cw_set(sp, 0, p1)
+                cw_set(sp, 1, origin)
+                _section(sos, si, sz, 2, sp, 2, poly, coef)
+            elif nz > 0:
+                # 'minimal': one real zero over the one real pole
+                var zi = _nearest(z, nz, p1, _NEAR_REAL)
+                if zi < 0:
+                    return DS_NO_PAIR
+                cw_set(sz, 0, _pop(z, nz, zi))
+                cw_set(sp, 0, p1)
+                _section(sos, si, sz, 1, sp, 1, poly, coef)
+            else:
+                cw_set(sp, 0, p1)
+                _section(sos, si, sz, 0, sp, 1, poly, coef)
         elif np + 1 == nz and not cw_is_real(p1) and _count_real(p, np) == 1 and _count_real(z, nz) == 1:
             # special case (2): one real pole and one real zero left; pair with a complex zero
             var zi = _nearest(z, nz, p1, _NEAR_COMPLEX)
@@ -769,7 +829,7 @@ def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int,
                 for i in range(np):  # the poles
                     var c = cw_get(p, i)
                     if cw_is_real(c):
-                        var v = _dist_worst(c)
+                        var v = _worst_key(c, analog)
                         if best < 0 or dlt(v, bv):
                             best = i
                             bv = v
@@ -804,6 +864,146 @@ def zpk2sos_words(z: DW, nz_in: Int, p: DW, np_in: Int, k: D64, sos: DW, r: Int,
     for i in range(3):  # the gain in the first section
         sos[i] = dmul(sos[i], k)
     return DS_OK
+
+
+# ---------------------------------------------------------------- zpk2tf, sos2tf (the public conversions, lane w530-t15)
+# zpk2tf: one unit per numerator row and one for the denominator (`zpk2tf_unit`), each numpy.poly of its roots
+# (`poly_build`, the designs' own polynomial), real when the roots come in conjugate pairs (numpy.poly's test:
+# the sorted imaginary parts equal the sorted imaginary parts of the conjugates, compared exactly), the numerator
+# times k. THE WORDS: input x = z (rows x nz complex), p (np complex), k (nk real: 1, or one per row); output
+# y = [rows + 1 complex flags (the rows', then the denominator's)], then b (rows x (nz + 1) complex), a (np + 1
+# complex); scratch per unit `zpk2tf_ws_words(nz, np)`.
+# sos2tf: one unit for b (each section's words 0 .. 2) and one for a (3 .. 5) (`sos2tf_unit`): numpy.polymul of the
+# sections in order, each factor first stripped of its leading zeros (scipy's _poly1d; all zeros -> [0]), the product
+# formed in place from the top, each word the sum over the factor's taps ascending. Output y = [len(b), len(a)], then
+# b and a, each 2 n_sections + 1 words reserved.
+
+
+@always_inline
+def zpk2sos_slots(nz: Int, np: Int) -> Int:
+    """r, the complex slots of each root list zpk2sos pads into."""
+    return max(nz, np) + 2
+
+
+@always_inline
+def zpk2sos_ws_words(nz: Int, np: Int) -> Int:
+    """Scratch words of the public zpk2sos unit: z and p copied (r complex each: `zpk2sos_words` consumes them),
+    then `zpk2sos_words`' own."""
+    var r = zpk2sos_slots(nz, np)
+    return 4 * r + 8 * r + 2 * (r + 1) + 16
+
+
+def zpk2sos_unit(x: DW, nz: Int, np: Int, pairing: Int, analog: Bool, dst: DW, ws: DW) -> Int:
+    """The public zpk2sos (one unit: serial by nature, each pairing reads the roots the last one left): x = z (nz
+    complex), p (np complex), k; dst = [n_sections], then n_sections x 6 words (6 r reserved). The status."""
+    var r = zpk2sos_slots(nz, np)
+    var z = ws
+    var p = ws + 2 * r
+    for i in range(2 * r):  # the copies, zero-filled past the roots
+        z[i] = x[i] if i < 2 * nz else D64_ZERO
+        p[i] = x[2 * nz + i] if i < 2 * np else D64_ZERO
+    var nsec = 0
+    var st = zpk2sos_words(z, nz, p, np, x[2 * nz + 2 * np], dst + 1, r, ws + 4 * r, nsec, pairing, analog)
+    dst[0] = UInt64(nsec)
+    return st
+
+
+@always_inline
+def zpk2tf_ws_words(nz: Int, np: Int) -> Int:
+    """Scratch words of one zpk2tf unit: the polynomial (m + 1 complex) and the sorted imaginary parts (m)."""
+    var m = max(nz, np)
+    return 3 * m + 2
+
+
+@always_inline
+def roots_conjugate(v: DW, n: Int, tmp: DW) -> Bool:
+    """numpy.poly's test that roots v[0:n] come in conjugate pairs (module note); tmp: n words."""
+    for i in range(n):  # the imaginary parts
+        tmp[i] = v[2 * i + 1]
+    for i in range(1, n):  # insertion sort, ascending (a filter has a few dozen roots at most)
+        var x = tmp[i]
+        var j = i - 1
+        while j >= 0 and dgt(tmp[j], x):  # the insertion walk
+            tmp[j + 1] = tmp[j]
+            j -= 1
+        tmp[j + 1] = x
+    for i in range(n):  # sort(im) == sort(-im), i.e. reversed and negated
+        if not deq(tmp[i], dneg(tmp[n - 1 - i])):
+            return False
+    return True
+
+
+@always_inline
+def zpk2tf_unit(u: Int, x: DW, rows: Int, nz: Int, np: Int, nk: Int, dst: DW, ws: DW):
+    """Unit u < rows: numerator row u (k_u numpy.poly(z_u)); unit rows: the denominator numpy.poly(p). Its complex
+    flag and its coefficients into dst (module note); a real result has +0 imaginary words."""
+    var w = ws + u * zpk2tf_ws_words(nz, np)
+    var m = max(nz, np)
+    var tmp = w + 2 * (m + 1)
+    var den = u == rows
+    var n = np if den else nz
+    var roots = (x + 2 * rows * nz) if den else (x + 2 * u * nz)
+    poly_build(roots, n, w)
+    var cplx = not roots_conjugate(roots, n, tmp)
+    dst[u] = UInt64(1 if cplx else 0)
+    var at = (rows + 1) + (2 * rows * (nz + 1) if den else 2 * u * (nz + 1))
+    var k = D64_ONE
+    if not den:
+        k = x[2 * rows * nz + 2 * np + (u if nk > 1 else 0)]
+    for i in range(n + 1):  # the coefficients
+        var re = w[2 * i]
+        var im = w[2 * i + 1]
+        if den:
+            dst[at + 2 * i] = re
+            dst[at + 2 * i + 1] = im if cplx else D64_ZERO
+        elif cplx:
+            dst[at + 2 * i] = dmul(re, k)
+            dst[at + 2 * i + 1] = dmul(im, k)
+        else:
+            dst[at + 2 * i] = dmul(k, re)
+            dst[at + 2 * i + 1] = D64_ZERO
+
+
+@always_inline
+def sos2tf_unit(which: Int, sos: DW, nsec: Int, dst: DW):
+    """Unit 0: b, unit 1: a (module note) into dst[2 + which (2 nsec + 1) ..], its length into dst[which]."""
+    var acc = dst + 2 + which * (2 * nsec + 1)
+    acc[0] = D64_ONE
+    var length = 1
+    for s in range(nsec):  # driver-loop: over the sections, in order
+        # the accumulated factor stripped of its leading zeros (scipy's _poly1d of a1)
+        var lead = 0
+        while lead < length - 1 and deq(acc[lead], D64_ZERO):  # the leading zeros
+            lead += 1
+        if lead > 0:
+            for i in range(length - lead):  # the shift down
+                acc[i] = acc[i + lead]
+            length -= lead
+        # the section's factor, stripped the same way (all zeros: [0])
+        var c0 = sos[6 * s + 3 * which]
+        var c1 = sos[6 * s + 3 * which + 1]
+        var c2 = sos[6 * s + 3 * which + 2]
+        var lc = 3
+        if deq(c0, D64_ZERO):
+            c0 = c1
+            c1 = c2
+            lc = 2
+            if deq(c0, D64_ZERO):
+                c0 = c1
+                lc = 1
+        var new_len = length + lc - 1
+        var i = new_len - 1
+        while i >= 0:  # the product's words, from the top (in place: each reads only words at or below it)
+            var v = D64_ZERO
+            for mm in range(lc):  # the factor's taps, ascending
+                var j = i - mm
+                if j >= 0 and j < length:
+                    var c = c0 if mm == 0 else (c1 if mm == 1 else c2)
+                    v = dadd(v, dmul(acc[j], c))
+            acc[i] = v
+            i -= 1
+        length = new_len
+    dst[which] = UInt64(length)
 
 
 def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: Int, analog: Bool, ftype: Int,
