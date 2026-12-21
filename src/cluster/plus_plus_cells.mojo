@@ -467,6 +467,10 @@ trait KmeansPlusPlusOps(Movable):
         """out[i, j] = squared distance of a[i] and b[j] (`sqdist_cell`)."""
         ...
 
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
+        """Every scratch buffer the loop over picks needs, made once before it (the host columns: nothing)."""
+        ...
+
     def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         """pot[0..1] = the fold of closest (times w when w >= 0): `kpp_pot0_host`'s words."""
         ...
@@ -512,6 +516,7 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     var closest = ops.alloc(m)
     ops.sqdist(cslot, 1, xs, m, d, closest)
     var pot = ops.alloc(2)
+    ops.kpp_prepare(m, n_trials)  # every scratch buffer of the loop over picks, once (the device columns)
     ops.kpp_pot0(closest, ws, m, pot)
     var dc_s = ops.alloc(n_trials * m)
     for c in range(1, k):  # driver-loop: over the k picks (serial by nature: each reads the last pick's distances)
@@ -615,6 +620,10 @@ struct KmeansPlusPlusHostOps(KmeansPlusPlusOps):
             sqdist_cell(pa, na, pb, nb, d, po, t)
 
         host_cells(body, na * nb, 3 * d)
+
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
+        """Every scratch buffer the loop over picks needs, made once before it (the host columns: nothing)."""
+        pass
 
     def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         kpp_pot0_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(pot))

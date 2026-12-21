@@ -28,6 +28,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from cluster.plus_plus_cells import sq_dist_rows, sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
 from x_cluster.kpp_device import (
     sqdist_enqueue, gather_rows_enqueue, ff_fold_enqueue, kpp_pot0_enqueue, kpp_draw_search_enqueue, kpp_choose_enqueue,
+    KppWork,
 )
 from x_cluster.bodies import (
     FPtr,
@@ -1466,6 +1467,8 @@ struct DeviceOps(ClusterOps):
     var mom_scaled: DeviceBuffer[DType.float32]
     var mom_nk: DeviceBuffer[DType.float32]
     var mom_n: List[Int]
+    var kpp_work: List[KppWork]
+    """lane w520-s3a: the k-means++ seeding's loop buffers, made once per seeding (`kpp_prepare`)."""
 
     def __init__(out self) raises:
         self.ctx = x_cluster_ctx()
@@ -1487,6 +1490,7 @@ struct DeviceOps(ClusterOps):
         self.mom_scaled = self.ctx.enqueue_create_buffer[DType.float32](1)
         self.mom_nk = self.ctx.enqueue_create_buffer[DType.float32](1)
         self.mom_n = [0, 0, 0, 0]
+        self.kpp_work = List[KppWork]()
 
     def __del__(deinit self):
         # the buffers and the pending sources die with this value: drain first
@@ -3402,10 +3406,17 @@ struct DeviceOps(ClusterOps):
     # lane w520-s3a: the k-means++ seeding's three steps (x_cluster/kpp_device.mojo, the rule's cells in
     # cluster/plus_plus_cells.mojo): the potential, the candidates and the picks stay on the device, no read-back per
     # pick (the tuned no-sync form KMeans's KMEANS_FAST_PP_NOSYNC won)
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
+        self._ph0()
+        self.kpp_work = List[KppWork]()
+        self.kpp_work.append(KppWork(self.ctx, m, nt))  # every buffer of the loop over picks, once
+        self._ph1("kpp_prepare")
+
     def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         self._ph0()
         var pc = self._fp(closest)
-        kpp_pot0_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(pot), self.f)
+        kpp_pot0_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(pot),
+                         self.kpp_work[0])
         self._ph1("kpp_pot0")
 
     def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
@@ -3413,7 +3424,7 @@ struct DeviceOps(ClusterOps):
         self._ph0()
         var pc = self._fp(closest)
         kpp_draw_search_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(us), pick, nt,
-                                self._fp(pot), self._ip(ids), self.f)
+                                self._fp(pot), self._ip(ids), self.kpp_work[0])
         self._ph1("kpp_draw_search")
 
     def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
@@ -3421,7 +3432,7 @@ struct DeviceOps(ClusterOps):
         self._ph0()
         var pc = self._fp(closest)
         kpp_choose_enqueue(self.ctx, self._fp(dc), pc, self._fp(w) if w >= 0 else pc, w >= 0, nt, m, self._ip(ids),
-                           self._fp(pot), self._ip(picks), c, self.f, self.i)
+                           self._fp(pot), self._ip(picks), c, self.kpp_work[0])
         self._ph1("kpp_choose")
 
 

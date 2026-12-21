@@ -219,22 +219,92 @@ def _kpp_take_kernel(dc: FPtr, closest: FPtr, m: Int32, best: IPtr):
         kpp_take_cell(dc + Int(best[0]) * Int(m), closest, j)
 
 
+struct KppWork(Copyable, Movable):
+    """Every scratch buffer of one seeding's loop over picks, made ONCE before it (as KMEANS_FAST_PP_NOSYNC's form
+    made its candidates / costs / scan buffers once) and reused by every pick: the fold's partial totals per level
+    (level 0 also the search's chunk totals), the candidates' potentials (hi then lo, 2 x n_trials), the chosen
+    candidate's index, and a zero word for an empty fold. Reuse is ordered by the one stream: a launch that reads a
+    buffer is queued before the next launch that rewrites it. Lives in the ops value until its seeding drained."""
+    var lh: List[DeviceBuffer[DType.float32]]
+    var ll: List[DeviceBuffer[DType.float32]]
+    var pots: DeviceBuffer[DType.float32]
+    var best: DeviceBuffer[DType.int32]
+    var zero: DeviceBuffer[DType.float32]
+
+    def __init__(out self, ctx: DeviceContext, m: Int, nt: Int) raises:
+        self.lh = List[DeviceBuffer[DType.float32]]()
+        self.ll = List[DeviceBuffer[DType.float32]]()
+        var nch = max((m + FOLD_CHUNK - 1) // FOLD_CHUNK, 1)
+        self.lh.append(ctx.enqueue_create_buffer[DType.float32](nch))
+        self.ll.append(ctx.enqueue_create_buffer[DType.float32](nch))
+        while nch > 1:  # driver-loop: over the fold's levels (log_1024 m sizes)
+            nch = (nch + FOLD_CHUNK - 1) // FOLD_CHUNK
+            if nch > 1:
+                self.lh.append(ctx.enqueue_create_buffer[DType.float32](nch))
+                self.ll.append(ctx.enqueue_create_buffer[DType.float32](nch))
+        self.pots = ctx.enqueue_create_buffer[DType.float32](2 * max(nt, 1))
+        self.best = ctx.enqueue_create_buffer[DType.int32](1)
+        self.zero = ctx.enqueue_create_buffer[DType.float32](1)
+        ctx.enqueue_memset(self.zero, Float32(0))
+
+    def h(mut self, level: Int) -> FPtr:
+        return self.lh[level].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def l(mut self, level: Int) -> FPtr:
+        return self.ll[level].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def ff_fold_work_enqueue(ctx: DeviceContext, mode: Int, pa: FPtr, pb: FPtr, pc: FPtr, n: Int, oh: FPtr, ol: FPtr,
+                         idx: Int, mut work: KppWork) raises:
+    """`ff_fold_enqueue`'s launches (the same kernels, grids and order, so the same words) with its partial totals in
+    the seeding's preallocated level buffers: no allocation. `n` is at most the m `work` was made for."""
+    if n <= 0:
+        var z = work.zero.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[ff_chunk_kernel](
+            Int32(FM_VAL), z, z, z, Int32(0), oh, ol, Int32(idx), grid_dim=1, block_dim=RTPB,
+        )
+        return
+    var nch = (n + FOLD_CHUNK - 1) // FOLD_CHUNK
+    var md = mode
+    var a = pa
+    var b = pb
+    var c = pc
+    var cnt = n
+    var level = 0
+    while True:  # driver-loop: over the fold's levels (log_1024 n passes)
+        if nch == 1:
+            ctx.enqueue_function[ff_chunk_kernel](
+                Int32(md), a, b, c, Int32(cnt), oh, ol, Int32(idx), grid_dim=1, block_dim=RTPB,
+            )
+            return
+        var th = work.h(level)
+        var tl = work.l(level)
+        ctx.enqueue_function[ff_chunk_kernel](
+            Int32(md), a, b, c, Int32(cnt), th, tl, Int32(0), grid_dim=nch, block_dim=RTPB,
+        )
+        md = FM_FF
+        a = th
+        b = tl
+        c = th
+        cnt = nch
+        nch = (nch + FOLD_CHUNK - 1) // FOLD_CHUNK
+        level += 1
+
+
 def kpp_pot0_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m: Int, pot: FPtr,
-                     mut scratch: List[DeviceBuffer[DType.float32]]) raises:
+                     mut work: KppWork) raises:
     """pot[0..1] = the fold of closest (times pw when weighted), enqueued (`kpp_pot0_host`'s words)."""
-    ff_fold_enqueue(ctx, FM_PROD if weighted else FM_VAL, pc, pw, pc, m, pot, pot + 1, 0, scratch)
+    ff_fold_work_enqueue(ctx, FM_PROD if weighted else FM_VAL, pc, pw, pc, m, pot, pot + 1, 0, work)
 
 
 def kpp_draw_search_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bool, m: Int, us: FPtr, pick: Int,
-                            nt: Int, pot: FPtr, pids: IPtr, mut scratch: List[DeviceBuffer[DType.float32]]) raises:
-    """ids[t] = the row draw t of pick `pick` lands on, enqueued: the chunk totals (`ff_chunk_kernel`), then one thread
-    per draw (`kpp_draw_search_host`'s words). Nothing read back."""
+                            nt: Int, pot: FPtr, pids: IPtr, mut work: KppWork) raises:
+    """ids[t] = the row draw t of pick `pick` lands on, enqueued: the chunk totals (`ff_chunk_kernel`, into the level-0
+    buffers), then one thread per draw (`kpp_draw_search_host`'s words). Nothing allocated, nothing read back."""
     var mode = FM_PROD if weighted else FM_VAL
     var nch = (m + FOLD_CHUNK - 1) // FOLD_CHUNK
-    scratch.append(ctx.enqueue_create_buffer[DType.float32](max(nch, 1)))
-    var th = scratch[len(scratch) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    scratch.append(ctx.enqueue_create_buffer[DType.float32](max(nch, 1)))
-    var tl = scratch[len(scratch) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var th = work.h(0)
+    var tl = work.l(0)
     ctx.enqueue_function[ff_chunk_kernel](
         Int32(mode), pc, pw, pc, Int32(m), th, tl, Int32(0), grid_dim=nch, block_dim=RTPB,
     )
@@ -245,16 +315,13 @@ def kpp_draw_search_enqueue(ctx: DeviceContext, pc: FPtr, pw: FPtr, weighted: Bo
 
 
 def kpp_choose_enqueue(ctx: DeviceContext, dc: FPtr, pc: FPtr, pw: FPtr, weighted: Bool, nt: Int, m: Int,
-                       pids: IPtr, pot: FPtr, picks: IPtr, c: Int, mut scratch: List[DeviceBuffer[DType.float32]],
-                       mut iscratch: List[DeviceBuffer[DType.int32]]) raises:
-    """The pick's candidates' potentials (one fold each), the first strict minimum chosen, taken and recorded, all
-    enqueued (`kpp_choose_host`'s words). Nothing read back."""
-    scratch.append(ctx.enqueue_create_buffer[DType.float32](2 * max(nt, 1)))
-    var ph = scratch[len(scratch) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+                       pids: IPtr, pot: FPtr, picks: IPtr, c: Int, mut work: KppWork) raises:
+    """The pick's candidates' potentials (one fold each, into the preallocated potentials), the first strict minimum
+    chosen, taken and recorded, all enqueued (`kpp_choose_host`'s words). Nothing allocated, nothing read back."""
+    var ph = work.pots.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     for t in range(nt):  # small-loop(nt: the pick's candidates, one fold launch each)
-        ff_fold_enqueue(ctx, FM_WMIN if weighted else FM_MIN, dc + t * m, pc, pw, m, ph, ph + nt, t, scratch)
-    iscratch.append(ctx.enqueue_create_buffer[DType.int32](1))
-    var best = iscratch[len(iscratch) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ff_fold_work_enqueue(ctx, FM_WMIN if weighted else FM_MIN, dc + t * m, pc, pw, m, ph, ph + nt, t, work)
+    var best = work.best.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[_kpp_choose_kernel](  # small-launch(1: the argmin over 2 + log(k) potentials)
         ph, ph + nt, Int32(nt), pids, pot, picks, Int32(c), best, grid_dim=1, block_dim=32,
     )
@@ -268,8 +335,7 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
     var ctx: DeviceContext
     var f: List[DeviceBuffer[DType.float32]]
     var i: List[DeviceBuffer[DType.int32]]
-    var scratch: List[DeviceBuffer[DType.float32]]
-    var iscratch: List[DeviceBuffer[DType.int32]]
+    var work: List[KppWork]
     var pend: List[List[Float32]]
     var pend_i: List[List[Int32]]
 
@@ -277,8 +343,7 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
         self.ctx = ctx.copy()
         self.f = List[DeviceBuffer[DType.float32]]()
         self.i = List[DeviceBuffer[DType.int32]]()
-        self.scratch = List[DeviceBuffer[DType.float32]]()
-        self.iscratch = List[DeviceBuffer[DType.int32]]()
+        self.work = List[KppWork]()
         self.pend = List[List[Float32]]()
         self.pend_i = List[List[Int32]]()
 
@@ -290,8 +355,6 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
 
     def _sync(mut self) raises:
         self.ctx.synchronize()
-        self.scratch = List[DeviceBuffer[DType.float32]]()
-        self.iscratch = List[DeviceBuffer[DType.int32]]()
         self.pend = List[List[Float32]]()
         self.pend_i = List[List[Int32]]()
 
@@ -354,18 +417,23 @@ struct KmeansPlusPlusDeviceOps(KmeansPlusPlusOps):
     def sqdist(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, dst: Int) raises:
         sqdist_enqueue(self.ctx, self._fp(a), na, self._fp(b), nb, d, self._fp(dst))
 
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
+        """The seeding's loop buffers, made once before the loop over picks (`KppWork`)."""
+        self.work = List[KppWork]()
+        self.work.append(KppWork(self.ctx, m, nt))
+
     def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         var pc = self._fp(closest)
-        kpp_pot0_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(pot), self.scratch)
+        kpp_pot0_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(pot), self.work[0])
 
     def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
                         ids: Int) raises:
         var pc = self._fp(closest)
         kpp_draw_search_enqueue(self.ctx, pc, self._fp(w) if w >= 0 else pc, w >= 0, m, self._fp(us), pick, nt,
-                                self._fp(pot), self._ip(ids), self.scratch)
+                                self._fp(pot), self._ip(ids), self.work[0])
 
     def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
                    c: Int) raises:
         var pc = self._fp(closest)
         kpp_choose_enqueue(self.ctx, self._fp(dc), pc, self._fp(w) if w >= 0 else pc, w >= 0, nt, m, self._ip(ids),
-                           self._fp(pot), self._ip(picks), c, self.scratch, self.iscratch)
+                           self._fp(pot), self._ip(picks), c, self.work[0])

@@ -1657,6 +1657,9 @@ struct HostOps(ClusterOps):
 
     # lane w520-s3a: the k-means++ seeding's host primitives are the cluster leaf's bodies (cluster/plus_plus_cells.mojo),
     # which KMeans's host column runs too: one host body each, no slot read back inside the loop over picks
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
+        pass  # the host column keeps its few per-pick words in the leaf bodies
+
     def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
         kpp_pot0_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(pot))
 
