@@ -39,6 +39,7 @@ tridiagonal_eigen
 special
 fingerprints
 preprocessing
+text_features
 single_cell_preprocessing
 numeric_modes
 verify

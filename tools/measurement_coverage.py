@@ -305,6 +305,27 @@ NOT_MEASURED = (
      "no estimator of its own): the breadth-first levels of one source, the same entry and arcs as "
      "sparse.csgraph.dijkstra(unweighted=True, indices=source), whose arcs the isomap lane times; one level pass per "
      "depth, no opponent cell on the board's terms (lane w530-t7)"),
+    # lane w550-a17: scikit-learn's text feature extraction and hashers (family TEXT_FEATURES): host string work by
+    # nature (analysis, vocabulary, hashing) on the tokenizer's code; the board holds no text dataset to time them on
+    ("mojolearn.feature_extraction.text.CountVectorizer", "text analysis and counting on the host's cores (strings); "
+     "no board dataset is a text corpus (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.TfidfVectorizer", "CountVectorizer's counts then TfidfTransformer's body; no "
+     "board dataset is a text corpus (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.HashingVectorizer", "text analysis and MurmurHash3 columns on the host's cores, "
+     "then the Normalizer's row body; no board dataset is a text corpus (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.TfidfTransformer", "one pass over a count matrix's stored values (idf, the row "
+     "norms: the Normalizer's body); no board dataset is a count matrix of documents (lane w550-a17)"),
+    ("mojolearn.feature_extraction.FeatureHasher", "string features hashed on the host (MurmurHash3); no board dataset "
+     "is a list of feature mappings (lane w550-a17)"),
+    ("mojolearn.feature_extraction.DictVectorizer", "feature mappings to columns on the host (strings); no board "
+     "dataset is a list of feature mappings (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.strip_accents_unicode", "one string's NFKD and mark removal; no compute a "
+     "board times (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.strip_accents_ascii", "one string's NFKD and ASCII filter; no compute a board "
+     "times (lane w550-a17)"),
+    ("mojolearn.feature_extraction.text.strip_tags", "one string's tag scan; no compute a board times "
+     "(lane w550-a17)"),
+    ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
