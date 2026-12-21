@@ -543,12 +543,12 @@
         "refusal": {"text": "ValueError: worker host requires str; Python string hooks are not accepted"}}
      ]},
     {"name": "p1c2_distributed_part",
-     "fixture": "capi/tests/smoke_p1c2.h:305-378 (5962180d95) p1c2_distributed_part: in a Session(record False), x = tensor 4 x 2 [1, 0, 0, 1, 1, 1, 0.5, -0.5], w 2 x 1 [0.5, -0.25], b 1 x 1 [0]; o = linear(x, w, b, None); capture([x], [o]) -> a Program; optimizer('sgd', lr 0.125); Program.distribute(devices [0], logical_shards 2, optimizer) -> a DistributedProgram; its fit(targets y [1, 0, -1, 0.5], x, loss 'mse', epochs 2, batch_size 4, shuffle False): two finite epoch losses (lane conv-b, version 2 from tensors / int, states)",
+     "fixture": "capi/tests/smoke_p1c2.h:305-378 (5962180d95) p1c2_distributed_part: in a Session(record False), x = tensor 4 x 2 [1, 0, 0, 1, 1, 1, 0.5, -0.5], w 1 x 2 [0.5, -0.25] (torch's (out, in) layout, lane w601), b 1 x 1 [0]; o = linear(x, w, b, None); capture([x], [o]) -> a Program; optimizer('sgd', lr 0.125); Program.distribute(devices [0], logical_shards 2, optimizer) -> a DistributedProgram; its fit(targets y [1, 0, -1, 0.5], x, loss 'mse', epochs 2, batch_size 4, shuffle False): two finite epoch losses (lane conv-b, version 2 from tensors / int, states)",
      "estimator": "Session",
      "construct": [{"param": "record", "kind": "bool", "value": false}],
      "calls": [
        {"method": "tensor", "as": "$x", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5, -0.5]}]},
-       {"method": "tensor", "as": "$w", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, -0.25]}]},
+       {"method": "tensor", "as": "$w", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.5, -0.25]}]},
        {"method": "tensor", "as": "$b", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}]},
        {"method": "linear", "as": "$o", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight", "from": "$w.result", "kind": "int"}, {"key": "bias", "from": "$b.result", "kind": "int"}, {"key": "activation", "kind": "None"}]},
        {"method": "capture", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$o.result", "kind": "tensors"}],
