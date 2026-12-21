@@ -83,6 +83,7 @@ from core.fn_entry_kit import (
 )
 from core.fn_words import fn_given, fn_word_int
 from core.member_schema_text import schema_parse_float
+from core.member_dtypes import MEMBER_BOOL
 from core.d64_words import dv
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
@@ -1846,12 +1847,26 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
         if not (ok1 or ok2):
             raise Error("ValueError: For 'valid' mode, one must be at least as large as the other in every dimension")
         swap = not ok1
-    var integers = fn_is_integer(x1.dtype) and fn_is_integer(x2.dtype)
+    var int1 = fn_is_integer(x1.dtype)
+    var int2 = fn_is_integer(x2.dtype)
+    var bool1 = x1.dtype == MEMBER_BOOL
+    var bool2 = x2.dtype == MEMBER_BOOL
+    # scipy.signal.convolve rounds the FFT's answer when the inputs' result type is integral: integer with integer or
+    # bool (two bools give bool there, never rounded)
+    var integers = (int1 or bool1) and (int2 or bool2) and not (bool1 and bool2)
     var use_fft = method == 2
     if method == 0 and r > 0:
-        # scipy.signal.choose_conv_method: integer (or bool) input goes 'direct' here (SciPy checks the values'
-        # magnitude for that; a float32 sum is exact for moderate integers either way), else the operation-count rule
-        if not (fn_is_integer(x1.dtype) or fn_is_integer(x2.dtype)):
+        # scipy.signal.choose_conv_method (SciPy 1.18), and the one place we differ from it, with the reason:
+        # - two bool inputs: 'direct', as SciPy;
+        # - an integer input: SciPy goes 'direct' only when max|in1| max|in2| min(size) > 2**52 - 1, the point past
+        #   which its float64 FFT can no longer round back to the exact integer answer; otherwise the operation-count
+        #   rule. Our FFT runs in float32, so the same exactness test against OUR precision would be a bound near
+        #   2**23 / log2(size), met by almost every integer input, and it would need a pass over both arrays' values
+        #   before the choice. Every integer input therefore goes 'direct' here (its float32 sums are exact while they
+        #   stay below 2**24, where the FFT's rounding already is not), the result SciPy's rule is after: the exact
+        #   integer answer. method='fft' still runs the FFT (rounded, as SciPy rounds).
+        # - otherwise (floats, a float with a bool) the operation-count rule, as SciPy.
+        if not (int1 or int2 or (bool1 and bool2)):
             use_fft = _fft_faster(x2.dims, x1.dims, mode) if swap else _fft_faster(x1.dims, x2.dims, mode)
     if r == 0:
         use_fft = False  # two scalars: SciPy returns their product
