@@ -21,9 +21,9 @@ ONE BODY EACH (AGENTS.md "One body per operation", "No duplicates": scikit-learn
                                      (its PAV body, x_linear/isotonic.mojo)
   6   isotonic.check_increasing      the exact sign of Spearman's rho IsotonicRegression(increasing='auto') takes
                                      (XL_OP_SPEARMAN on the companion, x_linear/spearman.mojo)
-  7   svm.l1_min_c                   max_j |(Y'X)_j| over scikit-learn's {-1, 1} class coding: each coded column's largest
-                                     correlation is the first step of the LARS body (ALGO_LARS with max_iter 0: its
-                                     max |X'y_c| / n), the intercept column's |sum Y_c| exactly from the class counts
+  7   svm.l1_min_c                   max |(Y'X)_cj| over scikit-learn's {-1, 1} class coding: Y'X by the coded X'y body
+                                     (XL_OP_CODED_XTY on the companion, x_linear/path_sums.mojo), the intercept column's
+                                     |sum Y_c| exactly from the class counts
 
 THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed until return):
   addresses 0 the first array (X float32 n x d; lars_path_gram's Xy, d; isotonic_regression's y, n; check_increasing's
@@ -57,6 +57,7 @@ from core.result_array import result_notices_append
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.door_run import XlFitRequest, xl_fit_run
+from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X (XL_OP_CODED_XTY)
 from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV
 from x_linear.linear_entry_table_ext import XL_OP_SPEARMAN
 from x_linear.lars import LARS_GRAM, lars_path_words
@@ -79,7 +80,7 @@ comptime LMF_FLOATS = 8
 #: the companion's address slot: the x_linear operations entry of this column (the route row's companion)
 comptime LMF_XL = 5
 #: The operation list a later tool reads (code, public name, the body it runs).
-comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_path_gram lars_fit;3 lasso_path enetcv_fit;4 enet_path enetcv_fit;5 isotonic_regression IsotonicRegression;6 check_increasing spearman;7 l1_min_c lars_fit"
+comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_path_gram lars_fit;3 lasso_path enetcv_fit;4 enet_path enetcv_fit;5 isotonic_regression IsotonicRegression;6 check_increasing spearman;7 l1_min_c coded_xty"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -479,65 +480,85 @@ def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
 def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """l1_min_c(X, y, *, loss, fit_intercept, intercept_scaling): scikit-learn's den = max |Y'X| over its LabelBinarizer
     (neg_label=-1) coding Y of the labels (one column for two classes, the second class +1; one column of -1 for one
-    class; one column per class otherwise), with the intercept column of intercept_scaling: den = max(den, |sum Y_c| *
-    intercept_scaling); 0.5 / den for 'squared_hinge', 2 / den for 'log'; den 0 refused in its words. Each coded
-    column's max_j |X'y_c| is the LARS body's first correlation (ALGO_LARS, max_iter 0, no intercept: its alpha is
-    max_j |X'y_c| / n), on this column; |sum Y_c| = |2 count_c - n| from the exact class counts. ints 8 loss
-    (squared_hinge 0, log 1), 9 fit_intercept; floats 0 intercept_scaling. The labels (address 1, float64 n) are coded
-    once on the host: the admission's pass every classifier makes over its labels."""
+    class; one column per class otherwise), with the intercept column of intercept_scaling: den = max(den, |sum_i Y_ci
+    intercept_scaling|); 0.5 / den for 'squared_hinge', 2 / den for 'log'; den 0 refused in its words. ints 8 loss
+    (squared_hinge 0, log 1), 9 fit_intercept; floats 0 intercept_scaling.
+    Y'X is ONE call of the coded X'y body on this column (XL_OP_CODED_XTY, x_linear/path_sums.mojo: every coded column's
+    X'y_c in the family's blocked order, on the device on a GPU column), the classes' int32 codes its input; |sum_i Y_ci|
+    = |2 count_c - n| from the exact class counts. AUDIT (lane w550-a3a): the first form ran a LARS fit per coded column
+    (a d x d Gram each) to read X'y from its first step, and coded each column on the host. The labels (address 1,
+    float64 n) are turned into class codes once on the host (the sorted distinct labels, then each row's code by a
+    search, rows split across the cores): the admission every classifier makes of its labels."""
     var n = q[_N]
     var d = q[_D]
+    if n == 0:
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(d) + ")) while a minimum of 1 is "
+                    + "required.")
     var labels = _F64P(unsafe_from_address=a[1])
     # the classes: the sorted distinct labels (one sort of a copy; the admission's pass over the labels)
-    var sorted_labels = List[Float64](capacity=max(n, 1))
-    for i in range(n):  # the admission's one pass over the labels
-        sorted_labels.append(labels[i])
+    var sorted_labels = List[Float64](length=max(n, 1), fill=0.0)
+    if n > 0:
+        unsafe_memcpy(dest=sorted_labels.unsafe_ptr(), src=labels, count=n)
 
     def ascending(x: Float64, y: Float64) {imm n} -> Bool:
         _ = n
         return x < y
 
-    sort(Span(unsafe_ptr=sorted_labels.unsafe_ptr(), length=len(sorted_labels)), ascending)
+    sort(Span(unsafe_ptr=sorted_labels.unsafe_ptr(), length=n), ascending)
     var classes = List[Float64]()
-    for i in range(n):  # the distinct values of the sorted copy
+    for i in range(n):  # the distinct values of the sorted copy (the admission's pass)
         if i == 0 or sorted_labels[i] != sorted_labels[i - 1]:
             classes.append(sorted_labels[i])
     var c = len(classes)
-    # the coded columns: class 1 for two classes, the one class (all -1) for one, every class otherwise
-    var columns = List[Int]()
-    if c == 2:
-        columns.append(1)
-    elif c == 1:
-        columns.append(-1)
-    else:
-        for k in range(c):  # driver-loop: over the classes (model structure)
-            columns.append(k)
-    var entry = _companion(a)
+    # each row's class code (its index among the sorted classes), by a binary search, rows split across the cores
+    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+    var codes_at = Int(codes.unsafe_ptr())
+    var classes_at = Int(classes.unsafe_ptr())
+    var labels_at = a[1]
+    var tasks = host_predict_task_count_work(n, n * 8)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def code_rows(task: Int) {imm codes_at, imm classes_at, imm labels_at, imm c, imm chunk, imm n}:
+        var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
+        var cls = _F64P(unsafe_from_address=classes_at)
+        var src = _F64P(unsafe_from_address=labels_at)
+        for i in range(task * chunk, min(n, (task + 1) * chunk)):  # this task's rows
+            var lo = 0
+            var hi = c - 1
+            while lo < hi:  # the first class not below the label (it is one of them)
+                var mid = (lo + hi) // 2
+                if cls[mid] < src[i]:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            dst[i] = Int32(lo)
+
+    if n > 0:
+        host_parallelize(code_rows, tasks)
+    # the class counts (index bookkeeping over the sorted copy: each class's run length)
+    var counts = List[Int](length=max(c, 1), fill=0)
+    var at = 0
+    for i in range(n):  # the sorted copy's runs (the admission's pass)
+        if i > 0 and sorted_labels[i] != sorted_labels[i - 1]:
+            at += 1
+        counts[at] += 1
+    # the coded columns: class 1 for two classes (shift 1, one column), every class otherwise (shift 0), and for one
+    # class one column of -1 (a shift past every code)
+    var cols = 1 if c <= 2 else c
+    var shift = 1 if c == 2 else (0 if c > 2 else 2)
     var den = 0.0
-    var coded = List[Float32](length=max(n, 1), fill=Float32(0))
-    for col in range(len(columns)):  # driver-loop: over the coded columns (model structure)
-        var which = columns[col]
-        var count = 0
-        for i in range(n):  # the column's coding (the admission's pass over the labels)
-            var hit = which >= 0 and labels[i] == classes[which]
-            coded[i] = Float32(1) if hit else Float32(-1)
-            if hit:
-                count += 1
-        # max_j |X'y_c| / n: the LARS body's first step (no intercept, no path, max_iter 0; alpha_min -1 so its stop
-        # test never replaces the correlation)
-        var ip: List[Int] = [0, 0, 0, 0, 0, 0, 0]
-        var fp: List[Float64] = [-1.0]
-        var n_out = lars_path_words(d, 0, False)
-        var res = List[Float32](length=n_out, fill=Float32(0))
-        var request = XlFitRequest(entry, ALGO_LARS, a[0], n * d, n, d, Int(coded.unsafe_ptr()), n, ip^, fp^, n_out,
-                                   2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()), False, 0, 0, 0)
-        _ = xl_fit_run(request)
-        den = max(den, Float64(res[d + 2]) * Float64(n))
-        _ = len(res)
-        if q[_I + 1] != 0:
-            var total = Float64(abs(2 * count - n)) if which >= 0 else Float64(n)
+    if d > 0 and n > 0:
+        var xty = List[Float32](length=cols * d, fill=Float32(0))
+        xl_coded_xty_run(_companion(a), a[0], codes_at, n, d, cols, shift, Int(xty.unsafe_ptr()))
+        for u in range(cols * d):  # small-loop(the cols x d coded correlations: model structure)
+            den = max(den, abs(Float64(xty[u])))
+        _ = len(xty)
+    if q[_I + 1] != 0:
+        for col in range(cols):  # driver-loop: over the coded columns (model structure)
+            var total = Float64(n) if c == 1 else Float64(abs(2 * counts[col + shift] - n))
             den = max(den, total * abs(f[0]))
-    _ = len(coded)
+    _ = len(codes)
+    _ = len(classes)
     if den == 0.0:
         raise Error("ValueError: Ill-posed l1_min_c calculation: l1 will always select zero coefficients for this data")
     var value = 0.5 / den if fn_word_int(q, _I) == 0 else 2.0 / den
