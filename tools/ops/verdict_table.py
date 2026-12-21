@@ -228,8 +228,9 @@ TABLE = "verdicts.tsv"
 #: THE ONE FIXED PLACE in the repository (AGENTS.md "Test results in the repository")
 LATEST = Path("docs") / "tests" / "latest"
 #: the release's device columns (tools/release_capi.py COLUMNS)
-#: (lane w521, 2026-12-20: `cpu` and ONE column per vendor, from tools/ops/release_targets.py VERIFY)
-DEVICE_COLUMNS = tuple(release_targets.verify_columns())
+#: (lane w521, 2026-12-20: `cpu` and ONE column per vendor, from tools/ops/release_targets.py VERIFY; audit w525a: every
+#: CPU column, x86-64 Linux and Arm macOS, then one per vendor: release_columns)
+DEVICE_COLUMNS = tuple(release_targets.release_columns())
 #: the files of the C runner, whose verify lanes the `verify cpu/<unit>` rows are
 C_RUNNER = CT.ADAPTER_PATHS["c"]
 #: the toolchain pin the adapters' test environments come from
@@ -2210,8 +2211,11 @@ def column_row(column: str, path: Path, sha: str) -> dict:
     cells = doc.get("cells") or []
     bad = sorted({str(c.get("outcome")) for c in cells} - {"MATCHED", "NOT_ON_COLUMN"})
     ok = doc.get("exit") == 0 and bool(cells) and not bad
+    # (audit w525a) a CPU column names its machine (x86-64 Linux; Arm macOS: release_targets.column_machine)
+    machine = release_targets.column_machine(column)
     return dict(base, verdict="passed" if ok else "failed", key=hashlib.sha256(data).hexdigest(),
-                detail=f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(bad)}" if bad else ""))
+                detail=(f"the CPU library on {machine}; " if machine else "")
+                + f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(bad)}" if bad else ""))
 
 
 def add_columns(repo: Path, reports: dict, sha: str) -> tuple[int, str]:

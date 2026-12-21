@@ -57,12 +57,17 @@ def put(path, doc):
 def evidence(column, outcome="MATCHED", exit_code=0, version=VERSION, vendor=None, **selection):
     cells = [dict(kind=1, lane=lane, outcome=outcome, digest="%064x" % i, reference="" if outcome == "OWED"
                   else "%064x" % i, ns=10 + i) for i, lane in enumerate(LANES)]
-    return {"format": CC.EVIDENCE_FORMAT,
-            "provenance": dict(version=version, numeric_mode="identical",
-                               device_code=1 if CC.RT.is_cpu_column(column) else 3,
-                               vendor=vendor or CC.COLUMNS[column][3], schema_hash=7),
-            "selection": selection, "cells": cells, "counts": {outcome.lower(): len(cells)}, "verdict": "x",
-            "exit": exit_code}
+    cpu = CC.RT.is_cpu_column(column)
+    doc = {"format": CC.EVIDENCE_FORMAT,
+           "provenance": dict(version=version, numeric_mode="identical", device_code=1 if cpu else 3,
+                              vendor=vendor or ("cpu" if cpu else CC.COLUMNS[column][3]), schema_hash=7),
+           "selection": selection, "cells": cells, "counts": {outcome.lower(): len(cells)}, "verdict": "x",
+           "exit": exit_code}
+    if cpu:
+        # (audit w525a) the machine the column tool's document says (core_verify_merge.py; admit checks it)
+        row = CC.RT.CPU_COLUMNS[column]
+        doc["machine"] = {"system": {"linux": "Linux", "macos": "Darwin"}[row["platform"]], "arch": row["arch"]}
+    return doc
 
 
 # ---------------------------------------------------------------- the CPU column's must-pass rule
@@ -128,7 +133,7 @@ def test_the_arm_cpu_column_is_a_cpu_column_checked_against_the_same_digests(tmp
     (vendor cpu): its ledger row passes; a document of a GPU column under its word is blocked; and a lane whose Arm
     digest is not the x86 one is NOT ADMITTED, named, never taken as a reference."""
     arm = "cpu-arm64-macos"
-    assert CC.COLUMNS[arm][1:] == ("host", "mojolearn_core", "cpu")
+    assert CC.RT.release_columns()[arm] == ("host", "mojolearn_core") and arm not in CC.COLUMNS   # (audit w525a)
     row = CC.evidence_row(arm, put(tmp_path / "a.json", evidence(arm)), VERSION)
     assert row["status"] == "passed" and row["column"] == arm
     gpu = dict(evidence(arm), provenance=dict(evidence(arm)["provenance"], device_code=3))
@@ -140,6 +145,13 @@ def test_the_arm_cpu_column_is_a_cpu_column_checked_against_the_same_digests(tmp
     doc = A.admit(VERSION, {"cpu": str(tmp_path / "c.json"), arm: str(put(tmp_path / "m.json", moved))})
     assert doc["verdict"] == "NOT ADMITTED" and [d["lane"] for d in doc["disagree"]] == [LANES[0]]
     assert sorted(doc["disagree"][0]["digests"]) == ["cpu", arm]
+    # (audit w525a) a CPU column is its machine: an Arm document that says x86-64 Linux, or says no machine, is refused
+    for machine in ({"system": "Linux", "arch": "x86_64"}, None):
+        x86 = dict(evidence(arm), machine=machine) if machine else {k: v for k, v in evidence(arm).items()
+                                                                     if k != "machine"}
+        with pytest.raises(A.Refused) as e:
+            A.admit(VERSION, {"cpu": str(tmp_path / "c.json"), arm: str(put(tmp_path / "x.json", x86))})
+        assert "Arm macOS" in str(e.value)
 
 
 def test_release_py_column_names_map_to_the_admit_words(tmp_path):
@@ -534,8 +546,8 @@ def test_no_publication_step_comes_before_both_gates_and_the_admission():
     # candidate needs only the audit, so the toolbox (GitHub) is dispatched before this Mac's Apple column
     S = RC.STEPS.index
     assert S("freeze-changelog") < S("fast-pass") < S("freeze-commit") < S("build-linux") < S("build-macos") \
-        < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("audit") < S("candidate") < S("toolbox") \
-        < S("cpu-runners") \
+        < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("audit") < S("candidate") \
+        < S("cpu-runners") < S("toolbox") \
         < S("smoke-macos") < S("admit") < S("publish") < S("published") < S("crates") < S("record")
     assert set(RC.PRE_FREEZE) == set(RC.STEPS[:RC.STEPS.index("freeze-commit") + 1])
 

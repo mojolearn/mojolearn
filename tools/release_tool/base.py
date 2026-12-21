@@ -98,10 +98,14 @@ PART_DIRS = (LINKED_DIR, FAST_DIR, DEVICE_DIR)
 #: before it (it then overlaps build-linux and both gates). candidate needs only the audit, so it comes before
 #: smoke-macos, and toolbox (the MATLAB workflow on the candidate's tag, on GitHub's runners) is dispatched before this
 #: Mac's Apple column runs: the two overlap
-#: (lane w525) cpu-runners comes right after toolbox, before smoke-macos: it needs the sealed gate-inputs tag only, and
-#: dispatches the CPU columns' runs on GitHub's free runners, which then overlap the toolbox and this Mac's Apple column
+#: (lane w525; audit w525a) cpu-runners comes RIGHT AFTER candidate, the first step after the sealed macOS package
+#: exists (the Arm CPU column runs the sealed file, so it cannot start before candidate seals it, and so it cannot
+#: overlap the x86 column, which build-linux runs before the seal). It only dispatches the run on GitHub's free runner
+#: (one gh call) and is owed; the run then overlaps everything after it: the GPU gates still running on their boxes,
+#: toolbox, this Mac's Apple column (smoke-macos). Nothing waits on it but admit (which admits every column together)
+#: and so publish; a rerun reads it
 STEPS = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit", "build-linux", "build-macos", "stage-linux",
-         "gate-nvidia", "gate-amd", "audit", "candidate", "toolbox", "cpu-runners", "smoke-macos", "admit", "publish",
+         "gate-nvidia", "gate-amd", "audit", "candidate", "cpu-runners", "toolbox", "smoke-macos", "admit", "publish",
          "published", "crates", "record")
 #: the steps that run before a commit is frozen (no frozen tree; a failure stops the run)
 PRE_FREEZE = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit")

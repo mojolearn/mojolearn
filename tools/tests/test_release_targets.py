@@ -28,12 +28,17 @@ def test_the_list_is_consistent_and_every_reader_sees_the_same_columns():
     assert RT.targets("linux") == ("sm_75", "sm_80", "sm_89", "gfx942") and RT.targets("macos") == ("metal",)
     assert RT.vendors() == ("metal", "cuda", "hip") and RT.vendors("linux") == ("cuda", "hip")
     assert RT.vendor_targets("linux", "cuda") == ("sm_75", "sm_80", "sm_89")
-    # the release's columns: the CPU columns (x86-64 Linux, Apple Arm: lane w525) and ONE per vendor
-    assert list(RT.verify_columns()) == ["cpu", "cpu-arm64-macos", "metal", "cuda", "hip"]
-    assert RT.verify_columns()["cpu-arm64-macos"] == RT.verify_columns()["cpu"] == ("host", "mojolearn_core")
+    # the release's columns: the CPU columns (x86-64 Linux, Apple Arm: lane w525) and ONE per vendor (release_columns);
+    # the doors of tools/release_core_columns.py know the reference CPU column and one per vendor (verify_columns: audit
+    # w525a, so that file, in every column's carry key, did not change for the Arm column)
+    assert list(RT.release_columns()) == ["cpu", "cpu-arm64-macos", "metal", "cuda", "hip"]
+    assert list(RT.verify_columns()) == ["cpu", "metal", "cuda", "hip"]
+    assert RT.release_columns()["cpu-arm64-macos"] == RT.release_columns()["cpu"] == ("host", "mojolearn_core")
     assert RT.runner_columns() == ("cpu-arm64-macos",) and RT.REFERENCE_COLUMN == "cpu"
-    assert [RT.column_platform(w) for w in RT.verify_columns()] == ["linux", "macos", "macos", "linux", "linux"]
+    assert [RT.column_platform(w) for w in RT.release_columns()] == ["linux", "macos", "macos", "linux", "linux"]
     assert RT.is_cpu_column("cpu-arm64-macos") and RT.is_cpu_column("cpu") and not RT.is_cpu_column("metal")
+    assert [RT.column_machine(w) for w in RT.release_columns()] == ["x86-64 Linux", "Arm macOS", "", "", ""]
+    assert "x86-64 Linux" in RT.table() and "Arm macOS" in RT.table()
     assert RT.verify_library("cuda") == "mojolearn_core_sm_80_identical"       # the PTX library most NVIDIA cards run
     # the tools that hold the columns read them from here (one list, no second copy to drift)
     import sys
@@ -42,15 +47,19 @@ def test_the_list_is_consistent_and_every_reader_sees_the_same_columns():
     import core_verify_admit
     import release_core_columns
     import verdict_table
-    words = tuple(RT.verify_columns())
-    assert core_verify_admit.COLUMNS == words == verdict_table.DEVICE_COLUMNS == tuple(release_core_columns.COLUMNS)
+    words = tuple(RT.release_columns())
+    assert core_verify_admit.COLUMNS == words == verdict_table.DEVICE_COLUMNS
+    # the doors of release_core_columns.py and the record store know the reference CPU column and one per vendor
+    assert tuple(release_core_columns.COLUMNS) == tuple(RT.verify_columns())
     assert column_records.COLUMN_TARGETS == {w: (t, "identical") for w, (t, _l) in RT.verify_columns().items()}
     assert {w: row[2] for w, row in release_core_columns.COLUMNS.items()} == {
         w: lib for w, (_t, lib) in RT.verify_columns().items()}
     assert set(verdict_table._DEVICE_TABLE_OF) == set(words) - set(RT.CPU_COLUMNS)
-    # (lane w525) every CPU column's evidence document is of vendor `cpu`, the host library's
-    assert {w: row[3] for w, row in release_core_columns.COLUMNS.items() if RT.is_cpu_column(w)} == {
-        w: "cpu" for w in RT.CPU_COLUMNS}
+    # (lane w525) every CPU column's evidence document is of vendor `cpu`, the host library's (the ledger's word)
+    sys.path.insert(0, str(ROOT / "tools"))
+    from release_tool import ledger
+    assert {w: ledger.vendor_word(w) for w in RT.CPU_COLUMNS} == {w: "cpu" for w in RT.CPU_COLUMNS}
+    assert ledger.word("cpu-arm64-macos") == "cpu-arm64-macos" and ledger.word("nvidia") == "cuda"
 
 
 def test_planted_a_wrong_cpu_column_is_named():
