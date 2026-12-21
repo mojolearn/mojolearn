@@ -1,0 +1,57 @@
+MOJOLEARN-VERIFY-DATA 2 table nnscvi 450320761679305123 757f970e16bdecf99918c81c5397bdca8e097bc9280107bbc2743141ad00e934
+unit 6
+nnscvi
+layout 10
+2709344683
+lanes 1
+5
+reach 367
+SCVI
+SCVI.load
+X
+batch_size
+both
+dir_path
+early_stopping
+gene_likelihood
+get_latent_representation
+identity.cover2.scvi.load
+latent_distribution
+ln
+loss_curve_
+max_epochs
+n_batch_
+n_epochs_
+n_epochs_kl_warmup
+n_features_in_
+n_genes_
+n_hidden
+n_labels_
+n_latent
+nb
+none
+overwrite
+params_
+random_state
+save
+train_size
+use_batch_norm
+use_layer_norm
+use_observed_lib_size
+pool 668
+s8:n_hiddens8:n_latents10:max_epochss10:batch_sizes12:random_states7:params_s8:n_genes_s8:n_batch_s9:n_labels_s9:n_epochs_s14:n_features_in_s11:loss_curve_s10:train_sizes14:early_stoppings18:n_epochs_kl_warmups15:gene_likelihoods14:use_layer_norms14:use_batch_norms19:latent_distributions21:use_observed_lib_sizes8:dir_paths24:{verify_dir}/cover2-scvis9:overwrites9:SCVI.loadh144:00000000000000000000803f0000803f0000000000000000000000000000803f00000000000000400000803f0000803f0000803f0000004000000000000000000000803f000000400000404000004040000080400000804000004040000040400000404000008040000040400000a0400000804000008040000080400000a0400000404000004040000080400000a040
+row 562
+0
+i2709344683;s4:SCVIi0;s0:i0;i1;i0;i7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i59;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.
+row 655
+0
+i2709344683;s20:identity.neural-scvii0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i3;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t155;i8;i1;x3fe8000000000000i7;t169;i8;i2;i1;i7;t187;i8;i0;i2;i59;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.
+row 660
+0
+i2709344683;s29:identity.neural-scvi.nb_layeri0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t209;i8;i3;s2:nbi7;t228;i8;i3;s4:bothi7;t246;i8;i3;s4:nonei59;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.
+row 629
+0
+i2709344683;s23:identity.neural-scvi.lni0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i7;t264;i8;i3;s2:lni7;t287;i8;i2;i0;i59;i1;i44;t66;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t76;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t87;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t98;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t110;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t122;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t140;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.
+row 317
+0
+i2709344683;s25:identity.cover2.scvi.loadi0;s0:i0;i1;i0;i12;s4:SCVIi7;t0;i8;i0;i8;i7;t11;i8;i0;i2;i7;t22;i8;i0;i2;i7;t36;i8;i0;i6;i7;t50;i8;i0;i0;i22;s4:savei2;t312;i3;i3;t323;i2;t351;i3;i2;i1;.i22;s0:i17;t363;i2;t312;i3;i3;t323;.i22;s25:get_latent_representationi9;i1;i7;s1:Xi0;i2;i12;i3;i1;i1;t375;i8;i1;.i23;i2;.

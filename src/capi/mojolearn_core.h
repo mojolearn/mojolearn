@@ -2820,7 +2820,8 @@ int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int
 #define MOJOLEARN_VERIFY_ANSWER_WRONG 2     /* an expectation does not hold: a FAIL, its words in "answer_text" */
 #define MOJOLEARN_VERIFY_ANSWER_UNJUDGED 3  /* not judged by this run (a tamper, a refusal, not on this column) */
 
-/* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes). */
+/* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes); -1 when the package's verify tables
+ * cannot be read (missing or altered: the words in mojolearn_last_error). */
 int64_t mojolearn_verify_count(void);
 
 /* Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first; buf NULL

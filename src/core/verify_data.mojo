@@ -143,7 +143,7 @@ comptime _SLOT = SharedSlot[_VerifySlot, "MojolearnVerifyTablesV1", 1]
 
 def _bad(where: String, what: String) -> Error:
     return Error("RuntimeError: " + _WORDS + "the verify table " + where + " " + what + " (reinstall the package; in "
-        + "a checkout run python3 tools/ops/gen_verify_table.py)")
+        + "a source checkout regenerate the verify tables)")
 
 
 def _text(bytes: List[UInt8], start: Int, size: Int) -> String:

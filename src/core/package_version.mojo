@@ -3,7 +3,7 @@
 """The package version, the one literal of it in the C library (audit changed-only, 2026-12-10, D1). Imported by
 capi/mojolearn_core_capi.mojo ONLY (the front of a split build): every other reader calls
 core/package_version_read.mojo `package_version()` at run time, so no family unit compiles the version and a
-release moves no unit's bytes (tools/ops/capi_split.py KEY_FRONT_SKIP checks the importers)."""
+release moves no unit's bytes (tools/ops/capi_split.py KEY_VERSION_MODULE checks the importers)."""
 
 # The package version (capi/VERSION.txt).
 comptime PACKAGE_VERSION: StaticString = "0.9.1"

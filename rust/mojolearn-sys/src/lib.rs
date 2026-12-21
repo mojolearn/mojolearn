@@ -8126,7 +8126,8 @@ extern "C" {
     /// are all arrays, or whose result is a result object (its scalars are RESULT fields), the two are one digest. name may
     /// NOT be NULL; length may be NULL. A read: any thread.
     pub fn mojolearn_result_digest(result: i64, name: *const c_char, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
-    /// The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes).
+    /// The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes); -1 when the package's verify tables
+    /// cannot be read (missing or altered: the words in mojolearn_last_error).
     pub fn mojolearn_verify_count() -> i64;
     /// Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first; buf NULL
     /// asks the length; a short buffer refused, nothing written) and its MOJOLEARN_VERIFY_KIND_* into *kind. A lane outside

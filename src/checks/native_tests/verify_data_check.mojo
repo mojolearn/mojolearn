@@ -86,8 +86,8 @@ def _index_body(table_sha: String, reference: String) -> String:
     return b^
 
 
-def _case_dir(case: String) raises -> String:
-    var d = verify_scratch_dir() + "/verify-data-check-" + case
+def _case_dir(which: String) raises -> String:
+    var d = verify_scratch_dir() + "/verify-data-check-" + which
     if not isdir(d):
         mkdir(d, 0o700)
     return d^
@@ -98,10 +98,10 @@ def _write(path: String, text: String) raises:
         fh.write(text)
 
 
-def _good(case: String, table_text: String, index_reference: String) raises -> String:
+def _good(which: String, table_text: String, index_reference: String) raises -> String:
     """A case directory holding the index (listing TABLE_TEXT's body sha256) and TABLE_TEXT as alpha's table; the
     index's path."""
-    var d = _case_dir(case)
+    var d = _case_dir(which)
     var body = _table_body(String("alpha"), String("i1;s3:abc."))
     _write(d + "/verify_table_alpha.rows", table_text)
     _write(d + "/verify_index.rows", _file(String("2"), String("index"), String("index"), String(SCHEMA_HASH),
