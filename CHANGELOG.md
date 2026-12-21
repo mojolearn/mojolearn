@@ -46,6 +46,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`identical` Monte Carlo risk:** the Frank copula's sampling and its conditional keep their value over the whole
   float32 range of their argument. Their bits change, on every device together.
 
+### Hierarchical clustering
+
+- **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
+  methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),
+  `cophenet`, `leaves_list` and `inconsistent`, on the CPU and every GPU, with the same bits everywhere. `linkage`
+  runs the merge loop `AgglomerativeClustering` runs.
+- **`AgglomerativeClustering.linkage_matrix_`**: the fit's merges as SciPy's linkage matrix (with
+  `compute_distances=True` or a `distance_threshold`), ready for a dendrogram; built when read, never at fit.
+
 ## 0.9.1
 
 ### Every language, one library
