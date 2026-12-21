@@ -461,8 +461,10 @@ class AdaptersStep(unittest.TestCase):
         self.assertIn('comm -23 "$DIR/lanes.public" "$DIR/lanes.column"', block)
         self.assertIn('comm -13 "$DIR/lanes.public" "$DIR/lanes.column"', block)
         column = (ROOT / "tools" / "ops" / "core_verify_column.sh").read_text()
-        self.assertIn('VERIFY_ENV=(env -u PYTHONPATH -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR)',
-                      column)
+        # the installed package's public command with nothing from the environment (lane w526 added the models
+        # directory to the scrub: the package hands the core its own)
+        self.assertIn('VERIFY_ENV=(env -u PYTHONPATH -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR\n'
+                      '                -u MOJOLEARN_MODELS_DIR)', column)
         self.assertIn('VERIFY_CMD=("$PY" -I -m mojolearn verify)', column)
         self.assertIn('run_verify tamper tamper.log --tamper-test', column)
         self.assertIn('"${VERIFY_CMD[@]}" --units "$u"', column)

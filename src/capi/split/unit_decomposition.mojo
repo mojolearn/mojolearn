@@ -3,7 +3,8 @@
 """THE DECOMPOSITION FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
 of capi/split/unit_neural.mojo): Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne (fam2e: the kind rule, the kind
 word of Decomposition and XDecomp, the route words), and the linalg, fft / decomposition and graph / manifold function
-tables (f3a, f3b, f7). core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them.
+tables (f3a, f3b, f7) and linalg.tridiag (lane w530-t8). core/member_route_resolve.mojo's and
+core/function_route_rows.mojo's statements for them.
 Exports `mjunit_decomposition_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
@@ -34,6 +35,7 @@ from decomposition.member_route_rows_fam2e import (
 from decomposition.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route
 from decomposition.function_rows_f7 import fn_f7_route_serves, fn_f7_route
+from decomposition.function_rows_tridiag import fn_tridiag_route_serves, fn_tridiag_route  # lane w530-t8
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -82,6 +84,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_f3a_route(table[]))
     elif fn_f3b_route_serves(table[]):
         split_put_function_route(route_at, fn_f3b_route(table[]))
+    elif fn_tridiag_route_serves(table[]):
+        split_put_function_route(route_at, fn_tridiag_route(table[]))
     elif fn_f7_route_serves(table[]):
         split_put_function_route(route_at, fn_f7_route(table[]))
     else:

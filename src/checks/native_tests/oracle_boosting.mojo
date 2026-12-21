@@ -8,8 +8,9 @@ checks/oracle_fixtures/boosting/ (tools/oracle/gen_boosting.py):
     float64 restatement on one two-valued feature (each symmetric depth-1 tree splits it at its one border; no
     bootstrap, random strength 0, one leaf-estimation iteration), fitted through the public fit's request on the host
     image (checks/native_tests/gbdt_public_fits.mojo `fit[_HostFit]`, the request `GradientBoosting.fit` builds) and
-    predicted by the host model-text reader (`predict`); the raw predictions are compared. The two adapters fit the
-    GradientBoosting their docstrings name (RMSE / Logloss): their label handling is the boundary's.
+    predicted by the host model-text reader (`predict`); the raw predictions are compared. The two files named after
+    GradientBoostingRegressor / GradientBoostingClassifier pin GradientBoosting's RMSE / Logloss step at these CatBoost
+    settings (lane w520-s4: those two classes take scikit-learn's parameters now, on the same learner and kernels).
   - AdaBoostClassifier: scikit-learn's SAMME over depth-1 stumps; the fit the boost door builds for the default base
     (checks/native_tests/mf_ada_fits.mojo `ada_fit`), its `estimator_weights_`, `estimator_errors_` and the training
     predictions.

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/eigh_tridiag_cells.mojo b/x_decomp/eigh_tridiag_cells.mojo
+--- a/x_decomp/eigh_tridiag_cells.mojo
++++ b/x_decomp/eigh_tridiag_cells.mojo
+@@ -420,7 +420,7 @@
+     if not td_finite(nrm) or not (nrm > Float32(0.0)):
+         info.unsafe_store(2, Float32(1.0))
+         return
+-    var inv = tf_div(Float32(1.0), tf_sqrt(nrm))
++    var inv = tf_mul(tf_div(Float32(1.0), tf_sqrt(nrm)), Float32(1.0000005))  # SABOTAGE linalg-tridiag-vec-norm (lane w530-t8): every twisted vector is scaled by 1 + 4 ulp, both columns
+     for t in range(n):
+         z.unsafe_store(t * ld + col, tf_mul(z.unsafe_load(t * ld + col), inv))
+ 

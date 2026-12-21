@@ -273,7 +273,7 @@ def import_onnx_subset(row: Int) -> String:
     if row == 29:
         return String("any rank and axis; int32 or int64 indices of the data's rank, no longer than the data on the other axes; constant or computed indices, each in range (a negative one counts from the end)")
     if row == 30:
-        return String("batch_dims=0; constant or computed indices, each in range")
+        return String("batch_dims=0; constant or computed indices, each in range (a negative one counts from the end)")
     if row == 31:
         return String("approximate 'none' or 'tanh'")
     if row == 32:
@@ -1412,7 +1412,7 @@ comptime IMPORT_FORMATS_MANIFEST = (
     "  {\"op\": \"Floor\", \"subset\": \"any input\"},\n"
     "  {\"op\": \"Gather\", \"subset\": \"constant or computed indices, each in range (a negative one counts from the end)\"},\n"
     "  {\"op\": \"GatherElements\", \"subset\": \"any rank and axis; int32 or int64 indices of the data's rank, no longer than the data on the other axes; constant or computed indices, each in range (a negative one counts from the end)\"},\n"
-    "  {\"op\": \"GatherND\", \"subset\": \"batch_dims=0; constant or computed indices, each in range\"},\n"
+    "  {\"op\": \"GatherND\", \"subset\": \"batch_dims=0; constant or computed indices, each in range (a negative one counts from the end)\"},\n"
     "  {\"op\": \"Gelu\", \"subset\": \"approximate 'none' or 'tanh'\"},\n"
     "  {\"op\": \"Gemm\", \"subset\": \"any transA, transB, alpha and beta; a bias that broadcasts\"},\n"
     "  {\"op\": \"GlobalAveragePool\", \"subset\": \"rank 3 or more\"},\n"

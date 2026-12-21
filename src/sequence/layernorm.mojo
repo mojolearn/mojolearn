@@ -10,7 +10,7 @@ reference's closed form dx = rstd (g - mean(g) - xhat mean(g xhat)) with
 g = dy w."""
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_rsqrt
-from sequence.fold32 import FOLD_L, tree32
+from core.fold32 import FOLD_L, tree32
 from max.gpu.primitives.warp import shuffle_xor
 
 #: lane layernorm-idn N3 (2026-10-09), MOJOLEARN_IDN_LN_ROW_WARP, IDENTICAL,
@@ -25,7 +25,7 @@ from max.gpu.primitives.warp import shuffle_xor
 #: elements c = j, j + 32, j + 64, ... ascending from +0.0, then a five-level
 #: pairwise tree (strides 16, 8, 4, 2, 1; level h adds partial[j + h] into
 #: partial[j] for j < h) gives the row total: the fold order of
-#: sequence/fold32.mojo (`tree32`, the series fits' parallel fold), on
+#: core/fold32.mojo (`tree32`, the series fits' parallel fold), on
 #: LN_RW_LANES = FOLD_L = 32 LOGICAL lanes everywhere: the device warp cell
 #: (sequence/coop.mojo, `shuffle_xor` with strides < 32 never leaves a 32-lane
 #: half of a 64-wide CDNA wavefront), the one-thread device op (D < 32 rows,

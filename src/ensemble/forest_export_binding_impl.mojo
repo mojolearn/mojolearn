@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed export checks and the leaf copy, moved word for word from
 bindings/forest_export_binding.mojo (re-exported there under the same names)."""
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
+from checks.numerics import identical_mul64
 
 
 def validate_forest_export_counts(trees: Int, nodes: Int, outputs: Int) raises:
@@ -76,3 +77,51 @@ def copy_forest_export_leaves(values: List[Float32], address: Int,
     var destination = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
     if len(values):
         unsafe_memcpy(dest=destination + offset, src=values.unsafe_ptr(), count=len(values))
+
+
+def forest_export_gains_address(dst: List[Int]) raises -> Int:
+    """XF_EXPORT_INTO's optional seventh destination (lane w520-s4a): each node's split gain, one soft binary64 word
+    (UInt64) a node (ensemble/forest_importance_body.mojo `forest_export_gain`; 0 for a leaf), written in the node loop
+    that writes colid; 0 when the caller gave none. Once per export."""
+    if len(dst) < 7 or dst[6] == 0:
+        return 0
+    if dst[6] < 0 or dst[6] % 8 != 0:
+        raise Error("invalid fitted forest export destination pointer")
+    return dst[6]
+
+
+def forest_export_moments_address(dst: List[Int]) raises -> Int:
+    """XF_EXPORT_INTO's optional eighth destination (lane w520-s4a, tree_): FOREST_NODE_MOMENTS float64 words a node
+    (`forest_export_node_moments`), written in the node loop that writes colid; 0 when the caller gave none."""
+    if len(dst) < 8 or dst[7] == 0:
+        return 0
+    if dst[7] < 0 or dst[7] % 8 != 0:
+        raise Error("invalid fitted forest export destination pointer")
+    return dst[7]
+
+
+#: (lane w520-s4a) the words a node's moments take in the export: [rows, W, sum w y, sum w y^2]
+comptime FOREST_NODE_MOMENTS = 4
+
+
+def forest_export_node_moments(dst: Int, node: Int, rows: Int, leaf: Bool, units: Int, weight_scale: Float32,
+                               has_moments: Bool, q: Int64, z: Int64, label_scale: Float32, z_per_unit: Bool = False):
+    """Node `node`'s moments into `dst` (lane w520-s4a, tree_ at its first read; ensemble/forest_member_run.mojo
+    `_tree_arrays` folds the internal nodes up): its training rows; a LEAF's weight W (its rows, or its fixed-point
+    weight units over the fit's weight scale), and for a regression leaf the dequantized label sum q / s and second
+    moment z / s^2 (NaN for a leaf whose label overflowed the scale; the product pinned). An internal node's last
+    three words 0. One store a word, in the export's node loop: nothing per row."""
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst) + node * FOREST_NODE_MOMENTS
+    p[0] = Float64(rows)
+    p[1] = 0.0
+    p[2] = 0.0
+    p[3] = 0.0
+    if not leaf:
+        return
+    p[1] = Float64(units) / Float64(weight_scale) if units >= 0 and weight_scale > Float32(0) else Float64(rows)
+    if has_moments:
+        var s = Float64(label_scale)
+        p[2] = Float64(q) / s
+        var nan_word = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+        var zw = identical_mul64(Float64(z), Float64(weight_scale)) if z_per_unit else Float64(z)  # ET: z per unit
+        p[3] = zw / identical_mul64(s, s) if z != Int64.MIN else nan_word

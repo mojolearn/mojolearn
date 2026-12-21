@@ -7,7 +7,7 @@ one Python-free `NativeDescriptorCall` for the public functions of core/schema/f
 the function of every element. The element is core/special_values.mojo's (`sp_value_f32[OP]` / `sp_value_d64[OP]`),
 the ONE body the product's algorithms run too (AGENTS.md "One body per operation"); this file only moves the elements.
 
-`special_fn_entry_v1[DEVICE]` is named at compile time by the route row (core/function_rows_special.mojo): DEVICE False
+`special_fn_entry_v1[DEVICE]` is named at compile time by the route row (signal/function_rows_special.mojo): DEVICE False
 the host column (the elements split across the host's cores), True a GPU column (the arrays go up once, one launch of
 one thread per element, the result comes back once; the GPU path is GPU only). A host build never elaborates the
 device instance.

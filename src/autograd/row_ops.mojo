@@ -9,7 +9,7 @@
 # serial chain over the columns of software exponentials (~100 dependent
 # operations each): 512 x 256 softmax 105 / 248 us NV / AMD, CE 512 x 256
 # 48.8 / 127.5 (opbench, pass-6 ideas section 1 C). Under ROW_COOP every
-# row sum is the fold32 order (sequence/fold32.mojo): slot j adds columns
+# row sum is the fold32 order (core/fold32.mojo): slot j adds columns
 # j, j + 32, j + 64, ... ascending from +0.0, then `tree32`. The device runs
 # a row on one 32-lane coop cell (sequence/coop.mojo coop_row_*: lane j
 # owns slot j, `coop_rw_total` is tree32); the host column and the device's
@@ -43,7 +43,7 @@
 # @always_inline.
 from std.math import nan
 from sequence.ops import Args, FP, ld, st, add, sub, mul
-from sequence.fold32 import FOLD_L, tree32
+from core.fold32 import FOLD_L, tree32
 from core.lse_line import (
     lse_exp, lse_div, lse_line_max, lse_line_expsum, lse_softmax_from_max, lse_log_softmax_from_max,
 )

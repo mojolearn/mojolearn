@@ -17,9 +17,11 @@ from metrics.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
     MR_ACCURACY, MR_ACCURACY_WEIGHTED, metrics_r2_check_spans, metrics_r2_publish, metrics_vendor_word,
     MR_RMSE, MR_LOAD, MR_ON_LOADED, MR_FREE, MetricsLoaded, metrics_loaded_keep, metrics_loaded_at,
-    metrics_loaded_free, MR_ACC_LOAD,
+    metrics_loaded_free, MR_ACC_LOAD, MR_GB_OOB,
 )
 from metrics.r2_slot_device import r2_slot_run
+from metrics.gb_oob_device import gb_oob_curve_device
+from std.memory import bitcast
 from metrics.slot_ops import MS_R2, MS_R2_W
 from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
 from metrics.score_estimator import accuracy_score_host, accuracy_score_weighted_host
@@ -103,6 +105,13 @@ def _metrics_r2_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
         var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var value: Float32
+        if operation == MR_GB_OOB:
+            # (lane w520-s4a) GradientBoosting's out-of-bag curve (metrics/gb_oob_body.mojo)
+            var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+            gb_oob_curve_device(a[0], a[1], a[2], n, q[1], q[2], UInt64(q[3]), q[4],
+                bitcast[DType.float32](UInt32(q[5])), UInt64(q[6]), bitcast[DType.float32](UInt32(q[7])), a[3])
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            return 0
         if operation == MR_R2_SLOTS or operation == MR_R2_WEIGHTED_SLOTS:
             # The device-input R^2 (lane SC, wave 6): the score binding's
             # `metric_slots` body, `r2_slot_run`, over the same words (was

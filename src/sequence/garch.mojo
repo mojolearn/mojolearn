@@ -18,7 +18,7 @@ The maximum is the same point when it is interior; the path is not."""
 from sequence.nm import Objective, nelder_mead
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_log, identical_log1p, identical_pow, identical_sqrt
-from sequence.fold32 import FOLD_L, tree32
+from core.fold32 import FOLD_L, tree32
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.special_scalar import special_lgamma_pos
 from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
@@ -63,7 +63,7 @@ comptime GARCH_GRID_N = 64
 #: SEQ_WARP_FIT). IDENTICAL on every vendor. The device fit is the team
 #: kernel (sequence/fit_team.mojo); there every thread folded all n
 #: log-likelihood terms in one ascending chain. GARCH_FOLD32 sums them in
-#: sequence/fold32.mojo's order (32 strided slots, then the pairwise tree):
+#: core/fold32.mojo's order (32 strided slots, then the pairwise tree):
 #: the slots on up to 32 threads, the tree on every thread; `garch_nll`
 #: below (the host column) replays the same slots and tree. CHANGES THE BITS
 #: of every GARCH log-likelihood, on NVIDIA, AMD, Apple and the host column

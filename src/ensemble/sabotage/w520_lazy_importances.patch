@@ -1,0 +1,13 @@
+diff --git a/ensemble/forest_importance_body.mojo b/ensemble/forest_importance_body.mojo
+index 0bdad0559d..d29f3edcef 100644
+--- a/ensemble/forest_importance_body.mojo
++++ b/ensemble/forest_importance_body.mojo
+@@ -60,7 +60,7 @@ def forest_importances_from_gains(
+                 infinite[c] = sf64_add(infinite[c], SF64_ONE)
+                 has_infinite = True
+             elif (contribution & SF64_INF) != SF64_INF and sf64_gt(contribution, UInt64(0)):
+-                finite[c] = sf64_add(finite[c], contribution)
++                finite[c] = sf64_add(finite[c], sf64_add(contribution, contribution) if c == 0 else contribution)  # SABOTAGE (lane w520-s4a)
+         var total = UInt64(0)
+         for c in range(features):  # small-loop(the features)
+             total = sf64_add(total, infinite[c] if has_infinite else finite[c])

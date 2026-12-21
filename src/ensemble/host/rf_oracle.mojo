@@ -1236,6 +1236,11 @@ struct RfHostForest(Movable):
     # its leaf value was divided by, `_rf_host_tree`), an internal node's word 0. The export folds them into each
     # node's cover (ensemble/forest_export_binding_impl.mojo `forest_export_tree_covers`).
     var leaf_units: List[Int32]
+    # (lane w520-s4a) a single-output regression fit only: two words a node, aligned with `counts` (the device's
+    # `TreeMetaDataNode.leaf_moments`: a leaf's fixed-point label sum and second moment), and the fit's two scales
+    var leaf_moments: List[Int64]
+    var label_scale: Float32
+    var weight_scale: Float32
     var n_trees: Int
     var num_outputs: Int
     # The fit's user notices, an `ensemble/rf_notices.mojo` bit mask (the
@@ -1254,6 +1259,9 @@ struct RfHostForest(Movable):
         self.metrics = List[Float32]()
         self.counts = List[Int32]()
         self.leaf_units = List[Int32]()
+        self.leaf_moments = List[Int64]()
+        self.label_scale = Float32(0)
+        self.weight_scale = Float32(0)
         self.n_trees = 0
         self.num_outputs = 1
         self.notices = 0
@@ -2170,7 +2178,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
     # of the serial walk at every MOJOLEARN_CPU_THREADS.
     var trees = List[_RfHostTree](capacity=p.n_trees)
     for _ in range(p.n_trees):
-        trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32](), List[Int32]()))
+        trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32](), List[Int32](), List[Int64]()))
     var tree_tasks = host_predict_task_count(p.n_trees)
     # The fit loop clock (lane alm-forest, 2026-11-24): read once after the
     # tree slots are allocated, immediately before the first tree, and once
@@ -2234,6 +2242,14 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
             ref tr = trees[t]
             for node in range(len(tr.leaf_units)):  # driver-loop: over one tree's nodes
                 forest.leaf_units.append(tr.leaf_units[node])
+    forest.label_scale = label_scale  # (lane w520-s4a) the scales the leaves' units and moments are in
+    forest.weight_scale = wscale
+    if p.n_trees > 0 and len(trees[0].leaf_moments) > 0:
+        # (lane w520-s4a) the leaves' second moments, tree after tree (aligned with `counts`), and the fit's scales
+        for t in range(p.n_trees):  # driver-loop: over the fitted trees
+            ref tr = trees[t]
+            for k in range(len(tr.leaf_moments)):  # driver-loop: over one tree's nodes (two words each)
+                forest.leaf_moments.append(tr.leaf_moments[k])
     return forest^
 
 
@@ -2361,6 +2377,7 @@ struct _RfHostTree(Movable):
     var metrics: List[Float32]
     var counts: List[Int32]
     var leaf_units: List[Int32]
+    var leaf_moments: List[Int64]  # (lane w520-s4a) two words a node (`RfHostForest.leaf_moments`), else empty
 
 
 def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
@@ -2619,6 +2636,13 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     # same integer: kernels/builder_kernels_impl.mojo `leaf_kernel`, `cover`). One Int32 store a leaf, no pass over
     # the rows beyond the leaf's own; empty for every other fit.
     var t_units = List[Int32](length=n_nodes if weighted_obj else 0, fill=Int32(0))
+    # (lane w520-s4a) THE LEAVES' SECOND MOMENTS (a single-output regression fit only; the device's leaf kernel,
+    # LEAF_MOMENTS): each leaf's fixed-point label sum q and sum q r in the loop that sums its labels, integers, the
+    # same words on every column; Int64.MIN marks a leaf whose label overflowed the 32-bit scale
+    var keep_moments = not classification
+    comptime if MULTI or MREG:
+        keep_moments = False
+    var t_moments = List[Int64](length=2 * n_nodes if keep_moments else 0, fill=Int64(0))
     for node in range(n_nodes):
         if t_left[node] != Int32(-1):
             continue
@@ -2678,10 +2702,22 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
             # (`objectives.mojo`): label * weight sum over the weight sum
             var wlabel_sum = Int32(0)
             var wsum = Int32(0)
+            var m_q = Int64(0)
+            var m_z = Int64(0)
+            var m_bad = False
             for j in range(begin, begin + count):
                 var row = Int(row_ids[j])
-                wlabel_sum = wlabel_sum + Int32((labels_f[row] * weights[row]) * label_scale)
+                var qn = Int32((labels_f[row] * weights[row]) * label_scale)
+                wlabel_sum = wlabel_sum + qn
                 wsum = wsum + Int32(weights[row] * wscale)
+                var rf = labels_f[row] * label_scale  # (lane w520-s4a) the second moment, as the leaf kernel's
+                if rf > Float32(2147483520.0) or rf < Float32(-2147483520.0):
+                    m_bad = True
+                else:
+                    m_q += Int64(qn)
+                    m_z += Int64(qn) * Int64(Int32(rf))
+            t_moments[2 * node] = Int64(Int32(m_q & Int64(0xFFFFFFFF)))
+            t_moments[2 * node + 1] = Int64.MIN if m_bad else m_z
             t_units[node] = wsum  # the leaf's weight units (THE LEAVES' WEIGHT UNITS above)
             var wleaf = _dequantize(wsum, wscale)
             if wleaf > 0:
@@ -2689,9 +2725,21 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
         else:
             var label_sum = Int32(0)
             var cnt = UInt32(0)
+            var m_q = Int64(0)
+            var m_z = Int64(0)
+            var m_bad = False
             for j in range(begin, begin + count):
-                label_sum = label_sum + Int32(labels_f[Int(row_ids[j])] * label_scale)
+                var qn = Int32(labels_f[Int(row_ids[j])] * label_scale)
+                label_sum = label_sum + qn
                 cnt = cnt + UInt32(1)
+                var rf = labels_f[Int(row_ids[j])] * label_scale  # (lane w520-s4a) the second moment
+                if rf > Float32(2147483520.0) or rf < Float32(-2147483520.0):
+                    m_bad = True
+                else:
+                    m_q += Int64(qn)
+                    m_z += Int64(qn) * Int64(Int32(rf))
+            t_moments[2 * node] = Int64(Int32(m_q & Int64(0xFFFFFFFF)))
+            t_moments[2 * node + 1] = Int64.MIN if m_bad else m_z
             # `SetLeafVector` (`objectives.mojo:1354-1376`).
             var weight = Int64(Int(cnt))
             if weight > 0:
@@ -2702,4 +2750,4 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     # THE NODE COUNTS (2026-12-15): every fit keeps them (the export's optional sixth array, the forest member's
     # FM_BLOCK_NODE_COUNTS, TreeExplainer's path-dependent covers); was cleared here unless the importances asked
     # for them. They are the split search's own counts (one Int32 a node, already written above): no extra pass.
-    return _RfHostTree(t_colid^, t_quesval^, t_left^, vleaf^, t_metric^, t_count^, t_units^)
+    return _RfHostTree(t_colid^, t_quesval^, t_left^, vleaf^, t_metric^, t_count^, t_units^, t_moments^)
