@@ -5,7 +5,9 @@
 (statespace/device.mojo) writes the host column's words (statespace/host.mojo), word for word: the filter, the
 smoother, the log-likelihood and the information filter of a batch of constant-velocity tracks (bucket 4), the same
 with a larger state (bucket 8 and 16: the tracks padded with independent random-walk states), the extended and
-unscented filters in both forms on the constant-turn model with range-bearing observations. Serial by nature: the
+unscented filters in both forms on the constant-turn model with range-bearing observations, and (task T10) every
+intermediate result of the linear filter (a missing step included), the nonlinear filters and the structural fit,
+asked on both columns. Serial by nature: the
 cases share the one device context.
 """
 from checks.native_tests.testsuite_cases import require, assert_same_words
@@ -18,6 +20,7 @@ from statespace.device import ss_run_device
 from statespace.checks.fixtures import Case, tracking, u01
 from statespace.checks.kalman_suite import _uc_case, uc_request
 from statespace.request import SS_UC_LEVEL, SS_UC_STOCH_LEVEL, SS_UC_IRREGULAR, SS_UC_STOCH_SEASONAL, SS_UC_TREND
+from statespace.structural import uc_posdef
 
 
 def _padded(nf: Int, nt: Int, n: Int) -> Case:
@@ -60,7 +63,7 @@ def _linear(n: Int, op: Int) raises:
     _same(host, dev, "linear n=" + String(n) + " op=" + String(op))
 
 
-def _turn(kind: Int, sqrt_form: Int, op: Int) raises:
+def _turn(kind: Int, sqrt_form: Int, op: Int, extras: Bool) raises:
     var host = Case(4, 8, 5, 2)
     var dev = Case(4, 8, 5, 2)
     for i in range(len(host.x)):
@@ -88,9 +91,56 @@ def _turn(kind: Int, sqrt_form: Int, op: Int) raises:
     rd.p_dt = f32_bits(Float32(0.5))
     rh.p_sx = f32_bits(Float32(-1.0))
     rd.p_sx = f32_bits(Float32(-1.0))
+    if extras:
+        host.ask_extras(rh, 0)
+        dev.ask_extras(rd, 0)
     ss_run_host(rh)
     ss_run_device(rd)
     _same(host, dev, "turn kind=" + String(kind) + " sqrt=" + String(sqrt_form) + " op=" + String(op))
+    if extras:
+        _same_extras(host, dev, "turn kind=" + String(kind) + " sqrt=" + String(sqrt_form))
+
+
+def _same_extras(mut a: Case, mut b: Case, what: String) raises:
+    """Task T10: every intermediate result the two columns wrote, word for word."""
+    assert_same_words[DType.float32](a.x_innov, b.x_innov, what + ": forecasts_error")
+    assert_same_words[DType.float32](a.x_scov, b.x_scov, what + ": forecasts_error_cov")
+    assert_same_words[DType.float32](a.x_gain, b.x_gain, what + ": kalman_gain")
+    assert_same_words[DType.float32](a.x_pmean, b.x_pmean, what + ": predicted_state")
+    assert_same_words[DType.float32](a.x_pcov, b.x_pcov, what + ": predicted_state_cov")
+    assert_same_words[DType.float32](a.x_llt, b.x_llt, what + ": llf_obs")
+    assert_same_words[DType.float32](a.x_sdist, b.x_sdist, what + ": smoothed_state_disturbance")
+
+
+def _linear_extras(n: Int) raises:
+    """The linear filter with every intermediate result asked (task T10), one step of every track missing."""
+    var host = _case(n)
+    var dev = _case(n)
+    host.x[3 * 2] = Float32(0.0) / Float32(0.0)  # filter 0's step 3: missing
+    dev.x[3 * 2] = Float32(0.0) / Float32(0.0)
+    var rh = host.request(SS_OP_FILTER)
+    var rd = dev.request(SS_OP_FILTER)
+    host.ask_extras(rh, 0)
+    dev.ask_extras(rd, 0)
+    ss_run_host(rh)
+    ss_run_device(rd)
+    _same(host, dev, "linear n=" + String(n) + " with its intermediate results")
+    _same_extras(host, dev, "linear n=" + String(n))
+
+
+def _uc_extras() raises:
+    """The structural fit with every intermediate result asked (task T10)."""
+    var flags = SS_UC_LEVEL | SS_UC_STOCH_LEVEL | SS_UC_IRREGULAR | SS_UC_STOCH_SEASONAL
+    var host = _uc_case(4, 30, flags, 3, 53)
+    var dev = _uc_case(4, 30, flags, 3, 53)
+    var rh = uc_request(host, flags, 3, 60)
+    var rd = uc_request(dev, flags, 3, 60)
+    host.ask_extras(rh, uc_posdef(flags, 3))
+    dev.ask_extras(rd, uc_posdef(flags, 3))
+    ss_run_host(rh)
+    ss_run_device(rd)
+    _same(host, dev, "structural fit with its intermediate results")
+    _same_extras(host, dev, "structural fit")
 
 
 def _uc() raises:
@@ -111,6 +161,10 @@ def run_checks() raises:
     _linear(12, SS_OP_LOGLIK)
     for kind in range(SS_KIND_EKF, SS_KIND_UKF + 1):
         for sq in range(2):
-            _turn(kind, sq, SS_OP_FILTER)
-            _turn(kind, sq, SS_OP_LOGLIK)
+            _turn(kind, sq, SS_OP_FILTER, False)
+            _turn(kind, sq, SS_OP_FILTER, True)
+            _turn(kind, sq, SS_OP_LOGLIK, False)
     _uc()
+    _linear_extras(4)
+    _linear_extras(6)
+    _uc_extras()
