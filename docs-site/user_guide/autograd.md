@@ -116,8 +116,10 @@ with ops.Session(record=True) as s:
 
 The optimizers and schedules are the ones `Sequential` uses: the same model, data, starting weights and
 options give the same weights, bit for bit. `optimizer_state` returns a parameter's state for a
-checkpoint and `load_optimizer_state` restores it. To sum the gradients of several losses before one
-step, call `zero_grad`, then `backward(loss, accumulate=True)` for each loss.
+checkpoint and `load_optimizer_state` restores it. As in PyTorch, `backward` adds the new gradients to
+the stored ones: `zero_grad` (or `reset`, which also drops the graph) clears them before a step's
+backward, and calling `backward` for several losses before one step sums their gradients.
+`backward(loss, accumulate=False)` replaces the stored gradients instead.
 
 ## What is available
 
@@ -326,6 +328,7 @@ with ops.Session(record=True) as s:
     s.backward(loss, create_graph=True)   # the gradients are tensors now
     g = s.grad_tensor(w)                  # dL/dw, differentiable
     v = s.tensor(V)                       # the direction
+    s.zero_grad()                         # backward adds to stored gradients, as torch's
     s.backward(s.sum(s.mul(g, v)))        # a second backward
     hv = s.grad(w)                        # H v, (1, 4)
 
@@ -376,6 +379,7 @@ with ops.Session(record=True) as s:
         s.backward(s.sum(du), create_graph=True)
         d2u = s.grad_tensor(x)                                       # d2u/dx2 per row
         r = s.add(d2u, f)                                            # the residual u'' + sin(x)
+        s.zero_grad()                                                # only the loss's gradients below
         s.backward(s.mean(s.mul(r, r)))                              # a third backward
         s.step(opt, [w1, b1, w2])
         s.reset()
