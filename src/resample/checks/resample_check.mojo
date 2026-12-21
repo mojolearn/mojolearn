@@ -786,12 +786,15 @@ def check_resample_refusals() raises:
     except e:
         named += 1
 
-    # (7) BCa for a statistic with no jackknife arm (DEVIATION 1699).
+    # (7) BCa whose leave-one-out samples are too short for the statistic (lane w602, T2: every statistic has a
+    #     jackknife arm since 'BCa' became the default method, so what is refused is std's two observations: each
+    #     leave-one-out sample of one value has no ddof=1 deviation).
+    var two_values: List[Float32] = [Float32(1.0), Float32(2.0)]
     try:
         var _r5 = bootstrap_host(
-            x, n, d, STAT_QUANTILE, 16, CHECK_SEED, METHOD_BCA
+            two_values, 2, 1, STAT_STD, 16, CHECK_SEED, METHOD_BCA
         )
-        missed += "BCa-quantile "
+        missed += "BCa-std-two "
     except e:
         named += 1
 
@@ -885,7 +888,7 @@ def check_resample_refusals() raises:
         + "]: "
         + String(named)
         + " refusals by name (n_resamples 0 and negative, unknown"
-        " method/statistic/alternative, inf and NaN in the sample, BCa for an order statistic in"
+        " method/statistic/alternative, inf and NaN in the sample, BCa of std over two observations in"
         " BOTH modes, a column the sample lacks, confidence_level at 1,"
         " the sort ceiling, a trim that cuts everything,"
         " pearson under the independent null, an"
