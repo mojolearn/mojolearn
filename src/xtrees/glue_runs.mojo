@@ -43,13 +43,15 @@ from xtrees.glue_abi import (
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
     XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH, XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB,
-    XT_ONEHOT_LEAVES_CSR,
+    XT_ONEHOT_LEAVES_CSR, XT_TREE_NODE_MOMENTS,
 )
 from ensemble.forest_auxiliary_device import (
     forest_auxiliary_device, forest_decision_path_device, forest_log_proba_device, forest_et_oob_device,
+    forest_tree_moments_device,
 )
 from ensemble.forest_auxiliary_units import (
     forest_auxiliary_host, forest_decision_path_host, forest_log_proba_host, forest_et_oob_host,
+    forest_tree_moments_host,
 )
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
@@ -254,6 +256,23 @@ def forest_log_proba_run(c: XtCall) raises -> Int:
     else:
         forest_log_proba_host(_a(c, 0), n)
     return n
+
+
+def tree_node_moments_run(c: XtCall) raises -> Int:
+    """XT_TREE_NODE_MOMENTS (lane w520-s4a): a DecisionTree fit's leaf moments for tree_ on the glue's device or the
+    host column. Answers the node count."""
+    _need(c, 4, "x_trees_tree_node_moments")
+    _addrs(c, 8, "x_trees_tree_node_moments")
+    var rows = _api_count(_i(c, 0), "x_trees_tree_node_moments")
+    var cols = _api_count(_i(c, 1), "x_trees_tree_node_moments")
+    var nodes = _api_count(_i(c, 2), "x_trees_tree_node_moments")
+    var row_major = _i(c, 3) != 0
+    var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3)]
+    comptime if XTREES_DEVICE_OPS:
+        forest_tree_moments_device(forest, _a(c, 4), rows, cols, nodes, row_major, _a(c, 5), _a(c, 6), _a(c, 7))
+    else:
+        forest_tree_moments_host(forest, _a(c, 4), rows, cols, nodes, row_major, _a(c, 5), _a(c, 6), _a(c, 7))
+    return nodes
 
 
 def forest_et_oob_run(c: XtCall) raises -> Int:
@@ -2266,6 +2285,8 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return forest_decision_path_run(c)
     if op == XT_FOREST_LOG_PROBA:
         return forest_log_proba_run(c)
+    if op == XT_TREE_NODE_MOMENTS:
+        return tree_node_moments_run(c)
     if op == XT_ONEHOT_LEAVES_CSR:
         return onehot_leaves_csr_run(c)
     if op == XT_FOREST_ET_OOB:

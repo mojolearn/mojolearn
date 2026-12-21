@@ -31,7 +31,7 @@ from xtrees.glue_abi import (
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
-    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR,
+    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR, XT_TREE_NODE_MOMENTS,
 )
 
 
@@ -80,6 +80,16 @@ def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, out: Int
                                      Float64(seed), Float64(tree_start), Float64(max_samples),
                                      Float64(1 if row_major else 0)]
     return xt_glue(glue, XT_FOREST_ET_OOB, addrs, ints, floats)
+
+
+def xt_tree_node_moments(glue: EntryRef, forest: List[Int], x: Int, y: Int, w: Int, out: Int, rows: Int, cols: Int,
+                         nodes: Int, row_major: Bool) raises -> Int:
+    """XT_TREE_NODE_MOMENTS (lane w520-s4a): a DecisionTree fit's leaf moments (nodes x 7 float64 at `out`)."""
+    var addrs: Array[Int, 8] = [forest[0], forest[1], forest[2], forest[3], x, y, w, out]
+    var flag = 1 if row_major else 0
+    var ints: Array[Int, 4] = [rows, cols, nodes, flag]
+    var floats: Array[Float64, 4] = [Float64(rows), Float64(cols), Float64(nodes), Float64(flag)]
+    return xt_glue(glue, XT_TREE_NODE_MOMENTS, addrs, ints, floats)
 
 
 def xt_fast_switches(glue: EntryRef) raises -> Int:

@@ -149,7 +149,11 @@ comptime XT_FOREST_ET_OOB = 92
 # (int32 n x trees), indptr (int32 n + 1), data (float32 n x trees)], ints [n, n_trees, n_cols] (xtrees/glue_runs.mojo
 # `onehot_leaves_csr_run`)
 comptime XT_ONEHOT_LEAVES_CSR = 93
-comptime XT_OP_COUNT = 94
+# (lane w520-s4a) a DecisionTree fit's leaf moments for tree_: addresses [offsets, colid, quesval, left_child, x, y (float32 or
+# 0), w (float32 or 0), out (nodes x 7 float64)], ints [rows, cols, nodes, row_major] (xtrees/glue_runs.mojo
+# `tree_node_moments_run`)
+comptime XT_TREE_NODE_MOMENTS = 94
+comptime XT_OP_COUNT = 95
 
 
 struct XtCall(Copyable, Movable):
