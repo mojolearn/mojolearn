@@ -14,8 +14,9 @@
 #       XV_COLUMN   gpu (default: this machine's NVIDIA or AMD GPU library; on macOS the Apple GPU's Metal library, for the
 #                   rehearsal) | cpu (the CPU library: a rehearsal of the DistributedProgram cases only)
 #   prepare: this machine's identical C library of its column (on gpu NC_LIB_TARGET: sm_89 on the L40S, gfx942 on the
-#            MI300X; built when missing, tools/ops/native_testsuite.sh link_prepare with NC_LINK_BUILD_LIB=1, its units
-#            side by side over the allocation's cores) and the program (native_testsuite.sh program) into
+#            MI300X, metal on macOS; built when missing on a box, tools/ops/native_testsuite.sh link_prepare with
+#            NC_LINK_BUILD_LIB=1, its units side by side over the allocation's cores; on macOS never built here: the
+#            last Apple build's in MOJOLEARN_LIB_DIR) and the program (native_testsuite.sh program) into
 #            build/cross-vendor/<column>/ of the tree (outside the results); the GPU model and driver into gpu.txt
 #   roles:   XV_ROLES, a comma list of this machine's roles, each `coordinator`, `worker:<I>` or `reference:<R>`;
 #            XV_CASES (a comma list of the core's cases, multi_gpu_evidence.mojo `_case_names`: the driver names them), XV_PORT (case C
@@ -90,7 +91,11 @@ probe
 case "$STEP" in
 prepare)
     mkdir -p "$BIN"
-    NC_LINK_BUILD_LIB=1 bash tools/ops/native_testsuite.sh program "$COLUMN" tests/native/cross_vendor_once.mojo "$PROGRAM" \
+    # the library is built when missing on a box only: the laptop links the last Apple build's (MOJOLEARN_LIB_DIR) and
+    # never starts a whole-library build (its memory does not hold one)
+    build_lib=1
+    [ "$(uname -s)" != Darwin ] || build_lib=0
+    NC_LINK_BUILD_LIB=$build_lib bash tools/ops/native_testsuite.sh program "$COLUMN" tests/native/cross_vendor_once.mojo "$PROGRAM" \
         > "$RES/logs/prepare.log" 2>&1
     rc=$?
     say "prepare ($COLUMN): rc $rc ($(tail -n 1 "$RES/logs/prepare.log")); $(tr '\n' ' ' < "$RES/gpu.txt")"
