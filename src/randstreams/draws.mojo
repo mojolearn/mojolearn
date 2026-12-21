@@ -111,12 +111,13 @@ struct RsDraw(Movable):
     var h: Int          # choice without replacement: the Feistel half width
     var k: Int          # dirichlet / multivariate_normal: the row width
     var take: Int       # choice(replace=False, p): the indices kept
-    var gather: List[UInt64]   # choice of an array: its words (float64 bits), gathered by the indices
+    var gather: List[UInt64]   # choice of an array: its elements in its own type, packed, gathered by the indices
+    var esize: Int      # (audit w560a) the bytes of one element of `gather` and of the answer: 8, 4, 2 or 1
     var outer: Int
     var inner: Int
     var outf: Int       # float32 output (host address)
     var outi: Int       # int64 output: the counts, or choice's indices
-    var outw: Int       # choice of an array: the gathered words (float64 bits)
+    var outw: Int       # choice of an array: the gathered elements (esize bytes each, a's own type)
 
     def __init__(out self, op: Int, kind: Int, n: Int, seed: UInt64, stream: UInt64):
         self.op = op
@@ -140,6 +141,7 @@ struct RsDraw(Movable):
         self.k = 0
         self.take = 0
         self.gather = List[UInt64]()
+        self.esize = 8
         self.outer = 1
         self.inner = 1
         self.outf = 0
@@ -283,16 +285,27 @@ def rsd_key_unit(keys: RsU32P, vals: RsU32P, pop: Int, s: RandStream, logp: RsF3
 
 
 @always_inline
-def rsd_gather_unit(dst: RsU64P, total: Int, m: Int, inner: Int, popsz: Int, idx: RsI64P, src: RsU64P, unit: Int):
-    """THE ONE BODY of choice's take: output word `unit` = (o, q, t) of outer x m x inner is a's word
-    (o, idx[q], t) of outer x popsz x inner (NumPy's a.take(idx, axis)); words, so float64 needs no device float64."""
+def rsd_gather_unit[SIZE: Int](dst: RsU64P, total: Int, m: Int, inner: Int, popsz: Int, idx: RsI64P, src: RsU64P,
+                               unit: Int):
+    """THE ONE BODY of choice's take: output element `unit` = (o, q, t) of outer x m x inner is a's element
+    (o, idx[q], t) of outer x popsz x inner (NumPy's a.take(idx, axis)); elements of SIZE bytes moved as bits (a's
+    own element type, audit w560a: the answer is written in it here, on the column that draws, never narrowed after
+    on the host), so float64 needs no device float64."""
     if unit >= total:
         return
     var t = unit % inner
     var oq = unit // inner
     var q = oq % m
     var o = oq // m
-    dst[unit] = src[(o * popsz + Int(idx[q])) * inner + t]
+    var at = (o * popsz + Int(idx[q])) * inner + t
+    comptime if SIZE == 8:
+        dst[unit] = src[at]
+    elif SIZE == 4:
+        dst.bitcast[UInt32]()[unit] = src.bitcast[UInt32]()[at]
+    elif SIZE == 2:
+        dst.bitcast[UInt16]()[unit] = src.bitcast[UInt16]()[at]
+    else:
+        dst.bitcast[UInt8]()[unit] = src.bitcast[UInt8]()[at]
 
 
 # ---------------------------------------------------------------- the device kernels (one unit per thread)
@@ -342,8 +355,9 @@ def rsd_widen_kernel(dst: RsI64P, vals: RsU32P, take: Int64):
         dst[u] = Int64(Int(vals[u]))
 
 
-def rsd_gather_kernel(dst: RsU64P, total: Int64, m: Int64, inner: Int64, popsz: Int64, idx: RsI64P, src: RsU64P):
-    rsd_gather_unit(dst, Int(total), Int(m), Int(inner), Int(popsz), idx, src, _tid())
+def rsd_gather_kernel[SIZE: Int](dst: RsU64P, total: Int64, m: Int64, inner: Int64, popsz: Int64, idx: RsI64P,
+                                 src: RsU64P):
+    rsd_gather_unit[SIZE](dst, Int(total), Int(m), Int(inner), Int(popsz), idx, src, _tid())
 
 
 @always_inline
@@ -512,11 +526,32 @@ def _rsd_gather_host(q: RsDraw) raises:
     var idx = RsI64P(unsafe_from_address=q.outi)
     var src = RsU64P(unsafe_from_address=Int(q.gather.unsafe_ptr()))
 
-    def task(t: Int) {imm dst, imm total, imm m, imm inner, imm popsz, imm idx, imm src, imm chunk}:
-        for u in range(t * chunk, min((t + 1) * chunk, total)):  # this task's words
-            rsd_gather_unit(dst, total, m, inner, popsz, idx, src, u)
+    def task8(t: Int) {imm dst, imm total, imm m, imm inner, imm popsz, imm idx, imm src, imm chunk}:
+        for u in range(t * chunk, min((t + 1) * chunk, total)):  # this task's elements
+            rsd_gather_unit[8](dst, total, m, inner, popsz, idx, src, u)
 
-    host_parallelize(task, tasks)
+    def task4(t: Int) {imm dst, imm total, imm m, imm inner, imm popsz, imm idx, imm src, imm chunk}:
+        for u in range(t * chunk, min((t + 1) * chunk, total)):  # this task's elements
+            rsd_gather_unit[4](dst, total, m, inner, popsz, idx, src, u)
+
+    def task2(t: Int) {imm dst, imm total, imm m, imm inner, imm popsz, imm idx, imm src, imm chunk}:
+        for u in range(t * chunk, min((t + 1) * chunk, total)):  # this task's elements
+            rsd_gather_unit[2](dst, total, m, inner, popsz, idx, src, u)
+
+    def task1(t: Int) {imm dst, imm total, imm m, imm inner, imm popsz, imm idx, imm src, imm chunk}:
+        for u in range(t * chunk, min((t + 1) * chunk, total)):  # this task's elements
+            rsd_gather_unit[1](dst, total, m, inner, popsz, idx, src, u)
+
+    # (audit w560a) a's element size, chosen once per call (the units' copy is compile-time)
+    if q.esize == 4:
+        host_parallelize(task4, tasks)
+    elif q.esize == 2:
+        host_parallelize(task2, tasks)
+    elif q.esize == 1:
+        host_parallelize(task1, tasks)
+    else:
+        host_parallelize(task8, tasks)
+    _ = len(q.gather)  # a's elements, read by the tasks: alive past them
 
 
 def rsd_run_host(q: RsDraw) raises:

@@ -240,11 +240,30 @@ def rsd_run_device(q: RsDraw) raises:
         ctx.enqueue_copy(dst_buf=src, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
             unsafe_from_address=Int(q.gather.unsafe_ptr())))
         var words = ctx.enqueue_create_buffer[DType.uint64](total)
-        ctx.enqueue_function[rsd_gather_kernel](
-            RsU64P(unsafe_from_address=Int(words.unsafe_ptr())), Int64(total), Int64(m), Int64(q.inner),
-            q.pop.cast[DType.int64](), ip, RsU64P(unsafe_from_address=Int(src.unsafe_ptr())),
-            grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
-        )
+        # (audit w560a) the answer in a's own element type (q.esize bytes an element), written by the gather here,
+        # never narrowed on the host after the download
+        var wp = RsU64P(unsafe_from_address=Int(words.unsafe_ptr()))
+        var sp = RsU64P(unsafe_from_address=Int(src.unsafe_ptr()))
+        if q.esize == 4:
+            ctx.enqueue_function[rsd_gather_kernel[4]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
+        elif q.esize == 2:
+            ctx.enqueue_function[rsd_gather_kernel[2]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
+        elif q.esize == 1:
+            ctx.enqueue_function[rsd_gather_kernel[1]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[rsd_gather_kernel[8]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=q.outw), src_buf=words)
         ctx.synchronize()
         _ = src^

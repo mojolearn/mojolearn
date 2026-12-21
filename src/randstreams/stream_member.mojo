@@ -866,11 +866,12 @@ def _choice_bytes(dtype: Int) -> Int:
 
 
 def _choice_narrow(mut words: List[UInt64], dtype: Int):
-    """choice's gathered words (an integer `a`'s int64 bits, a float one's float64 bits) narrowed IN PLACE to `a`'s
-    own element type (lane w560-array-params; NumPy's choice answers in a's dtype): element k is written at byte
-    k x size, which never passes byte 8k it reads from, so one forward pass is safe. float32: the float64 rounded back
-    (exact: it was a float32's value); an integer type: its low bytes (the value fits: it was one of a's). Once per
-    call, over the answer's elements."""
+    """choice's `a` as its row sent it (an integer a's int64 bits, a float one's float64 bits) narrowed IN PLACE to
+    a's own element type (lane w560-array-params; NumPy's choice answers in a's dtype), before the gather moves its
+    elements as bits (audit w560a: parameter-sized host preparation; it narrowed the answer on the host after the
+    device gather): element k is written at byte k x size, which never passes byte 8k it reads from, so one forward
+    pass is safe. float32: the float64 rounded back (exact: it was a float32's value); an integer type: its low bytes
+    (the value fits: it was one of a's). Once per call, over a's entries."""
     var size = _choice_bytes(dtype)
     if size == 8:
         return
@@ -879,19 +880,19 @@ def _choice_narrow(mut words: List[UInt64], dtype: Int):
     var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=base)
     if dtype == RS_DT_F32:
         var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=base)
-        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+        for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
             dst[k] = Float32(bitcast[DType.float64](src[k]))
     elif size == 4:
         var dst = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=base)
-        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+        for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
             dst[k] = UInt32(src[k] & UInt64(0xFFFFFFFF))
     elif size == 2:
         var dst = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=base)
-        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+        for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
             dst[k] = UInt16(src[k] & UInt64(0xFFFF))
     elif size == 1:
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base)
-        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+        for k in range(n):  # driver-loop: over a's entries, once per call (in place, forward)
             dst[k] = UInt8(src[k] & UInt64(0xFF))
     _ = len(words)
 
@@ -1549,8 +1550,12 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     q.outi = Int(slot[].ints.unsafe_ptr())
     var shape = List[Int]()
     if is_array:
-        # a's words as the row sent them (an integer a's int64 bits, a float one's float64 bits), moved unchanged by
-        # the gather (lane w560-array-params: was each entry's float64 bits)
+        # a's elements in a's own element type (lane w560-array-params: was each entry's float64 bits): the row's words
+        # (an integer a's int64 bits, a float one's float64 bits) narrowed once here, over a's own entries (audit
+        # w560a: parameter-sized, before the draw; it was the answer, narrowed on the host after the device gather),
+        # then moved as bits of q.esize bytes by the gather on the column that draws
+        _choice_narrow(a_words, a_dtype)
+        q.esize = _choice_bytes(a_dtype)
         q.gather = a_words^
         q.outer = outer
         q.inner = inner
@@ -1570,6 +1575,4 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].choice_dtype = a_dtype if is_array else RS_DT_F64
     if m > 0 and pop > 0:
         _rsd_run(q)
-    if is_array:
-        _choice_narrow(slot[].words64, a_dtype)
     _shape_of(slot[], shape)

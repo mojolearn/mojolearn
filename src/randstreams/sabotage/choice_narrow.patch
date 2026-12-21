@@ -1,11 +1,11 @@
 --- a/randstreams/stream_member.mojo
 +++ b/randstreams/stream_member.mojo
-@@ -871,7 +871,7 @@
-     (exact: it was a float32's value); an integer type: its low bytes (the value fits: it was one of a's). Once per
-     call, over the answer's elements."""
+@@ -872,7 +872,7 @@
+     pass is safe. float32: the float64 rounded back (exact: it was a float32's value); an integer type: its low bytes
+     (the value fits: it was one of a's). Once per call, over a's entries."""
      var size = _choice_bytes(dtype)
 -    if size == 8:
-+    if size > 0:  # SABOTAGE randstreams-choice-dtype: the answer's words left 8 bytes wide under a narrower dtype
++    if size > 0:  # SABOTAGE randstreams-choice-dtype: a's words left 8 bytes wide under a narrower element size
          return
      var n = len(words)
      var base = Int(words.unsafe_ptr())
