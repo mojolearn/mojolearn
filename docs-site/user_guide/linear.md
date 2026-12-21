@@ -68,6 +68,10 @@ print(mojolearn.isotonic.check_increasing(X[:, 0], y))
 `lars_path_gram` takes the Gram matrix and X'y instead of X and y, `enet_path` the elastic net's `l1_ratio`, and
 `svm.l1_min_c(X, labels)` gives the smallest C for which an L1-penalized classifier is not empty.
 
+`check_increasing` warns, as scikit-learn does, when the 95% confidence interval of Spearman's rho spans zero.
+The deprecation warnings that `lasso_path` and `enet_path` give for `n_alphas` and `alphas=None` are
+UserWarning here, not FutureWarning.
+
 ## Classification
 
 `LogisticRegression` uses the logistic loss for two classes and the multinomial loss for more. `C` is the
