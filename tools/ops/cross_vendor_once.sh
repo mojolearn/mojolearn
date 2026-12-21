@@ -198,7 +198,7 @@ train)
     [ -n "$docs" ] || die "the AMD roles left no docs/ ($EV/$C12/amd-roles)"
     stage="/root/mojolearn-$LANE/box-out/xv-docs-$C12"
     # shellcheck disable=SC2086
-    tar -C "$docs" -cf - . | ssh $NV "rm -rf $stage && mkdir -p $stage && tar -C $stage -xf - && cp /root/mojolearn-$LANE/$nvres/docs/record.json.joined* $stage/" \
+    tar -C "$docs" -cf - . | ssh $NV "rm -rf $stage && mkdir -p $stage && tar -C $stage -xf - && cp /root/mojolearn-$LANE/$nvres/docs/record.json.joined*.json $stage/" \
         || die "the role documents could not be staged on the pod"
     cmpid=$(nv_job "box-out/xv-compare-$C12" "XV_STEP=compare" "XV_COMMIT=$C" "XV_DOCS=$stage" "XV_CROSS=vendors" \
         "XV_PLACEMENT=nvidia-$LANE+amd-droplet" "XV_DATE=$(date -u +%Y-%m-%d)") || die "the compare was not queued ($EV/$C12/submit.log)"

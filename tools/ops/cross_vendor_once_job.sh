@@ -131,7 +131,8 @@ compare)
     case "$CROSS" in vendors|rehearsal) ;; *) say "XV_CROSS is vendors or rehearsal, not $CROSS"; exit 2 ;; esac
     TAMPER=""
     case "${XV_TAMPER:-}" in yes) TAMPER=" tamper=yes" ;; '') ;; *) say "XV_TAMPER is yes or unset"; exit 2 ;; esac
-    cp "$DOCS"/record.json.joined* "$RES/docs/" 2> /dev/null || { say "no role documents in $DOCS"; exit 2; }
+    # the role documents only (each worker's checkpoint directory, record.json.checkpoints-worker-<I>, stays where it is)
+    cp "$DOCS"/record.json.joined*.json "$RES/docs/" 2> /dev/null || { say "no role documents in $DOCS"; exit 2; }
     MOJOLEARN_XV_OUT="$RES/docs/record.json" MOJOLEARN_XV_MODE="compare workers=${XV_WORKERS:-2} references=${XV_REFERENCES:-2} cross=$CROSS$TAMPER placement=${XV_PLACEMENT:-unnamed} commit=$COMMIT date=${XV_DATE:-$(date -u +%Y-%m-%dT%H:%MZ)}" \
         "$PROGRAM" > "$RES/logs/compare.log" 2>&1
     rc=$?

@@ -533,7 +533,8 @@ def _lm_worker_run(out_path: String, address: String, port: Int, worker: Int, wo
     checkpoint written after step 3 into its own directory beside its document) joined to the Coordinator at
     `address`:`port`, then its trainer restored from that checkpoint and session two (steps 4 .. 6) at `port` + 1; every
     state freed, the last made first, on every path."""
-    var directory = _role_path(out_path, _LM, String(_ROLE_WORKER) + "-" + String(worker)) + ".ckpt"
+    # (beside the role documents and outside their name pattern, record.json.joined*.json, which the driver copies)
+    var directory = out_path + ".checkpoints-worker-" + String(worker)
     if not isdir(directory):
         mkdir(directory, 0o700)
     var shards = _owned_shards(worker, workers, _LM_SHARDS)
