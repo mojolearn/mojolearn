@@ -9,13 +9,15 @@ OP_SCALE with s = -gamma, then op OP_EXP), downloaded to host storage and
 uploaded again by this image's dense spectral route. Here one thread per cell
 runs scikit-learn's rbf_kernel cell, the one pairwise kernel body's
 `rbf_rows_cell` (kernel_methods/kernel_cells.mojo, lane w530-t4; it was the
-three x_decomp cells `sqeuclidean_rows`, `ew_cell(OP_SCALE)`, `ew_cell(OP_EXP)`),
-whose words are the three-launch chain's and the x_decomp host column's
-(`XD_SQDIST` / `XD_EW`; the kernel's comment gives why). The n x n result stays
-on the device.
+three x_decomp cells `sqeuclidean_rows`, `ew_cell(OP_SCALE)`, `ew_cell(OP_EXP)`).
+The host column (spectral/spectral_affinity_plan.mojo `spectral_rbf_affinity`,
+audit w530-t4a) runs the same `rbf_rows_cell` across the host's cores, with the
+same once-flushed scale, so the two columns are one body. The n x n result
+stays on the device.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from checks.numerics import ftz
 from x_decomp.cells import F32Ptr
 from kernel_methods.kernel_cells import rbf_rows_cell  # lane w530-t4: the one pairwise kernel body (on the distance body)
 from metrics.metrics_store import metrics_store_buffer
@@ -25,16 +27,17 @@ comptime RBF_TPB = 128
 
 
 def rbf_affinity_kernel(x: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, scale: Float32):
-    """dst[i * n + j] = exp_c(-gamma * ||x_i - x_j||^2), one thread per cell;
-    `scale` is Float32(-gamma), the word the x_decomp EW cell received."""
+    """dst[i * n + j] = exp(-gamma * ||x_i - x_j||^2), one thread per cell;
+    `scale` is ftz(Float32(-gamma)), flushed once by the launch (never per cell)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var nn = Int(n) * Int(n)
     if t < nn:
         # lane w530-t4: scikit-learn's rbf_kernel cell, the one pairwise kernel body's `rbf_rows_cell`
-        # (distance_cells.mojo `sqeuclidean_rows`, then `exp_kernel_cell`). The same words as the x_decomp host
-        # column's sqdist -> ew_cell(OP_SCALE) -> ew_cell(OP_EXP) chain: the scale is ftz(identical_mul(ftz(sq),
-        # ftz(-gamma))) in both, and for the exponent this cell ever sees (sq >= 0 and gamma >= 0, so <= 0) exp_c's
-        # clamps change nothing (portable_expf already returns +0 below -87.34, and NaN passes through both).
+        # (distance_cells.mojo `sqeuclidean_rows`, then `exp_kernel_cell`); the host column calls the same cell
+        # (spectral_affinity_plan.mojo, audit w530-t4a). Against the x_decomp chain it replaced (sqdist ->
+        # ew_cell(OP_SCALE) -> ew_cell(OP_EXP)): the scale is the same pinned product of the same flushed words, and
+        # gamma >= 0 is refused otherwise at admission (scikit-learn's constraint, core/schema/spectral.json), so the
+        # exponent is <= 0 (or NaN), where exp_c's clamps change nothing (portable_expf returns +0 below -87.34).
         dst.unsafe_store(t, rbf_rows_cell(x, (t // Int(n)) * Int(d), x, (t % Int(n)) * Int(d), Int(d), scale))
 
 
@@ -61,7 +64,7 @@ def rbf_affinity_device(
             ctx.enqueue_copy(dst_buf=dx, src_ptr=F32Ptr(unsafe_from_address=x_addr))
     var nn = n * n
     ctx.enqueue_function[rbf_affinity_kernel](
-        dx.unsafe_ptr(), dst.unsafe_ptr(), Int32(n), Int32(d), Float32(-gamma),
+        dx.unsafe_ptr(), dst.unsafe_ptr(), Int32(n), Int32(d), ftz(Float32(-gamma)),
         grid_dim=(max((nn + RBF_TPB - 1) // RBF_TPB, 1), 1, 1), block_dim=(RBF_TPB, 1, 1),
     )
     # The upload is read by the kernel: keep `dx` alive until the stream has run it.
