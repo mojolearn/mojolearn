@@ -161,8 +161,10 @@ def lx_gram_cell(x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, n: Int, d: Int, t
             var a = fs(ld(x, i * d + j), mj)
             var b = fs(ld(x, i * d + k), mk)
             if has_w:
-                a = fm(fm(ld(sw, i), scale), a)
-            acc = fmad(a, b, acc)
+                # the weight times the rounded product, so G[j, k] and G[k, j] are the same word
+                acc = fmad(fm(ld(sw, i), scale), fm(a, b), acc)
+            else:
+                acc = fmad(a, b, acc)
         st(ws, base + lx_sb_g(d, tn) + c, acc)
         return
     if c < g + d * tn:
@@ -177,8 +179,9 @@ def lx_gram_cell(x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, n: Int, d: Int, t
             var a = fs(ld(x, i * d + j), mj)
             var b = fs(ld(y, i * tn + t), mt)
             if has_w:
-                a = fm(fm(ld(sw, i), scale), a)
-            acc = fmad(a, b, acc)
+                acc = fmad(fm(ld(sw, i), scale), fm(a, b), acc)
+            else:
+                acc = fmad(a, b, acc)
         st(ws, base + lx_sb_xty(d, tn) + (t * d + j if tmajor else r), acc)
         return
     var t = c - g - d * tn
@@ -187,10 +190,10 @@ def lx_gram_cell(x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, n: Int, d: Int, t
         if not lx_train(roles, s, n, i):
             continue
         var b = fs(ld(y, i * tn + t), mt)
-        var a = b
         if has_w:
-            a = fm(fm(ld(sw, i), scale), b)
-        acc = fmad(a, b, acc)
+            acc = fmad(fm(ld(sw, i), scale), fm(b, b), acc)
+        else:
+            acc = fmad(b, b, acc)
     st(ws, base + lx_sb_yn2(d, tn) + t, acc)
 
 

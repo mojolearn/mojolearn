@@ -264,12 +264,13 @@ struct LxDevice(LxColumn):
     var has_w: Bool
 
     def __init__(out self, x: Int, y: Int, sw: Int, n: Int, d: Int, tn: Int) raises:
-        self.ctx = process_ctx[LX_DEVCTX_SLOT]()
-        self.df = self.ctx.enqueue_create_buffer[DType.float32](1)
-        self.di = self.ctx.enqueue_create_buffer[DType.int32](1)
-        self.dx = self.ctx.enqueue_create_buffer[DType.float32](1)
-        self.dy = self.ctx.enqueue_create_buffer[DType.float32](1)
-        self.dw = self.ctx.enqueue_create_buffer[DType.float32](1)
+        var ctx = process_ctx[LX_DEVCTX_SLOT]()
+        self.df = ctx.enqueue_create_buffer[DType.float32](1)
+        self.di = ctx.enqueue_create_buffer[DType.int32](1)
+        self.dx = ctx.enqueue_create_buffer[DType.float32](1)
+        self.dy = ctx.enqueue_create_buffer[DType.float32](1)
+        self.dw = ctx.enqueue_create_buffer[DType.float32](1)
+        self.ctx = ctx
         self.x = x
         self.y = y
         self.sw = sw
