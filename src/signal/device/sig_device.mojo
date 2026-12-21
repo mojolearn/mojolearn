@@ -43,6 +43,15 @@ from signal.changepoint import (
     pelt_body, bocpd_body, pelt_int_words, pelt_d64_words, bocpd_d64_words, pelt_check,
 )
 from signal.sig_plan import SIG_OP_PELT, SIG_OP_BOCPD, SIG_OP_DESIGN
+from signal.sig_plan import SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE
+from signal.sig_body import (
+    SIG_DETREND_LINEAR, detrend_run_point, detrend_meet_point, detrend_point, conv_point, fftconv_mul_point,
+    fftconv_crop_point,
+)
+from signal.integ_body import (
+    INTEG_REC, INTEG_TRAPEZOID, integ_runs, integ_run_point, integ_final_point, integ_prefix_point,
+    integ_cumulative_point,
+)
 from signal.device.design_device import design_run_device
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
@@ -524,6 +533,19 @@ def sig_run_device(p: SigProgram) raises:
     if p.op == SIG_OP_PELT or p.op == SIG_OP_BOCPD:
         _changepoint_device(ctx, p)
         return
+    # lane w530-t15: detrend, the convolutions and the integrals (the host column's units, one thread each)
+    if p.op == SIG_OP_DETREND:
+        _detrend_device(ctx, p)
+        return
+    if p.op == SIG_OP_CONV:
+        _conv_device(ctx, p)
+        return
+    if p.op == SIG_OP_FFTCONV:
+        _fftconv_device(ctx, p)
+        return
+    if p.op == SIG_OP_INTEGRATE:
+        _integrate_device(ctx, p)
+        return
     if p.op == SIG_OP_WELCH or p.op == SIG_OP_STFT or p.op == SIG_OP_CSD:
         _segments_device(ctx, p)
         return
@@ -755,6 +777,366 @@ def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
     _ = a^
     _ = second^
     _ = y^
+
+
+# ---------------------------------------------------------------- lane w530-t15: detrend, convolve, integrate
+# One thread per unit of the host column's split (signal/host/sig_host.mojo), the same bodies:
+#   sig_det_run_kernel / sig_det_meet_kernel / sig_det_point_kernel   detrend: a run, a piece, an output word
+#   sig_conv_kernel                                                   convolve / correlate 'direct': an output word
+#   sig_rev_kernel, sig_fftmul_kernel, sig_fftcrop_kernel             'fft': a reversed word, a spectrum word, an
+#                                                                     output word (the FFT family's device passes
+#                                                                     between them, on this binding's context)
+#   sig_integ_run_kernel / _final / _prefix / _cum                     the integrals: a run, a line, a line, a run
+# Each table a launch reads is passed ONCE (the Int32 piece tables of detrend are one buffer; the second table is
+# found inside the kernel from the first): never two views of one buffer as two arguments (AGENTS.md part 6).
+
+comptime _F32P = MutPointer[Float32, MutAnyOrigin]
+comptime _I32P = MutPointer[Int32, MutAnyOrigin]
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def sig_det_run_kernel(x: _F32P, part: _F32P, tables: _I32P, cs: _F32P, pieces: Int32, total_runs: Int32,
+                       linear: Int32, units: Int32, n: Int32, inner: Int32):
+    """Run u = line T + r of every line (`detrend_run_point`)."""
+    var u = _gid()
+    if u >= Int(units):
+        return
+    var tr = Int(total_runs)
+    var line = u // tr
+    detrend_run_point(x, part, tables, tables + (Int(pieces) + 1), cs, Int(pieces), tr, linear != 0, line,
+                      u - line * tr, Int(n), Int(inner))
+
+
+def sig_det_meet_kernel(part: _F32P, stats: _F32P, tables: _I32P, cs: _F32P, pieces: Int32, total_runs: Int32,
+                        linear: Int32, units: Int32):
+    """Piece u = line P + p of every line (`detrend_meet_point`)."""
+    var u = _gid()
+    if u >= Int(units):
+        return
+    var pc = Int(pieces)
+    var line = u // pc
+    detrend_meet_point(part, stats, tables, tables + (pc + 1), cs, pc, Int(total_runs), linear != 0, line,
+                       u - line * pc)
+
+
+def sig_det_point_kernel(x: _F32P, y: _F32P, stats: _F32P, tables: _I32P, cs: _F32P, pieces: Int32, linear: Int32,
+                         total: Int32, n: Int32, inner: Int32):
+    """Output word e = line n + t of every line (`detrend_point`)."""
+    var e = _gid()
+    if e >= Int(total):
+        return
+    var nn = Int(n)
+    var line = e // nn
+    detrend_point(x, y, stats, tables, cs, Int(pieces), linear != 0, line, e - line * nn, nn, Int(inner))
+
+
+def sig_conv_kernel(a: _F32P, k: _F32P, y: _F32P, g: _IP, flip: Int32, total: Int32):
+    """Output word o of convolve / correlate, method 'direct' (`conv_point`)."""
+    var o = _gid()
+    if o >= Int(total):
+        return
+    y[o] = conv_point(a, k, g, flip != 0, o)
+
+
+def sig_rev_kernel(src: _F32P, dst: _F32P, m: Int32):
+    """Word j of in2 reversed on every axis (C order: the words reversed), correlate's kernel for method 'fft'."""
+    var j = _gid()
+    if j >= Int(m):
+        return
+    dst[j] = src[Int(m) - 1 - j]
+
+
+def sig_fftmul_kernel(sa: _F32P, sb: _F32P, words: Int32):
+    """Spectrum word i of fftconvolve, into sa (`fftconv_mul_point`)."""
+    var i = _gid()
+    if i >= Int(words):
+        return
+    fftconv_mul_point(sa, sb, sa, i)
+
+
+def sig_fftcrop_kernel(src: _F32P, y: _F32P, g: _IP, rounded: Int32, total: Int32):
+    """Output word o of fftconvolve's mode (`fftconv_crop_point`)."""
+    var o = _gid()
+    if o >= Int(total):
+        return
+    fftconv_crop_point(src, y, g, rounded != 0, o)
+
+
+def sig_integ_run_kernel(kind: Int32, y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, runs: Int32,
+                         units: Int32, n: Int32, inner: Int32):
+    """Run u = line runs + c of every line (`integ_run_point`)."""
+    var u = _gid()
+    if u >= Int(units):
+        return
+    var rr = Int(runs)
+    var line = u // rr
+    integ_run_point(Int(kind), y, x, has_x != 0, dx, g, rec, line, u - line * rr, rr, Int(n), Int(inner))
+
+
+def sig_integ_final_kernel(kind: Int32, y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, dst: _DP,
+                           runs: Int32, lines: Int32, n: Int32, inner: Int32):
+    """Line `line`'s integral (`integ_final_point`)."""
+    var line = _gid()
+    if line >= Int(lines):
+        return
+    integ_final_point(Int(kind), y, x, has_x != 0, dx, g, rec, dst, line, Int(runs), Int(n), Int(inner))
+
+
+def sig_integ_prefix_kernel(rec: _DP, pre: _DP, runs: Int32, lines: Int32):
+    """cumulative_trapezoid's prefixes of line `line` (`integ_prefix_point`)."""
+    var line = _gid()
+    if line >= Int(lines):
+        return
+    integ_prefix_point(rec, pre, line, Int(runs))
+
+
+def sig_integ_cum_kernel(y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, pre: _DP, dst: _DP, runs: Int32,
+                         units: Int32, n: Int32, inner: Int32, initial: Int32):
+    """cumulative_trapezoid, run u = line runs + c of every line (`integ_cumulative_point`)."""
+    var u = _gid()
+    if u >= Int(units):
+        return
+    var rr = Int(runs)
+    var line = u // rr
+    integ_cumulative_point(y, x, has_x != 0, dx, g, pre, dst, line, u - line * rr, rr, Int(n), Int(inner),
+                           initial != 0)
+
+
+def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), count, count,
+    )
+
+
+def _up_i64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int64]:
+    return transfer_upload_ptr[DType.int64](
+        ctx, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr), count, count,
+    )
+
+
+def _detrend_device(ctx: DeviceContext, p: SigProgram) raises:
+    """scipy.signal.detrend on the device: the data up once, three launches (runs, pieces, words), one download."""
+    var lines = p.lines()
+    var pieces = p.nc
+    var total_runs = p.p1
+    var x = _up(ctx, p.x, lines * p.n)
+    var cs = _up(ctx, p.b, 2 * pieces)
+    var tables = _up_i32(ctx, p.a, 2 * (pieces + 1))
+    var part = ctx.enqueue_create_buffer[DType.float32](max(2 * lines * total_runs, 1))
+    var stats = ctx.enqueue_create_buffer[DType.float32](max(2 * lines * pieces, 1))
+    var total = lines * p.n
+    var y = ctx.enqueue_create_buffer[DType.float32](total)
+    var linear = Int32(1 if p.p0 == SIG_DETREND_LINEAR else 0)
+    var units = lines * total_runs
+    ctx.enqueue_function[sig_det_run_kernel](
+        x.unsafe_ptr(), part.unsafe_ptr(), tables.unsafe_ptr(), cs.unsafe_ptr(), Int32(pieces), Int32(total_runs),
+        linear, Int32(units), Int32(p.n), Int32(p.inner),
+        grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var trends = lines * pieces
+    ctx.enqueue_function[sig_det_meet_kernel](
+        part.unsafe_ptr(), stats.unsafe_ptr(), tables.unsafe_ptr(), cs.unsafe_ptr(), Int32(pieces),
+        Int32(total_runs), linear, Int32(trends),
+        grid_dim=(_grid(trends), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    ctx.enqueue_function[sig_det_point_kernel](
+        x.unsafe_ptr(), y.unsafe_ptr(), stats.unsafe_ptr(), tables.unsafe_ptr(), cs.unsafe_ptr(), Int32(pieces),
+        linear, Int32(total), Int32(p.n), Int32(p.inner),
+        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _ = x^
+    _ = cs^
+    _ = tables^
+    _ = part^
+    _ = stats^
+    _ = y^
+
+
+def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
+    """convolve / correlate, method 'direct', on the device: both inputs and the geometry up once, one launch (one
+    thread per output word), one download."""
+    var r = p.nc
+    var a = _up(ctx, p.x, p.n)
+    var k = _up(ctx, p.w22, p.p1)
+    var g = _up_i64(ctx, p.b, 1 + 5 * r)
+    var total = p.n_out
+    var y = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.enqueue_function[sig_conv_kernel](
+        a.unsafe_ptr(), k.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(p.p0), Int32(total),
+        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _ = a^
+    _ = k^
+    _ = g^
+    _ = y^
+
+
+def _geo_list(addr: Int, block: Int) -> List[Int]:
+    """Block `block` of THE GEOMETRY at host address `addr` (0 s1, 1 s2, 4 f) as r extents (a driver read of the
+    request's own words, never of data)."""
+    var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr)
+    var r = Int(g[0])
+    var out = List[Int](capacity=max(r, 1))
+    for d in range(r):  # small-loop(the axes: at most 8)
+        out.append(Int(g[1 + block * r + d]))
+    return out^
+
+
+def _count(dims: List[Int]) -> Int:
+    var c = 1
+    for d in range(len(dims)):  # small-loop(the axes: at most 8)
+        c *= dims[d]
+    return c
+
+
+def _rfftn_device(ctx: DeviceContext, src: _F32P, var dims: List[Int], f: List[Int],
+                  mut hold: List[DeviceBuffer[DType.float32]]) raises -> DeviceBuffer[DType.float32]:
+    """fftconvolve's forward transform on the device (the host column's `_rfftn_host`, the same passes): the real pass
+    along the last axis, then the complex passes along the others, last to first; the work buffers kept in `hold`."""
+    var r = len(dims)
+    var keep = f[r - 1] // 2 + 1
+    var out_dims = dims.copy()
+    out_dims[r - 1] = keep
+    var cur = ctx.enqueue_create_buffer[DType.float32](2 * _count(out_dims))
+    fft_device_pass(ctx, src, True, dims, FftPass(r - 1, f[r - 1], keep, False, False, Float32(1), False), False,
+                    False, False, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+    dims = out_dims^
+    var d = r - 2
+    while d >= 0:  # driver-loop: over the other axes, last to first
+        var next_dims = dims.copy()
+        next_dims[d] = f[d]
+        var nxt = ctx.enqueue_create_buffer[DType.float32](2 * _count(next_dims))
+        fft_device_pass(ctx, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                        FftPass(d, f[d], f[d], False, False, Float32(1), False), False, False, False,
+                        nxt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+        hold.append(cur^)  # read by the pass just queued; drained by the download's wait
+        cur = nxt^
+        dims = next_dims^
+        d -= 1
+    return cur^
+
+
+def _fftconv_device(ctx: DeviceContext, p: SigProgram) raises:
+    """convolve / correlate, method 'fft', on the device (`_fftconv_host`'s stages): both inputs up once, the passes
+    and the launches in stream order, one download."""
+    var r = p.nc
+    var s1 = _geo_list(p.b, 0)
+    var s2 = _geo_list(p.b, 1)
+    var f = _geo_list(p.b, 4)
+    var hold = List[DeviceBuffer[DType.float32]]()
+    var a = _up(ctx, p.x, p.n)
+    var k = _up(ctx, p.w22, p.p1)
+    var g = _up_i64(ctx, p.b, 1 + 5 * r)
+    var kr = ctx.enqueue_create_buffer[DType.float32](max(p.p1, 1))
+    if p.p0 != 0:
+        ctx.enqueue_function[sig_rev_kernel](
+            k.unsafe_ptr(), kr.unsafe_ptr(), Int32(p.p1),
+            grid_dim=(_grid(p.p1), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    var sa = _rfftn_device(ctx, a.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), s1^, f, hold)
+    # two calls, not a pointer chosen by a conditional expression (lane nf-integrate-1's rule)
+    var sb: DeviceBuffer[DType.float32]
+    if p.p0 != 0:
+        sb = _rfftn_device(ctx, kr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), s2^, f, hold)
+    else:
+        sb = _rfftn_device(ctx, k.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), s2^, f, hold)
+    var dims = f.copy()
+    dims[r - 1] = f[r - 1] // 2 + 1
+    var words = _count(dims)
+    ctx.enqueue_function[sig_fftmul_kernel](
+        sa.unsafe_ptr(), sb.unsafe_ptr(), Int32(words),
+        grid_dim=(_grid(words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var cur = sa^
+    for d in range(r - 1):  # driver-loop: over the axes before the last
+        var nxt = ctx.enqueue_create_buffer[DType.float32](2 * words)
+        fft_device_pass(ctx, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                        FftPass(d, f[d], f[d], True, False, Float32(1), False), False, False, False,
+                        nxt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+        hold.append(cur^)
+        cur = nxt^
+    var full = ctx.enqueue_create_buffer[DType.float32](_count(f))
+    fft_device_pass(ctx, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
+                    FftPass(r - 1, f[r - 1], f[r - 1], True, True, Float32(1.0 / Float64(_count(f))), True), False,
+                    False, True, full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+    var total = p.n_out
+    var y = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.enqueue_function[sig_fftcrop_kernel](
+        full.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(p.p2), Int32(total),
+        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _ = hold^  # drained by the download's wait
+    _ = a^
+    _ = k^
+    _ = kr^
+    _ = g^
+    _ = sb^
+    _ = cur^
+    _ = full^
+    _ = y^
+
+
+def _integrate_device(ctx: DeviceContext, p: SigProgram) raises:
+    """scipy.integrate on the device (`_integrate_host`'s stages): y (and x) up once, the launches in stream order,
+    one download of the float64 answers."""
+    var lines = p.lines()
+    var n = p.n
+    var cumulative = p.p0 != 0
+    var kind = INTEG_TRAPEZOID if cumulative else p.nc
+    var has_x = p.p2 != 0
+    var r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[0])
+    var x_words = 0
+    if has_x:
+        x_words = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[2 + 2 * r])
+    var yb = ctx.enqueue_create_buffer[DType.uint64](1)
+    if lines * n > 0:
+        yb = _up64(ctx, p.x, lines * n)
+    var xb = ctx.enqueue_create_buffer[DType.uint64](1)
+    if has_x:
+        xb = _up64(ctx, p.w22, x_words)
+    var g = _up_i64(ctx, p.b, 3 + 2 * r)
+    var runs = integ_runs(kind, n)
+    var units = lines * runs
+    var rec = ctx.enqueue_create_buffer[DType.uint64](INTEG_REC * units)
+    var dst = ctx.enqueue_create_buffer[DType.uint64](p.n_out)
+    var hx = Int32(1 if has_x else 0)
+    var dx = UInt64(p.w19)
+    ctx.enqueue_function[sig_integ_run_kernel](
+        Int32(kind), yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), Int32(runs),
+        Int32(units), Int32(n), Int32(p.inner),
+        grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var pre = ctx.enqueue_create_buffer[DType.uint64](INTEG_REC * units if cumulative else 1)
+    if not cumulative:
+        ctx.enqueue_function[sig_integ_final_kernel](
+            Int32(kind), yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), dst.unsafe_ptr(),
+            Int32(runs), Int32(lines), Int32(n), Int32(p.inner),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[sig_integ_prefix_kernel](
+            rec.unsafe_ptr(), pre.unsafe_ptr(), Int32(runs), Int32(lines),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+        ctx.enqueue_function[sig_integ_cum_kernel](
+            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), pre.unsafe_ptr(), dst.unsafe_ptr(), Int32(runs),
+            Int32(units), Int32(n), Int32(p.inner), Int32(1 if p.p1 != 0 else 0),
+            grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    _down_u64(ctx, dst, p.n_out, p.y)  # waits inside
+    _ = yb^
+    _ = xb^
+    _ = g^
+    _ = rec^
+    _ = pre^
+    _ = dst^
 
 
 def sig_run_device_words(addr: Int, length: Int) raises:

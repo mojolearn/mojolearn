@@ -9,7 +9,7 @@ integer arithmetic in an Apple kernel), as SciPy answers in float64.
 LINES. y is `outer` x n x `inner` words, the axis of integration in the middle (signal/sig_body.mojo's geometry). x is
 absent (the spacing dx), or read at its own offset per line plus i times its stride along the axis (THE X GEOMETRY:
 Int64 words [0] rank r, [1] the axis, [2 ..] y's extents, [2 + r ..] x's element strides per axis of y, 0 where x is
-broadcast; a 1-D x has stride 1 along the axis and 0 elsewhere).
+broadcast; a 1-D x has stride 1 along the axis and 0 elsewhere; [2 + 2 r] x's words, 0 without x).
 
 THE TERMS of a line, t = 0 .. T - 1:
   trapezoid (T = n - 1)     core/trapezoid_body.mojo `tz_term`(d_i, y_i, y_{i-1}), i = t + 1, d_i = x_i - x_{i-1} or dx
