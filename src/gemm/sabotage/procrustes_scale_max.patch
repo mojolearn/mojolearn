@@ -1,13 +1,12 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
-index 2516c2da20..1386d248d6 100644
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -2386,7 +2386,7 @@ def _procrustes(a: _IntP, q: _IntP) raises:
+@@ -2311,7 +2311,7 @@ def _procrustes(a: _IntP, q: _IntP) raises:
              unsafe_memcpy(dest=r_at + item * per, src=kit.ptr(rot), count=per)
              var w_at = kit.addr(w)
              var w_count = kit.n(w)
--            _norm_reduce_into(kit, w_at, s_at + item, 1, w_count, 1, NORM_SUMABS, Float32(0))
-+            _norm_reduce_into(kit, w_at, s_at + item, 1, w_count, 1, NORM_MAXABS, Float32(0))  # SABOTAGE procrustes-scale-max (lane w530-t13): scale is the largest singular value, not their sum
+-            norm_reduce_into(kit.entry, w_at, s_at + item, 1, w_count, 1, NORM_SUMABS, Float32(0))
++            norm_reduce_into(kit.entry, w_at, s_at + item, 1, w_count, 1, NORM_MAXABS, Float32(0))  # SABOTAGE procrustes-scale-max (lane w530-t13): scale is the largest singular value, not their sum
          finally:
              kit.close()
      var r_shape = out_batch.copy()

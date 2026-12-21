@@ -1,13 +1,12 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
-index 2516c2da20..bc38fcc1bb 100644
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -2318,7 +2318,7 @@ def _polar(a: _IntP, q: _IntP) raises:
-         var s = 0
-         var vt = 0
-         _svd_kit(kit, a[LINALG_FN_IN0], rows, cols, False, False, w, s, vt)
--        var u = kit.mm(w, vt)
-+        var u = kit.mm(w, vt, tb=True)  # SABOTAGE polar-u-transposed (lane w530-t13): u = w vh^T, not w vh
-         var p = 0
-         if right:
-             var v = kit.transpose(vt)
+@@ -2235,7 +2235,7 @@ def _polar(a: _IntP, q: _IntP) raises:
+                 var s = 0
+                 var vt = 0
+                 _svd_kit(kit, a[LINALG_FN_IN0] + item * cells * 4, rows, cols, False, False, w, s, vt)
+-                var u = kit.mm(w, vt)
++                var u = kit.mm(w, vt, tb=True)  # SABOTAGE polar-u-transposed (lane w530-t13): u = w vh^T, not w vh
+                 var p = 0
+                 if right:
+                     var v = kit.transpose(vt)

@@ -1,13 +1,11 @@
 diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
-index dd6d604514..6c4c2ae266 100644
 --- a/x_decomp/fn_entry.mojo
 +++ b/x_decomp/fn_entry.mojo
-@@ -882,7 +882,7 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
-     elif count > 0:
-         var identity = List[Float32](length=cells, fill=Float32(0))
-         for i in range(n):  # small-loop(the identity's diagonal)
--            identity[i * n + i] = Float32(1)
-+            identity[i * n + i] = Float32(2)  # SABOTAGE inv-identity-doubled (lane w530-t13): the right-hand side is 2 I, so every inverse comes out doubled
-         var copy = List[Float32](length=cells if (assume != _ASSUME_NONE and assume != _ASSUME_GENERAL) else 1,
-                                  fill=Float32(0))
-         var singular_slices = String("")
+@@ -935,6 +935,6 @@ def _identity_words(n: Int) -> List[Float32]:
+     """The n x n identity (at least one word), the right-hand side linalg.inv and linalg.cond solve. Once per call."""
+     var identity = List[Float32](length=max(n * n, 1), fill=Float32(0))
+     for i in range(n):  # small-loop(the identity's diagonal: n words, once per call)
+-        identity[i * n + i] = Float32(1)
++        identity[i * n + i] = Float32(2)  # SABOTAGE inv-identity-doubled (lane w530-t13): the right-hand side is 2 I, so every inverse linalg.inv and linalg.cond take comes out doubled
+     return identity^
+

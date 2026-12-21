@@ -29,7 +29,7 @@ from x_decomp.descriptor_schema import (
     XD_ORDER, XD_DEV_REDUCE, XD_DEV_ORDER, XD_ORDER_SMALL, XD_DEV_ORDER_SMALL,
     XD_SVD, XD_DEV_SVD, XD_RANK, XD_ORTH_DIAG, XD_DEV_ORTH_DIAG, XD_GEQRF, XD_ORGQR, XD_EIGH,
     XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_EIGH_TO,
-    XD_ABSMAX_SIGN, XD_DEV_ABSMAX, XD_NORM,
+    XD_ABSMAX_SIGN, XD_DEV_ABSMAX,
 )
 from x_decomp.descriptor_mani_schema import XD_CAP_DEV_EIGH
 
@@ -692,12 +692,8 @@ struct LinKit(Movable):
             var po = self.addr(out)
             _ = self.hcall(XD_ABSMAX_SIGN, [pa, po], [rows, cols, Int(by_col)])
         return out
-
-    def norm_reduce(mut self, x: Int, dst: Int, outer: Int, length: Int, inner: Int, kind: Int, p: Float64) raises:
-        """lane w530-t13: XD_NORM over the host words at `x` into `dst` (x_decomp/norm_cell.mojo; the host column's
-        loop or the device column's kernels, inside the table)."""
-        var floats: List[Float64] = [p]
-        _ = self.call(XD_NORM, [x, dst], [outer, length, inner, kind], floats)
+    # (LinKit.norm_reduce, the lane's thin XD_NORM call, deleted by audit w530-t13a: its callers take
+    # x_decomp/matrix_norm_run.mojo `norm_reduce_into`, the one XD_NORM call with numpy's empty-reduction answers)
 
 
 def lin_svd_tall_run(mut kit: LinKit, a: Int, full: Bool, rtol: Float64, mut s_out: Int, mut vt_out: Int) raises -> Int:
