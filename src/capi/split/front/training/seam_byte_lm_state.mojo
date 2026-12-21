@@ -8,10 +8,17 @@ ParallelByteLanguageModelTrainer or cross_vendor.Worker built from a LanguageMod
 note). Imports no family or stack module: the state travels by address."""
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_LMBYTE
-from core.seam_ids_w57 import SEAM_BYTE_LM_STATE_COPY
+from core.seam_ids_w57 import SEAM_BYTE_LM_STATE_COPY, SEAM_BYTE_LM_PARALLEL_CELL
 
 
 def byte_lm_state_copy_into(state: Int, data_at: Int) raises:
     var addresses: List[Int] = [data_at]
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_LMBYTE, SEAM_BYTE_LM_STATE_COPY, addresses, ints^)
+
+
+def byte_lm_parallel_cell(state: Int) raises -> Int:
+    """(lane w540-p4) The training cell of a LanguageModelTrainer made with devices (the single form's note)."""
+    var addresses = List[Int]()
+    var ints: List[Int] = [state]
+    return split_unit_seam(SPLIT_UNIT_LMBYTE, SEAM_BYTE_LM_PARALLEL_CELL, addresses, ints^)

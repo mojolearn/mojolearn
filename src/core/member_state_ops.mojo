@@ -93,7 +93,7 @@ from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_scvi_device_set
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
-from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LM_BYTE
 from core.meta_words import meta_is_rfe, meta_rfe_renews  # w7-audit: an RFE over a search holds its search
 from core.meta_words import meta_carrier_renews, meta_search_renews, meta_admit_search_serves  # lane w22-meta
 from core.meta_words import meta_iterimp_renews  # lane w35-core: an IterativeImputer renews its search per step
@@ -235,7 +235,9 @@ def member_state_publish_late(family: Int) raises:
     is a no-op. One lock and a two-entry scan, once per such construction."""
     if family == MEMBER_FAMILY_NN_SCVI:
         seam_scvi_publish_late()
-    elif family == MEMBER_FAMILY_CONFORMAL:
+    elif family == MEMBER_FAMILY_CONFORMAL or family == MEMBER_FAMILY_LM_BYTE:
+        # (lane w540-p4) LM_BYTE: the training cell's entry of LanguageModelTrainer(devices=), which the LmByte member
+        # reaches through training/seam_byte_parallel.mojo (core/seam_meta_state.mojo `seam_meta_publish_late`)
         seam_meta_publish_late(family)
     elif family == MEMBER_FAMILY_EXPLAIN:
         seam_explain_publish_late()

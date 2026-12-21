@@ -15,8 +15,10 @@ parallel/parallel_devices_kept.mojo.)
 Once per free (the twins' scan, as before) or per late-bound family's first construction; none is on a fit's, a
 predict's or a step's path.
 """
-from core.member_families import MEMBER_FAMILY_CONFORMAL
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_LM_BYTE
 from core.member_late_entry import member_late_publish
+from core.byte_parallel_words import BYTE_PARALLEL_LATE_KEY  # lane w540-p4
+from training.byte_parallel_entry import byte_parallel_v1  # lane w540-p4
 from parallel.parallel_drive import par_twin_release_handle
 from conformal.conformal_member import conformal_member_v1
 from core.meta_iterimp_words import II_RENEW_LATE_KEY  # lane w42-compile-fix
@@ -34,9 +36,15 @@ def seam_par_twin_release_handle(handle: Int):
 def seam_meta_publish_late(family: Int) raises:
     """The late-bound Conformal member entry (core/member_late_entry.mojo), as core/member_state_ops.mojo
     `member_state_publish_late` publishes it before a construction. A split build publishes it at the meta unit's
-    HELLO instead (capi/split/unit_meta.mojo), before any route of the unit."""
+    HELLO instead (capi/split/unit_meta.mojo), before any route of the unit.
+    (Lane w540-p4, NO_DUPLICATES P4) Before an LmByte construction: the training cell's entry of
+    LanguageModelTrainer(devices=) (training/byte_parallel_entry.mojo `byte_parallel_v1`, under
+    core/byte_parallel_words.mojo BYTE_PARALLEL_LATE_KEY), which training/seam_byte_parallel.mojo calls; a split build
+    needs none (that seam's split form asks the meta unit directly)."""
     if family == MEMBER_FAMILY_CONFORMAL:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
+    elif family == MEMBER_FAMILY_LM_BYTE:
+        member_late_publish(BYTE_PARALLEL_LATE_KEY, byte_parallel_v1)
 
 
 @always_inline
