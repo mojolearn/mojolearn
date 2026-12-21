@@ -3374,9 +3374,8 @@ def _module_of(params, module):
     `Adam([a.parameters(), b.parameters()])` (several modules), and param_groups `Adam([{'params': a.parameters(),
     'lr': 0.1}, {'params': b.parameters()}])`, whose dicts are sent with their tensor COUNT as 'params' (the core's
     ParamGroup takes a count; the groups name the models' tensors in order). A model named both ways is refused.
-    Layout only: the counts are the copies' number, nothing computed."""
-    if module is not None and not isinstance(module, (list, tuple)):
-        module = [module]
+    Layout only: the counts are the copies' number, nothing computed. (Lane w605: `module=model`, one model, is taken by
+    the core as the list of it in every language: the wrapping that was here is deleted.)"""
     found = None
     if type(params) is _ModuleParameters:
         found, params = [params._module], None

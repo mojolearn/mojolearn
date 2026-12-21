@@ -203,7 +203,7 @@ def _call(mut live: ModuleLive, m: Int, op: Int, owner: String) raises:
         raise Error("ValueError: mojolearn." + owner + ": a model this optimizer steps has been freed")
     var entry = member_state_find(live.handles[m])
     if entry[].family != MEMBER_FAMILY_NN_SEQUENTIAL:
-        raise Error("TypeError: mojolearn." + owner + ": module must be a list of mojolearn Sequentials")
+        raise Error("TypeError: mojolearn." + owner + ": module must be a mojolearn Sequential, a list of them, or None")
     live.words[LIVE_W_OP] = Float64(op)
     live.words[LIVE_W_ANSWER] = Float64(Int(live.answer.unsafe_ptr()))
     live.words[LIVE_W_SHAPES] = Float64(Int(live.shapes.unsafe_ptr()))

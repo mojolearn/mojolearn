@@ -2518,7 +2518,12 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                 sink.words.append(spec[k])
         return False
     if p.reads == SCHEMA_ESTIMATOR_LIST:
-        if value.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+        # lane w605: a list param whose ESTIMATOR kind text is "" also takes ONE state, as the list of it (an
+        # optimizer's `module=model`, every language: torch's optimizer over one model's parameters); its handles are
+        # that one state's. One compare for every other value
+        var single = (value.kind == SCHEMA_VALUE_ESTIMATOR and len(p.kind_texts) > SCHEMA_VALUE_ESTIMATOR
+                      and p.kind_texts[SCHEMA_VALUE_ESTIMATOR].byte_length() == 0)
+        if value.kind != SCHEMA_VALUE_ESTIMATOR_LIST and not single:
             var what = String("(name, estimator) pairs") if p.est_named else String("estimators")
             return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
                 + " takes a list of " + what + ", got {repr}"), value, e, finals, at))
