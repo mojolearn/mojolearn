@@ -232,6 +232,8 @@ from autograd.sequential_compile_words import (  # lane untangle3: the words lea
     SEQ_LM_DIMS, SEQ_LM_WORDS, seq_compile_groups_decode,
 )
 from autograd.sequential_compile_words import seq_compile_amp_at  # lane mixed-precision (lane untangle3: the leaf)
+# lane w600a (S2): compile's per-class weights, one block carried into the fit's, the checkpoint's and the recipe's words
+from autograd.sequential_compile_words import seq_compile_tail_end, seq_compile_cw_words, SEQ_CW_MARK
 from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
 
@@ -697,6 +699,10 @@ def _fit_scalars_into(slot: _SlotP) raises:
     if amp_at >= 0:
         for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
             slot[].fit_scal.append(c[amp_at + k])
+    # lane w600a (S2): compile's per-class weights, the block as compile stored it (model_fit_setup reads it there)
+    var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if amp_at >= 0 else 0)
+    for k in range(seq_compile_cw_words(c, cw_start)):  # small-loop(the per-class weights' block, once per program)
+        slot[].fit_scal.append(c[cw_start + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words (model structure)
         slot[].fit_scal.append(slot[].groups[k])
 
@@ -905,7 +911,8 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         # before the groups' (autograd/sequential_compile_admit.mojo `seq_compile_amp_at`, `seq_compile_groups_decode`
         # base); the resize to SEQ_COMPILE_WORDS dropped them, so `_fit_scalars_into` gave the fit no AMP words (the
         # fit ran unscaled) and the attribute and the checkpoint saw no scaler
-        var kept_words = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
+        # (lane w600a, S2: and the per-class weights after them, `seq_compile_tail_end`)
+        var kept_words = seq_compile_tail_end(words)
         words.resize(kept_words, 0.0)
         slot[].compiled = words^
         slot[].groups = List[Float64]()
@@ -2937,6 +2944,10 @@ def _save_words(slot: _SlotP, export: Bool, target: Int, batch: Int, shuffle: Bo
     if amp_at >= 0:
         for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
             fp.append(c[amp_at + k])
+    # lane w600a (S2): compile's per-class weights, saved where the fit reads them (the restore reads them back)
+    var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if amp_at >= 0 else 0)
+    for k in range(seq_compile_cw_words(c, cw_start)):  # small-loop(the per-class weights' block, once per save)
+        fp.append(c[cw_start + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words
         fp.append(slot[].groups[k])
 
@@ -3200,6 +3211,11 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
         for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
             c.append(fp[at + k])
         at += NN_AMP_WORDS
+    # lane w600a (S2): the per-class weights follow, as compile stores them (an older checkpoint has none)
+    var cw = seq_compile_cw_words(fp, at)
+    for k in range(cw):  # small-loop(the per-class weights' block, once per load)
+        c.append(fp[at + k])
+    at += cw
     var groups = List[Float64]()
     for k in range(at, len(fp)):  # driver-loop: over the saved group words (once per load)
         groups.append(fp[k])
@@ -4337,6 +4353,9 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         raise Error("ValueError: unknown learning-rate schedule code " + String(sched))
     if c[SEQ_C_LOSS_WORDS] != 0.0:
         raise _wide_refuse(slot, "ignore_index and p")
+    if seq_compile_tail_end(c) > SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0):
+        # lane w600a (S2): compile(weight=) trains float32 models, as ignore_index does (one compare a fit)
+        raise _wide_refuse(slot, "weight (the per-class weights)")
     var cfg = WideConfig()
     cfg.loss = loss
     cfg.reduction_sum = red == 1
@@ -5174,6 +5193,14 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
         json_push(doc, row, args)
         json_push(doc, description, row)
     var o = json_add_object(doc)
+    # lane w600a (S2): compile's per-class weights (only when given; keys sorted, so first)
+    var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0)
+    var cw = seq_compile_cw_words(c, cw_start)
+    if cw > 0:
+        var cwa = json_add_array(doc)
+        for k in range(2, cw):  # small-loop(the classes' weights, once per recipe)
+            json_push(doc, cwa, json_add_float(doc, c[cw_start + k]))
+        json_put(doc, o, "class_weight", cwa)
     json_put(doc, o, "eps", json_add_float(doc, c[SEQ_C_EPS]))
     json_put(doc, o, "f1", json_add_float(doc, c[SEQ_C_F1]))
     json_put(doc, o, "f2", json_add_float(doc, c[SEQ_C_F2]))
@@ -5317,6 +5344,13 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         c[SEQ_C_LOSS_WORDS] = 1.0
         for k in range(min(json_count(doc, lw), NN_LOSS_WORDS - 1)):  # small-loop(3: the loss words)
             c[SEQ_C_LOSS_WORDS + 1 + k] = _recipe_number(doc, json_item(doc, lw, k), "loss_words")
+    # lane w600a (S2): compile's per-class weights, the block compile stores (a recipe carries no mixed precision)
+    var cwj = json_member(doc, o, "class_weight")
+    if cwj >= 0 and json_count(doc, cwj) > 0:
+        c.append(Float64(SEQ_CW_MARK))
+        c.append(Float64(json_count(doc, cwj)))
+        for k in range(json_count(doc, cwj)):  # small-loop(the classes' weights, once per recipe load)
+            c.append(_recipe_number(doc, json_item(doc, cwj, k), "class_weight"))
     slot[].desc.layers = layers^
     slot[].compiled = c^
     slot[].groups = List[Float64]()
