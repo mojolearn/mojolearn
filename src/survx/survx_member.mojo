@@ -34,7 +34,7 @@ penalizer array. AFT [0] kind, [1] alpha, [2] penalizer, [3] l1_ratio, [4] fit_i
 [0] kind 7, [1] n_estimators, [2] max_depth form (0 None, 1 int), [3] max_depth, [4] min_samples_split, [5]
 min_samples_leaf, [6] max_features form (0 None, 1 'sqrt', 2 'log2', 3 an int, 4 a float), [7] its value, [8]
 bootstrap, [9] max_samples form (0 None, 1 int, 2 float), [10] its value, [11] random_state form, [12] random_state,
-[13] n_bins, [14] max_leaf_nodes form, [15] max_leaf_nodes, [16] min_impurity_decrease.
+[13] n_bins, [14] max_leaf_nodes form, [15] max_leaf_nodes, [16] min_impurity_decrease, [17] oob_score (task T17).
 
 THE OPTION WORDS (the pack words of core/schema/survx.json):
   AJ fit: [0] event_observed count, [1] timeline form, [2] count, [3] entry form, [4] count, [5] weights form, [6]
@@ -65,7 +65,9 @@ only). CauseSpecificCoxFitter keeps every cause's whole Cox model (`fitters_`, P
 c's block j at FAMILY + SURVX_CS_CAUSE_BASE + c * SURVX_CS_CAUSE_STEP + j, j 0 its CoxPHFitter NEW words, 1 its
 scalars, 2 + i its Cox block i (survival_member.mojo SURV_COX_B_*, SURV_COX_OWN_BLOCKS of them); the forest: SCALARS
 [n_features_in_, slots, n_trees, nodes], FAMILY + 0 unique_times_ (float32), + 1 offsets (int32), + 2 colid (int32),
-+ 3 quesval (float32), + 4 left (int32), + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32).
++ 3 quesval (float32), + 4 left (int32), + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32);
+with oob_score=True (task T17) also FAMILY + 6 oob_prediction_ (float64, n) and FAMILY + 7 oob_score_ (float64, one
+word), absent otherwise (a read is refused in scikit-learn's AttributeError words).
 
 LIFETIME: the state owns every fitted word; the forest's resident device copy (GPU column) is made at its first
 predict and released at its refit, import or free (the Python door's capsule rule). THE GIL: MEMBER_GIL_FREE (lane
@@ -147,7 +149,7 @@ comptime SURVX_KIND_RSF = 7
 comptime SURVX_AJ_WORDS = 4
 comptime SURVX_COX_WORDS = 7
 comptime SURVX_AFT_WORDS = 6
-comptime SURVX_RSF_WORDS = 17
+comptime SURVX_RSF_WORDS = 18
 
 #: AalenJohansenFitter's arrays and scalars
 comptime SURVX_AJ_B_TIMELINE = 0
@@ -214,6 +216,12 @@ comptime SURVX_AFT_SCALARS = 8
 #: the forest's blocks (module note)
 comptime SURVX_RSF_BLOCKS = 6
 comptime SURVX_RSF_SCALARS = 4
+#: oob_score=True's two blocks (task T17), after the six: oob_prediction_ and oob_score_
+comptime SURVX_RSF_B_OOB = 6
+comptime SURVX_RSF_B_OOB_SCORE = 7
+comptime SURVX_RSF_OOB_BLOCKS = 2
+#: scikit-survival's `concordance_index_censored` tie tolerance (tied_tol), the one oob_score_ uses
+comptime SURVX_RSF_OOB_TIED_TOL = 1.0e-8
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -232,6 +240,9 @@ struct SurvxForest(Copyable, Movable, Defaultable):
     var handle: Int
     var result: List[Float32]
     var result_cols: Int
+    # task T17: oob_score=True's outputs (empty without it: nothing is kept for a fit that did not ask)
+    var oob: List[Float64]
+    var oob_score: List[Float64]
 
     def __init__(out self):
         self.times = List[Float32]()
@@ -244,6 +255,8 @@ struct SurvxForest(Copyable, Movable, Defaultable):
         self.handle = 0
         self.result = List[Float32]()
         self.result_cols = 0
+        self.oob = List[Float64]()
+        self.oob_score = List[Float64]()
 
 
 struct SurvxSlot(Copyable, Movable, Defaultable):
@@ -267,8 +280,9 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as SurvxStore /
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's blocks and
 # forest are freed after the unlock). V3: the store became MemberStoreTable[SurvxSlot] (generation / live moved from
-# the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV3", 3, "survx", _CHUNK, _INDEX_SPAN]
+# the slot to the store's cell); name and version moved together. V4 (task T17): SurvxForest holds the out-of-bag
+# prediction and score (two lists), so the slot's layout changed; name and version moved together.
+comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV4", 4, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
