@@ -50,7 +50,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `sparse.csgraph.connected_components` (the top-level name is gone); scikit-learn's
   `utils.graph.single_source_shortest_path_length` is new beside them. They run on the CPU and every GPU with the
   same bits, ties fixed (the lower node wins a shortest-path tie; a spanning tree's ties go by weight, then the nodes).
-  SpectralClustering, LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
+  `laplacian` returns the form it was given, as SciPy does (a dense array for a dense graph, CSR for a sparse one);
+  an unweighted single-source search runs breadth first, in parallel on every device. SpectralClustering,
+  LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
 ## 0.9.1
