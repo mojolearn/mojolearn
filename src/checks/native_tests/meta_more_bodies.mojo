@@ -46,15 +46,22 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-def _p64(values: List[Float64]) -> _F64P:
+# (lane w610a) each helper takes its list `mut`: the bodies write the lists through these pointers, and a list lent
+# only immutably may have its words read again from what the check read before (test_ovo_vote_tie's second argmax
+# into `best`, which already held class 2, read as 2 at f3d45a9a58; AGENTS.md part 6: a pointer from an immutable
+# borrow is not mutable). The product is right: scikit-learn's OneVsOneClassifier predicts the first maximum of
+# `_ovr_decision_function`, which for a full tie of votes and zero confidences is class 0.
+
+
+def _p64(mut values: List[Float64]) -> _F64P:
     return _F64P(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
-def _p32(values: List[Float32]) -> _F32P:
+def _p32(mut values: List[Float32]) -> _F32P:
     return _F32P(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
-def _pi(values: List[Int32]) -> _I32P:
+def _pi(mut values: List[Int32]) -> _I32P:
     return _I32P(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
@@ -74,13 +81,10 @@ def test_ovo_vote_tie() raises:
     var flat = List[Float64](length=3, fill=-1.0)
     ovo_vote_host(_pi(codes), _p32(zeros), 1, 3, _p64(flat))
     require(flat[0] == 1.0 and flat[1] == 1.0 and flat[2] == 1.0, "ovo vote: a full tie is one vote each")
-    # (lane w610) a fresh destination: the tie's answer is read from words the second argmax alone wrote (the list
-    # above already held class 2, read once through a borrow, so a reused destination could not tell an unwritten
-    # word from the answer)
-    var tie = List[Int32](length=1, fill=Int32(-1))
-    argmax_rows(_p64(flat), 1, 3, _pi(tie))
-    require(tie[0] == 0, "ovo vote: a full tie goes to the first class, got " + String(tie[0]))
-    _ = len(codes) + len(confs) + len(zeros) + len(flat) + len(best) + len(tie)
+    # the same destination as the first argmax (it holds class 2): the full tie must overwrite it with class 0
+    argmax_rows(_p64(flat), 1, 3, _pi(best))
+    require(best[0] == 0, "ovo vote: a full tie goes to the first class, got " + String(best[0]))
+    _ = len(codes) + len(confs) + len(zeros) + len(flat) + len(best)
 
 
 def test_argmax_first() raises:
