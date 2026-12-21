@@ -82,6 +82,13 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
 `CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md`: GPU buffers in every language through one device execution
 interface; AnnData / MuData string and mask work out of Python; MAX and Torch copy and synchronization claims
 corrected, then measured; the four framework workflows tested in every language.
+Added 2026-12-22: the single-cell workflow is planned AND executed in the core (today Python interprets the plan);
+a native AnnData-compatible container (`X`, `obs`, `var`, `obsm`, `varm`, `layers`, `uns`, `obsp`; sparse and dense;
+borrowed buffers) with `read_h5ad` and a new native `write_h5ad`, so a complete AnnData workflow runs in Rust, Go,
+Julia, MATLAB or C++ without Python; Python keeps its AnnData integration as packaging only. Lane w603 (audit and
+fix) started 2026-12-22; optimizer binding in every language is in lane w600a.
+Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only reports. The alignment audits of
+2026-12-21 listed defects as tasks; each of those tasks is now a fix lane with its own audit-and-fix lane.
 
 ## E. New capabilities (after B; depth first)
 
@@ -149,7 +156,12 @@ fits, a judged verify lane, a fault arm, one library unit.
   reviewer asks for in (3) and the only way we can see another macOS; if a runner has no usable Metal device the
   selector must fall back to the CPU library in words, never crash (check what the selector does when Metal
   initialization fails: a crash there is our defect whatever the OS); the same question for Python and the other
-  languages on macOS 27 (the Python wheel was verified on this laptop's OS only); (2) binaries must come through Yggdrasil as `Mojolearn_jll`, not our own release assets (the Mojo
+  languages on macOS 27 (the Python wheel was verified on this laptop's OS only);
+  Andrew, 2026-12-22 ("do not dismiss this"): macOS 27 is NOT assumed to be the cause: Julia version, hardware,
+  binary compatibility and library initialization remain possible. To do: permanent Julia CI; test the reviewer's
+  exact Julia 1.13.0; obtain the reviewer's crash trace (a request on the pull request: drafted locally for Andrew
+  to post); test the CPU and the Metal libraries independently; find out whether every language sharing the native
+  libraries is affected; (2) binaries must come through Yggdrasil as `Mojolearn_jll`, not our own release assets (the Mojo
   toolchain is not buildable there today): ANDREW DECIDES (pursue Yggdrasil / install by URL or our own registry
   for now / ask the reviewer for an exception); (3) `Pkg.test` on GitHub Actions across Julia versions, with
   coverage; (4) the tag is created after registration (TagBot), not before; (5) ANDREW: make his membership of the

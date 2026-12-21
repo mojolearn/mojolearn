@@ -67,6 +67,56 @@ shared conformance case run by every language's suite from the installed package
 judged against the same answers; and a verify lane with a fault arm for the device execution interface. Exposure is
 not parity until these pass.
 
+### 5. The single-cell workflow runs in the core; a native AnnData-compatible container (added 2026-12-22)
+
+Andrew, 2026-12-22, on a second note he pasted ("lets add this stuff, these refinements, to our plan"). Its table:
+
+| What remains in Python | Assessment |
+|---|---|
+| Accessing Python AnnData objects | appropriate (stays in the adapter) |
+| Constructing pandas DataFrames | appropriate (stays) |
+| Assigning results to Python object attributes | appropriate (stays) |
+| Converting indexes into Python string lists | should improve |
+| Converting masks with NumPy | should move |
+| Rearranging and selecting numerical outputs | review and migrate |
+| Interpreting and executing the workflow plan | should move further into Mojo |
+| Writing `.h5ad` files | MISSING: there is no shared native writer |
+
+The architectural issue. Today, simplified: the Python AnnData adapter asks the core (through the C interface) to
+CREATE the workflow plan; PYTHON INTERPRETS the plan; Python calls the core again to execute each estimator; Python
+packages the results. So the workflow's execution logic lives in one adapter, and every other language would have to
+write it again. The target:
+
+    Python / R / Julia / Rust / Go / C++ / MATLAB
+        -> C interface
+        -> the core PLANS AND EXECUTES the workflow
+        -> the core PREPARES the results
+        -> language-specific object packaging only
+
+That removes duplicated workflow execution across languages (one body: "No duplicates"; "The core is Mojo only").
+
+What is added: a native, language-independent ANNDATA-COMPATIBLE CONTAINER in the core, behind the C interface:
+- `read_h5ad` (exists) and `write_h5ad` (new: the shared native writer, written by our own HDF5 code as the reader
+  is; files that AnnData and Scanpy read back, and that we read back to the same bytes of data);
+- the fields `X`, `obs`, `var`, `obsm`, `varm`, `layers`, `uns`, `obsp`;
+- sparse (CSR / CSC) and dense matrices;
+- the shared single-cell operations, taking and returning the container;
+- borrowed buffers where possible (no copy of `X` to wrap it; a caller's buffer stays the caller's).
+A researcher can then run a complete AnnData workflow in Rust, Go, Julia, MATLAB or C++ without installing Python.
+Python keeps its native AnnData integration for existing users: the Python adapter wraps a real `anndata.AnnData`
+onto the same core container (borrowing its arrays) and packages results back into it; it holds no workflow logic.
+
+Lanes (after item 2's string and mask moves, on files no other lane owns):
+- L7 the container: the member / handle, its fields, borrowed and owned buffers, its schema rows, every language's
+  generated wrapper; verify lanes for construction and field access.
+- L8 `write_h5ad`: the native writer; judged by reading the file back (our reader) and by a pinned reference file's
+  bytes of data; a fixture written once offline by AnnData is read by us, and a file we write is checked offline to
+  load in AnnData (the reference never runs in a test); fault arms.
+- L9 the workflow executed in the core: the plan is interpreted by the core (one entry: plan + container in, container
+  out); the Python adapter's interpretation code is deleted; the same workflow case runs in every language.
+- L10 the single-cell operations on the container in every language (generated), with the cross-language workflow
+  conformance cases of item 4.
+
 ## What this plan does NOT reopen
 
 - The adapters keep their own remembered answer size for repeated `predict` (decided 2026-12-15, off the list for
@@ -89,6 +139,10 @@ This is planned work for the 0.9.2 line, after what is already ordered, in this 
    - L4 the other nine languages' device wrappers on L3, generated;
    - L5 the cross-language workflow cases and the verify lane with its fault arm (item 4);
    - L6 the measurements of item 3 at the first GPU run Andrew approves.
+   - L7-L10 the native AnnData-compatible container, `write_h5ad`, the workflow executed in the core, and the
+     single-cell operations in every language (item 5).
+   - Started 2026-12-22 alongside the alignment fixes (Andrew: cross-language parity "needs more attention"): lane
+     w603, an audit-AND-fix lane (it fixes what is small and confined, and writes the large pieces as the L-tasks).
    Each implementation lane gets its separate audit-and-fix lane.
 
 ## Appendix: the audit as pasted (2026-12-22), verbatim
