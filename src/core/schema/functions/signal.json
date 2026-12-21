@@ -731,7 +731,7 @@
       "outputs": [
         {"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The cross-correlation, float32, the mode's extents."}
       ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "overlap", "text": "ValueError: Acceptable method flags are 'auto', 'direct', or 'fft'."}, "verify": {"note": "lane w530-t15: numpy.correlate's documented example [1, 2, 3] with [0, 1, 0.5], mode 'full', method 'direct' (judged in capi/tests/function_conformance_w530_t15.json)", "values": [{"key": "method", "kind": "str", "text": "direct"}], "arrays": [{"key": "in1", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}, {"key": "in2", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 0.5]}]}}
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "overlap", "text": "ValueError: Acceptable method flags are 'auto', 'direct', or 'fft'."}, "verify": {"note": "lane w530-t15: numpy.correlate's documented example [1, 2, 3] with [0, 1, 0.5], mode 'full', method 'fft' (the FFT path of both names; convolve's verify test runs 'direct'; judged in capi/tests/function_conformance_w530_t15.json)", "values": [{"key": "method", "kind": "str", "text": "fft"}], "arrays": [{"key": "in1", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}, {"key": "in2", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 0.5]}]}}
     },
     {
       "name": "zpk2tf",
@@ -778,7 +778,7 @@
       "outputs": [
         {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sections, float64 (n_sections, 6)."}
       ],
-      "conformance": {"refusal": {"param": "pairing", "kind": "str", "value": "closest", "text": "ValueError: pairing must be one of ['nearest', 'keep_odd', 'minimal'], not closest"}, "verify": {"note": "lane w530-t15: worked by hand: zeros -1, -1, poles 0.5, 0.25, gain 1 make one section (judged in capi/tests/function_conformance_w530_t15.json)", "values": [{"key": "k", "kind": "float", "number": 1.0}], "arrays": [{"key": "z", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1, -1]}, {"key": "p", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.25]}]}}
+      "conformance": {"refusal": {"param": "pairing", "kind": "str", "value": "closest", "text": "ValueError: pairing must be one of ['nearest', 'keep_odd', 'minimal'], not closest"}, "verify": {"note": "lane w530-t15: worked by hand: zeros -1, -1, poles 0.5, 0.25, gain 2 make one section (judged in capi/tests/function_conformance_w530_t15.json)", "values": [{"key": "k", "kind": "float", "number": 2.0}], "arrays": [{"key": "z", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1, -1]}, {"key": "p", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.25]}]}}
     },
     {
       "name": "sos2tf",
