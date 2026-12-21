@@ -530,9 +530,6 @@
     "PLSRegression": [
       "cross_decomposition"
     ],
-    "ParallelByteLanguageModelTrainer": [
-      "parallel_training"
-    ],
     "ParameterGrid": [
       "model_selection"
     ],

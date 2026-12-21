@@ -164,14 +164,18 @@ def _names_devices(keys: List[String]) -> Bool:
 
 def _shard_mapped(owner: String, method: String) -> Int:
     """The shard-mapped doors (row 2): 0 not one of them; 1 the door's default count is 1 (DistributedProgram,
-    PartitionedProgram, the byte LM trainers); 2 the default is the device count (Sequential). A restoring call takes
-    its count from the checkpoint, not from its own values: 0."""
-    if method == "load_distributed" or method == "load_partitioned" or method == "from_checkpoint":
+    PartitionedProgram, the byte LM trainer); 2 the default is the device count (Sequential). A restoring call takes
+    its count from the checkpoint, not from its own values: 0. (Lane w540-p4: LanguageModelTrainer.from_checkpoint
+    takes logical_shards as its constructor does, default 1, and the base checkpoint holds no shard count: 1, as the
+    constructor; the retired ParallelByteLanguageModelTrainer.from_checkpoint read its count from its envelope.)"""
+    if method == "load_distributed" or method == "load_partitioned":
         return 0
+    if method == "from_checkpoint":
+        return 1 if owner == "LanguageModelTrainer" or owner == "LanguageModelTrainer.from_checkpoint" else 0
     if method == "distribute" or method == "partition":
         return 1
-    if (owner == "DistributedProgram" or owner == "PartitionedProgram" or owner == "ParallelByteLanguageModelTrainer"
-            or owner == "LanguageModelTrainer"):
+    # (lane w540-p4: ParallelByteLanguageModelTrainer is LanguageModelTrainer(devices=), the one byte LM trainer name)
+    if owner == "DistributedProgram" or owner == "PartitionedProgram" or owner == "LanguageModelTrainer":
         return 1
     if owner == "Sequential":
         return 2
