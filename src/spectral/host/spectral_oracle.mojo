@@ -76,6 +76,7 @@ from spectral.host.spectral_predict_host import (
 )
 from spectral.impl.sparse.coo import CooGraph
 from spectral.spmv_order import IDN_LAP_DEGREE_LANES, IDN_SPMV_LANES, SPMV_LANES, degree_strided_sum
+from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_recip
 from spectral.impl.sparse.op.coo_ops import (
     coo_remove_diagonal,
     coo_remove_scalar,
@@ -233,34 +234,20 @@ def host_laplacian[dt: DType](g: CooGraph, norm_laplacian: Bool) raises -> HostL
     var nnz = sorted_g.nnz()
     for i in range(nnz):
         out.vals.append(Scalar[dt](sorted_g.vals[i]))
-    # degrees: per row, flushed, seeded +0.0; under IDN_LAP_DEGREE_LANES the
-    # lane order of `spectral/spmv_order.mojo` (the device lanes kernel),
-    # otherwise the ascending chain; both through `degree_strided_sum`, the
-    # device kernels' one body
+    # degrees, D - A and the normalization through the Laplacian's one body (spectral/lap_cells.mojo, lane w530-t7):
+    # the degree in THE degree order (the device lanes kernel's adds, one row at a time here), the diagonal's flushed
+    # subtraction, sqrt with zero to one, RAFT's symmetric scale; the same cells the device kernels call
     var degrees = List[Scalar[dt]]()
     var vp = MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(out.vals.unsafe_ptr()))
-    comptime if IDN_LAP_DEGREE_LANES:
-        for r in range(n):
-            var lo = Int(out.indptr[r])
-            var hi = Int(out.indptr[r + 1])
-            var part = List[Scalar[dt]](length=SPMV_LANES, fill=Scalar[dt](0))
-            for l in range(SPMV_LANES):
-                part[l] = degree_strided_sum[dt](vp, lo + l, hi, SPMV_LANES)
-            var w = SPMV_LANES // 2
-            while w >= 1:
-                for l in range(w):
-                    part[l] = hflush[dt](part[l] + part[l + w])
-                w = w // 2
-            degrees.append(part[0])
-    else:
-        for r in range(n):
-            degrees.append(degree_strided_sum[dt](vp, Int(out.indptr[r]), Int(out.indptr[r + 1]), 1))
+    for r in range(n):
+        var lo = Int(out.indptr[r])
+        degrees.append(lap_degree[dt](vp, lo, Int(out.indptr[r + 1]) - lo, 1))
     # D - A
     for i in range(nnz):
         var r = out.rows[i]
         var v = out.vals[i]
         if r == out.cols[i]:
-            out.vals[i] = hflush[dt](degrees[Int(r)] - v)
+            out.vals[i] = lap_diag_value[dt](degrees[Int(r)], v)
         else:
             out.vals[i] = -v
     if norm_laplacian:
@@ -270,21 +257,9 @@ def host_laplacian[dt: DType](g: CooGraph, norm_laplacian: Bool) raises -> HostL
             if out.rows[i] == out.cols[i]:
                 out.diag[Int(out.rows[i])] = out.vals[i]
         for r in range(n):
-            var s = hflush[dt](hsqrt[dt](out.diag[r]))
-            if s == Scalar[dt](0):
-                s = Scalar[dt](1)
-            out.diag[r] = s
+            out.diag[r] = lap_sqrt_one[dt](out.diag[r])
         for i in range(nnz):
-            var dr = out.diag[Int(out.rows[i])]
-            var dc = out.diag[Int(out.cols[i])]
-            var row_scale = Scalar[dt](0)
-            if dr != Scalar[dt](0):
-                row_scale = hflush[dt](Scalar[dt](1) / dr)
-            var col_scale = Scalar[dt](0)
-            if dc != Scalar[dt](0):
-                col_scale = hflush[dt](Scalar[dt](1) / dc)
-            var t = hflush[dt](row_scale * out.vals[i])
-            out.vals[i] = hflush[dt](t * col_scale)
+            out.vals[i] = lap_scale_recip[dt](out.vals[i], out.diag[Int(out.rows[i])], out.diag[Int(out.cols[i])])
         for i in range(nnz):
             if out.rows[i] == out.cols[i]:
                 out.vals[i] = Scalar[dt](1)

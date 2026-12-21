@@ -18,6 +18,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.sys.compile import is_defined
 
 from checks.numerics import ftz
+from spectral.lap_cells import lap_inv, lap_scale_recip
 
 #: SABOTAGE. Reassociate seam L6 to `row_scale * (value * col_scale)`.
 #: The reference is `row_scale * value * col_scale`, C++ left to right
@@ -70,18 +71,12 @@ def coo_scale_by_diagonal_symmetric_kernel(
     var c = Int(cols.unsafe_load(idx))
     var dr = diag.unsafe_load(r)
     var dc = diag.unsafe_load(c)
-    var row_scale = Float32(0.0)
-    if dr != Float32(0.0):
-        row_scale = ftz(Float32(1.0) / dr)
-    var col_scale = Float32(0.0)
-    if dc != Float32(0.0):
-        col_scale = ftz(Float32(1.0) / dc)
     comptime if SAB_LAPLACIAN_SEAM:
-        var t = ftz(vals.unsafe_load(idx) * col_scale)
-        vals.unsafe_store(idx, ftz(row_scale * t))
+        var t = ftz(vals.unsafe_load(idx) * lap_inv[DType.float32](dc))
+        vals.unsafe_store(idx, ftz(lap_inv[DType.float32](dr) * t))
     else:
-        var t = ftz(row_scale * vals.unsafe_load(idx))
-        vals.unsafe_store(idx, ftz(t * col_scale))
+        # lane w530-t7: the one body (spectral/lap_cells.mojo), shared with the host column
+        vals.unsafe_store(idx, lap_scale_recip[DType.float32](vals.unsafe_load(idx), dr, dc))
 
 
 def coo_set_diagonal_kernel(
