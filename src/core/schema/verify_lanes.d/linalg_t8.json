@@ -1,4 +1,4 @@
-{"source": "lane w530-t8 (2026-12-20; w522-expose-result.md task T8): the verify tests of the paths linalg.eigh_tridiagonal and linalg.eigvalsh_tridiagonal add beyond each function's own test (its first conformance case, capi/tests/function_conformance_t8_linalg.json: the float32 body with vectors on a split T; the float64 body's eigenvalues): the float64 body's inverse iteration, the float32 selection by index with its neighbours' gap test, the selection by value and its Sturm counts, a broadcast batch and a zero T. Each is one call, judged against the answer worked by hand (the same cases' values) and digested.",
+{"source": "lane w530-t8 (2026-12-20; w522-expose-result.md task T8): the verify tests of the paths linalg.eigh_tridiagonal and linalg.eigvalsh_tridiagonal add beyond each function's own test (its first conformance case, capi/tests/function_conformance_t8_linalg.json: the float32 body with vectors on a split T; the float64 body's eigenvalues): the float64 body's inverse iteration, the float32 selection by index with its neighbours' gap test, the selection by value and its Sturm counts, a broadcast batch, a zero T, and (audit w530-t8a) the float32 fallback and the float64 cluster of a repeated eigenvalue. Each is one call, judged against the answer worked by hand (the same cases' values) and digested.",
  "lanes": [
   {"lane": "identity.fn-linalg-eigh-tridiagonal-f64-vectors", "old_case": "lane w530-t8: eigh_tridiagonal on float64 input with vectors", "profile": "identity",
    "note": "linalg.eigh_tridiagonal of d = [2, 1], e = [1] in float64: core/tridiag64.mojo's bisection and inverse iteration (the body the DPSS tapers run), then the sign rule",
@@ -43,6 +43,24 @@
               {"key": "e", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
    "expect": [{"name": "w", "values": [0.0, 0.0, 0.0], "tolerance": 0, "dtype": "F64", "shape": [3]},
               {"name": "v", "values": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], "tolerance": 0, "dtype": "F64", "shape": [3, 3]}],
-   "expect_source": "worked by hand: the zero matrix (the sixth eigh_tridiagonal case, in float64)"}
+   "expect_source": "worked by hand: the zero matrix (the sixth eigh_tridiagonal case, in float64)"},
+  {"lane": "identity.fn-linalg-eigh-tridiagonal-f32-fallback", "old_case": "audit w530-t8a: eigh_tridiagonal's float32 fallback (a repeated eigenvalue)", "profile": "identity",
+   "note": "linalg.eigh_tridiagonal of d = [1, 1, 3], e = [0, 0] in float32: the eigenvalue 1 twice, refused by the gap test, so decomposition/tridiag_fn_run.mojo solves the problem again with eigh_op_tridiag's Jacobi and gathers its columns (_gather_unit); the vectors of the repeated eigenvalue are not unique, the expectation is the basis that route defines (the conformance case's note)",
+   "function": "linalg.eigh_tridiagonal",
+   "values": [],
+   "arrays": [{"key": "d", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 1.0, 3.0]},
+              {"key": "e", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
+   "expect": [{"name": "w", "values": [1.0, 1.0, 3.0], "tolerance": 2e-6, "dtype": "F32", "shape": [3]},
+              {"name": "v", "values": [0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0], "tolerance": 1e-6, "dtype": "F32", "shape": [3, 3]}],
+   "expect_source": "worked by hand: diag(1, 1, 3); T v = lambda v exactly and v orthonormal for every column written (the seventh eigh_tridiagonal case)"},
+  {"lane": "identity.fn-linalg-eigh-tridiagonal-f64-cluster", "old_case": "audit w530-t8a: eigh_tridiagonal's float64 cluster (a repeated eigenvalue)", "profile": "identity",
+   "note": "linalg.eigh_tridiagonal of d = [1, 1, 3], e = [0, 0] in float64: core/tridiag64.mojo's cluster (dstein's rule): the second member's hash start orthogonalised against the first; the vectors of the repeated eigenvalue are not unique, the expectation is the basis this body defines (the conformance case's note)",
+   "function": "linalg.eigh_tridiagonal",
+   "values": [],
+   "arrays": [{"key": "d", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 1.0, 3.0]},
+              {"key": "e", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
+   "expect": [{"name": "w", "values": [1.0, 1.0, 3.0], "tolerance": 1e-12, "dtype": "F64", "shape": [3]},
+              {"name": "v", "values": [0.6, 0.8, 0.0, 0.8, -0.6, 0.0, 0.0, 0.0, 1.0], "tolerance": 1e-12, "dtype": "F64", "shape": [3, 3]}],
+   "expect_source": "worked by hand: the ramp (1, 4/3) over equal pivots is (0.6, 0.8); its orthogonal complement in span(e1, e2) is (0.8, -0.6) after the sign rule; T v = lambda v and v orthonormal (the eighth eigh_tridiagonal case)"}
  ]
 }
