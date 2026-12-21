@@ -178,7 +178,6 @@ from resample.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,
-    RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,
     STAT_MEAN,
     STAT_PEARSON,
@@ -819,20 +818,9 @@ def check_resample_refusals() raises:
     except e:
         named += 1
 
-    # (10) the sort-path ceiling.
-    try:
-        var _r8 = bootstrap_host(
-            x,
-            n,
-            d,
-            STAT_QUANTILE,
-            RESAMPLE_MAX_SORT_CELLS,
-            CHECK_SEED,
-            METHOD_PERCENTILE,
-        )
-        missed += "sort-cells "
-    except e:
-        named += 1
+    # (10) (lane w602a, T2: deleted. The sort path's n_resamples * n ceiling is gone: the replicates are sorted in
+    # chunks of at most RESAMPLE_MAX_SORT_CELLS // n (estimator.mojo `_bootstrap_theta`), so this call now RUNS; the
+    # ceiling left is one replicate of n > RESAMPLE_MAX_SORT_CELLS values, a 4M-value sample too large for a check.)
 
     # (11) trimmed_mean cutting everything.
     try:
