@@ -380,6 +380,8 @@ def interp(x: Float64, xp: List[Float64], fp: List[Float64]) -> Float64:
             lo = mid
         else:
             hi = mid
+    if x == xp[lo]:
+        return fp[lo]  # numpy's `dx[j] == x_val` case (audit w550-a7a): no slope, so an infinite fp never makes a NaN
     var slope = (fp[lo + 1] - fp[lo]) / (xp[lo + 1] - xp[lo])
     var value = identical_mul64(slope, x - xp[lo]) + fp[lo]
     if isnan(value):
@@ -408,7 +410,10 @@ def mquantile(sorted_values: List[Float64], p: Float64) -> Float64:
 
 @always_inline
 def isclose(a: Float64, b: Float64) -> Bool:
-    """numpy's `isclose(a, b)`: |a - b| <= 1e-8 + 1e-5 |b| (a pinned product)."""
+    """numpy's `isclose(a, b)`: |a - b| <= 1e-8 + 1e-5 |b| (a pinned product); equal values (two equal infinities
+    included, as numpy compares non-finite values by ==) are close."""
+    if a == b:
+        return True
     var diff = a - b if a >= b else b - a
     var size = b if b >= 0.0 else -b
     return diff <= 1e-8 + identical_mul64(1e-5, size)

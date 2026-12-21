@@ -22,7 +22,8 @@ numpy's / scipy's definitions (never by calling the body under test):
     scores 0.2, 0.5, 0.8 -> 0, 1, 1 (a score AT the threshold is positive); strict (OneVsOne's two-class `Y >
     thresh`): 0, 0, 1.
   linspace (numpy): (0, 1, 5) -> 0, 0.25, 0.5, 0.75, 1; (2, 2, 3) -> 2, 2, 2.
-  interp (numpy), xp [0, 1, 2], fp [0, 10, 20]: 0.5 -> 5, -1 -> 0, 3 -> 20, 2 -> 20.
+  interp (numpy), xp [0, 1, 2], fp [0, 10, 20]: 0.5 -> 5, -1 -> 0, 3 -> 20, 2 -> 20; fp [0, 10, inf] at the knot 1 -> 10
+    (numpy's `dx[j] == x_val` case: no slope, whose inf * 0 would be a NaN). isclose: inf and inf are close.
   tuned_objective: two folds over [0, 1] scoring [1, 0] and [0, 3] -> means 0.5, 1.5, best index 1.
   self_select: probabilities [[0.9, 0.1], [0.4, 0.6], [0.5, 0.5]]: threshold 0.55 picks rows 0, 1 (classes 0, 1);
     k_best 1 picks row 0; k_best 5 picks every row.
@@ -32,11 +33,12 @@ numpy's / scipy's definitions (never by calling the body under test):
     x[0] = 1; p = 1 gives aleph 4.6, clipped to k 3, gamma 1: x[3] = 4.
 """
 from std.testing import TestSuite
+from std.math import inf
 from checks.native_tests.testsuite_cases import require
 from xtrees.ops_device_elem import ovo_vote_host, ecoc_nearest_host, threshold_codes_host
 from xtrees.ops import argmax_rows
 from ensemble.meta_more_run import (
-    linspace, interp, tuned_objective, self_select, chain_order_valid, mquantile, stream_permutation,
+    linspace, interp, isclose, tuned_objective, self_select, chain_order_valid, mquantile, stream_permutation,
 )
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -127,6 +129,9 @@ def test_linspace_interp() raises:
     require(interp(-1.0, xp, fp) == 0.0, "interp left of the first point")
     require(interp(3.0, xp, fp) == 20.0, "interp right of the last point")
     require(interp(2.0, xp, fp) == 20.0, "interp at the last point")
+    var fp_inf: List[Float64] = [0.0, 10.0, inf[DType.float64]()]
+    require(interp(1.0, xp, fp_inf) == 10.0, "interp at an inner knot reads its value (no slope)")
+    require(isclose(inf[DType.float64](), inf[DType.float64]()), "isclose: two equal infinities are close")
 
 
 def test_tuned_objective() raises:
