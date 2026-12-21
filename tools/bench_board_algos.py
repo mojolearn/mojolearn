@@ -593,7 +593,7 @@ _add("pagerank", xlane="neighbors", ours=("PageRank",), kind="graph", task="page
 # with cuGraph's documented fast path (renumber=False for 0..n-1 vertex ids,
 # the Graph built before its clock; _build_graph). Results raced before this
 # change were wrong for this lane; apply extra scrutiny.
-_add("connected-components", xlane="neighbors", ours=("connected_components", "ConnectedComponents"),
+_add("connected-components", xlane="neighbors", ours=("sparse.csgraph.connected_components", "ConnectedComponents"),
      kind="graph", task="components", block="graph",
      other={"networkx-cpu": "networkx", "cugraph-gpu": "cugraph"}, mism=[_GRAPH_MISM],
      notes=["the symmetric 2-nearest-neighbour graph of %d stride rows of the cls block "

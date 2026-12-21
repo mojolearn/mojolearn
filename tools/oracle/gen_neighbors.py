@@ -470,7 +470,7 @@ def gen_pagerank():
 
 def gen_connected_components():
     f = fx("connected_components", f"SciPy {scipy.__version__} scipy.sparse.csgraph.connected_components",
-           "mojolearn.connected_components(A, directed=..., connection='weak')")
+           "mojolearn.sparse.csgraph.connected_components(csgraph, directed=..., connection='weak')")
     for tag, n, density, directed in [("sparse_directed", 40, 0.02, True), ("sparse_undirected", 40, 0.03, False),
                                       ("dense", 20, 0.3, True), ("isolated", 12, 0.0, True),
                                       ("one_node", 1, 0.0, False), ("chain", 15, None, True)]:

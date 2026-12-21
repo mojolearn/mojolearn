@@ -3,7 +3,7 @@
 LocalOutlierFactor, NearestCentroid, OneClassSVM, KernelPCA,
 PolynomialCountSketch, AdditiveChi2Sampler, SkewedChi2Sampler,
 LabelPropagation, LabelSpreading, KNNImputer, PageRank,
-connected_components, Louvain, Leiden, shared_neighbors_graph, PAGA and SVGP
+sparse.csgraph (connected_components, laplacian, shortest_path, dijkstra, minimum_spanning_tree), Louvain, Leiden, shared_neighbors_graph, PAGA and SVGP
 (`bindings/mojolearn/_expansion_neighbors.py`).
 
 ## How it is built
