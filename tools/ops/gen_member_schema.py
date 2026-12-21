@@ -1040,12 +1040,12 @@ CONTAINERS = ("tuple", "list", "dict",
               # round 2 (parity-main G03 W2): a 3-item list attribute (indptr, indices, data) presented as a CSR record
               # of shape "csr_shape" ([an attribute or "rows", an attribute or "rows"])
               "csr",
-              # lane wiring-core (Python presentations; Julia / R and the typed languages keep the read): "records" a
-              # list of dicts over "item_keys" per row (G02 W4 last_shards_), "named" a list read's items as a dict
+              # lane wiring-core (Python presentations; Julia / R and the typed languages keep the read): "records" (a
+              # list of dicts over "item_keys" per row, G02 W4 last_shards_) is RETIRED (audit w540-p4a: its one attribute went with ParallelQueries and ReferenceShardedNeighbors, so the form goes too), "named" a list read's items as a dict
               # over "item_keys" (G12 W6 MCMC.last_state), "ragged" a tuple of tuples cut by the ends attribute
               # "keys_from" (G07 W1 parameter_shapes), "labels_dict" {label: the read} over the labels attribute
               # "keys_from", the first label left out for two labels (G19 W3 LogisticRegressionCV.scores_)
-              "records", "named", "ragged", "labels_dict",
+              "named", "ragged", "labels_dict",
               # lane wiring-rows (Python presentation; G12 W5 BayesianGaussianMixture weight_concentration_): a rank-2
               # read as a tuple of its row arrays (the 'dirichlet_process' pair), any other rank the read as it is
               "rows_tuple",
@@ -3946,12 +3946,12 @@ def check_attribute(e, a, where):
                        "items' ends) or \"labels_dict\" (the labels)")
     if a.get("container") in ("ragged", "labels_dict") and "keys_from" not in a:
         problem(w, "container %s goes with keys_from" % a["container"])
-    # lane wiring-core: "records" (one dict per row of the read over these field names: ParallelQueries.last_shards_)
-    # and "named" (a list read's items as a dict over these names: MCMC.last_state) take "item_keys"
-    if (a.get("container") in ("records", "named", "mapping")) != ("item_keys" in a) or ("item_keys" in a and (
+    # lane wiring-core: "named" (a list read's items as a dict over these names: MCMC.last_state) and "mapping" take
+    # "item_keys" ("records", one dict per row, is retired: audit w540-p4a)
+    if (a.get("container") in ("named", "mapping")) != ("item_keys" in a) or ("item_keys" in a and (
             not isinstance(a["item_keys"], list) or not a["item_keys"]
             or not all(isinstance(k, str) and k for k in a["item_keys"]))):
-        problem(w, "item_keys (a nonempty list of names) goes with container records / named / mapping")
+        problem(w, "item_keys (a nonempty list of names) goes with container named / mapping")
     if "item_types_of" in a:
         # lane thin7-core (item 1): {key: construction param} of a mapping's items
         params = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
@@ -5786,7 +5786,8 @@ def estimator_lines(i, e, texts, hooks, finishes):
 CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3,
                    # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): SCHEMA_CONTAINER_RECORDS ..
                    # _ROWS_TUPLE
-                   "records": 4, "named": 5, "ragged": 6, "rows_tuple": 7,
+                   # 4 (SCHEMA_CONTAINER_RECORDS, "records") is retired, not reused (audit w540-p4a)
+                   "named": 5, "ragged": 6, "rows_tuple": 7,
                    "mapping": 8,  # lane thin7-core (item 1): SCHEMA_CONTAINER_MAPPING
                    # lane core-asks (item 3; was python_capi `_contain_more` / `_Contained`): SCHEMA_CONTAINER_LABELS_DICT,
                    # {label: the read} over the "keys_from" labels, written with THE KEY SEGMENTS (a float, negative or

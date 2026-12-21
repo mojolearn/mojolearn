@@ -2015,7 +2015,8 @@ comptime SCHEMA_CONTAINER_TUPLE = 1
 comptime SCHEMA_CONTAINER_LIST = 2
 comptime SCHEMA_CONTAINER_CSR = 3
 # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): the containers that were Python's only
-comptime SCHEMA_CONTAINER_RECORDS = 4     # one mapping per row over item_keys (a list of dicts)
+# 4 (SCHEMA_CONTAINER_RECORDS, one mapping per row over item_keys: ParallelQueries.last_shards_) is RETIRED with its one
+# attribute (audit w540-p4a; tools/ops/gen_member_schema.py CONTAINER_CODES skips it), never reused
 comptime SCHEMA_CONTAINER_NAMED = 5       # a list read's items as one mapping over item_keys
 comptime SCHEMA_CONTAINER_RAGGED = 6      # a tuple of tuples, the read cut by the ends attribute keys_from
 comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its rows; any other rank as read
