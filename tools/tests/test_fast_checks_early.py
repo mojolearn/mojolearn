@@ -320,7 +320,9 @@ def test_cpu_central_names_the_fast_pass_for_a_tier_only():
     s = _text("tools/cpu_central.sh")
     body = s[s.index("            --fast-pass)\n"):]
     body = body[:body.index(";;")]
-    assert '[ "$tier" != suite ] || die "--fast-pass is for a tier (affected, main or release)"' in body
+    # (lane w590: the compile tier compiles the library units only, so it refuses the pass too)
+    assert ('[ "$tier" != suite ] && [ "$tier" != compile ] || die "--fast-pass is for a tier (affected, main or '
+            'release)"') in body
     assert 'jenv+=(--env "CPU_CHECK_FAST_PASS=1")' in body
 
 

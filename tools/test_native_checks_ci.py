@@ -1298,8 +1298,11 @@ say() {{ echo "SAY $*"; }}
 {body}
 """
     script = head + """
-( bash -c 'sleep 317 & sleep 317; wait' ) &
+( bash -c 'sleep 317 & sleep 317; wait' ) > /dev/null 2>&1 < /dev/null &
 SCHED_PID[fastlib-sm_80]=$!
+# (the unit's tree never holds this script's output pipe: a process the function failed to stop must fail the test,
+# never block it to its timeout; and whatever is left is ended at the script's exit. audit w590a)
+trap 'pkill -KILL -f "^sleep 317$" 2> /dev/null; kill -KILL "${SCHED_PID[fastlib-sm_80]}" 2> /dev/null' EXIT
 QUEUE=($'fastlib-gfx942\\tfastlib\\t100\\tlock' $'shard-1\\tcheck\\t1\\t')
 printf 'capi_split: front          rc=0    10s\\n' > "$RES/logs/lib-cpu.log"
 lib_red_scan

@@ -634,7 +634,9 @@ def test_the_compile_tier_is_the_library_units_only(tmp_path):
     # audit w590a: a green compile tier records no evidence (a compile is never a passed check)
     ev = src[src.index("\nevidence)\n"):src.index("\nbuild)\n")]
     assert "tier compile' \"$TMPD/evidence-summary.out\"" in ev and "is a compile tier job" in ev
-    assert ev.index("is a compile tier job") < ev.index("verdict_table.py")
+    # (the arm's own comment names verdict_table.py first: the refusal is ordered against the CALL, and the fetch)
+    assert ev.index("is a compile tier job") < ev.index('python3 "$ROOT/tools/box_persist.py" fetch')
+    assert ev.index("is a compile tier job") < ev.index('python3 "$ROOT/tools/ops/verdict_table.py"')
     got = run(tmp_path, "check", "HEAD", "compile", "--fast-pass")
     assert got.returncode != 0 and "--fast-pass is for a tier" in got.stderr and no_box_rented(tmp_path)
     got = run(tmp_path, "check", "HEAD", "compile", "--filter", "x_*")
