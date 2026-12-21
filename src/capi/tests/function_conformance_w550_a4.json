@@ -1,0 +1,13 @@
+{
+  "source": "lane w550-a4 (audit w550-a4a, 2026-12-21): judged answers of linear_model.orthogonal_mp and orthogonal_mp_gram (core/schema/functions/linear_model_omp.json) at their default settings, worked by hand on exact inputs; never our output.",
+  "cases": [
+    {"function": "linear_model.orthogonal_mp", "fixture": "worked by hand, the defaults (n_nonzero_coefs None: max(int(0.1 * 2), 1) = 1 atom, tol None): X = [[1, 0], [0, 1], [1, 1]], y = [1, 2, 3]: the Gram [[2, 1], [1, 2]] and X'y [4, 5] pick feature 1 (5 > 4), its coefficient 5 / 2: coef = [0, 2.5]",
+     "values": [],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
+     "expect": [{"name": "coef", "values": [0.0, 2.5], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}], "refusal": null},
+    {"function": "linear_model.orthogonal_mp_gram", "fixture": "worked by hand, the defaults (one atom, tol None): Gram [[2, 1], [1, 2]], Xy [4, 5]: feature 1 (5 > 4) with 5 / 2: coef = [0, 2.5]",
+     "values": [],
+     "arrays": [{"key": "Gram", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 1.0, 1.0, 2.0]}, {"key": "Xy", "dtype": "F32", "rows": 2, "cols": 0, "data": [4.0, 5.0]}],
+     "expect": [{"name": "coef", "values": [0.0, 2.5], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}], "refusal": null}
+  ]
+}
