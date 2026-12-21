@@ -49,7 +49,7 @@ from signal.sig_body import (
     fftconv_crop_point,
 )
 from signal.integ_body import (
-    INTEG_REC, INTEG_TRAPEZOID, integ_runs, integ_run_point, integ_final_point, integ_prefix_point,
+    INTEG_REC, INTEG_TRAPEZOID, INTEG_SIMPSON, integ_runs, integ_run_point, integ_final_point, integ_prefix_point,
     integ_cumulative_point,
 )
 from signal.device.design_device import design_run_device
@@ -866,24 +866,25 @@ def sig_fftcrop_kernel(src: _F32P, y: _F32P, g: _IP, rounded: Int32, total: Int3
     fftconv_crop_point(src, y, g, rounded != 0, o)
 
 
-def sig_integ_run_kernel(kind: Int32, y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, runs: Int32,
-                         units: Int32, n: Int32, inner: Int32):
-    """Run u = line runs + c of every line (`integ_run_point`)."""
+def sig_integ_run_kernel[kind: Int](y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, runs: Int32,
+                                    units: Int32, n: Int32, inner: Int32):
+    """Run u = line runs + c of every line (`integ_run_point`). The rule is a compile-time parameter, chosen once per
+    launch (AGENTS.md part 6: a kernel does not choose among float formulas by a run-time code)."""
     var u = _gid()
     if u >= Int(units):
         return
     var rr = Int(runs)
     var line = u // rr
-    integ_run_point(Int(kind), y, x, has_x != 0, dx, g, rec, line, u - line * rr, rr, Int(n), Int(inner))
+    integ_run_point(kind, y, x, has_x != 0, dx, g, rec, line, u - line * rr, rr, Int(n), Int(inner))
 
 
-def sig_integ_final_kernel(kind: Int32, y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, dst: _DP,
-                           runs: Int32, lines: Int32, n: Int32, inner: Int32):
-    """Line `line`'s integral (`integ_final_point`)."""
+def sig_integ_final_kernel[kind: Int](y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, dst: _DP,
+                                      runs: Int32, lines: Int32, n: Int32, inner: Int32):
+    """Line `line`'s integral (`integ_final_point`); the rule a compile-time parameter."""
     var line = _gid()
     if line >= Int(lines):
         return
-    integ_final_point(Int(kind), y, x, has_x != 0, dx, g, rec, dst, line, Int(runs), Int(n), Int(inner))
+    integ_final_point(kind, y, x, has_x != 0, dx, g, rec, dst, line, Int(runs), Int(n), Int(inner))
 
 
 def sig_integ_prefix_kernel(rec: _DP, pre: _DP, runs: Int32, lines: Int32):
@@ -1108,16 +1109,30 @@ def _integrate_device(ctx: DeviceContext, p: SigProgram) raises:
     var dst = ctx.enqueue_create_buffer[DType.uint64](p.n_out)
     var hx = Int32(1 if has_x else 0)
     var dx = UInt64(p.w19)
-    ctx.enqueue_function[sig_integ_run_kernel](
-        Int32(kind), yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), Int32(runs),
-        Int32(units), Int32(n), Int32(p.inner),
-        grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
-    )
+    # the rule chosen once per launch, a compile-time parameter of each kernel (two launch sites, one per rule)
+    if kind == INTEG_SIMPSON:
+        ctx.enqueue_function[sig_integ_run_kernel[INTEG_SIMPSON]](
+            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), Int32(runs), Int32(units),
+            Int32(n), Int32(p.inner),
+            grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[sig_integ_run_kernel[INTEG_TRAPEZOID]](
+            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), Int32(runs), Int32(units),
+            Int32(n), Int32(p.inner),
+            grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
     var pre = ctx.enqueue_create_buffer[DType.uint64](INTEG_REC * units if cumulative else 1)
-    if not cumulative:
-        ctx.enqueue_function[sig_integ_final_kernel](
-            Int32(kind), yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), dst.unsafe_ptr(),
-            Int32(runs), Int32(lines), Int32(n), Int32(p.inner),
+    if not cumulative and kind == INTEG_SIMPSON:
+        ctx.enqueue_function[sig_integ_final_kernel[INTEG_SIMPSON]](
+            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), dst.unsafe_ptr(), Int32(runs),
+            Int32(lines), Int32(n), Int32(p.inner),
+            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif not cumulative:
+        ctx.enqueue_function[sig_integ_final_kernel[INTEG_TRAPEZOID]](
+            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), dst.unsafe_ptr(), Int32(runs),
+            Int32(lines), Int32(n), Int32(p.inner),
             grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
     else:
