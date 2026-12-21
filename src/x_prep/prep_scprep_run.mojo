@@ -26,7 +26,7 @@ from x_prep.sc_prep import (
     SP_V3_SELECT, SP_V3_HV, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL, SP_COMPACT, SP_COL_SELECT, SP_CSR_SELECT,
     SP_SCALE_APPLY, SP_SCALE_CSR, SP_PINV, SP_DENSIFY, SP_RESID, SP_RANK_KEYS, SP_RANK_SORT, sp_rank_chunks,
     SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks, SP_MINMAX_PART, SP_BIN_PART,
-    sp_gene_blocks, SP_ASINH, SP_SINH, SP_FUNC_BASE, SP_ROWS_STRIDED, SP_CLOSE,
+    sp_gene_blocks, SP_ASINH, SP_SINH, SP_FUNC_BASE, SP_ROWS_STRIDED, SP_CLOSE, SP_FUNC_NN, SP_FUNC_CODES,
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
     SP_CR_EDGES,
 )
@@ -261,19 +261,31 @@ def asinh_stage(mut prog: EncProgram, x: SpInput, cofactor: Float64, inverse: Bo
 # ---------------------------------------------------------------- FunctionTransformer's named functions (lane w550-a1)
 
 
-def func_stage(mut prog: EncProgram, x: SpInput, code: Int, region: Bool) raises -> Int:
-    """OUT = the named function of operation `code` (x_prep/sc_prep.mojo THE NAMED FUNCTIONS; 0 the identity) of
-    every value of the dense X. FunctionTransformer's transform (`code` its func) and inverse_transform (its
-    inverse_func): one stage, one unit per value."""
+def _func_unit(mut prog: EncProgram, code: Int, a: Float64, b: Float64, count: Int, src: Int, dst: Int):
+    """One stage of function word `code` over `count` values (x_prep/sc_prep.mojo THE NAMED FUNCTIONS): a special
+    code (0 the identity) its own kind; a Session element (THE SESSION'S ELEMENTS) the one kind SP_FUNC_NN with the
+    code and its two float words `a`, `b` (`ft_words`, resolved by the caller once per call) put once."""
+    if code < SP_FUNC_CODES:
+        prep_program_stage(prog.program, SP_FUNC_BASE + code, count, src, dst)
+    else:
+        var w = prog.put_floats([a, b])
+        prep_program_stage(prog.program, SP_FUNC_NN, count, src, dst, code, w)
+
+
+def func_stage(mut prog: EncProgram, x: SpInput, code: Int, a: Float64, b: Float64, region: Bool) raises -> Int:
+    """OUT = the named function of word `code` (x_prep/sc_prep.mojo THE NAMED FUNCTIONS; 0 the identity; `a`, `b`
+    its float words) of every value of the dense X. FunctionTransformer's transform (`code` its func) and
+    inverse_transform (its inverse_func): one stage, one unit per value."""
     var at = sp_input(prog, x)
     var count = x.n * x.d
     var o = prog.output(count, region)
     if count > 0:
-        prep_program_stage(prog.program, SP_FUNC_BASE + code, count, at.values, o)
+        _func_unit(prog, code, a, b, count, at.values, o)
     return o
 
 
-def func_check_inverse_stage(mut prog: EncProgram, x: SpInput, func: Int, inverse: Int) -> Int:
+def func_check_inverse_stage(mut prog: EncProgram, x: SpInput, func: Int, fa: Float64, fb: Float64, inverse: Int,
+                             ia: Float64, ib: Float64) -> Int:
     """scikit-learn's FunctionTransformer._check_inverse_transform as one program: the rows X[::step] with step =
     max(1, n // 100) (SP_ROWS_STRIDED), func then inverse_func of them (two SP_FUNC stages), and the flag word of
     np.allclose(X[::step], the round trip) (SP_ZERO, then SP_CLOSE: 1 when any value is not close). Returns the flag's
@@ -293,8 +305,8 @@ def func_check_inverse_stage(mut prog: EncProgram, x: SpInput, func: Int, invers
     var t = prog.work(count)
     var r = prog.work(count)
     prep_program_stage(prog.program, SP_ROWS_STRIDED, count, at.values, d, step, g)
-    prep_program_stage(prog.program, SP_FUNC_BASE + func, count, g, t)
-    prep_program_stage(prog.program, SP_FUNC_BASE + inverse, count, t, r)
+    _func_unit(prog, func, fa, fb, count, g, t)
+    _func_unit(prog, inverse, ia, ib, count, t, r)
     prep_program_stage(prog.program, SP_CLOSE, count, g, r, flag)
     return flag
 
