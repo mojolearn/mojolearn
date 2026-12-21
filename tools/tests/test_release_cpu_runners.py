@@ -165,7 +165,8 @@ def test_a_test_that_differs_on_arm_fails_naming_it_and_is_never_kept(tmp_path, 
     (dict(system="Linux"), "system 'Linux', not 'Darwin'"),
     (dict(wheel_sha256="0" * 64), "wheel_sha256"),
     (dict(ref="f" * 40), "ref"),
-    (dict(lib_sha="2" * 64), "the installed libmojolearn_core.dylib is 222222222222, the sealed package's 111111111111"),
+    (dict(lib_sha="2" * 64),
+     "the installed libmojolearn_core.dylib is 222222222222, the sealed package's 111111111111"),
 ])
 def test_a_run_that_is_not_this_column_of_this_package_is_refused(tmp_path, monkeypatch, wrong, words):
     r, wheel = _release(tmp_path, monkeypatch)

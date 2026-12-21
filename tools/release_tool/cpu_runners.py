@@ -88,11 +88,12 @@ class CpuRunners:
 
     @staticmethod
     def runner_label(platform, wheel):
-        """The free GitHub runner a CPU column of PLATFORM runs WHEEL on: for macOS the label of the wheel's platform tag
-        floor (tools/ops/release_channels.py macos_runners: macosx_15_0 -> macos-15, Apple silicon). FAILS when no
-        hosted runner can install it, and for a platform with no runner rule (no Linux arm64 CPU library ships)."""
+        """The free GitHub runner a CPU column of PLATFORM runs WHEEL on: for macOS the label of the wheel's platform
+        tag floor (tools/ops/release_channels.py macos_runners: macosx_15_0 -> macos-15, Apple silicon). FAILS when
+        no hosted runner can install it, and for a platform with no runner rule (no Linux arm64 CPU library ships)."""
         if platform != "macos":
-            raise Failed("no runner rule for a %s CPU column (tools/release_tool/cpu_runners.py runner_label)" % platform)
+            raise Failed("no runner rule for a %s CPU column (tools/release_tool/cpu_runners.py runner_label)"
+                         % platform)
         import release_channels as CH   # tools/ops is on sys.path (base)
         labels, problems = CH.macos_runners([wheel.name])
         if problems or not labels:
@@ -226,12 +227,12 @@ class CpuRunners:
             self.carry_drop("column:" + column, key)
             # A TEST THAT DIFFERS ON ARM FROM THE REFERENCE IS A FAILURE NAMING THE TEST (AGENTS.md "Two CPU
             # architectures at the release"), never a new reference: nothing here records one
-            raise Failed("the %s column (run %s, %s) on %s: verdict %s, exit %s; %d of %d verify tests did not match the "
-                         "recorded references%s (%s; gh run view %s --repo %s)" % (
+            named = (": " + ", ".join(failed[:30]) + (", and %d more" % (len(failed) - 30) if len(failed) > 30
+                                                      else "")) if failed else ""
+            raise Failed("the %s column (run %s, %s) on %s: verdict %s, exit %s; %d of %d verify tests did not match "
+                         "the recorded references%s (%s; gh run view %s --repo %s)" % (
                              column, run_id, conclusion, where, doc.get("verdict"), doc.get("exit"), len(failed),
-                             len(cells), (": " + ", ".join(failed[:30]) + (", and %d more" % (len(failed) - 30)
-                                                                          if len(failed) > 30 else "")) if failed else "",
-                             dest / "column" / "SUMMARY.txt", run_id, REPO), kind="product")
+                             len(cells), named, dest / "column" / "SUMMARY.txt", run_id, REPO), kind="product")
         self.keep_report(column, doc_path)
         self.keep_record(column, dest / "column" / "column.record.json.gz")
         self.state.setdefault("carried", {}).pop(column, None)   # run now: no carried evidence stands for it
