@@ -1,12 +1,14 @@
+diff --git a/ensemble/mojolearn_rf_impl.mojo b/ensemble/mojolearn_rf_impl.mojo
+index 4299363add..ee8a0f295d 100644
 --- a/ensemble/mojolearn_rf_impl.mojo
 +++ b/ensemble/mojolearn_rf_impl.mojo
-@@ -3,8 +3,18 @@
+@@ -4,6 +4,16 @@
  The shell turns the flat lists into Python objects."""
  from ensemble.forest_export_binding_impl import copy_forest_export_leaves
  from ensemble.decisiontree.decisiontree import TreeMetaDataNode
 +from std.memory import bitcast
- 
- 
++
++
 +@always_inline
 +def _cov_sab_f32(v: Float32) -> Float32:
 +    """SABOTAGE (coverage arm): `v` one ulp off; a zero or subnormal becomes the smallest normal."""
@@ -14,12 +16,10 @@
 +    if (bits & UInt32(0x7FFFFFFF)) < UInt32(0x00800000):
 +        return bitcast[DType.float32](UInt32(0x00800000))
 +    return bitcast[DType.float32](bits + UInt32(1))
-+
-+
+ 
+ 
  def rf_flatten_trees(
-     trees: List[TreeMetaDataNode[DType.float32]],
-     mut offsets: List[Int64], mut colid: List[Int64], mut quesval: List[Float64],
-@@ -21,10 +31,10 @@
+@@ -22,10 +32,10 @@ def rf_flatten_trees(
          for i in range(n):
              ref node = tree.sparsetree[i]
              colid.append(Int64(Int(node.ColumnId())))
@@ -32,7 +32,7 @@
  
  
  def rf_export_trees_into(
-@@ -53,16 +63,19 @@
+@@ -56,7 +66,7 @@ def rf_export_trees_into(
          for i in range(len(tree.sparsetree)):
              ref node = tree.sparsetree[i]
              cp[total + i] = Int32(node.ColumnId())
@@ -41,11 +41,8 @@
              lp[total + i] = Int32(node.LeftChildId())
              if with_counts:
                  MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=counts_addr)[total + i] = Int32(
-                     node.InstanceCount())
-             if gains_addr != 0:
-                 # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
-                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[total + i] = (
-                     UInt64(0) if node.LeftChildId() == -1 else forest_export_gain(node.BestMetric(), Int(node.InstanceCount())))
+@@ -73,6 +83,9 @@ def rf_export_trees_into(
+                     tree.leaf_moments[2 * i + 1] if len(tree.leaf_moments) > 0 else Int64(0), tree.label_scale)
          copy_forest_export_leaves(tree.vector_leaf, leaves_addr,
                                    total * outputs)
 +        var sab_lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=leaves_addr)
@@ -53,3 +50,4 @@
 +            sab_lp[total * outputs + i] = _cov_sab_f32(sab_lp[total * outputs + i])
          total += len(tree.sparsetree)
          op[t + 1] = Int32(total)
+     if with_counts and len(trees) > 0 and len(trees[0].leaf_units) > 0:
