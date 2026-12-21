@@ -112,14 +112,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `ttest_rel`, `ttest_1samp`, `ttest_confidence_interval`, `false_discovery_control`, `multipletests`, `rankdata` and
   `ks_2samp` are now `stats.mannwhitneyu` and so on, as in `scipy.stats`, in every language. The top-level names are
   gone.
+- **Quasi-random sequences in `stats.qmc`.** `Sobol` and `Halton` are `stats.qmc.Sobol` and `stats.qmc.Halton`, where
+  SciPy keeps them; the submodule `randstreams` no longer exports them.
 - **Correlation.** `stats.pearsonr` (with its result's `confidence_interval`, also callable as
-  `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives
-  and NaN policies. Spearman's and Kendall's coefficients come from exact integer counts.
+  `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives,
+  NaN policies and broadcasting of `x` and `y`. Spearman's and Kendall's coefficients come from exact integer counts;
+  Kendall's pairs are counted by sorting, in time proportional to n log n.
 - **ANOVA and contingency tables.** `stats.f_oneway` (Welch's form with `equal_var=False`) and
   `stats.chi2_contingency` (tables of any number of dimensions, Yates' correction, the power-divergence family by
   `lambda_=`).
-- **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis, with SciPy's
-  `ddof`, `bias`, `rng`, `scale`, `interpolation`, `keepdims` and NaN policies.
+- **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,
+  `f_oneway` and `kendalltau` along a tuple of axes too), with SciPy's `ddof`, `bias`, `rng`, `scale`,
+  `interpolation`, `keepdims` and NaN policies.
 - Each runs on the same code the library's own models use (the feature-selection scores' ANOVA, Pearson and
   chi-square, the scalers' column statistics, `rankdata`, the quantile family), sums its data in float32 in one fixed
   order and gives the same bits on the CPU and every GPU; p-values are computed in float64. The feature-selection

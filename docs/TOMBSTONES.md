@@ -27434,3 +27434,17 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move in these functions (the same entries and kernels); their verify tests are keyed by the new paths
   and lane names: RECORD OWED for those names at the next record.
 - Recoverable at: `c3005f0e24` (the branch base of lane/w530-t14). No patch: not an experiment.
+
+## PUBLIC PATHS moved to SciPy's module: Sobol and Halton to stats.qmc (2026-12-22, lane w530-t14 audit)
+
+- What they were: `mojolearn.randstreams.Sobol` and `mojolearn.randstreams.Halton` (core/schema/layout/
+  public_modules.json listed both under the submodule `randstreams`). They are now exported from `mojolearn.stats.qmc`
+  (core/schema/randstream.json "modules": ["stats.qmc"]), where a SciPy user imports `scipy.stats.qmc.Sobol`; the
+  layout rows went, so `randstreams` exports `RandomStream` only. The classes, their entries and their verify tests are
+  unchanged (the classes stay at the top level like every class: the top-level listing of classes is question 1 of
+  docs/plans/NO_DUPLICATES_2026-12-20.md, Andrew's).
+- Why: decision D.0 item 2 of the expose audit (~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md:
+  "`Sobol` / `Halton` into `stats.qmc`"), left by task T18 and done here; AGENTS.md "No duplicates" (one home per
+  name, the reference's module).
+- Bits: none move (the same kernels). Recoverable at: `c3005f0e24` (the branch base of lane/w530-t14). No patch: not an
+  experiment.
