@@ -26,8 +26,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   digest on every vendor, the leading outputs of MobileNet V3 Small and BERT-Tiny must match ONNX Runtime's, and each
   file's SHA-256 is checked against the model catalog before it is imported. `verify --quick` runs MNIST-12. The
   files sit in the `models` directory beside the library (`MOJOLEARN_MODELS_DIR` names another); MNIST-12 is read
-  from there too instead of from a copy inside the library. The Python package grows by about 28 MB, as does the
-  core native archive the other language packages install; the language packages themselves do not grow.
+  from there too instead of from a copy inside the library. The files ship once: in the `mojolearn-core` wheel on
+  Linux and the `mojolearn` wheel on macOS (each about 28 MB larger), in the core native archive and the MATLAB
+  toolbox; the GPU wheels, the other language packages and the Homebrew formula carry no copy of their own.
 - **ONNX import:** `CastLike`, and `Cast` of integer values to bool (the cast an attention mask takes).
 - **Release checks** use one real pretrained network and one real tokenizer file beside tree-model import and the
   byte language model.

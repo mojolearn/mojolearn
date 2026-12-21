@@ -44,10 +44,13 @@ values ONNX Runtime gives for the same file and input. Before importing a file, 
 against the model catalog (`models.catalog()`), so a changed file is refused instead of run. `verify --quick` runs
 MNIST-12; the full `verify` runs all three.
 
-The files are in the `models` directory beside the package's `lib` directory (`mojolearn/models` in the Python
-package, `mojolearn-<version>/models` in the native archive the other language packages install). Each has a
-`NOTICE` file with its source, licence and export. To read them from another directory, set
-`MOJOLEARN_MODELS_DIR`.
+The files are in the package's `models` directory: `mojolearn/models` in the Python package (installed with
+`mojolearn-core` on Linux, so every GPU package has them), `mojolearn-<version>/models` beside `lib` in the native
+archive the other language packages install, `lib/models` in the MATLAB toolbox, and the `models` directory of the
+Homebrew installation. The Python package points the library at its own `models` directory, also when a GPU library
+runs from the cache directory it is unpacked into. Each file has a `NOTICE` file with its source, licence and export.
+To read them from another directory, set `MOJOLEARN_MODELS_DIR`. A missing file is reported with the directory the
+verifier looked in, and the network's test fails.
 
 ## Options
 
