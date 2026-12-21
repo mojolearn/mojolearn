@@ -173,6 +173,7 @@ precondition, not an inherited one.
 
 
 from checks.numerics import ftz_simd, identical_mul_add_simd
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_simd  # the one distance body (audit w530-t3a)
 from std.atomic import Atomic
 from max.gpu import block_idx, thread_idx
 from max.gpu.primitives.warp import shuffle_xor
@@ -297,11 +298,12 @@ def _eps_acc[
     # `xv - regy` broadcasts the scalar, which is the expression the L2 arm
     # carried before this helper existed; the shape of the subtraction is
     # unchanged and no L2 bit moves.
-    var diff = ftz_simd[w](xv - regy)
     comptime if metric == DBSCAN_METRIC_L1:
+        var diff = ftz_simd[w](xv - regy)
         return ftz_simd[w](acc + abs(diff))
     else:
-        return ftz_simd[w](identical_mul_add_simd[w](diff, diff, acc))
+        # the one distance body (distance_cells.mojo `l2_unexp_core_simd`, audit w530-t3a): the same statements
+        return l2_unexp_core_simd[w](acc, SIMD[DType.float32, w](xv), regy)
 
 
 def eps_unexp_neigh_kernel[
