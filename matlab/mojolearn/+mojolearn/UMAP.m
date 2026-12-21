@@ -30,6 +30,7 @@ classdef UMAP < mojolearn.Model
 %     neighbors: 'exact' neighbor search, or 'ivf' (approximate, euclidean only) (str, default "exact").
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): embedding_, n_raw_data, a_, b_, n_n_neighbors, n_features_in_, input_copied_, graph_
 %

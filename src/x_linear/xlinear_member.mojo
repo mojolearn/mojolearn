@@ -152,6 +152,7 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
+from x_decomp.ops import flog
 from std.memory import unsafe_memcpy
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import entry_ref_unresolved, EntryRef
@@ -196,7 +197,6 @@ from x_linear.door_run import (
 )
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
 from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_FAMILY_QUERY
-from std.math import log
 from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
@@ -2349,7 +2349,7 @@ def _log_words(address: Int, count: Int):
         var begin = worker * chunk
         var end = min(begin + chunk, count)
         for r in range(begin, end):
-            words[r] = log(words[r])
+            words[r] = flog(words[r])  # (the pinned float32 log: checks/numerics.mojo identical_log)
 
     host_parallelize(task, tasks)
 

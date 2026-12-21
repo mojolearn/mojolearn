@@ -1770,9 +1770,10 @@ s.role = 'regressor';
 s.family = 'CD';
 s.construct_input = '';
 s.param_names = {'alpha', 'l1_ratio', 'fit_intercept', 'precompute', 'max_iter', 'copy_X', 'tol', 'warm_start', 'positive', ...
-    'random_state', 'selection', 'numeric_mode'};
-s.param_types = {'float', 'float', 'bool', 'bool', 'int', 'bool', 'float', 'bool', 'bool', 'int|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
+    'random_state', 'selection', 'numeric_mode', 'devices'};
+s.param_types = {'float', 'float', 'bool', 'bool', 'int', 'bool', 'float', 'bool', 'bool', 'int|None', 'str', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_iter_', 'dual_gap_', 'n_features_in_', 'input_copied_', 'fortran_copied_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -1810,9 +1811,10 @@ s.role = 'regressor';
 s.family = 'CD';
 s.construct_input = '';
 s.param_names = {'alpha', 'fit_intercept', 'precompute', 'copy_X', 'max_iter', 'tol', 'warm_start', 'positive', 'random_state', ...
-    'selection', 'numeric_mode'};
-s.param_types = {'float', 'bool', 'bool', 'bool', 'int', 'float', 'bool', 'bool', 'int|None|estimator', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'selection', 'numeric_mode', 'devices'};
+s.param_types = {'float', 'bool', 'bool', 'bool', 'int', 'float', 'bool', 'bool', 'int|None|estimator', 'str', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_iter_', 'dual_gap_', 'n_features_in_', 'input_copied_', 'fortran_copied_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -1849,9 +1851,9 @@ s.name = 'Cholesky';
 s.role = 'transformer';
 s.family = 'CHOLESKY';
 s.construct_input = '';
-s.param_names = {'jitter', 'numeric_mode', 'device'};
-s.param_types = {'float|None', 'str|None', 'str|None'};
-s.readings = {'', '', ''};
+s.param_names = {'jitter', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'float|None', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', ''};
 s.attributes = {'L_', 'n_', 'info_', 'nb_', 'logdet_', 'jitter_'};
 s.states = cell(1, 0);
 s.as_names = {'n_', 'info_', 'nb_'};
@@ -3121,10 +3123,10 @@ s.role = 'transformer';
 s.family = 'DECOMPOSITION';
 s.construct_input = '';
 s.param_names = {'n_components', 'copy', 'whiten', 'svd_solver', 'tol', 'iterated_power', 'n_oversamples', ...
-    'power_iteration_normalizer', 'random_state', 'numeric_mode', 'device'};
+    'power_iteration_normalizer', 'random_state', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int|float|str|None', 'bool', 'bool', 'str', 'float', 'int|str', 'int', 'str', 'int|None|estimator', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'input_copied_', 'components_', 'mean_', 'explained_variance_', 'explained_variance_ratio_', ...
     'singular_values_', 'noise_variance_', 'n_components_', 'n_samples_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -3165,9 +3167,10 @@ s.role = 'transformer';
 s.family = 'DECOMPOSITION';
 s.construct_input = '';
 s.param_names = {'n_components', 'algorithm', 'n_iter', 'n_oversamples', 'power_iteration_normalizer', 'random_state', 'tol', ...
-    'numeric_mode', 'device'};
-s.param_types = {'int|None', 'str', 'int|str', 'int', 'str', 'int|None|estimator', 'float', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+    'numeric_mode', 'device', 'devices'};
+s.param_types = {'int|None', 'str', 'int|str', 'int', 'str', 'int|None|estimator', 'float', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'input_copied_', 'components_', 'explained_variance_', 'explained_variance_ratio_', 'singular_values_', ...
     'n_components_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -3249,9 +3252,9 @@ s.role = 'clusterer';
 s.family = 'DENSITY';
 s.construct_input = '';
 s.param_names = {'eps', 'min_samples', 'metric', 'algorithm', 'max_mbytes_per_batch', 'max_iterations', 'prediction_data', ...
-    'numeric_mode', 'device'};
-s.param_types = {'float', 'int', 'str', 'str', 'int|None', 'int|None', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+    'numeric_mode', 'device', 'devices'};
+s.param_types = {'float', 'int', 'str', 'str', 'int|None', 'int|None', 'bool', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'core_sample_indices_', 'components_', 'n_iter_', 'n_samples_fit_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
@@ -4346,11 +4349,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', ...
-    'inference_engine', 'numeric_mode'};
+    'inference_engine', 'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
     'None', 'int|None|estimator', 'int', 'bool', 'str|dict|list|None', 'float', 'int|float|None', 'None', ...
-    'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'n_features_in_', 'fit_loop_', 'inference_engine_', 'n_classes_', 'classes_', 'n_classes_per_output_'};
 s.states = cell(1, 0);
@@ -4433,10 +4436,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', ...
-    'numeric_mode'};
+    'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
-    'None', 'int|None|estimator', 'int', 'bool', 'float', 'int|float|None', 'None', 'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'None', 'int|None|estimator', 'int', 'bool', 'float', 'int|float|None', 'None', 'str|None', 'str', 'str|None', ...
+    'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'n_features_in_', 'fit_loop_', 'inference_engine_'};
 s.states = cell(1, 0);
@@ -4662,9 +4666,11 @@ s.name = 'ARIMA';
 s.role = 'forecaster';
 s.family = 'FORECAST';
 s.construct_input = '';
-s.param_names = {'order', 'seasonal_order', 'trend', 'method', 'maxiter', 'verbose', 'output_type', 'numeric_mode', 'device'};
-s.param_types = {'tuple', 'tuple', 'str|None', 'str', 'int', 'bool', 'None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+s.param_names = {'order', 'seasonal_order', 'trend', 'method', 'maxiter', 'verbose', 'output_type', 'numeric_mode', 'device', ...
+    'devices', 'series_per_shard'};
+s.param_types = {'tuple', 'tuple', 'str|None', 'str', 'int', 'bool', 'None', 'str|None', 'str|None', 'list|tuple|None', ...
+    'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'y_', 'exog_', 'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', 'bic_', 'n_exog_', 'n_obs_', ...
     'batch_size_', 'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', ...
     'input_copied_'};
@@ -5171,9 +5177,10 @@ s.name = 'ExponentialSmoothing';
 s.role = 'forecaster';
 s.family = 'FORECAST_X';
 s.construct_input = '';
-s.param_names = {'endog', 'seasonal', 'seasonal_periods', 'start_periods', 'ts_num', 'eps', 'initialization_method', 'device'};
-s.param_types = {'array', 'str', 'int', 'int', 'int', 'float', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', ''};
+s.param_names = {'endog', 'seasonal', 'seasonal_periods', 'start_periods', 'ts_num', 'eps', 'initialization_method', 'device', ...
+    'devices', 'series_per_shard'};
+s.param_types = {'array', 'str', 'int', 'int', 'int', 'float', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'level_', 'trend_', 'season_', 'sse_', 'alpha_', 'beta_', 'gamma_', 'n_iter_', 'criterion_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -5260,11 +5267,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', ...
-    'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode'};
+    'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
     'None', 'int|None|estimator', 'int', 'bool', 'str|dict|list|None', 'float', 'float|None', 'None', 'int', 'int', ...
-    'int', 'int', 'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'int', 'int', 'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', ...
     'n_classes_per_output_', 'oob_score_', 'oob_decision_function_'};
@@ -5348,11 +5355,11 @@ s.construct_input = '';
 s.param_names = {'n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', ...
     'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', ...
     'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', ...
-    'max_batch_size', 'device', 'inference_engine', 'numeric_mode'};
+    'max_batch_size', 'device', 'inference_engine', 'numeric_mode', 'devices', 'trees_per_shard'};
 s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float|None', 'int|None', 'float', 'bool', 'bool', ...
     'None', 'int|None|estimator', 'int', 'bool', 'float', 'float|None', 'None', 'int', 'int', 'int', 'int', ...
-    'str|None', 'str', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_trees', 'model_sha256', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', '_n_node_samples', ...
     'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'oob_score_', 'oob_prediction_'};
 s.states = cell(1, 0);
@@ -5439,16 +5446,16 @@ s.param_names = {'loss', 'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_
     'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', ...
     'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'max_ctr_complexity', ...
     'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', ...
-    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device'};
+    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'str', 'int|None', 'int|None', 'float|None', 'float|None', 'int', 'int|estimator', 'float|None', 'float|None', ...
     'float|None', 'float|None', 'float|None', 'str|None', 'int|None', 'str|None', 'float', 'float|None', ...
     'array|tuple|None|positions', 'array|tuple|None|positions', 'str|None', 'float|None', 'int|None', 'bool|None', ...
     'int', 'str|None', 'str', 'float|None', 'bool', 'bool|None', 'int', 'array|tuple|None', 'int|None', 'int|None', ...
     'str|None', 'int|None', 'int', 'float|None', 'float|None', 'float', 'str', 'str|None', 'float', 'int|None', ...
     'int|None', 'array|tuple|dict|str|None', 'array|str|None|positions', 'float|None', 'float|None', 'float|None', ...
-    'str|None', 'float', 'str|None', 'str|None'};
+    'str|None', 'float', 'str|None', 'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
-    '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'learning_rate_', ...
     'loss_curve_', 'test_loss_curve_', 'boosting_type_', 'fit_loop_', 'model_', 'approx_dim_', 'n_classes_', ...
     'n_trees', 'model_sha256'};
@@ -5534,15 +5541,15 @@ s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'b
     'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', ...
     'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', ...
     'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', ...
-    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device'};
+    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int|None', 'int|None', 'float|None', 'float|None', 'int', 'int|estimator', 'str|None', 'int|None', 'str|None', ...
     'float', 'float|None', 'str|None', 'float|None', 'int|None', 'bool|None', 'int', 'str|None', 'str', ...
     'float|None', 'bool', 'bool|None', 'int', 'array|tuple|None', 'str|None', 'int|None', 'int', 'float|None', ...
     'float|None', 'float', 'str', 'str|None', 'float', 'int|None', 'array|tuple|dict|str|None', ...
     'array|str|None|positions', 'float|None', 'float|None', 'float|None', 'str|None', 'float', 'str|None', ...
-    'str|None'};
+    'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
-    '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'n_classes_', 'classes_', 'feature_importances_', 'best_iteration_', 'stopped_early_', ...
     'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_'};
 s.states = cell(1, 0);
@@ -5589,15 +5596,15 @@ s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'b
     'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', ...
     'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', ...
     'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', ...
-    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device'};
+    'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int|None', 'int|None', 'float|None', 'float|None', 'int', 'int|estimator', 'str|None', 'int|None', 'str|None', ...
     'float', 'float|None', 'str|None', 'float|None', 'int|None', 'bool|None', 'int', 'str|None', 'str', ...
     'float|None', 'bool', 'bool|None', 'int', 'array|tuple|None', 'str|None', 'int|None', 'int', 'float|None', ...
     'float|None', 'float', 'str', 'str|None', 'float', 'int|None', 'array|tuple|dict|str|None', ...
     'array|str|None|positions', 'float|None', 'float|None', 'float|None', 'str|None', 'float', 'str|None', ...
-    'str|None'};
+    'str|None', 'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...
-    '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', ...
     'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_'};
 s.states = cell(1, 0);
@@ -5635,9 +5642,10 @@ s.name = 'OrderedRMSE';
 s.role = 'regressor';
 s.family = 'GBDT';
 s.construct_input = '';
-s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'numeric_mode', 'device'};
-s.param_types = {'int', 'int', 'float', 'float', 'int', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', ''};
+s.param_names = {'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'numeric_mode', 'device', ...
+    'devices'};
+s.param_types = {'int', 'int', 'float', 'float', 'int', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'stopped_early_', 'best_iteration_', 'boosting_type_', ...
     'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'model_'};
 s.states = cell(1, 0);
@@ -5678,9 +5686,9 @@ s.name = 'ExperimentalTwoLevelFeatureFreq';
 s.role = 'regressor';
 s.family = 'GBDT';
 s.construct_input = '';
-s.param_names = {'sources', 'learning_rate', 'l2_leaf_reg', 'random_state', 'numeric_mode', 'device'};
-s.param_types = {'array|tuple|positions', 'float', 'float', 'int|estimator', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', ''};
+s.param_names = {'sources', 'learning_rate', 'l2_leaf_reg', 'random_state', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'array|tuple|positions', 'float', 'float', 'int|estimator', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'boosting_type_', ...
     'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'model_'};
 s.states = cell(1, 0);
@@ -5931,10 +5939,10 @@ s.role = 'regressor';
 s.family = 'GP';
 s.construct_input = '';
 s.param_names = {'kernel', 'alpha', 'optimizer', 'n_restarts_optimizer', 'normalize_y', 'copy_X_train', 'n_targets', ...
-    'random_state', 'numeric_mode', 'device'};
+    'random_state', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'estimator|None', 'float', 'str|None', 'int', 'bool', 'bool', 'None', 'int|None|estimator', 'str|None', ...
-    'str|None'};
-s.readings = {'estimator', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'list|tuple|None'};
+s.readings = {'estimator', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', '_y_train_mean', ...
     '_y_train_std', 'alpha_used_', 'optimizer_runs_', 'n_features_in_', 'clamped_', 'n_clamped_', 'kernel_', ...
     'input_copied_'};
@@ -5978,10 +5986,10 @@ s.role = 'classifier';
 s.family = 'GP';
 s.construct_input = '';
 s.param_names = {'kernel', 'optimizer', 'n_restarts_optimizer', 'max_iter_predict', 'warm_start', 'copy_X_train', ...
-    'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device'};
+    'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'estimator|None', 'None', 'int', 'int', 'bool', 'bool', 'int|None|estimator', 'str', 'int|None', 'str|None', ...
-    'str|None'};
-s.readings = {'estimator', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'list|tuple|None'};
+s.readings = {'estimator', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'n_classes_', 'X_train_', 'log_marginal_likelihood_value_', 'n_iter_', 'nb_', 'n_features_in_', ...
     'y_train_', 'L_', 'pi_', 'W_sr_', 'kernel_', 'estimators_', 'input_copied_'};
 s.states = {'kernel_', 'estimators_'};
@@ -6504,9 +6512,10 @@ s.role = 'clusterer';
 s.family = 'HDBSCAN';
 s.construct_input = '';
 s.param_names = {'min_cluster_size', 'min_samples', 'cluster_selection_epsilon', 'max_cluster_size', 'metric', 'alpha', ...
-    'cluster_selection_method', 'allow_single_cluster', 'prediction_data', 'numeric_mode', 'device'};
-s.param_types = {'int', 'int|None', 'float', 'int', 'str|int', 'float', 'str|int', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
+    'cluster_selection_method', 'allow_single_cluster', 'prediction_data', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'int', 'int|None', 'float', 'int', 'str|int', 'float', 'str|int', 'bool', 'bool', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'core_distances_', 'probabilities_', 'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', ...
     'n_condensed_clusters_', 'n_features_in_', '_raw_data', 'condensed_parents_', 'condensed_lambdas_', ...
     'exemplars_', 'deaths_', 'selected_clusters_', 'exemplar_label_offsets_', 'index_into_children_'};
@@ -6548,9 +6557,10 @@ s.role = 'clusterer';
 s.family = 'HIERARCHY';
 s.construct_input = '';
 s.param_names = {'n_clusters', 'metric', 'connectivity', 'linkage', 'c', 'memory', 'compute_full_tree', 'distance_threshold', ...
-    'compute_distances', 'prediction_data'};
-s.param_types = {'int|None', 'str', 'str|array|None', 'str', 'int', 'str|None', 'str|bool', 'float|None', 'bool', 'bool'};
-s.readings = {'', '', '', '', '', '', '', '', '', ''};
+    'compute_distances', 'prediction_data', 'devices'};
+s.param_types = {'int|None', 'str', 'str|array|None', 'str', 'int', 'str|None', 'str|bool', 'float|None', 'bool', 'bool', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', ...
     'n_leaves_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6589,10 +6599,10 @@ s.role = 'outlier_detector';
 s.family = 'ISOLATION_FOREST';
 s.construct_input = '';
 s.param_names = {'n_estimators', 'max_samples', 'max_depth', 'max_features', 'bootstrap', 'contamination', 'random_state', ...
-    'warm_start', 'n_jobs', 'verbose', 'output_type', 'numeric_mode', 'device'};
+    'warm_start', 'n_jobs', 'verbose', 'output_type', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int', 'str|int|float', 'int|None', 'int|float', 'bool', 'str|float', 'int|None|estimator', 'bool', 'None', ...
-    'bool', 'None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'bool', 'None', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'_offsets', '_feature', '_threshold', '_left', '_right', 'offset_', 'max_samples_', 'n_features_in_', ...
     'fit_loop_'};
 s.states = cell(1, 0);
@@ -6632,9 +6642,11 @@ s.name = 'Nystroem';
 s.role = 'transformer';
 s.family = 'KERNEL_APPROX';
 s.construct_input = '';
-s.param_names = {'kernel', 'gamma', 'degree', 'coef0', 'n_components', 'random_state', 'n_jobs', 'numeric_mode', 'device'};
-s.param_types = {'str', 'float|None', 'int', 'float', 'int', 'int|estimator', 'int|None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+s.param_names = {'kernel', 'gamma', 'degree', 'coef0', 'n_components', 'random_state', 'n_jobs', 'numeric_mode', 'device', ...
+    'devices'};
+s.param_types = {'str', 'float|None', 'int', 'float', 'int', 'int|estimator', 'int|None', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'components_', 'component_indices_', 'normalization_', 'eigenvalues_', 'eigenvectors_', 'sweeps_', ...
     'n_features_in_'};
 s.states = cell(1, 0);
@@ -6673,9 +6685,9 @@ s.name = 'RBFSampler';
 s.role = 'transformer';
 s.family = 'KERNEL_APPROX';
 s.construct_input = '';
-s.param_names = {'gamma', 'n_components', 'random_state', 'numeric_mode', 'device'};
-s.param_types = {'float|str', 'int', 'int|estimator', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', ''};
+s.param_names = {'gamma', 'n_components', 'random_state', 'numeric_mode', 'device', 'devices', 'rows_per_shard'};
+s.param_types = {'float|str', 'int', 'int|estimator', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'random_weights_', 'random_offset_', 'sigma_', 'scale_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -6713,9 +6725,9 @@ s.name = 'KernelRidge';
 s.role = 'regressor';
 s.family = 'KERNEL_RIDGE';
 s.construct_input = '';
-s.param_names = {'alpha', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'numeric_mode', 'device'};
-s.param_types = {'float', 'str', 'float|None', 'int', 'float', 'dict|None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', ''};
+s.param_names = {'alpha', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'float', 'str', 'float|None', 'int', 'float', 'dict|None', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', ''};
 s.attributes = {'dual_coef_', 'X_fit_', 'info_', 'n_features_in_', 'n_targets_'};
 s.states = cell(1, 0);
 s.as_names = {'info_'};
@@ -6754,10 +6766,10 @@ s.family = 'KERNEL_SVM';
 s.construct_input = '';
 s.param_names = {'C', 'kernel', 'degree', 'gamma', 'coef0', 'shrinking', 'probability', 'tol', 'cache_size', 'class_weight', ...
     'verbose', 'max_iter', 'decision_function_shape', 'break_ties', 'random_state', 'nochange_steps', ...
-    'output_type', 'numeric_mode'};
+    'output_type', 'numeric_mode', 'devices'};
 s.param_types = {'float', 'str', 'int', 'str|float', 'float', 'bool', 'bool', 'float', 'float', 'str|dict|None', 'bool', 'int', ...
-    'str', 'bool', 'int|None|estimator', 'int', 'None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str', 'bool', 'int|None|estimator', 'int', 'None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', ...
     'probA_', 'probB_', '_gamma', 'fit_status_', 'shape_fit_', 'class_weight_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6799,10 +6811,10 @@ s.role = 'regressor';
 s.family = 'KERNEL_SVM';
 s.construct_input = '';
 s.param_names = {'kernel', 'degree', 'gamma', 'coef0', 'tol', 'C', 'epsilon', 'shrinking', 'cache_size', 'verbose', 'max_iter', ...
-    'nochange_steps', 'output_type', 'numeric_mode'};
+    'nochange_steps', 'output_type', 'numeric_mode', 'devices'};
 s.param_types = {'str', 'int', 'str|float', 'float', 'float', 'float', 'float', 'bool', 'float', 'bool', 'int', 'int', 'None', ...
-    'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', '_gamma', ...
     'fit_status_', 'shape_fit_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -6841,10 +6853,10 @@ s.role = 'clusterer';
 s.family = 'KMEANS';
 s.construct_input = '';
 s.param_names = {'n_clusters', 'init', 'n_init', 'max_iter', 'tol', 'random_state', 'init_centroids', 'metric', ...
-    'oversampling_factor', 'verbose', 'copy_x', 'numeric_mode', 'device'};
+    'oversampling_factor', 'verbose', 'copy_x', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int', 'str|array', 'int', 'int', 'float', 'int|estimator', 'array|None', 'str', 'float', 'int', 'bool', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'cluster_centers_', 'labels_', 'inertia_', 'n_iter_', 'fit_loop_', 'sum_scale_', 'weight_scale_', ...
     'n_features_in_'};
 s.states = cell(1, 0);
@@ -6886,9 +6898,9 @@ s.name = 'LinearRegression';
 s.role = 'regressor';
 s.family = 'LINEAR';
 s.construct_input = '';
-s.param_names = {'fit_intercept', 'copy_X', 'tol', 'n_jobs', 'positive', 'numeric_mode', 'device'};
-s.param_types = {'bool', 'bool', 'float', 'int|None', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', ''};
+s.param_names = {'fit_intercept', 'copy_X', 'tol', 'n_jobs', 'positive', 'numeric_mode', 'device', 'devices'};
+s.param_types = {'bool', 'bool', 'float', 'int|None', 'bool', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_features_in_', 'input_copied_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -6926,9 +6938,10 @@ s.role = 'regressor';
 s.family = 'LINEAR';
 s.construct_input = '';
 s.param_names = {'alpha', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'solver', 'positive', 'random_state', 'numeric_mode', ...
-    'device'};
-s.param_types = {'float', 'bool', 'bool', 'int|None', 'float', 'str', 'bool', 'int|None|estimator', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', ''};
+    'device', 'devices'};
+s.param_types = {'float', 'bool', 'bool', 'int|None', 'float', 'str', 'bool', 'int|None|estimator', 'str|None', 'str|None', ...
+    'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'solver_', 'n_iter_', 'n_features_in_', 'input_copied_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -8240,10 +8253,10 @@ s.family = 'LOGISTIC';
 s.construct_input = '';
 s.param_names = {'penalty', 'C', 'l1_ratio', 'dual', 'tol', 'fit_intercept', 'intercept_scaling', 'class_weight', ...
     'random_state', 'solver', 'max_iter', 'verbose', 'warm_start', 'n_jobs', 'linesearch_max_iter', 'numeric_mode', ...
-    'device'};
+    'device', 'devices'};
 s.param_types = {'str|None', 'float', 'float|None', 'bool', 'float', 'bool', 'float', 'dict|str|None', 'int|None|estimator', ...
-    'str', 'int', 'int', 'bool', 'int|None', 'int', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str', 'int', 'int', 'bool', 'int|None', 'int', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_', 'input_copied_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_', 'retcode_'};
@@ -8327,11 +8340,11 @@ s.construct_input = '';
 s.param_names = {'n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', ...
     'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', ...
     'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_weight', 'densmap', 'output_metric', ...
-    'neighbors', 'numeric_mode', 'device'};
+    'neighbors', 'numeric_mode', 'device', 'devices'};
 s.param_types = {'int', 'int', 'float', 'float', 'int|None', 'int|estimator', 'float', 'float', 'str', 'str|array', 'float', ...
     'float', 'int', 'float|None', 'float|None', 'dict|None', 'int', 'str', 'float', 'bool', 'str', 'str', ...
-    'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'embedding_', '_raw_data', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_'};
 s.states = cell(1, 0);
 s.as_names = {'_n_neighbors'};
@@ -8724,10 +8737,10 @@ s.family = 'MIXTURE';
 s.construct_input = '';
 s.param_names = {'n_components', 'covariance_type', 'tol', 'reg_covar', 'max_iter', 'n_init', 'init_params', 'weights_init', ...
     'means_init', 'precisions_init', 'random_state', 'warm_start', 'verbose', 'verbose_interval', 'numeric_mode', ...
-    'device'};
+    'device', 'devices'};
 s.param_types = {'int', 'str', 'float', 'float', 'int', 'int', 'str', 'array|None', 'array|None', 'array|None', ...
-    'int|None|estimator', 'bool', 'int', 'int', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'int|None|estimator', 'bool', 'int', 'int', 'str|None', 'str|None', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'weights_', 'means_', 'covariances_', 'precisions_cholesky_', 'precisions_', 'log_det_chol_', 'log_constants_', ...
     'n_iter_', 'converged_', 'lower_bound_', 'lower_bounds_', 'n_features_in_'};
 s.states = cell(1, 0);
@@ -14752,9 +14765,9 @@ s.name = 'StandardScaler';
 s.role = 'transformer';
 s.family = 'SCALER';
 s.construct_input = '';
-s.param_names = {'copy', 'with_mean', 'with_std', 'numeric_mode', 'device'};
-s.param_types = {'bool', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', ''};
+s.param_names = {'copy', 'with_mean', 'with_std', 'numeric_mode', 'device', 'devices', 'columns_per_shard'};
+s.param_types = {'bool', 'bool', 'bool', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'mean_', 'var_', 'scale_', 'n_samples_seen_', 'numeric_mode_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -14794,9 +14807,9 @@ s.name = 'MinMaxScaler';
 s.role = 'transformer';
 s.family = 'SCALER';
 s.construct_input = '';
-s.param_names = {'feature_range', 'copy', 'clip', 'numeric_mode', 'device'};
-s.param_types = {'tuple', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', ''};
+s.param_names = {'feature_range', 'copy', 'clip', 'numeric_mode', 'device', 'devices', 'columns_per_shard'};
+s.param_types = {'tuple', 'bool', 'bool', 'str|None', 'str|None', 'list|tuple|None', 'int|None'};
+s.readings = {'', '', '', '', '', '', ''};
 s.attributes = {'n_features_in_', 'n_samples_seen_', 'data_min_', 'data_max_', 'data_range_', 'scale_', 'min_', 'clip_', ...
     'feature_range_', 'numeric_mode_'};
 s.states = cell(1, 0);
@@ -15924,10 +15937,10 @@ s.family = 'SPECTRAL';
 s.construct_input = '';
 s.param_names = {'n_clusters', 'n_components', 'random_state', 'n_neighbors', 'n_init', 'eigen_tol', 'affinity', ...
     'assign_labels', 'eigen_solver', 'gamma', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', ...
-    'prediction_data'};
+    'prediction_data', 'devices'};
 s.param_types = {'int', 'int|None', 'int|None|estimator', 'int', 'int', 'float', 'str', 'str', 'str|None', 'float|None', ...
-    'float|None', 'float|None', 'dict|None', 'int|None', 'bool', 'bool'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+    'float|None', 'float|None', 'dict|None', 'int|None', 'bool', 'bool', 'list|tuple|None'};
+s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'labels_', 'embedding_', '_fit_X', 'eigenvalues_', 'eigenvectors_', 'degrees_', 'centroids_', 'n_components_', ...
     'n_iter_assign_', 'affinity_matrix_', 'n_features_in_'};
 s.states = cell(1, 0);

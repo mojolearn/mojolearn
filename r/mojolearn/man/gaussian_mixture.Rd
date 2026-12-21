@@ -8,7 +8,7 @@ gaussian_mixture(n_components = 1, ..., covariance_type = "full", tol = 0.001,
     reg_covar = 1e-06, max_iter = 100, n_init = 1, init_params = "kmeans",
     weights_init = NULL, means_init = NULL, precisions_init = NULL, random_state = NULL,
     warm_start = FALSE, verbose = 0, verbose_interval = 10, numeric_mode = NULL,
-    device = NULL)
+    device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_components}{Number of mixture components (default 1).}
@@ -27,6 +27,7 @@ gaussian_mixture(n_components = 1, ..., covariance_type = "full", tol = 0.001,
 \item{verbose_interval}{Accepted for scikit-learn compatibility; nothing is printed (default 10).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

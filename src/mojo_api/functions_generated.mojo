@@ -815,86 +815,6 @@ comptime FN_OPTIMIZE_LINPROG = "optimize.linprog"
 comptime FN_OPTIMIZE_MINIMIZE = "optimize.minimize"
 #: optimize.minimize's digest_ is the digest text of x, fun, status, success, jac, written by the core: FunctionOutputs.text("digest_").
 #: optimize.minimize's training_digest_ is the digest text of nit, nfev, message, written by the core: FunctionOutputs.text("training_digest_").
-#: Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_LOGISTIC = "parallel_classical.fit_logistic"
-#: Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-comptime FN_PARALLEL_CLASSICAL_FIT_EXPONENTIAL_SMOOTHING = "parallel_classical.fit_exponential_smoothing"
-#: Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_GRAM_ESTIMATOR = "parallel_classical.fit_gram_estimator"
-#: Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-comptime FN_PARALLEL_CLASSICAL_FIT_ARIMA = "parallel_classical.fit_arima"
-#: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_KMEANS = "parallel_classical.fit_kmeans"
-#: Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
-comptime FN_PARALLEL_CLASSICAL_FIT_COORDINATE_DESCENT = "parallel_classical.fit_coordinate_descent"
-#: Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_SVM = "parallel_classical.fit_svm"
-#: Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns ('decision_function' for SVC only).
-comptime FN_PARALLEL_CLASSICAL_PREDICT_SVM = "parallel_classical.predict_svm"
-#: Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_PROCESS = "parallel_classical.fit_gaussian_process"
-#: Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
-comptime FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_PROCESS = "parallel_classical.predict_gaussian_process"
-#: Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_DBSCAN = "parallel_classical.fit_dbscan"
-#: Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_MIXTURE = "parallel_classical.fit_gaussian_mixture"
-#: Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
-comptime FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_MIXTURE = "parallel_classical.predict_gaussian_mixture"
-#: resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
-comptime FN_PARALLEL_CLASSICAL_BOOTSTRAP = "parallel_classical.bootstrap"
-#: resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
-comptime FN_PARALLEL_CLASSICAL_PERMUTATION_TEST = "parallel_classical.permutation_test"
-#: resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
-comptime FN_PARALLEL_CLASSICAL_MONTE_CARLO_INTEGRATE = "parallel_classical.monte_carlo_integrate"
-#: Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_HDBSCAN = "parallel_classical.fit_hdbscan"
-#: Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_CHOLESKY = "parallel_classical.fit_cholesky"
-#: Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
-comptime FN_PARALLEL_CLASSICAL_SOLVE_CHOLESKY = "parallel_classical.solve_cholesky"
-#: Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_KERNEL_METHOD = "parallel_classical.fit_kernel_method"
-#: KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
-comptime FN_PARALLEL_CLASSICAL_APPLY_KERNEL_METHOD = "parallel_classical.apply_kernel_method"
-#: RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
-comptime FN_PARALLEL_CLASSICAL_TRANSFORM_RBF_SAMPLER = "parallel_classical.transform_rbf_sampler"
-#: The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
-comptime FN_PARALLEL_CLASSICAL_DEVICE_PLAN_LOG = "parallel_classical.device_plan_log"
-#: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_ENSEMBLE_FIT_BOOSTING = "parallel_ensemble.fit_boosting"
-#: Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
-comptime FN_PARALLEL_ENSEMBLE_FIT_FOREST = "parallel_ensemble.fit_forest"
-#: Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_ENSEMBLE_FIT_ISOLATION_FOREST = "parallel_ensemble.fit_isolation_forest"
-#: Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
-comptime FN_PARALLEL_ENSEMBLE_SCORE_ISOLATION_FOREST = "parallel_ensemble.score_isolation_forest"
-#: Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
-comptime FN_PARALLEL_ENSEMBLE_FIT_ORDERED_RMSE = "parallel_ensemble.fit_ordered_rmse"
-#: Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_ENSEMBLE_FIT_FEATURE_FREQ = "parallel_ensemble.fit_feature_freq"
-#: Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
-comptime FN_PARALLEL_FORECASTING_PREDICT_ARIMA = "parallel_forecasting.predict_arima"
-#: Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
-comptime FN_PARALLEL_FORECASTING_FORECAST_ARIMA = "parallel_forecasting.forecast_arima"
-#: Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
-comptime FN_PARALLEL_FORECASTING_PREDICT_EXPONENTIAL_SMOOTHING = "parallel_forecasting.predict_exponential_smoothing"
-#: Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
-comptime FN_PARALLEL_FORECASTING_FORECAST_EXPONENTIAL_SMOOTHING = "parallel_forecasting.forecast_exponential_smoothing"
-#: Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
-comptime FN_PARALLEL_GAUSSIAN_PROCESS_FIT_GAUSSIAN_PROCESS_CLASSIFIER = "parallel_gaussian_process.fit_gaussian_process_classifier"
-#: Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
-comptime FN_PARALLEL_GAUSSIAN_PROCESS_PREDICT_GAUSSIAN_PROCESS_CLASSIFIER = "parallel_gaussian_process.predict_gaussian_process_classifier"
-#: Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_GRAPH_FIT_GRAPH = "parallel_graph.fit_graph"
-#: Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
-comptime FN_PARALLEL_GRAPH_TRANSFORM_UMAP = "parallel_graph.transform_umap"
-#: Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
-comptime FN_PARALLEL_MODEL_SELECTION_CROSS_VAL_SCORE = "parallel_model_selection.cross_val_score"
-#: Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
-comptime FN_PARALLEL_PREPROCESSING_FIT_SCALER = "parallel_preprocessing.fit_scaler"
-#: Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
-comptime FN_PARALLEL_PREPROCESSING_TRANSFORM_SCALER = "parallel_preprocessing.transform_scaler"
 #: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 comptime FN_PARALLEL_TRAINING_ORDERED_SUM_GRADIENTS = "parallel_training.ordered_sum_gradients"
 #: parallel_training.ordered_sum_gradients's total is Python's list of arrays: FunctionOutputs.list("total").
@@ -1018,6 +938,8 @@ comptime FN_RESIDENT_STATS = "resident_stats"
 comptime FN_ARRAY_REDUCE = "array_reduce"
 #: The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
 comptime FN_ARRAY_ASTYPE = "array_astype"
+#: The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two.
+comptime FN_DEVICE_PLAN_LOG = "device_plan_log"
 #: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
 comptime FN_MODELS_SAFETENSORS_WIDEN_F16 = "models.safetensors.widen_f16"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 436
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 622076306309663840LL
+#define MOJOLEARN_SCHEMA_HASH 738100804776405596LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -635,10 +635,11 @@
 #define MOJOLEARN_EST_ELASTICNET "ElasticNet"
 #define MOJOLEARN_EST_ELASTICNET_FAMILY MOJOLEARN_FAMILY_CD
 #define MOJOLEARN_EST_ELASTICNET_KIND 0
-#define MOJOLEARN_EST_ELASTICNET_PARAMS 12
+#define MOJOLEARN_EST_ELASTICNET_PARAMS 13
 #define MOJOLEARN_EST_ELASTICNET_DEVICES 3
 #define MOJOLEARN_EST_ELASTICNET_MODES 3
 /* ElasticNet parameters:
+ *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
@@ -668,10 +669,11 @@
 #define MOJOLEARN_EST_LASSO "Lasso"
 #define MOJOLEARN_EST_LASSO_FAMILY MOJOLEARN_FAMILY_CD
 #define MOJOLEARN_EST_LASSO_KIND 1
-#define MOJOLEARN_EST_LASSO_PARAMS 11
+#define MOJOLEARN_EST_LASSO_PARAMS 12
 #define MOJOLEARN_EST_LASSO_DEVICES 3
 #define MOJOLEARN_EST_LASSO_MODES 3
 /* Lasso parameters:
+ *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
@@ -700,10 +702,11 @@
 #define MOJOLEARN_EST_CHOLESKY "Cholesky"
 #define MOJOLEARN_EST_CHOLESKY_FAMILY MOJOLEARN_FAMILY_CHOLESKY
 #define MOJOLEARN_EST_CHOLESKY_KIND 0
-#define MOJOLEARN_EST_CHOLESKY_PARAMS 3
+#define MOJOLEARN_EST_CHOLESKY_PARAMS 4
 #define MOJOLEARN_EST_CHOLESKY_DEVICES 3
 #define MOJOLEARN_EST_CHOLESKY_MODES 3
 /* Cholesky parameters:
+ *   devices                    int_list               construct default null
  *   jitter                     number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
@@ -1506,10 +1509,11 @@
 #define MOJOLEARN_EST_PCA "PCA"
 #define MOJOLEARN_EST_PCA_FAMILY MOJOLEARN_FAMILY_DECOMPOSITION
 #define MOJOLEARN_EST_PCA_KIND 0
-#define MOJOLEARN_EST_PCA_PARAMS 11
+#define MOJOLEARN_EST_PCA_PARAMS 12
 #define MOJOLEARN_EST_PCA_DEVICES 3
 #define MOJOLEARN_EST_PCA_MODES 3
 /* PCA parameters:
+ *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   svd_solver                 enum                   fit       default "auto"
  *   tol                        number                 fit       default 0.0
@@ -1543,10 +1547,11 @@
 #define MOJOLEARN_EST_TRUNCATEDSVD "TruncatedSVD"
 #define MOJOLEARN_EST_TRUNCATEDSVD_FAMILY MOJOLEARN_FAMILY_DECOMPOSITION
 #define MOJOLEARN_EST_TRUNCATEDSVD_KIND 1
-#define MOJOLEARN_EST_TRUNCATEDSVD_PARAMS 9
+#define MOJOLEARN_EST_TRUNCATEDSVD_PARAMS 10
 #define MOJOLEARN_EST_TRUNCATEDSVD_DEVICES 3
 #define MOJOLEARN_EST_TRUNCATEDSVD_MODES 3
 /* TruncatedSVD parameters:
+ *   devices                    int_list               construct default null
  *   tol                        number                 fit       default 0.0
  *   algorithm                  enum                   fit       default "covariance_eigh"
  *   numeric_mode               mode                   fit       default null
@@ -1606,10 +1611,11 @@
 #define MOJOLEARN_EST_DBSCAN "DBSCAN"
 #define MOJOLEARN_EST_DBSCAN_FAMILY MOJOLEARN_FAMILY_DENSITY
 #define MOJOLEARN_EST_DBSCAN_KIND 1
-#define MOJOLEARN_EST_DBSCAN_PARAMS 9
+#define MOJOLEARN_EST_DBSCAN_PARAMS 10
 #define MOJOLEARN_EST_DBSCAN_DEVICES 3
 #define MOJOLEARN_EST_DBSCAN_MODES 3
 /* DBSCAN parameters:
+ *   devices                    int_list               construct default null
  *   prediction_data            truthy                 fit       default false
  *   metric                     enum                   fit       default "euclidean"
  *   algorithm                  enum                   fit       default "rbc"
@@ -2434,10 +2440,12 @@
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER "ExtraTreesClassifier"
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_KIND 0
-#define MOJOLEARN_EST_EXTRATREESCLASSIFIER_PARAMS 22
+#define MOJOLEARN_EST_EXTRATREESCLASSIFIER_PARAMS 24
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_MODES 3
 /* ExtraTreesClassifier parameters:
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -2488,10 +2496,12 @@
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR "ExtraTreesRegressor"
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_FAMILY MOJOLEARN_FAMILY_EXTRA_TREES
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_KIND 1
-#define MOJOLEARN_EST_EXTRATREESREGRESSOR_PARAMS 21
+#define MOJOLEARN_EST_EXTRATREESREGRESSOR_PARAMS 23
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_MODES 3
 /* ExtraTreesRegressor parameters:
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -2690,10 +2700,12 @@
 #define MOJOLEARN_EST_ARIMA "ARIMA"
 #define MOJOLEARN_EST_ARIMA_FAMILY MOJOLEARN_FAMILY_FORECAST
 #define MOJOLEARN_EST_ARIMA_KIND 0
-#define MOJOLEARN_EST_ARIMA_PARAMS 9
+#define MOJOLEARN_EST_ARIMA_PARAMS 11
 #define MOJOLEARN_EST_ARIMA_DEVICES 3
 #define MOJOLEARN_EST_ARIMA_MODES 3
 /* ARIMA parameters:
+ *   devices                    int_list               construct default null
+ *   series_per_shard           number                 construct default null
  *   device                     device                 construct default null
  *   order                      int_list               construct default [1, 0, 0]
  *   seasonal_order             int_list               construct default [0, 0, 0, 0]
@@ -3027,10 +3039,12 @@
 #define MOJOLEARN_EST_EXPONENTIALSMOOTHING "ExponentialSmoothing"
 #define MOJOLEARN_EST_EXPONENTIALSMOOTHING_FAMILY MOJOLEARN_FAMILY_FORECAST_X
 #define MOJOLEARN_EST_EXPONENTIALSMOOTHING_KIND 6
-#define MOJOLEARN_EST_EXPONENTIALSMOOTHING_PARAMS 8
+#define MOJOLEARN_EST_EXPONENTIALSMOOTHING_PARAMS 10
 #define MOJOLEARN_EST_EXPONENTIALSMOOTHING_DEVICES 3
 #define MOJOLEARN_EST_EXPONENTIALSMOOTHING_MODES 3
 /* ExponentialSmoothing parameters:
+ *   devices                    int_list               construct default null
+ *   series_per_shard           number                 construct default null
  *   device                     device                 construct default null
  *   ts_num                     number                 construct default 1
  *   seasonal_periods           number                 construct default 2
@@ -3122,10 +3136,12 @@
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER "RandomForestClassifier"
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_FAMILY MOJOLEARN_FAMILY_FOREST
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_KIND 0
-#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_PARAMS 26
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_PARAMS 28
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_MODES 3
 /* RandomForestClassifier parameters:
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   inference_engine           enum                   fit_xy    default "auto"
  *   numeric_mode               mode                   fit_xy    default null
@@ -3183,10 +3199,12 @@
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR "RandomForestRegressor"
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_FAMILY MOJOLEARN_FAMILY_FOREST
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_KIND 1
-#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS 25
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS 27
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_MODES 3
 /* RandomForestRegressor parameters:
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   inference_engine           enum                   fit_xy    default "auto"
  *   numeric_mode               mode                   fit_xy    default null
@@ -3284,10 +3302,11 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTING "GradientBoosting"
 #define MOJOLEARN_EST_GRADIENTBOOSTING_FAMILY MOJOLEARN_FAMILY_GBDT
 #define MOJOLEARN_EST_GRADIENTBOOSTING_KIND 1
-#define MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS 53
+#define MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS 54
 #define MOJOLEARN_EST_GRADIENTBOOSTING_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTING_MODES 3
 /* GradientBoosting parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   loss                       enum                   construct default "RMSE"
  *   reg_alpha                  hook                   construct default null
@@ -3369,10 +3388,11 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER "GradientBoostingClassifier"
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_FAMILY MOJOLEARN_FAMILY_GBDT
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_KIND 0
-#define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_PARAMS 42
+#define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_PARAMS 43
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_MODES 3
 /* GradientBoostingClassifier parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   reg_alpha                  hook                   fit       default null
@@ -3439,10 +3459,11 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR "GradientBoostingRegressor"
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_FAMILY MOJOLEARN_FAMILY_GBDT
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_KIND 2
-#define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_PARAMS 42
+#define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_PARAMS 43
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_MODES 3
 /* GradientBoostingRegressor parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   class_weights              refuse_unless_default  fit       default null
@@ -3505,10 +3526,11 @@
 #define MOJOLEARN_EST_ORDEREDRMSE "OrderedRMSE"
 #define MOJOLEARN_EST_ORDEREDRMSE_FAMILY MOJOLEARN_FAMILY_GBDT
 #define MOJOLEARN_EST_ORDEREDRMSE_KIND 4
-#define MOJOLEARN_EST_ORDEREDRMSE_PARAMS 7
+#define MOJOLEARN_EST_ORDEREDRMSE_PARAMS 8
 #define MOJOLEARN_EST_ORDEREDRMSE_DEVICES 3
 #define MOJOLEARN_EST_ORDEREDRMSE_MODES 3
 /* OrderedRMSE parameters:
+ *   devices                    int_list               construct default null
  *   n_estimators               number                 construct default 100
  *   max_depth                  number                 construct default 6
  *   border_count               number                 construct default 128
@@ -3540,10 +3562,11 @@
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ "ExperimentalTwoLevelFeatureFreq"
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_FAMILY MOJOLEARN_FAMILY_GBDT
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_KIND 3
-#define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_PARAMS 6
+#define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_PARAMS 7
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_DEVICES 3
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_MODES 3
 /* ExperimentalTwoLevelFeatureFreq parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   learning_rate              number                 fit       default 0.03
  *   l2_leaf_reg                number                 fit       default 3.0
@@ -3797,10 +3820,11 @@
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR "GaussianProcessRegressor"
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_FAMILY MOJOLEARN_FAMILY_GP
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_KIND 0
-#define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_PARAMS 10
+#define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_PARAMS 11
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_MODES 3
 /* GaussianProcessRegressor parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     estimator              fit       default null
@@ -3841,10 +3865,11 @@
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER "GaussianProcessClassifier"
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_FAMILY MOJOLEARN_FAMILY_GP
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_KIND 1
-#define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_PARAMS 11
+#define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_PARAMS 12
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_MODES 3
 /* GaussianProcessClassifier parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     estimator              fit       default null
@@ -4140,10 +4165,11 @@
 #define MOJOLEARN_EST_HDBSCAN "HDBSCAN"
 #define MOJOLEARN_EST_HDBSCAN_FAMILY MOJOLEARN_FAMILY_HDBSCAN
 #define MOJOLEARN_EST_HDBSCAN_KIND 0
-#define MOJOLEARN_EST_HDBSCAN_PARAMS 11
+#define MOJOLEARN_EST_HDBSCAN_PARAMS 12
 #define MOJOLEARN_EST_HDBSCAN_DEVICES 3
 #define MOJOLEARN_EST_HDBSCAN_MODES 3
 /* HDBSCAN parameters:
+ *   devices                    int_list               construct default null
  *   min_cluster_size           number                 fit_data  default 5
  *   max_cluster_size           number                 fit_data  default 0
  *   min_samples                number                 fit_data  default null
@@ -4183,10 +4209,11 @@
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING "AgglomerativeClustering"
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_FAMILY MOJOLEARN_FAMILY_HIERARCHY
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_KIND 0
-#define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_PARAMS 10
+#define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_PARAMS 11
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_DEVICES 3
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_MODES 3
 /* AgglomerativeClustering parameters:
+ *   devices                    int_list               construct default null
  *   linkage                    enum                   fit_xy    default "ward"
  *   connectivity               union                  fit_xy    default null
  *   metric                     enum                   fit_xy    default "euclidean"
@@ -4216,10 +4243,11 @@
 #define MOJOLEARN_EST_ISOLATIONFOREST "IsolationForest"
 #define MOJOLEARN_EST_ISOLATIONFOREST_FAMILY MOJOLEARN_FAMILY_ISOLATION_FOREST
 #define MOJOLEARN_EST_ISOLATIONFOREST_KIND 0
-#define MOJOLEARN_EST_ISOLATIONFOREST_PARAMS 13
+#define MOJOLEARN_EST_ISOLATIONFOREST_PARAMS 14
 #define MOJOLEARN_EST_ISOLATIONFOREST_DEVICES 3
 #define MOJOLEARN_EST_ISOLATIONFOREST_MODES 3
 /* IsolationForest parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   n_estimators               number                 fit       default 100
  *   max_samples                union                  fit       default "auto"
@@ -4254,10 +4282,11 @@
 #define MOJOLEARN_EST_NYSTROEM "Nystroem"
 #define MOJOLEARN_EST_NYSTROEM_FAMILY MOJOLEARN_FAMILY_KERNEL_APPROX
 #define MOJOLEARN_EST_NYSTROEM_KIND 0
-#define MOJOLEARN_EST_NYSTROEM_PARAMS 9
+#define MOJOLEARN_EST_NYSTROEM_PARAMS 10
 #define MOJOLEARN_EST_NYSTROEM_DEVICES 3
 #define MOJOLEARN_EST_NYSTROEM_MODES 3
 /* Nystroem parameters:
+ *   devices                    int_list               construct default null
  *   kernel                     enum                   fit       default "rbf"
  *   degree                     number                 fit       default 3
  *   n_components               number                 fit       default 100
@@ -4285,10 +4314,12 @@
 #define MOJOLEARN_EST_RBFSAMPLER "RBFSampler"
 #define MOJOLEARN_EST_RBFSAMPLER_FAMILY MOJOLEARN_FAMILY_KERNEL_APPROX
 #define MOJOLEARN_EST_RBFSAMPLER_KIND 1
-#define MOJOLEARN_EST_RBFSAMPLER_PARAMS 5
+#define MOJOLEARN_EST_RBFSAMPLER_PARAMS 7
 #define MOJOLEARN_EST_RBFSAMPLER_DEVICES 3
 #define MOJOLEARN_EST_RBFSAMPLER_MODES 3
 /* RBFSampler parameters:
+ *   devices                    int_list               construct default null
+ *   rows_per_shard             number                 construct default null
  *   gamma                      union                  fit       default 1.0
  *   n_components               number                 fit       default 100
  *   random_state               number                 fit       default 0
@@ -4310,10 +4341,11 @@
 #define MOJOLEARN_EST_KERNELRIDGE "KernelRidge"
 #define MOJOLEARN_EST_KERNELRIDGE_FAMILY MOJOLEARN_FAMILY_KERNEL_RIDGE
 #define MOJOLEARN_EST_KERNELRIDGE_KIND 0
-#define MOJOLEARN_EST_KERNELRIDGE_PARAMS 8
+#define MOJOLEARN_EST_KERNELRIDGE_PARAMS 9
 #define MOJOLEARN_EST_KERNELRIDGE_DEVICES 3
 #define MOJOLEARN_EST_KERNELRIDGE_MODES 3
 /* KernelRidge parameters:
+ *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
  *   kernel_params              refuse_unless_default  fit_xy    default null
@@ -4337,10 +4369,11 @@
 #define MOJOLEARN_EST_SVC "SVC"
 #define MOJOLEARN_EST_SVC_FAMILY MOJOLEARN_FAMILY_KERNEL_SVM
 #define MOJOLEARN_EST_SVC_KIND 0
-#define MOJOLEARN_EST_SVC_PARAMS 18
+#define MOJOLEARN_EST_SVC_PARAMS 19
 #define MOJOLEARN_EST_SVC_DEVICES 3
 #define MOJOLEARN_EST_SVC_MODES 3
 /* SVC parameters:
+ *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     enum                   fit       default "rbf"
  *   gamma                      union                  fit       default "scale"
@@ -4387,10 +4420,11 @@
 #define MOJOLEARN_EST_SVR "SVR"
 #define MOJOLEARN_EST_SVR_FAMILY MOJOLEARN_FAMILY_KERNEL_SVM
 #define MOJOLEARN_EST_SVR_KIND 1
-#define MOJOLEARN_EST_SVR_PARAMS 14
+#define MOJOLEARN_EST_SVR_PARAMS 15
 #define MOJOLEARN_EST_SVR_DEVICES 3
 #define MOJOLEARN_EST_SVR_MODES 3
 /* SVR parameters:
+ *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     enum                   fit       default "rbf"
  *   gamma                      union                  fit       default "scale"
@@ -4426,10 +4460,11 @@
 #define MOJOLEARN_EST_KMEANS "KMeans"
 #define MOJOLEARN_EST_KMEANS_FAMILY MOJOLEARN_FAMILY_KMEANS
 #define MOJOLEARN_EST_KMEANS_KIND 0
-#define MOJOLEARN_EST_KMEANS_PARAMS 13
+#define MOJOLEARN_EST_KMEANS_PARAMS 14
 #define MOJOLEARN_EST_KMEANS_DEVICES 3
 #define MOJOLEARN_EST_KMEANS_MODES 3
 /* KMeans parameters:
+ *   devices                    int_list               construct default null
  *   init_centroids             array                  fit       default null
  *   init                       union                  fit       default "k-means++"
  *   metric                     enum                   fit       default "euclidean"
@@ -4465,10 +4500,11 @@
 #define MOJOLEARN_EST_LINEARREGRESSION "LinearRegression"
 #define MOJOLEARN_EST_LINEARREGRESSION_FAMILY MOJOLEARN_FAMILY_LINEAR
 #define MOJOLEARN_EST_LINEARREGRESSION_KIND 0
-#define MOJOLEARN_EST_LINEARREGRESSION_PARAMS 7
+#define MOJOLEARN_EST_LINEARREGRESSION_PARAMS 8
 #define MOJOLEARN_EST_LINEARREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_LINEARREGRESSION_MODES 3
 /* LinearRegression parameters:
+ *   devices                    int_list               construct default null
  *   copy_X                     ignored                fit       default true
  *   tol                        ignored                fit       default 1e-06
  *   n_jobs                     ignored                fit       default null
@@ -4490,10 +4526,11 @@
 #define MOJOLEARN_EST_RIDGE "Ridge"
 #define MOJOLEARN_EST_RIDGE_FAMILY MOJOLEARN_FAMILY_LINEAR
 #define MOJOLEARN_EST_RIDGE_KIND 1
-#define MOJOLEARN_EST_RIDGE_PARAMS 10
+#define MOJOLEARN_EST_RIDGE_PARAMS 11
 #define MOJOLEARN_EST_RIDGE_DEVICES 3
 #define MOJOLEARN_EST_RIDGE_MODES 3
 /* Ridge parameters:
+ *   devices                    int_list               construct default null
  *   alpha                      number                 fit_xy    default 1.0
  *   solver                     enum                   fit_xy    default "auto"
  *   copy_X                     ignored                fit_xy    default true
@@ -5270,10 +5307,11 @@
 #define MOJOLEARN_EST_LOGISTICREGRESSION "LogisticRegression"
 #define MOJOLEARN_EST_LOGISTICREGRESSION_FAMILY MOJOLEARN_FAMILY_LOGISTIC
 #define MOJOLEARN_EST_LOGISTICREGRESSION_KIND 0
-#define MOJOLEARN_EST_LOGISTICREGRESSION_PARAMS 17
+#define MOJOLEARN_EST_LOGISTICREGRESSION_PARAMS 18
 #define MOJOLEARN_EST_LOGISTICREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_LOGISTICREGRESSION_MODES 3
 /* LogisticRegression parameters:
+ *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   penalty                    enum                   fit       default "deprecated"
  *   solver                     enum                   fit       default "lbfgs"
@@ -5346,10 +5384,11 @@
 #define MOJOLEARN_EST_UMAP "UMAP"
 #define MOJOLEARN_EST_UMAP_FAMILY MOJOLEARN_FAMILY_MANIFOLD
 #define MOJOLEARN_EST_UMAP_KIND 0
-#define MOJOLEARN_EST_UMAP_PARAMS 24
+#define MOJOLEARN_EST_UMAP_PARAMS 25
 #define MOJOLEARN_EST_UMAP_DEVICES 3
 #define MOJOLEARN_EST_UMAP_MODES 3
 /* UMAP parameters:
+ *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   n_neighbors                number                 construct default 15
  *   n_components               number                 construct default 2
@@ -5612,10 +5651,11 @@
 #define MOJOLEARN_EST_GAUSSIANMIXTURE "GaussianMixture"
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_FAMILY MOJOLEARN_FAMILY_MIXTURE
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_KIND 0
-#define MOJOLEARN_EST_GAUSSIANMIXTURE_PARAMS 16
+#define MOJOLEARN_EST_GAUSSIANMIXTURE_PARAMS 17
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_MODES 3
 /* GaussianMixture parameters:
+ *   devices                    int_list               construct default null
  *   n_init                     number                 fit       default 1
  *   warm_start                 truthy                 fit       default false
  *   covariance_type            enum                   fit       default "full"
@@ -9825,10 +9865,12 @@
 #define MOJOLEARN_EST_STANDARDSCALER "StandardScaler"
 #define MOJOLEARN_EST_STANDARDSCALER_FAMILY MOJOLEARN_FAMILY_SCALER
 #define MOJOLEARN_EST_STANDARDSCALER_KIND 0
-#define MOJOLEARN_EST_STANDARDSCALER_PARAMS 5
+#define MOJOLEARN_EST_STANDARDSCALER_PARAMS 7
 #define MOJOLEARN_EST_STANDARDSCALER_DEVICES 3
 #define MOJOLEARN_EST_STANDARDSCALER_MODES 3
 /* StandardScaler parameters:
+ *   devices                    int_list               construct default null
+ *   columns_per_shard          number                 construct default null
  *   copy                       ignored                fit       default true
  *   with_mean                  truthy                 fit       default true
  *   with_std                   truthy                 fit       default true
@@ -9853,10 +9895,12 @@
 #define MOJOLEARN_EST_MINMAXSCALER "MinMaxScaler"
 #define MOJOLEARN_EST_MINMAXSCALER_FAMILY MOJOLEARN_FAMILY_SCALER
 #define MOJOLEARN_EST_MINMAXSCALER_KIND 1
-#define MOJOLEARN_EST_MINMAXSCALER_PARAMS 5
+#define MOJOLEARN_EST_MINMAXSCALER_PARAMS 7
 #define MOJOLEARN_EST_MINMAXSCALER_DEVICES 3
 #define MOJOLEARN_EST_MINMAXSCALER_MODES 3
 /* MinMaxScaler parameters:
+ *   devices                    int_list               construct default null
+ *   columns_per_shard          number                 construct default null
  *   copy                       ignored                fit       default true
  *   clip                       truthy                 fit       default false
  *   numeric_mode               mode                   fit       default null
@@ -10774,10 +10818,11 @@
 #define MOJOLEARN_EST_SPECTRALCLUSTERING "SpectralClustering"
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_FAMILY MOJOLEARN_FAMILY_SPECTRAL
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_KIND 0
-#define MOJOLEARN_EST_SPECTRALCLUSTERING_PARAMS 16
+#define MOJOLEARN_EST_SPECTRALCLUSTERING_PARAMS 17
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_DEVICES 3
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_MODES 3
 /* SpectralClustering parameters:
+ *   devices                    int_list               construct default null
  *   affinity                   enum                   fit       default "nearest_neighbors"
  *   assign_labels              enum                   fit       default "kmeans"
  *   prediction_data            truthy                 fit       default false

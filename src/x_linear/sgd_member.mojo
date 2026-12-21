@@ -120,10 +120,9 @@ from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
     XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_r2_run, xl_slot_x_held, xl_run_status_refuse,
 )
-from x_decomp.ops import FP
+from x_decomp.ops import FP, flog
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop
 from x_linear.sgd import sgd_batch, sgd_mb_on
-from std.math import log
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -763,7 +762,7 @@ def _log_rows(address: Int, count: Int):
         var begin = worker * chunk
         var end = min(begin + chunk, count)
         for r in range(begin, end):
-            words[r] = log(words[r])
+            words[r] = flog(words[r])  # (the pinned float32 log: checks/numerics.mojo identical_log)
 
     host_parallelize(task, tasks)
 

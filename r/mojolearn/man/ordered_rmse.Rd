@@ -5,7 +5,7 @@
 \description{Ordered-boosting RMSE regressor with an explicit row permutation. The estimator OrderedRMSE of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories.}
 \usage{
 ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_reg = 3.0,
-    border_count = 128, ..., numeric_mode = NULL, device = NULL)
+    border_count = 128, ..., numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees (default 100).}
@@ -15,6 +15,7 @@ ordered_rmse(n_estimators = 100, max_depth = 6, learning_rate = 0.03, l2_leaf_re
 \item{border_count}{1 to 255 (default 128).}
 \item{numeric_mode}{'identical' or 'fast'; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

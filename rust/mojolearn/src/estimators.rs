@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 622076306309663840;
+pub const SCHEMA_HASH: i64 = 738100804776405596;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1009,6 +1009,7 @@ impl ElasticNetBuilder {
         #[doc = " Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Coordinates are updated in order; 'random' raises `NotImplementedError`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -1061,6 +1062,7 @@ impl LassoBuilder {
         #[doc = " As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " As on `ElasticNet`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -1105,6 +1107,7 @@ impl CholeskyBuilder {
         #[doc = " Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none. Python default: `None`."] jitter(Option<f64>) c"jitter" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -3091,6 +3094,7 @@ impl PCABuilder {
         #[doc = " Seed for 'randomized'; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -3147,6 +3151,7 @@ impl TruncatedSVDBuilder {
         #[doc = " Only 0.0 is accepted (it is ARPACK's tolerance). Python default: `0.0`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -3253,6 +3258,7 @@ impl DBSCANBuilder {
         #[doc = " Keep the core samples so `predict` can label new rows. Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -4807,6 +4813,8 @@ impl ExtraTreesClassifierBuilder {
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Python default: `None`."] trees_per_shard(Option<i64>) c"trees_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -4888,6 +4896,8 @@ impl ExtraTreesRegressorBuilder {
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Python default: `None`."] trees_per_shard(Option<i64>) c"trees_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -5124,6 +5134,8 @@ impl ARIMABuilder {
         #[doc = " Must be False; True raises NotImplementedError. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Python default: `None`."] series_per_shard(Option<i64>) c"series_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -5723,6 +5735,8 @@ impl ExponentialSmoothingBuilder {
         #[doc = " Optimizer tolerance, greater than 0 (cuML's default). Python default: `0.00224`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " How initial states are found: ``\"estimated\"`` (jointly with the smoothing parameters) or ``\"heuristic\"`` / ``\"cuml\"`` (cuML's moving-average start). Python default: `'estimated'`."] initialization_method(&str) c"initialization_method" => |value| Value::Text(value.to_owned());
         #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Python default: `None`."] series_per_shard(Option<i64>) c"series_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -5905,6 +5919,8 @@ impl RandomForestClassifierBuilder {
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Python default: `None`."] trees_per_shard(Option<i64>) c"trees_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -5993,6 +6009,8 @@ impl RandomForestRegressorBuilder {
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Python default: `None`."] trees_per_shard(Option<i64>) c"trees_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -6105,6 +6123,7 @@ impl GradientBoostingBuilder {
         #[doc = " LightGBM's monotone_penalty. Python default: `0.0`."] monotone_penalty(f64) c"monotone_penalty" => |value| Value::Float(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -6206,6 +6225,7 @@ impl GradientBoostingClassifierBuilder {
         #[doc = " As in GradientBoosting. Python default: `0.0`."] monotone_penalty(f64) c"monotone_penalty" => |value| Value::Float(value);
         #[doc = " Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -6302,6 +6322,7 @@ impl GradientBoostingRegressorBuilder {
         #[doc = " As in GradientBoosting. Python default: `0.0`."] monotone_penalty(f64) c"monotone_penalty" => |value| Value::Float(value);
         #[doc = " Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -6354,6 +6375,7 @@ impl OrderedRMSEBuilder {
         #[doc = " 1 to 255. Python default: `128`."] border_count(i64) c"border_count" => |value| Value::Int(value);
         #[doc = " 'identical' or 'fast'; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -6452,6 +6474,7 @@ impl ExperimentalTwoLevelFeatureFreqBuilder {
         #[doc = " Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `0`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " 'identical' or 'fast'; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -6843,6 +6866,7 @@ impl GaussianProcessRegressorBuilder {
         #[doc = " Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -6915,6 +6939,7 @@ impl GaussianProcessClassifierBuilder {
         #[doc = " Only None is accepted; the binary fits run on one device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7403,6 +7428,7 @@ impl HDBSCANBuilder {
         #[doc = " Keep the condensed tree and build prediction data during `fit`. Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7469,6 +7495,7 @@ impl AgglomerativeClusteringBuilder {
         #[doc = " Merge distance at or above which clusters are no longer merged. Python default: `None`."] distance_threshold(Option<f64>) c"distance_threshold" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Store the merge distances in `distances_` even without `distance_threshold`. Python default: `False`."] compute_distances(bool) c"compute_distances" => |value| Value::Bool(value);
         #[doc = " Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7526,6 +7553,7 @@ impl IsolationForestBuilder {
         #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and scores. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7583,6 +7611,7 @@ impl NystroemBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7629,6 +7658,8 @@ impl RBFSamplerBuilder {
         #[doc = " Seed of the random draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `0`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the rows of each block of a transform (block r on device r mod the device count); None: 4096. Python default: `None`."] rows_per_shard(Option<i64>) c"rows_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -7676,6 +7707,7 @@ impl KernelRidgeBuilder {
         #[doc = " Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0. Python default: `None`."] kernel_params(impl Into<Value>) c"kernel_params" => |value| value.into();
         #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7735,6 +7767,7 @@ impl SVCBuilder {
         #[doc = " Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Stop when the objective has not changed for this many steps. Python default: `1000`."] nochange_steps(i64) c"nochange_steps" => |value| Value::Int(value);
         #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7807,6 +7840,7 @@ impl SVRBuilder {
         #[doc = " A positive cap on the solver's iterations, or -1 for no limit. Python default: `-1`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Stop when the objective has not changed for this many steps. Python default: `1000`."] nochange_steps(i64) c"nochange_steps" => |value| Value::Int(value);
         #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7865,6 +7899,7 @@ impl KMeansBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `True`."] copy_x(bool) c"copy_x" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7925,6 +7960,7 @@ impl LinearRegressionBuilder {
         #[doc = " Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -7973,6 +8009,7 @@ impl RidgeBuilder {
         #[doc = " Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -9917,6 +9954,7 @@ impl LogisticRegressionBuilder {
         #[doc = " A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Python default: `50`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -10045,6 +10083,7 @@ impl UMAPBuilder {
         #[doc = " 'exact' neighbor search, or 'ivf' (approximate, euclidean only). Python default: `'exact'`."] neighbors(&str) c"neighbors" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -10429,6 +10468,7 @@ impl GaussianMixtureBuilder {
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `10`."] verbose_interval(i64) c"verbose_interval" => |value| Value::Int(value);
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }
@@ -26406,6 +26446,8 @@ impl StandardScalerBuilder {
         #[doc = " Scale the data to unit variance. Python default: `True`."] with_std(bool) c"with_std" => |value| Value::Bool(value);
         #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the columns each device task fits (whole column blocks); None: 16. Python default: `None`."] columns_per_shard(Option<i64>) c"columns_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -26461,6 +26503,8 @@ impl MinMaxScalerBuilder {
         #[doc = " Clip transformed values to `feature_range`. Python default: `False`."] clip(bool) c"clip" => |value| Value::Bool(value);
         #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+        #[doc = " With devices given: the columns each device task fits (whole column blocks); None: 16. Python default: `None`."] columns_per_shard(Option<i64>) c"columns_per_shard" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
     }
 
 }
@@ -28011,6 +28055,7 @@ impl SpectralClusteringBuilder {
         #[doc = " Must be None. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Must be False. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Keep what `predict` needs (the Nystrom extension). Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
 
 }

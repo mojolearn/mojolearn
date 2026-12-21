@@ -6,7 +6,7 @@
 \usage{
 elastic_net(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, precompute = FALSE,
     max_iter = 1000, copy_X = TRUE, tol = 0.0001, warm_start = FALSE, positive = FALSE,
-    random_state = NULL, selection = "cyclic", numeric_mode = NULL)
+    random_state = NULL, selection = "cyclic", numeric_mode = NULL, devices = NULL)
 }
 \arguments{
 \item{alpha}{Overall penalty strength, >= 0 (default 1.0).}
@@ -21,6 +21,7 @@ elastic_net(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, precompute =
 \item{random_state}{Accepted for compatibility and unused, as in scikit-learn with selection='cyclic' (default NULL).}
 \item{selection}{Coordinates are updated in order; 'random' raises `NotImplementedError` (default "cyclic").}
 \item{numeric_mode}{Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

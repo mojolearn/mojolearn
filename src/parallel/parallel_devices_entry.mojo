@@ -91,9 +91,11 @@ from parallel.parallel_devices_shard import (
 #: the drivers' entry table (core/member_devices.mojo MEMBER_DEVICES_TABLE; routed by parallel/function_rows_devices.mojo)
 comptime PAR_DEVICES_ABI = "mojolearn.parallel.devices.v1"
 comptime PAR_DEVICES_OPERATION_COUNT = 1
+comptime PAR_DEVICES_OPERATIONS = "0 devices_call -"  # (the one operation, as text: tools/ops/check_hand_numbers.py)
 #: the placement record's table (core/schema/functions/runtime.json `device_plan_log`): one operation, no request
 comptime PAR_PLAN_LOG_ABI = "mojolearn.parallel.plan_log.v1"
 comptime PAR_PLAN_LOG_OPERATION_COUNT = 1
+comptime PAR_PLAN_LOG_OPERATIONS = "0 device_plan_log -"
 
 #: the ARIMA member's forecast query and the ExponentialSmoothing member's (core/schema/forecast.json "forecast"
 #: query 0; core/schema/forecast_x.json "forecast" query 1)

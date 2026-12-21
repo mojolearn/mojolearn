@@ -5,7 +5,7 @@
 \description{One-tree, depth-two RMSE model over a combination of categorical source columns. The estimator ExperimentalTwoLevelFeatureFreq of the mojolearn core. X may be a data frame with character and factor columns: those named by cat_features are read as categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its categories. Positions count from 1 as R counts: best_iteration_.}
 \usage{
 experimental_two_level_feature_freq(sources, learning_rate = 0.03, l2_leaf_reg = 3.0,
-    random_state = 0, ..., numeric_mode = NULL, device = NULL)
+    random_state = 0, ..., numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{sources}{At least two distinct column indices holding dense category codes 0..k-1. A position, counted from 1 as R counts (0 and negative values are refused) (required).}
@@ -14,6 +14,7 @@ experimental_two_level_feature_freq(sources, learning_rate = 0.03, l2_leaf_reg =
 \item{random_state}{Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{'identical' or 'fast'; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

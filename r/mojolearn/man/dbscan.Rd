@@ -6,7 +6,7 @@
 \usage{
 dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc",
     max_mbytes_per_batch = NULL, max_iterations = NULL, prediction_data = FALSE,
-    numeric_mode = NULL, device = NULL)
+    numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{eps}{Neighborhood radius (default 0.5).}
@@ -18,6 +18,7 @@ dbscan(eps = 0.5, min_samples = 5, ..., metric = "euclidean", algorithm = "rbc",
 \item{prediction_data}{Keep the core samples so `predict` can label new rows (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

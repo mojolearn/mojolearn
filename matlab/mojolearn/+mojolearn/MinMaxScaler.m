@@ -11,6 +11,8 @@ classdef MinMaxScaler < mojolearn.Model
 %     clip: Clip transformed values to `feature_range` (bool, default false).
 %     numeric_mode: Numeric mode; None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
+%     columns_per_shard: With devices given: the columns each device task fits (whole column blocks); None: 16 (int|None, default null).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): n_features_in_, n_samples_seen_, data_min_, data_max_, data_range_, scale_, min_, clip_, feature_range_, numeric_mode_
 %

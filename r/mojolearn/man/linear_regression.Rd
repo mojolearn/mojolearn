@@ -5,7 +5,7 @@
 \description{Ordinary least squares linear regression. The estimator LinearRegression of the mojolearn core.}
 \usage{
 linear_regression(..., fit_intercept = TRUE, copy_X = TRUE, tol = 1e-06, n_jobs = NULL,
-    positive = FALSE, numeric_mode = NULL, device = NULL)
+    positive = FALSE, numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
@@ -15,6 +15,7 @@ linear_regression(..., fit_intercept = TRUE, copy_X = TRUE, tol = 1e-06, n_jobs 
 \item{positive}{Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

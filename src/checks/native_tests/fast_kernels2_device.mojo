@@ -162,7 +162,10 @@ def test_cd_covariance_form() raises:
     var coef = ctx.enqueue_create_buffer[DType.float32](2)
     var squared = upload[DType.float32](ctx, hs)
     ctx.enqueue_memset(coef, Float32(0.0))
-    var n_iter = cd_fast_multi_device_fit(plan, ctx, x, 4, 2, y, coef, squared, 10, Float32(2.0), Float32(1e-4))
+    # (lane w520-s1a: the fit takes l2_alpha and returns (epochs run, the duality gap of its last check))
+    var fit = cd_fast_multi_device_fit(plan, ctx, x, 4, 2, y, coef, squared, 10, Float32(2.0), Float32(1e-4),
+                                       Float32(0.0))
+    var n_iter = fit[0]
     var got = List[Float32](length=2, fill=Float32(0.0))
     ctx.enqueue_copy(dst_ptr=got.unsafe_ptr(), src_buf=coef)
     ctx.synchronize()

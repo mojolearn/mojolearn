@@ -24,6 +24,7 @@ classdef SVC < mojolearn.Model
 %     nochange_steps: Stop when the objective has not changed for this many steps (int, default 1000).
 %     output_type: Only None is accepted: results are mojolearn Arrays (None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: decision_function, predict_log_proba
 %   Fitted attributes (properties): classes_, support_, support_vectors_, dual_coef_, intercept_, coef_, n_support_, n_iter_, probA_, probB_, n_gamma, fit_status_, shape_fit_, class_weight_, n_features_in_
 %

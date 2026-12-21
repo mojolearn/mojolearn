@@ -181,8 +181,8 @@ comptime _L319: StaticString = "i1516015617;s16:kneighbors_graphs26:neighbors.kn
 comptime _E320: StaticString = "i3756690939;s22:radius_neighbors_graphi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:radiusi2;i0;i0;i2;i0;i4;d0;s0:i172;t20631;i4;i1;i5;i24;i165;i0;i7;i1;i100;i1;i101;i1;i9;i1;i10;d0;i11;i0;i12;t21159;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t21159;i38;i2;.i12;s4:modei3;i0;i0;i2;i0;i3;d0;t19591;i172;t19708;i4;i2;i5;i3;i166;i64;i17;t19591;i18;d0;i17;t19756;i18;d1;i23;t19767;.i12;s6:metrici3;i0;i0;i2;i0;i3;d0;t19868;i172;t21271;i4;i2;i5;i4;i166;i64;i17;t869;i18;d1;i17;s2:l2i18;d1;i17;t20070;i18;d3;i17;s2:l1i18;d3;i17;t20082;i18;d3;i17;t20094;i18;d3;i17;t20104;i18;d7;i17;s4:linfi18;d7;i17;t19868;i18;d9;i17;s2:lpi18;d9;i23;t21319;i58;i1;.i12;s1:pi2;i0;i0;i2;i0;i1;d2;s0:i172;t20631;i4;i1;i5;i25;i165;i0;i7;i1;i9;i1;i10;d1;i11;i1;i12;t21503;i13;i1;i14;x7fefffffffffffffi15;i1;i16;t21503;i38;i2;.i12;s13:metric_paramsi6;i0;i0;i2;i0;i4;d0;s0:i172;t20899;i166;i1024;i24;i1;i25;t21605;.i12;s12:include_selfi1;i0;i0;i2;i0;i2;d0;s0:i172;t4885;i4;i2;i5;i5;i165;i0;.i12;s6:n_jobsi0;i0;i0;i2;i0;i4;d0;s0:i172;t6238;i165;i1;.i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i172;t465;i166;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
 comptime _L320: StaticString = "i1516015617;s22:radius_neighbors_graphs32:neighbors.radius_neighbors_graphs28:mojolearn.graph.functions.v1i16;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:di9;i2;i10;s1:Xi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i9;i0;i10;t21756;i13;i2;i24;i1;.i11;s5:graphi2;i0;i2;i-1;i22;i1;i7;i0;i8;i0;.i14;i3;i15;i3;i24;i1;."
 # models.safetensors.widen_f16
-comptime _E462: StaticString = "i3756690939;s9:widen_f16i-1;i0;i79;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
-comptime _L462: StaticString = "i1516015617;s9:widen_f16s28:models.safetensors.widen_f16s29:mojolearn.linalg.functions.v1i31;i0;i24;i71;i8;i8;s1:ni9;i-1;i10;s4:bitsi40960;i-1;i1;i3;i1;s4:bitsi6;i0;i11;t21830;i19;i16;i23;i17;i27;i1;.i11;s6:valuesi1;i0;i13;i9;i28;i0;.i14;i3;i15;i3;."
+comptime _E423: StaticString = "i3756690939;s9:widen_f16i-1;i0;i79;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i172;t1067;i166;i64;i23;t1105;.."
+comptime _L423: StaticString = "i1516015617;s9:widen_f16s28:models.safetensors.widen_f16s29:mojolearn.linalg.functions.v1i31;i0;i24;i71;i8;i8;s1:ni9;i-1;i10;s4:bitsi40960;i-1;i1;i3;i1;s4:bitsi6;i0;i11;t21830;i19;i16;i23;i17;i27;i1;.i11;s6:valuesi1;i0;i13;i9;i28;i0;.i14;i3;i15;i3;."
 
 
 def function_schema_rows_decomposition(index: Int, params: Bool) raises -> PackedText:
@@ -416,8 +416,8 @@ def function_schema_rows_decomposition(index: Int, params: Bool) raises -> Packe
         if params:
             return packed_text(_E320, _P0)
         return packed_text(_L320, _P0)
-    if index == 462:
+    if index == 423:
         if params:
-            return packed_text(_E462, _P0)
-        return packed_text(_L462, _P0)
+            return packed_text(_E423, _P0)
+        return packed_text(_L423, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the decomposition rows (an internal error: the tables of this build disagree; please report it)")

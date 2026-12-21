@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 622076306309663840
+const schemaHash int64 = 738100804776405596
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2377,6 +2377,7 @@ type ElasticNetParams struct {
 	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // Coordinates are updated in order; 'random' raises `NotImplementedError`. One of 'cyclic'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type ElasticNetFitArgs struct {
 	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip. Default: True.
@@ -2450,6 +2451,7 @@ type LassoParams struct {
 	RandomState  Opt[Value]   `ml:"random_state"`  // As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // As on `ElasticNet`. One of 'cyclic'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type LassoFitArgs struct {
 	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip. Default: True.
@@ -2509,6 +2511,7 @@ type CholeskyParams struct {
 	Jitter      Opt[float64] `ml:"jitter"`       // Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none. Default: None.
 	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]  `ml:"device"`       // Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices     Opt[Value]   `ml:"devices"`      // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *Cholesky) bind(m *Model) {
@@ -5853,6 +5856,7 @@ type PCAParams struct {
 	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for 'randomized'; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices                  Opt[Value]   `ml:"devices"`                    // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type PCAGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -5933,6 +5937,7 @@ type TruncatedSVDParams struct {
 	Tol                      Opt[float64] `ml:"tol"`                        // Only 0.0 is accepted (it is ARPACK's tolerance). Default: 0.0.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices                  Opt[Value]   `ml:"devices"`                    // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type TruncatedSVDGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -6098,6 +6103,7 @@ type DBSCANParams struct {
 	PredictionData    Opt[bool]    `ml:"prediction_data"`      // Keep the core samples so `predict` can label new rows. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`         // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Devices           Opt[Value]   `ml:"devices"`              // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *DBSCAN) bind(m *Model) {
@@ -8472,6 +8478,8 @@ type ExtraTreesClassifierParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 
 func (e *ExtraTreesClassifier) bind(m *Model) {
@@ -8657,6 +8665,8 @@ type ExtraTreesRegressorParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 
 func (e *ExtraTreesRegressor) bind(m *Model) {
@@ -9086,15 +9096,17 @@ type ARIMA struct {
 	nIterVector[int32]
 }
 type ARIMAParams struct {
-	Order         Opt[[]float64] `ml:"order"`          // Non-seasonal AR order, differencing and MA order. Default: (1, 0, 0).
-	SeasonalOrder Opt[[]float64] `ml:"seasonal_order"` // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
-	Trend         Opt[string]    `ml:"trend"`          // 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0). Default: None.
-	Method        Opt[string]    `ml:"method"`         // Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit. One of 'ml', 'css', 'css-ml'. Default: 'ml'.
-	Maxiter       Opt[int]       `ml:"maxiter"`        // L-BFGS iteration cap, at least 1. Default: 1000.
-	Verbose       Opt[bool]      `ml:"verbose"`        // Must be False; True raises NotImplementedError. Default: False.
-	OutputType    Opt[Value]     `ml:"output_type"`    // Must be None (cuML's array-type selector is not supported). Default: None.
-	NumericMode   Opt[string]    `ml:"numeric_mode"`   // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device        Opt[string]    `ml:"device"`         // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Order          Opt[[]float64] `ml:"order"`            // Non-seasonal AR order, differencing and MA order. Default: (1, 0, 0).
+	SeasonalOrder  Opt[[]float64] `ml:"seasonal_order"`   // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
+	Trend          Opt[string]    `ml:"trend"`            // 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0). Default: None.
+	Method         Opt[string]    `ml:"method"`           // Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit. One of 'ml', 'css', 'css-ml'. Default: 'ml'.
+	Maxiter        Opt[int]       `ml:"maxiter"`          // L-BFGS iteration cap, at least 1. Default: 1000.
+	Verbose        Opt[bool]      `ml:"verbose"`          // Must be False; True raises NotImplementedError. Default: False.
+	OutputType     Opt[Value]     `ml:"output_type"`      // Must be None (cuML's array-type selector is not supported). Default: None.
+	NumericMode    Opt[string]    `ml:"numeric_mode"`     // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string]    `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices        Opt[Value]     `ml:"devices"`          // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	SeriesPerShard Opt[int]       `ml:"series_per_shard"` // With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: None.
 }
 type ARIMAForecastArgs struct {
 	Steps Opt[int] `ml:"steps"` // Forecast horizon, a whole number of at least 1 (a whole float such as 3.0 is taken). Required.
@@ -10505,6 +10517,8 @@ type ExponentialSmoothingParams struct {
 	Eps                  Opt[float64] `ml:"eps"`                   // Optimizer tolerance, greater than 0 (cuML's default). Default: 0.00224.
 	InitializationMethod Opt[string]  `ml:"initialization_method"` // How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"heuristic"`` / ``"cuml"`` (cuML's moving-average start). One of 'estimated', 'heuristic', 'cuml'. Default: 'estimated'.
 	Device               Opt[string]  `ml:"device"`                // Where the model is fitted and forecasts. One of 'gpu', 'cpu'. Default: None.
+	Devices              Opt[Value]   `ml:"devices"`               // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	SeriesPerShard       Opt[int]     `ml:"series_per_shard"`      // With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: None.
 }
 type ExponentialSmoothingPredictArgs struct {
 	Start Opt[int] `ml:"start"` // First time index; a negative start counts from the end of the series (-k is ``n - k``) and below ``-n`` raises KeyError. Default: 0.
@@ -11025,6 +11039,8 @@ type RandomForestClassifierParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 type RandomForestClassifierFitArgs struct {
 	FeatureImportances Opt[bool] `ml:"feature_importances"` // Also compute `feature_importances_` during this fit. Default: False.
@@ -11235,6 +11251,8 @@ type RandomForestRegressorParams struct {
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
 type RandomForestRegressorFitArgs struct {
 	FeatureImportances Opt[bool] `ml:"feature_importances"` // Also compute `feature_importances_` during this fit. Default: False.
@@ -11447,6 +11465,7 @@ type GradientBoostingParams struct {
 	MonotonePenalty            Opt[float64] `ml:"monotone_penalty"`              // LightGBM's monotone_penalty. Default: 0.0.
 	NumericMode                Opt[string]  `ml:"numeric_mode"`                  // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device                     Opt[string]  `ml:"device"`                        // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	Devices                    Opt[Value]   `ml:"devices"`                       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GradientBoostingFitArgs struct {
 	EvalSet     Opt[Value] `ml:"eval_set"`     // Held-out (X_eval, y_eval), or (X_eval, y_eval, eval_group_id) for a query-wise loss: test_loss_curve_, the overfitting detector and use_best_model. Default: None.
@@ -11654,6 +11673,7 @@ type GradientBoostingClassifierParams struct {
 	MonotonePenalty           Opt[float64] `ml:"monotone_penalty"`            // As in GradientBoosting. Default: 0.0.
 	NumericMode               Opt[string]  `ml:"numeric_mode"`                // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device                    Opt[string]  `ml:"device"`                      // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	Devices                   Opt[Value]   `ml:"devices"`                     // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GradientBoostingClassifierFitArgs struct {
 	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels. Default: None.
@@ -11783,6 +11803,7 @@ type GradientBoostingRegressorParams struct {
 	MonotonePenalty           Opt[float64] `ml:"monotone_penalty"`            // As in GradientBoosting. Default: 0.0.
 	NumericMode               Opt[string]  `ml:"numeric_mode"`                // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device                    Opt[string]  `ml:"device"`                      // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	Devices                   Opt[Value]   `ml:"devices"`                     // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GradientBoostingRegressorFitArgs struct {
 	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model. Default: None.
@@ -11874,6 +11895,7 @@ type OrderedRMSEParams struct {
 	BorderCount  Opt[int]     `ml:"border_count"`  // 1 to 255. Default: 128.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // 'identical' or 'fast'; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type OrderedRMSEFitArgs struct {
 	Permutation Opt[Value] `ml:"permutation"` // The row order of the ordered boosting: one row id per training row, each row once. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
@@ -11999,6 +12021,7 @@ type ExperimentalTwoLevelFeatureFreqParams struct {
 	RandomState  Opt[Value]   `ml:"random_state"`  // Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // 'identical' or 'fast'; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *ExperimentalTwoLevelFeatureFreq) bind(m *Model) {
@@ -12806,6 +12829,7 @@ type GaussianProcessRegressorParams struct {
 	RandomState        Opt[Value]     `ml:"random_state"`         // Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode        Opt[string]    `ml:"numeric_mode"`         // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]    `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices            Opt[Value]     `ml:"devices"`              // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GaussianProcessRegressorSampleYArgs struct {
 	NSamples    Opt[int]   `ml:"n_samples"`    // Number of joint draws. Default: 1.
@@ -13040,6 +13064,7 @@ type GaussianProcessClassifierParams struct {
 	NJobs              Opt[int]       `ml:"n_jobs"`               // Only None is accepted; the binary fits run on one device. Default: None.
 	NumericMode        Opt[string]    `ml:"numeric_mode"`         // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]    `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices            Opt[Value]     `ml:"devices"`              // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GaussianProcessClassifierLogMarginalLikelihoodArgs struct {
 	Theta        Opt[[]float64] `ml:"theta"`         // Only None is accepted: the value computed during fit. Default: None.
@@ -13773,6 +13798,7 @@ type HDBSCANParams struct {
 	PredictionData          Opt[bool]    `ml:"prediction_data"`           // Keep the condensed tree and build prediction data during `fit`. Default: False.
 	NumericMode             Opt[string]  `ml:"numeric_mode"`              // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device                  Opt[string]  `ml:"device"`                    // Where the model is fitted: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Devices                 Opt[Value]   `ml:"devices"`                   // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type HDBSCANApproximatePredictArgs struct {
 	Device Opt[string] `ml:"device"` // Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side. One of 'cpu', 'gpu'. Default: None.
@@ -13975,6 +14001,7 @@ type AgglomerativeClusteringParams struct {
 	DistanceThreshold Opt[float64] `ml:"distance_threshold"` // Merge distance at or above which clusters are no longer merged. Default: None.
 	ComputeDistances  Opt[bool]    `ml:"compute_distances"`  // Store the merge distances in `distances_` even without `distance_threshold`. Default: False.
 	PredictionData    Opt[bool]    `ml:"prediction_data"`    // Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. Default: False.
+	Devices           Opt[Value]   `ml:"devices"`            // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *AgglomerativeClustering) bind(m *Model) {
@@ -14074,6 +14101,7 @@ type IsolationForestParams struct {
 	OutputType    Opt[Value]  `ml:"output_type"`   // Only None is accepted. Default: None.
 	NumericMode   Opt[string] `ml:"numeric_mode"`  // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device        Opt[string] `ml:"device"`        // Where the model is fitted and scores. One of 'gpu', 'cpu'. Default: None.
+	Devices       Opt[Value]  `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *IsolationForest) bind(m *Model) {
@@ -14163,6 +14191,7 @@ type NystroemParams struct {
 	NJobs       Opt[int]     `ml:"n_jobs"`       // Accepted for scikit-learn compatibility; ignored. Default: None.
 	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]  `ml:"device"`       // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Devices     Opt[Value]   `ml:"devices"`      // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type NystroemGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -14233,11 +14262,13 @@ type RBFSampler struct {
 	nFeaturesInScalar[int64]
 }
 type RBFSamplerParams struct {
-	Gamma       Opt[Value]  `ml:"gamma"`        // RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). One of 'scale'. Default: 1.0.
-	NComponents Opt[int]    `ml:"n_components"` // Number of random features; must be positive. Default: 100.
-	RandomState Opt[Value]  `ml:"random_state"` // Seed of the random draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
-	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string] `ml:"device"`       // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Gamma        Opt[Value]  `ml:"gamma"`          // RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). One of 'scale'. Default: 1.0.
+	NComponents  Opt[int]    `ml:"n_components"`   // Number of random features; must be positive. Default: 100.
+	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the random draws. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
+	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device       Opt[string] `ml:"device"`         // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]  `ml:"devices"`        // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	RowsPerShard Opt[int]    `ml:"rows_per_shard"` // With devices given: the rows of each block of a transform (block r on device r mod the device count); None: 4096. Default: None.
 }
 type RBFSamplerGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -14312,6 +14343,7 @@ type KernelRidgeParams struct {
 	KernelParams Opt[Value]   `ml:"kernel_params"` // Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *KernelRidge) bind(m *Model) {
@@ -14392,6 +14424,7 @@ type SVCParams struct {
 	NochangeSteps         Opt[int]     `ml:"nochange_steps"`          // Stop when the objective has not changed for this many steps. Default: 1000.
 	OutputType            Opt[Value]   `ml:"output_type"`             // Only None is accepted: results are mojolearn Arrays. Default: None.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`            // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                 // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *SVC) bind(m *Model) {
@@ -14489,6 +14522,7 @@ type SVRParams struct {
 	NochangeSteps Opt[int]     `ml:"nochange_steps"` // Stop when the objective has not changed for this many steps. Default: 1000.
 	OutputType    Opt[Value]   `ml:"output_type"`    // Only None is accepted: results are mojolearn Arrays. Default: None.
 	NumericMode   Opt[string]  `ml:"numeric_mode"`   // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
+	Devices       Opt[Value]   `ml:"devices"`        // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *SVR) bind(m *Model) {
@@ -14573,6 +14607,7 @@ type KMeansParams struct {
 	CopyX              Opt[bool]             `ml:"copy_x"`              // Accepted for scikit-learn compatibility; ignored. Default: True.
 	NumericMode        Opt[string]           `ml:"numeric_mode"`        // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]           `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices            Opt[Value]            `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type KMeansGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -14646,6 +14681,7 @@ type LinearRegressionParams struct {
 	Positive     Opt[bool]    `ml:"positive"`      // Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients. Default: False.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *LinearRegression) bind(m *Model) {
@@ -14700,6 +14736,7 @@ type RidgeParams struct {
 	RandomState  Opt[Value]   `ml:"random_state"`  // Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *Ridge) bind(m *Model) {
@@ -18411,6 +18448,7 @@ type LogisticRegressionParams struct {
 	LinesearchMaxIter Opt[int]     `ml:"linesearch_max_iter"` // A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Default: 50.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices           Opt[Value]   `ml:"devices"`             // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *LogisticRegression) bind(m *Model) {
@@ -18557,6 +18595,7 @@ type UMAPParams struct {
 	Neighbors          Opt[string]  `ml:"neighbors"`            // 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of 'ivf', 'exact'. Default: 'exact'.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`         // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices            Opt[Value]   `ml:"devices"`              // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type UMAPGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
@@ -19450,6 +19489,7 @@ type GaussianMixtureParams struct {
 	VerboseInterval Opt[int]              `ml:"verbose_interval"` // Accepted for scikit-learn compatibility; nothing is printed. Default: 10.
 	NumericMode     Opt[string]           `ml:"numeric_mode"`     // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device          Opt[string]           `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
+	Devices         Opt[Value]            `ml:"devices"`          // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GaussianMixtureSampleArgs struct {
 	NSamples Opt[int] `ml:"n_samples"` // Number of rows to draw; below 1 is refused. Default: 1.
@@ -49307,11 +49347,13 @@ type StandardScaler struct {
 	meanVector[float32]
 }
 type StandardScalerParams struct {
-	Copy        Opt[bool]   `ml:"copy"`         // If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
-	WithMean    Opt[bool]   `ml:"with_mean"`    // Center the data before scaling. Default: True.
-	WithStd     Opt[bool]   `ml:"with_std"`     // Scale the data to unit variance. Default: True.
-	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string] `ml:"device"`       // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Copy            Opt[bool]   `ml:"copy"`              // If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
+	WithMean        Opt[bool]   `ml:"with_mean"`         // Center the data before scaling. Default: True.
+	WithStd         Opt[bool]   `ml:"with_std"`          // Scale the data to unit variance. Default: True.
+	NumericMode     Opt[string] `ml:"numeric_mode"`      // Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
+	Device          Opt[string] `ml:"device"`            // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices         Opt[Value]  `ml:"devices"`           // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	ColumnsPerShard Opt[int]    `ml:"columns_per_shard"` // With devices given: the columns each device task fits (whole column blocks); None: 16. Default: None.
 }
 type StandardScalerTransformArgs struct {
 	Copy Opt[bool] `ml:"copy"` // None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer. Default: None.
@@ -49384,11 +49426,13 @@ type MinMaxScaler struct {
 	nFeaturesInScalar[int64]
 }
 type MinMaxScalerParams struct {
-	FeatureRange Opt[[]float64] `ml:"feature_range"` // Target range `(min, max)`; both finite in float32, with `min < max` after rounding. Default: (0, 1).
-	Copy         Opt[bool]      `ml:"copy"`          // If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
-	Clip         Opt[bool]      `ml:"clip"`          // Clip transformed values to `feature_range`. Default: False.
-	NumericMode  Opt[string]    `ml:"numeric_mode"`  // Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device       Opt[string]    `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	FeatureRange    Opt[[]float64] `ml:"feature_range"`     // Target range `(min, max)`; both finite in float32, with `min < max` after rounding. Default: (0, 1).
+	Copy            Opt[bool]      `ml:"copy"`              // If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
+	Clip            Opt[bool]      `ml:"clip"`              // Clip transformed values to `feature_range`. Default: False.
+	NumericMode     Opt[string]    `ml:"numeric_mode"`      // Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
+	Device          Opt[string]    `ml:"device"`            // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Devices         Opt[Value]     `ml:"devices"`           // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	ColumnsPerShard Opt[int]       `ml:"columns_per_shard"` // With devices given: the columns each device task fits (whole column blocks); None: 16. Default: None.
 }
 type MinMaxScalerGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, . Default: None.
@@ -52222,6 +52266,7 @@ type SpectralClusteringParams struct {
 	NJobs          Opt[int]     `ml:"n_jobs"`          // Must be None. Default: None.
 	Verbose        Opt[bool]    `ml:"verbose"`         // Must be False. Default: False.
 	PredictionData Opt[bool]    `ml:"prediction_data"` // Keep what `predict` needs (the Nystrom extension). Default: False.
+	Devices        Opt[Value]   `ml:"devices"`         // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
 func (e *SpectralClustering) bind(m *Model) {

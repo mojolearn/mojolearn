@@ -12,6 +12,7 @@ classdef ExperimentalTwoLevelFeatureFreq < mojolearn.Model
 %     random_state: Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     numeric_mode: 'identical' or 'fast'; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: predict_classes, get_tree_leaf_counts, get_leaf_values
 %   Fitted attributes (properties): n_features_in_, feature_importances_, bias_, best_iteration_, stopped_early_, boosting_type_, fit_loop_, learning_rate_, loss_curve_, test_loss_curve_, model_
 %

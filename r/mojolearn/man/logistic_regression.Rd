@@ -8,7 +8,7 @@ logistic_regression(penalty = "deprecated", ..., C = 1.0, l1_ratio = 0.0, dual =
     tol = 0.0001, fit_intercept = TRUE, intercept_scaling = 1, class_weight = NULL,
     random_state = NULL, solver = "lbfgs", max_iter = 100, verbose = 0,
     warm_start = FALSE, n_jobs = NULL, linesearch_max_iter = 50, numeric_mode = NULL,
-    device = NULL)
+    device = NULL, devices = NULL)
 }
 \arguments{
 \item{penalty}{The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only (default "deprecated").}
@@ -28,6 +28,7 @@ logistic_regression(penalty = "deprecated", ..., C = 1.0, l1_ratio = 0.0, dual =
 \item{linesearch_max_iter}{A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration (default 50).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -15,7 +15,7 @@ so the host column's bits are unchanged.
 """
 from x_linear.tops import FOLD_BLOCK
 from x_linear.ops_host import par_rows
-from x_decomp.ops import fd, i2f, sti
+from x_decomp.ops import copy, fd, i2f, sti
 from x_decomp.ops import FP, IP, axpy_acc, fa, fexp, fill, flog, fm, fmax, fs, ld, ldi, row_dots, st
 from x_linear.lbfgs import Objective, lbfgs
 from x_linear.team import Team
