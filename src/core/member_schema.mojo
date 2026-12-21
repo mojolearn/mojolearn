@@ -1714,7 +1714,10 @@ def _rank_refused(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
         return String("")
     var listed = (p.pack == SCHEMA_PACK_COUNT_TAIL or p.pack == SCHEMA_PACK_WORDS
                   or (p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST))
-    var integer = len(value.exact) > 0 or value.kind == SCHEMA_VALUE_DATETIMES
+    # an integer array: exact words, date-times, or an integer element type whose exact words a reading dropped (an
+    # untyped integer array resolved to an ARRAY: core/member_untyped.mojo); a bool array is read as a float one was
+    var integer = (len(value.exact) > 0 or value.kind == SCHEMA_VALUE_DATETIMES
+                   or (_dtype_is_integer(value.elem_dtype) and value.elem_dtype != 16 and value.elem_dtype != 22))
     if not (integer or listed):
         return String("")
     if p.rank_text.byte_length() > 0:
@@ -2030,6 +2033,13 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                  mut sink: SchemaPacked, validate: Bool, c_path: Bool, phase: Int) raises -> Bool:
     """The VALUE phase of param `j` over the kind phase's read value (module note). True when refused."""
     ref p = e.params[j]
+    if len(value.shape) > 2 and phase != _PHASE_TRUNC:
+        # lane w560-array-params (THE DEFAULT RANK RULE): an array of rank 3 or more given to a row that does not read
+        # its shape is refused in words, never reshaped (`_rank_refused`); before every reading, so an integer array a
+        # row ignores is refused as its decoding refused it before. One length compare for every other value
+        var rank_words = _rank_refused(e, p, value, finals, at)
+        if rank_words.byte_length() > 0:
+            return _refuse(validate, rank_words)
     if p.reads == SCHEMA_IGNORED or p.reads == SCHEMA_TENSOR or p.reads == SCHEMA_NAMED_ARRAYS:
         # SCHEMA_TENSOR (C52, lane wire-core): its kinds were the kind phase's; the ids stay in the finals (the admit
         # member reads them, the session checks that each is live): nothing packed
@@ -2045,12 +2055,6 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
         if p.reads == SCHEMA_NUMBER:
             return _number(e, p, value, finals, at, sink, validate, phase)
         return False
-    if len(value.shape) > 2:
-        # lane w560-array-params (THE DEFAULT RANK RULE): an array of rank 3 or more given to a row that does not read
-        # its shape is refused in words, never reshaped (`_rank_refused`). One length compare for every other value
-        var rank_words = _rank_refused(e, p, value, finals, at)
-        if rank_words.byte_length() > 0:
-            return _refuse(validate, rank_words)
     var refused = False
     if p.reads == SCHEMA_TRUTHY:
         var on = _truthy(value)

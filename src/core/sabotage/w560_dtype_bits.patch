@@ -1,6 +1,6 @@
 --- a/core/member_schema.mojo
 +++ b/core/member_schema.mojo
-@@ -1814,7 +1814,7 @@
+@@ -1817,7 +1817,7 @@
          if p.dtype_word >= 0:
              var dtype = schema_value_dtype(value)
              _put_at(sink, p.dtype_word, Float64(dtype))
