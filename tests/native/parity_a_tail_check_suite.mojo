@@ -17,7 +17,7 @@ API (mojo_api/estimators_generated.mojo, mojo_api/member.mojo by name, mojo_api/
        earlier fit's rows refused or answers the earlier fit: never the refused one)
     5  test_gbdt_search_option_guards: score_function='L2' with random_strength=0.5 refused "random_strength=0.5 does
        nothing under score_function='L2'"
-    6  test_linalg_boundary `test_eigh_refuses_a_non_square_matrix`: linalg.eigh of 2 x 3 refused "must be square"
+    6  test_linalg_boundary `test_eigh_refuses_a_non_square_matrix`: linalg.eigh of 2 x 3 refused in SciPy's words "expected square \"a\" matrix"
     7  test_iforest_output_boundary / test_iforest_save_forest: score_samples (3,), predict in {-1, 1} and the sign of
        decision_function; an unfitted save refused "not fitted"; a refit of a loaded forest equals a fresh fit
     8  test_kernel_methods_boundary / test_km_kernels: KernelRidge(kernel='poly') degree -1 and 33 refused; chi2
@@ -231,7 +231,7 @@ def _eigh() raises:
     arrays.append(FunctionArray.f64(a^, 2, 3))
     var keys: List[String] = ["a"]
     expect_words(call_refusal(String("linalg.eigh"), List[String](), List[SchemaValue](), keys, arrays),
-                 "must be square", "eigh of a 2 x 3 matrix")
+                 "expected square \"a\" matrix", "eigh of a 2 x 3 matrix")  # SciPy's words (audit w530-t8a)
 
 
 def _iforest() raises:

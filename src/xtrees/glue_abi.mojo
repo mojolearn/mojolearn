@@ -132,7 +132,24 @@ comptime XT_FAST_SWITCHES = 88
 # [offsets, colid, quesval, left_child, leaves, x, leaf_out, prefix_out, pred_out] (an output address 0 is not
 # requested), ints [n, d, trees, outputs, rf_input]; answers n (xtrees/glue_runs.mojo `forest_auxiliary_run`).
 comptime XT_FOREST_AUXILIARY = 89
-comptime XT_OP_COUNT = 90
+# (lane w520-s4a) scikit-learn's decision_path of a flat forest on the glue's own device (or the host column): addresses
+# [offsets, colid, quesval, left_child, leaves, x, parent, starts, columns], ints [n, d, trees, outputs, rf_input, phase]
+# (phase 0 the int64 row starts, 1 the int64 node columns; xtrees/glue_runs.mojo `forest_decision_path_run`)
+comptime XT_FOREST_DECISION_PATH = 90
+# (lane w520-s4a) predict_log_proba's log of n float64 probabilities in place on the glue's device (or the host column):
+# addresses [buffer], ints [n] (xtrees/glue_runs.mojo `forest_log_proba_run`)
+comptime XT_FOREST_LOG_PROBA = 91
+# (lane w520-s4a) ExtraTrees(bootstrap=True, oob_score=True)'s out-of-bag outputs and score over the flat forest: addresses
+# [offsets, colid, quesval, left_child, leaves, x (row-major), y (int32 codes or float32), out (rows x outputs float64),
+# score (one float64)], ints [trees, outputs, rows, cols, classifier, seed, tree_start, max_samples, row_major (0: X
+# column-major)]; answers the valid
+# rows (xtrees/glue_runs.mojo `forest_et_oob_run`)
+comptime XT_FOREST_ET_OOB = 92
+# (lane w520-s4a) RandomTreesEmbedding(sparse_output=True)'s one-hot as CSR: addresses [nodes, tree_base, node_col, indices
+# (int32 n x trees), indptr (int32 n + 1), data (float32 n x trees)], ints [n, n_trees, n_cols] (xtrees/glue_runs.mojo
+# `onehot_leaves_csr_run`)
+comptime XT_ONEHOT_LEAVES_CSR = 93
+comptime XT_OP_COUNT = 94
 
 
 struct XtCall(Copyable, Movable):

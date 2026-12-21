@@ -1,0 +1,13 @@
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+index dd359bc8fc..cd502fe7e8 100644
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -1062,7 +1062,7 @@ def onehot_leaves_csr_kernel(
+         if c < 0 or c >= Int(n_cols):
+             flag.unsafe_store(0, Int32(1))
+         indices.unsafe_store(t, Int32(c))
+-        data.unsafe_store(t, Float32(1.0))
++        data.unsafe_store(t, Float32(2.0))  # SABOTAGE (lane w520-s4a): every stored value doubled
+         if tr == 0:
+             indptr.unsafe_store(i, Int32(t))
+         t += stride

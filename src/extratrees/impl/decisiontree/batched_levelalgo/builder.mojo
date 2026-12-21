@@ -1431,6 +1431,8 @@ def set_leaf_predictions_exact_host(
     var weighted = row_w_addr != 0
     if weighted:
         tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
+    if not is_classification and n_out <= 1 and k == 1:
+        tree.leaf_moments = List[Int64](length=2 * n_nodes, fill=Int64(0))  # (lane w520-s4a) the leaves' [q, z]
     for node_id in range(n_nodes):
         if not tree.sparsetree[node_id].IsLeaf():
             continue
@@ -1485,6 +1487,7 @@ def set_leaf_predictions_exact_host(
         var acc = List[Int32](length=k, fill=Int32(0))
         var seen = Int32(0)
         var w_seen = Int32(0)
+        var m_z = Int64(0)
         for i in range(Int(rng.begin), Int(rng.begin) + Int(rng.count)):
             var row = Int(dataset.row_ids[unsafe_offset=i])
             var lab = Int(labels_q[unsafe_offset=row])
@@ -1501,9 +1504,14 @@ def set_leaf_predictions_exact_host(
                 acc[0] += Int32(lab)
                 if row_w_addr != 0:
                     # lane sk-final: `leaf_weighted_reg_kernel`'s weight sum
-                    w_seen += MutPointer[Int32, MutAnyOrigin](
+                    var rwu = MutPointer[Int32, MutAnyOrigin](
                         unsafe_from_address=row_w_addr
                     )[unsafe_offset=row]
+                    w_seen += rwu
+                    if rwu > Int32(0):  # (lane w520-s4a) the leaf kernel's second moment, q^2 // w units
+                        m_z += (Int64(lab) * Int64(lab)) // Int64(rwu)
+                else:
+                    m_z += Int64(lab) * Int64(lab)  # (lane w520-s4a) q^2
             seen += 1
         var base = node_id * k
         if is_classification:
@@ -1517,6 +1525,9 @@ def set_leaf_predictions_exact_host(
                     Int(total)
                 )
         else:
+            if len(tree.leaf_moments) == 2 * n_nodes and k == 1:
+                tree.leaf_moments[2 * node_id] = Int64(acc[0])  # (lane w520-s4a) [q, z], as the device's ranges
+                tree.leaf_moments[2 * node_id + 1] = m_z
             var den = seen
             if row_w_addr != 0:
                 den = w_seen
@@ -5302,6 +5313,7 @@ def _et_take_leaf_units(
     mut h_units: HostBuffer[DType.int32],
     mut trees_out: List[TreeMetaDataNode[DType.float32]],
     g: Int,
+    weight_scale: Float32,
 ) raises:
     """THE LEAVES' WEIGHT UNITS of a group fitted with row weights, into its trees (`TreeMetaDataNode.leaf_units`):
     `h_units` holds the group's concatenated nodes' words (the weighted leaf kernels' `out_units`, copied back in
@@ -5318,6 +5330,38 @@ def _et_take_leaf_units(
         var units = List[Int32](length=n_s, fill=Int32(0))
         unsafe_memcpy(dest=units.unsafe_ptr(), src=up + base, count=n_s)
         trees_out[first_out + s].leaf_units = units^
+        trees_out[first_out + s].weight_scale = weight_scale  # (lane w520-s4a) the units' scale (tree_)
+        base += n_s
+
+
+def _et_take_leaf_moments(
+    mut h_ranges: HostBuffer[DType.uint8],
+    mut trees_out: List[TreeMetaDataNode[DType.float32]],
+    g: Int,
+    label_scale: Float32,
+    weight_scale: Float32,
+) raises:
+    """(lane w520-s4a) THE LEAVES' SECOND MOMENTS of a single-output regression group, into its trees
+    (`TreeMetaDataNode.leaf_moments`, with the fit's scales): `h_ranges` the group's concatenated ranges, each leaf's
+    `count` its label sum q and `begin` its second moment z (`_leaf_single_body`; copied back in the drain the group's
+    download synchronized), the group's `g` trees the last `g` of `trees_out` (`_et_take_leaf_units`' order). Two
+    words a node, a tree at a time; nothing per row."""
+    var first_out = len(trees_out) - g
+    if first_out < 0:
+        raise Error("ET leaf moments: the group's trees are not in the output")
+    var rp = h_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange]()
+    var base = 0
+    for s in range(g):  # driver-loop: over the group's tree slots
+        ref tree = trees_out[first_out + s]
+        var n_s = len(tree.sparsetree)
+        var moments = List[Int64](length=2 * n_s, fill=Int64(0))
+        for i in range(n_s):  # driver-loop: over one tree's nodes
+            if tree.sparsetree[i].IsLeaf():
+                moments[2 * i] = Int64(rp[base + i].count)
+                moments[2 * i + 1] = Int64(rp[base + i].begin)
+        tree.leaf_moments = moments^
+        tree.label_scale = label_scale
+        tree.weight_scale = weight_scale
         base += n_s
 
 
@@ -8247,7 +8291,7 @@ def train_forest_classification_device_timed(
                 _et_host_download_trees(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
-            _et_take_leaf_units(h_units, out, g)
+            _et_take_leaf_units(h_units, out, g, Float32(dataset.weight_scale))
             _ = d_units^
             _ = h_units^
         else:
@@ -9404,6 +9448,11 @@ def train_forest_regression_device_timed(
                 )
             if total_nodes > 0:
                 ctx.enqueue_copy(dst_buf=h_units, src_buf=d_units)
+            # (lane w520-s4a) the leaves' [q, z] in their ranges (`_leaf_single_body`), back in this drain
+            var h_ranges = ctx.enqueue_create_host_buffer[DType.uint8](n_alloc * size_of[InstanceRange]())
+            var take_moments = dataset.n_outputs == Int32(1) and total_nodes > 0
+            if take_moments:
+                ctx.enqueue_copy(dst_buf=h_ranges, src_buf=d_ranges)
             if use_lp:
                 lp.download_trees(
                     ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
@@ -9413,7 +9462,12 @@ def train_forest_regression_device_timed(
                 _et_host_download_trees(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
-            _et_take_leaf_units(h_units, out, g)
+            _et_take_leaf_units(h_units, out, g, Float32(dataset.weight_scale))
+            if take_moments:
+                _et_take_leaf_moments(h_ranges, out, g, Float32(scale * Float64(dataset.weight_scale)
+                                      if dataset.weighted else scale), Float32(dataset.weight_scale)
+                                      if dataset.weighted else Float32(0))
+            _ = h_ranges^
             _ = d_units^
             _ = h_units^
         else:
@@ -9448,6 +9502,11 @@ def train_forest_regression_device_timed(
                     grid_dim=(total_nodes, 1, 1),
                     block_dim=(TPB, 1, 1),
                 )
+            # (lane w520-s4a) the leaves' [q, z] in their ranges (`_leaf_single_body`), back in this drain
+            var h_ranges = ctx.enqueue_create_host_buffer[DType.uint8](n_alloc * size_of[InstanceRange]())
+            var take_moments = dataset.n_outputs == Int32(1) and total_nodes > 0
+            if take_moments:
+                ctx.enqueue_copy(dst_buf=h_ranges, src_buf=d_ranges)
             if use_lp:
                 lp.download_trees(
                     ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
@@ -9457,6 +9516,11 @@ def train_forest_regression_device_timed(
                 _et_host_download_trees(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
+            if take_moments:
+                _et_take_leaf_moments(h_ranges, out, g, Float32(scale * Float64(dataset.weight_scale)
+                                      if dataset.weighted else scale), Float32(dataset.weight_scale)
+                                      if dataset.weighted else Float32(0))
+            _ = h_ranges^
         if trace.enabled:
             # The leaf pass's output for the whole group: the values the
             # model returns, still concatenated across the group's trees.

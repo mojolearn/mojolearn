@@ -3950,6 +3950,7 @@ def _leaf_single_body[
         priv[unsafe_offset=c] = Int32(0)
     var seen = Int32(0)
     var w_seen = Int32(0)
+    var m_z = Int64(0)  # (lane w520-s4a) the regression leaf's second moment (below)
 
     var i = begin + tid
     while i < begin + count:
@@ -3967,8 +3968,32 @@ def _leaf_single_body[
             priv[unsafe_offset=0] += Int32(lab)
             comptime if WEIGHTED:
                 w_seen += row_w[unsafe_offset=row]
+                # (lane w520-s4a) the second moment: q^2 // the row's weight units (w y^2 at label_scale^2 /
+                # weight_scale), one multiply-add beside the label sum
+                var rw = Int64(row_w[unsafe_offset=row])
+                if rw > Int64(0):
+                    m_z += (Int64(lab) * Int64(lab)) // rw
+            else:
+                m_z += Int64(lab) * Int64(lab)  # (lane w520-s4a) the second moment, q^2
         seen += 1
         i += TPB
+
+    comptime if not CLASSIFICATION:
+        # (lane w520-s4a) THE LEAF'S SECOND MOMENT for tree_: the block's integer sum (any order: the same words on
+        # every column) and the label sum, into the leaf's own range (the group's scratch; the host reads the ranges
+        # back in the leaves' drain, `builder.mojo` `_et_take_leaf_moments`): `begin` z, `count` q
+        var red_z = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
+        red_z[tid] = m_z
+        barrier()
+        var zstep = TPB // 2
+        while zstep > 0:
+            if tid < zstep:
+                red_z[tid] = red_z[tid] + red_z[tid + zstep]
+            barrier()
+            zstep //= 2
+        if tid == 0:
+            instance_ranges[unsafe_offset=node_id].begin = Int(red_z[0])
+        barrier()
 
     var blk_seen = block_sum[block_size=TPB](seen)
     barrier()
@@ -4007,6 +4032,7 @@ def _leaf_single_body[
                     Int(total)
                 )
     else:
+        instance_ranges[unsafe_offset=node_id].count = Int(tot[unsafe_offset=0])  # (lane w520-s4a) q, beside z
         var den = blk_seen
         comptime if WEIGHTED:
             den = blk_w

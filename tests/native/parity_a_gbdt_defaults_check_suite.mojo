@@ -16,8 +16,8 @@ Data (the old test's `_xy`): X = arange(64 * 3) / 7 as (64, 3) float32, y = row 
     2  the rate key reads boost_from_average: RMSE 20 iterations Plain gives rate(RMSE, 64, 20, False, True);
        boost_from_average=False gives rate(RMSE, 64, 20, False, False)
     3  querywise losses (QueryRMSE, PairLogit, YetiRank): bootstrap_type stays None; 'No' is kept
-    4  GradientBoostingClassifier / Regressor: n_estimators, bootstrap_type, learning_rate, l2_leaf_reg default None;
-       a 20-iteration Plain fit runs at rate(Logloss, 64, 20, False, False) / rate(RMSE, 64, 20, False, True)
+    4  GradientBoostingClassifier / Regressor (lane w520-s4): scikit-learn's defaults (loss, criterion, n_iter_no_change,
+       max_features, random_state); a 20-stage fit keeps its 20 stages (n_estimators_)
     5  an unset boosting_type resolves Plain at 500 iterations under MultiClass, MultiClassOneVsAll, score L2,
        NewtonL2, Depthwise, Lossguide, use_pointwise_searcher, feature_fraction 0.5 (boosting_type_)
     6  explicit boosting_type='Ordered' refused by name: Depthwise ("nonsymmetric"), MultiClass and score L2 ("can't
@@ -144,21 +144,27 @@ def _querywise() raises:
 
 
 def _adapters() raises:
+    """Case 4 (lane w520-s4): GradientBoostingClassifier / Regressor take scikit-learn's parameters with its defaults
+    (the loss, n_iter_no_change and max_features None) and keep every stage of a fit that does not stop early
+    (n_estimators_ is n_estimators). The case read their CatBoost names and the CatBoost auto rate before; those names
+    are GradientBoosting's only now."""
     var names: List[String] = ["GradientBoostingClassifier", "GradientBoostingRegressor"]
-    var params: List[String] = ["n_estimators", "bootstrap_type", "learning_rate", "l2_leaf_reg"]
-    for c in range(2):  # small-loop(the two adapters)
+    var losses: List[String] = ["log_loss", "squared_error"]
+    for c in range(2):  # small-loop(the two scikit-learn classes)
         var m = Member(names[c], List[String](), List[SchemaValue]())
-        for p in range(len(params)):  # small-loop(the defaults)
-            require(is_none(m.get_param(params[p])), names[c] + ": " + params[p] + " is not None")
-    var plain = Optional[String](String("Plain"))
-    var clf = GradientBoostingClassifier(n_estimators=Optional[Int](20), max_depth=Optional[Int](2), boosting_type=plain)
+        require(is_text(m.get_param("loss"), losses[c]), names[c] + ": loss is not " + losses[c])
+        require(is_text(m.get_param("criterion"), String("deprecated")), names[c] + ": criterion is not 'deprecated'")
+        require(is_none(m.get_param("n_iter_no_change")), names[c] + ": n_iter_no_change is not None")
+        require(is_none(m.get_param("max_features")), names[c] + ": max_features is not None")
+        require(is_none(m.get_param("random_state")), names[c] + ": random_state is not None")
+    var clf = GradientBoostingClassifier(wrapped=Member(String("GradientBoostingClassifier"), one_key("n_estimators"),
+                                                        one_value(named_int(20))))
     clf.fit(_x(), _codes(), 64, 3, 2)
-    require(clf.learning_rate_() == _rate(String("Logloss"), 20, False, False),
-            "GradientBoostingClassifier is not at the Logloss auto rate")
-    var reg = GradientBoostingRegressor(n_estimators=Optional[Int](20), max_depth=Optional[Int](2), boosting_type=plain)
+    require(clf.n_estimators_() == 20, "GradientBoostingClassifier did not keep its 20 stages")
+    var reg = GradientBoostingRegressor(wrapped=Member(String("GradientBoostingRegressor"), one_key("n_estimators"),
+                                                       one_value(named_int(20))))
     reg.fit(_x(), _y(), 64, 3)
-    require(reg.learning_rate_() == _rate(String("RMSE"), 20, False, True),
-            "GradientBoostingRegressor is not at the RMSE auto rate")
+    require(reg.n_estimators_() == 20, "GradientBoostingRegressor did not keep its 20 stages")
 
 
 def _resolves_plain_for(unit: Int) raises -> String:

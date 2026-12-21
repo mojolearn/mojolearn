@@ -43,7 +43,7 @@ shown. `mojolearn.importers.supported_ops()` returns the same table. A model tha
 | `Floor` | any input |
 | `Gather` | constant or computed indices, each in range (a negative one counts from the end) |
 | `GatherElements` | any rank and axis; int32 or int64 indices of the data's rank, no longer than the data on the other axes; constant or computed indices, each in range (a negative one counts from the end) |
-| `GatherND` | batch_dims=0; constant or computed indices, each in range |
+| `GatherND` | batch_dims=0; constant or computed indices, each in range (a negative one counts from the end) |
 | `Gelu` | approximate 'none' or 'tanh' |
 | `Gemm` | any transA, transB, alpha and beta; a bias that broadcasts |
 | `GlobalAveragePool` | rank 3 or more |

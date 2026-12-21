@@ -409,7 +409,7 @@ def gen_svd():
 
 def gen_eigh():
     f = Fixture(FAMILY, "mojolearn.linalg.eigh", f"{NP} numpy.linalg.eigh (float64)",
-                "mojolearn.linalg.eigh(a, UPLO=uplo)", REGEN)
+                "mojolearn.linalg.eigh(a, lower=(uplo == 'L'))", REGEN)
     for k, (n, uplo) in enumerate(((1, "L"), (3, "L"), (5, "U"), (8, "L"), (16, "U"), (24, "L"))):
         s = 171 + k
         while True:

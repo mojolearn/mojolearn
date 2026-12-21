@@ -1,0 +1,13 @@
+diff --git a/ensemble/forest_auxiliary_device.mojo b/ensemble/forest_auxiliary_device.mojo
+index cbc02bcf44..93e399c509 100644
+--- a/ensemble/forest_auxiliary_device.mojo
++++ b/ensemble/forest_auxiliary_device.mojo
+@@ -260,7 +260,7 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
+     ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
+     for t in range(trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
+         launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(rows),
+-                           UInt64(Int(row_sample_seed(seed, Int32(tree_start + t)))))
++                           UInt64(Int(row_sample_seed(seed, Int32(tree_start + t + 1)))))  # SABOTAGE (lane w520-s4a): the next tree's draw
+         ctx.enqueue_function[_et_oob_mark_kernel](dmask.unsafe_ptr(), ddraw.unsafe_ptr(), Int32(t), Int32(rows),
+             Int32(sampled), grid_dim=(sampled + 255) // 256, block_dim=256)
+     var dacc = ctx.enqueue_create_buffer[DType.uint64](max(rows * outputs, 1))

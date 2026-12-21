@@ -32,7 +32,7 @@
   {"op": "Floor", "subset": "any input"},
   {"op": "Gather", "subset": "constant or computed indices, each in range (a negative one counts from the end)"},
   {"op": "GatherElements", "subset": "any rank and axis; int32 or int64 indices of the data's rank, no longer than the data on the other axes; constant or computed indices, each in range (a negative one counts from the end)"},
-  {"op": "GatherND", "subset": "batch_dims=0; constant or computed indices, each in range"},
+  {"op": "GatherND", "subset": "batch_dims=0; constant or computed indices, each in range (a negative one counts from the end)"},
   {"op": "Gelu", "subset": "approximate 'none' or 'tanh'"},
   {"op": "Gemm", "subset": "any transA, transB, alpha and beta; a bias that broadcasts"},
   {"op": "GlobalAveragePool", "subset": "rank 3 or more"},

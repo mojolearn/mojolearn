@@ -886,6 +886,40 @@ def onehot_leaves(
             res[unsafe_offset=i * n_cols + c] = 1.0
 
 
+def onehot_leaves_csr(
+    nodes: MutPointer[Int32, MutUntrackedOrigin], tree_base: MutPointer[Int32, MutUntrackedOrigin],
+    node_col: MutPointer[Int32, MutUntrackedOrigin], n: Int, n_trees: Int, n_cols: Int,
+    indices: MutPointer[Int32, MutUntrackedOrigin], indptr: MutPointer[Int32, MutUntrackedOrigin],
+    data: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """The one-hot leaf embedding as CSR (lane w520-s4a; the device's `onehot_leaves_csr_kernel`): entry i * n_trees
+    + t is row i's column in tree t, value 1.0; indptr[i] = i * n_trees. PARALLEL: the rows split over the host
+    workers (each entry its own word)."""
+    from core.host_parallel import host_parallelize
+    from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+    var total = n * n_trees
+    var bad = List[Int32](length=1, fill=Int32(0))
+    var bp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(n, total)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows_task(task: Int) {imm nodes, imm tree_base, imm node_col, imm indices, imm indptr, imm data, imm bp,
+                              imm chunk, imm n, imm n_trees, imm n_cols}:
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
+            indptr[unsafe_offset=i] = Int32(i * n_trees)
+            for t in range(n_trees):  # driver-loop: over trees
+                var c = Int(node_col[unsafe_offset=Int(tree_base[unsafe_offset=t]) + Int(nodes[unsafe_offset=i * n_trees + t])])
+                if c < 0 or c >= n_cols:
+                    bp[0] = Int32(1)
+                indices[unsafe_offset=i * n_trees + t] = Int32(c)
+                data[unsafe_offset=i * n_trees + t] = Float32(1.0)
+
+    host_parallelize(rows_task, tasks)
+    indptr[unsafe_offset=n] = Int32(total)
+    if bad[0] != 0:
+        raise Error("x_trees onehot_leaves: a row reached a node that is not a leaf column")
+
+
 def transpose_f32(
     src: MutPointer[Float32, MutUntrackedOrigin], n: Int, d: Int, dst: MutPointer[Float32, MutUntrackedOrigin],
 ):

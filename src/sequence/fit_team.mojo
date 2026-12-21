@@ -28,7 +28,7 @@ x_linear/team.mojo:
 GARCH: the variance recursion is the lead thread's (it is sequential in
 time); the residuals and the n log-likelihood terms are dealt out; the sum of
 the terms is every thread's own ascending fold (the same words in the same
-order as op_garch's fused loop; IDENTICAL: sequence/fold32.mojo's slots and
+order as op_garch's fused loop; IDENTICAL: core/fold32.mojo's slots and
 tree, GARCH_FOLD32 in sequence/garch.mojo). Prophet: the points' residuals and weights
 are dealt out; each of the P + 1 gradient and sse accumulators is ONE
 thread's ascending chain over the points, exactly op_prophet_fit's chain for
@@ -43,7 +43,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from x_linear.team import team_barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log, identical_sqrt
-from sequence.fold32 import FOLD_L, tree32
+from core.fold32 import FOLD_L, tree32
 from sequence.garch import GARCH_CHUNKS, GARCH_COOP_IDN, GARCH_FOLD32, GARCH_SNAP, LOG_2PI, _backcast, _garch_step_reg, _grid, _pers, _var_bounds, garch_sigma2
 # lane new-finance (2026-12-06): the innovation density (sequence/garch.mojo `GarchDist`, `garch_term`: the one
 # per-observation term of the host column and this team), arch's nu start and bounds
@@ -160,7 +160,7 @@ def garch_team_shared(n: Int) -> Int:
     comptime if GARCH_COOP:
         w += 4 * SEQ_TEAM_TPB
     comptime if GARCH_FOLD32:
-        # sequence/fold32.mojo's slots (garch_nll_team), after the maps:
+        # core/fold32.mojo's slots (garch_nll_team), after the maps:
         # never the maps' words, which the next chunked pass writes unsynced
         w += FOLD_L
     return w
@@ -221,7 +221,7 @@ def garch_nll_team[T: Bool](team: SeqTeam, par: FP, r: FP, n: Int, p: Int, o: In
     team.sync()
     var ll = Float32(0.0)
     comptime if GARCH_FOLD32:
-        # sequence/fold32.mojo: slot s (on thread s mod nt) folds the terms
+        # core/fold32.mojo: slot s (on thread s mod nt) folds the terms
         # s, s + 32, ... ascending from 0; every thread runs the tree on the
         # stored slots (garch_nll's host order). The slots sit past the
         # chunk maps (garch_team_shared); a slot is rewritten only after the

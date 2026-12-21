@@ -1,0 +1,13 @@
+diff --git a/isolation_forest/isolation_forest_member.mojo b/isolation_forest/isolation_forest_member.mojo
+index 7c2f8f86a1..a4c5bc1643 100644
+--- a/isolation_forest/isolation_forest_member.mojo
++++ b/isolation_forest/isolation_forest_member.mojo
+@@ -890,7 +890,7 @@ def _draws_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
+     var words = List[Int32]()
+     if samples:
+         var k = min(slot[].max_samples, slot[].fit_rows)
+-        for r in if_tree_sample(seed, u, slot[].fit_rows, k, slot[].words.bootstrap):
++        for r in if_tree_sample(seed, u + 1, slot[].fit_rows, k, slot[].words.bootstrap):  # SABOTAGE (lane w520-s4a)
+             words.append(Int32(r))
+     else:
+         var cols = slot[].n_features

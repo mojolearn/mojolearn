@@ -49,11 +49,10 @@
    "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1e39}],
    "refusal": {"contains": "min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"}},
 
-  {"name": "gbdt_min_child_hessian_needs_newton_score",
-   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:128-131 unit 11: min_child_hessian 1 under Depthwise with the default score_function",
+  {"name": "gbdt_min_child_hessian_first_order_admitted",
+   "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:129-133 unit 11: min_child_hessian 1 under Depthwise with the default score_function is admitted (lane w520-s4a: a first-order score's bound is on the summed weight)",
    "estimator": "GradientBoosting",
-   "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}],
-   "refusal": {"contains": "min_child_hessian requires NewtonL2 or NewtonCosine"}},
+   "construct": [{"param": "min_child_hessian", "kind": "float", "value": 1.0}, {"param": "grow_policy", "kind": "str", "value": "Depthwise"}]},
 
   {"name": "gbdt_min_child_hessian_loss_mae",
    "fixture": "checks/native_tests/parity_a_gbdt_check_suite.mojo:132-137 unit 12: min_child_hessian 1 under Depthwise, NewtonL2, loss MAE",
