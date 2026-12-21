@@ -183,7 +183,7 @@ from ensemble.forest_member_flags import fm_saved_words
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from metrics.metrics_entry_table import MR_R2
+from metrics.metrics_entry_table import MR_R2, MR_GB_OOB
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
@@ -436,6 +436,9 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     var est_colid: List[Int32]
     var est_left: List[Int32]
     var est_scores: List[Float64]
+    #: (lane w520-s4a) the GradientBoosting pair's out-of-bag curve of a fit with subsample < 1 (`_sk_oob`: stages + 1 words,
+    #: the initial loss then each stage's), empty otherwise; oob_improvement_ / oob_scores_ / oob_score_ read it
+    var oob: List[Float64]
 
     def __init__(out self):
         self.kind = _KIND_BOOSTER
@@ -460,6 +463,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.est_colid = List[Int32]()
         self.est_left = List[Int32]()
         self.est_scores = List[Float64]()
+        self.oob = List[Float64]()
         self.fitted = False
         self.text = String("")
         self.learn = List[Float64]()
@@ -516,6 +520,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].fitted = False
     slot[].text = String("")
     slot[].learn = List[Float64]()
+    slot[].oob = List[Float64]()  # (lane w520-s4a)
     slot[].x_text = List[Int32]()
     slot[].x_scalars = List[Float64]()
     slot[].x_query = List[UInt64]()
@@ -2286,6 +2291,11 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # (bindings/trees_public_gbdt_fit_door.mojo:1680-1686) reads it; two words once per fit, nothing in the loop
         slot[].fit_loop_ms = [Float64(outcome.fit_loop.iterations), outcome.fit_loop.milliseconds()]
     slot[].fitted = True
+    if _sk_family(slot) == _SK_GB and config.bootstrap == "Bernoulli" and config.subsample < 1.0:
+        # (lane w520-s4a) oob_improvement_ / oob_scores_ / oob_score_: the fitted model's staged raw predictions over
+        # this fit's rows, then the curve over each stage's subsample regenerated from the fit's seed (`_sk_oob`)
+        _sk_oob(slot, call, y_addr, w_addr if n_weights > 0 else 0)
+    _ = len(codes)  # the classifier's float32 codes, read by the curve through `y_addr`
 
 
 def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -3039,6 +3049,69 @@ def _score(slot: _SlotPtr, call: _CallPtr) raises:
     call[].value = Float64(Float32(hits) / Float32(rows))
 
 
+#: (lane w520-s4a) the GradientBoosting pair's out-of-bag attributes (by name): oob_improvement_, oob_scores_ (float64
+#: 1 x n_estimators_ each) and oob_score_ (one word), from the slot's curve (`_sk_oob`); absent without subsample < 1
+comptime GB_BLOCK_OOB_IMPROVEMENT = MEMBER_BLOCK_FAMILY + 30
+comptime GB_BLOCK_OOB_SCORES = MEMBER_BLOCK_FAMILY + 31
+comptime GB_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 32
+
+
+def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
+    """The out-of-bag curve of a GradientBoosting fit with subsample < 1, once at its end: the staged raw predictions
+    over the fit's own rows (`_captured`, the route's gbdt entry), then MR_GB_OOB on the route's metrics entry
+    (`route.third`; metrics/gb_oob_body.mojo: each stage's subsample regenerated from the fit's seed by the fit's own
+    draw, the rows it left out scored in scikit-learn's units). Paid only by a fit that sets subsample < 1."""
+    var route = call[].route
+    if not route.has_third:
+        raise Error("ImportError: mojolearn: the " + _name(slot[].kind) + " member's out-of-bag scores need the "
+            + "metrics entry on its route")
+    var rows = call[].x.rows
+    var stages = max(_sk_tree_count(slot), 1)
+    var dim = slot[].dim
+    var staged = List[Float32](length=max(rows * stages * dim, 1), fill=0.0)
+    _ = _captured(slot, call, 0, _CAPTURE_STAGED, stages, Int(staged.unsafe_ptr()))
+    var loss = slot[].config.loss
+    var code = 0  # metrics/gb_oob_body.mojo GB_OOB_SQUARED
+    if loss == "MAE":
+        code = 1
+    elif loss == "Quantile":
+        code = 2
+    elif loss == "Logloss":
+        code = 3
+    elif loss == "MultiClass":
+        code = 4
+    var alpha = slot[].config.loss_alpha if slot[].config.loss_alpha >= 0.0 else 0.5
+    var out = List[Float64](length=stages + 1, fill=0.0)
+    var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
+        Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha)),
+        Int(bitcast[DType.uint32](Float32(slot[].bias)))]
+    var addresses: List[Int] = [Int(staged.unsafe_ptr()), y, w, Int(out.unsafe_ptr())]
+    _ = native_descriptor_call(route.third.call, MR_GB_OOB, addresses, words, List[Float64]())
+    slot[].oob = out^
+    _ = len(staged)  # read by the curve through its address
+
+
+def _sk_oob_view(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
+    """oob_improvement_ / oob_scores_ / oob_score_ into `call.dst` (the slot's words; improvement[i] = the previous
+    loss (the initial loss at i = 0, else oob_scores_[i - 1]) minus oob_scores_[i], scikit-learn's)."""
+    if len(slot[].oob) < 2:
+        var names: List[String] = ["oob_improvement_", "oob_scores_", "oob_score_"]
+        raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute '"
+            + names[block - GB_BLOCK_OOB_IMPROVEMENT] + "' (it is set by a fit with subsample < 1)")
+    var stages = len(slot[].oob) - 1
+    if block == GB_BLOCK_OOB_SCORE:
+        call[].dst = MemberMatrix(Int(slot[].oob.unsafe_ptr()) + stages * 8, 1, 1, MEMBER_F64)
+        return
+    if block == GB_BLOCK_OOB_SCORES:
+        call[].dst = MemberMatrix(Int(slot[].oob.unsafe_ptr()) + 8, 1, stages, MEMBER_F64)
+        return
+    var gains = List[Float64](capacity=stages)
+    for i in range(stages):  # small-loop(the stages, once per read)
+        gains.append(slot[].oob[i] - slot[].oob[i + 1])
+    slot[].est_scores = gains^
+    call[].dst = MemberMatrix(Int(slot[].est_scores.unsafe_ptr()), 1, stages, MEMBER_F64)
+
+
 def _score_r2(slot: _SlotPtr, call: _CallPtr) raises:
     """GradientBoostingRegressor's `score` without weights (lane w3f3-c,
     2026-11-24): the float32 R^2 kernel of the route's metrics image
@@ -3400,6 +3473,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("AttributeError: '" + _sk_name(slot) + "' object has no attribute 'max_features_'")
         slot[].x_query = List[UInt64](length=1, fill=bitcast[DType.uint64](Float64(slot[].max_features)))
         call[].dst = MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block >= GB_BLOCK_OOB_IMPROVEMENT and block <= GB_BLOCK_OOB_SCORE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _require_fitted(slot, "oob_scores_")
+        _sk_oob_view(slot, call, block)  # (lane w520-s4a) the out-of-bag curve, by name only
     elif (block == GB_BLOCK_TRAIN_SCORE or block == GB_BLOCK_VALIDATION_SCORE) and (
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # train_score_ / validation_score_ in the reference's numbers (lane w520-s4a, `_sk_scores`), by name only
