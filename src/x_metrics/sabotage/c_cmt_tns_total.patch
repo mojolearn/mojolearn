@@ -1,0 +1,12 @@
+diff --git a/x_metrics/thresholds.mojo b/x_metrics/thresholds.mojo
+--- a/x_metrics/thresholds.mojo
++++ b/x_metrics/thresholds.mojo
+@@ -123,7 +123,7 @@
+     var fp = w64(f, fps + t)
+     var tp = w64(f, tps + t)
+     var stride = 2 * (n + 1)
+-    st64(f, OUT + 2 * t, sf64_sub(F, fp))
++    st64(f, OUT + 2 * t, sf64_sub(T, fp))  # SABOTAGE coverage-c-cmt-tns-total (lane w550-a6): confusion_matrix_at_thresholds' tns from the positives' total (every column)
+     st64(f, OUT + stride + 2 * t, fp)
+     st64(f, OUT + 2 * stride + 2 * t, sf64_sub(T, tp))
+     st64(f, OUT + 3 * stride + 2 * t, tp)

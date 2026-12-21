@@ -48,6 +48,18 @@ def test_metrics_curves() raises:
     _matched(String("metrics.det_curve"))
 
 
+def test_metrics_thresholds_calibration_consensus() raises:
+    # lane w550-a6: metrics.confusion_matrix_at_thresholds and metric_at_thresholds on roc_curve's curve stage,
+    # calibration.calibration_curve on the grouped reduction, metrics.consensus_score on the Jaccard units and the host
+    # assignment (their arms: x_metrics/sabotage/c_cmt_tns_total.patch, c_mat_correct_fp.patch, calibration_bins.patch,
+    # c_bic_union.patch, metrics/sabotage/assignment.patch; core/sabotage/c_curve_positive_zero.patch moves the first
+    # and the third too)
+    _matched(String("metrics.confusion_matrix_at_thresholds"))
+    _matched(String("metrics.metric_at_thresholds"))
+    _matched(String("calibration.calibration_curve"))
+    _matched(String("metrics.consensus_score"))
+
+
 def test_metrics_label_scores() raises:
     _matched(String("metrics.accuracy_score"))
     _matched(String("metrics.multilabel_confusion_matrix"))
