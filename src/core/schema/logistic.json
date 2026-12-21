@@ -10,7 +10,7 @@
       "kind": 0,
       "role": "classifier",
       "doc": "Logistic regression classifier, solved by a quasi-Newton method.",
-      "signature": ["penalty", "*", "C", "l1_ratio", "dual", "tol", "fit_intercept", "intercept_scaling", "class_weight", "random_state", "solver", "max_iter", "verbose", "warm_start", "n_jobs", "linesearch_max_iter", "numeric_mode", "device", "devices"],
+      "signature": ["penalty", "*", "C", "l1_ratio", "dual", "tol", "fit_intercept", "intercept_scaling", "class_weight", "random_state", "solver", "max_iter", "verbose", "warm_start", "n_jobs", "linesearch_max_iter", "store_history", "numeric_mode", "device", "devices"],
       "words": 14,
       "finish": "core/seam_schema_finish.mojo seam_glm_logistic_schema_finish",
       "fixed": {"0": 0.0, "6": 5.0, "7": 1.0},
@@ -68,6 +68,12 @@
           "kind_texts": ["", "", "", "", ""],
           "note": "lane w520-s1: the fit option word 0, read by glm/logistic_member.mojo `_warm_start_option` (THE WARM START, QnFitRequest.warm)",
           "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros."
+        },
+        {
+          "name": "store_history", "type": "truthy", "default": false, "pack": {"fit_option": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "note": "lane w530-t11 (task T11): the fit option word 1, read once per fit by glm/logistic_member.mojo (core/member_history.mojo history_asked); with False the solver runs its loop without the history statements (a compile-time variant)",
+          "stage": "fit", "value": "bool", "doc": "A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work."
         },
         {
           "name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
@@ -147,6 +153,7 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "[1]", "dtype": "F64", "as": "I64", "note": "parity-main G20: Python's int64 array of shape (1,) (origin/main old door logistic_state_boundary_unpack); was a float64 scalar", "doc": "The number of solver iterations run."},
         {"name": "objective_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
         {"name": "retcode_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "parity-main G20: Python's int (origin/main old door logistic_state_boundary_unpack); was a float64 scalar", "doc": "The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments."},
+        {"name": "history_", "block": "HISTORY", "none_when_empty": true, "shape": "[i,k]", "dtype": "F64", "note": "lane w530-t11 (task T11): core/member_history.mojo, the solver loop's host values after each iteration's verdict (glm/impl/qn/qn_solvers.mojo min_lbfgs / min_owlqn, glm/host/qn_oracle.mojo host_min_lbfgs / host_min_owlqn); saved with the model", "doc": "With `store_history=True`, one row per solver iteration (n_iter_ rows) and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the largest absolute value of the gradient, of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
@@ -157,7 +164,7 @@
       "kind": 1,
       "role": "regressor",
       "doc": "Linear regression on the squared or absolute loss, solved by a quasi-Newton method.",
-      "signature": ["*", "loss", "fit_intercept", "l1_strength", "l2_strength", "max_iter", "tol", "delta", "linesearch_max_iter", "lbfgs_memory", "warm_start", "penalty_normalized", "numeric_mode", "device"],
+      "signature": ["*", "loss", "fit_intercept", "l1_strength", "l2_strength", "max_iter", "tol", "delta", "linesearch_max_iter", "lbfgs_memory", "warm_start", "penalty_normalized", "store_history", "numeric_mode", "device"],
       "words": 12,
       "finish": "core/seam_schema_finish.mojo seam_glm_logistic_schema_finish",
       "fixed": {"0": 1.0},
@@ -234,6 +241,12 @@
           "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
         },
         {
+          "name": "store_history", "type": "truthy", "default": false, "pack": {"fit_option": 0},
+          "kind_texts": ["", "", "", "", ""],
+          "note": "lane w530-t11 (task T11): the fit option word 0, read once per fit by glm/qn_regressor_member.mojo (core/member_history.mojo history_asked)",
+          "stage": "fit", "value": "bool", "doc": "When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work."
+        },
+        {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_data", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
@@ -255,10 +268,11 @@
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "[1]", "dtype": "F64", "as": "I64", "note": "parity-main G20: Python's int64 array of shape (1,) (origin/main old door qn_boundary_pack, old door qn_native_door an array field); was a float64 scalar", "doc": "The number of solver iterations run."},
         {"name": "objective_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
         {"name": "retcode_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "parity-main G20: Python's int (origin/main old door qn_boundary_pack); was a float64 scalar", "doc": "The solver's return code, as on `LogisticRegression` (0 means converged)."},
+        {"name": "history_", "block": "HISTORY", "none_when_empty": true, "shape": "[i,k]", "dtype": "F64", "note": "lane w530-t11 (task T11): core/member_history.mojo, the QN solver loop's rows (as LogisticRegression's); saved with the model", "doc": "With `store_history=True`, one row per solver iteration and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (half the squared Euclidean norm of the gradient for loss='squared_error', its 1-norm for 'absolute_error'; of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ]
     }
   ],
-  "stages": "LogisticRegression: device at construct; numeric_mode (the route), penalty, solver, dual, C, l1_ratio (elasticnet and the default deprecated penalty) and warm_start (fit option word 0, lane w520-s1) at fit before X; class_weight after the sample weights, then fit_intercept, tol, max_iter, linesearch_max_iter as the words are read (fit_data). QNRegressor: loss, warm_start, the strengths, delta, tol, the three integers and device at construct (`_qn_initialize`); numeric_mode (the route) at fit before X; fit_intercept and penalty_normalized as the words are read after the weights (fit_data)."
+  "stages": "LogisticRegression: device at construct; numeric_mode (the route), penalty, solver, dual, C, l1_ratio (elasticnet and the default deprecated penalty) and warm_start (fit option word 0, lane w520-s1) and store_history (fit option word 1, lane w530-t11) at fit before X; class_weight after the sample weights, then fit_intercept, tol, max_iter, linesearch_max_iter as the words are read (fit_data). QNRegressor: loss, warm_start, the strengths, delta, tol, the three integers and device at construct (`_qn_initialize`); numeric_mode (the route) and store_history (fit option word 0, lane w530-t11) at fit before X; fit_intercept and penalty_normalized as the words are read after the weights (fit_data)."
 }

@@ -1,0 +1,12 @@
+diff --git a/x_cluster/flowsom.mojo b/x_cluster/flowsom.mojo
+--- a/x_cluster/flowsom.mojo
++++ b/x_cluster/flowsom.mojo
+@@ -268,7 +268,7 @@ def _som_train[O: ClusterOps, HIST: Bool](
+         var table = history_at(p.history)
+         for r in range(hrows):  # small-loop(the kept rows of one fit's history, once per fit that asked for it)
+             var run_of = p.mst - 1 if p.online else r // p.rlen
+-            table[].add((Float64(words[2 * r]) + Float64(words[2 * r + 1])) / Float64(n), Float64(run_of))
++            table[].add((Float64(words[2 * r]) + Float64(words[2 * r + 1])) / Float64(n + 1), Float64(run_of))  # SABOTAGE coverage-c-history-som-epoch (lane w530-t11b, 2026-12-20)
+     if p.map:
+         ops.fs_assign(xs, n, d, cs, m, p.distf, labels, dist, True)
+     if p.has_imp:

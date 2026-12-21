@@ -13,6 +13,11 @@ from std.memory import bitcast
 from core.member_schema_text import schema_float_repr
 
 comptime TSNE_EXPLORATION_MAX_ITER = 250
+#: store_history (lane w530-t11): a fit that keeps its history forms the embedding's KL every TS_ITER_CHECK steps,
+#: scikit-learn's `_N_ITER_CHECK` (sklearn/manifold/_t_sne.py: its optimizer computes the error every 50 steps), and
+#: keeps the row [KL, steps run] (x_ann/tsne_device.mojo, x_ann/host/tsne_host.mojo); the loop computes no KL
+#: otherwise (its fixed step count reads none).
+comptime TS_ITER_CHECK = 50
 comptime TSNE_INIT_ARRAY = 0
 comptime TSNE_INIT_RANDOM = 1
 comptime TSNE_INIT_PCA = 2

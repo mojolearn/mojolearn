@@ -68,7 +68,8 @@ def minibatch_entry[O: ClusterOps](
 ) raises -> ClusterOut:
     """ip = [n, d, k, max_iter, batch_size, max_no_improvement (-1 None),
     init_size (0 default), n_init, has_init, seed, init_random (optional),
-    has_weights (optional)]; fp = [tol, reassignment_ratio]; `init` is the
+    has_weights (optional), scan (optional), history (optional: store_history's FitHistory address, lane
+    w530-t11b)]; fp = [tol, reassignment_ratio]; `init` is the
     init array (k x d) when has_init, then the n sample weights when
     has_weights. f = [centers, counts], i = [labels],
     s = [inertia, n_steps, n_iter]."""
@@ -78,6 +79,7 @@ def minibatch_entry[O: ClusterOps](
         k=ip[2], max_iter=ip[3], batch_size=ip[4], tol=fp[0], max_no_improvement=ip[5],
         init_size=ip[6], n_init=ip[7], reassignment_ratio=fp[1], seed=UInt64(ip[9]),
         has_init=ip[8] != 0, init_random=len(ip) > 10 and ip[10] != 0,
+        history=ip[13] if len(ip) > 13 else 0,
     )
     var k = ip[2]
     var has_w = len(ip) > 11 and ip[11] != 0
@@ -108,7 +110,8 @@ def bisect_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], w: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, k, n_init, init (0 k-means++, 1 random), max_iter, seed,
-    largest_cluster]; fp = [tol]; `w` the sample weights (empty: unit). f = [centers, tree_centers], i = [labels,
+    largest_cluster, history (optional: store_history's FitHistory address, lane w530-t11b)]; fp = [tol]; `w` the
+    sample weights (empty: unit). f = [centers, tree_centers], i = [labels,
     nodes (left, right, label) per node], s = [inertia]. `x_slot`: X already
     in a float slot of `ops` (`bisect_fit`), `x` then a placeholder."""
     var n = ip[0]
@@ -117,7 +120,8 @@ def bisect_entry[O: ClusterOps](
     var labels = List[Int32]()
     var centers = List[Float32]()
     var inertia = bisect_fit(
-        ops, x, n, d, ip[2], ip[3], ip[4], ip[5], fp[0], UInt64(ip[6]), ip[7] != 0, tree, labels, centers, w, x_slot
+        ops, x, n, d, ip[2], ip[3], ip[4], ip[5], fp[0], UInt64(ip[6]), ip[7] != 0, tree, labels, centers, w, x_slot,
+        ip[8] if len(ip) > 8 else 0,
     )
     var nodes = List[Int32]()
     for t in range(len(tree.left)):

@@ -1,0 +1,12 @@
+diff --git a/cluster/host/kmeans_oracle.mojo b/cluster/host/kmeans_oracle.mojo
+--- a/cluster/host/kmeans_oracle.mojo
++++ b/cluster/host/kmeans_oracle.mojo
+@@ -1310,7 +1310,7 @@ def host_fit_main_ptr[with_init: Bool = True](
+             for j in range(cd):
+                 cur[j] = new_c[j]
+             if keep:
+-                shifts.append(Float64(shift))  # the float32 word the device's d_hist holds, widened exactly
++                shifts.append(Float64(shift) + 1.0)  # SABOTAGE coverage-c-history-kmeans-iterations (lane w530-t11b, 2026-12-20)
+             trace.record_scalar_f32(it_tag + "shift", shift)
+             # check_convergence with inertia_check off: the shift alone.
+             if Float64(shift) < tol:

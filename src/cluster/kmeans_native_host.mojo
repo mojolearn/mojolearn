@@ -34,7 +34,7 @@ struct KMeansHostKernels(KMeansNativeKernels):
             return KMeansFitResult(0.0, 0, 0.0, 0.0, status, 0, FitLoop.empty())
         var answer = kmeans_fit_host(r.source, r.centers, labels, r.weights,
             r.rows, r.features, r.clusters, r.weight_count, r.max_iter,
-            r.tolerance, UInt64(r.seed), r.n_init, r.init, r.metric, r.oversampling)
+            r.tolerance, UInt64(r.seed), r.n_init, r.init, r.metric, r.oversampling, r.history)
         return KMeansFitResult(answer[0], answer[1], answer[2], answer[3], 0, 0,
             FitLoop(answer[4], answer[5], True))
 

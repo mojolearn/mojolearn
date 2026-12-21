@@ -179,15 +179,15 @@ diff --git a/x_decomp/mds.mojo b/x_decomp/mds.mojo
 index 24a3b5eda7..573f54ba7d 100644
 --- a/x_decomp/mds.mojo
 +++ b/x_decomp/mds.mojo
-@@ -14,6 +14,7 @@ criterion kernel and ew cells compute, so every column stops at the same
+@@ -15,6 +15,7 @@ criterion kernel and ew cells compute, so every column stops at the same
  iteration; they were Python's float64 tests, which a Metal kernel cannot
  run. The final normalized stress stays float64 (read once per start)."""
  from std.math import sqrt
 +from std.sys import is_defined
  from x_decomp.cells import F32Ptr, I32Ptr, div0, mul, sqrt0, sub
  from x_decomp.exec_trait import Exec
- from x_decomp.kit import (
-@@ -135,7 +136,10 @@ def mds_single[E: Exec](k: Kit[E], Dis: Mat, var Y: Mat, a: MdsArgs, mut stress:
+ from core.member_history import history_at
+@@ -145,7 +146,10 @@ def mds_single[E: Exec, HIST: Bool = False](k: Kit[E], Dis: Mat, var Y: Mat, a: MdsArgs,
              var P = Mat(n, n)
              mds_disp_host(d.p(), P.p(), nm.addrs(), n, nm.m, nm.G, i == 1)
              var ss = Float32(k.word(k.total(k.ew1(OP_SQ, P, 0.0))))

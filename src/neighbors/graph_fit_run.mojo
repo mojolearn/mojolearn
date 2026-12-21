@@ -85,9 +85,10 @@ struct PageRankRequest(Copyable, Movable):
     var alpha: Float64
 
 
-def pagerank_fit_run(driver: XnDriver, request: PageRankRequest) raises -> Tuple[Int, Bool]:
+def pagerank_fit_run(driver: XnDriver, request: PageRankRequest, history: Int = 0) raises -> Tuple[Int, Bool]:
     """The power iteration as one resident operation. Returns (iterations,
-    converged)."""
+    converged). `history` (store_history, lane w530-t11b): the member's
+    FitHistory, the operation's optional last int; 0 none."""
     var n = request.n
     var p_uniform = request.personalization == 0
     var x_uniform = request.nstart == 0
@@ -115,12 +116,12 @@ def pagerank_fit_run(driver: XnDriver, request: PageRankRequest) raises -> Tuple
                                                            _f32_at(p), dw, _i32_at(info), n, request.nnz, has_vals,
                                                            request.max_iter, request.tol, request.binary, x_uniform,
                                                            p_uniform, request.dangling == 0 and p_uniform,
-                                                           request.alpha))
+                                                           request.alpha, history))
         _ = spare^
     else:
         _ = xn_request_run(driver, xn_pagerank_dense_request(request.adjacency, request.x, _f32_at(p), dw,
                                                              _i32_at(info), n, request.max_iter, request.tol,
-                                                             request.binary, request.alpha))
+                                                             request.binary, request.alpha, history))
     var got = xn_pagerank_decode(_i32_at(info))
     _ = info^
     _ = p^
@@ -204,10 +205,11 @@ struct LouvainOutcome(Copyable, Movable):
         self.levels = 0.0
 
 
-def louvain_fit_run(driver: XnDriver, request: LouvainRequest) raises -> LouvainOutcome:
+def louvain_fit_run(driver: XnDriver, request: LouvainRequest, history: Int = 0) raises -> LouvainOutcome:
     """The aggregation levels as one resident operation, then the
     renumbering. The image's own checks keep their words, as ValueErrors
-    from "Louvain:" on."""
+    from "Louvain:" on. `history` (store_history, lane w530-t11b): the
+    member's FitHistory, the operation's optional last int; 0 none."""
     var outcome = LouvainOutcome()
     var n = request.n
     var raw = xn_scratch_i32(n)
@@ -220,7 +222,7 @@ def louvain_fit_run(driver: XnDriver, request: LouvainRequest) raises -> Louvain
             _ = xn_request_run(driver, xn_louvain_csr_request(request.indptr, request.indices, vals, _i32_at(raw),
                                                               _f32_at(info), n, request.nnz, has_vals,
                                                               request.max_level, request.resolution,
-                                                              request.threshold))
+                                                              request.threshold, history))
         except error:
             var refusal = xn_louvain_device_message(String(error))
             if refusal.byte_length() == 0:
@@ -234,7 +236,8 @@ def louvain_fit_run(driver: XnDriver, request: LouvainRequest) raises -> Louvain
         xn_louvain_symmetry_check(_i32_at(flags))
         _ = flags^
         _ = xn_request_run(driver, xn_louvain_request(request.adjacency, _i32_at(raw), _f32_at(info), n,
-                                                      request.max_level, request.resolution, request.threshold))
+                                                      request.max_level, request.resolution, request.threshold,
+                                                      history))
     var rinfo = xn_scratch_i32(2)
     _ = xn_request_run(driver, xn_relabel_request(_i32_at(raw), request.labels, _i32_at(rinfo), n))
     var got = xn_relabel_decode(_i32_at(rinfo))
@@ -282,10 +285,11 @@ struct LeidenOutcome(Copyable, Movable):
         self.iterations = 0.0
 
 
-def leiden_fit_run(driver: XnDriver, request: LeidenRequest) raises -> LeidenOutcome:
+def leiden_fit_run(driver: XnDriver, request: LeidenRequest, history: Int = 0) raises -> LeidenOutcome:
     """Leiden's iterations as one resident operation, then the renumbering
     (Louvain's `p2m_relabel`). The image's own checks keep their words, as
-    ValueErrors from "Leiden:" on."""
+    ValueErrors from "Leiden:" on. `history` (store_history, lane
+    w530-t11b): the member's FitHistory, the operation's optional last int."""
     var outcome = LeidenOutcome()
     var n = request.n
     var raw = xn_scratch_i32(n)
@@ -298,7 +302,7 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest) raises -> LeidenOut
             _ = xn_request_run(driver, xn_leiden_csr_request(request.indptr, request.indices, vals, _i32_at(raw),
                                                              _f32_at(info), n, request.nnz, has_vals,
                                                              request.n_iterations, request.quality, request.seed,
-                                                             request.resolution))
+                                                             request.resolution, history))
         except error:
             var refusal = xn_leiden_device_message(String(error))
             if refusal.byte_length() == 0:
@@ -313,7 +317,7 @@ def leiden_fit_run(driver: XnDriver, request: LeidenRequest) raises -> LeidenOut
         try:
             _ = xn_request_run(driver, xn_leiden_request(request.adjacency, _i32_at(raw), _f32_at(info), n,
                                                          request.n_iterations, request.quality, request.seed,
-                                                         request.resolution))
+                                                         request.resolution, history))
         except error:
             var refusal = xn_leiden_device_message(String(error))
             if refusal.byte_length() == 0:

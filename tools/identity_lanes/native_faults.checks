@@ -1852,6 +1852,68 @@ checks/native_tests/statespace_kalman.mojo	statespace/sabotage/uc_disturbance.pa
 # faults-statespace-gain-gpu: statespace/device.mojo downloads one gain word fewer (device only). Caught by
 # test_statespace_device_equals_host (the device's kalman_gain against the host column's, word for word)
 checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu.patch
+# ---- lane w530-t11 (2026-12-20; task T11, store_history and the convergence attributes): each arm caught by its core
+# verify lane (verify_lanes.d/t11_history.json: the fitted state's digest walks the history block) and, where a fit
+# worked by hand reaches it, by the C member runner's judged values (capi/tests/member_cases_w530_t11.json) on every
+# column. References OWED until the release's record.
+# coverage-c-history-qn-columns: glm/host/qn_oracle.mojo host_min_lbfgs's HIST row swaps the objective and the
+# gradient norm (host column); identity.history.QNRegressor, LogisticRegression, LinearSVR, LinearSVC (and the case
+# qnregressor_history_orthogonal: 3.0139 / 1.5070 swapped)
+capi/tests/verify_lane_faults.mojo	glm/sabotage/c_history_qn_columns.patch	# column: cpu
+# coverage-c-history-qn-columns-gpu: glm/impl/qn/qn_solvers.mojo min_lbfgs's HIST row swaps the same two columns
+# (device only); the same lanes on a GPU column against the CPU reference
+capi/tests/verify_lane_faults.mojo	glm/sabotage/c_history_qn_columns_gpu.patch	# column: gpu
+# coverage-c-history-sgd-count: x_linear/sgd.mojo sgd_history_keep counts one epoch fewer (host column: the last
+# epoch's row is dropped); identity.history.SGDRegressor, SGDClassifier (and the case sgdregressor_history_constant_rate:
+# 11 rows -> 10)
+capi/tests/verify_lane_faults.mojo	x_linear/sabotage/c_history_sgd_count.patch	# column: cpu
+# coverage-c-history-sgd-count-gpu: x_linear/sgd_end.mojo sgd_ps_end_kernel's HIST variant counts one epoch fewer
+# (device only); identity.history.SGDRegressor on a GPU column against the CPU reference
+capi/tests/verify_lane_faults.mojo	x_linear/sabotage/c_history_sgd_count_gpu.patch	# column: gpu
+# coverage-c-history-kmeans-iterations: cluster/host/kmeans_oracle.mojo host_fit_main_ptr's restart row counts one
+# Lloyd iteration more (host column); identity.history.KMeans (and the case kmeans_history_one_restart: [1, 2] ->
+# [1, 3])
+capi/tests/verify_lane_faults.mojo	cluster/sabotage/c_history_kmeans_iterations.patch	# column: cpu
+# coverage-c-history-export-last-row: core/member_history.mojo history_export drops the last row (every column, every
+# estimator); every identity.history.* lane and every history_ case
+capi/tests/verify_lane_faults.mojo	core/sabotage/c_history_export_last_row.patch	# column: cpu
+# coverage-c-fit-status-at-cap: svm/kernel_svm_member.mojo fit_status_ calls a solve that stopped at max_iter
+# finished (every column); the case svc_fit_status_cap_reached (1 -> 0)
+capi/tests/verify_lane_faults.mojo	svm/sabotage/c_fit_status_at_cap.patch	# column: cpu
+# ---- lane w530-t11b (2026-12-20; task T11 finished): store_history on the remaining estimators, each arm caught by
+# its core verify lane (verify_lanes.d/t11_history.json: the fitted state's digest walks the history block) and, for
+# KMeans, the judged member case kmeans_history_one_restart. References OWED until the release's record.
+# coverage-c-history-kmeans-iterations (rewritten for the per-iteration layout): cluster/host/kmeans_oracle.mojo
+# keeps each shift plus 1 (host column); identity.history.KMeans and the case kmeans_history_one_restart (0.5 -> 1.5)
+# coverage-c-history-kmeans-shift-gpu: cluster/impl/detail/kmeans.mojo kmeans_shift_hist_kernel stores shift + 1
+# (device only); identity.history.KMeans on a GPU column against the CPU reference
+capi/tests/verify_lane_faults.mojo	cluster/sabotage/c_history_kmeans_shift_gpu.patch	# column: gpu
+# coverage-c-history-nmf-cd: x_decomp/nmf.mojo nmf_cd[HIST] keeps twice the violation (host); identity.history.NMF.cd
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_nmf_cd.patch	# column: cpu
+# coverage-c-history-nmf-cd-gpu: x_decomp/nmf_dev.mojo nmf_cd_crit_hist_kernel stores violation + 1 (device only);
+# identity.history.NMF.cd on a GPU column
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_nmf_cd_gpu.patch	# column: gpu
+# coverage-c-history-ica-lim: x_decomp/ica.mojo ica_par[HIST] keeps lim + 1; identity.history.FastICA
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_ica_lim.patch	# column: cpu
+# coverage-c-history-lda-pass: x_decomp/lda_fit.mojo keeps the pass number plus 1; identity.history.LatentDirichletAllocation
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_lda_pass.patch	# column: cpu
+# coverage-c-history-mds-stress: x_decomp/mds.mojo mds_single[HIST] keeps twice the stress; identity.history.MDS
+capi/tests/verify_lane_faults.mojo	x_decomp/sabotage/c_history_mds_stress.patch	# column: cpu
+# coverage-c-history-minibatch-ewa: x_cluster/minibatch.mojo swaps the ewa and batch-inertia columns;
+# identity.history.MiniBatchKMeans
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_history_minibatch_ewa.patch	# column: cpu
+# coverage-c-history-bisect-rows: x_cluster/bisect.mojo counts one row more per bisected cluster;
+# identity.history.BisectingKMeans
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_history_bisect_rows.patch	# column: cpu
+# coverage-c-history-som-epoch: x_cluster/flowsom.mojo divides the epoch's fold by n + 1; identity.history.SelfOrganizingMap
+capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_history_som_epoch.patch	# column: cpu
+# coverage-c-history-pagerank-sum: x_neighbors/graph_par.mojo _pr_iterate keeps the sum plus 1; identity.history.PageRank
+capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_history_pagerank_sum.patch	# column: cpu
+# coverage-c-history-louvain-level: x_neighbors/graph_par.mojo _lv_run numbers the levels from 1; identity.history.Louvain
+capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_history_louvain_level.patch	# column: cpu
+# coverage-c-history-leiden-quality: x_neighbors/graph_par.mojo _ld_iterate keeps the quality plus 1;
+# identity.history.Leiden
+capi/tests/verify_lane_faults.mojo	x_neighbors/sabotage/c_history_leiden_quality.patch	# column: cpu
 # ---- lane w530-t16 (2026-12-20): task T16's intermediates (UMAP's graph k-NN, sigmas and rhos; HDBSCAN's
 # minimum_spanning_tree_; IncrementalPCA's get_covariance / get_precision). The verify-lane arms run
 # capi/tests/verify_lane_faults.mojo `test_neighbors_manifold_intermediates` (the lanes' references are RECORD OWED

@@ -61,15 +61,19 @@ def _ok(v: Float32) -> Bool:
     return v == v and fabs(v) < Float32(3.0e38)
 
 
-def sgd_mb_end_kernel(
+def sgd_mb_end_kernel[HIST: Bool = False](
     w: FP, bias: FP, obj: FP, stt: FP, cf: FP, parts: FP, d: Int32, n: Int32, alpha: Float32, l1r: Float32,
     penalty: Int32, tol: Float32, nic: Int32, lr: Int32, need_obj: Int32, one_class: Int32, par: Int32,
-    gate: IP, act: IP, wf: IP, woff: Int32, nonce: Int32,
+    gate: IP, act: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, epoch: Int32,
 ):
     """One block: sgd_mb_one's epoch end. cf[4] gets the next epoch's rate.
     Nothing runs once the loop is done (`gate[0]`) or the problem stopped
     (`act[0] == 0`, the one-vs-rest problems' activity word); neither is
-    written here, so a witness rerun is idempotent."""
+    written here, so a witness rerun is idempotent. `HIST` (lane w530-t11,
+    store_history; a compile-time variant, chosen once per fit): the
+    problem's history block at `hist` ([count | values], x_linear/
+    sgd_loop_words.mojo) records `epoch`'s mean objective, the host's
+    `sgd_history_keep` words; the default variant never reads `hist`."""
     if ldi(gate, 0) != 0 or ldi(act, 0) == 0:
         witness_end(wf, woff, nonce)
         return
@@ -92,6 +96,8 @@ def sgd_mb_end_kernel(
     var b = ld(bias, 0)
     var stop = 0
     var failed = 0
+    var kept = Float32(0)
+    var keep = False
     if not (_ok(b) and bad[0] == 0):
         failed = 1
         stop = 1
@@ -100,6 +106,9 @@ def sgd_mb_end_kernel(
         var mean_obj = fa(fd(ld(obj, 0), i2f(Int(n))), pen)
         if one_class != 0:
             mean_obj = fa(mean_obj, fm(alpha, b))
+        comptime if HIST:
+            kept = mean_obj
+            keep = True
         if mean_obj > fs(best, tol):
             no_improve += 1
         else:
@@ -119,6 +128,10 @@ def sgd_mb_end_kernel(
         st(cf, 4, eta)
         st(stt, SGD_MB_FLAGS, Float32(stop))
         st(stt, SGD_MB_FLAGS + 1, Float32(failed))
+        comptime if HIST:
+            if keep:
+                st(hist, 1 + Int(epoch), kept)  # store_history (lane w530-t11)
+                st(hist, 0, i2f(Int(epoch) + 1))
     witness_end(wf, woff, nonce)
 
 
@@ -147,15 +160,18 @@ def sgd_mb_res_kernel(w: FP, bias: FP, res: FP, c: Int32, d: Int32, problems: In
         st(res, Int(problems) * dd + cc, v)
 
 
-def sgd_ps_end_kernel(
+def sgd_ps_end_kernel[HIST: Bool = False](
     w: FP, ps: FP, act: IP, pf: FP, stt: FP, live: IP, d: Int32, n: Int32, problems: Int32, tol: Float32,
     nic: Int32, lr: Int32, need_obj: Int32, par: Int32, epoch: Int32, ps_st: Int32,
-    gate: IP, wf: IP, woff: Int32, nonce: Int32,
+    gate: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, hist_stride: Int32,
 ):
     """Block c: sgd_one's epoch end for problem c. pf[3c] gets its next rate,
     act[c] its activity; a live problem adds one to live[0]. Nothing runs
     once the loop is done (`gate[0]`): the state stays at the stopping
-    epoch's parity."""
+    epoch's parity. `HIST` (lane w530-t11, store_history; compile time):
+    problem c's history block at `hist + c * hist_stride` records `epoch`'s
+    mean objective when the stopping test runs (need_obj), the host's
+    `sgd_history_keep` words; the default variant never reads `hist`."""
     if ldi(gate, 0) != 0:
         witness_end(wf, woff, nonce)
         return
@@ -183,6 +199,8 @@ def sgd_ps_end_kernel(
     var eta = ld(stt, a + 2)
     var epochs = _int(ld(stt, a + 4))
     var failed = _int(ld(stt, a + 5))
+    var kept = Float32(0)
+    var keep = False
     if active != 0:
         epochs = Int(epoch) + 1
         if not (_ok(ld(ps, sst * c)) and bad[0] == 0):
@@ -190,6 +208,9 @@ def sgd_ps_end_kernel(
             active = 0
         else:
             var mean_obj = fd(ld(ps, sst * c + 2), i2f(Int(n)))
+            comptime if HIST:
+                kept = mean_obj
+                keep = need_obj != 0
             if need_obj != 0 and mean_obj > fs(best, tol):
                 no_imp += 1
             else:
@@ -213,6 +234,11 @@ def sgd_ps_end_kernel(
         act.unsafe_store(c, Int32(active))
         if active != 0:
             _ = Atomic[Int32].fetch_add(live, Int32(1))
+        comptime if HIST:
+            if keep:
+                var block = c * Int(hist_stride)  # store_history (lane w530-t11)
+                st(hist, block + 1 + Int(epoch), kept)
+                st(hist, block, i2f(Int(epoch) + 1))
     witness_end(wf, woff, nonce)
 
 

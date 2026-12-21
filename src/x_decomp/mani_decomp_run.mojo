@@ -276,6 +276,8 @@ struct MdsPlan(Copyable, Movable):
     var init_rows: Int
     var init_cols: Int
     var init_ndim: Int
+    # store_history (lane w530-t11b): the member's core FitHistory address, XD_MDS_FIT's address 4; 0 none
+    var history: Int
 
     def __init__(out self):
         self.metric = MANI_METRIC_EUCLIDEAN
@@ -292,6 +294,7 @@ struct MdsPlan(Copyable, Movable):
         self.init_rows = 0
         self.init_cols = 0
         self.init_ndim = 0
+        self.history = 0
 
 
 def mds_dissimilarity_run(mut run: MRun, k: Int, m: Int, plan: MdsPlan) raises -> Int:
@@ -326,7 +329,7 @@ def mds_fit_run(mut run: MRun, k: Int, dis: Int, plan: MdsPlan) raises -> Tuple[
     var ps = run.addr(s)
     var stress = List[Float64](length=1, fill=0.0)
     var floats: List[Float64] = [plan.eps]
-    var n_iter = run.call(k, XD_MDS_FIT, [pd, ps, run.addr(y), Int(stress.unsafe_ptr())],
+    var n_iter = run.call(k, XD_MDS_FIT, [pd, ps, run.addr(y), Int(stress.unsafe_ptr()), plan.history],
                           [n, nc, len(starts), plan.max_iter, 1 if plan.metric_mds else 0, 1 if plan.norm else 0],
                           floats)
     return (y, stress[0], n_iter)
