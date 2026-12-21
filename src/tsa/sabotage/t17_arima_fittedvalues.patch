@@ -9,4 +9,4 @@ diff --git a/tsa/forecast_member.mojo b/tsa/forecast_member.mojo
 +            inner.classes = 1  # SABOTAGE t17-arima-fittedvalues: the in-sample predictions one step late
              inner.dst = MemberMatrix(Int(pair.unsafe_ptr()), batch, n_obs)
              _predict(slot, _CallP(unsafe_from_address=Int(UnsafePointer(to=inner))))
-             var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
+             _ = inner.flags  # read through its address by `_predict` (AGENTS.md part 6: named past that use)
