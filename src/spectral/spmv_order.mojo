@@ -53,7 +53,9 @@ def degree_strided_sum[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], st
     var j = start
     while j < hi:  # one row's (or one lane's) entries
         comptime if dt == DType.float32:
-            acc = rebind[Scalar[dt]](ftz(rebind[Float32](acc + vals.unsafe_load(j))))
+            # lane w530-t7: the operand flushed too (Metal flushes a subnormal operand of an add; the CPU and the
+            # other GPUs do not), so a subnormal weight reads the same on every column
+            acc = rebind[Scalar[dt]](ftz(rebind[Float32](acc) + ftz(rebind[Float32](vals.unsafe_load(j)))))
         else:
             acc = acc + vals.unsafe_load(j)
         j += step

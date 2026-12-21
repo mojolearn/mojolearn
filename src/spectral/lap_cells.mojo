@@ -35,7 +35,7 @@ State: none.
 """
 from std.math import sqrt
 from checks.numerics import ftz, identical_sqrt, identical_div
-from spectral.spmv_order import IDN_LAP_DEGREE_LANES, SPMV_LANES
+from spectral.spmv_order import IDN_LAP_DEGREE_LANES, SPMV_LANES, degree_strided_sum
 
 
 @always_inline
@@ -49,16 +49,13 @@ def _flush[dt: DType](x: Scalar[dt]) -> Scalar[dt]:
 @always_inline
 def lap_degree[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], off: Int, count: Int, stride: Int) -> Scalar[dt]:
     """The degree of one node: its `count` weights vals[off], vals[off + stride], ... (a CSR row's segment: stride
-    1; a dense matrix's column t: off t, stride n), summed in THE degree order (module note)."""
+    1; a dense matrix's column t: off t, stride n), summed in THE degree order (module note): each lane's chain is
+    spectral/spmv_order.mojo `degree_strided_sum` (the device lanes kernel's own call), then its pairwise tree."""
+    var hi = off + count * stride
     comptime if IDN_LAP_DEGREE_LANES:
         var part = SIMD[dt, SPMV_LANES](0)  # one word per lane (a register vector: no allocation on any column)
         for l in range(SPMV_LANES):  # the lanes (fixed count), each one strided chain
-            var acc = Scalar[dt](0)
-            var j = l
-            while j < count:  # one lane's elements
-                acc = _flush[dt](acc + vals.unsafe_load(off + j * stride))
-                j += SPMV_LANES
-            part[l] = acc
+            part[l] = degree_strided_sum[dt](vals, off + l * stride, hi, SPMV_LANES * stride)
         var w = SPMV_LANES // 2
         while w >= 1:  # the fixed pairwise tree of degree_lanes_kernel
             for l in range(w):
@@ -66,16 +63,13 @@ def lap_degree[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], off: Int, 
             w = w // 2
         return part[0]
     else:
-        var acc = Scalar[dt](0)
-        for j in range(count):  # the ascending chain
-            acc = _flush[dt](acc + vals.unsafe_load(off + j * stride))
-        return acc
+        return degree_strided_sum[dt](vals, off, hi, stride)
 
 
 @always_inline
 def lap_diag_value[dt: DType](degree: Scalar[dt], diagonal: Scalar[dt]) -> Scalar[dt]:
     """The Laplacian's diagonal `degree - a_ii`: one flushed subtraction (the degree holds a_ii)."""
-    return _flush[dt](degree - diagonal)
+    return _flush[dt](degree - _flush[dt](diagonal))  # the raw weight flushed first, as every column reads it
 
 
 @always_inline
