@@ -195,9 +195,9 @@ def quantile_unit(t: Int, f: FP, q: IP):
         var hi_i = lo + 1 if lo + 1 < cnt else cnt - 1
         var a = ld(f, S + c * n + lo)
         var b = ld(f, S + c * n + hi_i)
-        # lane w530-t20: the one interpolation body (below); its 1 - g is this unit's own float32 1 - g, exact for
-        # g in [0.5, 1) (one flushed subtraction per output word, where the branch computed it only above 0.5)
-        out = quantile_lerp(a, b, g, sub(Float32(1), g), g >= Float32(0.5))
+        # lane w530-t20: the one interpolation body (below), through quantile_lerp_frac: the same statements as the
+        # branch this unit held (1 - g formed only from g >= 0.5)
+        out = quantile_lerp_frac(a, b, g)
     st(f, p(q, 5) + t, out)
 
 
@@ -220,10 +220,21 @@ def quantile_lerp(a: Float32, b: Float32, g: Float32, omg: Float32, upper: Bool)
 
 
 @always_inline
+def quantile_lerp_frac(a: Float32, b: Float32, g: Float32) -> Float32:
+    """quantile_lerp for a caller holding a float32 fraction g (quantile_unit, x_prep/kbins.mojo's quantile methods,
+    x_prep/sc_prep.mojo sp_percentiles_unit): the upper form from g >= 0.5 with its own float32 1 - g, formed only
+    there, so each caller runs the statements its own branch ran before the body was shared."""
+    if g >= Float32(0.5):
+        return quantile_lerp(a, b, g, sub(Float32(1), g), True)
+    return quantile_lerp(a, b, g, g, False)
+
+
+@always_inline
 def order_median(f: FP, S: Int, m: Int) -> Float32:
     """numpy's median of the m >= 1 ascending words at S: the middle word for odd m, else the mean of the two middle
     words, which numpy forms as their float32 sum divided by 2 (`mean` of the two); here their sum times 0.5, the same
-    word (halving is exact, and a flushed subnormal is flushed either way)."""
+    word (x * 0.5 and x / 2 are the correctly rounded value of the same real number, and a flushed subnormal is
+    flushed either way)."""
     var k = m // 2
     if m % 2 == 1:
         return ld(f, S + k)

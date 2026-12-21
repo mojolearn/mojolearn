@@ -31,7 +31,7 @@ from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_na
 from x_prep.blocked import csr_dense_unit
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 # lane w530-t20: the order-statistic bodies (one each) and the plain-array quantile family's two units
-from x_prep.prims import quantile_lerp, order_median
+from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
@@ -762,9 +762,9 @@ def sp_percentiles_unit(t: Int, f: FP, q: IP):
     var hi = min(lo + 1, m - 1)
     var a = ld(f, S + lo)
     var c = ld(f, S + hi)
-    # lane w530-t20: x_prep/prims.mojo quantile_lerp, the one interpolation body (one flushed subtraction per edge more
-    # than the branch formed; the same words)
-    st(f, p(q, 2) + t, quantile_lerp(a, c, frac, sub(Float32(1), frac), frac >= Float32(0.5)))
+    # lane w530-t20: x_prep/prims.mojo quantile_lerp, the one interpolation body, through quantile_lerp_frac (1 - frac
+    # formed only from frac >= 0.5: the statements this branch ran before; the same words)
+    st(f, p(q, 2) + t, quantile_lerp_frac(a, c, frac))
 
 
 def sp_bin_cr_unit(t: Int, f: FP, q: IP):
