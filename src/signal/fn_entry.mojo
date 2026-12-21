@@ -1704,7 +1704,12 @@ def _detrend_fn(a: FnIntPtr, q: FnIntPtr) raises:
             if b > n:
                 raise Error("ValueError: Breakpoints must be less than length of data along given axis.")
             if b < 0:
-                raise Error("ValueError: mojolearn.signal.detrend: breakpoints are indices from 0, got " + String(b))
+                # SciPy refuses it too (scipy/signal/_signaltools.py detrend, SciPy 1.18): bp = sort(unique([0, bp,
+                # N])) puts the part [b, 0) first, its slice data[b:0] is empty while A has -b rows, and
+                # scipy.linalg.lstsq raises "Shape mismatch: a and b should have the same number of rows (-b != 0)".
+                # Every negative breakpoint meets that part, so no negative breakpoint has a SciPy answer to follow.
+                raise Error("ValueError: mojolearn.signal.detrend: breakpoints are indices from 0, got " + String(b)
+                            + " (SciPy refuses a negative breakpoint too: the part before index 0 has no data)")
             bounds.append(b)
         _heap_sort(bounds)
     var starts = List[Int]()
