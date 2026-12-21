@@ -2444,12 +2444,24 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
     if call.dst.given():
         raise Error("ValueError: mojolearn core C API: " + record.name + "'s fit output is a RESULT (its size is "
             + "known after the fit): pass no dst")
-    _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
+    # (lane w520-s4a) RandomTreesEmbedding(sparse_output=True).fit_transform: the member appends the CSR result itself
+    # (as its transform does), so the dense embedding block is left out; one family compare for every other fit
+    var csr = (plan.family == MEMBER_FAMILY_EXTRA_TREES and call.fit_output == MEMBER_OP_TRANSFORM
+               and _sparse_output_asked(record))
+    if csr:
+        call.result_sink = Int(MutPointer(to=result))
+    try:
+        _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
+    finally:
+        call.result_sink = 0
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per such fit)
         ref method = e.methods[i]
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
+        if csr:
+            member_present_mark(method, (1 << len(method.out_blocks)) - 1, result)  # the dense outputs left out
+            return
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
         var left_out = 0
         if kept.labels_set:

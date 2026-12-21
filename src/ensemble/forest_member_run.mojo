@@ -2713,7 +2713,7 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     _unprepared(slot, key)
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
-        if call[].dst.given():
+        if call[].dst.given() or call[].result_sink != 0:  # (lane w520-s4a) a result list: sparse_output's CSR
             _rte_transform(slot, call, estimator)
         else:
             # `fit_transform` as a RESULT (audit of lane M-TREES): the width is the fit's leaf count, known only now,
