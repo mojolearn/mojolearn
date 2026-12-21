@@ -100,6 +100,8 @@ from training.cross_vendor_trainer_member import (
 # lane w540-p4 (NO_DUPLICATES P4): a Worker's `trainer` is a LanguageModelTrainer made with devices; its training cell
 # is asked of the LmByte member through this seam (a split build: the lmbyte unit), never by importing that member
 from training.seam_byte_lm_state import byte_lm_parallel_cell
+from core.member_state_entry import member_state_find
+from core.member_families import MEMBER_FAMILY_LM_BYTE
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.member_schema_text import schema_float_repr
 from core.native_descriptor_abi import NativeDescriptorError
@@ -848,7 +850,7 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
         var w = cross_worker_cell(slot[].cell)
         var trainer_cell = w[].own_trainer
         if w[].trainer != 0:
-            trainer_cell = byte_lm_parallel_cell(w[].trainer)
+            trainer_cell = _trainer_cell(w[].trainer)
         call[].dst = cross_trainer_weights(trainer_cell, block - CV_BLOCK_WEIGHTS)
     elif block == CV_BLOCK_NAME and slot[].kind == CROSS_KIND_WORKER:
         var c = cross_worker_cell(slot[].cell)
@@ -903,6 +905,27 @@ def _state_word(w: _Words, at: Int) -> Int:
     if w.word(at, 0.0) == 0.0:
         return 0
     return Int(w.word(at + 1, 0.0)) + Int(w.word(at + 2, 0.0)) * 4294967296
+
+
+def _state_handle(w: _Words, at: Int) -> Int:
+    """(lane w540-p4) An estimator value's C HANDLE from the same five words; 0 when None. A Worker keeps its
+    `trainer` by handle (a LanguageModelTrainer of the LmByte family, not this family's store): resolved through the C
+    state table at each use (`_trainer_cell`), so a freed trainer is refused, never read."""
+    if w.word(at, 0.0) == 0.0:
+        return 0
+    return Int(w.word(at + 3, 0.0)) + Int(w.word(at + 4, 0.0)) * 4294967296
+
+
+def _trainer_cell(handle: Int) raises -> Int:
+    """(lane w540-p4, NO_DUPLICATES P4) The training cell of the LanguageModelTrainer made with devices whose C handle a
+    Worker keeps: the C state table's live entry (family LM_BYTE), then the LmByte member's cell through
+    training/seam_byte_lm_state.mojo. Refused in the door's words for anything else. Once per Worker construction,
+    run and digest read."""
+    var entry = member_state_find(handle)
+    if not entry[].live or entry[].family != MEMBER_FAMILY_LM_BYTE:
+        raise Error("ValueError: cross_vendor: trainer must be a LanguageModelTrainer made with devices; Python "
+                    + "trainer protocols are not accepted")
+    return byte_lm_parallel_cell(entry[].state)
 
 
 struct _Tail:
@@ -999,12 +1022,12 @@ def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     lr_for_step, on_commit, log_path, checkpoint_dir, checkpoint_steps, expected_commits, retain_gradients,
     hash_scheme): the door's `cross_vendor_worker_init` (:987-1061) in its order and words; on_commit and every kind
     are refused by the schema first."""
-    var trainer_word = _state_word(w, WK_W_TRAINER)
+    # lane w540-p4: `trainer` is a LanguageModelTrainer made with devices, kept by its C handle (`_trainer_cell`)
+    var trainer_word = _state_handle(w, WK_W_TRAINER)
     var batches_word = _state_word(w, WK_W_BATCHES)
     var rates_word = _state_word(w, WK_W_RATES)
     if trainer_word != 0:
-        # lane w540-p4: a LanguageModelTrainer made with devices (its training cell; refused in words otherwise)
-        _ = byte_lm_parallel_cell(trainer_word)
+        _ = _trainer_cell(trainer_word)  # refused in words unless a trainer made with devices
     if batches_word == 0:
         raise Error("ValueError: cross_vendor: batches must be an exact BatchFeed; Python batch callbacks are not accepted")
     _ = _slot_kind(batches_word, CROSS_KIND_FEED, "ValueError: cross_vendor: batches must be an exact BatchFeed; "
@@ -1130,7 +1153,7 @@ def _worker_run(slot: CrossSlotPtr, call: _CallPtr) raises:
                                 + "LearningRateTable; Python schedules are not accepted")
     var trainer_cell = c[].own_trainer
     if c[].trainer != 0:
-        trainer_cell = byte_lm_parallel_cell(c[].trainer)  # lane w540-p4: the trainer's training cell, once per run
+        trainer_cell = _trainer_cell(c[].trainer)  # lane w540-p4: the trainer's training cell, once per run
     var committed = cross_worker_run(c, cross_trainer(trainer_cell), feed[].feed, has_rates, rates_slot[].rates)
     var word = List[Int64](length=1, fill=Int64(committed))
     MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)[].append(
