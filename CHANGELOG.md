@@ -35,9 +35,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `euclidean_distances`, `nan_euclidean_distances`, `pairwise_distances_argmin`, `pairwise_distances_argmin_min`,
   `pairwise_distances_chunked` and `metrics.pairwise.manhattan_distances`, `cosine_distances` and
   `haversine_distances`, on the CPU and every GPU, with the same bits on each
-  ([Distances](docs-site/user_guide/distances.md)).
+  ([Distances](docs-site/user_guide/distances.md)). `pairwise_distances_chunked` returns its blocks together,
+  so a matrix larger than `working_memory` is refused; `pairwise_distances_argmin(_min)` take the metric's arrays
+  `w`, `V` and `VI` as keyword arguments.
 - **One distance computation everywhere.** These functions, the neighbors searches, KDE, OPTICS, MeanShift, Affinity
-  Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics and the covariance Mahalanobis distances
+  Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics, the covariance Mahalanobis distances, the
+  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, KDE, the Gaussian mixture E-step and the
+  silhouette and trustworthiness scores
   compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
   with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
   bits, on every device together.
