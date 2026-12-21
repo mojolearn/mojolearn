@@ -5,7 +5,7 @@
 #
 # Three families computed these scalars, each with its own body: the decomposition family (x_decomp/cells.mojo
 # lgamma / digamma: LDA's E-step, the chi-square prefactor), the preprocessing family (x_prep/stats.mojo lgammaf:
-# the incomplete beta of the test statistics; x_prep/mutual_info.mojo digammaf: the KSG estimators) and the tape
+# the incomplete beta of the test statistics; x_prep/mutual_info.mojo and dmi: the KSG estimators) and the tape
 # (autograd/special_fn.mojo, lane scvi-1: the count likelihoods and their gradients). They now call the bodies
 # below; the orchestrator's decision (briefs-20261129/scvi-2.md item 5): every family is rebuilt in this release.
 #
