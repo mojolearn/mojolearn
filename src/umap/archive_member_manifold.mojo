@@ -143,5 +143,10 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
     # file holds no graph record (an imported state keeps none: umap/manifold_member.mojo `_drop_graph`), so the
     # loaded model has no graph_, as the Python package's loaded model had none
     load.not_held(String("graph_"))
+    # lane w530-t16: the graph's k-NN, sigmas and rhos are built from the same graph record, so a loaded model has none
+    load.not_held(String("_knn_indices"))
+    load.not_held(String("_knn_dists"))
+    load.not_held(String("_sigmas"))
+    load.not_held(String("_rhos"))
     load.fitted_shape(d, w[1], 0)
     return load^

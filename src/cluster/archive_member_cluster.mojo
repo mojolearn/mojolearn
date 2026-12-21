@@ -694,5 +694,7 @@ def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String, ver
         load.block(archive_block_of(_HDB_MEDOIDS, members[b[11]], sel, d))
     load.block(archive_block_of(_HDB_EXEMPLARS, members[b[8]], 1, max(w[10], 1)))  # last: MEMBER_IMPORT_DONE
     load.not_held(String("probabilities_"))
+    # lane w530-t16: the file holds no minimum spanning tree (its load sets gen_min_span_tree False)
+    load.not_held(String("minimum_spanning_tree_"))
     load.fitted_shape(d, 1, 0)
     return load^
