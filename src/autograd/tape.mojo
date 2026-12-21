@@ -36,7 +36,7 @@ from autograd.loss_ops import (
 from autograd.data_ops import OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, DROPOUT, dropout_args
 from std.memory import unsafe_memcmp
 from autograd.pass1_ops import OP_P1_SCE_VJP
-from autograd.composed_ops import OP_AGC_LINEAR_PAIR
+from autograd.composed_ops import OP_AGC_LINEAR_PAIR, OP_AGC_LINEAR_PAIR_T
 # session-ops-verify begin: the composed-model lane's runner sabotage switches only (off in every build)
 from autograd.session_ops_verify import (
     SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE, SESSION_OPS_VERIFY_SABOTAGE_DROP_ACCUMULATE_HOST,
@@ -2650,9 +2650,10 @@ struct Tape(Movable):
         var db = False
         var alpha = Float32(0.0)
         var divisor = Float32(0.0)
+        # lane w601a: torch's (outputs, inputs) weight (Session.linear, multihead_attention) pairs too: its dX reads
+        # W through the strides (fi, 1) and its dW is dz^T x; the words are _linear_vjp's (one compare a node)
+        var out_in = n.op == LINEAR and n.saved.i2 == 1
         if n.op == LINEAR:
-            if n.saved.i2 == 1:
-                return  # lane w601: an (outputs, inputs) weight keeps _linear_vjp's two GEMMs (dense operands only here)
             var xa = x.saved.i0
             # _linear_vjp edge 0's epilogue rule
             if first[0] and consumers[xi] == 1 and x.op == LINEAR and xa != ACT_SOFTMAX:
@@ -2692,7 +2693,10 @@ struct Tape(Movable):
             a.p5 = contributions[2]
             a.i6 = 1
             threads += fo
-        ex.launch[OP_AGC_LINEAR_PAIR](a, threads)
+        if out_in:
+            ex.launch[OP_AGC_LINEAR_PAIR_T](a, threads)
+        else:
+            ex.launch[OP_AGC_LINEAR_PAIR](a, threads)
         if dx_epi != 0 and x_act != ACT_IDENTITY:
             self._nodes[xi].grad_preact = True
         paired[0] = True
