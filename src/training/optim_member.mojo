@@ -48,11 +48,12 @@ THE C FORM (core/schema/nn_optim.json):
   call that reads or writes them (step, step_accumulated, params_to_device / params_to_host): the arrays are written IN
   PLACE inside the call, as the Python step writes them. Each such call checks the given arrays against the registry
   (Python re-reads every parameter buffer's layout on every step: the same check, here without a buffer export).
-  Or (lane w600, S1; torch's `optim.Adam(model.parameters())`): `bind_params(module=<Sequential>)` binds the
-  optimizer to that MODEL'S OWN parameters (training/module_live_params.mojo): the adapter holds no arrays, the
-  optimizer keeps one buffer of the model's tensors, and every call that reads or writes the held parameters
-  (`_live_query`) runs its one body over that buffer put in front of the call's arrays, between the model's export
-  and import (`_live_step`; GradScaler.step: `_scaler_live_step`). An optimizer bound to arrays pays one Int compare.
+  Or (lane w600 S1, w600a; torch's `optim.Adam(model.parameters())`): the construction's `module=<Sequential>` (every
+  language; Python's `model.parameters()` sends it) binds the optimizer to that MODEL'S OWN storage
+  (training/module_live_params.mojo): the adapter holds no arrays, and every call that reads or writes the parameters
+  (`_live_query`, `_live_grads_only`) runs its one body over VIEWS of the model's params_ put in front of the call's
+  gradient vectors cut into views (`_live_step`; GradScaler.step: `_scaler_live_step`): in place, nothing copied. An
+  optimizer bound to arrays pays one Int compare.
 
 METHODS (admit, C59; query = call.block): module constants Q_*.
 
@@ -445,8 +446,8 @@ struct OptimSlot(Movable, Defaultable):
     var ar_digest_addr: List[Int]
     var ar_digest_bytes: List[Int]
     var worker: OptimizerWorker
-    # lane w600 (S1): bound to a Sequential's own parameters (bind_params(module=); training/module_live_params.mojo);
-    # live.handle 0: bound to the caller's arrays
+    # lane w600 (S1), w600a: constructed over a Sequential's own parameters (module=; training/module_live_params.mojo):
+    # the model's handle, its layout and the views' kept lists; live.handle 0: bound to the caller's arrays
     var live: ModuleLive
 
     def __init__(out self):
@@ -530,7 +531,8 @@ def _is_nan(x: Float64) -> Bool:
 # (its lists, worker, all-reduce staging) is now dropped after the store's unlock (was: under it). V4 / 4: the slot
 # moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[OptimSlot]). V3 / 3:
 # OptimSlot gained `device_word` (old-python-core r2 F13); V2 / 2: lane concurrency. V5 / 5 (lane w600, S1): OptimSlot
-# gained `live`, the binding to a Sequential's own parameters.
+# gained `live`, the binding to a Sequential's own parameters (lane w600a: ModuleLive's fields are the model's handle,
+# its layout and the views' kept lists; the export buffer is gone; V5 was never released with the earlier layout).
 comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
