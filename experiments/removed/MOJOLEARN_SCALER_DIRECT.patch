@@ -1,0 +1,238 @@
+diff --git a/bindings/gp_normalization_boundary_unpack.mojo b/bindings/gp_normalization_boundary_unpack.mojo
+index d0edb570f7..0d89fdea06 100644
+--- a/bindings/gp_normalization_boundary_unpack.mojo
++++ b/bindings/gp_normalization_boundary_unpack.mojo
+@@ -9,6 +9,7 @@ from core.scaler_native_api import SCALER_NATIVE_ABI, PREP_PROGRAM_ABI, ScalerDr
+ from core.gp_native_normalization import GPRNormalizeRequest, GPRNormalizeResult, gp_normalize_targets
+ from bindings.gp_keys_unpack import gp_keys
+ from bindings.py_balanced import py_item
++from core.env_switches import scaler_direct_on
+ 
+ 
+ struct GPNormalizationConnection(Movable):
+@@ -31,9 +32,7 @@ struct GPNormalizationConnection(Movable):
+         self.program = PrepProgramDriver(self.program_provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
+         if self.scaler.metadata(0) != expected or self.program.mode() != expected:
+             raise Error("RuntimeError: Scaler native numeric mode disagrees with requested mode")
+-        # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+-        # Restore: git apply experiments/removed/MOJOLEARN_SCALER_DIRECT.patch
+-        self.direct = self.scaler.metadata(1) != 0
++        self.direct = self.scaler.metadata(1) != 0 and scaler_direct_on()
+ 
+ 
+ def gp_normalization_run(connection: GPNormalizationConnection, request: GPRNormalizeRequest) raises -> GPRNormalizeResult:
+diff --git a/bindings/minmax_native_door.mojo b/bindings/minmax_native_door.mojo
+index bf239df2d2..43a2fa4ed2 100644
+--- a/bindings/minmax_native_door.mojo
++++ b/bindings/minmax_native_door.mojo
+@@ -237,7 +237,8 @@ def minmax_fit_transform(model: PythonObject, source: PythonObject, context: Pyt
+     export runs `minmax_fit_direct` then `minmax_transform_direct` on the
+     resident X (the same kernels on the same words) and the fitted rows are
+     published by the same c2_mm_keep program as `minmax_fit`. None when this
+-    route cannot run (no combined export: the host column; or X holds a NaN or an infinity: the two-step
++    route cannot run (no combined export: the host column or
++    MOJOLEARN_SCALER_DIRECT=0; or X holds a NaN or an infinity: the two-step
+     NaN route), and the caller runs fit then transform."""
+     var fields = _fields(model)
+     if configuration is None:
+diff --git a/bindings/scaler_lifecycle_native_door.mojo b/bindings/scaler_lifecycle_native_door.mojo
+index 72774582fe..f8b03777b4 100644
+--- a/bindings/scaler_lifecycle_native_door.mojo
++++ b/bindings/scaler_lifecycle_native_door.mojo
+@@ -55,6 +55,7 @@ from bindings.scaler_route_unpack import (
+ from bindings.py_keys import py_op_code
+ from bindings.py_balanced import py_item
+ from bindings.public_result_door import _outside, _public_result, _predict_result
++from core.env_switches import scaler_direct_on
+ 
+ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+ comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
+@@ -132,8 +133,8 @@ def scaler_requested_mode(fields: PythonObject, context: PythonObject) raises ->
+ 
+ 
+ def _direct(entries: PythonObject, name: String) raises -> PythonObject:
+-    # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+-    # Restore: git apply experiments/removed/MOJOLEARN_SCALER_DIRECT.patch
++    if not scaler_direct_on():
++        return PythonObject(None)
+     return py_get(entries, name)
+ 
+ 
+@@ -458,7 +459,7 @@ def scaler_fit_transform(model: PythonObject, source: PythonObject, options: Pyt
+         # transform export (every tier; `standard_fit_direct` then
+         # `standard_transform_direct` on the resident X, the same kernels on
+         # the same words), else the FAST Apple experiment's fused export.
+-        # Without either (the host column) the
++        # Without either (the host column, MOJOLEARN_SCALER_DIRECT=0) the
+         # two-step route below runs.
+         var entries = scaler_entries(model, mode, context)
+         var entry = _direct(entries, "standard_fit_transform")
+diff --git a/bindings/scaler_lifecycle_run.mojo b/bindings/scaler_lifecycle_run.mojo
+index 938d553da3..bc944b5a75 100644
+--- a/bindings/scaler_lifecycle_run.mojo
++++ b/bindings/scaler_lifecycle_run.mojo
+@@ -226,8 +226,8 @@ struct ScalerDriverCalls(ScalerCalls, Movable):
+     (core/scaler_native_api.mojo) as the `ScalerCalls` of the scaler cores,
+     for a caller holding the descriptor entries instead of the prep entry
+     table (the native checks). `allow_direct` is the caller's
+-    choice (the native checks run both routes); the route is direct when the
+-    kernel entry also reports it (SCALER_OP_DIRECT)."""
++    MOJOLEARN_SCALER_DIRECT reading; the route is direct when the kernel
++    entry also reports it (SCALER_OP_DIRECT)."""
+ 
+     var scaler: ScalerDriver
+     var program: PrepProgramDriver
+diff --git a/bindings/scaler_native_door.mojo b/bindings/scaler_native_door.mojo
+index d53a19f6ef..c4ea6dd5d9 100644
+--- a/bindings/scaler_native_door.mojo
++++ b/bindings/scaler_native_door.mojo
+@@ -37,6 +37,7 @@ from bindings.scaler_route_unpack import (
+     ScalerHeld, SCALER_CAP_TRANSPORT, SCALER_CAP_KERNEL, SCALER_CAP_KERNEL_DIRECT, SCALER_CAP_STANDARD_FIT,
+ )
+ from bindings.py_balanced import py_item
++from core.env_switches import scaler_direct_on
+ 
+ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+ 
+@@ -120,9 +121,8 @@ struct ScalerDoorCalls(ScalerCalls, Movable):
+             var a: Array[Int, 0] = []
+             var p: Array[Int, 0] = []
+             var f: Array[Float64, 0] = []
+-            # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+-            # Restore: git apply experiments/removed/MOJOLEARN_SCALER_DIRECT.patch
+-            direct = entry_ref_call(scaler, SCALER_OP_DIRECT, a, p, f) == 1
++            direct = (scaler_direct_on()
++                      and entry_ref_call(scaler, SCALER_OP_DIRECT, a, p, f) == 1)
+         self.table = ScalerTableCalls(scaler, xp_transport_ref(key), direct)
+         self.has_table = table_kernels
+         self.entries = entries
+@@ -130,8 +130,9 @@ struct ScalerDoorCalls(ScalerCalls, Movable):
+     def __init__(out self, entries: PythonObject, held: ScalerHeld, table_kernels: Bool):
+         """From an estimator's device route (bindings/scaler_route_unpack.mojo):
+         the two table entries and the image's direct answer were resolved
+-        once per estimator."""
+-        var direct = table_kernels and (held.flags & SCALER_CAP_KERNEL_DIRECT) != 0
++        once per estimator; only the run-time switch is read here."""
++        var direct = (table_kernels and (held.flags & SCALER_CAP_KERNEL_DIRECT) != 0
++                      and scaler_direct_on())
+         self.table = ScalerTableCalls(held.kernel, held.transport, direct)
+         self.has_table = table_kernels
+         self.entries = entries
+diff --git a/core/env_switches.mojo b/core/env_switches.mojo
+index c9319bb961..e6585727bb 100644
+--- a/core/env_switches.mojo
++++ b/core/env_switches.mojo
+@@ -23,6 +23,10 @@ def xprep_blocked_on() -> Bool:
+     return not env_is_once["MojolearnEnvXprepBlockedOffV1"]("MOJOLEARN_XPREP_BLOCKED", "0", True)
+ 
+ 
++def scaler_direct_on() -> Bool:
++    """MOJOLEARN_SCALER_DIRECT: unset or anything but "0" (stripped): the direct scaler entries."""
++    return not env_is_once["MojolearnEnvScalerDirectOffV1"]("MOJOLEARN_SCALER_DIRECT", "0", True)
++
+ 
+ def xprep_profile_on() -> Bool:
+     """MOJOLEARN_XPREP_PROFILE == "1": the XPPROG / XPPHASE timing lines."""
+diff --git a/core/scaler_core.mojo b/core/scaler_core.mojo
+index 3fe8af463f..b649122941 100644
+--- a/core/scaler_core.mojo
++++ b/core/scaler_core.mojo
+@@ -46,7 +46,8 @@ comptime SCALER_SEEN_FLOAT_ROW = 3  # a float32 row of d (seen)
+ 
+ trait ScalerCalls:
+     """The scaler kernel operations and the x_prep program executor a core
+-    calls. `direct` is the caller's route choice (the direct entries exist)."""
++    calls. `direct` is the caller's route choice (the direct entries exist
++    and MOJOLEARN_SCALER_DIRECT is not 0)."""
+ 
+     def direct(self) -> Bool:
+         ...
+diff --git a/core/scaler_member.mojo b/core/scaler_member.mojo
+index c4f9c14167..e6156aea63 100644
+--- a/core/scaler_member.mojo
++++ b/core/scaler_member.mojo
+@@ -8,7 +8,8 @@ family's existing typed RUN, core/scaler_core.mojo (`scaler_standard_fit_core`,
+ through `ScalerTableCalls` built from the `DeviceRoute` it is handed: `entry`
+ the scaler kernel entry (prep table PREP_TABLE_SCALER), `second` the x_prep
+ transport entry (the programs), `flags` bit SCALER_ROUTE_DIRECT: the direct
+-kernels are used (the image's answer, read once at the caller's UNPACK). The same calls the doors make
++kernels are used (the image's answer and MOJOLEARN_SCALER_DIRECT, read once
++at the caller's UNPACK). The same calls the doors make
+ (bindings/scaler_native_door.mojo, bindings/minmax_native_door.mojo). No
+ kernel is touched. No score (neither class has one).
+ 
+diff --git a/python/mojolearn/tests/_fresh_env.py b/python/mojolearn/tests/_fresh_env.py
+index 00e7ea0228..796de2eabd 100644
+--- a/python/mojolearn/tests/_fresh_env.py
++++ b/python/mojolearn/tests/_fresh_env.py
+@@ -26,6 +26,7 @@ import pytest
+ _DEFAULTS = {
+     "MOJOLEARN_ARENA_RANGES": "1",
+     "MOJOLEARN_XPREP_BLOCKED": "1",
++    "MOJOLEARN_SCALER_DIRECT": "1",
+     "MOJOLEARN_XPREP_R3_OFF": "",
+     "MOJOLEARN_XPREP_PROFILE": "0",
+     "MOJOLEARN_XN_OLD_ITEMS": "",
+diff --git a/python/mojolearn/tests/test_scaler_input_snapshot_provider.py b/python/mojolearn/tests/test_scaler_input_snapshot_provider.py
+index cbf472b466..266296adb1 100644
+--- a/python/mojolearn/tests/test_scaler_input_snapshot_provider.py
++++ b/python/mojolearn/tests/test_scaler_input_snapshot_provider.py
+@@ -7,16 +7,20 @@ import pytest
+ import mojolearn as ml
+ from mojolearn._array import Array
+ from mojolearn._verify_native_runtime import audit_native_call
++from mojolearn.tests._fresh_env import fresh_node, fresh_value
+ 
+ __mojolearn_user_boundary__ = True
+ 
+ 
+ @pytest.mark.parametrize('name', ['StandardScaler', 'MinMaxScaler'])
++@pytest.mark.parametrize('direct', ['0', '1'])
+ @pytest.mark.parametrize('layout', ['native', 'strided', 'bigendian', 'readonly', 'array_view', 'mapped_array'])
+-def test_fit_transform_reuses_preparation_and_preserves_copyback(name, layout, monkeypatch):
++def test_fit_transform_reuses_preparation_and_preserves_copyback(name, direct, layout, monkeypatch, request):
++    if not fresh_node(request, {'MOJOLEARN_SCALER_DIRECT': direct}):
++        return
+     x = np.arange(27, dtype=np.float32).reshape(9, 3) / 8
+     # A NaN forces the combined entry's normal fallback after its initial
+-    # snapshot.
++    # snapshot; direct=0 covers the route with no combined attempt.
+     x[1, 1] = np.nan
+     cls = getattr(ml, name)
+     expected = cls().fit(x).transform(x)
+diff --git a/python/mojolearn/tests/test_standard_scaler_native_fit.py b/python/mojolearn/tests/test_standard_scaler_native_fit.py
+index e2d2b127d0..c0206bc939 100644
+--- a/python/mojolearn/tests/test_standard_scaler_native_fit.py
++++ b/python/mojolearn/tests/test_standard_scaler_native_fit.py
+@@ -9,6 +9,7 @@ import pytest
+ import mojolearn as ml
+ from mojolearn._array import Array
+ from mojolearn._verify_native_runtime import audit_native_call
++from mojolearn.tests._fresh_env import fresh_value
+ 
+ 
+ @pytest.mark.parametrize("layout", ["c", "fortran", "strided", "list", "array", "memoryview", "bigendian"])
+@@ -59,6 +60,23 @@ def test_native_flags_and_scalar_weights(with_mean, with_std):
+     assert model.n_samples_seen_ == 24.0
+ 
+ 
++def _direct_state(audited):
++    x = np.random.default_rng(102).normal(size=(521, 7)).astype(np.float32)
++    model = ml.StandardScaler()
++    if audited:
++        audit_native_call(model.fit, x).assert_native()
++    else:
++        model.fit(x)
++    return [np.asarray(getattr(model, name)).tobytes().hex() for name in ("mean_", "var_", "scale_")]
++
++
++def test_disabled_direct_entry_stays_native_and_preserves_bits():
++    # MOJOLEARN_SCALER_DIRECT is read once per process: each arm runs in a process that has it.
++    direct = fresh_value(__name__, "_direct_state", {"MOJOLEARN_SCALER_DIRECT": "1"}, False)
++    disabled = fresh_value(__name__, "_direct_state", {"MOJOLEARN_SCALER_DIRECT": " 0 "}, True)
++    assert disabled == direct
++
++
+ @pytest.mark.parametrize("bad,exception", [
+     (np.ones((4, 2), np.int32), TypeError),
+     (np.array([[1e39, 1]], np.float64), ValueError),

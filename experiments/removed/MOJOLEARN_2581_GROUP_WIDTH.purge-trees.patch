@@ -1,0 +1,669 @@
+diff --git a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo
+index c24f61af45..8c68e6aa44 100644
+--- a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo
+@@ -187,6 +187,7 @@ from gbdt.methods.greedy_subsets_searcher.kernel.split_points_ridx import (
+     launch_reorder_index_only,
+ )
+ from checks.numerics import PIN_DETERMINISM
++from gbdt.apple_fast_tree_experiments import AFT_N02
+ from checks.numerics import NUMERIC_IDENTICAL
+ from gbdt.methods.greedy_subsets_searcher.kernel.hist_one_byte import (
+     BUILD_MODE as HIST_BUILD_MODE,
+@@ -286,12 +287,10 @@ from gbdt.methods.greedy_subsets_searcher.kernel.fused_level import (
+ # TOMBSTONE: MOJOLEARN_GBDT_FUSED_LEVEL_OFF (DELETE-OLD-PATH, unfused level schedule, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 413f6bdc16.
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_FUSED_LEVEL_OFF.patch; record in docs/TOMBSTONES.md.
+ # (Sweep 2026-11-15: the unread always-True SYM_FUSED_LEVEL alias was removed.)
+-# TOMBSTONE: MOJOLEARN_GBDT_FUSED_SCAN_OFF (old unfused-path bisect switch, no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch
+-# TOMBSTONE: MOJOLEARN_GBDT_FUSED_SPLIT_OFF (old unfused-path bisect switch, no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch
+-# TOMBSTONE: MOJOLEARN_GBDT_FUSED_COPY_OFF (old unfused-path bisect switch, no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch
++# per-fusion switches, for bisecting one fused kernel
++comptime SYM_FUSED_SCAN = not is_defined["MOJOLEARN_GBDT_FUSED_SCAN_OFF"]()
++comptime SYM_FUSED_SPLIT = not is_defined["MOJOLEARN_GBDT_FUSED_SPLIT_OFF"]()
++comptime SYM_FUSED_COPY = not is_defined["MOJOLEARN_GBDT_FUSED_COPY_OFF"]()
+ 
+ #: lane fix-lossguide-fit (2026-11-15): the histogram scratch zero of
+ #: `launch_histograms_for_blocks` covers the block's own span
+@@ -523,7 +522,7 @@ comptime FAST_REPLICATION_PIN_2040 = is_defined[
+ # reorder pass to the consumer.
+ #
+ # OFF BY DEFAULT: the define is absent from every shipped build. Arm B
+-# builds with `-D MOJOLEARN_2031_SYM_RIDX_SPLITS=1` (define deleted 2026-11-15). UNVERIFIED, RUN
++# builds with `-D MOJOLEARN_2031_SYM_RIDX_SPLITS=1` (restored 2026-11-15). UNVERIFIED, RUN
+ # OWED -- A/B commands in archive/research/gbdt/UPSTREAM_SURVEY_2026-09.md and the PLAN
+ # appendix; the gates that must hold under the define are
+ # `check-fit-pointwise` (both searchers, one tree),
+@@ -588,8 +587,12 @@ def ridx_schedule_pays(n_features: Int) -> Bool:
+ # Restore: git apply experiments/removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_2031_SYM_RIDX_SPLITS_OFF (DELETE-OLD-PATH, Apple permuting reorder, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 931e7ca76a.
+ # Restore: git apply experiments/removed/MOJOLEARN_2031_SYM_RIDX_SPLITS_OFF.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_2031_SYM_RIDX_SPLITS opt-in arm back as it was, default off; its _OFF old path stays deleted; default path unchanged.
+ comptime SYM_RIDX_SPLITS_2031 = (
+-    TARGET_COLUMN == COLUMN_APPLE
++    (
++        is_defined["MOJOLEARN_2031_SYM_RIDX_SPLITS"]()
++        or TARGET_COLUMN == COLUMN_APPLE
++    )
+     and ridx_only_splits_for[
+         TARGET_COLUMN, HIST_BUILD_MODE == NUMERIC_IDENTICAL
+     ]()
+@@ -597,7 +600,7 @@ comptime SYM_RIDX_SPLITS_2031 = (
+ """DEFAULT ON APPLE since trees-apple2 (2026-09-28), both modes (the
+ `ridx_only_splits_for` row admits Apple IDENTICAL since the same lane):
+ M4 Pro 1M rows FAST SymmetricTree taxi 919 -> 835 ms (0.909), the SAME
+-model digest (steward 1790608403999). Off on every other column."""
++model digest (steward 1790608403999). Elsewhere the define above opts in."""
+ 
+ # ================= DEVIATION BLOCK 2580 =================
+ # QUANTIZE THE STATS ONCE PER LEVEL, NOT ONCE PER 4-FEATURE GROUP. Every
+@@ -637,8 +640,8 @@ model digest (steward 1790608403999). Off on every other column."""
+ #
+ # DEFAULT ON UNDER IDENTICAL since 2026-09-11 (MI300X Hot Aisle, tools/
+ # flip_verdict.py FLIP geomean=0.995 taxi=1.006 istella=0.985 quality=ok);
+-# FAST keeps the block-widest ladder (its opt-in arm measured NO FLIP
+-# geomean=1.007 on the same box; both switches deleted 2026-11-15). What it reaches today: Istella-S's one-byte block is 32
++# FAST stays OPT-IN (`-D MOJOLEARN_2581_GROUP_WIDTH=1`; NO FLIP geomean=1.007
++# on the same box; restored 2026-11-15, the _OFF rollback stays deleted). What it reaches today: Istella-S's one-byte block is 32
+ # groups, 31 of them 8-bit and one short 7-bit group, so one group leaves the
+ # 8-bit route; taxi's two groups are both 8-bit and only change launcher.
+ # Named checks, one per side, both instantiated explicitly whatever the
+@@ -664,7 +667,10 @@ uses the board-shaped rule; generalize it on every vendor together
+ # Restore: git apply experiments/removed/MOJOLEARN_2581_GROUP_WIDTH.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_2581_GROUP_WIDTH_OFF (DELETE-OLD-PATH, IDENTICAL block-widest ladder, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at a0d1816b17.
+ # Restore: git apply experiments/removed/MOJOLEARN_2581_GROUP_WIDTH_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime SYM_GROUP_WIDTH_2581 = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_2581_GROUP_WIDTH opt-in arm back as it was, default off; its _OFF old path stays deleted; default path unchanged.
++comptime SYM_GROUP_WIDTH_2581 = is_defined["MOJOLEARN_2581_GROUP_WIDTH"]() or (
++    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++)
+ 
+ #: Threads per block of the level quantize launch; no shared memory.
+ comptime LEVEL_QUANT_BLOCK = 512
+@@ -3164,6 +3170,7 @@ def launch_histograms_for_blocks[
+     qstats: Optional[DeviceBuffer[DType.int32]] = None,
+     width_plans: List[OneByteWidthPlan] = List[OneByteWidthPlan](),
+     replicas_override: Int = 0,
++    nonsymmetric_work: Bool = False,
+     # lane trees-hist-ideas: True only from the SymmetricTree level paths
+     # (`run_tree_layout_traced`, `TSynchronizedSymmetricLevelState`); read
+     # only by MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL. Default keeps every
+@@ -3244,6 +3251,15 @@ def launch_histograms_for_blocks[
+         )
+         # TOMBSTONE: MOJOLEARN_AFT_N02 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at d3416dee9e.
+         # Restore: git apply experiments/removed/MOJOLEARN_AFT_N02.expdel2-42-trees.patch; record in docs/TOMBSTONES.md.
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++        # N02 caller is guarded Apple FAST, non-symmetric only. Halve the
++        # occupancy-derived replicas to reduce duplicated partial histograms
++        # and their fold traffic; every replica keeps its complete row stride.
++        # This can lose parallelism on narrow/deep work. No timing/quality
++        # evidence. Scratch needs cannot exceed the baseline allocation.
++        comptime if AFT_N02:
++            if nonsymmetric_work:
++                replicas = max(1, (replicas + 1) // 2)
+         if replicas_override > 0:
+             replicas = replicas_override
+ 
+@@ -3882,14 +3898,17 @@ def acc_i32_is_live[hist2_smem_mode: Int]() -> Bool:
+ # pressure (the lone MOVED `base` cell on the M4). The rule is the
+ # baseline's own (`acc_i32_is_live`), delegated rather than restated; the
+ # define keeps the literal selectable for the A/B.
+-# TOMBSTONE: MOJOLEARN_2710_TENSOR_ACC_DEAD (the shipped literal False of a fixed defect; no runner builds it) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch
++comptime TENSOR_ACC_DEAD_2710 = is_defined["MOJOLEARN_2710_TENSOR_ACC_DEAD"]()
+ 
+ 
+ def tensor_acc_live_for[hist2_smem_mode: Int]() -> Bool:
+     """DEVIATION 2710: the tensor driver's accumulator liveness, the
+-    baseline's rule."""
+-    return acc_i32_is_live[hist2_smem_mode]()
++    baseline's rule unless `MOJOLEARN_2710_TENSOR_ACC_DEAD` restores the
++    literal `False` the driver shipped with."""
++    comptime if TENSOR_ACC_DEAD_2710:
++        return False
++    else:
++        return acc_i32_is_live[hist2_smem_mode]()
+ 
+ 
+ struct TTreeWorkspace(Movable):
+@@ -6430,29 +6449,108 @@ def run_tree_layout_traced[
+ 
+         # TOMBSTONE: MOJOLEARN_TREES_C45_GBDT (DELETE-ARM, IDENTICAL fused symmetric scan+score, no A/B recorded, rule a; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at ca88825ff9.
+         # Restore: git apply experiments/removed/MOJOLEARN_TREES_C45_GBDT.expdel2-42-trees.patch; record in docs/TOMBSTONES.md.
+-        # TOMBSTONE: MOJOLEARN_GBDT_FUSED_SCAN_OFF (the unfused scan + subtract + pstats branch) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch
+-        # DEVIATION 3110: scan (+ subtract) and pstats phase 1 in one
+-        # launch, then phase 2; the same bytes as the branch below.
+-        var fused_launches = enqueue_fused_scan_sub_pstats(
+-            ctx, use_ridx, planned and half > 0,
+-            rebind[MutPointer[UInt32, MutAnyOrigin]](level_ids), sub_from,
+-            flat_first, flat_folds, flat_one_hot,
+-            len(active_fold_counts), hist_cells_per_leaf, hist,
+-            n_compute, n_live, stat_count, n_rows,
+-            dense_ids, p_off, p_sz, stats, row_index,
+-            stat_partials, part_stats, sm_count,
+-        )
+-        for _ in range(fused_launches):
+-            mgr.stream_kernel()
+-        times.end(ctx, "sym.hist")
+-        if trace.enabled:
+-            trace.record_device(
+-                ctx,
+-                tree_tag + ".depth" + _sym_dd2(depth) + ".hist",
+-                hist,
+-                count=n_live * stat_count * hist_cells_per_leaf,
++        comptime if SYM_FUSED_SCAN:
++            # DEVIATION 3110: scan (+ subtract) and pstats phase 1 in one
++            # launch, then phase 2; the same bytes as the branch below.
++            var fused_launches = enqueue_fused_scan_sub_pstats(
++                ctx, use_ridx, planned and half > 0,
++                rebind[MutPointer[UInt32, MutAnyOrigin]](level_ids), sub_from,
++                flat_first, flat_folds, flat_one_hot,
++                len(active_fold_counts), hist_cells_per_leaf, hist,
++                n_compute, n_live, stat_count, n_rows,
++                dense_ids, p_off, p_sz, stats, row_index,
++                stat_partials, part_stats, sm_count,
+             )
++            for _ in range(fused_launches):
++                mgr.stream_kernel()
++            times.end(ctx, "sym.hist")
++            if trace.enabled:
++                trace.record_device(
++                    ctx,
++                    tree_tag + ".depth" + _sym_dd2(depth) + ".hist",
++                    hist,
++                    count=n_live * stat_count * hist_cells_per_leaf,
++                )
++        else:
++            # their `TScanHistogramsKernel` (`:1262`), over the computed set;
++            # a prefix sum is linear, so the derived sibling needs no scan.
++            ctx.enqueue_function[scan_histograms_kernel](
++                level_ids,
++                flat_first.unsafe_ptr(), flat_folds.unsafe_ptr(),
++                flat_one_hot.unsafe_ptr(),
++                Int32(len(active_fold_counts)), Int32(hist_cells_per_leaf),
++                hist.unsafe_ptr(),
++                grid_dim=(
++                    (len(active_fold_counts) + 255) // 256, n_compute, stat_count
++                ),
++                block_dim=(256, 1, 1),
++            )
++            mgr.stream_kernel()
++
++            # their `SubstractHistograms(bigLeaves, smallLeaves, subsets)`
++            # (`:1354`). `from - what`, in place, one launch for all pairs:
++            # from = the right children (`dense_ids + half`, whose slots hold
++            # the parent via `copy_histograms`), what = the computed left.
++            if planned and half > 0:
++                if hist_cells_per_leaf % 4 == 0:
++                    ctx.enqueue_function[substract_histograms_vec4_kernel](
++                        sub_from.unsafe_ptr(), sub_what.unsafe_ptr(),
++                        Int32(hist_cells_per_leaf), hist.unsafe_ptr(),
++                        grid_dim=(
++                            cell_grid_blocks(hist_cells_per_leaf // 4, 256),
++                            half, stat_count
++                        ),
++                        block_dim=(256, 1, 1),
++                    )
++                else:
++                    ctx.enqueue_function[substract_histograms_kernel](
++                        sub_from.unsafe_ptr(), sub_what.unsafe_ptr(),
++                        Int32(hist_cells_per_leaf), hist.unsafe_ptr(),
++                        grid_dim=(
++                            cell_grid_blocks(hist_cells_per_leaf, 256),
++                            half, stat_count
++                        ),
++                        block_dim=(256, 1, 1),
++                    )
++                mgr.stream_kernel()
++
++            times.end(ctx, "sym.hist")
++
++            # ---- identity checkpoint: this depth's REDUCED histograms ----
++            # `hist` is `[leaf][stat][binFeature]` leaf-major, and at this
++            # point slots 0..n_live-1 hold the level's SCANNED histograms
++            # (computed or sibling-derived); the tail holds deeper slots'
++            # stale cells, so only the live prefix is hashed (identity_trace
++            # rule 3). Records drain -- a traced run is not a timing (rule 4)
++            # -- and sit OUTSIDE the timed regions.
++            if trace.enabled:
++                trace.record_device(
++                    ctx,
++                    tree_tag + ".depth" + _sym_dd2(depth) + ".hist",
++                    hist,
++                    count=n_live * stat_count * hist_cells_per_leaf,
++                )
++
++            # their `AllReduceThroughMaster(subsets->CurrentPartStats(), ...)`
++            times.begin(ctx)
++            # DEVIATION 2031: with stationary stats, phase 1 gathers through
++            # `row_index`; the walk order over positions is unchanged, so the
++            # value sequence entering every partial is identical.
++            if use_ridx:
++                compute_partition_stats_gather(
++                    ctx, n_live, max_live_rows, stat_count, n_rows,
++                    dense_ids, p_off, p_sz, stats, row_index,
++                    stat_partials, part_stats,
++                    sm_count=sm_count,
++                )
++            else:
++                compute_partition_stats(
++                    ctx, n_live, max_live_rows, stat_count, n_rows,
++                    dense_ids, p_off, p_sz, stats, stat_partials, part_stats,
++                    sm_count=sm_count,
++                )
++            mgr.stream_kernel()
++            times.end(ctx, "sym.pstats")
+ 
+         # ---- identity checkpoint: the level's per-leaf totals ---------
+         # `part_stats` is the REDUCED `[leaf][stat]` result the score
+@@ -6542,23 +6640,27 @@ def run_tree_layout_traced[
+         # to the smaller bin-feature), same descriptors; the gates their
+         # host applies BEFORE splitting are applied by ours AFTER the
+         # drain, with a one-level rollback on the rare stop.
+-        if fused_split_chain_ok(max_live_rows):
+-            # DEVIATION 3110: resolve + pack + flags + partition phase 1 in
+-            # one launch, then partition phases 2 and 3.
+-            times.begin(ctx)
+-            var split_launches = enqueue_fused_resolve_split_partition(
+-                ctx, out_score, out_bin, argmax_blocks,
+-                bfr_off, bfr_mask, bfr_shift, bfr_first, bfr_folds,
+-                bfr_oh, bfr_bin, depth, n_live,
+-                winners_score, winners_bf, sp_feats, sp_bins, ids_c,
+-                active_cindex, row_index, p_off, p_sz, dense_ids,
+-                flags, seq, max_live_rows,
+-                chunk_zeros, chunk_offsets, leaf_zeros, gmap, sflags,
+-                sm_count,
+-            )
+-            for _ in range(split_launches):
+-                mgr.stream_kernel()
+-            times.end(ctx, "sym.split.partition")
++        var take_fused_split = False
++        comptime if SYM_FUSED_SPLIT:
++            take_fused_split = fused_split_chain_ok(max_live_rows)
++        if take_fused_split:
++            comptime if SYM_FUSED_SPLIT:
++                # DEVIATION 3110: resolve + pack + flags + partition phase 1 in
++                # one launch, then partition phases 2 and 3.
++                times.begin(ctx)
++                var split_launches = enqueue_fused_resolve_split_partition(
++                    ctx, out_score, out_bin, argmax_blocks,
++                    bfr_off, bfr_mask, bfr_shift, bfr_first, bfr_folds,
++                    bfr_oh, bfr_bin, depth, n_live,
++                    winners_score, winners_bf, sp_feats, sp_bins, ids_c,
++                    active_cindex, row_index, p_off, p_sz, dense_ids,
++                    flags, seq, max_live_rows,
++                    chunk_zeros, chunk_offsets, leaf_zeros, gmap, sflags,
++                    sm_count,
++                )
++                for _ in range(split_launches):
++                    mgr.stream_kernel()
++                times.end(ctx, "sym.split.partition")
+         else:
+             times.begin(ctx)
+             enqueue_symmetric_level_winner(
+@@ -6641,16 +6743,54 @@ def run_tree_layout_traced[
+         times.end(ctx, "sym.split.reorder")
+         times.begin(ctx)
+ 
+-        # TOMBSTONE: MOJOLEARN_GBDT_FUSED_COPY_OFF (the unfused parent copy + partition update branch) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch
+-        # DEVIATION 3110: the parent copy and the partition update (with
+-        # next level's plan) in one launch; disjoint buffers.
+-        var cu_launches = enqueue_fused_copy_update(
+-            ctx, dense_ids, ids_c, stat_count, hist_cells_per_leaf,
+-            n_live, hist, sflags, p_off, p_sz, hp_off, hp_sz,
+-            ids_compute, sub_from, sub_what, sm_count,
+-        )
+-        for _ in range(cu_launches):
++        comptime if SYM_FUSED_COPY:
++            # DEVIATION 3110: the parent copy and the partition update (with
++            # next level's plan) in one launch; disjoint buffers.
++            var cu_launches = enqueue_fused_copy_update(
++                ctx, dense_ids, ids_c, stat_count, hist_cells_per_leaf,
++                n_live, hist, sflags, p_off, p_sz, hp_off, hp_sz,
++                ids_compute, sub_from, sub_what, sm_count,
++            )
++            for _ in range(cu_launches):
++                mgr.stream_kernel()
++        else:
++            # their `CopyHistogram(LeafIdToSplit, RightLeafIdAfterSplit, ...)`
++            # (`split_points.cpp:326`), issued right before the partition update
++            # exactly where they issue it.
++            #
++            # The left child kept the parent's slot so it already holds the parent
++            # histogram; this puts the same histogram in the right child's slot.
++            # Both children are then `PreviousPath`, which is what lets the next
++            # level pair them and derive one by subtraction whichever is smaller.
++            # WIDTH DISPATCH, see `copy_histograms_vec4_kernel`'s deviation
++            # block. MEASURED 11.0 -> 65.2 GB/s at a depth-6 level's shape.
++            enqueue_symmetric_parent_histogram_copy(
++                ctx, dense_ids, ids_c, stat_count, hist_cells_per_leaf,
++                n_live, hist,
++            )
++            mgr.stream_kernel()
++
++            # their `UpdatePartitionsAfterSplit` (`split_points.cu:387`), reached
++            # with NO host arithmetic in front of it because the left child kept
++            # the parent's slot.
++            #
++            # `hp_off` / `hp_size` are their `partsCpu`
++            # (`split_properties_helper.h:49`), which on their side is
++            # `EPtrType::CudaHost` and is READ BY THE HOST with no copy at all
++            # (`split_points.cpp:56-62`, `split_points.cu:667`). Ours are
++            # ordinary device buffers that nothing reads, so the kernel pays
++            # their write and we collect none of their benefit. That is a
++            # deviation forced by the toolchain, not a choice; the search that
++            # established it is the DEVIATION BLOCK in
++            # `gbdt/gpu_util/gpu_data/partitions.mojo`.
++            # their `:397`, the same machine-sized expression. The fused
++            # variant (DEVIATION 210) also writes next level's compute plan
++            # from the border thread's registers, retiring the per-level
++            # `plan_level_kernel` launch above.
++            enqueue_symmetric_partition_update(
++                ctx, dense_ids, ids_c, n_live, sflags, p_off, p_sz,
++                hp_off, hp_sz, ids_compute, sub_from, sub_what, sm_count,
++            )
+             mgr.stream_kernel()
+         times.end(ctx, "sym.split")
+ 
+diff --git a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo
+index d37c4d63dd..281f2fa5a2 100644
+--- a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo
+@@ -8,8 +8,8 @@ from max.gpu import block_dim, block_idx, thread_idx
+ from core.device_zero import enqueue_fill
+ # TOMBSTONE: MOJOLEARN_AFT_N02 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 2c3151597f.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N02.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_AFT_N02 (never-run Apple FAST programme card; the `nonsymmetric_work` histogram argument went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++from gbdt.apple_fast_tree_experiments import AFT_N01, AFT_N02
+ 
+ from checks.fixed_point import choose_scale
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+@@ -1424,16 +1424,21 @@ def select_leaves_to_visit(leaves: List[TLeaf]) raises -> List[Int]:
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_BATCH32.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH_OFF (DELETE-OLD-PATH, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at ba59d96b6a.
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch
+-# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH2 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch
+-# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH4 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch
+-# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH8 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch
+-# TOMBSTONE: MOJOLEARN_GBDT_LG_BATCH32 (opt-in arm, no A/B recorded; `_lossguide_top_b` went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_GBDT_LG_BATCH, _BATCH2, _BATCH4, _BATCH8, _BATCH32: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime _LG_FAST_APPLE = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and is_defined["MOJOLEARN_GBDT_LG_BATCH"]()
++)
++comptime GBDT_LG_BATCH = 1 if not _LG_FAST_APPLE else (
++    32 if is_defined["MOJOLEARN_GBDT_LG_BATCH32"]() else (
++        8 if is_defined["MOJOLEARN_GBDT_LG_BATCH8"]() else (
++            4 if is_defined["MOJOLEARN_GBDT_LG_BATCH4"]() else (
++                2 if is_defined["MOJOLEARN_GBDT_LG_BATCH2"]() else 16
++            )
++        )
++    )
++)
+ 
+ 
+ #: FAST on Apple, trees-apple3: EXACT best-first in batches. The batch above
+@@ -1467,8 +1472,8 @@ def select_leaves_to_visit(leaves: List[TLeaf]) raises -> List[Int]:
+ #: logloss and AUC within the run-to-run spread of FAST (whose float-atomic
+ #: histograms vary run to run in both arms). Width 64 since aft-ab-lgw64
+ #: (M3, vs 32: taxi 16.8 -> 14.9 s, Istella 22.9 -> 20.7 s, quality within
+-#: spread; width 16 was slower, 18.1 s taxi); the
+-#: arms 32|128 are deleted (lane purge-trees, 2026-12-03).
++#: spread; width 16 was slower, 18.1 s taxi); arms `-D
++#: MOJOLEARN_GBDT_LG_EXACT_BATCH32|128` (both restored 2026-11-15).
+ #:
+ #: IDENTICAL, every GPU (lane gap-trees-nv): the same rounds under `-D
+ #: MOJOLEARN_GBDT_LG_EXACT_ID`. Same bits as one leaf per iteration because
+@@ -1530,7 +1535,7 @@ comptime LG_EXACT_BATCH = (
+ # One warmup/one score; caller67d0efb29; exact cases/builds/hashes:
+ # ~/mojolearn-evidence/ab-overnight-20261006/m3/artifacts/results/F12/lossguide.
+ # Compilation/identity reused. No combined-toggle/full-board claim.
+-
++    and not _LG_FAST_APPLE
+ ) or LG_EXACT_ID or FAST_LG_EXACT_BATCH  # last term: the fast NVIDIA/AMD default; False in identical
+ # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at c556cd4e1d.
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
+@@ -1548,12 +1553,13 @@ comptime LG_EXACT_BATCH = (
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128_OFF.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH32 (DELETE-ARM, opt-in, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at c9cb94022d.
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH128 (force-on knob of the Apple fast default, no A/B of the knob; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch
+-# TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH32 (opt-in arm, no A/B recorded; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_GBDT_LG_EXACT_BATCH128 and _BATCH32: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
+ comptime _LG_EXACT_BATCH128 = (
+-    TARGET_HAS_APPLE_GPU
++    is_defined["MOJOLEARN_GBDT_LG_EXACT_BATCH128"]()
++    or (
++        TARGET_HAS_APPLE_GPU
++        and not is_defined["MOJOLEARN_GBDT_LG_EXACT_BATCH32"]()
++    )
+     # lane fast-trees: fast NVIDIA/AMD (the fast default) takes
+     # the measured IDENTICAL width 128 (T17), not the old FAST-elsewhere 64
+     or FAST_LG_EXACT_BATCH
+@@ -1562,10 +1568,15 @@ comptime _LG_EXACT_BATCH128 = (
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH16.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_AFT_N01 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 74a26fca92.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N01.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_AFT_N01 (never-run Apple FAST programme card; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch
+-comptime LG_EXACT_BATCH_WIDTH = (
+-    128 if _LG_EXACT_BATCH128 else 64
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_AFT_N01 and MOJOLEARN_GBDT_LG_EXACT_BATCH32: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++# N01: 256 speculative candidates amortize exact-batch control over twice
++# the default candidate slots. This trades scratch bytes for fewer rounds;
++# the existing exact replay still admits leaves in global best-first order.
++# No performance/quality evidence; source only, default OFF.
++comptime LG_EXACT_BATCH_WIDTH = 256 if AFT_N01 else (
++    128 if _LG_EXACT_BATCH128 else (
++        32 if is_defined["MOJOLEARN_GBDT_LG_EXACT_BATCH32"]() else 64
++    )
+ ) if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else 128
+ # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH64 (DELETE-ARM, EXP:114 KEPT is the FAST width (superseded by 128); the IDENTICAL arm 64 was never measured, rule e) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at d61b232e98.
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH64.patch; record in docs/TOMBSTONES.md.
+@@ -1750,6 +1761,33 @@ def _lg_exact_plan(
+     return out^
+ 
+ 
++def _lossguide_top_b(leaves: List[TLeaf], b: Int) raises -> List[Int]:
++    """GBDT_LG_BATCH: up to `b` leaves, each the strict-< argmin of the
++    stored gain over the defined leaves not yet taken, returned in ascending
++    id order (the multi-leaf MakeSplit numbers right children by position)."""
++    var chosen = List[Int]()
++    for _ in range(b):  # small-loop(b: leaves per batch, a handful): batch leaf choice for the plan
++        var best = -1
++        var best_gain = Float32.MAX
++        for i in range(len(leaves)):  # small-loop(leaves: tree leaves, at most max_leaves): argmin of stored winner gains
++            if not leaves[i].best_split.defined:
++                continue
++            var taken = False
++            for ci in range(len(chosen)):  # small-loop(chosen: leaves already taken, at most b): batch membership test
++                if chosen[ci] == i:
++                    taken = True
++            if taken:
++                continue
++            if leaves[i].best_split.gain < best_gain:
++                best_gain = leaves[i].best_split.gain
++                best = i
++        if best < 0:
++            break
++        chosen.append(best)
++    sort(chosen)
++    return chosen^
++
++
+ def select_leaves_to_split(leaves: List[TLeaf]) raises -> List[Int]:
+     """`SelectLeavesToSplit`'s Depthwise arm (`greedy_search_helper.cpp:359`).
+ 
+@@ -3170,6 +3208,7 @@ def fit_non_symmetric_tree[
+                             dense_ids, hist, acc_i32, block_hist,
+                             hist_cells_per_leaf,
+                             width_plans=ws[0].width_plans,
++                            nonsymmetric_work=AFT_N02,
+                         )
+                     else:
+                         gbdt_hist_dispatch[
+@@ -3182,6 +3221,7 @@ def fit_non_symmetric_tree[
+                             dense_ids, hist, acc_i32, block_hist,
+                             hist_cells_per_leaf,
+                             width_plans=ws[0].width_plans,
++                            nonsymmetric_work=AFT_N02,
+                         )
+                 else:
+                     if use_ridx:
+@@ -3194,6 +3234,7 @@ def fit_non_symmetric_tree[
+                             cindex, row_index, stats, p_off, p_sz, d_ids,
+                             dense_ids, hist, acc_i32, block_hist,
+                             hist_cells_per_leaf,
++                            nonsymmetric_work=AFT_N02,
+                         )
+                     else:
+                         gbdt_hist_dispatch[
+@@ -3205,6 +3246,7 @@ def fit_non_symmetric_tree[
+                             cindex, row_index, stats, p_off, p_sz, d_ids,
+                             dense_ids, hist, acc_i32, block_hist,
+                             hist_cells_per_leaf,
++                            nonsymmetric_work=AFT_N02,
+                         )
+             mgr.stream_kernel()
+             stage_times.end(ctx, "hist.build")
+@@ -3411,6 +3453,7 @@ def fit_non_symmetric_tree[
+             if (
+                 lossguide
+                 and len(visit) > 2
++                and GBDT_LG_BATCH == 1
+                 and not lg_exact
+             ):
+                 raise Error(
+@@ -3955,60 +3998,66 @@ def fit_non_symmetric_tree[
+             # ladder, then delegates the decision untouched. Host records
+             # only -- no drain -- so it stays outside the stage timers'
+             # concern, and the trace/timer mutual exclusion covers the rest.
+-            to_split = List[Int]()
+-            var lg_done = False
+-            comptime if LG_EXACT_BATCH:
+-                if lg_exact:
+-                    lg_done = True
+-                    # how many leaves this round may split: the width, the free
+-                    # slots, and (capacity below the depth bound) the slots the
+-                    # certain splits still to come may need
+-                    var lg_limit = LG_EXACT_BATCH_WIDTH
+-                    if max_leaves - len(leaves) < lg_limit:
+-                        lg_limit = max_leaves - len(leaves)
+-                    var lg_plan = _lg_exact_plan(
+-                        lg_node_left, lg_node_right, lg_node_gain, lg_node_state,
+-                        options.max_leaves, options.min_split_gain, 1,
+-                    )
+-                    if lg_plan.blocked:
+-                        raise Error(
+-                            "Lossguide exact batch: a leaf has no score at the"
+-                            " selection (every nonterminal leaf is scored"
+-                            " before it)"
++            comptime if GBDT_LG_BATCH > 1:
++                var room = max_leaves - len(leaves)
++                to_split = _lossguide_top_b(
++                    leaves, GBDT_LG_BATCH if GBDT_LG_BATCH < room else room
++                )
++            else:
++                to_split = List[Int]()
++                var lg_done = False
++                comptime if LG_EXACT_BATCH:
++                    if lg_exact:
++                        lg_done = True
++                        # how many leaves this round may split: the width, the free
++                        # slots, and (capacity below the depth bound) the slots the
++                        # certain splits still to come may need
++                        var lg_limit = LG_EXACT_BATCH_WIDTH
++                        if max_leaves - len(leaves) < lg_limit:
++                            lg_limit = max_leaves - len(leaves)
++                        var lg_plan = _lg_exact_plan(
++                            lg_node_left, lg_node_right, lg_node_gain, lg_node_state,
++                            options.max_leaves, options.min_split_gain, 1,
+                         )
+-                    if lg_plan.complete:
+-                        lg_final = lg_plan.final_nodes.copy()
+-                    else:
+-                        if lg_room_bound:
+-                            var lg_safe = (
+-                                max_leaves + 2 - options.max_leaves
+-                                - len(leaves) + lg_plan.exact_picks
+-                            )
+-                            if lg_safe < lg_limit:
+-                                lg_limit = lg_safe
+-                        if lg_limit < 1:
++                        if lg_plan.blocked:
+                             raise Error(
+-                                String("Lossguide exact batch: no slot for a")
+-                                + " certain split; leaves="
+-                                + String(len(leaves))
+-                                + " capacity="
+-                                + String(max_leaves)
+-                            )
+-                        if lg_limit > 1:
+-                            lg_plan = _lg_exact_plan(
+-                                lg_node_left, lg_node_right, lg_node_gain,
+-                                lg_node_state, options.max_leaves,
+-                                options.min_split_gain, lg_limit,
++                                "Lossguide exact batch: a leaf has no score at the"
++                                " selection (every nonterminal leaf is scored"
++                                " before it)"
+                             )
+-                        for i in range(len(lg_plan.expand)):  # small-loop(expand: leaves the replay expands, at most max_leaves): split id plan list
+-                            to_split.append(lg_node_leaf[lg_plan.expand[i]])
+-                        # the multi-leaf MakeSplit numbers right children by
+-                        # position: ascending ids
+-                        sort(to_split)
+-            if not lg_done:
+-                to_split = lossguide_select_leaves_to_split_traced(
+-                    leaves, trace, d_tag
+-                )
++                        if lg_plan.complete:
++                            lg_final = lg_plan.final_nodes.copy()
++                        else:
++                            if lg_room_bound:
++                                var lg_safe = (
++                                    max_leaves + 2 - options.max_leaves
++                                    - len(leaves) + lg_plan.exact_picks
++                                )
++                                if lg_safe < lg_limit:
++                                    lg_limit = lg_safe
++                            if lg_limit < 1:
++                                raise Error(
++                                    String("Lossguide exact batch: no slot for a")
++                                    + " certain split; leaves="
++                                    + String(len(leaves))
++                                    + " capacity="
++                                    + String(max_leaves)
++                                )
++                            if lg_limit > 1:
++                                lg_plan = _lg_exact_plan(
++                                    lg_node_left, lg_node_right, lg_node_gain,
++                                    lg_node_state, options.max_leaves,
++                                    options.min_split_gain, lg_limit,
++                                )
++                            for i in range(len(lg_plan.expand)):  # small-loop(expand: leaves the replay expands, at most max_leaves): split id plan list
++                                to_split.append(lg_node_leaf[lg_plan.expand[i]])
++                            # the multi-leaf MakeSplit numbers right children by
++                            # position: ascending ids, as `_lossguide_top_b`
++                            sort(to_split)
++                if not lg_done:
++                    to_split = lossguide_select_leaves_to_split_traced(
++                        leaves, trace, d_tag
++                    )
+         else:
+             to_split = select_leaves_to_split(leaves)
+ 

@@ -1,0 +1,71 @@
+diff --git b/python/mojolearn/_training_impl.py a/python/mojolearn/_training_impl.py
+index 51b98b7bfb..f26aeeb11b 100644
+--- b/python/mojolearn/_training_impl.py
++++ a/python/mojolearn/_training_impl.py
+@@ -815,7 +815,8 @@ def _lr_status(st):
+ # `lr_schedule_series` (sequence/lr_table.mojo `lr_spec_fill`): the binary64 table with its
+ # rigorous error bounds, the float32 decision, the exact big-rational route
+ # for every step the table leaves undecided, the constant tail and, for
+-# OneCycleLR, the phases.
++# OneCycleLR, the phases. MOJOLEARN_LR_TABLE=0 (or MOJOLEARN_LR_EXACT_ONLY=1)
++# keeps every step on the exact route (the A/B); the answers are the same.
+ 
+ 
+ 
+@@ -957,6 +958,7 @@ class WarmupLinearLR(_Schedule):
+ # (`_LrTable`, in Mojo since lane py-runtime round 2:
+ # bindings/lr_table_helpers_door.mojo) answers every step whose rigorous error
+ # interval rounds to one float32; the exact route decides the rest.
++# MOJOLEARN_LR_EXACT_ONLY=1 restores the exact route for every step.
+ # The value is the float32 nearest the exact rational expression (the interval route, never
+ # math.cos); a binary64 evaluation with a rigorous error bound answers first whenever it provably
+ # rounds to that same float32 (see the section comment above this class).
+diff --git b/sequence/lr_table.mojo a/sequence/lr_table.mojo
+index c18b4e0e4e..546f38ecc8 100644
+--- b/sequence/lr_table.mojo
++++ a/sequence/lr_table.mojo
+@@ -27,6 +27,7 @@ Host scalar code on every column: a schedule value is one number per
+ optimizer step (the CPU route by nature, DEVIATION 5540). No Python here."""
+ from std.math import ceil, floor
+ from std.memory import bitcast
++from std.sys import is_defined
+ 
+ from checks.numerics import pinned_mul_f64
+ from sequence.bigrat import Nat, Rat, ncmp, nshl, nsub, rat_of_f64, rdiv
+@@ -331,10 +332,23 @@ struct LrSpec(Copyable, ImplicitlyCopyable, Movable):
+     var f3: Float64
+ 
+ 
+-#: The LR schedule table (lane envgate-train-seq-mamba, 2026-11-15) is the only
+-#: route for schedule fills (the exact route decides what it leaves undecided).
+-# TOMBSTONE: MOJOLEARN_LR_TABLE_OFF (old path, also spelled -D MOJOLEARN_LR_EXACT_ONLY: every step on the exact route; NV L40S 4 cells, median 1.00, mlp-train-step 1.15 slower) deleted 2026-11-24 by lane/ab2-nseq (ab-outcome-2); code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LR_TABLE_OFF.ab-outcome-2.patch
++#: The LR schedule table (lane envgate-train-seq-mamba, 2026-11-15): a build
++#: constant holding today's default (on). Before, two environment reads per
++#: schedule fill (MOJOLEARN_LR_TABLE=0 or MOJOLEARN_LR_EXACT_ONLY=1 kept every
++#: step on the exact route). ROUTE-DEFAULT-SUSPECT, no A/B on record: B arm
++#: `-D MOJOLEARN_LR_TABLE_OFF` (or its old spelling `-D MOJOLEARN_LR_EXACT_ONLY`),
++#: every step on the exact route; RUN OWED in
++#: bench/results/paper_compare/owed-pre0867.json ("lr-table-off"). The answers
++#: are the same on both arms.
++comptime LR_TABLE_ON = not (
++    is_defined["MOJOLEARN_LR_TABLE_OFF"]() or is_defined["MOJOLEARN_LR_EXACT_ONLY"]()
++)
++
++
++@always_inline
++def lr_table_on() -> Bool:
++    """Whether schedule fills use the table: the build constant LR_TABLE_ON."""
++    return LR_TABLE_ON
+ 
+ 
+ def _decide_run(vs: List[Float64], es: List[Float64], n: Int, dst: F32P, mut ok: List[UInt8]) -> Int:
+@@ -439,7 +453,7 @@ def lr_spec_fill(spec: LrSpec, t0: Int, n: Int, dst: F32P) raises -> Tuple[Int,
+         var plain = spec
+         plain.kind = spec.kind - LR_EXACT_ONLY
+         return _lr_spec_fill(plain, t0, n, dst, False)
+-    return _lr_spec_fill(spec, t0, n, dst, True)
++    return _lr_spec_fill(spec, t0, n, dst, lr_table_on())
+ 
+ 
+ def _lr_spec_fill(spec: LrSpec, t0: Int, n: Int, dst: F32P, table: Bool) raises -> Tuple[Int, Int]:
