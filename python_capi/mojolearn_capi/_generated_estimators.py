@@ -21177,7 +21177,7 @@ class HDBSCAN(_Estimator):
     _ATTRIBUTE_NAMES = ('labels_', 'core_distances_', 'probabilities_', 'centroids_', 'medoids_', 'n_clusters_', 'n_outliers_', 'n_boruvka_rounds_', 'n_condensed_clusters_', 'n_features_in_', '_raw_data', 'condensed_parents_', 'condensed_lambdas_', 'exemplars_', 'deaths_', 'selected_clusters_', 'exemplar_label_offsets_', 'index_into_children_')
     _FIT = _M_HDBSCAN_fit
     _MODEL_FILE = True
-    _MODEL_FORMAT = 'mojolearn-hdbscan-2'
+    _MODEL_FORMAT = 'mojolearn-hdbscan-3'
     feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def model_sha256(self):
