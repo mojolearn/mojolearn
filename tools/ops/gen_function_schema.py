@@ -479,7 +479,10 @@ CASE_FILE_KEYS = {"cases", "source", "note"}
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}
 #: (W2-GEN: "texts" a list of texts, MOJOLEARN_VALUE_TEXTS: audit-p3-f4 S-SIG-CASE / audit-p3-f5 S7; "integers" exact
 #: int64 elements, MOJOLEARN_VALUE_INTEGERS: audit-p3-f6b SN-INTS)
-CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "dict"}
+CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "dict",
+                   # lane w560-array-params: a numbers / integers value's own shape (1 .. 8 extents) and element type,
+                   # passed as one strided descriptor (capi/tests/function_cases_load.h `fcl_shaped`)
+                   "shape", "dtype"}
 #: (W2-GEN: "shape" the array's extents, rank 0 .. 8, rows / cols its flat view: audit-p3-f6b SN-CASE-RANK)
 CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data", "shape"}
 #: (W2-GEN: "text" a TEXT field's exact value (p3-f3a N10, audit-p3-f1b ONE LIST 5), "dtype" the field's dtype name
@@ -3912,7 +3915,30 @@ def check_case_values(gen, values, w):
             gen.problem(w, "a dict value gives its dict (a non-empty object of text keys and number / bool / text "
                            "values)")
             ok = False
+        elif ("shape" in v or "dtype" in v) and not _shaped_case_value(gen, v):
+            # lane w560-array-params: a numbers / integers value of a stated shape and element type
+            gen.problem(w, "a shaped value is a numbers / integers value with shape (1 .. 8 extents holding its "
+                           "elements) and dtype (%s)" % " / ".join(SHAPED_CASE_DTYPES))
+            ok = False
     return ok
+
+
+#: the element types of a shaped case value (lane w560-array-params; capi/tests/function_cases_load.h `fcl_shaped`)
+SHAPED_CASE_DTYPES = ("F32", "F64", "I8", "U8", "I16", "U16", "I32", "U32", "I64", "BOOL")
+
+
+def _shaped_case_value(gen, v):
+    """A numbers / integers case value's shape and dtype hold (lane w560-array-params)."""
+    items = v.get("tuple") if v.get("kind") == "numbers" else v.get("integers")
+    shape = v.get("shape")
+    if v.get("kind") not in ("numbers", "integers") or not isinstance(items, list) or not isinstance(shape, list):
+        return False
+    if not 1 <= len(shape) <= 8 or not all(gen._is_int(e) and e >= 0 for e in shape):
+        return False
+    count = 1
+    for e in shape:  # small-loop(the axes of one case value)
+        count *= e
+    return count == len(items) and v.get("dtype", "F64") in SHAPED_CASE_DTYPES
 
 
 def check_case_arrays(gen, arrays, w):

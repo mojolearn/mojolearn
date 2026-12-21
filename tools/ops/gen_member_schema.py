@@ -648,6 +648,13 @@ PARAM_KEYS = {
     # (audit-p3-f8 R2-F8b); a FUNCTION param that is an output's dst, Python's out= (audit-p3-f3a S-DST-OF; manifest
     # only); an enum's spellings that are a function module's names (audit-p3-f8 R2-F8g)
     "also_stage", "cols_word", "datetime_word", "positions", "kwarg", "dst_of", "spellings_of",
+    # lane w560-array-params: a count_tail array's rank word (its extents after its elements), its element type word,
+    # and the words refusing a rank above 2 on a row without the rank word (SchemaParam.rank_word / dtype_word /
+    # rank_text; core/member_schema.mojo `_array_pack`, `_rank_refused`)
+    "rank_word", "dtype_word", "rank_text",
+    # (audit w560a) a count_tail row without cols_word whose member reads a MATRIX from the flat tail, its columns
+    # known otherwise (SchemaParam.flat_matrix): it takes an n x m array; any other such row refuses one
+    "flat_matrix",
     # (w408a) the words refusing a 1-based caller's text form of a positions param (SchemaParam.positions_text); a
     # numeric-keyed dict whose keys alone are positions (SchemaParam.positions_keys)
     "positions_text", "positions_keys",
@@ -1789,12 +1796,23 @@ def check_param(e, p, j, where, ctx):
     for key in ("note",):
         if key in p and not isinstance(p[key], str):
             problem(where, "note is text")
-    for key in ("low_bits", "none_flag_word", "none_flag_bit", "fresh_word", "cols_word", "datetime_word"):
+    for key in ("low_bits", "none_flag_word", "none_flag_bit", "fresh_word", "cols_word", "datetime_word",
+                "rank_word", "dtype_word"):
         if key in p and (not _is_int(p[key]) or p[key] < 0):
             problem(where, "%s takes a nonnegative integer" % key)
     if "cols_word" in p and "count_tail" not in kinds:
         # audit-p3-n-mixbayes R2-A: an array's columns beside its count (SchemaParam.cols_word)
         problem(where, "cols_word goes with a count_tail pack (an array's columns beside its count)")
+    for key in ("rank_word", "dtype_word"):
+        # lane w560-array-params: an array's rank (its extents after its elements) / element type beside its count
+        if key in p and "count_tail" not in kinds:
+            problem(where, "%s goes with a count_tail pack (an array's %s beside its count)"
+                    % (key, "rank" if key == "rank_word" else "element type"))
+    if "rank_text" in p and ("rank_word" in p or not ({"count_tail", "words"} & set(kinds)
+                                                      or (t == "int_list" and "option" in kinds))):
+        # lane w560-array-params: the words of the default rank rule, on a list row that does not read the rank
+        problem(where, "rank_text refuses an array of rank 3 or more on a count_tail / words / int list row without "
+                "rank_word (core/member_schema.mojo `_rank_refused`)")
     if "datetime_word" in p and (t != "number_list" or "count_tail" not in kinds):
         # audit-p3-n-prophet X3: a DATETIMES value (MOJOLEARN_VALUE_DATETIMES) sets this NEW word to 1
         problem(where, "datetime_word goes with a number_list packed count_tail (the NEW word a DATETIMES value sets)")
@@ -1808,6 +1826,11 @@ def check_param(e, p, j, where, ctx):
                                   or p.get("positions") is not True):
         # (w408a) a positions param whose text form counts from 0 by its own format: a 1-based caller's text refused
         problem(where, "positions_text is the refusal's words (a text), on a positions param")
+    if "flat_matrix" in p and (p["flat_matrix"] is not True or "count_tail" not in kinds or "cols_word" in p
+                               or "rank_word" in p):
+        # audit w560a: the default 1-D rule's one exception (core/member_schema.mojo `_matrix_refused`)
+        problem(where, "flat_matrix takes true, on a count_tail row without cols_word or rank_word whose member reads "
+                "an n x m array from the flat tail")
     if "positions_keys" in p and (p["positions_keys"] is not True or p.get("positions")):
         # (w408a) only the keys of a numeric-keyed DICT value are positions (its list form holds none): never both
         problem(where, "positions_keys takes true, on a param not marked positions (its dict keys alone are positions)")
@@ -1988,6 +2011,9 @@ def check_param(e, p, j, where, ctx):
         if not accepts(p, "array"):
             problem(where, "ndim_text refuses a vector ARRAY value: an array param's")
         check_text(p["ndim_text"], where + " ndim_text", e, value_place)
+    if "rank_text" in p:
+        # lane w560-array-params: the default rank rule's words ({ndim} the given array's rank)
+        check_text(p["rank_text"], where + " rank_text", e, value_place | {"ndim"})
     if "call_methods" in p:
         # audit-p3-m-nbr 5 (W1C-CORE's SchemaParam.call_ops): a call-stage constructor param read only by these methods
         names_m = [m.get("name") for m in e.get("methods", []) if isinstance(m, dict)]
@@ -5069,7 +5095,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        ("none_flag_bit", "none_flag_bit"), ("fresh_word", "fresh_word"),
                        # W2-GEN: audit-p3-n-mixbayes R2-A (SchemaParam.cols_word), audit-p3-n-prophet X3
                        # (SchemaParam.datetime_word)
-                       ("cols_word", "cols_word"), ("datetime_word", "datetime_word")):
+                       ("cols_word", "cols_word"), ("datetime_word", "datetime_word"),
+                       # lane w560-array-params (SchemaParam.rank_word / dtype_word)
+                       ("rank_word", "rank_word"), ("dtype_word", "dtype_word")):
         if key in p:
             lines.append("    %s.%s = %d" % (v, field, p[key]))
     if "none_flag_value" in p:
@@ -5101,6 +5129,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     if p.get("positions_keys"):
         # (w408a) a numeric-keyed dict's keys are positions (SchemaParam.positions_keys)
         lines.append("    %s.positions_keys = True" % v)
+    if p.get("flat_matrix"):
+        # (audit w560a) the member reads an n x m array from this count_tail row's flat tail (SchemaParam.flat_matrix)
+        lines.append("    %s.flat_matrix = True" % v)
     if str(p.get("value", "")).split("|")[0].strip().startswith("tuple"):
         # lane thin7-core (item 1 (h)): a numbers value of this param is a tuple where a language tells the two apart
         lines.append("    %s.numbers_tuple = True" % v)
@@ -5201,7 +5232,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                              ("element_type_text", "element_type_text", "ELEMENTTYPE"),
                              ("c_refuse_unless_default", "c_refuse_default_text", "CREFUSE"),
                              ("rows_text", "rows_text", "ROWS"), ("fitted_rows_text", "fitted_rows_text", "FITTEDROWS"),
-                             ("width_text", "width_text", "WIDTH"), ("ndim_text", "ndim_text", "NDIM")):
+                             ("width_text", "width_text", "WIDTH"), ("ndim_text", "ndim_text", "NDIM"),
+                             # lane w560-array-params (SchemaParam.rank_text)
+                             ("rank_text", "rank_text", "RANK")):
         if key in p:
             lines.append("    %s.%s = %s" % (v, field, texts.add(const_name(e, p, what), p[key])))
     if "str_as_sequence" in p:
@@ -5491,6 +5524,8 @@ def method_options(m):
     words += [q["none_flag_word"] + 1 for q in params if _is_int(q.get("none_flag_word"))]
     # audit-p3-n-mixbayes R2-A: an array keyword's columns word
     words += [q["cols_word"] + 1 for q in params if _is_int(q.get("cols_word"))]
+    # lane w560-array-params: an array keyword's rank and element type words
+    words += [q[key] + 1 for q in params for key in ("rank_word", "dtype_word") if _is_int(q.get(key))]
     if any(k[0] == "count_tail" for q in params for k in param_packs(q)):
         # audit-p3-n-autoarima B (ii): a method with a tail: the view's sink holds EVERY fixed word before any tail is
         # appended (its union forms' words too), so a tail never lands on a later fixed word; a method without one
@@ -9733,6 +9768,31 @@ def _verify_values(target, values, where, params):
                 item["cols"] = 0
             out.append(item)
             continue
+        # lane w560-array-params, as its audit made it ONE form: a verify keyword's array is the plain nested list it
+        # always was (a vector, a matrix) and, of rank 3 .. 8, the same plain nested list, then a SHAPED float64 value
+        # (tools/ops/gen_verify_table.py `shaped_value`: the strided descriptor an adapter passes); only an element
+        # type other than float64 wraps it, {"array": nested, "dtype": "I32" | ...} (dtype required, never "F64": the
+        # plain list is that form). Either goes to a param that takes an array
+        shaped = None
+        if isinstance(value, dict) and isinstance(value.get("array"), list):
+            if set(value) != {"array", "dtype"} or value["dtype"] not in VERIFY_SHAPED_DTYPES \
+                    or value["dtype"] == "F64":
+                problem(where, "%s = {\"array\": nested lists, \"dtype\": %s}: an array of another element type than "
+                        "float64 (a float64 array is its plain nested list)"
+                        % (name, " | ".join(d for d in VERIFY_SHAPED_DTYPES if d != "F64")))
+                continue
+            shaped = dict(value)
+        elif isinstance(value, list) and value and isinstance(value[0], list) and value[0] \
+                and isinstance(value[0][0], list):
+            shaped = {"array": value}  # rank 3 or more (checked below)
+        if shaped is not None:
+            rank = _verify_rank(shaped["array"])
+            if _construct_kind(p, [0.0]) not in ("array", "numbers") or not 1 <= rank <= 8:
+                problem(where, "%s = an array of rank %d: a rectangular nested list of numbers of rank 1 .. 8 on a "
+                        "param that takes an array" % (name, rank))
+                continue
+            out.append({"param": name, "kind": "shaped", "value": shaped})
+            continue
         kind = _construct_kind(p, value)
         if kind is None:
             problem(where, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
@@ -9742,6 +9802,27 @@ def _verify_values(target, values, where, params):
             item["cols"] = len(value[0]) if isinstance(value[0], list) else 0
         out.append(item)
     return out
+
+
+#: the element types of a shaped verify keyword (lane w560-array-params; tools/ops/gen_verify_table.py
+#: SHAPED_INT_DTYPES + SHAPED_FLOAT_DTYPES)
+VERIFY_SHAPED_DTYPES = ("I8", "U8", "I16", "U16", "I32", "U32", "I64", "BOOL", "F32", "F64")
+
+
+def _verify_rank(v):
+    """The rank of a rectangular nested list of numbers, -1 for anything else (lane w560-array-params)."""
+    if isinstance(v, bool):
+        return -1
+    if isinstance(v, (int, float)):
+        return 0
+    if not isinstance(v, list):
+        return -1
+    if not v:
+        return 1
+    ranks = {_verify_rank(x) for x in v}
+    if len(ranks) != 1 or -1 in ranks or (isinstance(v[0], list) and len({len(x) for x in v}) != 1):
+        return -1
+    return ranks.pop() + 1
 
 
 def _takes_estimator(p):

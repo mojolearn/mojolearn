@@ -42,6 +42,21 @@ comptime VERIFY_VALUE_TREE = 10        # _tree_value(exact, numbers, texts)
 comptime VERIFY_VALUE_BYTES = 11       # schema_bytes_value_hex(items)
 comptime VERIFY_VALUE_ZEROS = 12       # SchemaValue(List[Float64](length=n, fill=0.0))
 comptime VERIFY_VALUE_ZERO_ARRAY = 13  # SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](length=n, fill=0.0), 0, ...)
+comptime VERIFY_VALUE_SHAPED = 14      # _shaped_value(numbers, exact, shape, dtype)  (lane w560-array-params)
+
+
+def _shaped_value(var numbers: List[Float64], var exact: List[Int64], var shape: List[Int], dtype: Int) -> SchemaValue:
+    """An array of a stated SHAPE (any rank) and ELEMENT TYPE (MOJOLEARN_DTYPE_*; lane w560-array-params): kind ARRAY,
+    its float64 views in C order, its exact integers for an integer dtype, `shape` and `elem_dtype` set, which the
+    verify's C values pass as the strided descriptor an adapter passes for a caller's array (core/verify_c.mojo
+    `add`), so the C library decodes it as it decodes theirs. `cols` the last extent of a rank of 2 or more."""
+    var rank = len(shape)
+    var cols = shape[rank - 1] if rank >= 2 else 0
+    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, cols, List[String]())
+    whole.exact = exact^
+    whole.shape = shape^
+    whole.elem_dtype = dtype
+    return whole^
 
 
 def _exact(mut r: PackedReader) raises -> List[Int64]:
@@ -149,6 +164,18 @@ def verify_value_decode(mut r: PackedReader, owner: String) raises -> SchemaValu
         return SchemaValue(_zeros(r))
     if form == VERIFY_VALUE_ZERO_ARRAY:
         return SchemaValue(SCHEMA_VALUE_ARRAY, _zeros(r), 0, List[String]())
+    if form == VERIFY_VALUE_SHAPED:
+        var numbers = r.next_floats()
+        var exact = _exact(r)
+        var extents = r.next_ints()
+        var dtype = r.next_int()
+        if len(extents) < 1 or len(extents) > 8:
+            raise Error("RuntimeError: " + _WORDS + "a packed lane holds an array of rank " + String(len(extents))
+                + " (an internal error: the parts of this library are of different builds; please report it)")
+        var shape = List[Int](capacity=len(extents))
+        for k in range(len(extents)):  # small-loop(the axes of one lane value: at most eight)
+            shape.append(Int(extents[k]))
+        return _shaped_value(numbers^, exact^, shape^, dtype)
     raise Error("RuntimeError: " + _WORDS + "a packed lane holds a value of form " + String(form)
         + " (an internal error: the parts of this library are of different builds; please report it)")
 

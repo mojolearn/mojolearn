@@ -306,6 +306,49 @@ struct CNamed(Movable):
             d[14] = 4
         return self._words(d^)
 
+    def _shaped(mut self, v: SchemaValue) -> Int:
+        """A shaped value's elements in its element type (its exact integers for an integer dtype, else its float64
+        numbers; C order) and its `mojolearn_strided` descriptor over them, both kept for the call; the descriptor's
+        address (lane w560-array-params, `named_shaped`). Once per such value."""
+        var dtype = v.elem_dtype
+        var count = len(v.numbers)
+        var size = 8
+        if dtype == 0 or dtype == 2 or dtype == 9 or dtype == 22:  # F32, I32, U32, BOOL32
+            size = 4
+        elif dtype == 17 or dtype == 18:  # I16, U16
+            size = 2
+        elif dtype == 4 or dtype == 10 or dtype == 16:  # U8, I8, BOOL
+            size = 1
+        var data = List[Int64](length=max((count * size + 7) // 8, 1), fill=Int64(0))
+        var at = Int(data.unsafe_ptr())
+        var ints = len(v.exact) == count and count > 0
+        for k in range(count):  # small-loop(the elements of one value, once per call)
+            var w = v.exact[k] if ints else Int64(0)
+            if dtype == 0:
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Float32(v.numbers[k])
+            elif size == 8 and not ints:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[k] = v.numbers[k]
+            elif size == 8:
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[k] = w
+            elif size == 4:
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int32(w)
+            elif size == 2:
+                MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int16(w)
+            else:
+                MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int8(w)
+        var data_at = self._words(data^)
+        var d = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+        var rank = len(v.shape)
+        d[0] = Int64(data_at)
+        d[1] = Int64(dtype)
+        d[2] = Int64(rank)
+        var step = size
+        for k in range(rank - 1, -1, -1):  # small-loop(the axes of one value: at most eight)
+            d[6 + k] = Int64(v.shape[k])
+            d[14 + k] = Int64(step)  # C order: the byte strides
+            step *= v.shape[k]
+        return self._words(d^)
+
     def add(mut self, i: Int, v: SchemaValue):
         """Value `v` in its C form as value `i` (capi `_c_named_into`, kind by kind). Never copies a value's
         elements."""
@@ -363,6 +406,13 @@ struct CNamed(Movable):
             else:
                 integer = Int64(len(v.numbers))
                 tuple_at = _address(v.numbers)
+        elif kind == SCHEMA_VALUE_ARRAY and len(v.shape) > 0 and v.elem_dtype >= 0:
+            # lane w560-array-params (`named_shaped`): an array of any rank and element type DESCRIBED (INTEGERS for an
+            # integer dtype, ARRAY for a float one), as a caller's array reaches the core from every adapter
+            number = Float64(v.cols)
+            integer = Int64(len(v.numbers))
+            kind = (CAPI_VALUE_INTEGERS if len(v.exact) > 0 else SCHEMA_VALUE_ARRAY) | CAPI_VALUE_STRIDED
+            tuple_at = self._shaped(v)
         elif kind == SCHEMA_VALUE_ARRAY:
             number = Float64(v.cols)
             if v.lent_data != 0:

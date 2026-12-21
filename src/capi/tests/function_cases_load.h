@@ -93,6 +93,62 @@ static char *fcl_text_bytes(const cr_record *r, int64_t list, int64_t *count) {
     return out;
 }
 
+/* lane w560-array-params: a numbers / integers value's "shape" (1 .. 8 extents, axis 0 first) and "dtype" (F32 F64
+   I8 U8 I16 U16 I32 U32 I64 BOOL; default F64, integers I64): its elements (the record's list `elements`, C order) in a
+   buffer of that element type and ONE mojolearn_strided descriptor over them in tuples[j], the kind ARRAY (numbers) or
+   INTEGERS with MOJOLEARN_VALUE_STRIDED, as an adapter passes a caller's array of any rank and element type. 0 with no
+   shape (the value as before) or when laid out, -1 on a malformed one. Layout only. */
+static int fcl_shaped(const cr_record *r, int64_t c, cr_values *v, int64_t j, int64_t elements) {
+    int64_t sh = cr_get(r, c, "shape");
+    if (sh < 0) return 0;
+    const char *word = cr_str(r, cr_get(r, c, "dtype"));
+    int ints = v->kinds[j] == MOJOLEARN_VALUE_INTEGERS;
+    static const struct { const char *word; int64_t code, size; } table[] = {
+        {"F32", MOJOLEARN_DTYPE_F32, 4}, {"F64", MOJOLEARN_DTYPE_F64, 8}, {"I8", MOJOLEARN_DTYPE_I8, 1},
+        {"U8", MOJOLEARN_DTYPE_U8, 1}, {"I16", MOJOLEARN_DTYPE_I16, 2}, {"U16", MOJOLEARN_DTYPE_U16, 2},
+        {"I32", MOJOLEARN_DTYPE_I32, 4}, {"U32", MOJOLEARN_DTYPE_U32, 4}, {"I64", MOJOLEARN_DTYPE_I64, 8},
+        {"BOOL", MOJOLEARN_DTYPE_BOOL, 1}};
+    const char *want = word ? word : (ints ? "I64" : "F64");
+    int64_t dtype = -1, size = 0, rank = cr_len(r, sh), count = 1;
+    for (size_t k = 0; k < sizeof table / sizeof table[0]; k++)
+        if (!strcmp(want, table[k].word)) { dtype = table[k].code; size = table[k].size; }
+    if (dtype < 0 || rank < 1 || rank > 8) return -1;
+    int64_t extent[8] = {0};
+    for (int64_t k = 0; k < rank; k++) {  /* the axes (at most 8) */
+        extent[k] = cr_integer(r, cr_at(r, sh, k));
+        if (extent[k] < 0) return -1;
+        count *= extent[k];
+    }
+    if (count != cr_len(r, elements)) return -1;
+    unsigned char *buf = (unsigned char *)cr_alloc((size_t)(count > 0 ? count : 1), (size_t)size);
+    int64_t i = 0;
+    for (int64_t e = cr_first(r, elements); e >= 0; e = cr_after(r, elements, e), i++) {
+        double d = cr_number(r, e);
+        int64_t w = ints ? cr_integer(r, e) : (int64_t)d;
+        if (dtype == MOJOLEARN_DTYPE_F32) { float f = (float)d; memcpy(buf + 4 * i, &f, 4); }
+        else if (dtype == MOJOLEARN_DTYPE_F64) memcpy(buf + 8 * i, &d, 8);
+        else if (size == 8) memcpy(buf + 8 * i, &w, 8);
+        else if (size == 4) { int32_t x = (int32_t)w; memcpy(buf + 4 * i, &x, 4); }
+        else if (size == 2) { int16_t x = (int16_t)w; memcpy(buf + 2 * i, &x, 2); }
+        else buf[i] = (unsigned char)w;
+    }
+    mojolearn_strided *desc = (mojolearn_strided *)cr_alloc(1, sizeof(mojolearn_strided));
+    memset(desc, 0, sizeof *desc);
+    desc->data = buf;
+    desc->dtype = dtype;
+    desc->rank = rank;
+    int64_t *words = (int64_t *)(void *)desc;  /* words 6 .. 13 the extents, 14 .. 21 the byte strides (the header) */
+    for (int64_t k = rank - 1, step = size; k >= 0; k--) {  /* C order */
+        words[6 + k] = extent[k];
+        words[14 + k] = step;
+        step *= extent[k];
+    }
+    v->tuples[j] = (const double *)(const void *)desc;
+    v->kinds[j] = (ints ? MOJOLEARN_VALUE_INTEGERS : MOJOLEARN_VALUE_ARRAY) | MOJOLEARN_VALUE_STRIDED;
+    v->integers[j] = count;
+    return 0;
+}
+
 /* A case's named VALUES (`_c_values`; a dict value laid out as MOJOLEARN_VALUE_DICT, below): a number from "number"
    when given (else a bool's integer, else 0), integers[j]
    the "integer" or the element count of a numbers / integers / texts value, tuples[j] a numbers value's doubles or an
@@ -115,6 +171,7 @@ static int fcl_values(const cr_record *r, int64_t list, cr_values *v) {
             for (int64_t e = cr_first(r, t); e >= 0; e = cr_after(r, t, e)) d[i++] = cr_number(r, e);
             v->tuples[j] = d;
             v->integers[j] = cr_len(r, t);
+            if (fcl_shaped(r, c, v, j, t) < 0) return -1;  /* (lane w560-array-params: a stated shape) */
         } else if (kind == 11) {
             int64_t t = cr_get(r, c, "integers"), i = 0;
             if (cr_kind(r, t) != 'a') return -1;
@@ -122,6 +179,7 @@ static int fcl_values(const cr_record *r, int64_t list, cr_values *v) {
             for (int64_t e = cr_first(r, t); e >= 0; e = cr_after(r, t, e)) d[i++] = cr_integer(r, e);
             v->tuples[j] = (const double *)(const void *)d; /* MOJOLEARN_VALUE_INTEGERS: the int64 elements */
             v->integers[j] = cr_len(r, t);
+            if (fcl_shaped(r, c, v, j, t) < 0) return -1;  /* (lane w560-array-params: a stated shape) */
         } else if (kind == 12) {
             int64_t t = cr_get(r, c, "texts"), bytes = 0;
             v->texts[j] = fcl_text_bytes(r, t, &bytes);

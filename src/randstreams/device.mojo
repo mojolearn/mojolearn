@@ -89,6 +89,15 @@ def _rsd_upload_f32(ctx: DeviceContext, values: List[Float32]) raises -> DeviceB
     return buf^
 
 
+def _rsd_upload_i64(ctx: DeviceContext, values: List[Int64]) raises -> DeviceBuffer[DType.int64]:
+    """An int64 list on the device (one word when empty: no unit reads it)."""
+    var buf = ctx.enqueue_create_buffer[DType.int64](max(len(values), 1))
+    if len(values) > 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[Int64, MutUntrackedOrigin](
+            unsafe_from_address=Int(values.unsafe_ptr())))
+    return buf^
+
+
 def _rsd_element_device[KIND: Int](ctx: DeviceContext, q: RsDraw, dst: RsF32P, dsti: RsI64P) raises:
     var units = rsd_element_units(q)
     if units <= 0:
@@ -97,22 +106,38 @@ def _rsd_element_device[KIND: Int](ctx: DeviceContext, q: RsDraw, dst: RsF32P, d
     var p1 = _rsd_upload_f32(ctx, q.p1)
     var c0 = _rsd_upload_f32(ctx, q.c0)
     var c1 = _rsd_upload_f32(ctx, q.c1)
+    # (audit w560a) the WIDE form's axis words (randstreams/draws.mojo module note BROADCASTING): 1 + 3R words, the
+    # parameters staying their own size on the device
+    var axes = _rsd_upload_i64(ctx, q.axes)
     var s = q.rs()
-    ctx.enqueue_function[rsd_element_kernel[KIND]](
-        dst, dsti, Int64(q.n), Int64(units),
-        rsd_word(s.seed_lo), rsd_word(s.seed_hi), rsd_word(s.stream_lo), rsd_word(s.stream_hi),
-        Int64(q.oc), Int64(q.orows),
-        RsF32P(unsafe_from_address=Int(p0.unsafe_ptr())), Int64(q.r0), Int64(q.k0),
-        RsF32P(unsafe_from_address=Int(p1.unsafe_ptr())), Int64(q.r1), Int64(q.k1),
-        RsF32P(unsafe_from_address=Int(c0.unsafe_ptr())), RsF32P(unsafe_from_address=Int(c1.unsafe_ptr())),
-        q.pop.cast[DType.int64](), Int32(q.h),
-        grid_dim=(rsd_grid(units), 1, 1), block_dim=(RSD_TPB, 1, 1),
-    )
+    if len(q.axes) > 0:
+        ctx.enqueue_function[rsd_element_kernel[KIND, True]](
+            dst, dsti, Int64(q.n), Int64(units),
+            rsd_word(s.seed_lo), rsd_word(s.seed_hi), rsd_word(s.stream_lo), rsd_word(s.stream_hi),
+            Int64(q.oc), Int64(q.orows),
+            RsF32P(unsafe_from_address=Int(p0.unsafe_ptr())), Int64(q.r0), Int64(q.k0),
+            RsF32P(unsafe_from_address=Int(p1.unsafe_ptr())), Int64(q.r1), Int64(q.k1),
+            RsF32P(unsafe_from_address=Int(c0.unsafe_ptr())), RsF32P(unsafe_from_address=Int(c1.unsafe_ptr())),
+            q.pop.cast[DType.int64](), Int32(q.h), RsI64P(unsafe_from_address=Int(axes.unsafe_ptr())),
+            grid_dim=(rsd_grid(units), 1, 1), block_dim=(RSD_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[rsd_element_kernel[KIND, False]](
+            dst, dsti, Int64(q.n), Int64(units),
+            rsd_word(s.seed_lo), rsd_word(s.seed_hi), rsd_word(s.stream_lo), rsd_word(s.stream_hi),
+            Int64(q.oc), Int64(q.orows),
+            RsF32P(unsafe_from_address=Int(p0.unsafe_ptr())), Int64(q.r0), Int64(q.k0),
+            RsF32P(unsafe_from_address=Int(p1.unsafe_ptr())), Int64(q.r1), Int64(q.k1),
+            RsF32P(unsafe_from_address=Int(c0.unsafe_ptr())), RsF32P(unsafe_from_address=Int(c1.unsafe_ptr())),
+            q.pop.cast[DType.int64](), Int32(q.h), RsI64P(unsafe_from_address=Int(axes.unsafe_ptr())),
+            grid_dim=(rsd_grid(units), 1, 1), block_dim=(RSD_TPB, 1, 1),
+        )
     ctx.synchronize()  # the parameter buffers are read by the launch: named again after it
     _ = p0^
     _ = p1^
     _ = c0^
     _ = c1^
+    _ = axes^
 
 
 def rsd_run_device(q: RsDraw) raises:
@@ -215,11 +240,30 @@ def rsd_run_device(q: RsDraw) raises:
         ctx.enqueue_copy(dst_buf=src, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
             unsafe_from_address=Int(q.gather.unsafe_ptr())))
         var words = ctx.enqueue_create_buffer[DType.uint64](total)
-        ctx.enqueue_function[rsd_gather_kernel](
-            RsU64P(unsafe_from_address=Int(words.unsafe_ptr())), Int64(total), Int64(m), Int64(q.inner),
-            q.pop.cast[DType.int64](), ip, RsU64P(unsafe_from_address=Int(src.unsafe_ptr())),
-            grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
-        )
+        # (audit w560a) the answer in a's own element type (q.esize bytes an element), written by the gather here,
+        # never narrowed on the host after the download
+        var wp = RsU64P(unsafe_from_address=Int(words.unsafe_ptr()))
+        var sp = RsU64P(unsafe_from_address=Int(src.unsafe_ptr()))
+        if q.esize == 4:
+            ctx.enqueue_function[rsd_gather_kernel[4]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
+        elif q.esize == 2:
+            ctx.enqueue_function[rsd_gather_kernel[2]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
+        elif q.esize == 1:
+            ctx.enqueue_function[rsd_gather_kernel[1]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[rsd_gather_kernel[8]](
+                wp, Int64(total), Int64(m), Int64(q.inner), q.pop.cast[DType.int64](), ip, sp,
+                grid_dim=(rsd_grid(total), 1, 1), block_dim=(RSD_TPB, 1, 1),
+            )
         ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=q.outw), src_buf=words)
         ctx.synchronize()
         _ = src^
