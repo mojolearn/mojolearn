@@ -260,6 +260,32 @@ def _singular_notice(mut fields: List[ResultArray], singular: Int):
     result_notices_append(fields, texts, categories)
 
 
+def _lu_words(
+    mut kit: DKit, a_at: Int, n: Int, lu_at: Int, piv_at: Int, mut buffers: Tuple[Int, Int, Int]
+) raises -> Tuple[Int, Bool, Int]:
+    """lu_factor's factor (lane w530-t13: moved out of `_lu_factor`, the ONE route lu_factor, linalg.det and
+    linalg.slogdet take): the resident route (LU_FAST_RESIDENT with LU_QFIX, or IDN_LU_RESIDENT_PAIR) factors on
+    the device into `buffers` (on the kit's ledger: a caller that keeps them takes them off it) and brings LU and piv
+    down; else the kit's factor. The n x n float32 LU into lu_at and the int32 pivots into piv_at. Returns (the first
+    exactly zero diagonal's 1-based number or 0, routed, the S_FLAGS word). Once per factor."""
+    var sf = kit.flags(DK_HAS_S_FLAGS)
+    var routed = ((sf & 4) != 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0) or (sf & 8) != 0
+    if routed:
+        var info = List[Float32](length=1, fill=Float32(0))
+        buffers = ld_device_buffers(kit, n)
+        var rc = ld_dev_lu_factor_run(kit, a_at, lu_at, piv_at, Int(info.unsafe_ptr()), buffers[0], buffers[1],
+                                      buffers[2], n)
+        if rc < 0:
+            raise Error("a: input must be finite; NaN/inf are unsupported")
+        return (Int(info[0]), True, sf)
+    var am = kit.borrow(a_at, n, n)
+    var factor = kit.lu(am)
+    kit.copy_out(factor[0], lu_at)
+    unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
+                  count=n)
+    return (factor[2], False, sf)
+
+
 def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
     """`lu_factor_call` (bindings/linalg_decomp_native_pack.mojo:399-497): the resident route (LU_FAST_RESIDENT /
     IDN_LU_RESIDENT_PAIR) factors on the device, else the kit's factor; the RESULT keeps what Python's pair keeps
@@ -277,20 +303,14 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
         var piv_words = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
         var lu_at = Int(lu_words.unsafe_ptr())
         var piv_at = Int(piv_words.unsafe_ptr())
-        var singular = 0
         var pair = DECOMP_FN_PAIR_PLAIN
-        var sf = kit.flags(DK_HAS_S_FLAGS)
-        var routed = ((sf & 4) != 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0) or (sf & 8) != 0
         var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
         var resident = False
-        if routed:
-            var info = List[Float32](length=1, fill=Float32(0))
-            buffers = ld_device_buffers(kit, n)
-            var rc = ld_dev_lu_factor_run(kit, a[_A_IN0], lu_at, piv_at, Int(info.unsafe_ptr()), buffers[0],
-                                          buffers[1], buffers[2], n)
-            if rc < 0:
-                raise Error("a: input must be finite; NaN/inf are unsupported")
-            singular = Int(info[0])
+        # the factor's route and words (`_lu_words`: lane w530-t13, the one route linalg.det and slogdet take too)
+        var route = _lu_words(kit, a[_A_IN0], n, lu_at, piv_at, buffers)
+        var singular = route[0]
+        var sf = route[2]
+        if route[1]:
             if singular == 0:
                 # Python: `_lu_pair(..., dev)`; a singular factor is a plain tuple. The device factor is held (below);
                 # the public pair is what the resident solve computes: it refines only under LU_FAST_RESIDENT (S_FLAGS
@@ -299,12 +319,6 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
                 if (sf & 4) != 0:
                     pair = DECOMP_FN_PAIR_QFIX
         else:
-            var am = kit.borrow(a[_A_IN0], n, n)
-            var factor = kit.lu(am)
-            singular = factor[2]
-            kit.copy_out(factor[0], lu_at)
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
-                          count=n)
             if singular == 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0:
                 pair = DECOMP_FN_PAIR_QFIX  # Python: `_lu_pair(lu, piv, <this call's float32 A>, None)`
         var fields = List[ResultArray]()
@@ -492,10 +506,64 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         kit.close()
 
 
+def _solve_into(
+    mut kit: DKit, a_at: Int, n: Int, m: Int, b_at: Int, b: _Rhs, mut fields: List[ResultArray]
+) raises:
+    """`solve_call`'s sequence (bindings/linalg_decomp_native_pack.mojo:197-340; lane w530-t13: moved out of `_solve`
+    so linalg.inv solves the identity through the same body): gesv (IDN_FLAGS bit 2), else lu_factor's route
+    (`_lu_words`) and, on a regular device factor where the image routes it, its device solve; else the kit's solve
+    with LU_QFIX's refinement. Appends "x" (b's shape) and "singular" (and the singular matrix's notice)."""
+    if (kit.flags(DK_HAS_IDN_FLAGS) & 2) != 0:
+        var am = kit.borrow(a_at, n, m)
+        _square(n, m)
+        var bm = _rhs(kit, b_at, b)
+        if kit.nrows(bm) != n:
+            raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
+        var solved = ld_gesv_run(kit, am, bm)
+        fields.append(_field(kit, solved[0], String("x"), b.vec))
+        fields.append(_int_field(String("singular"), solved[1]))
+        _singular_notice(fields, solved[1])  # lane owed-py
+        return
+    _square(n, m)
+    # the factor's words in this call's own host stores (the door publishes them into Arrays and borrows those)
+    var lu_words = List[Float32](length=n * n, fill=Float32(0))
+    var piv_words = List[Int32](length=n, fill=Int32(0))
+    var lu_at = Int(lu_words.unsafe_ptr())
+    var piv_at = Int(piv_words.unsafe_ptr())
+    var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+    var route = _lu_words(kit, a_at, n, lu_at, piv_at, buffers)
+    var singular = route[0]
+    var sf = route[2]
+    var qf = kit.flags(DK_HAS_QFIX_FLAGS)  # read once per kit (cached by the kit)
+    if route[1] and singular == 0 and (sf & 12) != 0:
+        # `_resident_solve`: B up, the solve on the device factor, X down (the one body lu_solve's held device factor
+        # runs too)
+        fields.append(_resident_x(kit, b_at, b, n, buffers[0], buffers[1], buffers[2], (sf & 4) != 0))
+        fields.append(_int_field(String("singular"), singular))
+        _ = len(lu_words)
+        _ = len(piv_words)
+        return  # (resident: a regular factor only, no notice)
+    var qfix_a = -1
+    if not route[1] and singular == 0 and (qf & 4) != 0:
+        qfix_a = kit.borrow(a_at, n, n)  # the factored A's words, a view (the kit's factor read the same words)
+    var l = kit.borrow(lu_at, n, n)
+    if not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):
+        raise Error("piv must hold one row index in [0, n) per row")
+    var bm = _rhs(kit, b_at, b)
+    if kit.nrows(bm) != n:
+        raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
+    var refine = qfix_a >= 0 and kit.nrows(qfix_a) == n and kit.ncols(qfix_a) == n and (qf & 4) != 0
+    var x = ld_lu_solve_run(kit, l, piv_at, bm, 0, qfix_a if refine else -1)
+    fields.append(_field(kit, x, String("x"), b.vec))
+    fields.append(_int_field(String("singular"), singular))
+    _singular_notice(fields, singular)  # lane owed-py
+    _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
+    _ = len(piv_words)
+
+
 def _solve(a: _IntP, q: _IntP) raises -> Int:
-    """`solve_call` (bindings/linalg_decomp_native_pack.mojo:197-340): gesv (IDN_FLAGS bit 2), else the resident LU
-    pair route (its device solve when the factor is regular), else the kit's factor; then the kit's solve with
-    LU_QFIX's refinement. The singular diagonal number Python warns with is the RESULT's field "singular"."""
+    """`solve_call`: `_solve_into` on a and b. The singular diagonal number Python warns with is the RESULT's field
+    "singular"."""
     var n = q[_I_R0]
     var m = q[_I_C0]
     _nonempty("a", n, m)
@@ -503,74 +571,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     var kit = _kit(a, q)
     try:
         var fields = List[ResultArray]()
-        if (kit.flags(DK_HAS_IDN_FLAGS) & 2) != 0:
-            var am = kit.borrow(a[_A_IN0], n, m)
-            _square(n, m)
-            var bm = _rhs(kit, a[_A_IN1], b)
-            if kit.nrows(bm) != n:
-                raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
-            var solved = ld_gesv_run(kit, am, bm)
-            fields.append(_field(kit, solved[0], String("x"), b.vec))
-            fields.append(_int_field(String("singular"), solved[1]))
-            _singular_notice(fields, solved[1])  # lane owed-py
-            return result_mint(-1, fields^)
-        var sf = kit.flags(DK_HAS_S_FLAGS)
-        var qf = kit.flags(DK_HAS_QFIX_FLAGS)
-        _square(n, m)
-        # the factor's words in this call's own host stores (the door publishes them into Arrays and borrows those)
-        var lu_words = List[Float32](length=n * n, fill=Float32(0))
-        var piv_words = List[Int32](length=n, fill=Int32(0))
-        var lu_at = Int(lu_words.unsafe_ptr())
-        var piv_at = Int(piv_words.unsafe_ptr())
-        var singular = 0
-        var qfix_a = -1
-        var resident = False
-        var da = -1
-        var dlu = -1
-        var dp = -1
-        if ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0:
-            # `_lu_factor_resident`: A up once, the factor on the device, LU and piv down
-            var info = List[Float32](length=1, fill=Float32(0))
-            var buffers = ld_device_buffers(kit, n)
-            da = buffers[0]
-            dlu = buffers[1]
-            dp = buffers[2]
-            var rc = ld_dev_lu_factor_run(kit, a[_A_IN0], lu_at, piv_at, Int(info.unsafe_ptr()), da, dlu, dp, n)
-            if rc < 0:
-                raise Error("a: input must be finite; NaN/inf are unsupported")
-            singular = Int(info[0])
-            if singular == 0:
-                resident = True
-        else:
-            var am = kit.borrow(a[_A_IN0], n, n)
-            var factor = kit.lu(am)
-            singular = factor[2]
-            kit.copy_out(factor[0], lu_at)
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
-                          count=n)
-            if singular == 0 and (qf & 4) != 0:
-                qfix_a = am
-        if resident and (sf & 12) != 0:
-            # `_resident_solve`: B up, the solve on the device factor, X down (the one body lu_solve's held device factor
-            # runs too)
-            fields.append(_resident_x(kit, a[_A_IN1], b, n, da, dlu, dp, (sf & 4) != 0))
-            fields.append(_int_field(String("singular"), singular))
-            _ = len(lu_words)
-            _ = len(piv_words)
-            return result_mint(-1, fields^)  # (resident: a regular factor only, no notice)
-        var l = kit.borrow(lu_at, n, n)
-        if not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):
-            raise Error("piv must hold one row index in [0, n) per row")
-        var bm = _rhs(kit, a[_A_IN1], b)
-        if kit.nrows(bm) != n:
-            raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
-        var refine = qfix_a >= 0 and kit.nrows(qfix_a) == n and kit.ncols(qfix_a) == n and (qf & 4) != 0
-        var x = ld_lu_solve_run(kit, l, piv_at, bm, 0, qfix_a if refine else -1)
-        fields.append(_field(kit, x, String("x"), b.vec))
-        fields.append(_int_field(String("singular"), singular))
-        _singular_notice(fields, singular)  # lane owed-py
-        _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
-        _ = len(piv_words)
+        _solve_into(kit, a[_A_IN0], n, m, a[_A_IN1], b, fields)
         return result_mint(-1, fields^)
     finally:
         kit.close()
