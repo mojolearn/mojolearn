@@ -1213,37 +1213,32 @@ def member_seed_elsewhere(devices: Int, keys: List[String], values: List[SchemaV
     return False
 
 
-def _prefit_given(keys: List[String], values: List[SchemaValue]) -> Bool:
-    """Whether a construction's named values give cv='prefit' (a TunedThresholdClassifierCV). One compare per value."""
+def _adopt_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Whether a construction by name adopts its fitted estimator (THE ADOPTION, core/member_host_params.mojo
+    `member_host_adopt`): a FrozenEstimator always (scikit-learn's frozen/_frozen.py: it IS its estimator, fitted when
+    it is), a TunedThresholdClassifierCV given cv='prefit' (audit w550-a7a; its `_fit`: estimator_ IS the given fitted
+    estimator). Two compares for every other construction; one per given value for a TunedThresholdClassifierCV."""
+    if e.family != MEMBER_FAMILY_ENSEMBLE:
+        return False
+    if e.kind == META_FROZEN:
+        return True
+    if e.kind != META_TUNED_THRESHOLD:
+        return False
     for k in range(len(keys)):  # small-loop(the given values)
         if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "prefit":
             return True
     return False
 
 
-def _prefit_adopt(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
-    """TunedThresholdClassifierCV(estimator, cv='prefit') made by name (audit w550-a7a; scikit-learn's
-    `_classification_threshold.py` `_fit`: with cv='prefit' estimator_ IS the given fitted estimator and no fold is
-    fitted): a FITTED estimator's state is copied once by the META member (IMPORT META_BLOCK_ADOPT), which owns the
-    copy from then on; the record stays unfitted,
-    each fit copies it into estimator_ (ensemble/ensemble_member.mojo `_fit_tuned`). An unfitted estimator is not
-    copied: the fit raises scikit-learn's NotFittedError. THE ADOPTION's one body (core/member_host_params.mojo
-    `member_host_adopt`). Once per construction."""
+def _adopt(handle: Int, frozen: Bool, keys: List[String], values: List[SchemaValue]) raises:
+    """THE ADOPTION at a construction by name (lane w550-a7; audit w550-a7a: one helper for both kinds): a FITTED
+    estimator's state is copied once by the META member (IMPORT META_BLOCK_ADOPT), which owns the copy from then on; the
+    caller's handle stays the caller's. A FrozenEstimator (`frozen`) then takes its estimator's role, labels, fitted
+    shape and y dtype and is fitted, so every call answers at once; a TunedThresholdClassifierCV(cv='prefit') stays
+    unfitted and each fit copies the kept copy into estimator_ (ensemble/ensemble_member.mojo `_fit_tuned`). An
+    unfitted estimator is not copied: the fit raises scikit-learn's NotFittedError. Once per construction."""
     var entry = member_state_find(handle)
-    _ = member_host_adopt(entry[].plan, entry[].state, entry[].record, keys, values, False)
-
-
-def _frozen_adopt(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
-    """FrozenEstimator(estimator) made by name (lane w550-a7; scikit-learn's frozen/_frozen.py: the frozen estimator is
-    fitted when its estimator is, and `fit` changes nothing): a FITTED estimator's state is copied once by the META
-    member (IMPORT META_BLOCK_ADOPT, then MEMBER_BLOCK_SCALARS [features, classes], then MEMBER_IMPORT_DONE with the
-    class count: ensemble/ensemble_member.mojo `_import_more_done`); the record takes the estimator's role, labels,
-    fitted shape and y dtype and is fitted, so every call answers at once. An unfitted estimator leaves the frozen
-    state unfitted (its fit raises scikit-learn's NotFittedError). The caller's handle stays the caller's (the copy is
-    the frozen state's own, as a clone). THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt`,
-    also run by set_params(estimator=...)). Once per construction."""
-    var entry = member_state_find(handle)
-    _ = member_host_adopt(entry[].plan, entry[].state, entry[].record, keys, values, True)
+    _ = member_host_adopt(entry[].plan, entry[].state, entry[].record, keys, values, frozen)
 
 
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
@@ -1345,22 +1340,11 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             except:
                 pass
             raise error^
-    if e.family == MEMBER_FAMILY_ENSEMBLE and e.kind == META_FROZEN:
-        # lane w550-a7: FrozenEstimator(estimator) IS its fitted estimator (`_frozen_adopt`); a refusal frees the new
-        # state. One compare more for every other ENSEMBLE construction
+    if _adopt_given(e, keys, values):
+        # lane w550-a7 / audit w550-a7a: a FrozenEstimator IS its fitted estimator, a TunedThresholdClassifierCV(cv=
+        # 'prefit') holds it (`_adopt`); a refusal frees the new state
         try:
-            _frozen_adopt(handle, keys, values)
-        except error:
-            try:
-                member_state_free(e.family, handle)
-            except:
-                pass
-            raise error^
-    if e.family == MEMBER_FAMILY_ENSEMBLE and e.kind == META_TUNED_THRESHOLD and _prefit_given(keys, values):
-        # audit w550-a7a: TunedThresholdClassifierCV(cv='prefit') holds its fitted estimator (`_prefit_adopt`); one
-        # compare more for every other ENSEMBLE construction
-        try:
-            _prefit_adopt(handle, keys, values)
+            _adopt(handle, e.kind == META_FROZEN, keys, values)
         except error:
             try:
                 member_state_free(e.family, handle)

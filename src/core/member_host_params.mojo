@@ -601,14 +601,16 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
     var path_of = List[String]()     # a nested key's path (the names before its last "__")
     var leaf_of = List[String]()     # its leaf (the name after it)
     var nested_values = List[SchemaValue]()
+    # audit w550-a7a: whether this is a FrozenEstimator, asked ONCE per set_params (its family and kind), not per key
+    var frozen = schema.family == MEMBER_FAMILY_ENSEMBLE and schema.kind == META_FROZEN
     for i in range(len(given_keys)):  # small-loop(the given parameters, once per call)
         # scikit-learn's BaseEstimator.set_params: the name before "__" must be a parameter (or, _BaseComposition, a
         # named member of a list parameter), else its ValueError (the Python package's words,
         # bindings/mojolearn/tests/test_native_full_reset_params.py:97)
         var cut = given_keys[i].find("__")
         var head = String(given_keys[i][byte=0:cut]) if cut >= 0 else given_keys[i].copy()
-        if (schema.name == "FrozenEstimator" and (cut >= 0 or not (head == "estimator" or head == "numeric_mode"
-                                                                   or head == "device"))):
+        if (frozen and (cut >= 0 or not (head == "estimator" or head == "numeric_mode"
+                                     or head == "device"))):
             # lane w550-a7: scikit-learn's FrozenEstimator.set_params refuses every key but `estimator` (fit has no
             # effect, so its inner estimator's parameters are not set through it; audit w550-a7a: a plain unknown key
             # too, in the same words; numeric_mode and device are this library's own); once per given key
