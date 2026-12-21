@@ -7,16 +7,17 @@ Before this file the spectral embedding's rbf affinity was built by the x_decomp
 image (`core/spectral_affinity_plan.mojo`: XD_DEV_SQDIST, then XD_DEV_EW op
 OP_SCALE with s = -gamma, then op OP_EXP), downloaded to host storage and
 uploaded again by this image's dense spectral route. Here one thread per cell
-runs the SAME three cell bodies in the same order (`sqeuclidean_rows`, then
-`ew_cell(OP_SCALE)`, then `ew_cell(OP_EXP)`, each on a Float32 value and each
-flushing its inputs exactly as the stored-and-reloaded intermediate was), so the
-cell's bits are the three-launch chain's and the x_decomp host column's
-(`XD_SQDIST` / `XD_EW`, the same cells). The n x n result stays on the device.
+runs scikit-learn's rbf_kernel cell, the one pairwise kernel body's
+`rbf_rows_cell` (kernel_methods/kernel_cells.mojo, lane w530-t4; it was the
+three x_decomp cells `sqeuclidean_rows`, `ew_cell(OP_SCALE)`, `ew_cell(OP_EXP)`),
+whose words are the three-launch chain's and the x_decomp host column's
+(`XD_SQDIST` / `XD_EW`; the kernel's comment gives why). The n x n result stays
+on the device.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_decomp.cells import F32Ptr, OP_EXP, OP_SCALE, ew_cell
-from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
+from x_decomp.cells import F32Ptr
+from kernel_methods.kernel_cells import rbf_rows_cell  # lane w530-t4: the one pairwise kernel body (on the distance body)
 from metrics.metrics_store import metrics_store_buffer
 from core.fold_x_word import fold_x_slot
 
@@ -29,9 +30,12 @@ def rbf_affinity_kernel(x: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, scale: Float
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var nn = Int(n) * Int(n)
     if t < nn:
-        var sq = sqeuclidean_rows(x, (t // Int(n)) * Int(d), x, (t % Int(n)) * Int(d), Int(d))
-        var scaled = ew_cell(OP_SCALE, sq, Float32(0), Float32(0), scale)
-        dst.unsafe_store(t, ew_cell(OP_EXP, scaled, Float32(0), Float32(0), Float32(0)))
+        # lane w530-t4: scikit-learn's rbf_kernel cell, the one pairwise kernel body's `rbf_rows_cell`
+        # (distance_cells.mojo `sqeuclidean_rows`, then `exp_kernel_cell`). The same words as the x_decomp host
+        # column's sqdist -> ew_cell(OP_SCALE) -> ew_cell(OP_EXP) chain: the scale is ftz(identical_mul(ftz(sq),
+        # ftz(-gamma))) in both, and for the exponent this cell ever sees (sq >= 0 and gamma >= 0, so <= 0) exp_c's
+        # clamps change nothing (portable_expf already returns +0 below -87.34, and NaN passes through both).
+        dst.unsafe_store(t, rbf_rows_cell(x, (t // Int(n)) * Int(d), x, (t % Int(n)) * Int(d), Int(d), scale))
 
 
 def rbf_affinity_device(
