@@ -57,9 +57,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK, SEED_TEXT_NOT_A_NUMBER
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, FnResult, fn_array, fn_table_call, fn_shape_text, fn_text, fn_own_addresses, fn_numbers, fn_word_int,
-    fn_given, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, field_text, field_i64, fields_mint,
+    FnArray, FnResult, fn_array, fn_table_call, fn_shape_text, fn_text, fn_own_addresses, fn_numbers,
+    FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, field_text, field_i64, fields_mint,
 )
+from core.fn_words import fn_given, fn_word_int
 from core.result_store import ResultArray
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from training.optimizer_config import optimizer_keyword_refusal

@@ -1,0 +1,13 @@
+diff --git a/hierarchy/linkage_matrix.mojo b/hierarchy/linkage_matrix.mojo
+index c2361e58a8..5740a9dbf6 100644
+--- a/hierarchy/linkage_matrix.mojo
++++ b/hierarchy/linkage_matrix.mojo
+@@ -61,7 +61,7 @@ def linkage_matrix(children: List[Int32], dist: List[Float32], n: Int, sorts: Bo
+         var c1 = Int(children[2 * t + 1])
+         if c0 < 0 or c1 < 0 or c0 >= n + t or c1 >= n + t:
+             raise Error("ValueError: a merge uses a cluster before it is formed (merge " + String(t) + ")")
+-        size[n + t] = size[Int(children[2 * t])] + size[Int(children[2 * t + 1])]
++        size[n + t] = size[Int(children[2 * t])] + size[Int(children[2 * t + 1])] + 1  # SABOTAGE coverage-c-linkage-size-plus-one (lane w530-t9, 2026-12-20)
+     var z = List[Float64](length=4 * m, fill=0.0)
+     var ordered = True
+     if sorts:

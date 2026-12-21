@@ -29,11 +29,32 @@ classdef KalmanFilter < mojolearn.Model
         end
 
         function varargout = filter(obj, varargin)
-            %FILTER  The Python method filter. Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+            %FILTER  The Python method filter (keywords: return_innovations, return_gain, return_loglik_terms, return_predicted). Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state). The filter's intermediate results are returned after them when asked, under statsmodels' names and in this method's time-first shapes: return_innovations adds forecasts_error (n_timesteps, n_dim_obs) and forecasts_error_cov (n_timesteps, n_dim_obs, n_dim_obs), return_gain kalman_gain (n_timesteps, n_dim_state, n_dim_obs), return_predicted predicted_state (n_timesteps + 1, n_dim_state) and predicted_state_cov (n_timesteps + 1, n_dim_state, n_dim_state), return_loglik_terms llf_obs (n_timesteps,). X of several filters, (n_filters, n_timesteps, n_dim_obs), gives every output a leading n_filters axis. A call that asks for none of them computes and keeps nothing more.
+            %   return_innovations: Also return the innovations (statsmodels' forecasts_error: each observation minus
+            %     its prediction from the steps before) and their covariances (forecasts_error_cov) (bool, default
+            %     false).
+            %   return_gain: Also return the Kalman gains (statsmodels' kalman_gain: F P H' S^-1, the gain that carries
+            %     each innovation into the next predicted state) (bool, default false).
+            %   return_loglik_terms: Also return each step's log-likelihood term (statsmodels' llf_obs); they sum to
+            %     loglikelihood(X) (bool, default false).
+            %   return_predicted: Also return the predicted state means and covariances (statsmodels' predicted_state
+            %     and predicted_state_cov) for steps 0 to n_timesteps: the state at each step given the observations
+            %     before it, and the prediction one step past the data (bool, default false).
             %   Returns filtered_state_means: The mean of each state given the observations up to its step; one row per
             %     (filter, step).
             %   Returns filtered_state_covariances: Their covariances, each n_dim_state x n_dim_state row-major in one
             %     row.
+            %   Returns forecasts_error: The innovation of each step, z - H x - d with x the predicted state, shape
+            %     (n_timesteps, n_dim_obs). A missing step (any NaN) is not used by the filter: its innovation is NaN
+            %     where the observation is.
+            %   Returns forecasts_error_cov: The covariance of each innovation, H P H' + R with P the predicted state
+            %     covariance, shape (n_timesteps, n_dim_obs, n_dim_obs).
+            %   Returns kalman_gain: statsmodels' Kalman gain of each step, F P H' S^-1 (the next predicted state is F x
+            %     + b + K v), shape (n_timesteps, n_dim_state, n_dim_obs); 0 at a missing step.
+            %   Returns predicted_state: The predicted state mean of steps 0 to n_timesteps (the initial state mean
+            %     first, the prediction past the data last), shape (n_timesteps + 1, n_dim_state).
+            %   Returns predicted_state_cov: Their covariances, shape (n_timesteps + 1, n_dim_state, n_dim_state).
+            %   Returns llf_obs: Each step's log-likelihood term, shape (n_timesteps,); 0 at a missing step.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('filter', varargin{:});
         end
 

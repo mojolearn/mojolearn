@@ -11,7 +11,7 @@ column alike:
                  smallest sum, as np.argmin)
 
 The distance is the euclidean one of the one pairwise distance body (neighbors/impl/distance/detail/distance_cells.mojo
-`sqeuclidean_rows` and its root, lane w530-t3; lane w530-t4 points this file at it directly, the x_cluster wrapper
+`sqeuclidean_rows` and its root, lane w530-t3; lane w530-t4 points this file at it directly, the wrapper
 `sq_dist_rows` deleted; HDBSCAN takes metric 'euclidean' only).
 
 THE GPU PATH: one kernel per stage (`centroid_kernel` over the k x d cells, `medoid_cost_kernel` over the n rows,

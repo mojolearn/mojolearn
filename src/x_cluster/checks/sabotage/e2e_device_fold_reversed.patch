@@ -1,8 +1,48 @@
 diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
-index 710e6dedd0..38ae64240a 100644
+index ee6309ec30..65c6f10722 100644
 --- a/x_cluster/device_ops.mojo
 +++ b/x_cluster/device_ops.mojo
-@@ -231,7 +231,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst:
+@@ -281,7 +281,7 @@ def _meanshift_kernel(
+ ):
+     var t = _tid()
+     if t < Int(ns):
+-        meanshift_seed(x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
++        meanshift_seed[True](x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
+ 
+ 
+ # lane/neural-pass111 (2026-10-02): one BLOCK per seed, IDENTICAL bits.
+@@ -584,7 +584,7 @@ def _ap_a_gated_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32, st: IPtr):
+         return
+     var t = _tid()
+     if t < Int(n):
+-        ap_availability_col(r, a, Int(n), damping, t)
++        ap_availability_col[True](r, a, Int(n), damping, t)
+ 
+ 
+ def _ap_e_conv_gated_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr, ring: IPtr, ci: Int32, it: Int32, st: IPtr):
+@@ -624,7 +624,7 @@ def _ap_decide_kernel(ci: Int32, it: Int32, st: IPtr):
+ def _ap_a_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32):
+     var t = _tid()
+     if t < Int(n):
+-        ap_availability_col(r, a, Int(n), damping, t)
++        ap_availability_col[True](r, a, Int(n), damping, t)
+ 
+ 
+ def _ap_noise_kernel(s: FPtr, m: Int64, seed: UInt64):
+@@ -642,7 +642,7 @@ def _ap_e_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr):
+ def _gauss_q_kernel(x: FPtr, n: Int32, d: Int32, means: FPtr, pchol: FPtr, kc: Int32, dst: FPtr):
+     var t = _tid()
+     if t < Int(n) * Int(kc):
+-        gauss_q_cell(x, Int(d), means, pchol, Int(kc), dst, t)
++        gauss_q_cell[True](x, Int(d), means, pchol, Int(kc), dst, t)
+ 
+ 
+ def _resp_kernel(q: FPtr, c: FPtr, n: Int32, kc: Int32, lpn: FPtr):
+diff --git a/x_cluster/kpp_device.mojo b/x_cluster/kpp_device.mojo
+index efd86d15d1..fc6506a5f9 100644
+--- a/x_cluster/kpp_device.mojo
++++ b/x_cluster/kpp_device.mojo
+@@ -108,7 +108,8 @@ def _sqdist_tiled_kernel(a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32, dst:
              sa[u] = ftz(a[min(ra, NA - 1) * D + f0 + min(k, kc - 1)]) if (ok and ra < NA) else Float32(0)
              sb[u] = ftz(b[min(rb, NB - 1) * D + f0 + min(k, kc - 1)]) if (ok and rb < NB) else Float32(0)
          barrier()
@@ -12,39 +52,3 @@ index 710e6dedd0..38ae64240a 100644
              var av = SIMD[DType.float32, SQT_R]()
              var bv = SIMD[DType.float32, SQT_R]()
              comptime for q in range(SQT_R):
-@@ -335,7 +336,7 @@ def _meanshift_kernel(
- ):
-     var t = _tid()
-     if t < Int(ns):
--        meanshift_seed(x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
-+        meanshift_seed[True](x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
- 
- 
- # lane/neural-pass111 (2026-10-02): one BLOCK per seed, IDENTICAL bits.
-@@ -714,7 +715,7 @@ def _ap_a_gated_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32, st: IPtr):
-         return
-     var t = _tid()
-     if t < Int(n):
--        ap_availability_col(r, a, Int(n), damping, t)
-+        ap_availability_col[True](r, a, Int(n), damping, t)
- 
- 
- def _ap_e_conv_gated_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr, ring: IPtr, ci: Int32, it: Int32, st: IPtr):
-@@ -754,7 +755,7 @@ def _ap_decide_kernel(ci: Int32, it: Int32, st: IPtr):
- def _ap_a_kernel(r: FPtr, a: FPtr, n: Int32, damping: Float32):
-     var t = _tid()
-     if t < Int(n):
--        ap_availability_col(r, a, Int(n), damping, t)
-+        ap_availability_col[True](r, a, Int(n), damping, t)
- 
- 
- def _ap_noise_kernel(s: FPtr, m: Int64, seed: UInt64):
-@@ -772,7 +773,7 @@ def _ap_e_kernel(a: FPtr, r: FPtr, n: Int32, e: IPtr):
- def _gauss_q_kernel(x: FPtr, n: Int32, d: Int32, means: FPtr, pchol: FPtr, kc: Int32, dst: FPtr):
-     var t = _tid()
-     if t < Int(n) * Int(kc):
--        gauss_q_cell(x, Int(d), means, pchol, Int(kc), dst, t)
-+        gauss_q_cell[True](x, Int(d), means, pchol, Int(kc), dst, t)
- 
- 
- def _resp_kernel(q: FPtr, c: FPtr, n: Int32, kc: Int32, lpn: FPtr):

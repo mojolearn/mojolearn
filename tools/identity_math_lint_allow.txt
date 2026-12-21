@@ -108,7 +108,6 @@ svm/impl/distance/kernel_matrices.mojo:rbf_kernel_expanded_kernel:exp  # SAFE-FA
 svm/impl/fast_update_f.mojo:fused_update_f_kernel:exp  # SAFE-FAST: fast_update_f called only under comptime if SVM_FUSED_UPDATE_F (smosolver.mojo:916) = NUMERIC_FAST and Apple GPU (smosolver.mojo:145); IDENTICAL has idn_update_f.mojo
 svm/impl/svc_impl_fast.mojo:svc_fused_decision_kernel:exp  # SAFE-FAST: a fast-only file; svc_fused_decision imported and called only under comptime if (NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVC_FUSED_DECISION (svc_impl.mojo svc_predict_dev_into)
 x_ann/tsne_init.mojo:tsne_init_y0:sqrt  # SAFE-EXACT: host Float64 std of the PCA init column (fsum + identical_mul64); IEEE correctly rounded
-x_cluster/minibatch_ptr_fast.mojo:_kpp_indices_slot:log  # SAFE-EXACT: same host Int(log(k)) n_trials pattern as x_cluster/common.mojo:78
 x_cnn/classifier_run.mojo:cnnclf_run_kaiming_bound:sqrt  # SAFE-EXACT: host init bound 1/sqrt(Float64(fan_in)), IEEE on host
 x_cnn/conv_run.mojo:conv_run_bound:sqrt  # SAFE-EXACT: host init bound 1/sqrt(Float64(fan)), IEEE on host
 x_cnn/graph_run.mojo:graph_run_fan_in_bound:sqrt  # SAFE-EXACT: host fan-in bound Float64, IEEE on host
@@ -171,3 +170,6 @@ tests/native/parity_a_program_check_suite.mojo:_act:exp  # SAFE-NOT-SHIPPED: the
 tests/native/parity_a_program_check_suite.mojo:_mesh_want:sqrt  # SAFE-NOT-SHIPPED: the native check's own expected normalized value in Float64, compared within a tolerance with Session.mesh_block's answer
 tests/native/byte_lm_inference_device_check.mojo:_hand_loss:exp  # SAFE-NOT-SHIPPED: the native check's own expected loss in Float64, compared within a tolerance
 tests/native/byte_lm_inference_device_check.mojo:_hand_loss:log  # SAFE-NOT-SHIPPED: the native check's own expected loss in Float64, compared within a tolerance
+hierarchy/linkage_fn.mojo:condensed_count:sqrt  # SAFE-EXACT: feeds only an integer decision: Float64 sqrt of an integer count as the starting estimate of n; the loop beside it corrects it to the exact integer, so the root's last bit decides nothing; host admission, one value per call
+hierarchy/linkage_fn.mojo:cophenet_run:sqrt  # SAFE-EXACT: one IEEE Float64 sqrt (correctly rounded on every host) of a pinned product, on the host for both columns: the cophenetic correlation's denominator, one value per call
+spectral/lap_cells.mojo:lap_sqrt_one:sqrt  # SAFE-EXACT: the Float64 arm only (the Float32 arm is identical_sqrt): IEEE Float64 sqrt is correctly rounded; reached by host Float64 callers, no device kernel instantiates it at Float64

@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 539060576076614683,
+ "schema_hash": 977923814048971962,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -6527,6 +6527,89 @@
    ]
   },
   {
+   "path": "sparse.csgraph.connected_components",
+   "module": "sparse.csgraph",
+   "name": "connected_components",
+   "shape": [
+    1,
+    false,
+    [],
+    [
+     "str"
+    ],
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "arrays": [
+    {
+     "name": "csgraph",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "connection",
+     "kind": "str",
+     "value": "strong",
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "n_components",
+     "kind": "scalar",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "array",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function sparse.csgraph.connected_components",
+     []
+    ],
+    [
+     "array csgraph",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value connection",
+     [
+      "kind=TEXT",
+      "text=strong"
+     ]
+    ]
+   ]
+  },
+  {
    "path": "decomposition.randomized_svd",
    "module": "decomposition",
    "name": "randomized_svd",
@@ -7619,70 +7702,6 @@
      [
       "kind=BOOL",
       "number=1"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "fft.fftfreq",
-   "module": "fft",
-   "name": "fftfreq",
-   "shape": [
-    0,
-    false,
-    [
-     "int"
-    ],
-    [
-     "float"
-    ],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [],
-   "values": [
-    {
-     "name": "n",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "d",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "result",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function fft.fftfreq",
-     []
-    ],
-    [
-     "value n",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value d",
-     [
-      "kind=FLOAT",
-      "number=0.5"
      ]
     ]
    ]
@@ -12554,6 +12573,131 @@
    ]
   },
   {
+   "path": "sparse.csgraph.connected_components",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "n_components",
+     "kind": "scalar",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "labels",
+     "kind": "array",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.laplacian",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "lap",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
+    },
+    {
+     "name": "diag",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.shortest_path",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dist_matrix",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.dijkstra",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dist_matrix",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "sources",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.minimum_spanning_tree",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "span_tree",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 2,
+     "sparse": true
+    }
+   ]
+  },
+  {
    "path": "decomposition.randomized_svd",
    "arrays": [
     {
@@ -13387,31 +13531,6 @@
    ]
   },
   {
-   "path": "connected_components",
-   "arrays": [
-    {
-     "name": "A",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "n_components",
-     "kind": "scalar",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "labels",
-     "kind": "array",
-     "dtype": "I32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "shared_neighbors_graph",
    "arrays": [
     {
@@ -13681,6 +13800,115 @@
      "name": "interval",
      "kind": "data",
      "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.hierarchy.linkage",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Z",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.hierarchy.fcluster",
+   "arrays": [
+    {
+     "name": "Z",
+     "optional": false
+    },
+    {
+     "name": "R",
+     "optional": true
+    },
+    {
+     "name": "monocrit",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "T",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.hierarchy.cophenet",
+   "arrays": [
+    {
+     "name": "Z",
+     "optional": false
+    },
+    {
+     "name": "Y",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "d",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.hierarchy.leaves_list",
+   "arrays": [
+    {
+     "name": "Z",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "leaves",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.hierarchy.inconsistent",
+   "arrays": [
+    {
+     "name": "Z",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "R",
+     "kind": "data",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -22979,6 +23207,24 @@
      "name": "d",
      "kind": "array",
      "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.graph.single_source_shortest_path_length",
+   "arrays": [
+    {
+     "name": "graph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "paths",
+     "kind": "data",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }

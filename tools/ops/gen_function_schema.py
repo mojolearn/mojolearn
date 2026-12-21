@@ -479,7 +479,7 @@ CASE_FILE_KEYS = {"cases", "source", "note"}
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}
 #: (W2-GEN: "texts" a list of texts, MOJOLEARN_VALUE_TEXTS: audit-p3-f4 S-SIG-CASE / audit-p3-f5 S7; "integers" exact
 #: int64 elements, MOJOLEARN_VALUE_INTEGERS: audit-p3-f6b SN-INTS)
-CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers"}
+CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "dict"}
 #: (W2-GEN: "shape" the array's extents, rank 0 .. 8, rows / cols its flat view: audit-p3-f6b SN-CASE-RANK)
 CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data", "shape"}
 #: (W2-GEN: "text" a TEXT field's exact value (p3-f3a N10, audit-p3-f1b ONE LIST 5), "dtype" the field's dtype name
@@ -492,7 +492,9 @@ CASE_EXPECT_KEYS = {"name", "values", "tolerance", "text", "dtype", "shape",
 #: capi/tests/conformance.cases, which every language's runner reads: small cases only)
 CASE_ELEMENTS_MAX = 4096
 #: MOJOLEARN_VALUE_* of a case value's kind (capi/mojolearn_core.h)
-CASE_KINDS = {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "numbers": 5, "integers": 11, "texts": 12}
+#: (audit w530-t3a, 2026-12-20: "dict", MOJOLEARN_VALUE_DICT, the member cases' form {"key", "kind": "dict", "dict":
+#: {text key: number | bool | text}}, laid out by capi/tests/function_cases_load.h as member_cases_run.h lays it)
+CASE_KINDS = {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "numbers": 5, "integers": 11, "texts": 12, "dict": 7}
 CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32_t", "%d"), "I64": ("int64_t", "%dLL"),
                 # W2-GEN (THE ONE dtype table): byte / 16-bit / unsigned codes as integers; a complex array's data is
                 # its (re, im) parts, 2 x the elements (C64 float parts, C128 double parts); TEXT its values (below)
@@ -3887,7 +3889,7 @@ def check_case_values(gen, values, w):
     for v in values:
         if not gen._keys(v, CASE_VALUE_KEYS, w + " value") or v.get("kind") not in CASE_KINDS \
                 or not isinstance(v.get("key"), str):
-            gen.problem(w, "a value is {key, kind (%s), number | integer | text | tuple | texts | integers}"
+            gen.problem(w, "a value is {key, kind (%s), number | integer | text | tuple | texts | integers | dict}"
                         % " / ".join(CASE_KINDS))
             ok = False
         elif v["kind"] == "numbers" and not (isinstance(v.get("tuple"), list) and all(gen._is_num(x)
@@ -3903,6 +3905,12 @@ def check_case_values(gen, values, w):
                                                                                          for x in v["integers"])):
             # W2-GEN (audit-p3-f6b SN-INTS): MOJOLEARN_VALUE_INTEGERS
             gen.problem(w, "an integers value gives its integers (a list of ints)")
+            ok = False
+        elif v["kind"] == "dict" and not (isinstance(v.get("dict"), dict) and v["dict"] and all(
+                isinstance(k, str) and (isinstance(x, (bool, str)) or gen._is_num(x)) for k, x in v["dict"].items())):
+            # audit w530-t3a: MOJOLEARN_VALUE_DICT, the member cases' form (text keys; number, bool or text values)
+            gen.problem(w, "a dict value gives its dict (a non-empty object of text keys and number / bool / text "
+                           "values)")
             ok = False
     return ok
 

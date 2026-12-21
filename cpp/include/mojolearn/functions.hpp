@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(539060576076614683LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(977923814048971962LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2573,6 +2573,154 @@ inline std::vector<std::string> state_hash(const std::vector<std::pair<std::stri
 
 } // namespace cross_vendor
 
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of connected_components (Python's names); a field left unset is not sent: the core's default applies.
+struct connected_components_params {
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Whether the graph is directed (Python truthiness).
+    std::optional<Value> connection;  ///< str, default 'weak': 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one).
+    std::optional<Value> return_labels;  ///< bool or int or float or str or None, default True: Also return each node's component label.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<connected_components_params>(*this, false, {{"directed", &connected_components_params::directed}, {"connection", &connected_components_params::connection}, {"return_labels", &connected_components_params::return_labels}, {"numeric_mode", &connected_components_params::numeric_mode}, {"device", &connected_components_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+/// Python: connected_components(csgraph, directed=True, connection='weak', return_labels=True, numeric_mode=None, *, device=None). Returns the outputs by name: n_components (scalar), labels (array, when given).
+inline Outputs connected_components(const Input &csgraph, const connected_components_params &params = connected_components_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.connected_components");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of laplacian (Python's names); a field left unset is not sent: the core's default applies.
+struct laplacian_params {
+    std::optional<Value> normed;  ///< bool or int or float or str or None, default False: Return the symmetrically normalized Laplacian.
+    std::optional<Value> return_diag;  ///< bool or int or float or str or None, default False: Also return diag: the degrees less the diagonal (normed: their square roots, 1 where a degree is 0).
+    std::optional<Value> use_out_degree;  ///< bool or int or float or str or None, default False: Use the out-degrees (row sums) instead of the in-degrees (column sums); the same for a symmetric graph.
+    std::optional<Value> copy;  ///< bool or int or float or str or None, default True: Accepted for SciPy's signature: the input is never changed and the Laplacian is always a new matrix.
+    std::optional<Value> form;  ///< str, default 'array': 'array' (the matrix itself). The matrix-free forms 'function' and 'lo' are refused by name.
+    std::optional<Value> dtype;  ///< str or None, default None: None or 'float32': the output's dtype, always float32 here (SciPy's default follows the input).
+    std::optional<Value> symmetrized;  ///< bool or int or float or str or None, default False: Form the Laplacian of csgraph + csgraph.T (a symmetric result). For a sparse graph a pair stored both ways keeps two entries in the result (their sum is SciPy's entry).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<laplacian_params>(*this, false, {{"normed", &laplacian_params::normed}, {"return_diag", &laplacian_params::return_diag}, {"use_out_degree", &laplacian_params::use_out_degree}, {"copy", &laplacian_params::copy}, {"form", &laplacian_params::form}, {"dtype", &laplacian_params::dtype}, {"symmetrized", &laplacian_params::symmetrized}, {"numeric_mode", &laplacian_params::numeric_mode}, {"device", &laplacian_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32.
+/// Python: laplacian(csgraph, normed=False, return_diag=False, use_out_degree=False, *, copy=True, form='array', dtype=None, symmetrized=False, numeric_mode=None, device=None). Returns the outputs by name: lap (data), diag (data, when given).
+inline Outputs laplacian(const Input &csgraph, const laplacian_params &params = laplacian_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.laplacian");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of shortest_path (Python's names); a field left unset is not sent: the core's default applies.
+struct shortest_path_params {
+    std::optional<Value> method;  ///< str, default 'auto': 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall: the same distances on non-negative weights), 'BF' or 'J' (for negative weights, which are refused).
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions).
+    std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default False: Also return the predecessor matrix.
+    std::optional<Value> unweighted;  ///< bool or int or float or str or None, default False: Count edges instead of summing weights.
+    std::optional<Value> overwrite;  ///< bool or int or float or str or None, default False: Accepted for SciPy's signature: the input is never changed.
+    std::optional<Value> indices;  ///< int or tuple of numbers or list of numbers or None, default None: Compute paths from these nodes only: one int (a length-N result) or a sequence (one row per node); None for every node.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<shortest_path_params>(*this, false, {{"method", &shortest_path_params::method}, {"directed", &shortest_path_params::directed}, {"return_predecessors", &shortest_path_params::return_predecessors}, {"unweighted", &shortest_path_params::unweighted}, {"overwrite", &shortest_path_params::overwrite}, {"indices", &shortest_path_params::indices}, {"numeric_mode", &shortest_path_params::numeric_mode}, {"device", &shortest_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+/// Python: shortest_path(csgraph, method='auto', directed=True, return_predecessors=False, unweighted=False, overwrite=False, indices=None, numeric_mode=None, *, device=None). Returns the outputs by name: dist_matrix (data), predecessors (data, when given).
+inline Outputs shortest_path(const Input &csgraph, const shortest_path_params &params = shortest_path_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.shortest_path");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of dijkstra (Python's names); a field left unset is not sent: the core's default applies.
+struct dijkstra_params {
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way.
+    std::optional<Value> indices;  ///< int or tuple of numbers or list of numbers or None, default None: The source nodes: one int, a sequence, or None for every node.
+    std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default False: Also return the predecessors (and with min_only the sources).
+    std::optional<Value> unweighted;  ///< bool or int or float or str or None, default False: Count edges instead of summing weights.
+    std::optional<Value> limit;  ///< float or int, default inf: The largest distance computed (>= 0): a node farther than limit is inf.
+    std::optional<Value> min_only;  ///< bool or int or float or str or None, default False: One length-N result: each node's distance from the nearest source of indices (every node when None).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<dijkstra_params>(*this, false, {{"directed", &dijkstra_params::directed}, {"indices", &dijkstra_params::indices}, {"return_predecessors", &dijkstra_params::return_predecessors}, {"unweighted", &dijkstra_params::unweighted}, {"limit", &dijkstra_params::limit}, {"min_only", &dijkstra_params::min_only}, {"numeric_mode", &dijkstra_params::numeric_mode}, {"device", &dijkstra_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.
+/// Python: dijkstra(csgraph, directed=True, indices=None, return_predecessors=False, unweighted=False, limit=None, min_only=False, numeric_mode=None, *, device=None). Returns the outputs by name: dist_matrix (data), predecessors (data, when given), sources (data, when given).
+inline Outputs dijkstra(const Input &csgraph, const dijkstra_params &params = dijkstra_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.dijkstra");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of minimum_spanning_tree (Python's names); a field left unset is not sent: the core's default applies.
+struct minimum_spanning_tree_params {
+    std::optional<Value> overwrite;  ///< bool or int or float or str or None, default False: Accepted for SciPy's signature: the input is never changed.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<minimum_spanning_tree_params>(*this, false, {{"overwrite", &minimum_spanning_tree_params::overwrite}, {"numeric_mode", &minimum_spanning_tree_params::numeric_mode}, {"device", &minimum_spanning_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
+/// Python: minimum_spanning_tree(csgraph, overwrite=False, numeric_mode=None, *, device=None). Returns the outputs by name: span_tree (data).
+inline Outputs minimum_spanning_tree(const Input &csgraph, const minimum_spanning_tree_params &params = minimum_spanning_tree_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.minimum_spanning_tree");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
 namespace decomposition {
 
 /// The parameters of randomized_svd (Python's names); a field left unset is not sent: the core's default applies.
@@ -3507,30 +3655,6 @@ inline AnyArray standard_bins(const Input &pos = Input(), const standard_bins_pa
 
 
 
-/// The parameters of connected_components (Python's names); a field left unset is not sent: the core's default applies.
-struct connected_components_params {
-    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Whether the graph is directed (Python truthiness).
-    std::optional<Value> connection;  ///< str, default 'weak': 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one).
-    std::optional<Value> return_labels;  ///< bool or int or float or str or None, default True: Also return each node's component label.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<connected_components_params>(*this, false, {{"directed", &connected_components_params::directed}, {"connection", &connected_components_params::connection}, {"return_labels", &connected_components_params::return_labels}, {"numeric_mode", &connected_components_params::numeric_mode}, {"device", &connected_components_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
-/// Python: connected_components(A, directed=True, connection='weak', return_labels=True, numeric_mode=None, *, device=None). Returns the outputs by name: n_components (scalar), labels (array, when given).
-inline Outputs connected_components(const Input &A, const connected_components_params &params = connected_components_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("connected_components");  // found once per process
-    static const char *const names[] = {"A"};
-    const Input arrays[] = {A};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer;
-}
-
-
-
 /// The parameters of shared_neighbors_graph (Python's names); a field left unset is not sent: the core's default applies.
 struct shared_neighbors_graph_params {
     std::optional<Value> prune_snn;  ///< float or int or bool or str, default 0.06666666666666667: Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value.
@@ -3833,6 +3957,133 @@ inline Outputs read_h5ad(const read_h5ad_params &params = read_h5ad_params(), co
 
 } // namespace h5ad
 } // namespace adapters
+
+namespace cluster {
+namespace hierarchy {
+
+/// The parameters of linkage (Python's names); a field left unset is not sent: the core's default applies.
+struct linkage_params {
+    std::optional<Value> method;  ///< str, default 'single': The linkage: 'single' (nearest point), 'complete' (farthest point), 'average' (UPGMA), 'weighted' (WPGMA), 'centroid' (UPGMC), 'median' (WPGMC) or 'ward' (incremental variance).
+    std::optional<Value> metric;  ///< str, default 'euclidean': The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed.
+    std::optional<Value> optimal_ordering;  ///< bool, default False: False only: the optimal leaf ordering is not computed.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<linkage_params>(*this, false, {{"method", &linkage_params::method}, {"metric", &linkage_params::metric}, {"optimal_ordering", &linkage_params::optimal_ordering}, {"device", &linkage_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
+/// Python: linkage(y, method='single', metric='euclidean', optimal_ordering=False, device=None). Returns the array Z (F64 None).
+inline AnyArray linkage(const Input &y, const linkage_params &params = linkage_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.hierarchy.linkage");  // found once per process
+    static const char *const names[] = {"y"};
+    const Input arrays[] = {y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace hierarchy
+} // namespace cluster
+
+namespace cluster {
+namespace hierarchy {
+
+/// The parameters of fcluster (Python's names); a field left unset is not sent: the core's default applies.
+struct fcluster_params {
+    std::optional<Value> t;  ///< float, required: The threshold ('inconsistent', 'distance', 'monocrit') or the most clusters ('maxclust', 'maxclust_monocrit').
+    std::optional<Value> criterion;  ///< str, default 'inconsistent': 'inconsistent', 'distance', 'maxclust', 'monocrit' or 'maxclust_monocrit'.
+    std::optional<Value> depth;  ///< int, default 2: The levels below each merge of the inconsistency calculation (criterion 'inconsistent' without R).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fcluster_params>(*this, false, {{"t", &fcluster_params::t}, {"criterion", &fcluster_params::criterion}, {"depth", &fcluster_params::depth}, {"device", &fcluster_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
+/// Python: fcluster(Z, t, criterion='inconsistent', depth=2, R=None, monocrit=None, device=None). Returns the array T (I32 None).
+inline AnyArray fcluster(const Input &Z, const Input &R = Input(), const Input &monocrit = Input(), const fcluster_params &params = fcluster_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.hierarchy.fcluster");  // found once per process
+    static const char *const names[] = {"Z", "R", "monocrit"};
+    const Input arrays[] = {Z, R, monocrit};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace hierarchy
+} // namespace cluster
+
+namespace cluster {
+namespace hierarchy {
+
+/// The parameters of cophenet (Python's names); a field left unset is not sent: the core's default applies.
+struct cophenet_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cophenet_params>(*this, false, {{"device", &cophenet_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
+/// Python: cophenet(Z, Y=None, device=None). Returns the outputs by name: c (data, when given), d (data).
+inline Outputs cophenet(const Input &Z, const Input &Y = Input(), const cophenet_params &params = cophenet_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.hierarchy.cophenet");  // found once per process
+    static const char *const names[] = {"Z", "Y"};
+    const Input arrays[] = {Z, Y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace hierarchy
+} // namespace cluster
+
+namespace cluster {
+namespace hierarchy {
+
+/// The parameters of leaves_list (Python's names); a field left unset is not sent: the core's default applies.
+struct leaves_list_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<leaves_list_params>(*this, false, {{"device", &leaves_list_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
+/// Python: leaves_list(Z, device=None). Returns the array leaves (I32 None).
+inline AnyArray leaves_list(const Input &Z, const leaves_list_params &params = leaves_list_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.hierarchy.leaves_list");  // found once per process
+    static const char *const names[] = {"Z"};
+    const Input arrays[] = {Z};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace hierarchy
+} // namespace cluster
+
+namespace cluster {
+namespace hierarchy {
+
+/// The parameters of inconsistent (Python's names); a field left unset is not sent: the core's default applies.
+struct inconsistent_params {
+    std::optional<Value> d;  ///< int, default 2: The levels below each merge included (a nonnegative integer).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<inconsistent_params>(*this, false, {{"d", &inconsistent_params::d}, {"device", &inconsistent_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
+/// Python: inconsistent(Z, d=2, device=None). Returns the array R (F64 None).
+inline AnyArray inconsistent(const Input &Z, const inconsistent_params &params = inconsistent_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.hierarchy.inconsistent");  // found once per process
+    static const char *const names[] = {"Z"};
+    const Input arrays[] = {Z};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace hierarchy
+} // namespace cluster
 
 namespace image {
 
@@ -13242,6 +13493,33 @@ inline AnyArray select_d(const Input &y, const select_d_params &params = select_
     return answer.take(0);
 }
 
+
+namespace utils {
+namespace graph {
+
+/// The parameters of single_source_shortest_path_length (Python's names); a field left unset is not sent: the core's default applies.
+struct single_source_shortest_path_length_params {
+    std::optional<Value> source;  ///< int, required: The start node, in [0, N).
+    std::optional<Value> cutoff;  ///< int or None, default None: The largest depth searched (>= 0); None for no limit.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<single_source_shortest_path_length_params>(*this, false, {{"source", &single_source_shortest_path_length_params::source}, {"cutoff", &single_source_shortest_path_length_params::cutoff}, {"numeric_mode", &single_source_shortest_path_length_params::numeric_mode}, {"device", &single_source_shortest_path_length_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
+/// Python: single_source_shortest_path_length(graph, source, *, cutoff=None, numeric_mode=None, device=None). Returns the array paths (I64 [n]).
+inline AnyArray single_source_shortest_path_length(const Input &graph, const single_source_shortest_path_length_params &params = single_source_shortest_path_length_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("utils.graph.single_source_shortest_path_length");  // found once per process
+    static const char *const names[] = {"graph"};
+    const Input arrays[] = {graph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace graph
+} // namespace utils
 
 namespace verification {
 

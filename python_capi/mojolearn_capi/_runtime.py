@@ -340,6 +340,13 @@ def _load():
     path = os.path.join(where, "lib" + name + _ext())
     if not os.path.isfile(path):
         raise _load_error("no lib%s%s in %s" % (name, _ext(), where))
+    # THE PACKAGED VERIFY MODELS (audit w526a): the package's own models/ (mojolearn/models, beside mojolearn/lib, in the
+    # wheel that carries the package's files: mojolearn-core on Linux, mojolearn on macOS) handed to the core by name,
+    # unless you named a directory yourself. The core would otherwise look beside the library it was loaded from
+    # (<lib>/../models, src/core/verify_scratch.mojo `verify_models_path`), which is wrong for a GPU set unpacked into the
+    # per-user cache, the temporary directory or MOJOLEARN_UNPACK_DIR (_packed.py, WHERE 1, 3 and 4). Once per process,
+    # at import; set even when the directory is missing, so the core's refusal names the package's own directory.
+    os.environ.setdefault("MOJOLEARN_MODELS_DIR", os.path.join(here, "models"))
     return _open(path), runtime, name
 
 
@@ -9025,6 +9032,10 @@ def _sparse_fields(result, name, read=None):
     RESULT's `_result_form` answer: each part copied from the address it lists, no core call (lane fields-form; was
     2 to 3 calls per part)."""
     directory = read[3] if read is not None else None
+    if directory is not None and name in directory and name + ".shape" not in directory:
+        # a "sparse" output whose form follows its input (sparse.csgraph.laplacian, as SciPy: a dense csgraph's
+        # Laplacian is dense): the core wrote the field NAME itself, a dense array, read as any other field
+        return _result_field(result, name, None, directory)
     shape = _result_field(result, name + ".shape", None, directory)
     shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape))
     return SparseOutput(_result_field(result, name + ".data", None, directory),

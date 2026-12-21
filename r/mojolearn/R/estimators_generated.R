@@ -715,7 +715,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "539060576076614683"
+.ml_schema_hash <- "977923814048971962"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -1230,7 +1230,7 @@
     attributes = c("labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_")),
   AgglomerativeClustering = list(r_class = "mojolearn_agglomerative_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HIERARCHY",
     methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_predict = list(output = "rows", shape = "[n]", rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_predict", kind = "array")))), predict = list(output = "rows", shape = "[n]")),
-    attributes = c("labels_", "children_", "_fit_X", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_")),
+    attributes = c("labels_", "children_", "_fit_X", "distances_", "linkage_matrix_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_")),
   IsolationForest = list(r_class = "mojolearn_isolation_forest", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ISOLATION_FOREST",
     methods = list(fit = list(output = "self", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]")),
     attributes = c("_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_")),
@@ -2009,7 +2009,7 @@
     attributes = c()),
   UnobservedComponents = list(r_class = "mojolearn_unobserved_components", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE", result_r_class = "mojolearn_unobserved_components_results",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,h]", call = "result"), forecast = list(output = "rows", shape = "[s,h]", query = 1L, call = "result")),
-    attributes = c("params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"),
+    attributes = c("params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "forecasts_error", "resid", "forecasts_error_cov", "kalman_gain", "predicted_state", "predicted_state_cov", "llf_obs", "smoothed_state_disturbance", "model"),
     selves = c("model")),
   KaplanMeierFitter = list(r_class = "mojolearn_kaplan_meier_fitter", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVIVAL",
     methods = list(fit = list(output = "self", shape = NULL), fit_right_censoring = list(output = "self", shape = NULL, fit = "model"), predict = list(output = "result", shape = NULL, call = "result", xform = TRUE), survival_function_at_times = list(output = "result", shape = NULL, query = 1L, call = "result", xform = TRUE), cumulative_density_at_times = list(output = "result", shape = NULL, query = 2L, call = "result", xform = TRUE), percentile = list(output = "result", shape = NULL, query = 3L, call = "result", xform = TRUE), at_risk_counts = list(output = "result", shape = "[t,3]", query = 4L, call = "result", xform = TRUE)),
@@ -7434,6 +7434,11 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "covariance.fast_mcd" = list(arrays = c("X"), outputs = c(location = "data", covariance = "data", support = "data", dist = "data")),
   "cross_vendor.ordered_fold" = list(arrays = c("gradients", "prefix"), outputs = c(total = "data"), lists = c("gradients")),
   "cross_vendor.state_hash" = list(arrays = c("state"), outputs = c(sha256 = "data"), lists = c("state"), named = c("state")),
+  "sparse.csgraph.connected_components" = list(arrays = c("csgraph"), outputs = c(n_components = "scalar", labels = "array")),
+  "sparse.csgraph.laplacian" = list(arrays = c("csgraph"), outputs = c(lap = "data", diag = "data")),
+  "sparse.csgraph.shortest_path" = list(arrays = c("csgraph"), outputs = c(dist_matrix = "data", predecessors = "data")),
+  "sparse.csgraph.dijkstra" = list(arrays = c("csgraph"), outputs = c(dist_matrix = "data", predecessors = "data", sources = "data")),
+  "sparse.csgraph.minimum_spanning_tree" = list(arrays = c("csgraph"), outputs = c(span_tree = "data")),
   "decomposition.randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
   "decomposition.sparse_encode" = list(arrays = c("init", "X", "dictionary"), outputs = c(code = "array")),
   "decomposition.dict_learning" = list(arrays = c("X", "dict_init", "code_init"), outputs = c(code = "data", dictionary = "data", errors = "data", n_iter = "data")),
@@ -7470,7 +7475,6 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "fft.ifftshift" = list(arrays = c("x"), outputs = c(result = "data")),
   "vario_estimate" = list(arrays = c("pos", "field", "bin_edges", "direction", "angles"), outputs = c(bin_center = "array", gamma = "array", counts = "array")),
   "standard_bins" = list(arrays = c("pos"), outputs = c(edges = "array")),
-  "connected_components" = list(arrays = c("A"), outputs = c(n_components = "scalar", labels = "array")),
   "shared_neighbors_graph" = list(arrays = c("knn"), outputs = c(graph = "data")),
   "tanimoto_similarity" = list(arrays = c("X", "Y"), outputs = c(similarity = "data")),
   "minmax_similarity" = list(arrays = c("X", "Y"), outputs = c(similarity = "data")),
@@ -7483,6 +7487,11 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "nhood_enrichment" = list(arrays = c("clusters", "connectivities", "libraries"), outputs = c(zscore = "data", count = "data")),
   "co_occurrence" = list(arrays = c("coords", "clusters"), outputs = c(occ = "data", interval = "data")),
   "adapters.h5ad.read_h5ad" = list(arrays = c(), outputs = c(keys = "data", kinds = "data", elements = "data"), by_key = c("elements")),
+  "cluster.hierarchy.linkage" = list(arrays = c("y"), outputs = c(Z = "data")),
+  "cluster.hierarchy.fcluster" = list(arrays = c("Z", "R", "monocrit"), outputs = c(T = "data")),
+  "cluster.hierarchy.cophenet" = list(arrays = c("Z", "Y"), outputs = c(c = "data", d = "data")),
+  "cluster.hierarchy.leaves_list" = list(arrays = c("Z"), outputs = c(leaves = "data")),
+  "cluster.hierarchy.inconsistent" = list(arrays = c("Z"), outputs = c(R = "data")),
   "image.resize" = list(arrays = c("image"), outputs = c(out = "data")),
   "image.rescale" = list(arrays = c("image"), outputs = c(out = "data")),
   "image.zoom" = list(arrays = c("input"), outputs = c(out = "data")),
@@ -7856,6 +7865,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "integrated_brier_score" = list(arrays = c("survival_train", "survival_test", "estimate", "times"), outputs = c(score = "scalar")),
   "kpss_test" = list(arrays = c("y"), outputs = c(stationary = "array", statistic = "array")),
   "select_d" = list(arrays = c("y"), outputs = c(d = "array")),
+  "utils.graph.single_source_shortest_path_length" = list(arrays = c("graph"), outputs = c(paths = "data")),
   "verification.lanes" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "verification.tamper_test" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "verification.cross_check" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
@@ -7886,12 +7896,14 @@ cluster <- new.env(parent = emptyenv())
 conformal <- new.env(parent = emptyenv())
 covariance <- new.env(parent = emptyenv())
 cross_vendor <- new.env(parent = emptyenv())
+sparse_csgraph <- new.env(parent = emptyenv())
 decomposition <- new.env(parent = emptyenv())
 diagnostics <- new.env(parent = emptyenv())
 ensemble <- new.env(parent = emptyenv())
 feature_selection <- new.env(parent = emptyenv())
 fft_fns <- new.env(parent = emptyenv())
 adapters_h5ad <- new.env(parent = emptyenv())
+cluster_hierarchy <- new.env(parent = emptyenv())
 image_fns <- new.env(parent = emptyenv())
 linalg <- new.env(parent = emptyenv())
 linalg_fast <- new.env(parent = emptyenv())
@@ -7925,6 +7937,7 @@ models_safetensors <- new.env(parent = emptyenv())
 signal <- new.env(parent = emptyenv())
 adapters_single_cell <- new.env(parent = emptyenv())
 special <- new.env(parent = emptyenv())
+utils_graph <- new.env(parent = emptyenv())
 models_config <- new.env(parent = emptyenv())
 
 # Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id. Positions count from 1 as R counts (given: candidates; answered: indices); 0 and negative positions are refused.
@@ -8230,6 +8243,21 @@ cross_vendor$ordered_fold <- function(gradients = NULL, ..., prefix = NULL, devi
 # SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 cross_vendor$state_hash <- function(state = NULL, ..., trainer = NULL) .ml_function_call("cross_vendor.state_hash", list(state = state), list(trainer = trainer)[c(!missing(trainer))], list(...))
 
+# Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+sparse_csgraph$connected_components <- function(csgraph, directed = TRUE, connection = "weak", return_labels = TRUE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.connected_components", list(csgraph = csgraph), list(directed = directed, connection = connection, return_labels = return_labels, numeric_mode = numeric_mode, device = device)[c(!missing(directed), !missing(connection), !missing(return_labels), !missing(numeric_mode), !missing(device))], list(...))
+
+# The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32.
+sparse_csgraph$laplacian <- function(csgraph, normed = FALSE, return_diag = FALSE, use_out_degree = FALSE, ..., copy = TRUE, form = "array", dtype = NULL, symmetrized = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("sparse.csgraph.laplacian", list(csgraph = csgraph), list(normed = normed, return_diag = return_diag, use_out_degree = use_out_degree, copy = copy, form = form, dtype = dtype, symmetrized = symmetrized, numeric_mode = numeric_mode, device = device)[c(!missing(normed), !missing(return_diag), !missing(use_out_degree), !missing(copy), !missing(form), !missing(dtype), !missing(symmetrized), !missing(numeric_mode), !missing(device))], list(...))
+
+# Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+sparse_csgraph$shortest_path <- function(csgraph, method = "auto", directed = TRUE, return_predecessors = FALSE, unweighted = FALSE, overwrite = FALSE, indices = NULL, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.shortest_path", list(csgraph = csgraph), list(method = method, directed = directed, return_predecessors = return_predecessors, unweighted = unweighted, overwrite = overwrite, indices = indices, numeric_mode = numeric_mode, device = device)[c(!missing(method), !missing(directed), !missing(return_predecessors), !missing(unweighted), !missing(overwrite), !missing(indices), !missing(numeric_mode), !missing(device))], list(...))
+
+# Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.
+sparse_csgraph$dijkstra <- function(csgraph, directed = TRUE, indices = NULL, return_predecessors = FALSE, unweighted = FALSE, limit = Inf, min_only = FALSE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.dijkstra", list(csgraph = csgraph), list(directed = directed, indices = indices, return_predecessors = return_predecessors, unweighted = unweighted, limit = limit, min_only = min_only, numeric_mode = numeric_mode, device = device)[c(!missing(directed), !missing(indices), !missing(return_predecessors), !missing(unweighted), !missing(limit), !missing(min_only), !missing(numeric_mode), !missing(device))], list(...))
+
+# The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
+sparse_csgraph$minimum_spanning_tree <- function(csgraph, overwrite = FALSE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.minimum_spanning_tree", list(csgraph = csgraph), list(overwrite = overwrite, numeric_mode = numeric_mode, device = device)[c(!missing(overwrite), !missing(numeric_mode), !missing(device))], list(...))
+
 # Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 decomposition$randomized_svd <- function(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE, random_state = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("decomposition.randomized_svd", list(M = M), list(n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(n_oversamples), !missing(n_iter), !missing(power_iteration_normalizer), !missing(transpose), !missing(flip_sign), !missing(random_state), !missing(numeric_mode), !missing(device))], list(...))
 
@@ -8338,9 +8366,6 @@ vario_estimate <- function(pos, field, bin_edges = NULL, sampling_size = NULL, s
 # Standard bin edges for vario_estimate, as GSTools' standard_bins.
 standard_bins <- function(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured", field_shape = NULL, max_dist = NULL, bin_no = NULL, ..., device = NULL) .ml_function_call("standard_bins", list(pos = pos), list(dim = dim, latlon = latlon, mesh_type = mesh_type, field_shape = field_shape, max_dist = max_dist, bin_no = bin_no, device = device)[c(!missing(dim), !missing(latlon), !missing(mesh_type), !missing(field_shape), !missing(max_dist), !missing(bin_no), !missing(device))], list(...))
 
-# Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
-connected_components <- function(A, directed = TRUE, connection = "weak", return_labels = TRUE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("connected_components", list(A = A), list(directed = directed, connection = connection, return_labels = return_labels, numeric_mode = numeric_mode, device = device)[c(!missing(directed), !missing(connection), !missing(return_labels), !missing(numeric_mode), !missing(device))], list(...))
-
 # Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn. Positions count from 1 as R counts (given: knn); 0 and negative positions are refused.
 shared_neighbors_graph <- function(knn, prune_snn = 0.06666666666666667, numeric_mode = NULL, ..., device = NULL) .ml_function_call("shared_neighbors_graph", list(knn = knn), list(prune_snn = prune_snn, numeric_mode = numeric_mode, device = device)[c(!missing(prune_snn), !missing(numeric_mode), !missing(device))], list(...))
 
@@ -8376,6 +8401,21 @@ co_occurrence <- function(coords, clusters, ..., interval = 50, n_splits = NULL,
 
 # Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
 adapters_h5ad$read_h5ad <- function(path, ..., keys = NULL) .ml_function_call("adapters.h5ad.read_h5ad", list(), list(path = path, keys = keys)[c(!missing(path), !missing(keys))], list(...))
+
+# Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
+cluster_hierarchy$linkage <- function(y, method = "single", metric = "euclidean", optimal_ordering = FALSE, device = NULL, ...) .ml_function_call("cluster.hierarchy.linkage", list(y = y), list(method = method, metric = metric, optimal_ordering = optimal_ordering, device = device)[c(!missing(method), !missing(metric), !missing(optimal_ordering), !missing(device))], list(...))
+
+# Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
+cluster_hierarchy$fcluster <- function(Z, t, criterion = "inconsistent", depth = 2, R = NULL, monocrit = NULL, device = NULL, ...) .ml_function_call("cluster.hierarchy.fcluster", list(Z = Z, R = R, monocrit = monocrit), list(t = t, criterion = criterion, depth = depth, device = device)[c(!missing(t), !missing(criterion), !missing(depth), !missing(device))], list(...))
+
+# Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
+cluster_hierarchy$cophenet <- function(Z, Y = NULL, device = NULL, ...) .ml_function_call("cluster.hierarchy.cophenet", list(Z = Z, Y = Y), list(device = device)[c(!missing(device))], list(...))
+
+# The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
+cluster_hierarchy$leaves_list <- function(Z, device = NULL, ...) .ml_function_call("cluster.hierarchy.leaves_list", list(Z = Z), list(device = device)[c(!missing(device))], list(...))
+
+# Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
+cluster_hierarchy$inconsistent <- function(Z, d = 2, device = NULL, ...) .ml_function_call("cluster.hierarchy.inconsistent", list(Z = Z), list(d = d, device = device)[c(!missing(d), !missing(device))], list(...))
 
 # Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
 image_fns$resize <- function(image, output_shape, order = NULL, mode = "reflect", cval = 0.0, clip = TRUE, preserve_range = FALSE, anti_aliasing = NULL, anti_aliasing_sigma = NULL, ..., convention = "skimage", resample = NULL, box = NULL, reducing_gap = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("image.resize", list(image = image), list(output_shape = output_shape, order = order, mode = mode, cval = cval, clip = clip, preserve_range = preserve_range, anti_aliasing = anti_aliasing, anti_aliasing_sigma = anti_aliasing_sigma, convention = convention, resample = resample, box = box, reducing_gap = reducing_gap, numeric_mode = numeric_mode, device = device)[c(!missing(output_shape), !missing(order), !missing(mode), !missing(cval), !missing(clip), !missing(preserve_range), !missing(anti_aliasing), !missing(anti_aliasing_sigma), !missing(convention), !missing(resample), !missing(box), !missing(reducing_gap), !missing(numeric_mode), !missing(device))], list(...))
@@ -9500,6 +9540,9 @@ kpss_test <- function(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_stat
 # Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
 select_d <- function(y, D = 0, s = 0, d_max = NULL, pval_threshold = 0.05, ..., device = NULL) .ml_function_call("select_d", list(y = y), list(D = D, s = s, d_max = d_max, pval_threshold = pval_threshold, device = device)[c(!missing(D), !missing(s), !missing(d_max), !missing(pval_threshold), !missing(device))], list(...))
 
+# The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
+utils_graph$single_source_shortest_path_length <- function(graph, source, ..., cutoff = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("utils.graph.single_source_shortest_path_length", list(graph = graph), list(source = source, cutoff = cutoff, numeric_mode = numeric_mode, device = device)[c(!missing(source), !missing(cutoff), !missing(numeric_mode), !missing(device))], list(...))
+
 # Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
 verification$lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL) .ml_function_call("verification.lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units))], list(...))
 
@@ -9611,12 +9654,14 @@ lockEnvironment(cluster, bindings = TRUE)
 lockEnvironment(conformal, bindings = TRUE)
 lockEnvironment(covariance, bindings = TRUE)
 lockEnvironment(cross_vendor, bindings = TRUE)
+lockEnvironment(sparse_csgraph, bindings = TRUE)
 lockEnvironment(decomposition, bindings = TRUE)
 lockEnvironment(diagnostics, bindings = TRUE)
 lockEnvironment(ensemble, bindings = TRUE)
 lockEnvironment(feature_selection, bindings = TRUE)
 lockEnvironment(fft_fns, bindings = TRUE)
 lockEnvironment(adapters_h5ad, bindings = TRUE)
+lockEnvironment(cluster_hierarchy, bindings = TRUE)
 lockEnvironment(image_fns, bindings = TRUE)
 lockEnvironment(linalg, bindings = TRUE)
 lockEnvironment(linalg_fast, bindings = TRUE)
@@ -9650,6 +9695,7 @@ lockEnvironment(models_safetensors, bindings = TRUE)
 lockEnvironment(signal, bindings = TRUE)
 lockEnvironment(adapters_single_cell, bindings = TRUE)
 lockEnvironment(special, bindings = TRUE)
+lockEnvironment(utils_graph, bindings = TRUE)
 lockEnvironment(models_config, bindings = TRUE)
 
 

@@ -46,9 +46,10 @@ none.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, fn_array, fn_numbers, fn_table_call, fn_shape_text, fn_text, fn_given, fn_word_int, FnResult,
+    FnArray, fn_array, fn_numbers, fn_table_call, fn_shape_text, fn_text, FnResult,
     fn_result_alloc, fn_own_addresses, FN_F32, FN_I64, FN_U8, FnIntPtr, FnF64Ptr,
 )
+from core.fn_words import fn_given, fn_word_int
 from medimg.body import MI_MAX_RANK
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (

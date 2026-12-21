@@ -21,7 +21,9 @@ import verdict_table as E  # noqa: E402  (THE RELEASE RECORD)
 import core_verify_admit as A  # noqa: E402
 
 COMMIT = "a" * 40
-COLUMNS = ("cpu", "metal", "cuda", "hip")   # one column per vendor (tools/ops/release_targets.py VERIFY)
+COLUMNS = tuple(CC.RT.release_columns())   # the CPU columns (x86-64 Linux, Arm macOS: lane w525) and one per vendor
+#: (audit w525a) the machine each CPU column's document says (core_verify_merge.py "machine"; admit refuses another)
+MACHINES = {"cpu": {"system": "Linux", "arch": "x86_64"}, "cpu-arm64-macos": {"system": "Darwin", "arch": "arm64"}}
 LANES = ("estimator:KMeans", "estimator:PCA", "function:wilcoxon")
 
 
@@ -41,12 +43,16 @@ def evidence(version, column, outcome="MATCHED", exit_code=0, lanes=LANES, quick
     cells = [dict(kind=1, lane=lane, outcome=outcome, digest=(digests or {}).get(lane, digest(lane)),
                   reference="" if outcome == "OWED" else digest(lane), ns=1000 + i)
              for i, lane in enumerate(lanes)]
-    return {"format": CC.EVIDENCE_FORMAT,
-            "provenance": dict(version=version, numeric_mode="identical", device_code=1 if column == "cpu" else 3,
-                               vendor=CC.COLUMNS[column][3], schema_hash=815358638501866117),
-            "selection": dict(quick=quick), "cells": cells, "counts": {outcome.lower(): len(cells)},
-            "verdict": "VERIFIED" if exit_code == 0 else "NO REFERENCE" if exit_code == 5 else "MISMATCH",
-            "exit": exit_code}
+    cpu = CC.RT.is_cpu_column(column)
+    doc = {"format": CC.EVIDENCE_FORMAT,
+           "provenance": dict(version=version, numeric_mode="identical", device_code=1 if cpu else 3,
+                              vendor="cpu" if cpu else CC.COLUMNS[column][3], schema_hash=815358638501866117),
+           "selection": dict(quick=quick), "cells": cells, "counts": {outcome.lower(): len(cells)},
+           "verdict": "VERIFIED" if exit_code == 0 else "NO REFERENCE" if exit_code == 5 else "MISMATCH",
+           "exit": exit_code}
+    if column in MACHINES:
+        doc["machine"] = dict(MACHINES[column])
+    return doc
 
 
 def make_release(tmp, version="0.9.2", commit=COMMIT, staged=False, docs=None):

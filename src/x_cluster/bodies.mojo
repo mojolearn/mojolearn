@@ -29,27 +29,12 @@ from mixture.nk_order import gmm_nk_fold_levels
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
     l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
 )
+# lane w520-s3a: sqdist_cell lives in the cluster leaf cluster/plus_plus_cells.mojo (KMeans's host column reads it too).
+# Lane w530-t4 (the w530-t3 audit's leftover): the wrapper `sq_dist_rows(a, i, b, j, d)`, a second name for the one
+# distance body, is deleted; this module's cells call `sqeuclidean_rows(a, i * d, b, j * d, d)` itself (no alias).
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
-
-
-# DEVIATION 5100 (fold order: features ascending). IDENTITY_PATHS row 110; check x_cluster/checks/dist_check.mojo.
-# Lane w530-t3 (2026-12-20): the lane's distances are THE ONE pairwise distance body,
-# neighbors/impl/distance/detail/distance_cells.mojo (`sqeuclidean_rows` and the metric rows); the copy that lived here
-# (DEVIATION 5101: the product rounded before the add) is deleted, so OPTICS, MeanShift, Affinity Propagation, FlowSOM,
-# the bisecting tree and every x_cluster kernel take the fused multiply-add of the by-difference chain, as every other
-# family does. BITS CHANGE on every column together. The host sabotage define no longer reverses the distance fold
-# (the body is shared; its arms are distance_cells.mojo's, neighbors/sabotage/). Lane w530-t4 (the w530-t3 audit's
-# leftover): the wrapper `sq_dist_rows(a, i, b, j, d)`, a second name for the body, is deleted; every caller calls
-# `sqeuclidean_rows(a, i * d, b, j * d, d)` itself (no alias kept).
-@always_inline
-def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
-    """out[i * nb + j] = the squared euclidean distance of row i of `a` to row j of `b` (distance_cells.mojo
-    `sqeuclidean_rows`)."""
-    var i = cell // nb
-    var j = cell - i * nb
-    dst[cell] = sqeuclidean_rows(a, i * d, b, j * d, d)
 
 
 # DEVIATION 5102 (argmin tie: the lowest index). Row 111; nearest_check.
@@ -601,6 +586,42 @@ comptime LINK_WARD = 0
 comptime LINK_COMPLETE = 1
 comptime LINK_AVERAGE = 2
 comptime LINK_SINGLE = 3
+# lane w530-t9 (2026-12-20): SciPy's three other Lance-Williams linkages (scipy.cluster.hierarchy.linkage methods
+# 'weighted', 'centroid', 'median'), reached by cluster.hierarchy.linkage only (AgglomerativeClustering takes the four
+# above, as scikit-learn does)
+comptime LINK_WEIGHTED = 4
+comptime LINK_CENTROID = 5
+comptime LINK_MEDIAN = 6
+#: the number of linkage codes (0 .. LINK_COUNT - 1)
+comptime LINK_COUNT = 7
+
+
+@always_inline
+def link_squared(linkage: Int) -> Bool:
+    """The linkages whose update runs on SQUARED euclidean dissimilarities and whose merge value is the root of the
+    squared one (ward, centroid, median: scipy squares the distances inside each update, `_hierarchy_distance_update.
+    pxi`; the root of a squared value is the same order, so the merges are the same). One compare per fit or per
+    launch, never per element."""
+    return linkage == LINK_WARD or linkage == LINK_CENTROID or linkage == LINK_MEDIAN
+
+
+#: the refusal of a precomputed matrix or condensed vector holding a negative, infinite or NaN distance (both
+#: columns: agglo.agglo_tree's host loop, DeviceOps.agglo_mirror's flag)
+comptime AGGLO_DISTANCE_TEXT = "ValueError: the distance matrix must contain only finite, non-negative values"
+#: the refusal of a given distance whose square overflows float32 (the squared linkages only)
+comptime AGGLO_SQUARE_TEXT = "ValueError: a distance is too large to square in float32 (ward, centroid and median merge on squared distances)"
+
+
+@always_inline
+def agglo_distance_ok(v: Float32) -> Bool:
+    """A given distance the loop admits: finite and non-negative (a NaN is not)."""
+    return v >= Float32(0) and v != Float32.MAX * Float32(2)
+
+
+@always_inline
+def agglo_distance_square(v: Float32) -> Float32:
+    """A given distance squared for the squared linkages: one pinned product, flushed (both columns)."""
+    return ftz(identical_mul(ftz(v), ftz(v)))
 
 
 # DEVIATION 5117 (the Lance-Williams update of agglomerative linkage, in
@@ -613,11 +634,12 @@ comptime LINK_SINGLE = 3
 # flushed. The sizes are cluster counts, exact in Float32 below 2^24 rows.
 # Row 120; agglo_check.
 @always_inline
-def lance_williams(
-    linkage: Int, dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32,
-    has_a: Bool, has_b: Bool,
+def lance_williams[LINK: Int](
+    dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32, has_a: Bool, has_b: Bool,
 ) -> Float32:
-    """The dissimilarity of the merged cluster (a u b) to cluster k.
+    """The dissimilarity of the merged cluster (a u b) to cluster k. LINK is a compile-time parameter (lane w530-t9,
+    AGENTS.md part 6: a kernel does not choose among float formulas by a run-time code): each caller picks its
+    variant once per step or per launch, and each element runs only its own formula.
 
     ward (on SQUARED euclidean dissimilarities, scipy `_hierarchy_distance_
     update.pxi::_ward` squared out): ((na + nk) dak + (nb + nk) dbk - nk dab)
@@ -625,21 +647,46 @@ def lance_williams(
     complete / average / single: max, the size-weighted mean
     (na dak + nb dbk) / (na + nb), min. Under a connectivity graph only the
     pairs that are EDGES exist (scikit-learn `_hierarchical_fast.max_merge` /
-    `average_merge`): an edge from one side alone keeps its value."""
-    if linkage == LINK_WARD:
+    `average_merge`): an edge from one side alone keeps its value.
+
+    lane w530-t9 (SciPy's `_hierarchy_distance_update.pxi`, the squared forms of `_centroid` and `_median`):
+    weighted (WPGMA) (dak + dbk) / 2, the sum rounded once and halved exactly; centroid (UPGMC, on SQUARED
+    dissimilarities) ((na dak + nb dbk) - na nb dab / (na + nb)) / (na + nb), the squared distance of the two
+    centroids in SciPy's own order of operations (`_centroid`'s radicand): the two pinned products summed, minus
+    (na nb pinned, times dab pinned) over s = na + nb, then one quotient by s; median (WPGMC, on SQUARED
+    dissimilarities) (dak + dbk) / 2 - dab / 4 (`_median`'s radicand), each scaling exact. centroid and median, like
+    ward, always from both (the squared matrix is complete; no caller gives them a connectivity graph) and clamped at
+    +0 (the subtraction can round below zero). Every column runs these statements through this one body (the host
+    loop's `_lw_row`, the device's `_agg_lw_kernel`), so the heights are the same words on every column."""
+    comptime if LINK == LINK_WARD:
         var t1 = identical_mul(ftz(na + nk), ftz(dak))
         var t2 = identical_mul(ftz(nb + nk), ftz(dbk))
         var t3 = identical_mul(nk, ftz(dab))
         var num = ftz(ftz(ftz(t1) + ftz(t2)) - ftz(t3))
         var w = ftz(identical_div(num, ftz(ftz(na + nb) + nk)))
         return w if w > Float32(0) else Float32(0)
-    if not has_b:
-        return dak
-    if not has_a:
-        return dbk
-    if linkage == LINK_COMPLETE:
-        return dak if dak >= dbk else dbk
-    if linkage == LINK_SINGLE:
-        return dak if dak <= dbk else dbk
-    var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
-    return ftz(identical_div(s, ftz(na + nb)))
+    elif LINK == LINK_CENTROID:
+        var s = ftz(na + nb)
+        var lin = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+        var cross = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), s))
+        var w = ftz(identical_div(ftz(lin - cross), s))
+        return w if w > Float32(0) else Float32(0)
+    elif LINK == LINK_MEDIAN:
+        var h = ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
+        var w = ftz(h - ftz(identical_mul(ftz(dab), Float32(0.25))))
+        return w if w > Float32(0) else Float32(0)
+    else:
+        if not has_b:
+            return dak
+        if not has_a:
+            return dbk
+        comptime if LINK == LINK_COMPLETE:
+            return dak if dak >= dbk else dbk
+        elif LINK == LINK_SINGLE:
+            return dak if dak <= dbk else dbk
+        elif LINK == LINK_WEIGHTED:
+            return ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
+        else:
+            var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+            return ftz(identical_div(s, ftz(na + nb)))
+

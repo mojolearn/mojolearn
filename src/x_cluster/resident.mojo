@@ -33,7 +33,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fold_x_device import fold_x_fill
 from x_cluster.device_ops import DeviceOps, x_cluster_ctx
-from x_cluster.post_bodies import FM_VAL
+from cluster.plus_plus_cells import FM_VAL
 from core.shared_slot import SharedSlot
 
 comptime XcF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
