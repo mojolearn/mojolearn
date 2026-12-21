@@ -183,7 +183,7 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
 # ---- metric_at_thresholds
 
 
-def _dict_keys(a: FnWords, q: FnWords) -> List[String]:
+def _dict_keys(a: FnWords, q: FnWords) raises -> List[String]:  # raises: String.split may (audit w550-a6a)
     """metric_params' keys, lent as one chr(31)-joined text (S-DICT: their bytes at FA_DICT_KEYS, the count FI_BATCH)."""
     var keys = String("")
     var nbytes = q[FI_BATCH]
