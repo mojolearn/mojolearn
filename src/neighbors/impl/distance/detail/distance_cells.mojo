@@ -291,16 +291,30 @@ def minkowski_rows[WEIGHTED: Bool](x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int, p
 
 
 @always_inline
-def cosine_finish(dot: Float32, xx: Float32, yy: Float32, undef_nan: Bool) -> Float32:
-    """1 - dot / (sqrt(xx) sqrt(yy)), clipped to [0, 2] (SciPy's and scikit-learn's clip of the rounding); a zero
-    norm gives NaN (`undef_nan`) or 1.0 (scikit-learn's normalize of a zero row: similarity 0)."""
+def cosine_similarity_finish(dot: Float32, xx: Float32, yy: Float32) -> Float32:
+    """The cosine similarity from the inner product and the two squared norms: dot / (sqrt(xx) sqrt(yy)), the roots
+    and their product each rounded once, then one quotient; a zero norm gives 0 (scikit-learn's normalize leaves a
+    zero row zero, so its similarity is 0). The one quotient of scikit-learn's cosine_similarity (the pairwise kernel
+    body kernel_methods/kernel_cells.mojo), of every cosine distance below (`cosine_finish`) and of the estimators'
+    cosine kernel matrices (lane w530-t4)."""
     var nx = ftz(identical_sqrt(xx))
     var ny = ftz(identical_sqrt(yy))
     if nx == Float32(0) or ny == Float32(0):
+        return Float32(0)
+    return ftz(identical_div(dot, ftz(identical_mul(nx, ny))))
+
+
+@always_inline
+def cosine_finish(dot: Float32, xx: Float32, yy: Float32, undef_nan: Bool) -> Float32:
+    """1 - the cosine similarity (`cosine_similarity_finish`), clipped to [0, 2] (SciPy's and scikit-learn's clip of
+    the rounding); a zero norm gives NaN (`undef_nan`) or 1.0 (scikit-learn's normalize of a zero row: similarity 0).
+    A squared norm is zero exactly when its root is (a sum of flushed squares is 0 or at least the smallest normal,
+    whose root is not 0), so the zero test reads xx and yy."""
+    if xx == Float32(0) or yy == Float32(0):
         if undef_nan:
             return pd_nan()
         return Float32(1.0)
-    var r = ftz(Float32(1.0) - ftz(identical_div(dot, ftz(identical_mul(nx, ny)))))
+    var r = ftz(Float32(1.0) - cosine_similarity_finish(dot, xx, yy))
     if r < Float32(0):
         return Float32(0)
     if r > Float32(2):
@@ -337,6 +351,17 @@ def cosine_rows[CENTERED: Bool, WEIGHTED: Bool](
             var kf = Float32(k)
             mx = ftz(identical_div(sx, kf))
             my = ftz(identical_div(sy, kf))
+    var s = cosine_dots[CENTERED, WEIGHTED](x, xo, y, yo, k, w, sw, mx, my)
+    return cosine_finish(s[0], s[1], s[2], undef_nan)
+
+
+@always_inline
+def cosine_dots[CENTERED: Bool, WEIGHTED: Bool](
+    x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int, w: DPtr, sw: Float32, mx: Float32, my: Float32
+) -> SIMD[DType.float32, 4]:
+    """The three products of two rows folded features ascending by fused multiply-adds: (x.y, x.x, y.y, 0), each row
+    less its mean (mx, my) when CENTERED, the weights w_f / sw when WEIGHTED. The one fold of the cosine and
+    correlation distances (`cosine_rows`), the cosine similarity and the dense Tanimoto kernel (`dot_norms_rows`)."""
     var dot = Float32(0)
     var xx = Float32(0)
     var yy = Float32(0)
@@ -357,7 +382,20 @@ def cosine_rows[CENTERED: Bool, WEIGHTED: Bool](
             dot = ftz(identical_mul_add(dx, dy, dot))
             xx = ftz(identical_mul_add(dx, dx, xx))
             yy = ftz(identical_mul_add(dy, dy, yy))
-    return cosine_finish(dot, xx, yy, undef_nan)
+    return SIMD[DType.float32, 4](dot, xx, yy, Float32(0))
+
+
+@always_inline
+def dot_norms_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> SIMD[DType.float32, 4]:
+    """(x.y, x.x, y.y, 0) of two rows, unweighted and uncentred: `cosine_dots`' fold (`w` unread)."""
+    return cosine_dots[False, False](x, xo, y, yo, k, x, Float32(1), Float32(0), Float32(0))
+
+
+@always_inline
+def cosine_similarity_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
+    """scikit-learn's cosine_similarity of two rows: `dot_norms_rows`, then `cosine_similarity_finish`."""
+    var s = dot_norms_rows(x, xo, y, yo, k)
+    return cosine_similarity_finish(s[0], s[1], s[2])
 
 
 @always_inline
@@ -663,3 +701,26 @@ def pair_distance[METRIC: Int, WEIGHTED: Bool](
     else:
         # PD_DICE, PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH, PD_YULE
         return boolean_rows[METRIC, WEIGHTED](x, xo, y, yo, k, w)
+
+
+# ---------------------------------------------------------------------------------------------- the paired cosine
+@always_inline
+def paired_cosine_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
+    """scikit-learn's paired_cosine_distances of two rows, by its definition 0.5 ||x / ||x|| - y / ||y|| ||^2 (lane
+    w530-t4): the squared norms by `dot_norms_rows`, each root rounded once, every feature divided by its row's norm
+    (a zero row left as it is, scikit-learn's normalize), the differences folded by `l2_unexp_core` features
+    ascending, then the pinned product by 0.5 (exact: a power of two). Two zero rows give 0, one zero row 0.5 ||u||^2
+    of the other's unit row, as scikit-learn answers (not cosine_distances' 1)."""
+    var s = dot_norms_rows(x, xo, y, yo, k)
+    var nx = ftz(identical_sqrt(s[1]))
+    var ny = ftz(identical_sqrt(s[2]))
+    var acc = Float32(0)
+    for f in range(k):
+        var a = ftz(x.unsafe_load(xo + f))
+        var b = ftz(y.unsafe_load(yo + f))
+        if nx != Float32(0):
+            a = ftz(identical_div(a, nx))
+        if ny != Float32(0):
+            b = ftz(identical_div(b, ny))
+        acc = l2_unexp_core(acc, a, b)
+    return ftz(identical_mul(Float32(0.5), acc))
