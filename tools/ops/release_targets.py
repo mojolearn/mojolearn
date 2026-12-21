@@ -22,6 +22,14 @@ code has, and which ONE library of a vendor the release's verification runs, rea
                  must choose there with no MOJOLEARN_LIB_NAME: the gate's import check) and the target of the vendor's
                  one `fast` library the fast checks run beside.
     PROJECT      (platform, vendor word) -> the PyPI project whose wheel carries that vendor's libraries.
+    CPU_COLUMNS  column word -> the platform and architecture of the CPU (host) library that column verifies, and where
+                 it runs (AGENTS.md "Two CPU architectures at the release", Andrew 2026-12-21: "adding an Apple Arm CPU
+                 verification run alongside the existing x86 CPU run at release time. Both should compare against the
+                 same references"). `cpu` is the x86-64 Linux host library on the release's CPU box, the column the
+                 references are recorded from (REFERENCE_COLUMN); `cpu-arm64-macos` is the macOS package's host library
+                 on a free GitHub Apple Arm runner, checked against the SAME references and recording none. ADDING A CPU
+                 COLUMN IS ADDING A ROW HERE: every reader of the verify columns (verify_columns) takes it; a row whose
+                 `runs` is "github" is run by the release step cpu-runners and .github/workflows/cpu-column.yml.
 
 DEVICE CODE (the "code" of a row; written into each library's row of columns.json, where the selector reads it):
     ptx        NVIDIA PTX text, pinned (`.rn`) in `identical`; the DRIVER compiles it for the card it is on. A PTX
@@ -51,6 +59,7 @@ A target of another vendor family, or one the pinned Mojo toolchain cannot build
     release_targets.py verify VENDOR                            the library the release verifies for VENDOR
     release_targets.py verify-target VENDOR                     that library's target
     release_targets.py fast-gate                                the target of each rented vendor's one fast library
+    release_targets.py columns                                  the verify columns' words, comma-separated
     release_targets.py table                                    every row, for a person
 
 WHY A FILE OF ITS OWN, AND NOT IN ANY BUILD KEY: the list decides WHICH libraries exist, never a byte of one. Adding a
@@ -81,17 +90,31 @@ PROJECT = {("macos", "metal"): "mojolearn", ("linux", "cuda"): "mojolearn-nvidia
 #: the forms of device code (DEVICE CODE, the module note) and the vendor each belongs to
 CODES = {"ptx": "cuda", "cubin": "cuda", "hip": "hip", "metallib": "metal"}
 MODES = ("identical", "fast")
+#: THE CPU COLUMNS of the release's verification (CPU_COLUMNS, the module note), in column order. Each runs the host
+#: library `mojolearn_core` of its platform's wheel. `runs`: "box" (the release's CPU box, step build-linux) or
+#: "github" (a free GitHub runner, step cpu-runners: the runner label is the one of the wheel's platform tag floor,
+#: tools/ops/release_channels.py macos_runners). `arch` is what `uname -m` says on that machine (the step refuses a
+#: run whose machine says another). A Linux arm64 column would be a row {"platform": "linux", "arch": "aarch64",
+#: "runs": "github"} once a Linux arm64 CPU library ships (none does today).
+CPU_COLUMNS = {
+    "cpu": {"platform": "linux", "arch": "x86_64", "runs": "box"},
+    "cpu-arm64-macos": {"platform": "macos", "arch": "arm64", "runs": "github"},
+}
+#: the CPU column the references are recorded from (tools/ops/gen_verify_table.py --record); every other column, the
+#: other CPU columns included, is checked against them and records none
+REFERENCE_COLUMN = "cpu"
 
 _BY_TARGET = {row["target"]: row for row in TARGETS}
 
 
-def problems(targets=None, verify=None, gate=None):
+def problems(targets=None, verify=None, gate=None, cpu_columns=None):
     """What is wrong with the list itself (a list of strings; empty when it is consistent): the checks a person adding
-    a row would otherwise learn from a failed build. The arguments stand for TARGETS, VERIFY and GATE (the tests plant
-    a wrong row with them)."""
+    a row would otherwise learn from a failed build. The arguments stand for TARGETS, VERIFY, GATE and CPU_COLUMNS (the
+    tests plant a wrong row with them)."""
     targets = TARGETS if targets is None else targets
     verify = VERIFY if verify is None else verify
     gate = GATE if gate is None else gate
+    cpu_columns = CPU_COLUMNS if cpu_columns is None else cpu_columns
     by_target = {row["target"]: row for row in targets}
     prefixes = {"cuda": "sm_", "hip": "gfx", "metal": "metal"}
     out, seen = [], set()
@@ -129,6 +152,23 @@ def problems(targets=None, verify=None, gate=None):
                 out.append("GATE %s %s names %s, which is no %s target of the list" % (vendor, what, t, vendor))
         if words.get("fast") in by_target and "fast" not in by_target[words["fast"]]["modes"]:
             out.append("GATE %s fast names %s, which is not built in fast" % (vendor, words["fast"]))
+    # THE CPU COLUMNS: the reference column is one of them, on the CPU box; each word names its CPU, architecture and
+    # system (cpu-<arch>-<system>) but the reference column's own `cpu`; no word is also a vendor's
+    ref = cpu_columns.get(REFERENCE_COLUMN)
+    if not ref or ref.get("runs") != "box":
+        out.append("CPU_COLUMNS has no reference column %r run on the CPU box" % REFERENCE_COLUMN)
+    for word, row in cpu_columns.items():
+        if word in vendors_listed or word in verify:
+            out.append("CPU column %s is also a vendor's word" % word)
+        if row.get("platform") not in ("linux", "macos"):
+            out.append("CPU column %s: platform %r" % (word, row.get("platform")))
+        if row.get("runs") not in ("box", "github"):
+            out.append("CPU column %s: runs %r (box or github)" % (word, row.get("runs")))
+        if not row.get("arch"):
+            out.append("CPU column %s: no arch" % word)
+        if word != REFERENCE_COLUMN and word != "cpu-%s-%s" % (row.get("arch"), row.get("platform")):
+            out.append("CPU column %s: its word must be cpu-%s-%s (the CPU, its architecture, its system)" % (
+                word, row.get("arch"), row.get("platform")))
     return out
 
 
@@ -206,12 +246,33 @@ def verify_library(vendor):
 
 
 def verify_columns():
-    """{column word: (target, library)} of the release's verification: `cpu` (the host library) and one word per
-    vendor, the vendor's word, with its ONE library. However many rows TARGETS holds, this has one entry a vendor."""
-    out = {"cpu": ("host", library("host"))}
+    """{column word: (target, library)} of the release's verification: the CPU columns (CPU_COLUMNS: `cpu`, the x86-64
+    Linux host library, and `cpu-arm64-macos`, the macOS package's host library; each `host`, `mojolearn_core`), then
+    one word per vendor, the vendor's word, with its ONE library. However many rows TARGETS holds, this has one entry a
+    vendor."""
+    out = {word: ("host", library("host")) for word in CPU_COLUMNS}
     for vendor in vendors():
         out[vendor] = (VERIFY[vendor], verify_library(vendor))
     return out
+
+
+def is_cpu_column(word):
+    """True for a CPU column's word (CPU_COLUMNS): its evidence document is of the host library (device_code 1)."""
+    return word in CPU_COLUMNS
+
+
+def column_platform(word):
+    """The platform whose wheels hold the library column WORD verifies: a CPU column's own (CPU_COLUMNS), a vendor's
+    that of its verified target (metal: macos; cuda, hip: linux). KeyError for another word."""
+    if word in CPU_COLUMNS:
+        return CPU_COLUMNS[word]["platform"]
+    return platform_of(VERIFY[word])
+
+
+def runner_columns():
+    """The CPU columns run on a free GitHub runner (CPU_COLUMNS `runs` github), in column order: the step cpu-runners
+    runs each with .github/workflows/cpu-column.yml."""
+    return tuple(w for w, row in CPU_COLUMNS.items() if row.get("runs") == "github")
 
 
 def gate_libraries(vendor):
@@ -249,6 +310,12 @@ def table():
         lines.append("%-8s %-6s %-6s %-9s %-16s %-17s %s" % (
             row["target"], row["platform"], row["vendor"], row["code"], ",".join(row["modes"]),
             PROJECT[(row["platform"], row["vendor"])], "; ".join(role)))
+    lines.append("")
+    lines.append("%-16s %-6s %-7s %s" % ("cpu column", "os", "arch", "runs on"))
+    for word, row in CPU_COLUMNS.items():
+        lines.append("%-16s %-6s %-7s %s%s" % (word, row["platform"], row["arch"], {
+            "box": "the release's CPU box", "github": "a free GitHub runner"}.get(row["runs"], row["runs"]),
+            "; the references are recorded from it" if word == REFERENCE_COLUMN else "; checked against them"))
     return "\n".join(lines)
 
 
@@ -285,11 +352,13 @@ def main(argv=None):
             print(verify_target(rest[0]))
         elif command == "fast-gate" and not rest:
             print(",".join(fast_gate_targets("linux")))
+        elif command == "columns" and not rest:
+            print(",".join(verify_columns()))
         elif command == "table" and not rest:
             print(table())
         else:
             print("usage: release_targets.py list [--platform P] [--host] | modes TARGET | code TARGET | "
-                  "verify VENDOR | verify-target VENDOR | fast-gate | table", file=sys.stderr)
+                  "verify VENDOR | verify-target VENDOR | fast-gate | columns | table", file=sys.stderr)
             return 2
     except KeyError as e:
         print("release_targets: %s" % (e.args[0] if e.args else e), file=sys.stderr)
