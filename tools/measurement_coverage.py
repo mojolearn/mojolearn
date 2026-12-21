@@ -232,7 +232,9 @@ NOT_MEASURED = (
     *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's ufunc): one scalar formula "
        "per element, memory-bound alone; its one body is timed inside the lanes of the families that use it")
       for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
-                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0")],
+                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0",
+                    # lane w530-t19: the zeta body is timed inside the tape's digamma backward (its trigamma)
+                    "zeta", "polygamma")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,
