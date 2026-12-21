@@ -1,7 +1,7 @@
 {"source": "lane w550-a7 (2026-12-20): the forms of the new meta-estimators the schema's one case per class (core/schema/meta_more.json conformance_verify) does not reach: several classes, a partial fit, a cross-validated chain, a random order, unlabelled rows, a tuned threshold with a label scorer. Each a core verify lane that can fail (its call's answer digested); references OWED until the CPU column's record.",
  "lanes": [
   {"lane": "identity.meta-more.ovo-3class", "profile": "identity",
-   "note": "OneVsOneClassifier(LogisticRegression()) on the shared fixture's rows with three classes (three pairs: ensemble/ensemble_member.mojo `_fit_ovo`, the vote `ovo_vote`); decision_function digested.",
+   "note": "OneVsOneClassifier(LogisticRegression()) on the shared fixture's rows with three classes (three pairs: ensemble/ensemble_member.mojo `_fit_ovo`, the vote XT_OVO_VOTE, xtrees/ops_device_elem.mojo `ovo_vote_row`); decision_function digested.",
    "estimator": "OneVsOneClassifier", "make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "fixture": "shared", "fit": false,
    "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "dtype": "I64", "shape": [12], "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
              {"method": "decision_function", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
@@ -12,7 +12,7 @@
              {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "dtype": "I64", "shape": [12], "data": [2, 1, 0, 2, 1, 0, 2, 1, 0, 2, 1, 0]}]},
              {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
   {"lane": "identity.meta-more.ecoc-3class", "profile": "identity",
-   "note": "OutputCodeClassifier(LogisticRegression(), code_size=2.0, random_state=0) on three classes: the code book from the seed, one unit per varying column, the nearest code (`_fit_ecoc`, `ecoc_nearest`); predict digested.",
+   "note": "OutputCodeClassifier(LogisticRegression(), code_size=2.0, random_state=0) on three classes: the code book from the seed, one unit per varying column, the nearest code (`_fit_ecoc`, XT_ECOC_NEAREST `ecoc_nearest_row`); predict digested.",
    "estimator": "OutputCodeClassifier", "make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "construct": {"code_size": 2.0, "random_state": 0}, "fixture": "shared", "fit": false,
    "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "dtype": "I64", "shape": [12], "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
              {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},

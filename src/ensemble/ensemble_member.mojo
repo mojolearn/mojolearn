@@ -8896,7 +8896,7 @@ def _fit_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
 def _predict_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
     """OutputCodeClassifier.predict: each column's score (its unit's decision value with a decision_function base,
     else its probability of code 1; a constant column its code), then the nearest code row by euclidean distance
-    (ensemble/meta_more_run.mojo `ecoc_nearest`): int32 class codes."""
+    (the x_trees glue's XT_ECOC_NEAREST, xtrees/ops_device_elem.mojo `ecoc_nearest_row`): int32 class codes."""
     var name = _name(slot[].kind)
     var rows = _rows(slot, call, name)
     var n = rows.n
@@ -9622,7 +9622,8 @@ def _threshold_scores(slot: _SlotPtr, call: _CallPtr, mut scores: List[Float64])
 
 def _predict_threshold(slot: _SlotPtr, call: _CallPtr) raises:
     """FixedThresholdClassifier / TunedThresholdClassifierCV predict: `_threshold_scores_to_class_labels(y_score,
-    threshold, classes_, pos_label)` (ensemble/meta_more_run.mojo `threshold_codes`): the positive class where the
+    threshold, classes_, pos_label)` (the x_trees glue's XT_THRESHOLD_CODES, xtrees/ops_device_elem.mojo
+    `threshold_row`): the positive class where the
     score is at or above the threshold ('auto': 0.5 over probabilities, 0.0 over decision values; the tuned
     best_threshold_), int32 codes."""
     var name = _name(slot[].kind)
