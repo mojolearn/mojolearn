@@ -52,11 +52,12 @@
 # OP_AG_SOFTMAX_FWD's read-back of its own row's exponentials and
 # OP_AGF_LEVEL's in-place fold of its own group of partials.
 from sequence.ops import Args, FP, ld, st, add, sub, mul
-from core.lse_line import lse_line_max, lse_softmax_from_max, lse_log_softmax_from_max
+from core.lse_line import lse_softmax_from_max, lse_log_softmax_from_max
 from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
     identical_tanh,
 )
+from core.lse_line import lse_line_max  # the softmax row's maximum (op_ag_softmax_fwd), the body's scan
 
 # Sequence codes 120/121 are recurrent scan kernels, intercepted before the
 # generic dispatcher. Codes OP_AG_FIRST..OP_AG_LAST are this family, on both
