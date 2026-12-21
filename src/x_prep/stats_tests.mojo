@@ -42,12 +42,18 @@ from core.tails64 import TAIL_TWO_SIDED, TAIL_LESS, TAIL_GREATER
 from core.philox import PhiloxState
 from core.philox_neural import neural_normal_words
 from core.resample_index_map import draw_row_index, draw_pair_flip, key_join, position_subsequence
+# lane w530-t14: the public statistics measures' units (scipy.stats pearsonr, spearmanr, kendalltau, f_oneway,
+# chi2_contingency, describe, sem, iqr, zscore) are the last kinds of this range, ST_BASE + 30 .. (x_prep/stats_measures.mojo
+# SM_*), dispatched below; the 64-bit word helpers are that file's
+from x_prep.stats_measures import SM_BASE, SM_N, run_sm_unit, st_put64 as _sti64, st_get64 as _ldi64
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 359),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
-#: ST_BASE + ST_N = 430 stays below 512, so the device's binary stage split keeps its nine compares for every kind.
+#: ST_BASE + ST_N = 468 (the measures' SM_N kinds after the tests' 30) stays below 512, so the device's binary stage
+#: split keeps its nine compares for every kind.
 comptime ST_BASE = 400
-comptime ST_N = 30
+comptime ST_TESTS_N = 30
+comptime ST_N = ST_TESTS_N + SM_N
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -131,20 +137,8 @@ def is_st_op(op: Int) -> Bool:
 # ---------------------------------------------------------------- shared pieces
 
 
-@always_inline
-def _sti64(f: FP, i: Int, v: Int):
-    """A 64-bit integer (any sign) as two int words (low, high), through its unsigned bits."""
-    var u = bitcast[DType.uint64](Int64(v))
-    var w = f.bitcast[UInt32]()
-    w.unsafe_store(i, (u & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-    w.unsafe_store(i + 1, (u >> UInt64(32)).cast[DType.uint32]())
-
-
-@always_inline
-def _ldi64(f: FP, i: Int) -> Int:
-    var w = f.bitcast[UInt32]()
-    var u = (UInt64(w.unsafe_load(i + 1)) << UInt64(32)) | UInt64(w.unsafe_load(i))
-    return Int(bitcast[DType.int64](u))
+# (lane w530-t14) `_sti64` / `_ldi64`, a 64-bit integer as two int words (low, high), are x_prep/stats_measures.mojo's
+# `st_put64` / `st_get64`, imported above under these names: one helper for both files' units.
 
 
 #: THE TAIL WORDS (lane stats-kit-2). A rank-sum or signed-rank score unit writes, per feature c, its OUT blocks
@@ -2157,3 +2151,7 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
         st_r_t_unit(t, f, q)
     comptime if OP == ST_R_FIN:
         st_r_fin_unit(t, f, q)
+    # the public statistics measures (lane w530-t14), after every older kind
+    comptime assert SM_BASE == ST_BASE + ST_TESTS_N, "x_prep: the measures' kinds follow the tests' kinds"
+    comptime if OP >= SM_BASE and OP < SM_BASE + SM_N:
+        run_sm_unit[OP](t, f, q)

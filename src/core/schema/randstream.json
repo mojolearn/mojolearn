@@ -210,6 +210,7 @@
     },
     {
       "name": "Sobol",
+      "modules": ["stats.qmc"],
       "conformance_verify": {"construct": {"d": 2, "seed": 0}, "call": {"method": "random", "keywords": {"n": 8}}},
       "kind": 1,
       "role": "spec",
@@ -258,6 +259,7 @@
     },
     {
       "name": "Halton",
+      "modules": ["stats.qmc"],
       "conformance_verify": {"construct": {"d": 2, "seed": 0}, "call": {"method": "random", "keywords": {"n": 8}}},
       "kind": 2,
       "role": "spec",

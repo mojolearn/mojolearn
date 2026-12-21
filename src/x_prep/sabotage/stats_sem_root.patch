@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -642,7 +642,7 @@
+     if not ((p(q, 3) == 0 and cnt < p(q, 2)) or cnt <= 1):
+         var nn = dfrom_int(cnt)
+         var v = dmul(dfrom_f32(ld(f, cs + SM_CS_VAR * d + t)), ddiv(nn, dsub(nn, _get_d(f, p(q, 4)))))
+-        r = ddiv(dsqrt(v), dsqrt(nn))
++        r = ddiv(dsqrt(v), dsqrt(dsub(nn, D64_ONE)))  # SABOTAGE stats-sem-root (lane w530-t14): the standard error divides by sqrt(n - 1) (sem moves), both columns
+     _put_d(f, p(q, 5) + 2 * t, r)
+ 
+ 

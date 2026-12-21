@@ -252,37 +252,6 @@
       "conformance": {"refusal": {"param": "strategy", "kind": "str", "value": "kmeans", "text": "ValueError: characteristic_stability_index: strategy must be 'quantile' or 'uniform'"}}
     },
     {
-      "name": "ks_2samp",
-      "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
-      "doc": "Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.",
-      "signature": ["data1", "data2", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 7, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
-      "dims": {"n1": {"int": 0}, "d": {"int": 1}, "n2": {"int": 2}, "d2": {"int": 3}},
-      "texts": [{"param": "alternative", "address": 3, "length": {"int": 4}}],
-      "result_object": true,
-      "entry_result": true,
-      "arrays": [
-        {"name": "data1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n1] or [n1,d]", "rank_pack": {"int": 9}, "pack": {"address": 1}, "shape_text": "ValueError: ks_2samp: data1 must be 1-D or 2-D"},
-        {"name": "data2", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n2] or [n2,d2]", "rank_pack": {"int": 10}, "pack": {"address": 2}, "shape_text": "ValueError: ks_2samp: data2 must be 1-D or 2-D"}
-      ],
-      "params": [
-        {"name": "alternative", "type": "ignored", "default": "two-sided", "kind_texts": ["ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}"], "stage": "construct", "value": "str", "doc": "'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case)."},
-        {"name": "method", "type": "enum", "default": "auto", "pack": {"int": 5}, "spellings": {"auto": 0, "exact": 1, "asymp": 2}, "enum_text": "ValueError: ks_2samp: method must be 'auto', 'exact' or 'asymp'", "kind_texts": ["ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}", "ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}", "ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}", "", "ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}"], "stage": "construct", "value": "str", "doc": "How the p-value is computed: exact, asymptotic, or exact up to 10000 values."},
-        {"name": "axis", "type": "number", "default": 0, "pack": {"int": 6}, "kind_texts": ["", "TypeError: ks_2samp: axis must be an integer, got {repr}", "TypeError: ks_2samp: axis must be an integer, got {repr}", "TypeError: ks_2samp: axis must be an integer, got {repr}", "TypeError: ks_2samp: axis must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Only 0 (the samples along the rows) is supported."},
-        {"name": "nan_policy", "type": "enum", "default": "propagate", "pack": {"int": 7}, "spellings": {"propagate": 0, "raise": 1}, "refused": {"omit": "NotImplementedError: ks_2samp: nan_policy 'omit' is not supported"}, "enum_text": "ValueError: ks_2samp: nan_policy must be 'propagate' or 'raise'", "kind_texts": ["ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}", "ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}", "ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}", "", "ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}"], "stage": "construct", "value": "str", "doc": "A NaN gives NaN results, or raises ValueError."},
-        {"name": "keepdims", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False is supported."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
-      ],
-      "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The KS statistic: a float64 number for 1-D samples, a float32 array (n_columns,) for 2-D ones (the field's dtype and rank say which)."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Its p-value, as statistic."},
-        {"name": "statistic_location", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The pooled value where the statistic is attained, as statistic."},
-        {"name": "statistic_sign", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "+1 when data1's distribution function is above data2's there, else -1: an int64 number for 1-D samples, an int32 array for 2-D ones."}
-      ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: ks_2samp: method must be 'auto', 'exact' or 'asymp'"}}
-    },
-    {
       "name": "scorecard_ks",
       "doc": "The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.",
       "signature": ["y_true", "y_score", "*", "device"],

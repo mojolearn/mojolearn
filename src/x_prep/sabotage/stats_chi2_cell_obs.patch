@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats.mojo b/x_prep/stats.mojo
+--- a/x_prep/stats.mojo
++++ b/x_prep/stats.mojo
+@@ -109,7 +109,7 @@
+ def chi2_cell(obs: Float32, ex: Float32) -> Float32:
+     """One cell of Pearson's chi-square, (obs - ex)^2 / ex (ex > 0: the caller tests it)."""
+     var e = sub(obs, ex)
+-    return div(mul(e, e), ex)
++    return div(mul(e, e), add(ex, Float32(1)))  # SABOTAGE stats-chi2-cell-obs (lane w530-t14): each cell divides by its expected count plus one (chi2_contingency's and chi2's statistics move: the one chi-square cell), both columns
+
+
+ def f_classif_unit(t: Int, f: FP, q: IP):
