@@ -1,0 +1,12 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -830,7 +830,7 @@ def sd_polygamma(n: D64, x: D64) -> D64:
+     var fact = D64_INF
+     if dle(n, _N170):
+         fact = D64_ONE
+-        for i in range(2, dto_int(n) + 1):  # small-loop(n! in order: at most 169 products of one scalar)
++        for i in range(2, dto_int(n)):  # SABOTAGE special-polygamma-factorial: (n - 1)! for n!
+             fact = dmul(fact, dfrom_int(i))
+     var r = dmul(fact, z)
+     if not _sd_is_inf(n) and _sd_is_integer(dmul(D64_HALF, n)):

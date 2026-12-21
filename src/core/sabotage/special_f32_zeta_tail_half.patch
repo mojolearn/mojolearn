@@ -1,0 +1,12 @@
+diff --git a/core/special_scalar.mojo b/core/special_scalar.mojo
+--- a/core/special_scalar.mojo
++++ b/core/special_scalar.mojo
+@@ -379,7 +379,7 @@ def _zf_tail[S: Int, GUARD: Bool](w: Float32, s: Float32, sm1: Float32, si: Int)
+     t = _add(cs[1], _mul(inv2, t))
+     t = _add(cs[0], _mul(inv2, t))
+     t = _mul(inv, t)
+-    t = _add(Float32(0.5), t)
++    t = _add(Float32(0.25), t)  # SABOTAGE special-f32-zeta-tail-half: 1/(4w) for the tail's 1/(2w)
+     t = _mul(inv, t)
+     t = _add(r1, t)
+     return _mul(w1s, t)
