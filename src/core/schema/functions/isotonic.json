@@ -1,0 +1,52 @@
+{
+  "module": "isotonic",
+  "source": "lane w550-a3 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A3): scikit-learn 1.9.1's functions of sklearn.isotonic (sklearn/isotonic.py check_increasing :41, isotonic_regression :98). ONE BODY each, through x_linear/linear_fn_entry.mojo (table mojolearn.linear_model.functions.v1): isotonic_regression is IsotonicRegression made by name and fitted with fit_transform on x = the row order (its PAV body, x_linear/isotonic.mojo), check_increasing the exact sign of Spearman's rho IsotonicRegression(increasing='auto') takes (x_linear/spearman.mojo, XL_OP_SPEARMAN on the column's x_linear entry). NECESSARY DUPLICATES (AGENTS.md 'No duplicates'): scikit-learn has the class and these functions; SciPy's optimize.isotonic_regression was declined as a duplicate (w522 A29), scikit-learn's own second name is this one. Searched first: no isotonic function existed (core/schema/functions/*.json).",
+  "note": "float32 throughout (the linear family's dtype); scikit-learn answers float64.",
+  "functions": [
+    {
+      "name": "isotonic_regression",
+      "doc": "Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).",
+      "note": "necessary beside IsotonicRegression: scikit-learn has both names (sklearn.isotonic.isotonic_regression); one body (operation 5 makes the class by name and runs its fit_transform on x = 0, 1, ..., n - 1). The row order is held as float32, so at most 2**24 values are taken (more are refused naming IsotonicRegression with an x of the caller's).",
+      "signature": ["y", "*", "sample_weight", "y_min", "y_max", "increasing", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linear_model.functions.v1", "operation": 5, "host": "x_linear/linear_fn_entry.mojo linear_model_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 40, "floats": 8},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}},
+      "arrays": [
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn isotonic_regression: y must be 1-D, got shape {got_shape}", "doc": "The data, (n_samples,)."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: Sample weights must be 1D array or scalar", "mismatch_text": "ValueError: sample_weight.shape == ({got},), expected ({expected},)!", "doc": "Weights on each point of the regression; None: weight 1 on every point."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "y_min", "type": "number", "default": null, "none": 0, "none_flag_word": 9, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: The 'y_min' parameter of isotonic_regression must be an instance of 'float' or None. Got {repr} instead.", ""], "stage": "fit_data", "value": "float|None", "doc": "Lower bound on the lowest predicted value; None: no bound."},
+        {"name": "y_max", "type": "number", "default": null, "none": 0, "none_flag_word": 10, "pack": {"float": 1}, "kind_texts": ["", "", "", "ValueError: The 'y_max' parameter of isotonic_regression must be an instance of 'float' or None. Got {repr} instead.", ""], "stage": "fit_data", "value": "float|None", "doc": "Upper bound on the highest predicted value; None: no bound."},
+        {"name": "increasing", "type": "truthy", "default": true, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether the fitted values increase (True) or decrease (False) along y's order."}
+      ],
+      "outputs": [
+        {"name": "y_", "kind": "data", "entry": true, "dtype": "F32", "doc": "The isotonic fit of y, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "y_min", "kind": "str", "value": "low", "text": "ValueError: The 'y_min' parameter of isotonic_regression must be an instance of 'float' or None. Got 'low' instead."}}
+    },
+    {
+      "name": "check_increasing",
+      "doc": "Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with.",
+      "note": "necessary beside IsotonicRegression: scikit-learn has the class and this function; one body (operation 6: the exact Spearman sign on the column's x_linear entry). scikit-learn also warns when the Fisher-z 95% interval of rho spans zero; the sign body answers the sign only, so that warning is not raised (the returned value is scikit-learn's).",
+      "signature": ["x", "y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linear_model.functions.v1", "operation": 6, "host": "x_linear/linear_fn_entry.mojo linear_model_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 40, "floats": 8},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}},
+      "arrays": [
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn check_increasing: x must be 1-D, got shape {got_shape}", "doc": "Training data, (n_samples,)."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn check_increasing: y must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]", "doc": "Training target, (n_samples,)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "increasing_bool", "kind": "data", "entry": true, "dtype": "BOOL", "doc": "Whether the relationship is increasing (a bool)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
