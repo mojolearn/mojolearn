@@ -189,6 +189,42 @@ def commit_module(root, commit, path, name):
     return module
 
 
+def source_test_names(root, commit):
+    """The verify test names the commit's schema sources declare (lane names, and function names by module path)."""
+    import json
+    out = set()
+    listed = git(root, "ls-tree", "-r", "--name-only", commit, "src/core/schema")
+    if listed.returncode != 0:
+        return frozenset()
+    for path in listed.stdout.decode(errors="replace").splitlines():
+        lanes = path == "src/core/schema/verify_lanes.json" or path.startswith("src/core/schema/verify_lanes.d/")
+        functions = path.startswith("src/core/schema/functions/")
+        if not path.endswith(".json") or not (lanes or functions):
+            continue
+        shown = git(root, "show", f"{commit}:{path}")
+        if shown.returncode != 0:
+            continue
+        try:
+            doc = json.loads(shown.stdout.decode(errors="replace"))
+        except ValueError:
+            continue  # a source that does not parse is the generators' refusal, not this fence's
+        if lanes:
+            stack = [doc]
+            while stack:
+                node = stack.pop()
+                if isinstance(node, dict):
+                    if isinstance(node.get("lane"), str):
+                        out.add(node["lane"])
+                    stack.extend(node.values())
+                elif isinstance(node, list):
+                    stack.extend(node)
+        elif isinstance(doc, dict) and isinstance(doc.get("module"), str):
+            for row in doc.get("functions") or []:
+                if isinstance(row, dict) and isinstance(row.get("name"), str):
+                    out.add(doc["module"] + "." + row["name"])
+    return frozenset(out)
+
+
 def lane_name_problems(root, commit):
     """(problems, counts) of the arms' verify test names at the commit (module note, lane w598): `LANENAME ...`
     words for every map cell name and every arm `core:` word that is no test of the commit's verify index, and
@@ -209,6 +245,13 @@ def lane_name_problems(root, commit):
         names = frozenset(data.index_of(texts[VERIFY_INDEX], f"{commit[:12]}:{VERIFY_INDEX}")["names"])
     except (data.DataError, ValueError, KeyError) as e:  # a short or altered index: refused in words
         return [f"LANENAME ERROR {VERIFY_INDEX} does not read: {e}"], {}
+    # (2026-12-22) A lane cannot regenerate the index (only the orchestrator runs generators), so a lane that ADDS a
+    # verify test names a test the commit's generated index does not hold yet, and this fence refused its push (lane
+    # w602a). A name is therefore real when the index holds it OR the commit's SOURCES declare it: a lane of
+    # src/core/schema/verify_lanes.json / verify_lanes.d/*.json ("lane"), or a function `<module>.<name>` of
+    # src/core/schema/functions/*.json (a function test is named by its module path). The orchestrator's loop runs
+    # the generators, after which the index holds every source name; a name in neither is still refused.
+    names = names | source_test_names(root, commit)
     problems = []
     mapping = {}  # old lane -> [(map line, name)]
     for n, old, core in runner.lane_map_rows(texts[LANE_MAP].decode(errors="replace")):
