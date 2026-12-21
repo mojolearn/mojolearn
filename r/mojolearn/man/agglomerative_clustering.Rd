@@ -6,7 +6,8 @@
 \usage{
 agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL,
     linkage = "ward", c = 15, memory = NULL, compute_full_tree = "auto",
-    distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE)
+    distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE,
+    devices = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters, between 1 and the number of samples; None with `distance_threshold` (default 2).}
@@ -19,6 +20,7 @@ agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity
 \item{distance_threshold}{Merge distance at or above which clusters are no longer merged (default NULL).}
 \item{compute_distances}{Store the merge distances in `distances_` even without `distance_threshold` (default FALSE).}
 \item{prediction_data}{Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit (default FALSE).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

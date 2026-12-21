@@ -7,7 +7,7 @@
 gaussian_process_regressor(kernel = NULL, ..., alpha = 9.5367431640625e-07,
     optimizer = "fmin_l_bfgs_b", n_restarts_optimizer = 0, normalize_y = FALSE,
     copy_X_train = TRUE, n_targets = NULL, random_state = NULL, numeric_mode = NULL,
-    device = NULL)
+    device = NULL, devices = NULL)
 }
 \arguments{
 \item{kernel}{A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed') (default NULL).}
@@ -20,6 +20,7 @@ gaussian_process_regressor(kernel = NULL, ..., alpha = 9.5367431640625e-07,
 \item{random_state}{Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

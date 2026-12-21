@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 622076306309663840
+const SCHEMA_HASH = 738100804776405596
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -392,55 +392,6 @@ import ..Mojolearn
 
 end # module Optimize
 export Optimize
-
-"""The public module `ParallelClassical` of the Mojolearn core (Python's `mojolearn.parallel_classical`): its functions and constants."""
-module ParallelClassical
-import ..Mojolearn
-
-end # module ParallelClassical
-export ParallelClassical
-
-"""The public module `ParallelEnsemble` of the Mojolearn core (Python's `mojolearn.parallel_ensemble`): its functions and constants."""
-module ParallelEnsemble
-import ..Mojolearn
-
-end # module ParallelEnsemble
-export ParallelEnsemble
-
-"""The public module `ParallelForecasting` of the Mojolearn core (Python's `mojolearn.parallel_forecasting`): its functions and constants."""
-module ParallelForecasting
-import ..Mojolearn
-
-end # module ParallelForecasting
-export ParallelForecasting
-
-"""The public module `ParallelGaussianProcess` of the Mojolearn core (Python's `mojolearn.parallel_gaussian_process`): its functions and constants."""
-module ParallelGaussianProcess
-import ..Mojolearn
-
-end # module ParallelGaussianProcess
-export ParallelGaussianProcess
-
-"""The public module `ParallelGraph` of the Mojolearn core (Python's `mojolearn.parallel_graph`): its functions and constants."""
-module ParallelGraph
-import ..Mojolearn
-
-end # module ParallelGraph
-export ParallelGraph
-
-"""The public module `ParallelModelSelection` of the Mojolearn core (Python's `mojolearn.parallel_model_selection`): its functions and constants."""
-module ParallelModelSelection
-import ..Mojolearn
-
-end # module ParallelModelSelection
-export ParallelModelSelection
-
-"""The public module `ParallelPreprocessing` of the Mojolearn core (Python's `mojolearn.parallel_preprocessing`): its functions and constants."""
-module ParallelPreprocessing
-import ..Mojolearn
-
-end # module ParallelPreprocessing
-export ParallelPreprocessing
 
 """The public module `ParallelTraining` of the Mojolearn core (Python's `mojolearn.parallel_training`): its functions and constants."""
 module ParallelTraining

@@ -8,7 +8,7 @@ spectral_clustering(n_clusters = 8, ..., n_components = NULL, random_state = NUL
     n_neighbors = 10, n_init = 10, eigen_tol = 1e-05, affinity = "nearest_neighbors",
     assign_labels = "kmeans", eigen_solver = NULL, gamma = NULL, degree = NULL,
     coef0 = NULL, kernel_params = NULL, n_jobs = NULL, verbose = FALSE,
-    prediction_data = FALSE)
+    prediction_data = FALSE, devices = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters (default 8).}
@@ -27,6 +27,7 @@ spectral_clustering(n_clusters = 8, ..., n_components = NULL, random_state = NUL
 \item{n_jobs}{Must be None (default NULL).}
 \item{verbose}{Must be False (default FALSE).}
 \item{prediction_data}{Keep what `predict` needs (the Nystrom extension) (default FALSE).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
