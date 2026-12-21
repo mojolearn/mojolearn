@@ -390,8 +390,8 @@ def gen_robust():
 
 
 def gen_maxabs():
-    fix = fx("MaxAbsScaler", f"{SKLEARN} sklearn.preprocessing.MaxAbsScaler()",
-             "mojolearn.MaxAbsScaler().fit(X); transform(Xh)")
+    fix = fx("MaxAbsScaler", f"{SKLEARN} sklearn.preprocessing.MaxAbsScaler(clip)",
+             "mojolearn.MaxAbsScaler(clip=clip).fit(X); transform(Xh)")
     r = rng("maxabs")
     why = "max_abs_ and scale_ are input words (exact); the transform one float32 division: rtol 2e-7 plus 1e-12"
     x = r.normal(0, 3, (64, 4))
@@ -402,8 +402,22 @@ def gen_maxabs():
     x[7, 0] = -50.0               # the largest magnitude is negative
     x, xh = f32(x), f32(xh)
     sk = pp.MaxAbsScaler().fit(as64(x))
-    member_case(fix, "zero_nan_negative_extreme", 0, [1.0, 1.0, 1.0], x, xh, [1, 2], [sk.max_abs_, sk.scale_],
+    # the member's four parameter words (src/core/schema/prep.json MaxAbsScaler "words": 4): the three fixed words,
+    # then word 3 clip (lane w520-s5; 0 = scikit-learn's default clip=False). Lane w612: the fixture still wrote the
+    # three words of the class before clip, and the member refused it ("takes 4 parameter words").
+    member_case(fix, "zero_nan_negative_extreme", 0, [1.0, 1.0, 1.0, 0.0], x, xh, [1, 2], [sk.max_abs_, sk.scale_],
                 sk.transform(as64(xh)), None, why, tol=(2e-7, 1e-12), block_tol=(0.0, 0.0))
+    # clip=True (lane w612): held-out rows drawn wider than the fit's, so values beyond max_abs_ are held to [-1, 1]
+    # (scikit-learn's np.clip after the division), NaN kept
+    xc = r.normal(0, 2, (48, 3))
+    xch = r.normal(0, 5, (12, 3))
+    xc[::6, 1] = np.nan
+    xch[::5, 2] = np.nan
+    xc, xch = f32(xc), f32(xch)
+    skc = pp.MaxAbsScaler(clip=True).fit(as64(xc))
+    member_case(fix, "clip_held_out_of_range", 0, [1.0, 1.0, 1.0, 1.0], xc, xch, [1, 2],
+                [skc.max_abs_, skc.scale_], skc.transform(as64(xch)), None, why, tol=(2e-7, 1e-12),
+                block_tol=(0.0, 0.0))
     return fix
 
 
