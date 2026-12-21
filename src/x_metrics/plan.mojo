@@ -21,6 +21,7 @@ from x_metrics.cls_epi import OP_CLS_EPI
 from x_metrics.curve_out import (
     OP_CURVE_OUT, OP_CO_KEEP, OP_CO_EMIT, OP_CO_DET, CO_DET, OP_AUC_XY, OP_AX_CHUNK, OP_AX_FINAL, AX_REC,
 )
+from x_metrics.thresholds import OP_THRESHOLDS_FIRST, OP_THRESHOLDS_LAST  # lane w550-a6: ops 90 .. 107, passed through
 from x_metrics.contingency import (
     OP_CONT_STATS, OP_CT_CELL, OP_CT_ROW, OP_CT_COL, OP_CT_ISUM, OP_CT_PAIRS, OP_CT_ENT, OP_FF_CHUNK, OP_FF_FIN,
     OP_MI_CELL, OP_EMI_CELL, CT_CH, CT_IREC, FF_REC, FF_ENT, FF_MI, FF_SUM,
@@ -132,7 +133,7 @@ def is_user_op(op: Int) -> Bool:
             or op == OP_CURVE_FOLD or op == OP_ONEHOT or op == OP_REP_ROWS or op == OP_PAIR_COLS
             or (op >= OP_CLS_EPI and op <= OP_LAST_TAIL) or op == OP_CURVE_OUT or op == OP_AUC_XY or op == OP_CONT_STATS or op == OP_APPROX_MODE
             or op == OP_GROUP_TAKE or op == OP_TAKE_ROWS64 or op == OP_PERMUTE_DRAWN or op == OP_STRAT_TAKE
-            or op == OP_GATHER_I32)
+            or op == OP_GATHER_I32 or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST))
 #: the chunk length the counting sort aims for, and the bound on its
 #: (groups x chunks) count table
 comptime CS_CHUNK = 256
