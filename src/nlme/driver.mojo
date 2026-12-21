@@ -306,8 +306,8 @@ def nlme_optimize_on[B: NlmeObjective, MAPPED: Bool](mut be: B, fr: NlmeFree, ph
             # chol_solve: the inner solve's eta-hat and Lambda) moved them, and the checks' FOCEI fits at tol 1e-7
             # (the floor itself) ended at status 3 one step before the change test. A predicted decrease above
             # the floor that no halving attains is still status 3.
-            var floor = _m(max(opts.tol, NLME_OFV_FLOOR), Float64(1.0) + abs(f))
-            status = 0 if -slope <= _m(Float64(2.0), floor) else 3
+            var noise = _m(max(opts.tol, NLME_OFV_FLOOR), Float64(1.0) + abs(f))
+            status = 0 if -slope <= _m(Float64(2.0), noise) else 3
             break
         be.accept()
         # BFGS update of H with s = t d, y = gn - g
