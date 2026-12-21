@@ -279,25 +279,158 @@ comptime SIG_DETREND_NONE = 0
 comptime SIG_DETREND_CONSTANT = 1
 comptime SIG_DETREND_LINEAR = 2
 
+# ---------------------------------------------------------------- the trend of a piece (detrend, welch's segments)
+# ONE BODY for scipy.signal.detrend and the detrend inside welch, periodogram, csd, spectrogram, stft and the
+# multitaper means (lane w530-t15, 2026-12-20; before, welch_stat_point summed a segment in one ascending loop and
+# there was no public detrend). A piece of `count` samples (a whole line, a part between two breakpoints, a segment):
+#   runs: samples [r TREND_CHUNK, min(count, (r + 1) TREND_CHUNK)), each summed ascending from +0 (`trend_run`):
+#         total_r = sum v_i, tilt_r = sum (i - c) v_i (linear only; i counts from the piece's first sample)
+#   meet: total = ((+0 + total_0) + total_1) + ..., tilt the same, runs ascending (`trend_meet` / welch's loop)
+#   mean = total / count, slope = tilt / S (0 when count < 2: one point is its own line, as SciPy's least squares)
+#   with c = (count - 1) / 2 (exact in float32) and S = count (count^2 - 1) / 12 (sig_plan.mojo welch_sxx, float64
+#   rounded once on the host); value_i = v_i - (mean + slope (i - c)) (`trend_value`).
+# The order is a function of count and TREND_CHUNK only: a GPU sums the runs in parallel and meets them in the same
+# order a host task does, so every column gives the same words; welch's one thread per segment walks the same runs.
+
+#: Samples per run of a trend's sums (the fixed order of every column; module note above).
+comptime TREND_CHUNK = 1024
+
+
+@always_inline
+def trend_run(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, lo: Int, hi: Int, linear: Bool, centre: Float32,
+              mut total: Float32, mut tilt: Float32):
+    """The run of samples lo .. hi - 1 of the piece whose first sample is `base` of line `line`, ascending from +0:
+    total = sum v_i, tilt = sum (i - centre) v_i (linear only, else +0)."""
+    total = Float32(0)
+    tilt = Float32(0)
+    for i in range(lo, hi):  # the run's samples, ascending (one fixed order)
+        var v = sig_x(x, line, base + i, n, inner)
+        total = ftz(total + v)
+        if linear:
+            tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
+
+
+@always_inline
+def trend_finish(total: Float32, tilt: Float32, count: Int, linear: Bool, sxx: Float32, mut mean: Float32,
+                 mut slope: Float32):
+    """The piece's mean and slope from its met sums (slope +0 unless linear with at least two samples)."""
+    mean = ftz(identical_div(total, Float32(count)))
+    slope = Float32(0)
+    if linear and count > 1:
+        slope = ftz(identical_div(tilt, sxx))
+
+
+@always_inline
+def trend_value(v: Float32, mean: Float32, slope: Float32, i: Int, centre: Float32, linear: Bool) -> Float32:
+    """Sample i of a piece less its trend: v - (mean + slope (i - centre)) (constant: v - mean)."""
+    var trend = mean
+    if linear:
+        trend = ftz(trend + sig_mul(slope, ftz(Float32(i) - centre)))
+    return ftz(v - trend)
+
+
+@always_inline
+def trend_whole(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, count: Int, linear: Bool, centre: Float32,
+                sxx: Float32, mut mean: Float32, mut slope: Float32):
+    """A piece's mean and slope by one walker: its runs in order, met ascending (the order the parallel stages of
+    `detrend_run_point` / `detrend_meet_point` make)."""
+    var total = Float32(0)
+    var tilt = Float32(0)
+    var lo = 0
+    while lo < count:  # the runs, ascending
+        var hi = min(count, lo + TREND_CHUNK)
+        var rt = Float32(0)
+        var rl = Float32(0)
+        trend_run(x, line, n, inner, base, lo, hi, linear, centre, rt, rl)
+        total = ftz(total + rt)
+        tilt = ftz(tilt + rl)
+        lo = hi
+    trend_finish(total, tilt, count, linear, sxx, mean, slope)
+
 
 @always_inline
 def welch_stat_point(x: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, n: Int, inner: Int, nperseg: Int,
                      step: Int, detrend: Int, centre: Float32, sxx: Float32):
     """The trend of segment s of line `line` (unit u = line nseg + s): stats[2 u] = mean, stats[2 u + 1] = slope
-    (0 unless linear)."""
-    var base = s * step
+    (0 unless linear). `trend_whole` over the segment: the public detrend's words for the same samples."""
+    var mean = Float32(0)
+    var slope = Float32(0)
+    trend_whole(x, line, n, inner, s * step, nperseg, detrend == SIG_DETREND_LINEAR, centre, sxx, mean, slope)
+    stats.unsafe_store(2 * u, mean)
+    stats.unsafe_store(2 * u + 1, slope)
+
+
+# ---------------------------------------------------------------- scipy.signal.detrend (lane w530-t15)
+# The pieces of a line: [start_p, start_{p+1}) for p < P, from the breakpoints (one piece, the whole line, for
+# type='constant' or no breakpoint). Tables the host makes once per call: `starts` (P + 1 Int32 words, the last n),
+# `runs` (P + 1 Int32 words: the first run of each piece in the line's run list, the last T, the runs per line),
+# `cs` (2 P float32 words: the centre and S of each piece). Three stages, each one unit per word it writes:
+#   detrend_run_point    unit (line, run)    the run's partial sums into part[2 (line T + run)]
+#   detrend_meet_point   unit (line, piece)  the piece's runs met ascending -> its mean and slope
+#   detrend_point        unit (line, t)      sample t less the trend of its piece
+
+
+comptime SigIPtr = MutPointer[Int32, MutAnyOrigin]
+
+
+@always_inline
+def detrend_piece_of(starts: SigIPtr, pieces: Int, t: Int) -> Int:
+    """The piece holding sample t: the last p with starts[p] <= t (binary search; pieces are not empty)."""
+    var lo = 0
+    var hi = pieces - 1
+    while lo < hi:  # the halvings (log2 of the piece count)
+        var mid = (lo + hi + 1) // 2
+        if Int(starts.unsafe_load(mid)) <= t:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+@always_inline
+def detrend_run_point(x: SigPtr, part: SigPtr, starts: SigIPtr, runs: SigIPtr, cs: SigPtr, pieces: Int,
+                      total_runs: Int, linear: Bool, line: Int, r: Int, n: Int, inner: Int):
+    """Run r (0 <= r < total_runs, the runs of every piece in order) of line `line`: its partial sums."""
+    var p = detrend_piece_of(runs, pieces, r)
+    var base = Int(starts.unsafe_load(p))
+    var count = Int(starts.unsafe_load(p + 1)) - base
+    var lo = (r - Int(runs.unsafe_load(p))) * TREND_CHUNK
+    var rt = Float32(0)
+    var rl = Float32(0)
+    trend_run(x, line, n, inner, base, lo, min(count, lo + TREND_CHUNK), linear, ftz(cs.unsafe_load(2 * p)), rt, rl)
+    var at = 2 * (line * total_runs + r)
+    part.unsafe_store(at, rt)
+    part.unsafe_store(at + 1, rl)
+
+
+@always_inline
+def detrend_meet_point(part: SigPtr, stats: SigPtr, starts: SigIPtr, runs: SigIPtr, cs: SigPtr, pieces: Int,
+                       total_runs: Int, linear: Bool, line: Int, p: Int):
+    """Piece p of line `line`: its runs' sums met ascending from +0, then its mean and slope into
+    stats[2 (line P + p)] (`trend_finish`)."""
     var total = Float32(0)
     var tilt = Float32(0)
-    for i in range(nperseg):  # the segment's sums, ascending
-        var v = sig_x(x, line, base + i, n, inner)
-        total = ftz(total + v)
-        if detrend == SIG_DETREND_LINEAR:
-            tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
-    stats.unsafe_store(2 * u, ftz(identical_div(total, Float32(nperseg))))
+    for r in range(Int(runs.unsafe_load(p)), Int(runs.unsafe_load(p + 1))):  # the piece's runs, ascending
+        var at = 2 * (line * total_runs + r)
+        total = ftz(total + part.unsafe_load(at))
+        tilt = ftz(tilt + part.unsafe_load(at + 1))
+    var mean = Float32(0)
     var slope = Float32(0)
-    if detrend == SIG_DETREND_LINEAR:
-        slope = ftz(identical_div(tilt, sxx))
-    stats.unsafe_store(2 * u + 1, slope)
+    var count = Int(starts.unsafe_load(p + 1)) - Int(starts.unsafe_load(p))
+    trend_finish(total, tilt, count, linear, ftz(cs.unsafe_load(2 * p + 1)), mean, slope)
+    stats.unsafe_store(2 * (line * pieces + p), mean)
+    stats.unsafe_store(2 * (line * pieces + p) + 1, slope)
+
+
+@always_inline
+def detrend_point(x: SigPtr, y: SigPtr, stats: SigPtr, starts: SigIPtr, cs: SigPtr, pieces: Int, linear: Bool,
+                  line: Int, t: Int, n: Int, inner: Int):
+    """Sample t of line `line` less the trend of its piece (`trend_value`)."""
+    var p = detrend_piece_of(starts, pieces, t)
+    var at = 2 * (line * pieces + p)
+    var v = trend_value(sig_x(x, line, t, n, inner), stats.unsafe_load(at), stats.unsafe_load(at + 1),
+                        t - Int(starts.unsafe_load(p)), ftz(cs.unsafe_load(2 * p)), linear)
+    y.unsafe_store(sig_at(line, t, n, inner), v)
 
 
 @always_inline
@@ -318,10 +451,9 @@ def welch_seg_point(x: SigPtr, segs: SigPtr, win: SigPtr, stats: SigPtr, line: I
     reads the extended signal (`virt_value`; edge 0 for welch, csd and spectrogram)."""
     var v = virt_value(x, line, n, inner, edge, padtype, s * step + i)
     if detrend != SIG_DETREND_NONE:
-        var trend = stats.unsafe_load(2 * u)
-        if detrend == SIG_DETREND_LINEAR:
-            trend = ftz(trend + sig_mul(stats.unsafe_load(2 * u + 1), ftz(Float32(i) - centre)))
-        v = ftz(v - trend)
+        # `trend_value`: the public detrend's word for this sample (one body)
+        v = trend_value(v, stats.unsafe_load(2 * u), stats.unsafe_load(2 * u + 1), i, centre,
+                        detrend == SIG_DETREND_LINEAR)
     segs.unsafe_store(u * nperseg + i, sig_mul(v, ftz(win.unsafe_load(i))))
 
 
