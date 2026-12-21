@@ -105,10 +105,10 @@ if [ "$SIDE" = gpu ] && [ "${SMOKE_NUMERIC_MODE:-identical}" = fast ]; then
   STEPS=${STEPS:-install,imports,units-load,fast,check-model,test-deps,tests}
   GPU_FLAG=--gpu
 elif [ "$SIDE" = gpu ]; then
-  STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,test-deps,tests,adapters}
+  STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,tables-tampered,test-deps,tests,adapters}
   GPU_FLAG=--gpu
 else
-  STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,test-deps,tests,adapters}
+  STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,tables-tampered,test-deps,tests,adapters}
   GPU_FLAG=
 fi
 #: the pandas and torch boundary tests and the torch adapter tests of python_capi/tests (the old package's
@@ -316,6 +316,33 @@ if want check-model && [ -e "$WHEEL" ]; then
     "$VPY" -m mojolearn verify --check "$WHEEL" --sha256 "$sum" > "$DIR/check-model-intact.log" 2>&1
     grep -q "needs --inputs" "$DIR/check-model-intact.log" && ! grep -q TAMPERED "$DIR/check-model-intact.log" \
       || { echo "intact: the integrity step did not pass"; exit 1; }'
+fi
+# THE TABLES-TAMPERED STEP (audit w591a, 2026-12-21): the verify's tables are data files beside the installed models
+# (core/verify_data.mojo), so the installed verify must refuse altered ones in words. A copy of the installed models
+# directory with one byte of one table's body flipped (its header's checksum left) is named by MOJOLEARN_MODELS_DIR
+# (the one finder's override, core/verify_scratch.mojo verify_models_path): `mojolearn env` must exit non-zero and say
+# "was altered or cut short", naming the table; the same copy with that table removed must say "could not be read".
+# The untampered tables are what every other verify step reads.
+if want tables-tampered && { [ -z "$installed_lib" ] || [ ! -d "$installed_lib/../models" ]; }; then
+  echo "tables-tampered rc=1 no installed mojolearn/models beside $installed_lib (the verify's tables ship there)" >> "$OUT/SUMMARY.txt"
+elif want tables-tampered; then
+  $HELPER step --out "$OUT" --name tables-tampered -- env VPY="$VPY" MODELS="$installed_lib/../models" DIR="$OUT" bash -c '
+    copy="$DIR/tampered-models"; rm -rf "$copy"; mkdir -p "$copy"
+    cp "$MODELS"/verify_index.rows "$MODELS"/verify_table_*.rows "$copy"/ || { echo "no verify tables installed"; exit 1; }
+    table=$(ls "$copy"/verify_table_*.rows | head -n 1); name=$(basename "$table")
+    size=$(wc -c < "$table"); at=$((size - 2))
+    byte=$(dd if="$table" bs=1 skip="$at" count=1 2>/dev/null)
+    flip=x; [ "$byte" = x ] && flip=y
+    printf "%s" "$flip" | dd of="$table" bs=1 seek="$at" count=1 conv=notrunc 2>/dev/null
+    MOJOLEARN_MODELS_DIR="$copy" "$VPY" -m mojolearn env > "$DIR/tables-tampered.log" 2>&1
+    rc=$?
+    [ "$rc" -ne 0 ] && grep -q "was altered or cut short" "$DIR/tables-tampered.log" && grep -q "$name" "$DIR/tables-tampered.log" \
+      || { echo "altered table $name: rc=$rc, not refused in words"; exit 1; }
+    rm -f "$table"
+    MOJOLEARN_MODELS_DIR="$copy" "$VPY" -m mojolearn env > "$DIR/tables-missing.log" 2>&1
+    rc=$?
+    [ "$rc" -ne 0 ] && grep -q "could not be read" "$DIR/tables-missing.log" && grep -q "$name" "$DIR/tables-missing.log" \
+      || { echo "missing table $name: rc=$rc, not refused in words"; exit 1; }'
 fi
 # shellcheck disable=SC2046,SC2086
 want fast && $HELPER fast --python "$VPY" --out "$OUT" $GPU_FLAG $(mem fast)

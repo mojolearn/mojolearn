@@ -404,9 +404,12 @@ class AdaptersStep(unittest.TestCase):
         # both identical-mode sides: the core verify in place of the old lanes / frames / selftest steps
         # (audit deleted-api-audit P1: the check-model step, `verify --check MODEL`, in every default list)
         # (audit reuse-probe, 2026-12-11: the public command `verify` and `units-load` in every identical list;
-        # units-load in the fast list too)
+        # units-load in the fast list too; audit w591a: tables-tampered, the installed verify refuses altered tables)
         self.assertEqual(text.count(
-            "STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,test-deps,tests,adapters}"), 2)
+            "STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,tables-tampered,test-deps,tests,"
+            "adapters}"), 2)
+        self.assertIn("was altered or cut short", text)
+        self.assertIn("could not be read", text)
         self.assertIn("STEPS=${STEPS:-install,imports,units-load,fast,check-model,test-deps,tests}", text)
 
     def test_the_core_verify_column_runs_in_the_venvs_interpreter(self):
