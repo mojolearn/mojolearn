@@ -1,0 +1,10 @@
+diff --git a/x_prep/select_rule.mojo b/x_prep/select_rule.mojo
+--- a/x_prep/select_rule.mojo
++++ b/x_prep/select_rule.mojo
+@@ -130,5 +130,5 @@ def _fdr_support(alpha: Float64, pvalues: List[Float32], d: Int, mut support: List[Float32]):
+     _ = len(none)
+     for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
+         var v = pvalues[j]
+-        if v == v and q[j] <= alpha:
++        if v == v and q[j] > alpha:  # SABOTAGE coverage-select-fdr-cut (lane w550-a2): the Benjamini-Hochberg cut reversed, both columns
+             support[j] = Float32(1)
