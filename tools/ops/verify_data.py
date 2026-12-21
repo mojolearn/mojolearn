@@ -22,13 +22,16 @@ package.
     verify_table_<unit>.rows   one per unit that holds lanes: the decoder layout, the lane count, the names its lanes
                                reach (the verify row key's reach), the pools and the packed rows
 
-THE FORMAT (version 1). One ASCII header line, then the body:
-    MOJOLEARN-VERIFY-DATA 1 <kind> <name> <sha256 of the body, 64 lowercase hex>\\n
+THE FORMAT (version 2; audit w591a: version 1 had no schema word). One ASCII header line, then the body:
+    MOJOLEARN-VERIFY-DATA 2 <kind> <name> <schema> <sha256 of the body, 64 lowercase hex>\\n
     body: entries, each "<tag> <byte count>\\n" then that many bytes then "\\n"
-<kind> is "index" or "table", <name> "index" or the unit. Tags are lower-case words; a tag may repeat ("pool", "row",
+<kind> is "index" or "table", <name> "index" or the unit, <schema> the schema hash the file was generated for (the
+library's SCHEMA_HASH: core/member_schema_hash.mojo). Tags are lower-case words; a tag may repeat ("pool", "row",
 "fixture": in order). The reader refuses, in words, a file whose header, sha256 or entries do not read; the core also
-refuses a table whose sha256 is not the one the index lists, a schema that is not the library's and a layout that is
-not its decoder's (core/verify_data.mojo).
+refuses, naming both sides, a file of another format version or another schema, a table under another unit's name,
+a table whose sha256 is not the one the index lists, a layout that is not its decoder's, and in a SEALED release an
+index whose sha256 is not the one the release compiled in (core/verify_seal.mojo VERIFY_DATA_SEAL; module note THE
+SEAL in core/verify_data.mojo).
 """
 from __future__ import annotations
 
@@ -40,7 +43,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 MODELS = REPO / "python_capi" / "mojolearn_capi" / "models"
 MAGIC = b"MOJOLEARN-VERIFY-DATA"
-VERSION = 1
+VERSION = 2
 INDEX_NAME = "verify_index.rows"
 TABLE_NAME = "verify_table_%s.rows"
 #: the package-data path of a file (tools/ops/capi_wheel.py PACKAGE_DATA: relative to the package's directory)
@@ -56,16 +59,16 @@ def table_name(unit: str) -> str:
     return TABLE_NAME % unit
 
 
-def encode(kind: str, name: str, entries) -> bytes:
-    """A file's bytes from [(tag, bytes or str)] in order."""
+def encode(kind: str, name: str, entries, schema: int = 0) -> bytes:
+    """A file's bytes from [(tag, bytes or str)] in order, generated for SCHEMA (the schema hash)."""
     body = bytearray()
     for tag, value in entries:
         if not _TAG.fullmatch(tag.encode()):
             raise DataError("verify data: the tag %r is not a lower-case word" % tag)
         raw = value.encode("utf-8") if isinstance(value, str) else bytes(value)
         body += b"%s %d\n" % (tag.encode(), len(raw)) + raw + b"\n"
-    head = b"%s %d %s %s %s\n" % (MAGIC, VERSION, kind.encode(), name.encode(),
-                                  hashlib.sha256(bytes(body)).hexdigest().encode())
+    head = b"%s %d %s %s %d %s\n" % (MAGIC, VERSION, kind.encode(), name.encode(), int(schema),
+                                     hashlib.sha256(bytes(body)).hexdigest().encode())
     return head + bytes(body)
 
 
@@ -74,17 +77,28 @@ def body_sha(data: bytes) -> str:
     return decode(data, "-")[2]
 
 
+def header_schema(data: bytes) -> int:
+    """The schema hash a file's header says it was generated for (after `decode` accepted it)."""
+    return int(data[:data.find(b"\n")].split(b" ")[4])
+
+
 def decode(data: bytes, where: str):
     """(kind, name, sha256, [(tag, bytes)]) of a file's bytes; DataError in words when it does not read."""
     end = data.find(b"\n")
     if end < 0:
         raise DataError("verify data %s: no header line" % where)
     words = data[:end].split(b" ")
-    if len(words) != 5 or words[0] != MAGIC or words[1] != str(VERSION).encode():
-        raise DataError("verify data %s: the header is not '%s %d <kind> <name> <sha256>'" % (
+    if len(words) < 2 or words[0] != MAGIC:
+        raise DataError("verify data %s: the header is not '%s %d <kind> <name> <schema> <sha256>'" % (
+            where, MAGIC.decode(), VERSION))
+    if words[1] != str(VERSION).encode():
+        raise DataError("verify data %s: of format version %s; these tools read version %d" % (
+            where, words[1].decode(errors="replace"), VERSION))
+    if len(words) != 6 or not words[4].isdigit():
+        raise DataError("verify data %s: the header is not '%s %d <kind> <name> <schema> <sha256>'" % (
             where, MAGIC.decode(), VERSION))
     body = data[end + 1:]
-    sha = words[4].decode()
+    sha = words[5].decode()
     if hashlib.sha256(body).hexdigest() != sha:
         raise DataError("verify data %s: its body's sha256 is not the one its header states (the file was altered "
                         "or cut short)" % where)
