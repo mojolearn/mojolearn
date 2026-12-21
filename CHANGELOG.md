@@ -336,7 +336,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **Every feature selector of scikit-learn.** `feature_selection` adds `SelectPercentile`, `SelectFpr`, `SelectFdr`,
   `SelectFwe` and `GenericUnivariateSelect`, which score the columns as `SelectKBest` does and keep them by their own
-  rule (`SelectFdr` through the Benjamini-Hochberg procedure of `stats.false_discovery_control`), and
+  rule (`SelectFdr` by scikit-learn's Benjamini-Hochberg step-up cut), and
   `SelectFromModel`, `RFECV` and `SequentialFeatureSelector`, which select by a fitted estimator's importances, by
   recursive elimination with the count chosen by cross-validation, and by a greedy cross-validated search. The score
   function is named as text; each selector saves and loads as a model file.

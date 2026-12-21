@@ -73,7 +73,8 @@ The model-based selectors fit an estimator. `SelectFromModel` keeps the columns 
 `feature_importances_`) reaches `threshold`; `RFE` removes the least important columns until `n_features_to_select`
 remain, and `RFECV` chooses that number by cross-validation; `SequentialFeatureSelector` adds (or removes) one
 column at a time, choosing each by the cross-validated score. `RFECV` and `SequentialFeatureSelector` take `cv` and
-`scoring` as `cross_val_score` does.
+`scoring` as `cross_val_score` does, except that `RFECV` with `scoring=None` scores with accuracy for a classifier
+and R² otherwise (also in its `score`), as scikit-learn's does.
 
 ```python
 model = mojolearn.SelectFromModel(mojolearn.RandomForestClassifier(n_estimators=50, random_state=0)).fit(X, y)

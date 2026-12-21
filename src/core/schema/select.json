@@ -208,7 +208,7 @@
     },
     {
       "name": "SelectFdr",
-      "note": "lane w550-a2 (scikit-learn 1.9.1 SelectFdr): SelectKBest's body (x_prep/select_member.mojo kind 4), its kept columns by the Benjamini-Hochberg rule of x_prep/select_rule.mojo (mode word 8 = 3), through the one Benjamini-Hochberg body (core/padjust64.mojo, stats.false_discovery_control's).",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 SelectFdr): SelectKBest's body (x_prep/select_member.mojo kind 4), its kept columns by the Benjamini-Hochberg rule of x_prep/select_rule.mojo (mode word 8 = 3) in scikit-learn's own statements (the step-up cut alpha / d * rank; a selection, not stats.false_discovery_control's adjusted p-values, which round differently: the reason is beside `_fdr_support`).",
       "conformance_construct": {"alpha": 1.0},
       "fixture": "class_y",
       "kind": 4,
@@ -242,7 +242,7 @@
           "max": {"value": 1, "inclusive": true, "text": "ValueError: The 'alpha' parameter of SelectFdr must be a float in the range [0.0, 1.0]. Got {repr} instead."},
           "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of SelectFdr must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'alpha' parameter of SelectFdr must be a float in the range [0.0, 1.0]. Got {repr} instead."],
           "stage": "fit", "value": "float",
-          "doc": "The false discovery rate, ``0 <= alpha <= 1``: a feature is kept when its Benjamini-Hochberg adjusted p-value is at most alpha."
+          "doc": "The false discovery rate, ``0 <= alpha <= 1``: with the p-values sorted, the largest one at or below ``alpha / n_features * rank`` is found and every feature whose p-value is at most it is kept."
         }
       ],
       "methods": [
