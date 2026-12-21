@@ -132,5 +132,51 @@
      {"method": "kneighbors", "on": "$hs", "values": [{"key": "return_distance", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],
       "expect": [{"of": "indices", "values": [1, 0, 3, 4]}, {"of": "distances", "absent": true}]}
    ]}
+   ]},
+
+  {"name": "method_outputs_kalman_filter_intermediates",
+   "fixture": "task T10 (2026-12-22): KalmanFilter() (every model array None: F = H = Q = R = P0 = 1, x0 = 0, one state) filtering z = 1, 2, NaN. Without keywords the intermediate results are absent; with return_innovations, return_gain, return_loglik_terms and return_predicted they are statsmodels' filter results, worked by hand: step 0 x_p 0, P_p 1, v 1, S 2, K 1/2, x_f 1/2, P_f 1/2; step 1 x_p 1/2, P_p 3/2, v 3/2, S 5/2, K 3/5, x_f 7/5, P_f 3/5; step 2 missing: x_p 7/5, P_p 8/5, v NaN, S = P_p + R = 13/5 (statsmodels' fill), gain 0, term 0; past the data x_p 7/5, P_p 13/5. statsmodels' gain F K is K here (F = 1). The terms -1/2 (log 2 pi + log S + v^2 / S) are -1.5155121234846453 and -1.8270838991417502; loglikelihood is their sum, -3.3425960226263955. The filtered means 1/2, 7/5, 7/5 are the same with and without the keywords",
+   "estimator": "KalmanFilter",
+   "construct": [],
+   "calls": [
+     {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 2.0, "nan"]}],
+      "expect": [{"of": "filtered_state_means", "values": [0.5, 1.4, 1.4], "tolerance": 1e-5},
+                 {"of": "forecasts_error", "absent": true}, {"of": "forecasts_error_cov", "absent": true},
+                 {"of": "kalman_gain", "absent": true}, {"of": "predicted_state", "absent": true},
+                 {"of": "predicted_state_cov", "absent": true}, {"of": "llf_obs", "absent": true}]},
+     {"method": "filter", "values": [{"key": "return_innovations", "kind": "bool", "integer": 1}, {"key": "return_gain", "kind": "bool", "integer": 1}, {"key": "return_loglik_terms", "kind": "bool", "integer": 1}, {"key": "return_predicted", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 2.0, "nan"]}],
+      "expect": [{"of": "filtered_state_means", "values": [0.5, 1.4, 1.4], "tolerance": 1e-5},
+                 {"of": "forecasts_error", "shape": [3, 1]}, {"of": "forecasts_error", "at": [0, 0], "values": [1.0], "tolerance": 1e-5},
+                 {"of": "forecasts_error", "at": [1, 0], "values": [1.5], "tolerance": 1e-5}, {"of": "forecasts_error", "at": [2, 0], "nan": true},
+                 {"of": "forecasts_error_cov", "shape": [3, 1, 1]}, {"of": "forecasts_error_cov", "values": [2.0, 2.5, 2.6], "tolerance": 1e-5},
+                 {"of": "kalman_gain", "shape": [3, 1, 1]}, {"of": "kalman_gain", "values": [0.5, 0.6, 0.0], "tolerance": 1e-5},
+                 {"of": "predicted_state", "shape": [4, 1]}, {"of": "predicted_state", "values": [0.0, 0.5, 1.4, 1.4], "tolerance": 1e-5},
+                 {"of": "predicted_state_cov", "shape": [4, 1, 1]}, {"of": "predicted_state_cov", "values": [1.0, 1.5, 1.6, 2.6], "tolerance": 1e-5},
+                 {"of": "llf_obs", "shape": [3]}, {"of": "llf_obs", "values": [-1.5155121234846453, -1.8270838991417502, 0.0], "tolerance": 1e-5}]},
+     {"method": "filter", "values": [{"key": "return_gain", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 2.0, "nan"]}],
+      "expect": [{"of": "kalman_gain", "values": [0.5, 0.6, 0.0], "tolerance": 1e-5}, {"of": "forecasts_error", "absent": true},
+                 {"of": "predicted_state", "absent": true}, {"of": "llf_obs", "absent": true}]},
+     {"method": "loglikelihood", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 2.0, "nan"]}],
+      "expect": [{"of": "loglikelihood", "values": [-3.3425960226263955], "tolerance": 1e-5}]}
+   ]},
+
+  {"name": "method_outputs_unobserved_components_intermediates",
+   "fixture": "task T10 (2026-12-22): UnobservedComponents(endog the 16 observations, level 'local level') (the case uc_predict_forecast_local_level's model). A fit without keywords keeps no intermediate result: reading forecasts_error is refused naming return_innovations. A fit with the five return_* keywords keeps statsmodels' results: forecasts_error (1 x 16) starts 1.0 (the first observation minus the approximate diffuse prior's zero prediction) and 1.5 (2.5 minus the second prediction, 1.0 within 1e-5 for any fitted variance: the case above), predicted_state (1 x 17) starts 0 then 1.0, every forecasts_error_cov word is positive, kalman_gain lies in [0, 1] (the local level's P_p / (P_p + s2_irregular)), llf_obs holds 16 terms, smoothed_state_disturbance (k_posdef 1, the level) 16 words ending in 0",
+   "estimator": "UnobservedComponents",
+   "construct": [{"param": "endog", "kind": "array", "value": [1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5]}, {"param": "level", "kind": "str", "value": "local level"}],
+   "calls": [
+     {"method": "fit"},
+     {"attribute": "forecasts_error", "refusal": {"contains": "fit with return_innovations=True"}},
+     {"method": "fit", "values": [{"key": "return_innovations", "kind": "bool", "integer": 1}, {"key": "return_gain", "kind": "bool", "integer": 1}, {"key": "return_loglik_terms", "kind": "bool", "integer": 1}, {"key": "return_predicted", "kind": "bool", "integer": 1}, {"key": "return_smoothed_disturbance", "kind": "bool", "integer": 1}]},
+     {"attribute": "forecasts_error", "expect": [{"count": 16}, {"at": [0, 0], "values": [1.0], "tolerance": 1e-5}, {"at": [0, 1], "values": [1.5], "tolerance": 1e-5}]},
+     {"attribute": "resid", "expect": [{"count": 16}, {"finite": true}]},
+     {"attribute": "forecasts_error_cov", "expect": [{"count": 16}, {"range": [5e-324, "inf"]}]},
+     {"attribute": "kalman_gain", "expect": [{"count": 16}, {"range": [0.0, 1.0]}]},
+     {"attribute": "predicted_state", "expect": [{"count": 17}, {"at": [0, 0], "values": [0.0], "tolerance": 1e-5}, {"at": [0, 1], "values": [1.0], "tolerance": 1e-5}]},
+     {"attribute": "predicted_state_cov", "expect": [{"count": 17}, {"range": [0.0, "inf"]}]},
+     {"attribute": "llf_obs", "expect": [{"count": 16}, {"finite": true}]},
+     {"attribute": "smoothed_state_disturbance", "expect": [{"count": 16}, {"at": [0, 15], "values": [0.0]}]}
+   ]}
  ]
 }
