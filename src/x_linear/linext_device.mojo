@@ -81,16 +81,16 @@ def lx_omp_kernel(f: FP, g: Int32, q: Int32, rows: Int32, k: Int32, nnz: Int32, 
                                         norm2, f + Int(path), Int(steps)))
 
 
-def lx_mt_kernel(x: FP, y: FP, f: FP, ip: IP, desc: Int32, ts: FP, tw: Int32, n: Int32, d: Int32, tn: Int32,
-                 sb: Int32, ro: Int32, po: Int32, mo: Int32, a_n: Int32, f_n: Int32, max_iter: Int32, tol: Float32,
-                 center: Int32, roles: Int32):
+def lx_mt_kernel(x: FP, y: FP, sw: FP, has_w: Int32, f: FP, ip: IP, desc: Int32, ts: FP, tw: Int32, n: Int32,
+                 d: Int32, tn: Int32, sb: Int32, ro: Int32, po: Int32, mo: Int32, a_n: Int32, f_n: Int32,
+                 max_iter: Int32, tol: Float32, center: Int32, roles: Int32):
     """One block per problem: the team of the block's threads runs `mt_problem` (the descriptors at ip[desc], the
     offset added here: a kernel argument is a buffer's own pointer)."""
     var p = Int(block_idx.x)
     var t = team_at(Int(thread_idx.x), Int(block_dim.x), ts + p * Int(tw), Int(n), 1, 0)
     var lay = MtLayout(Int(n), Int(d), Int(tn), Int(sb), Int(ro), Int(po), Int(mo), Int(a_n), Int(f_n),
                        Int(max_iter), tol, center != 0)
-    mt_problem(t, x, y, f + Int(roles), f, ip + Int(desc), lay, p)
+    mt_problem(t, x, y, sw, has_w != 0, f + Int(roles), f, ip + Int(desc), lay, p)
 
 
 def lx_predict_kernel(x: FP, f: FP, out: FP, d: Int32, tn: Int32, coef: Int32, intercept: Int32, units: Int32):
@@ -365,7 +365,8 @@ struct LxDevice(LxColumn):
         self.ctx.enqueue_memset(ts, Float32(0))
         var tsp = FP(unsafe_from_address=Int(ts.unsafe_ptr()))
         self.ctx.enqueue_function[lx_mt_kernel](
-            self._xp(), self._yp(), self._f(), self._i(), Int32(desc), tsp, Int32(tw), Int32(self.n), Int32(d), Int32(tn), Int32(sb),
+            self._xp(), self._yp(), self._wp(), Int32(Int(self.has_w)), self._f(), self._i(), Int32(desc), tsp,
+            Int32(tw), Int32(self.n), Int32(d), Int32(tn), Int32(sb),
             Int32(ro), Int32(po), Int32(mo), Int32(a_n), Int32(f_n), Int32(max_iter), tol, Int32(Int(center)),
             Int32(roles), grid_dim=max(problems, 1), block_dim=LINEAR_TPB)
         self.ctx.synchronize()

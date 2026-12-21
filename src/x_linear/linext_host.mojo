@@ -152,9 +152,13 @@ struct LxHost(LxColumn):
         var scratch = List[Float32](length=max(problems * tw, 1), fill=Float32(0))
         var sp = FP(unsafe_from_address=Int(scratch.unsafe_ptr()))
 
-        def task(p: Int) {imm f, imm ip, imm x, imm y, imm n, imm lay, imm tw, imm sp, imm roles, imm desc}:
+        var sw = self._wp()
+        var hw = self.has_w
+
+        def task(p: Int) {imm f, imm ip, imm x, imm y, imm sw, imm hw, imm n, imm lay, imm tw, imm sp, imm roles,
+                          imm desc}:
             var t = team_at(0, 1, sp + p * tw, n, 1, 0)
-            mt_problem(t, x, y, f + roles, f, ip + desc, lay, p)
+            mt_problem(t, x, y, sw, hw, f + roles, f, ip + desc, lay, p)
 
         host_parallelize(task, problems)
         _ = len(scratch)  # read through `sp` by the tasks above

@@ -14,7 +14,7 @@ its split's test rows after each alpha (a fold), else 0.
 WORKSPACE OFFSETS (`MtLayout`, float32 words of `ws`): sb the split blocks (x_linear/linext_cells.mojo), ro the
 l1_ratios (R), po the problem slots (MT_SLOT_WORDS(d, T) each: W d*T | Qw d*T | old 2T | gap 1 | intercepts T | n_iter
 1), mo mse_path (R x A x F, scikit-learn's (n_l1_ratio, n_alphas, n_folds) order)."""
-from x_decomp.ops import FP, IP, fa, fs, fm, fd, ld, st, ldi, i2f
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f
 from x_linear.team import Team
 from x_linear.linext_cells import (
     lx_split_words, lx_sb_g, lx_sb_xty, lx_sb_cnt, lx_yn2_total, lx_intercept_cell, lx_test_row_sse, lx_test,
@@ -51,7 +51,7 @@ def mt_slot(lay: MtLayout, slot: Int) -> Int:
     return lay.po + slot * mt_slot_words(lay.d, lay.tn)
 
 
-def mt_problem(t: Team, x: FP, y: FP, roles: FP, ws: FP, desc: IP, lay: MtLayout, prob: Int):
+def mt_problem(t: Team, x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, ws: FP, desc: IP, lay: MtLayout, prob: Int):
     """Problem `prob`'s path: W from zero, then for each of its alphas the multi-task sweep from the previous alpha's
     W (l1 = alpha l1_ratio n_s, l2 = alpha (1 - l1_ratio) n_s, n_s the split's training rows, as scikit-learn's path
     on that fold's rows); a fold scores its test rows after each alpha (intercept ym - xm W of its own training rows),
@@ -97,13 +97,19 @@ def mt_problem(t: Team, x: FP, y: FP, roles: FP, ws: FP, desc: IP, lay: MtLayout
                 st(rowbuf, i, lx_test_row_sse(x, y, roles, n, d, tn, s, ws, w, ws, bb, i))
             t.sync()
             if t.lead():
+                # with weights, scikit-learn's np.average(residues ** 2, weights=sw_test, axis=0) then the mean over
+                # targets: sum_i w_i sum_t r^2 / (T sum_i w_i); without, the plain mean over rows and targets
                 var sse = Float32(0)
-                var cnt = 0
+                var den = Float32(0)
                 for i in range(n):
                     if lx_test(roles, s, n, i):
-                        sse = fa(sse, ld(rowbuf, i))
-                        cnt += 1
-                var mse = fd(sse, fm(i2f(cnt), i2f(tn))) if cnt > 0 else Float32(0)
+                        if has_w:
+                            sse = fmad(ld(sw, i), ld(rowbuf, i), sse)
+                            den = fa(den, ld(sw, i))
+                        else:
+                            sse = fa(sse, ld(rowbuf, i))
+                            den = fa(den, Float32(1))
+                var mse = fd(sse, fm(den, i2f(tn))) if den > 0 else Float32(0)
                 st(ws, lay.mo + (r * lay.a_n + a) * lay.f_n + s, mse)
             t.sync()
     if t.lead():
