@@ -99,8 +99,9 @@ FAMILIES = [
      {"metrics", "model_selection", "resample"}),
     ("statistics", "Statistical tests",
      "Rank, signed-rank and t tests, the two-sample Kolmogorov-Smirnov test, logistic-regression inference, "
-     "multiple-testing corrections and the resampling methods of the tests.",
-     (), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
+     "multiple-testing corrections and the resampling methods of the tests; the distribution functions (cdf, sf, ppf, "
+     "isf, pdf, logpdf) of stats.norm, t, chi2, f, beta and gamma under the scipy.stats names.",
+     ("stats",), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
               "rank_genes_groups", "mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
               "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d"}),
     ("survival", "Survival analysis",
@@ -166,6 +167,11 @@ FAMILIES = [
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
      "family, pairwise kernels and paired distances are in metrics.",
      ("spatial",), (), {"spatial"}),
+    ("special", "Special functions",
+     "The error function, the normal distribution, the gamma family, the distribution tails (incomplete gamma and "
+     "beta, Student, chi-square, F), logistic, logarithm and entropy terms and I0 "
+     "under the scipy.special names, as ufuncs over arrays of any rank.",
+     ("special",), (), {"special"}),
     ("image", "Images, volumes and medical imaging",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "
      "segmentation metrics, connected components, morphology and registration.",

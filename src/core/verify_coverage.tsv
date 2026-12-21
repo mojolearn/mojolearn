@@ -777,6 +777,15 @@ metrics.normalized_mutual_info_score	function	1	2	metrics.normalized_mutual_info
 metrics.pair_confusion_matrix	function	1	1	metrics.pair_confusion_matrix[answer]		-
 metrics.get_scorer_names	function	1	1	metrics.get_scorer_names[answer]		-
 metrics.get_scorer	function	0	0			Its answer is a make_scorer specification handle, a number that differs from run to run, and a specification has no method of its own to digest; make_scorer's lane (a GridSearchCV that reads one) covers the specification it makes.
+metrics.pairwise_distances	function	1	1	metrics.pairwise_distances[answer]		-
+metrics.euclidean_distances	function	1	1	metrics.euclidean_distances[answer]		-
+metrics.nan_euclidean_distances	function	1	1	metrics.nan_euclidean_distances[answer]		-
+metrics.pairwise_distances_argmin	function	1	1	metrics.pairwise_distances_argmin[answer]		-
+metrics.pairwise_distances_argmin_min	function	1	1	metrics.pairwise_distances_argmin_min[answer]		-
+metrics.pairwise_distances_chunked	function	1	1	metrics.pairwise_distances_chunked[answer]		-
+metrics.pairwise.manhattan_distances	function	1	1	metrics.pairwise.manhattan_distances[answer]		-
+metrics.pairwise.cosine_distances	function	1	1	metrics.pairwise.cosine_distances[answer]		-
+metrics.pairwise.haversine_distances	function	1	1	metrics.pairwise.haversine_distances[answer]		-
 model_selection.split_descriptor	function	1	1	model_selection.split_descriptor[answer]		-
 model_selection.default_folds	function	1	2	model_selection.default_folds[answer]; identity.fn-msel-default-folds[]		-
 model_selection.check_cv	function	1	1	model_selection.check_cv[call:split,answer]		-
@@ -948,9 +957,49 @@ adapters.single_cell.name_positions	function	0	1	identity.extras-name-positions.
 adapters.single_cell.category_codes	function	0	1	identity.extras-category-codes.names[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.intersect_names	function	0	1	identity.extras-intersect-names.three[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.long_frame	function	0	1	identity.extras-long-frame.ripley[answer]		every conformance case is a refusal
+spatial.distance.cdist	function	1	1	spatial.distance.cdist[answer]		-
+spatial.distance.pdist	function	1	1	spatial.distance.pdist[answer]		-
+spatial.distance.squareform	function	1	1	spatial.distance.squareform[answer]		-
+special.erf	function	1	2	special.erf[answer]; identity.special.f32-erf[answer]		-
+special.erfc	function	1	3	special.erfc[answer]; identity.special.f32-erfc[answer]; identity.special.edges-erfc[answer]		-
+special.ndtr	function	1	2	special.ndtr[answer]; identity.special.f32-ndtr[answer]		-
+special.ndtri	function	1	3	special.ndtri[answer]; identity.special.f32-ndtri[answer]; identity.special.edges-ndtri[answer]		-
+special.gammaln	function	1	3	special.gammaln[answer]; identity.special.f32-gammaln[answer]; identity.special.edges-gammaln[answer]		-
+special.digamma	function	1	2	special.digamma[answer]; identity.special.edges-digamma[answer]		-
+special.psi	function	1	2	special.psi[answer]; identity.special.f32-psi[answer]		-
+special.expit	function	1	2	special.expit[answer]; identity.special.f32-expit[answer]		-
+special.logit	function	1	1	special.logit[answer]		-
+special.log_expit	function	1	1	special.log_expit[answer]		-
+special.log1p	function	1	3	special.log1p[answer]; identity.special.f32-log1p[answer]; identity.special.edges-log1p[answer]		-
+special.expm1	function	1	1	special.expm1[answer]		-
+special.xlogy	function	1	2	special.xlogy[answer]; identity.special.mixed-xlogy[answer]		-
+special.xlog1py	function	1	1	special.xlog1py[answer]		-
+special.entr	function	1	2	special.entr[answer]; identity.special.edges-entr[answer]		-
+special.rel_entr	function	1	2	special.rel_entr[answer]; identity.special.edges-rel-entr[answer]		-
+special.softplus	function	1	2	special.softplus[answer]; identity.special.f32-softplus[answer]		-
+special.i0	function	1	1	special.i0[answer]		-
 special.logsumexp	function	1	1	special.logsumexp[answer]		-
 special.softmax	function	1	1	special.softmax[answer]		-
 special.log_softmax	function	1	1	special.log_softmax[answer]		-
+special.betainc	function	1	1	special.betainc[answer]		-
+special.betaincc	function	1	1	special.betaincc[answer]		-
+special.betaincinv	function	1	1	special.betaincinv[answer]		-
+special.betainccinv	function	1	1	special.betainccinv[answer]		-
+special.gammainc	function	1	1	special.gammainc[answer]		-
+special.gammaincc	function	1	1	special.gammaincc[answer]		-
+special.gammaincinv	function	1	1	special.gammaincinv[answer]		-
+special.gammainccinv	function	1	1	special.gammainccinv[answer]		-
+special.stdtr	function	1	1	special.stdtr[answer]		-
+special.stdtrit	function	1	1	special.stdtrit[answer]		-
+special.chdtr	function	1	1	special.chdtr[answer]		-
+special.chdtrc	function	1	1	special.chdtrc[answer]		-
+special.chdtri	function	1	1	special.chdtri[answer]		-
+special.fdtr	function	1	1	special.fdtr[answer]		-
+special.fdtrc	function	1	1	special.fdtrc[answer]		-
+special.fdtri	function	1	1	special.fdtri[answer]		-
+special.gdtr	function	1	1	special.gdtr[answer]		-
+special.gdtrc	function	1	1	special.gdtrc[answer]		-
+special.log_ndtr	function	1	1	special.log_ndtr[answer]		-
 mannwhitneyu	function	1	3	mannwhitneyu[answer]; identity.fn-stats-rank[answer]; identity.cover2.mannwhitneyu.permutation[answer]		-
 ranksums	function	1	1	ranksums[answer]		-
 wilcoxon	function	1	2	wilcoxon[answer]; identity.cover2.wilcoxon.permutation[answer]		-
@@ -960,6 +1009,42 @@ ttest_1samp	function	1	1	ttest_1samp[answer]		-
 false_discovery_control	function	1	2	false_discovery_control[answer]; identity.fn-stats-fdr[answer]		-
 multipletests	function	1	1	multipletests[answer]		-
 ttest_confidence_interval	function	0	1	identity.cover2.ttest-confidence-interval[answer]		no succeeding conformance case (owes a case)
+stats.beta.cdf	function	1	1	stats.beta.cdf[answer]		-
+stats.beta.sf	function	1	1	stats.beta.sf[answer]		-
+stats.beta.ppf	function	1	1	stats.beta.ppf[answer]		-
+stats.beta.isf	function	1	1	stats.beta.isf[answer]		-
+stats.beta.pdf	function	1	1	stats.beta.pdf[answer]		-
+stats.beta.logpdf	function	1	1	stats.beta.logpdf[answer]		-
+stats.chi2.cdf	function	1	1	stats.chi2.cdf[answer]		-
+stats.chi2.sf	function	1	1	stats.chi2.sf[answer]		-
+stats.chi2.ppf	function	1	1	stats.chi2.ppf[answer]		-
+stats.chi2.isf	function	1	1	stats.chi2.isf[answer]		-
+stats.chi2.pdf	function	1	1	stats.chi2.pdf[answer]		-
+stats.chi2.logpdf	function	1	1	stats.chi2.logpdf[answer]		-
+stats.f.cdf	function	1	1	stats.f.cdf[answer]		-
+stats.f.sf	function	1	1	stats.f.sf[answer]		-
+stats.f.ppf	function	1	1	stats.f.ppf[answer]		-
+stats.f.isf	function	1	1	stats.f.isf[answer]		-
+stats.f.pdf	function	1	1	stats.f.pdf[answer]		-
+stats.f.logpdf	function	1	1	stats.f.logpdf[answer]		-
+stats.gamma.cdf	function	1	1	stats.gamma.cdf[answer]		-
+stats.gamma.sf	function	1	1	stats.gamma.sf[answer]		-
+stats.gamma.ppf	function	1	1	stats.gamma.ppf[answer]		-
+stats.gamma.isf	function	1	1	stats.gamma.isf[answer]		-
+stats.gamma.pdf	function	1	1	stats.gamma.pdf[answer]		-
+stats.gamma.logpdf	function	1	1	stats.gamma.logpdf[answer]		-
+stats.norm.cdf	function	1	1	stats.norm.cdf[answer]		-
+stats.norm.sf	function	1	1	stats.norm.sf[answer]		-
+stats.norm.ppf	function	1	1	stats.norm.ppf[answer]		-
+stats.norm.isf	function	1	1	stats.norm.isf[answer]		-
+stats.norm.pdf	function	1	1	stats.norm.pdf[answer]		-
+stats.norm.logpdf	function	1	1	stats.norm.logpdf[answer]		-
+stats.t.cdf	function	1	1	stats.t.cdf[answer]		-
+stats.t.sf	function	1	1	stats.t.sf[answer]		-
+stats.t.ppf	function	1	1	stats.t.ppf[answer]		-
+stats.t.isf	function	1	1	stats.t.isf[answer]		-
+stats.t.pdf	function	1	1	stats.t.pdf[answer]		-
+stats.t.logpdf	function	1	1	stats.t.logpdf[answer]		-
 logrank_test	function	1	1	logrank_test[answer]		-
 multivariate_logrank_test	function	1	2	multivariate_logrank_test[answer]; identity.fn-survival-logrank[answer]		-
 concordance_index	function	1	1	concordance_index[answer]		-
