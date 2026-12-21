@@ -2,7 +2,7 @@
 """gate-nvidia, gate-amd: the GPU gates (tools/release_tool/; the command is tools/release_capi.py).
 
   gate-nvidia   the held NVIDIA pod (tools/nvidia_central.sh up by the orchestrator), on stage-linux's gate-linux tag,
-                only THE PARTS THAT ARE NOT CARRIED (carry.py, evidence.gate_plan): the `identical` columns cuda and ptx
+                only THE PARTS THAT ARE NOT CARRIED (carry.py, evidence.gate_plan): NVIDIA's one `identical` column, cuda
                 (tools/release_core_columns.py job: tools/ops/core_verify_column.sh over the staged wheels' libraries,
                 with the records an earlier box of this version put in R2, so only changed units run), then
                 tools/ops/capi_gpu_gate_job.sh: the installed smoke, the linked languages on the GPU, THE FAST CHECKS

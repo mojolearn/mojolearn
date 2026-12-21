@@ -6,7 +6,7 @@ the same ids; the binding refuses an id outside the table."""
 from core.classical_identical_controls.shared_controls import C08_DICTIONARY
 from x_prep.common import FP, IP
 from x_prep.prims import (
-    sort_cols_unit, col_stats_unit, quantile_unit, affine_unit, scale_params_unit,
+    sort_cols_unit, col_stats_unit, quantile_unit, affine_unit, affine_clip_unit, scale_params_unit,
     unique_inverse_unit, unique_cols_unit, mode_cols_unit, lookup_unit, count_neg_unit, onehot_unit,
     i2f_unit, f2i_unit, binarize_unit, matmul_unit, row_softmax_unit, row_argmax_unit,
     class_stats_unit, center_rows_unit, where_neg_unit, mark_missing_unit, fill_unit,
@@ -73,7 +73,7 @@ from covariance.words import COV_OPS_END
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/x_prep_calib_folds_units.patch
 
 #: op ids 142-156 are empty (x_prep/calib.mojo deleted, see the TOMBSTONE above); every image with ops past them
-#: (CAT_CLS2_PACK and later) keeps them as empty ids, as 92 and 108.
+#: (CAT_CLS2_PACK and later) keeps them as empty ids, as 92 was until it became affine_clip.
 #: lane idn-int-prep: IDENTICAL compiles the presence ops 157-160 (IDN_LABEL,
 #: x_prep/label_fast.mojo) and ops 162-163 (IDN_NB_ONEPASS, x_prep/blocked.mojo)
 #: on every vendor and in the host column; the op numbers between are empty there.
@@ -285,7 +285,10 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         add_arrays_unit(t, f, q)
     comptime if OP == 91:
         gnb_merge_unit(t, f, q)
-    # TOMBSTONE: x_prep op 92 cat_counts (CategoricalNB one-thread-per-cell counts; no builder since lane dead-ops removed the unblocked order, the blocked cat_hpart/cat_hfold (133/134) are the route) deleted 2026-12-02 by lane/dead-ops; recoverable at 5725449c99. Op id 92 stays unused.
+    # TOMBSTONE: x_prep op 92 cat_counts (CategoricalNB one-thread-per-cell counts; no builder since lane dead-ops removed the unblocked order, the blocked cat_hpart/cat_hfold (133/134) are the route) deleted 2026-12-02 by lane/dead-ops; recoverable at 5725449c99.
+    # Op id 92 reused (lane w520-s5a, 2026-12-20): affine_clip, op 3's body held to [-1, 1] (MaxAbsScaler(clip=True)).
+    comptime if OP == 92:
+        affine_clip_unit(t, f, q)
     comptime if OP == 93:
         cat_flp_unit(t, f, q)
     comptime if OP == 94:

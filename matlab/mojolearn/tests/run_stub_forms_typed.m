@@ -320,117 +320,117 @@ typed_check(last_record(), {{'function ensemble.catboost_auto_learning_rate', {}
 end
 
 function t_typed_function_46()
+% feature_selection.mutual_info_classif
+mojolearn.feature_selection.mutual_info_classif(typed_array(2, 0), typed_array(1, 10), 'copy', false, 'n_jobs', int64(2));
+typed_check(last_record(), {{'function feature_selection.mutual_info_classif', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array y', {'sum=36'}}, {'value copy', {'kind=BOOL', 'number=0'}}, {'value n_jobs', {'kind=INT', 'integer=2'}}});
+end
+
+function t_typed_function_47()
 % fft.fft
 mojolearn.fft.fft(typed_array(1, 0), int64(2), 'out', typed_array(1, 10), 'norm', 'backward', 'pairs', true);
 typed_check(last_record(), {{'function fft.fft', {}}, {'array a', {'sum=6'}}, {'array out', {'sum=36'}}, {'value n', {'kind=INT', 'integer=2'}}, {'value norm', {'kind=TEXT', 'text=backward'}}, {'value pairs', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_47()
+function t_typed_function_48()
 % fft.fftn
 mojolearn.fft.fftn(typed_array(1, 0), 'out', typed_array(1, 10), 'norm', 'backward', 'pairs', true);
 typed_check(last_record(), {{'function fft.fftn', {}}, {'array a', {'sum=6'}}, {'array out', {'sum=36'}}, {'value norm', {'kind=TEXT', 'text=backward'}}, {'value pairs', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_48()
+function t_typed_function_49()
 % fft.fftfreq
 mojolearn.fft.fftfreq(int64(2), 0.5);
 typed_check(last_record(), {{'function fft.fftfreq', {}}, {'value n', {'kind=INT', 'integer=2'}}, {'value d', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_49()
+function t_typed_function_50()
 % standard_bins
 mojolearn.standard_bins(typed_array(2, 0), int64(3), true, 'mesh_type', 'a', 'max_dist', 0.5);
 typed_check(last_record(), {{'function standard_bins', {}}, {'array pos', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value dim', {'kind=INT', 'integer=3'}}, {'value latlon', {'kind=BOOL', 'number=1'}}, {'value mesh_type', {'kind=TEXT', 'text=a'}}, {'value max_dist', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_50()
+function t_typed_function_51()
 % connected_components
 mojolearn.connected_components(typed_array(2, 0), 'connection', 'strong');
 typed_check(last_record(), {{'function connected_components', {}}, {'array A', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value connection', {'kind=TEXT', 'text=strong'}}});
 end
 
-function t_typed_function_51()
+function t_typed_function_52()
 % tanimoto_similarity
 mojolearn.tanimoto_similarity(typed_array(2, 0), typed_array(2, 10));
 typed_check(last_record(), {{'function tanimoto_similarity', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array Y', {'rank=2', 'shape=2x2', 'sum=50'}}});
 end
 
-function t_typed_function_52()
+function t_typed_function_53()
 % fingerprint_distances
 mojolearn.fingerprint_distances(typed_array(2, 0), typed_array(2, 10), 'metric', 'jaccard');
 typed_check(last_record(), {{'function fingerprint_distances', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array Y', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value metric', {'kind=TEXT', 'text=jaccard'}}});
 end
 
-function t_typed_function_53()
+function t_typed_function_54()
 % spatial_neighbors
 mojolearn.spatial_neighbors(typed_array(2, 0), 'coord_type', 'generic', 'n_neighs', int64(2), 'delaunay', true, 'percentile', 0.5);
 typed_check(last_record(), {{'function spatial_neighbors', {}}, {'array coords', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value coord_type', {'kind=TEXT', 'text=generic'}}, {'value n_neighs', {'kind=INT', 'integer=2'}}, {'value delaunay', {'kind=BOOL', 'number=1'}}, {'value percentile', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_54()
+function t_typed_function_55()
 % ripley
 mojolearn.ripley(typed_array(2, 0), typed_array(1, 10), 'support', typed_array(1, 20), 'n_neigh', int64(3), 'max_dist', 0.5, 'edge_correction', 'none');
 typed_check(last_record(), {{'function ripley', {}}, {'array coords', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array clusters', {'sum=36'}}, {'array support', {'sum=66'}}, {'value n_neigh', {'kind=INT', 'integer=3'}}, {'value max_dist', {'kind=FLOAT', 'number=0.5'}}, {'value edge_correction', {'kind=TEXT', 'text=none'}}});
 end
 
-function t_typed_function_55()
+function t_typed_function_56()
 % nhood_enrichment
 mojolearn.nhood_enrichment(typed_array(1, 0), typed_array(2, 10), 'libraries', typed_array(1, 20), 'n_perms', int64(2), 'numba_parallel', true, 'backend', 'a');
 typed_check(last_record(), {{'function nhood_enrichment', {}}, {'array clusters', {'sum=6'}}, {'array connectivities', {'rank=2', 'shape=2x2', 'sum=50'}}, {'array libraries', {'sum=66'}}, {'value n_perms', {'kind=INT', 'integer=2'}}, {'value numba_parallel', {'kind=BOOL', 'number=1'}}, {'value backend', {'kind=TEXT', 'text=a'}}});
 end
 
-function t_typed_function_56()
+function t_typed_function_57()
 % co_occurrence
 mojolearn.co_occurrence(typed_array(2, 0), typed_array(1, 10), 'n_splits', int64(2), 'backend', 'a', 'show_progress_bar', false);
 typed_check(last_record(), {{'function co_occurrence', {}}, {'array coords', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array clusters', {'sum=36'}}, {'value n_splits', {'kind=INT', 'integer=2'}}, {'value backend', {'kind=TEXT', 'text=a'}}, {'value show_progress_bar', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_57()
+function t_typed_function_58()
 % image.map_coordinates
 mojolearn.image.map_coordinates(typed_array(1, 0), typed_array(1, 10), 'order', int64(2), 'cval', 0.5, 'prefilter', false);
 typed_check(last_record(), {{'function image.map_coordinates', {}}, {'array input', {'sum=6'}}, {'array coordinates', {'sum=36'}}, {'value order', {'kind=INT', 'integer=2'}}, {'value cval', {'kind=FLOAT', 'number=0.5'}}, {'value prefilter', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_58()
+function t_typed_function_59()
 % image.spline_filter
 mojolearn.image.spline_filter(typed_array(1, 0), int64(2));
 typed_check(last_record(), {{'function image.spline_filter', {}}, {'array input', {'sum=6'}}, {'value order', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_59()
+function t_typed_function_60()
 % linalg.profile
 mojolearn.linalg.profile();
 typed_check(last_record(), {{'function linalg.profile', {}}});
 end
 
-function t_typed_function_60()
+function t_typed_function_61()
 % linalg.dequantize_int15
 mojolearn.linalg.dequantize_int15(typed_array(2, 0), typed_array(2, 10), typed_array(1, 20));
 typed_check(last_record(), {{'function linalg.dequantize_int15', {}}, {'array hi', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array lo', {'rank=2', 'shape=2x2', 'sum=50'}}, {'array exponents', {'sum=66'}}});
 end
 
-function t_typed_function_61()
+function t_typed_function_62()
 % linalg.svd
 mojolearn.linalg.svd(typed_array(2, 0), false);
 typed_check(last_record(), {{'function linalg.svd', {}}, {'array a', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value full_matrices', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_62()
+function t_typed_function_63()
 % linalg.expm_multiply
 mojolearn.linalg.expm_multiply(typed_array(1, 0), typed_array(1, 10), 0.5, 'u', typed_array(1, 20), 'num', int64(2), 'endpoint', true);
 typed_check(last_record(), {{'function linalg.expm_multiply', {}}, {'array A', {'sum=6'}}, {'array B', {'sum=36'}}, {'array u', {'sum=66'}}, {'value start', {'kind=FLOAT', 'number=0.5'}}, {'value num', {'kind=INT', 'integer=2'}}, {'value endpoint', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_63()
+function t_typed_function_64()
 % models.tokenizer.pretokenize
 mojolearn.models.tokenizer.pretokenize(typed_array(1, 0), 'pattern', 'gpt2');
 typed_check(last_record(), {{'function models.tokenizer.pretokenize', {}}, {'array data', {'sum=6'}}, {'value pattern', {'kind=TEXT', 'text=gpt2'}}});
-end
-
-function t_typed_function_64()
-% lowbit.pack_one
-mojolearn.lowbit.pack_one(typed_array(1, 0), 'fmt', 'float32', 'name', 'a');
-typed_check(last_record(), {{'function lowbit.pack_one', {}}, {'array value', {'sum=6'}}, {'value fmt', {'kind=TEXT', 'text=float32'}}, {'value name', {'kind=TEXT', 'text=a'}}});
 end
 
 function t_typed_construction_1()

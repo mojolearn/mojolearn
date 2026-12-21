@@ -120,6 +120,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_U8,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM,  # lane w520-s5: SelectorMixin.inverse_transform
 )
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.native_descriptor_abi import NativeDescriptorError
@@ -165,6 +166,10 @@ comptime SELECT_QUERY_SUPPORT = 1
 comptime SELECT_BLOCK_GET_SUPPORT = MEMBER_BLOCK_FAMILY + 3
 
 comptime _INT32_BOUND = 2147483647
+#: x_prep op 140 (x_prep/units.mojo `hcat_unit`): [A | B] row by row (lane w520-s5: the inverse's zero column)
+comptime _OP_HCAT = 140
+#: x_prep op 24 (`fill_unit`): the inverse's zero column made on the transport (lane w520-s5a)
+comptime _OP_FILL = 24
 # Call flag (TRANSFORM; lane pyout-w4i-L6, 2^47 as a Select-family word; lane pyout-w5-L6: the words are read in
 # place): `call.column_index` is NOT a column selection of X's input then: it is a dense host MEMBER_F32 view of the
 # caller's CURRENT kept column indices as float32 index words (rows x cols = k words in total: the door's `_words(keep)`
@@ -946,6 +951,77 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+def _inverse_select(slot: _Slot, call: _Call) raises:
+    """inverse_transform of SelectKBest and VarianceThreshold (lane w520-s5; scikit-learn's
+    `SelectorMixin.inverse_transform`): X (n x k, the kept columns) back to the fitted width d, each kept column in its
+    place and every removed column zero. Three x_prep stages on the transport, as the transform's gather: the zero column
+    (`fill_unit`, op 24), [X | 0]
+    (`hcat_unit`, op 140) then the gather of d columns
+    (`gather_cols_unit`, op 61) whose index word is the column's place among the kept ones, or k (the zero column).
+    Bit for bit (copies only): the same words on every column.
+    CARE: once per call: the d index words (one pass over the fitted support, outside the element loop), three one-word
+    inputs, one program run; the element loops are the stages'."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using inverse_transform.")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var n = prep_rows(call)
+    var d = slot[].features
+    var k = len(slot[].columns)
+    if call[].x.cols != k:
+        raise Error("ValueError: X has a different shape than during fitting.")
+    if call[].dst.rows != n or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds one value per fitted feature of each row")
+    if n * d == 0:
+        return
+    var keep = List[Float32](length=d, fill=Float32(k))
+    for i in range(k):  # driver-loop: over the kept columns (feature metadata, once per call)
+        keep[Int(slot[].columns[i])] = Float32(i)
+    # lane w520-s5a: the zero column is made by a stage (`fill_unit`, op 24, reading one NaN word for every row so each
+    # takes STAT, 0.0), not an n-word host list filled and copied per call (a host loop over the rows)
+    var nan_word: List[Float32] = [bitcast[DType.float32](UInt32(0x7FC00000))]
+    var zero_word: List[Float32] = [Float32(0)]
+    var nan_at = n * k
+    var stat_at = nan_at + 1
+    var kz_at = stat_at + 1
+    var z = kz_at + 1
+    var x1 = z + n
+    var width = k + 1
+    var ko = x1 + n * width
+    var out = ko + d
+    var host = out + n * d
+    if host > _INT32_BOUND:
+        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
+    var program = List[Int32]()
+    var inputs = List[XprepRunInput](capacity=5)
+    var held = PrepXHeld()
+    # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column of zeros
+    _stage(program, _OP_FILL, n, nan_at, n, 0, stat_at, z, kz_at, 1)
+    if k > 0:
+        _stage(program, _OP_HCAT, n * width, 0, k, z, 1, x1)
+        inputs.append(prep_x_record(call, 0, n * k, held, False, _gathers(call[].route.flags)))
+        _stage(program, OP_GATHER_COLS, n * d, x1, n, width, ko, d, out)
+    else:
+        # no column was kept: every output word is the zero column's
+        _stage(program, OP_GATHER_COLS, n * d, z, n, 1, ko, d, out)
+    inputs.append(XprepRunInput(nan_at, 1, Int(nan_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(stat_at, 1, Int(zero_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(kz_at, 1, Int(zero_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(ko, d, Int(keep.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    var arena = HostZeroArena(max(host, 1))
+    prep_execute(call, arena, host, 0, 0, 0, program, inputs)
+    _ = held^  # the fold words X's record addresses live past the run
+    _ = len(nan_word)  # read by the run through their addresses
+    _ = len(zero_word)
+    _ = len(keep)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * d)
+    _ = arena^
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
@@ -1064,7 +1140,7 @@ def _outputs(call: _Call) raises:
     var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     if call[].state == 0 and call[].param_count >= 1 and call[].params:
         kind = Int(source[0])
-    if call[].flags != MEMBER_OP_TRANSFORM:
+    if call[].flags != MEMBER_OP_TRANSFORM and call[].flags != MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_kind_name(kind), call[].flags)
     if call[].state == 0:
         if kind == SELECT_KIND_KBEST and call[].param_count == SELECT_KBEST_PARAM_COUNT:
@@ -1078,13 +1154,14 @@ def _outputs(call: _Call) raises:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
-    call[].out_cols = len(slot[].columns)
+    # lane w520-s5: inverse_transform answers the fitted width (SelectorMixin.inverse_transform)
+    call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else len(slot[].columns)
 
 
 def _select_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        var mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+        var mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_INVERSE_TRANSFORM
         # THE RESIDENT ROUTE (`_gathers`): the fold's rows of the whole X
         # taken on the device, a pinned X kept in the caller's scope.
         if _gathers(call[].route.flags):
@@ -1144,6 +1221,8 @@ def _select_member(operation: Int, address: Int) raises -> Int:
             _fit_variance(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
         _transform_select(slot, call)
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM:
+        _inverse_select(slot, call)  # lane w520-s5
     elif operation == MEMBER_OP_PREDICT:
         _get_support(slot, call)  # lane lack-b2: get_support, a family query
     elif operation == MEMBER_OP_EXPORT:

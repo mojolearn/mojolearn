@@ -9,6 +9,7 @@ classdef Cholesky < mojolearn.Model
 %     jitter: Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none (float|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: solve, profile_jitter
 %   Fitted attributes (properties): L_, n_, info_, nb_, logdet_, jitter_
 %

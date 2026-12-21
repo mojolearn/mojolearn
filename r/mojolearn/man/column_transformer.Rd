@@ -6,7 +6,7 @@
 \usage{
 column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3,
     n_jobs = NULL, transformer_weights = NULL, verbose = FALSE,
-    verbose_feature_names_out = TRUE, force_int_remainder_cols = TRUE)
+    verbose_feature_names_out = TRUE)
 }
 \arguments{
 \item{transformers}{The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction (required).}
@@ -16,7 +16,6 @@ column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3
 \item{transformer_weights}{A weight per entry name multiplying that entry's output (default NULL).}
 \item{verbose}{Only False is accepted (default FALSE).}
 \item{verbose_feature_names_out}{Prefix each output feature name with its entry's name (get_feature_names_out) (default TRUE).}
-\item{force_int_remainder_cols}{Taken for scikit-learn compatibility (it only changes how transformers_ lists the remainder's columns) (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

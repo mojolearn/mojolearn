@@ -224,8 +224,9 @@ def csr_words(ind, dist):
 
 
 def gen_radius_neighbors():
-    f = fx("RadiusNeighbors", f"{SK} sklearn.neighbors.NearestNeighbors(algorithm='brute').radius_neighbors",
-           "mojolearn.RadiusNeighbors(radius=r, metric=...).fit(X).radius_neighbors(Q, sort_results=...)")
+    f = fx("NearestNeighbors.radius_neighbors",
+           f"{SK} sklearn.neighbors.NearestNeighbors(algorithm='brute').radius_neighbors",
+           "mojolearn.NearestNeighbors(radius=r, metric=...).fit(X).radius_neighbors(Q, sort_results=...)")
     for code in (0, 1, 2):
         metric = METRICS[code][0]
         for tag, n, q, d, radius in [("random", 40, 8, 3, 0.7), ("one_feature", 20, 5, 1, 0.15),

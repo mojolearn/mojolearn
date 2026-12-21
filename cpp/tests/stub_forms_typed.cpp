@@ -331,6 +331,12 @@ int main() {
         p.boost_from_average = Value(true);
         (void)mojolearn::ensemble::catboost_auto_learning_rate(p);
     }, {{"function ensemble.catboost_auto_learning_rate", {}}, {"value loss", {"kind=TEXT", "text=a"}}, {"value n_rows", {"kind=FLOAT", "number=0.5"}}, {"value iterations", {"kind=FLOAT", "number=0.5"}}, {"value use_best_model", {"kind=BOOL", "number=1"}}, {"value boost_from_average", {"kind=BOOL", "number=1"}}});
+    run("feature_selection.mutual_info_classif", [&]() {
+        mojolearn::feature_selection::mutual_info_classif_params p;
+        p.copy = Value(false);
+        p.n_jobs = Value(std::int64_t{2});
+        (void)mojolearn::feature_selection::mutual_info_classif(array_of(2, 0), array_of(1, 1), p);
+    }, {{"function feature_selection.mutual_info_classif", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array y", {"rank=1", "shape=3", "sum=36"}}, {"value copy", {"kind=BOOL", "number=0"}}, {"value n_jobs", {"kind=INT", "integer=2"}}});
     run("fft.fft", [&]() {
         mojolearn::fft::fft_params p;
         p.n = Value(std::int64_t{2});
@@ -437,12 +443,6 @@ int main() {
         p.pattern = Value(std::string("gpt2"));
         (void)mojolearn::models::tokenizer::pretokenize(array_of(1, 0), p);
     }, {{"function models.tokenizer.pretokenize", {}}, {"array data", {"rank=1", "shape=3", "sum=6"}}, {"value pattern", {"kind=TEXT", "text=gpt2"}}});
-    run("lowbit.pack_one", [&]() {
-        mojolearn::lowbit::pack_one_params p;
-        p.fmt = Value(std::string("float32"));
-        p.name = Value(std::string("a"));
-        (void)mojolearn::lowbit::pack_one(array_of(1, 0), p);
-    }, {{"function lowbit.pack_one", {}}, {"array value", {"rank=1", "shape=3", "sum=6"}}, {"value fmt", {"kind=TEXT", "text=float32"}}, {"value name", {"kind=TEXT", "text=a"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

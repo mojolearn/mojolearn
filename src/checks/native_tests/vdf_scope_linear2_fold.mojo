@@ -181,8 +181,8 @@ def _device_case(which: Int) raises:
                 if which == 0:
                     var ca = List[Float32](length=FD, fill=0.0)
                     var cb = List[Float32](length=FD, fill=0.0)
-                    var ia = List[Float32](length=1, fill=0.0)
-                    var ib = List[Float32](length=1, fill=0.0)
+                    var ia = List[Float32](length=2, fill=0.0)  # intercept, dual_gap_ (lane w520-s1a)
+                    var ib = List[Float32](length=2, fill=0.0)
                     var na = cd_fit_host(ctx, word, _p(y_fold), _p(ca), _p(ia), n, FD, True, 200, Float32(0.05),
                         Float32(0.5), Float32(1e-4), False, False, _p(y_fold), True)
                     var nb = cd_fit_host(ctx, _p(gathered), _p(y_fold), _p(cb), _p(ib), n, FD, True, 200,

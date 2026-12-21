@@ -1,7 +1,7 @@
 {
   "source": "lane misc-a (2026-12-07): the conformance cases of (the host model functions host_model, host_predict, host_predict_proba were deleted 2026-12-17 with their cases: load_model and the model's own predict), model_selection_cv.json and model_selection_cv_top.json (the six cross-validation tools), inline (lane P3-W1B form). Every refusal is the Python function's own words: the generic call's missing-argument words (Python's TypeError for a call without its required argument) and Python's open() words for a file that does not exist. A case that runs a tool needs an estimator STATE made first, which this file's form cannot hold (RESULT WIRING W-VERIFY-1); a host model case needs a saved model file (RUN OWED R-HOST-1).",
   "cases": [
-    {"function": "cross_val_score", "fixture": "Python: cross_val_score(X=..., y=...) without its estimator",
+    {"function": "model_selection.cross_val_score", "fixture": "Python: cross_val_score(X=..., y=...) without its estimator",
      "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [],
      "refusal": "TypeError: cross_val_score() missing 1 required positional argument: 'estimator'"},
     {"function": "model_selection.cross_validate", "fixture": "Python: cross_validate(X=...) without its estimator",

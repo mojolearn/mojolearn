@@ -638,8 +638,10 @@ core/tests/core_member_smoke.mojo	core/sabotage/connectivity_descriptor_layout.p
 # pc_rbf_block_plan, test_rbf_blocks_follow_shard_bounds and both patch files (transform_rbf_sampler's block plan is
 # par_shards now), so the flipped code no longer exists; their rows pointed at deleted files.
 # faults-p1a-devices-fraction: parallel/parallel_classical_plan.mojo:22 pc_devices_admit truncates a fractional index instead
-# of refusing it (every parallel_classical function); caught by test_devices_refused_in_the_pool_words (a fraction).
+# of refusing it (every estimator's `devices`, and resample's three functions': lane w520-d2 made the parallel_classical
+# functions those parameters); caught by test_devices_refused_in_the_pool_words (a fraction).
 # C smoke: none (the reader's element_text refuses a fraction first on the C path)
+# (lane w520-d2: this arm's row was listed twice, the second copy under lm3's block: deleted, one row per arm)
 checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_devices_fraction.patch
 # ---- lm3 (lane LM3, 2026-12-07: the Hugging Face model functions and family 72 LM_CAUSAL in core)
 # faults-lm3-plan-head-dim: transformer/hf_config_plan.mojo:401 `_config_transformer` plan.head_dim one too large (both
@@ -857,21 +859,22 @@ checks/native_tests/session_weights_check.mojo	autograd/sabotage/nn1b_weights_of
 # parallel_model_selection, ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors and DistributedIVFIndex
 # runs).
 # faults-p1b-forest-rebase: parallel/parallel_drive.mojo par_rebase_offsets, every later tree range's offsets one node
-# short; parallel_ensemble.fit_forest. Check: "par_rebase_offsets" [0, 3, 7, 12]. C smoke:
-# function_estimator_cases_p1b.json case 1, fit_forest(trees_per_shard 2) (a 4-tree forest of two ranges against a
-# plain fit, by digest; was smoke_p1b.h p1b_forest) catches it.
+# short; a forest's fit with devices (was parallel_ensemble.fit_forest). Check: "par_rebase_offsets" [0, 3, 7, 12]. C
+# smoke: member_cases_conv_c.json's forest cases (RandomForestClassifier(devices [0], trees_per_shard 1) against the
+# plain fit, by digest; the function case file was deleted with the function, lane w520-d2) catch it.
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_forest_rebase.patch
 # faults-p1b-scaler-gather: parallel/parallel_drive.mojo par_gather_cols ignores the block's first column; fit_scaler's
-# column blocks. Check: "par_gather_cols" [1, 2, 5, 6, 9, 10]. C smoke: function_estimator_cases_p1b.json
-# case 14, fit_scaler(columns_per_shard 1) (was smoke_p1b.h p1b_scalers) catches it.
+# column blocks. Check: "par_gather_cols" [1, 2, 5, 6, 9, 10]. C smoke: member_cases_conv_c.json's scaler cases
+# (StandardScaler(devices [0], columns_per_shard 2 or 3) against the plain fit; the function case file was deleted
+# with the function, lane w520-d2) catch it.
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_scaler_gather.patch
 # faults-p1b-row-blocks: parallel/parallel_drive.mojo par_shards rounds the even split down; the holders' row blocks and
 # last_shards_, transform_scaler, predict_gaussian_process_classifier. Check: "par_shards(10, none, 3)". C smoke:
 # none (the answers do not depend on the cut: only last_shards_ moves).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_row_blocks.patch
-# faults-p1b-devices: parallel/parallel_drive.mojo par_devices adds one to every index; every function's devices=.
-# Check: "par_devices([0, 2])". C smoke: the p1b_* member cases (member_cases_conv_a.json) and
-# function_estimator_cases_p1b.json (devices=(0,) becomes (1,): refused or a missing device on a one-device box).
+# faults-p1b-devices: parallel/parallel_drive.mojo par_devices adds one to every index; the holders' devices= (the
+# estimators' devices are admitted by parallel_classical_plan.mojo, lane w520-d2). Check: "par_devices([0, 2])". C
+# smoke: the p1b_* member cases (member_cases_conv_a.json).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_devices.patch
 # ---- causal member (lane causal, E3a META-CAUSAL, 2026-12-07): the CAUSAL member family through the C library
 # (causal/causal_member.mojo, reached by the C library's route row and by causal/meta_admit_causal.mojo's admission).
@@ -924,14 +927,6 @@ checks/native_tests/misca_check.mojo	core/sabotage/misca_group_order_inverse.pat
 # its other callers, were deleted 2026-12-17: load_model reads the bytes the caller hands it).
 # C smoke: function_conformance_misca.json's host cases are refusals of a missing file (not caught there)
 checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.patch
-# ---- p1a-parallel-classical (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the drivers' own arithmetic in
-# parallel/parallel_classical_plan.mojo (the members they run keep their own families' arms; the resampling functions run
-# the resample entry, whose arms are its family's; fit_arima / fit_exponential_smoothing add no arithmetic)
-# (lane p1b2: faults-p1a-rbf-block-end and faults-p1a-rbf-block-slot removed with pc_rbf_block_plan: transform_rbf_sampler's blocks are parallel/parallel_drive.mojo par_shards, whose arm is faults-p1b-row-blocks)
-# faults-p1a-devices-fraction: parallel/parallel_classical_plan.mojo:22 pc_devices_admit truncates a fractional index instead
-# of refusing it (every parallel_classical function); caught by test_devices_refused_in_the_pool_words (a fraction).
-# C smoke: none (the reader's element_text refuses a fraction first on the C path)
-checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_devices_fraction.patch
 # ---- p1b2 (lane p1b2, 2026-12-07): the multi-GPU drivers' new joins and the twin cache (parallel/parallel_drive.mojo), driver
 # checks/native_tests/parallel_drive_check.mojo
 # faults-p1b2-csr-starts: parallel/parallel_drive.mojo par_csr_starts does not shift a block's row starts by the entries
@@ -943,13 +938,15 @@ checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_csr_starts.patc
 # none (one call at a time).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_twin_busy.patch
 # faults-p1b2-cut: parallel/parallel_drive.mojo par_cut ends the last range one unit early; fit_gaussian_process_classifier's
-# class ranges (its last binary fit is never made). Check: "par_cut(., 5, 2)". C smoke:
-# function_estimator_cases_p1b.json case 10, fit_gaussian_process_classifier (three classes on one device, was
-# smoke_p1b.h p1b_gpc: the join lacks a fit, the import refuses or the digest moves).
+# class ranges (its last binary fit is never made). Check: "par_cut(., 5, 2)". C smoke: none since lane w520-d2 deleted
+# the function's case file (the verify lane distributed.driver_gpc, three classes over the devices, a rider of
+# distributed.driver_gpc_predict's one fit since lane w520-d2a, catches it on a GPU library: the join lacks a fit, the
+# import refuses or the digest moves).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_cut.patch
 # faults-p1b2-halves: parallel/parallel_drive.mojo par_halves puts a range's second half one word early; fit_arima's series
 # join over several devices (fx_, retcode_, bic_). Check: "par_halves([1, 2 | 10, 20] then [3 | 30])". C smoke: none on
-# one device (the join runs over several GPUs only: capi/tests/function_estimator_cases_p1b.json on a two-GPU pod).
+# one device (the join runs over several devices only: the verify lane distributed.driver_arima_fit, a rider of
+# distributed.driver_arima_predict's one fit since lane w520-d2a, under the multi-driver check's two ranks).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_halves.patch
 
 # ---- nn-graph (lane nn-graph, 2026-12-07): GCNConv, SAGEConv, MoEBlock, Embedding in core (C library family 64 kinds 12/13/15/16)
@@ -1295,7 +1292,7 @@ checks/native_tests/program_periodic_check.mojo	autograd/sabotage/driver_gaps_ar
 checks/native_tests/driver_gaps_check.mojo	core/sabotage/driver_gaps_mixed_protocols.patch
 # ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
 # faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
-# parallel_classical.fit_coordinate_descent with several devices in a fast library. Caught by fast_kernels2_device
+# Lasso / ElasticNet fitted with several devices in a fast library (was parallel_classical.fit_coordinate_descent). Caught by fast_kernels2_device
 # test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
 checks/native_tests/fast_kernels2_device.mojo	solver/sabotage/fk2_cd_fast_soft.patch
 # faults-fk2-haversine-radius: neighbors/impl/distance/detail/distance_ops.mojo:749 the haversine cell at radius 2
@@ -1396,17 +1393,22 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	#
 # ---- coverage-c2 (lane coverage round 3, 2026-12-08): arms for the lanes added in round 2 / 3 and parity-large-b / -c
 # (the verify-lane driver needs each lane's CPU or GPU reference recorded first: they are OWED until the release's
 # record; the prover runs after it).
-# coverage-c-parallel-x-last-row: parallel/parallel_classical_fn_entry.mojo:296 `_x` one row short (every column; the
-# supervised fits then refuse the y length, the others fit fewer rows); parallel_classical.fit_logistic,
-# parallel_classical.fit_gram_estimator, parallel_classical.fit_kmeans, parallel_classical.fit_coordinate_descent,
-# parallel_classical.fit_svm, parallel_classical.fit_gaussian_process, parallel_classical.fit_dbscan,
-# parallel_classical.fit_gaussian_mixture, parallel_classical.fit_hdbscan, parallel_classical.fit_cholesky,
-# parallel_classical.fit_kernel_method (their lanes run on a GPU library only)
+# coverage-c-parallel-x-last-row (re-aimed by lane w520-d2, 2026-12-20: the parallel_classical functions became the
+# estimators' `devices`; rebased by lane w520-d2a): parallel/parallel_devices_entry.mojo:238 `_plain_fit` reads X one
+# row short (the supervised fits then refuse the y length, the others fit fewer rows); every cooperative fit through
+# the drivers' entry (two devices or more: each lane's multi-driver check, whose two-rank run then differs from the
+# one-device run, which takes the ordinary path since lane w520-d2a): the lanes distributed.driver_logistic, _logistic_binary, _gram_ridge,
+# _gram_tsvd, _tsqr_ols, _kmeans, _coordinate_descent, _svm, _gaussian_process, _dbscan, _gaussian_mixture, _hdbscan,
+# _cholesky, _kernel_ridge, _nested_pipeline (a GPU library only: the CPU library runs the ordinary fit)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_parallel_x_last_row.patch	# column: gpu
-# coverage-c-arima-series-short: parallel/parallel_classical_fn_entry.mojo:313 one observation short; parallel_classical.fit_arima
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_arima_series_short.patch	# column: cpu
+# coverage-c-arima-series-short (re-aimed by lane w520-d2; rebased by lane w520-d2a): parallel/parallel_devices_shard.mojo:750
+# ARIMA's series split reads every series one observation short; distributed.driver_arima_fit (a rider of
+# distributed.driver_arima_predict's one fit; a GPU library only)
+capi/tests/verify_lane_faults.mojo	core/sabotage/c_arima_series_short.patch	# column: gpu
 # coverage-c-hw-fit-last-point: holtwinters/tsa_hw_run.mojo:57 the Holt-Winters fit without each series' last point;
-# parallel_classical.fit_exponential_smoothing (and ExponentialSmoothing.fit, the same body)
+# ExponentialSmoothing.fit (lane distributed.driver_exponential_smoothing_fit: its ordinary fit on the CPU column, a
+# rider of distributed.driver_exponential_smoothing_forecast's one fit since lane w520-d2a; was
+# parallel_classical.fit_exponential_smoothing's lane)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_hw_fit_last_point.patch	# column: cpu
 # coverage-c-require-identical-inverted: gemm/linalg_fn_entry.mojo:546 the identical build refuses; linalg.require_identical
 capi/tests/verify_lane_faults.mojo	gemm/sabotage/c_require_identical_inverted.patch	# column: cpu
@@ -1451,8 +1453,10 @@ capi/tests/verify_lane_faults.mojo	causal/sabotage/c_dr_folds_short.patch	# colu
 capi/tests/verify_lane_faults.mojo	causal/sabotage/c_meta_coefs_narrow.patch	# column: cpu
 # coverage-c-match-pairs-swapped: causal/causal_member.mojo:1130 treated_index answers the control rows (every column); NearestNeighborMatch.match
 capi/tests/verify_lane_faults.mojo	causal/sabotage/c_match_pairs_swapped.patch	# column: cpu
-# coverage-c-scaler-features-short: parallel/parallel_fn_entry.mojo:225 fitted features shape[0] - 1 (every column); parallel_preprocessing.transform_scaler
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_scaler_features_short.patch	# column: cpu
+# coverage-c-scaler-features-short (re-aimed by lane w520-d2; rebased by lane w520-d2a): parallel/parallel_devices_shard.mojo:695 the row blocks read
+# X one column short (the scaler's transform refuses X's columns); distributed.driver_scaler_transform,
+# distributed.driver_rbf_sampler (a GPU library only)
+capi/tests/verify_lane_faults.mojo	core/sabotage/c_scaler_features_short.patch	# column: gpu
 # coverage-c-embedding-table-word-early: sequence/nn_graph_layer_member.mojo:1902 packed table read one word early (every column); Embedding (weight), forward (lane Embedding.forward)
 capi/tests/verify_lane_faults.mojo	sequence/sabotage/c_embedding_table_word_early.patch	# column: cpu
 # coverage-c-unet-concat-source: autograd/sequential_describe.mojo:448 concat source b + 1 (every column); UNet

@@ -10,7 +10,7 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
     repulsion_strength = 1.0, negative_sample_rate = 5, a = NULL, b = NULL,
     metric_kwds = NULL, target_n_neighbors = -1, target_metric = "categorical",
     target_weight = 0.5, densmap = FALSE, output_metric = "euclidean",
-    neighbors = "exact", numeric_mode = NULL, device = NULL)
+    neighbors = "exact", numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_neighbors}{Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused (default 15).}
@@ -37,6 +37,7 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0,
 \item{neighbors}{'exact' neighbor search, or 'ivf' (approximate, euclidean only) (default "exact").}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

@@ -72,24 +72,30 @@ def test_metrics_cluster_geometry() raises:
 
 
 def test_model_selection_scorer_names() raises:
-    _matched(String("model_selection.get_scorer_names"))
+    _matched(String("metrics.get_scorer_names"))
 
 
-def test_parallel_classical_fits() raises:
-    # round 3: the no-output fits' lanes digest the state each fits in place (digest make:0). Eleven run on a GPU
-    # library only: on the CPU column they read NOT_ON_COLUMN, so their arm rows say `# column: gpu`
+def test_devices_fits() raises:
+    # round 3 (lane w520-d2, 2026-12-20: was test_parallel_classical_fits over the parallel_classical functions' lanes):
+    # the estimators' own fits with `devices` set (core/schema/verify_lanes.d/multi_gpu_drivers.json), each lane
+    # digesting the fitted state. The multi-device drivers run on a GPU library only (on the CPU column `devices` does
+    # not apply and the ordinary fit runs), so the arms of the drivers' code say `# column: gpu`; the two forecasters'
+    # lanes run on the CPU column too (their ordinary fits there: coverage-c-hw-fit-last-point's lane)
+    # (lane w520-d2a: the fit-only lanes of SVC, GaussianProcessRegressor, GaussianMixture, Cholesky, ARIMA and
+    # ExponentialSmoothing are riders of the lane that makes the same fit; selected by name, a rider runs whole, as the
+    # lane it is. The weighted binary LogisticRegression and the nested Pipeline lane joined)
     comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-        _matched(String("parallel_classical.fit_arima"))
-        _matched(String("parallel_classical.fit_exponential_smoothing"))
+        _matched(String("distributed.driver_arima_fit"))
+        _matched(String("distributed.driver_exponential_smoothing_fit"))
     else:
         var names: List[String] = [
-            "parallel_classical.fit_logistic", "parallel_classical.fit_gram_estimator",
-            "parallel_classical.fit_kmeans", "parallel_classical.fit_coordinate_descent",
-            "parallel_classical.fit_svm", "parallel_classical.fit_gaussian_process", "parallel_classical.fit_dbscan",
-            "parallel_classical.fit_gaussian_mixture", "parallel_classical.fit_hdbscan",
-            "parallel_classical.fit_cholesky", "parallel_classical.fit_kernel_method",
-            "parallel_classical.fit_arima", "parallel_classical.fit_exponential_smoothing"]
-        for i in range(len(names)):  # small-loop(the thirteen lanes, one call each)
+            "distributed.driver_logistic", "distributed.driver_logistic_binary", "distributed.driver_gram_ridge",
+            "distributed.driver_gram_tsvd", "distributed.driver_tsqr_ols", "distributed.driver_kmeans",
+            "distributed.driver_coordinate_descent", "distributed.driver_svm", "distributed.driver_gaussian_process",
+            "distributed.driver_dbscan", "distributed.driver_gaussian_mixture", "distributed.driver_hdbscan",
+            "distributed.driver_cholesky", "distributed.driver_kernel_ridge", "distributed.driver_arima_fit",
+            "distributed.driver_exponential_smoothing_fit", "distributed.driver_nested_pipeline"]
+        for i in range(len(names)):  # small-loop(the seventeen lanes, one run each)
             _matched(names[i])
 
 
@@ -140,7 +146,7 @@ def test_runtime_fixes() raises:
     # round 4: today's runtime fixes that changed a result, each caught by its own lane (lane coverage round 4)
     var names: List[String] = [
         "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "NearestNeighborMatch",
-        "parallel_preprocessing.transform_scaler", "UNet", "SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion",
+        "UNet", "SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion",
         "Adafactor", "LAMB", "Adamax", "NAdam", "Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock",
         "LanguageModelTrainer", "identity.byte-lm-infer.sha256", "Embedding.forward",  # (was the lane
         # LanguageModelInference: its class was deleted 2026-12-17; the for_inference lane holds shape the same way)
@@ -150,6 +156,14 @@ def test_runtime_fixes() raises:
         "NearestNeighbors.tanimoto"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
+
+
+def test_devices_row_blocks() raises:
+    # lane w520-d2 (was parallel_preprocessing.transform_scaler in test_runtime_fixes): the row-block methods of an
+    # estimator with `devices` (parallel/parallel_devices_shard.mojo `devices_rows_call`), a GPU library only
+    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():
+        _matched(String("distributed.driver_scaler_transform"))
+        _matched(String("distributed.driver_rbf_sampler"))
 
 
 def test_fit_output_lanes() raises:

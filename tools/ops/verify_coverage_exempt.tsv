@@ -57,11 +57,11 @@ diagnostics.activity_end	process-state	Ends this process's activity record and a
 resident_open	process-state	Opens a resident scope on this thread (the resident lanes run inside one: identity.*.resident, VerifyLane.resident).
 resident_close	process-state	Closes this thread's resident scope.
 resident_stats	process-state	Answers this thread's resident scope's counters.
-parallel_classical.device_plan_log	process-state	The placement record of the multi-GPU functions since the last call, then cleared.
+device_plan_log	process-state	The placement record of the multi-device fits and calls since the last call, then cleared (lane w520-d2: was parallel_classical.device_plan_log).
 linalg_fast.matmul_bf16	fast-only	A fast-only BF16 GEMM, no identity claim (modes fast).
 linalg_fast.to_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
 linalg_fast.from_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
-model_selection.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
+metrics.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
 ops.BatchSource.seal	host-io	Writes the content digests of a shard directory's index on the host (SHA-256 of files): no device arithmetic; the batch-source lanes read sealed shards.
 adapters.h5ad.read_h5ad	host-io	Reads an AnnData .h5ad file (HDF5) into arrays on the host: a file parse, no device arithmetic.
 adapters.medimage.read_mask	host-io	Reads a label map volume or DICOM series into integer slices on the host: a file parse, no device arithmetic.

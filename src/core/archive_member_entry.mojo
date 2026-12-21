@@ -182,8 +182,8 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-spectral-1")
     if name == "NearestNeighbors" or name == "KNeighborsClassifier" or name == "KNeighborsRegressor":
         return String("mojolearn-knn-1")
-    if name == "RadiusNeighbors":
-        return String("mojolearn-radius-1")  # lane lack-b2
+    # (w520-s2: RadiusNeighbors, merged into NearestNeighbors (plan P10), saves no mojolearn-radius-1 any more; the
+    # reader still takes such a file as a NearestNeighbors)
     if name == "IVFIndex":
         return String("mojolearn-ivf-flat-1")  # lane lack-b2
     if name == "IVFPQIndex":

@@ -4,12 +4,13 @@
 \title{Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves}
 \description{Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves. The estimator Cholesky of the mojolearn core.}
 \usage{
-cholesky(jitter = NULL, ..., numeric_mode = NULL, device = NULL)
+cholesky(jitter = NULL, ..., numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{jitter}{Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

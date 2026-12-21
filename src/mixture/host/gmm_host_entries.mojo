@@ -53,8 +53,10 @@ def _gmm_fit_run(
     pp: MutPointer[Float32, MutUntrackedOrigin],
     lp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    bounds_address: Int = 0,
 ) raises -> Int:
-    var model = gmmh_fit(x, n, d, params)
+    # `bounds_address` (w520-s2-audit): lower_bounds_, written by the loop (gmm_host_oracle.mojo `gmmh_fit`)
+    var model = gmmh_fit(x, n, d, params, bounds_address)
     var k = model.n_components
     for i in range(k):
         wp.unsafe_store(i, model.weights[i])

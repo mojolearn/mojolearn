@@ -182,6 +182,9 @@ def main : IO UInt32 := do
   case "ensemble.catboost_auto_learning_rate" do
     let _ ← Mojolearn.Ensemble.catboostAutoLearningRate (loss := Arg.given (.text "a")) (nRows := Arg.given (.float 0.5)) (iterations := Arg.given (.float 0.5)) (useBestModel := Arg.given (.bool true)) (boostFromAverage := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function ensemble.catboost_auto_learning_rate", []), ("value loss", ["kind=TEXT", "text=a"]), ("value n_rows", ["kind=FLOAT", "number=0.5"]), ("value iterations", ["kind=FLOAT", "number=0.5"]), ("value use_best_model", ["kind=BOOL", "number=1"]), ("value boost_from_average", ["kind=BOOL", "number=1"])]
+  case "feature_selection.mutual_info_classif" do
+    let _ ← Mojolearn.FeatureSelection.mutualInfoClassif (X := (typedArray 2 0)) (y := (typedArray 1 10)) (copy := Arg.given (.bool false)) (nJobs := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function feature_selection.mutual_info_classif", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array y", ["rank=1", "shape=3", "sum=36"]), ("value copy", ["kind=BOOL", "number=0"]), ("value n_jobs", ["kind=INT", "integer=2"])]
   case "fft.fft" do
     let _ ← Mojolearn.Fft.fft (a := (typedArray 1 0)) (out := (Option.some (typedArray 1 10))) (n := Arg.given (.int 2)) (norm := Arg.given (.text "backward")) (pairs := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function fft.fft", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array out", ["rank=1", "shape=3", "sum=36"]), ("value n", ["kind=INT", "integer=2"]), ("value norm", ["kind=TEXT", "text=backward"]), ("value pairs", ["kind=BOOL", "number=1"])]
@@ -236,9 +239,6 @@ def main : IO UInt32 := do
   case "models.tokenizer.pretokenize" do
     let _ ← Mojolearn.Models.Tokenizer.pretokenize (data := (typedArray 1 0)) (pattern := Arg.given (.text "gpt2"))
     return checkRecord (← lastRecord) [("function models.tokenizer.pretokenize", []), ("array data", ["rank=1", "shape=3", "sum=6"]), ("value pattern", ["kind=TEXT", "text=gpt2"])]
-  case "lowbit.pack_one" do
-    let _ ← Mojolearn.Lowbit.packOne (value := (typedArray 1 0)) (fmt := Arg.given (.text "float32")) (name := Arg.given (.text "a"))
-    return checkRecord (← lastRecord) [("function lowbit.pack_one", []), ("array value", ["rank=1", "shape=3", "sum=6"]), ("value fmt", ["kind=TEXT", "text=float32"]), ("value name", ["kind=TEXT", "text=a"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

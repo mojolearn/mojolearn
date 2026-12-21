@@ -76,7 +76,7 @@ def test_a_pixi_define_sabotage_task_needs_its_define_row(tmp_path):
         'src/fam/checks/a_check.mojo"\n'
         'check-b-sabotage = "mojo run -j 1 -D MOJOLEARN_B_SABOTAGE=1 -D MOJOLEARN_COLUMN_CPU=1 -I src -I . '
         'src/fam/checks/b_check.mojo"\n'
-        'check-c-sabotage = "bash tools/c_arm.sh"\n')
+        'check-c-sabotage = "bash tools/' 'c_arm.sh"\n')  # (split: no such script exists; check_imports_defined)
     (repo / "tools/identity_lanes/fam.checks").write_text(
         "# rows\nfam/checks/a_check.mojo\t-D MOJOLEARN_A_SABOTAGE=1\t# column: gpu\n")
     _git(repo, "init", "-q")

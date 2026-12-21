@@ -103,6 +103,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
+import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: FAST_TARGETS, each rented vendor's one fast library)
 
 TIERS = ("affected", "main", "release")
 #: THE ONE REPLAY OF THE CONFORMANCE CASES over the built library (2026-12-14, Andrew: the forms test is the adapter
@@ -1450,9 +1451,11 @@ def _lib(a, claim) -> int:
 # which checks are picked and make no proof stale. `--all` picks every check that can run (a hand run).
 # Parallel: one parse of the import graph across the cores (check_sources.SourceGraph), the files read on a thread pool.
 
-#: the fast GPU libraries a release ships (tools/ops/capi_wheel.py MODES_OF): NVIDIA's is sm_80's PTX on every card of
-#: sm_80 or newer (the release ships no sm_89 fast library since 2026-12-16), so the L40S's gate runs the sm_80 one
-FAST_TARGETS = ("sm_80", "gfx942")
+#: the target of each rented vendor's ONE fast library, the one its gate machine runs the fast checks beside
+#: (tools/ops/release_targets.py GATE; lane w521, 2026-12-20): NVIDIA's is sm_80's PTX on every card of sm_80 or newer
+#: (the release ships no sm_89 fast library since 2026-12-16), so the L40S's gate runs the sm_80 one. Another fast
+#: target of a vendor (sm_75's PTX) is not here: more targets add no checks.
+FAST_TARGETS = release_targets.fast_gate_targets("linux")
 #: what a refusal says of a fast file nothing stands for
 FAST_LIST = "`tools/ops/check_tiers.py fast --out DIR` names the check that does"
 FAST_LINE_HEAD = "# fast-check:"

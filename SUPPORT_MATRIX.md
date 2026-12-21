@@ -36,9 +36,9 @@ The core library, `libmojolearn_core`, serves 435 estimators and 562 functions t
 | `libmojolearn_core_sm_89_identical` | NVIDIA GPU, compute capability 8.9 | `identical` |
 | `libmojolearn_core_gfx942_*` | AMD GPU (MI300X, MI325X) | `identical`, `fast` |
 
-In the Python wheels, the NVIDIA and Apple `fast` libraries ship compressed in one archive and are unpacked the
-first time a `fast` library is loaded ([Install](docs-site/install.md#the-fast-libraries)). The native archives for
-the other languages carry them unpacked.
+In the Python wheels, the GPU libraries of each vendor ship compressed in one archive, and the files of the library
+chosen for your GPU are unpacked the first time it is loaded
+([Install](docs-site/install.md#the-gpu-libraries)). The native archives for the other languages carry them unpacked.
 
 | Language | Package | Minimum version |
 |---|---|---|
@@ -113,7 +113,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Gradient boosting | `GradientBoosting`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `OrderedRMSE`, `ExperimentalTwoLevelFeatureFreq` |
 | Random forests and Extra Trees | `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor`, `IsolationForest` |
 | Saved-model tree inference | `load_model(path, device="cpu")`, `GradientBoosting.from_text`, the forests' `from_arrays` |
-| Neighbors | `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighbors` |
+| Neighbors | `NearestNeighbors` (with `radius_neighbors` and `kneighbors_graph`), `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor` |
 | Clustering | `KMeans` (including `metric=` and `oversampling_factor=`), `DBSCAN`, `AgglomerativeClustering`, `SpectralClustering`, `HDBSCAN`, `hdbscan.approximate_predict`, `hdbscan.membership_vector`, `hdbscan.all_points_membership_vectors` |
 | Mixture models | `GaussianMixture` |
 | Linear models | `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, `LogisticRegression`, `QNRegressor` |
@@ -134,7 +134,7 @@ Every name below is exported from `mojolearn` or one of its submodules.
 | Training | `SGD`, `Adam`, `AdamW`, `clip_grad_norm_`, `cross_entropy`, and the `training` primitives `embedding_forward`, `embedding_backward`, `rms_norm_forward`, `rms_norm_backward`, `linear_forward`, `linear_backward` |
 | Language models | `LanguageModelTrainer` (and its `for_inference`), `LanguageModelConfig`, `ParallelByteLanguageModelTrainer` (`schedule="replica"`, `"model_pool"` or `"offload"`) |
 | Tokenizers | `BpeTokenizer` (the user supplies the vocabulary), `lm_corpus` |
-| Multi-GPU | `parallel_classical`, `parallel_ensemble`, `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph`, `parallel_ivf`, `parallel_model_selection`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_preprocessing` |
+| Multi-GPU | the `devices` parameter of the estimators above that spread their fit and predictions (for example `LogisticRegression(devices=(0, 1))`), of `resample.bootstrap`, `permutation_test`, `monte_carlo_integrate` and of `model_selection.cross_val_score`; `parallel_ensemble`, `parallel_ivf`, `parallel_neighbors`, `parallel_neighbors_reference`; `device_plan_log` |
 | Cross-vendor training (experimental) | `mojolearn.cross_vendor` |
 | Runtime | `numeric_mode`, `set_numeric_mode`, `vendor`, `gpu_arch` |
 

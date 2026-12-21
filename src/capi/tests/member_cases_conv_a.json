@@ -574,18 +574,18 @@
         "refusal": [{"text": "NotImplementedError: no CPU implementation of the cooperative multi-GPU driver forest_predict yet: its shards are device row tiles, chunks or ranges inside the GPU binding, which no host binding restates", "column": "cpu"}],
         "expect": [{"same_as": "$pf"}]}
      ]},
-    {"name": "p1b_cross_val_score_line", "fixture": "capi/tests/smoke_p1b.h:100-129 (5962180d95) p1b_cross_val_score: parallel_model_selection.cross_val_score(estimator = LinearRegression(), devices (0,), cv 2) on y = 2 x + 1 (x = 0 .. 7, float32, X 8 x 1, y rank 1): both folds score R^2 = 1 within 1e-4 (version 2 function + a ref value)",
+    {"name": "p1b_cross_val_score_line", "fixture": "capi/tests/smoke_p1b.h:100-129 (5962180d95) p1b_cross_val_score: cross_val_score(estimator = LinearRegression(), devices (0,), cv 2) (was parallel_model_selection.cross_val_score: lane w520-d2 made devices a parameter of cross_val_score) on y = 2 x + 1 (x = 0 .. 7, float32, X 8 x 1, y rank 1): both folds score R^2 = 1 within 1e-4 (version 2 function + a ref value)",
      "calls": [
        {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
-       {"function": "parallel_model_selection.cross_val_score",
+       {"function": "model_selection.cross_val_score",
         "values": [{"key": "estimator", "ref": "$lr"}, {"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "cv", "kind": "int", "integer": 2}],
         "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [1, 3, 5, 7, 9, 11, 13, 15]}],
         "expect": [{"of": "scores", "count": 2, "values": [1, 1], "tolerance": 1e-4}]}
      ]},
-    {"name": "p1b_cv_scoring_r2", "fixture": "capi/tests/smoke_p1b.h:279-310 (5962180d95) p1b_cv_scoring: parallel_model_selection.cross_val_score(estimator = LinearRegression(), devices (0,), cv 2, scoring 'r2') on y = 2 x + 1: both folds 1 within 1e-4 (version 2 function + a ref value)",
+    {"name": "p1b_cv_scoring_r2", "fixture": "capi/tests/smoke_p1b.h:279-310 (5962180d95) p1b_cv_scoring: cross_val_score(estimator = LinearRegression(), devices (0,), cv 2, scoring 'r2') (was parallel_model_selection.cross_val_score) on y = 2 x + 1: both folds 1 within 1e-4 (version 2 function + a ref value)",
      "calls": [
        {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
-       {"function": "parallel_model_selection.cross_val_score",
+       {"function": "model_selection.cross_val_score",
         "values": [{"key": "estimator", "ref": "$lr"}, {"key": "devices", "kind": "numbers", "tuple": [0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "scoring", "kind": "str", "text": "r2"}],
         "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "shape": [8], "data": [1, 3, 5, 7, 9, 11, 13, 15]}],
         "expect": [{"of": "scores", "count": 2, "values": [1, 1], "tolerance": 1e-4}]}
@@ -614,7 +614,7 @@
      ]},
     {"name": "p1b_radius_queries", "fixture": "capi/tests/smoke_p1b.h:233-277 (5962180d95) p1b_radius: RadiusNeighbors(radius 3.0) fitted on the 6 x 3 rows; ParallelQueries(estimator = it, devices (0,), rows_per_shard 2).query(method 'radius_neighbors') (blocks of 2 query rows, joined) answers the estimator's own CSR: the same row starts (indptr) and indices (version 2 construct ref)",
      "calls": [
-       {"make": {"estimator": "RadiusNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 3.0}]}, "as": "$rn"},
+       {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "radius", "kind": "float", "value": 3.0}]}, "as": "$rn"},
        {"method": "fit", "on": "$rn", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
        {"method": "radius_neighbors", "on": "$rn", "as": "$r0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.5, 1.0, -2.0, 1.5, 0.0, 3.0, -1.0, 2.5, 0.25, 2.0, -0.5, 1.0, 3.5, 1.25, -1.5, -2.5, 0.75, 2.0]}]},
        {"make": {"estimator": "ParallelQueries", "construct": [{"param": "estimator", "ref": "$rn"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "rows_per_shard", "kind": "int", "value": 2}]}, "as": "$h"},

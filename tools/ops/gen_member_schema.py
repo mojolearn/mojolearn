@@ -993,6 +993,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # this integer value as their language's None; manifest only). (lane thin7-core: lack-b3 W-DICT's
                   # "dict_keys" / "dict_types_of" are the core's "mapping" container with "item_types_of" now)
                   "none_negative", "state_blocks", "none_sentinel",
+                  # lane w520-s1a: a labels_dict whose kept labels hold their own tables, each table's first two
+                  # extents the rows and columns of the named attribute (SchemaAttribute.label_table_at)
+                  "label_tables_like",
                   # lane integ2 (nn2b2 W2; manifest only, the C reader refuses naming get_params): the construction's
                   # value of that name, the class's constant text
                   "param", "class_value",
@@ -5821,6 +5824,14 @@ def container_lines(e, a, k):
             raise SchemaError("%s.%s: a %s container's keys_from names an attribute of the estimator"
                               % (e["name"], a["name"], a["container"]))
         out.append("    a%d.keys_from_at = %d" % (k, names.index(a["keys_from"])))  # lane thin4-core: its ends
+    if "label_tables_like" in a:
+        # lane w520-s1a: a labels_dict whose kept labels hold their own tables (LogisticRegressionCV.coefs_paths_),
+        # each table's first two extents the rows and columns of the named attribute (core SchemaAttribute
+        # .label_table_at, core/member_container_result.mojo `_labels_tables`)
+        if a.get("container") != "labels_dict" or a["label_tables_like"] not in names:
+            raise SchemaError("%s.%s: label_tables_like goes with a labels_dict container and names an attribute of "
+                              "the estimator" % (e["name"], a["name"]))
+        out.append("    a%d.label_table_at = %d" % (k, names.index(a["label_tables_like"])))
     shape = a.get("csr_shape") or []
     for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
         if src != "rows":
@@ -8220,8 +8231,9 @@ def manifest_verify():
 def functions_manifest(functions):
     """The function schemas' manifest entries (tools/ops/gen_function_schema.py builds each: `_manifest`).
 
-    lane parity: a TOP-LEVEL function the old package also lays out in a public submodule (model_selection's
-    cross_val_score, importers' import_model, training's clip_grad_norm_ / cross_entropy) carries "also_modules": those
+    lane parity: a TOP-LEVEL function the old package also lays out in a public submodule (importers' import_model,
+    training's clip_grad_norm_ / cross_entropy; cross_val_score lives only in model_selection since lane w520-s5)
+    carries "also_modules": those
     submodules, from the public layout (`public_layout`, as an estimator's "modules"), less any where the manifest has a
     function of that dotted path (parallel_model_selection.cross_val_score is another object). Adapters lay the
     function out there too (Python: the same def under each module)."""
@@ -9154,10 +9166,6 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # out of the digest (VerifyLane.skip_fields), the lane's own files written into its directory
                # ([{name, text}]: VerifyLane.file_names / file_texts; a tamper changes them)
                "peer", "skip_fields", "files",
-               # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')):
-               # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
-               # core/core_verify.mojo `_needs_float64_here`); every other column runs it
-               "needs_float64",
                # lane verify-in-core (2026-12-08): the old Python verify's `model` part in the core: after the lane's
                # fit, the fitted state's model file is saved and loaded and the loaded state must answer the same
                # member digest (core VerifyLane.roundtrip, core/core_verify.mojo `_roundtrip_check`)
@@ -10029,11 +10037,6 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 extra["files"] = [dict(f) for f in files]
         if "gpu_only" in cv and cv["gpu_only"] is not True:
             problem(where, "gpu_only takes true (the lane runs on a GPU column only)")
-        if "needs_float64" in cv:
-            if cv["needs_float64"] is not True:
-                problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
-            else:
-                extra["needs_float64"] = True
         if "params" in cv:
             # lane fault-arms (2026-12-09): the old get_params lanes' read part (core VerifyLane.param_reads,
             # core/verify_run.mojo `_params_digest`): get_params()[name] of the lane's state for each name, "*" its
@@ -10280,7 +10283,9 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
 #: VERIFY_LANE_OWNERS), so a rider selected alone still runs whole and the coverage reads it as before;
 #: tools/ops/gen_verify_table.py `check_riders` proves one fit, and the core verify runs a rider's call on its owner's
 #: fitted state. The ORDER of an owner's items is the order its riders' calls run on the one fit.
-RIDER_ESTIMATOR_ITEM_KEYS = {"lane", "call", "note", "old_case", "expect", "batch"}
+#: lane w520-d2a: an item of a MULTI-CALL owner gives "digest_call" (the index of the owner's call it digests) in place
+#: of "call" (`_rider_lanes`)
+RIDER_ESTIMATOR_ITEM_KEYS = {"lane", "call", "digest_call", "note", "old_case", "expect", "batch"}
 RIDER_FUNCTION_ITEM_KEYS = {"lane", "digest", "note", "old_case"}
 #: the owner's words a rider never inherits: its riders, its name and description, its own call and digest checks
 RIDER_DROPPED_WORDS = ("digests", "lane", "note", "old_case", "expect", "expect_source", "same_as", "call", "batch",
@@ -10318,11 +10323,34 @@ def _rider_lanes(listed):
                     continue
                 rider["verify"] = dict(x["verify"], digest=digest)
                 rider.update({key: value for key, value in item.items() if key != "digest"})
-            else:
-                if not isinstance(item.get("call"), dict):
-                    problem(w, "an estimator lane's digests item gives its one call (\"call\")")
+            elif "calls" in x:
+                # lane w520-d2a: a MULTI-CALL owner (its sized or generated arrays live in its calls). Its rider is the
+                # owner's run with ONE OTHER CALL digested ("digest_call": k): the rider lane is the owner's calls with
+                # only call k marked "digest", so selected alone it runs the same calls on the same arrays and digests
+                # call k, and the core verify takes call k's digest from the owner's one run (core/verify_run.mojo
+                # `_calls_digest`). A digested fit of the lane's own state is that fitted state's digest, as the fit-only
+                # lane digested it before
+                calls = x["calls"]
+                dk = item.get("digest_call")
+                if ("call" in item or not isinstance(dk, int) or isinstance(dk, bool) or not 0 <= dk < len(calls)
+                        or not isinstance(calls[dk], dict)):
+                    problem(w, "a multi-call lane's digests item names one of its calls (\"digest_call\": the index of "
+                               "a call of the lane), and no \"call\" of its own")
                     continue
-                if "calls" in x or "fit_output" in x or "expect_refusal" in x:
+                if calls[dk].get("digest") or "fit_output" in x or "expect_refusal" in x or "peer" in x:
+                    problem(w, "digests item %s digests the lane's own digested call, or the lane has a fit output, a "
+                               "refusal or a peer of its own" % item["lane"])
+                    continue
+                rider["calls"] = [{key: value for key, value in c.items() if key != "digest"} if isinstance(c, dict)
+                                  else c for c in calls]
+                rider["calls"][dk] = dict(rider["calls"][dk], digest=True)
+                rider.update({key: value for key, value in item.items() if key != "digest_call"})
+            else:
+                if not isinstance(item.get("call"), dict) or "digest_call" in item:
+                    problem(w, "an estimator lane's digests item gives its one call (\"call\"; \"digest_call\" only "
+                               "on a lane with calls)")
+                    continue
+                if "fit_output" in x or "expect_refusal" in x:
                     problem(w, "a lane with riders digests one call of its plain fit (no calls, fit_output or "
                                "refusal of its own)")
                     continue

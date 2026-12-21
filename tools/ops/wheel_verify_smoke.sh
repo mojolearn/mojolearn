@@ -225,12 +225,25 @@ want imports && $HELPER imports --python "$VPY" --out "$OUT" $GPU_FLAG $(mem imp
 # (Was CORE_LIB_DIR, the build's directory or an archive of it: the bytes, but not the installed layout; no longer read.)
 installed_lib=""
 [ -x "$VPY" ] && installed_lib=$("$VPY" -I -c 'import importlib.util, os; s = importlib.util.find_spec("mojolearn"); print(os.path.join(os.path.dirname(s.origin), "lib") if s and s.origin else "")' 2>/dev/null)
+# THE PACKED SETS (audit w521a, 2026-12-20; tools/ops/packed_sets.py): every GPU library now travels in its vendor's
+# archive and is a file of the installed lib/ only once it is unpacked. The two steps below read that directory itself
+# (the column script wants lib<name> there; the units' load opens every front and unit it finds there), so each first
+# unpacks what it reads through the ONE mechanism a user has, `mojolearn unpack` of the installed package (into its own
+# lib/: the smoke's venv is writable), every unpacked file re-read against its sha256. Before this, core-verify of a GPU
+# column found its library only when an earlier step had happened to load that very library, and units-load opened
+# only the units of the sets something had unpacked. A CPU-only install has nothing packed: the command says so.
+unpack_installed() {  # [--library NAME]...: 0 when the packed libraries asked for (default: all) are files of lib/
+  env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_UNPACK_DIR -u PYTHONPATH \
+    "$VPY" -I -m mojolearn_diagnostics unpack --check "$@" >> "$OUT/unpack.log" 2>&1
+}
 if want core-verify; then
   CORE_TARGET=${CORE_TARGET:-host}
   if [ "$SIDE" = gpu ] && [ "$CORE_TARGET" = host ]; then
     echo "core-verify rc=1 the GPU side needs CORE_TARGET (metal, sm_80, sm_89 or gfx942)" >> "$OUT/SUMMARY.txt"
   elif [ -z "$installed_lib" ] || [ ! -d "$installed_lib" ]; then
     echo "core-verify rc=1 no installed mojolearn/lib in $VENV (the install step did not leave the wheel's library)" >> "$OUT/SUMMARY.txt"
+  elif [ "$CORE_TARGET" != host ] && ! unpack_installed --library "mojolearn_core_${CORE_TARGET}_identical"; then
+    echo "core-verify rc=1 the installed package's $CORE_TARGET identical library did not unpack (mojolearn unpack --library mojolearn_core_${CORE_TARGET}_identical; log=unpack.log)" >> "$OUT/SUMMARY.txt"
   else
     { echo "core-verify library: $installed_lib (installed)"; ls -1 "$installed_lib" | grep -c '^libmojolearn_unit_' \
         | sed 's/^/core-verify units installed: /'; } >> "$OUT/core-verify-library.txt"
@@ -281,6 +294,9 @@ fi
 if want units-load; then
   if [ -z "$installed_lib" ] || [ ! -d "$installed_lib" ]; then
     echo "units-load rc=1 no installed mojolearn/lib in $VENV (the install step did not leave the wheel's library)" >> "$OUT/SUMMARY.txt"
+  elif ! unpack_installed; then
+    # (THE PACKED SETS, above: every set unpacked first, so every front and unit the wheels carry is opened)
+    echo "units-load rc=1 the installed package's packed libraries did not unpack (mojolearn unpack --check; log=unpack.log)" >> "$OUT/SUMMARY.txt"
   else
     $HELPER step --out "$OUT" --name units-load -- env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME \
       -u MOJOLEARN_RUNTIME_LIB_DIR -u PYTHONPATH "$VPY" -I "$HERE/wheel_units_load.py" "$installed_lib"

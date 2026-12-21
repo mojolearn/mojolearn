@@ -15,7 +15,7 @@ so the host column's bits are unchanged.
 """
 from x_linear.tops import FOLD_BLOCK
 from x_linear.ops_host import par_rows
-from x_decomp.ops import fd, i2f, sti
+from x_decomp.ops import copy, fd, i2f, sti
 from x_decomp.ops import FP, IP, axpy_acc, fa, fexp, fill, flog, fm, fmax, fs, ld, ldi, row_dots, st
 from x_linear.lbfgs import Objective, lbfgs
 from x_linear.team import Team
@@ -204,6 +204,9 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     var extra = 1
     var work = p + extra + n * (kp + 1)
     var sc = kp * d + kp + 2
+    # ip[7] (lane w520-s1a): keep every fold's and C's theta after the scores (coefs_paths_); the caller pads a shorter
+    # request with 0 (x_linear/x_linear_host_impl.mojo)
+    var keep_paths = ldi(ip, 7) != 0
     if t.lead():
         sti(iw, 0, kp)
         sti(iw, 1, fi)
@@ -227,6 +230,10 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
             var sc_v = score(t, x, y, n, d, kp if kp > 1 else 1, fi != 0, fw, th, f, hitr, ldi(ip, 5) != 0)
             if t.lead():
                 st(res, sc + f * nc + ci, sc_v)
+                if keep_paths:
+                    # coefs_paths_ (lane w520-s1a): this fold's and C's theta (P words, class k at k (d + 1)), kept
+                    # after the scores: a store of the words the fit holds, no extra pass
+                    copy(res, sc + nf * nc + (f * nc + ci) * p, fw, th, p)
             t.sync()
     var best = 0
     if t.lead():

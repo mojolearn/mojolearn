@@ -27182,6 +27182,85 @@ each marker now live. Nothing here was deleted or rewritten.
   identity.cover2.{standard,minmax}-scaler.save-load and their `.cpu` twins.
 - Recoverable at: `3bbc008275` (the branch base). No patch: not an experiment.
 
+## PARAMETER SPELLINGS removed for scikit-learn 1.9 (2026-12-20, lane w520-s1)
+
+- What they were: keyword values and keywords of the linear models that scikit-learn 1.9 does not have, or that named
+  the same body twice: `Ridge(normalize=)` (always refused; scikit-learn removed it in 1.2) and `Ridge(solver='eig')`
+  (a second spelling of the default 'auto'); `LogisticRegression(solver='qn')` (cuML's name of the one solver, now
+  'lbfgs'); `ElasticNet(solver=)` and `Lasso(solver=)` (cuML's keyword: 'auto' and 'cd' both chose coordinate
+  descent, 'qn' was refused); `LassoCV(n_alphas=)` and `ElasticNetCV(n_alphas=)` (removed by scikit-learn 1.9:
+  `alphas` takes the count); the `Y` spelling of `y` in `PLSRegression.fit`, `transform` and `inverse_transform`
+  and in `PLSCanonical` / `CCA` (`fit(X, y)` in scikit-learn 1.9); and `LogisticRegressionCV(solver='newton-cg' /
+  'newton-cholesky')`, which ran L-BFGS under those names (now refused by name).
+- Why removed (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES"; "Parameters are what people expect"): one spelling per
+  setting, scikit-learn's; a parameter is never silently replaced by another algorithm.
+- What replaces each: `Ridge(solver='auto')` (the default); `LogisticRegression(solver='lbfgs')` (the default);
+  `ElasticNet` / `Lasso` without `solver` (coordinate descent, as before); `LassoCV(alphas=<count>)`;
+  `PLS*.fit(X, y)`; `LogisticRegressionCV(solver='lbfgs')`.
+- Bits: none of these spellings changed a kernel. The defaults that changed with them do (LogisticRegression
+  max_iter 100 and its penalty taken from l1_ratio, ElasticNet / Lasso tol 1e-4): every column changes together.
+- Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
+
+## PUBLIC NAME merged: RadiusNeighbors into NearestNeighbors (2026-12-20, lane w520-s2, plan P10)
+
+- What it was: `RadiusNeighbors(radius=1.0, *, metric, algorithm, p, device)` with one method, `radius_neighbors`
+  (core/schema/neighbors.json, member kind 3 of cluster/neighbors_member.mojo). scikit-learn has no such class.
+- Why merged (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES"): `NearestNeighbors(radius=r).radius_neighbors(X)` runs
+  the same body: both went through `_member_radius` -> `_radius_csr` (the exact random ball cover; the brute-force
+  fingerprint search for 'tanimoto', 'jaccard', 'minmax'), with the same cover metric codes. The differences were
+  RadiusNeighbors' own sort-check words and its X=None answer, which kept each row among its own neighbours where
+  scikit-learn (and NearestNeighbors) leave it out. The spelling now is `NearestNeighbors(radius=r, metric=...)`.
+- Also deleted as unnecessary with it: the member's kind 3 (refused at NEW), its save (`archive_save_radius`) and
+  the writer `native_archive_radius_members`; ParallelQueries answers `radius_neighbors` for NearestNeighbors.
+  A saved `mojolearn-radius-1` file still loads, as a NearestNeighbors (neighbors/archive_member_neighbors.mojo
+  `archive_load_radius`); NearestNeighbors' own file (`mojolearn-knn-1`) now keeps its radius.
+- Verify: its five lanes (identity.radius, identity.radius-manhattan, -chebyshev, -minkowski-p3,
+  identity.x-neighbors-fingerprint-knn.radius-minmax) and ParallelQueries.radius_self run NearestNeighbors(radius=...)
+  with the same arguments; the native check tests/native/parity_a_tail4_check_suite.mojo case 5 saves and loads a
+  NearestNeighbors(radius=1.5).
+- Bits: the radius search is unchanged; radius_neighbors(X=None) of what was a RadiusNeighbors now leaves self out.
+- Recoverable at: `064887f131` (the lane's base). Restore: `experiments/removed/RadiusNeighbors.patch`
+  (the code files the merge touched, reversed to the base).
+## PARALLEL FUNCTIONS deleted: the parallel_* function modules become `devices` (2026-12-20, lane w520-d2)
+
+- What they were: 39 public functions that ran an existing estimator's or function's own operation another way (on
+  explicit devices): `parallel_classical` (fit_logistic, fit_gram_estimator, fit_coordinate_descent, fit_kmeans,
+  fit_svm, predict_svm, fit_gaussian_process, predict_gaussian_process, fit_dbscan, fit_hdbscan,
+  fit_gaussian_mixture, predict_gaussian_mixture, fit_cholesky, solve_cholesky, fit_kernel_method,
+  apply_kernel_method, transform_rbf_sampler, fit_arima, fit_exponential_smoothing, bootstrap, permutation_test,
+  monte_carlo_integrate), `parallel_ensemble` (fit_boosting, fit_forest, fit_isolation_forest,
+  score_isolation_forest, fit_ordered_rmse, fit_feature_freq), `parallel_forecasting` (predict_arima, forecast_arima,
+  predict_exponential_smoothing, forecast_exponential_smoothing), `parallel_gaussian_process`
+  (fit_gaussian_process_classifier, predict_gaussian_process_classifier), `parallel_graph` (fit_graph,
+  transform_umap), `parallel_preprocessing` (fit_scaler, transform_scaler) and `parallel_model_selection`
+  (cross_val_score). Their entries: `mojolearn.parallel.classical.v1`, `mojolearn.parallel.resample.v1`
+  (src/parallel/parallel_classical_fn_entry.mojo) and `mojolearn.parallel.functions.v1`
+  (src/parallel/parallel_fn_entry.mojo), routed by src/parallel/function_rows_p1a.mojo and function_rows_p1b.mojo;
+  their schema rows src/core/schema/functions/parallel_{classical,ensemble,forecasting,gaussian_process,graph,
+  model_selection,preprocessing}.json; their conformance cases src/capi/tests/function_conformance_p1{a,b}.json,
+  function_estimator_cases_p1{a,b}.json, function_gpu_cases_p1a.json, function_estimator_cases_csmoke_a.json; the
+  generated MATLAB packages `+parallel_*` and R pages of the seven modules.
+- Why deleted (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES." "things that can should be parameters should be
+  parameters."; docs/plans/NO_DUPLICATES_2026-12-20.md P1 to P3): each function's own docs said it equals the
+  estimator's method. `devices` (with `trees_per_shard`, `columns_per_shard`, `rows_per_shard`, `series_per_shard`)
+  is now a constructor parameter of the 36 estimators the functions drove, and `devices=` a parameter of
+  `resample.bootstrap`, `permutation_test`, `monte_carlo_integrate` and of `cross_val_score`. The estimator's own fit
+  and methods reach the same drivers, moved body for body into src/parallel/parallel_devices_entry.mojo and
+  parallel_devices_shard.mojo (table `mojolearn.parallel.devices.v1`, reached from the named call through
+  core/member_devices.mojo), the resample entry and the cross-validation tool's entry. `parallel_classical.device_plan_log`
+  stays as the top-level `device_plan_log` (core/schema/functions/runtime.json). No alias of a deleted name is kept.
+- Changes of behaviour: a CPU library does not read `devices` (the estimator's ordinary fit and methods run: the
+  functions' CPU forms were that ordinary step, the cooperative ones had none); a sample_weight the deleted driver did
+  not pass on is refused in words; ARIMA's predict with regressors runs on one device (the function refused it).
+- Verify: the 23 driver lanes of src/core/schema/verify_lanes.d/multi_gpu_drivers.json became the estimators' own
+  calls with `devices` set, and a lane was added for every function that had only its own function lane (the
+  predictions, the shard drivers, cross-validation): 42 lanes, each rerun by the multi-driver check with two ranks.
+  identity.psd-boosting-reg (a duplicate) was deleted and identity.psd-gram-pca became distributed.driver_gram_pca.
+  The three fault arms of the deleted entries were re-aimed at the new drivers.
+- Bits: the same drivers, partitions and join orders; a merged name gives the bits the deleted name gave on the same
+  inputs (references re-recorded under the new lane names at the release).
+- Recoverable at: `064887f131` (the lane's base, before the first deletion commit). No patch: not an experiment.
+
 ## SECOND PATHS deleted: the top-level causal functions, matmul, lowbit.materialize, pharmacometrics.expm / expm_multiply, the language-model and tokenizer aliases, the mode and vendor twins, fold_pair, trainer_state_hash, DampedETS, BpeTokenizer.from_ranks_file, Session.multi_head_attention, three verify switches (2026-12-20, lane w520-d1)
 
 - What they were (docs/plans/NO_DUPLICATES_2026-12-20.md table 1.1, Wave 1): second public names for work another
@@ -27228,3 +27307,34 @@ each marker now live. Nothing here was deleted or rewritten.
   `.from-ranks-file`), carries its reference. The restore patch's bytes and sha256 are the row of
   experiments/tombstones/removed_patches.tsv; until the store `~/mojolearn-evidence/experiments-removed/` is restored
   on the laptop the file is kept at `~/mojolearn-evidence/w520-d1/W520_D1_WAVE1_SECOND_PATHS.patch`.
+## PUBLIC PATHS moved to their scikit-learn module (2026-12-20, lane w520-s5)
+
+- What they were: second or misplaced import paths of names scikit-learn keeps in one module.
+  `mojolearn.f_classif`, `chi2`, `f_regression`, `r_regression`, `mutual_info_classif`, `mutual_info_regression`
+  (top level, also laid out in `feature_selection`) now live only in `mojolearn.feature_selection`;
+  `mojolearn.cross_val_score` (top level, also `model_selection`) only in `mojolearn.model_selection`;
+  `model_selection.make_scorer`, `model_selection.get_scorer`, `model_selection.get_scorer_names` only in
+  `mojolearn.metrics` (scikit-learn's `sklearn.metrics`); `metrics.trustworthiness` only in `mojolearn.manifold`
+  (scikit-learn's `sklearn.manifold.trustworthiness`; make_scorer still takes it by name). Every language package follows (the C path strings become
+  `feature_selection.f_classif`, `model_selection.cross_val_score`, `metrics.get_scorer`, ...).
+- Why (Andrew, 2026-12-20, "I DO NOT WANT DUPLICATES"; docs/plans/NO_DUPLICATES_2026-12-20.md T12,
+  docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 2): one public name per operation, where a scikit-learn user
+  imports it. No alias is kept.
+- Same entries and operations (mojolearn.preprocessing.functions.v1 0 to 5, mojolearn.msel.cv.v1 0,
+  mojolearn.msel.functions.v1 3 and 4); the schema rows moved to core/schema/functions/feature_selection.json,
+  model_selection_cv.json and metrics.json; core/schema/functions/model_selection_cv_top.json was deleted.
+- Bits: none move. The verify lanes are renamed with the paths (function:feature_selection.f_classif, ...): RECORD
+  OWED for those names at the next record.
+- Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
+
+## PUBLIC PARAMETERS scikit-learn 1.9.1 no longer has (2026-12-20, lanes w520-s5 and w520-s5a)
+
+- What they were: `force_int_remainder_cols` of `ColumnTransformer` and `make_column_transformer` (accepted and
+  ignored), `sparse` of `metrics.fowlkes_mallows_score` (refused unless its default), `fit_params` of
+  `model_selection.permutation_test_score` (accepted and ignored). scikit-learn 1.9.1 has none of them
+  (sklearn/compose/_column_transformer.py, sklearn/metrics/cluster/_supervised.py `fowlkes_mallows_score(labels_true,
+  labels_pred)`, sklearn/model_selection/_validation.py `permutation_test_score(..., scoring=None, params=None)`), so a
+  caller passing one now gets the unknown-keyword refusal, as scikit-learn's caller does.
+- Why: "Parameters are what people expect" (AGENTS.md part 2): the reference's names, no extra spelling.
+- Bits: none move (each was ignored or refused).
+- Recoverable at: `064887f131` (the branch base of lane/w520-s5). No patch: not an experiment.

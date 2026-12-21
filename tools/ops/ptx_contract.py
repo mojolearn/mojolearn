@@ -6,6 +6,7 @@
     python3 tools/ops/ptx_contract.py pin   [--defines "A,B=1"] LIB.so...   # patch, then audit; exit 1 on a refusal
     python3 tools/ops/ptx_contract.py patch LIB.so...
     python3 tools/ops/ptx_contract.py audit [--defines "A,B=1"] LIB.so...
+    python3 tools/ops/ptx_contract.py program LIB.so...    # each library's DEVICE PROGRAM (below), `-` with no PTX
 
 RESTORED (lane lost-mechanisms, 2026-12-09) from the old package's bindings/linux/ptx_contract.py (deleted with
 bindings/ in e8b04101e1; text at e8b04101e1^), which bindings/linux/build_sets.sh ran on every `identical` CUDA
@@ -53,6 +54,7 @@ product kernel (IterativeImputer's |corr|) shipped `sqrt.approx` for weeks, foun
 Build tooling, run once per built library (each library in its own build worker); nothing here runs in the product.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -236,6 +238,46 @@ def pinned(target, mode):
     return mode == "identical" and str(target).startswith("sm_")
 
 
+# ---------------------------------------------------------------- THE DEVICE PROGRAM (audit w521a, 2026-12-20)
+#
+# ONE VERIFICATION PER VENDOR RESTS ON THIS (AGENTS.md "One verification per vendor, however many devices it supports"):
+# the release verifies ONE NVIDIA library (tools/ops/release_targets.py VERIFY: sm_80's PTX) and ships others that are
+# never verified (another PTX target's, sm_75; the native sm_89 one, whose machine code tools/ops/cubin_contract.py
+# makes from its PTX). Their bits are the verified ones only if they are the SAME PROGRAM. That was an argument
+# ("identical kernels must not key their arithmetic on the architecture", docs/NVIDIA_PTX_IDENTITY.md item 4, held by
+# reading the source); it is now read from the bytes: the DEVICE PROGRAM of a library is the sha256 over its PTX
+# modules' own sha256, sorted, each module taken with its `.version` and `.target` lines masked: the two directives
+# that say what a module was compiled FOR (the PTX language level and the oldest card it may be loaded on), never an
+# instruction of it. Two libraries with one device program hold the same kernels instruction for instruction, every
+# float op of them rounding-pinned by this file; tools/ops/capi_wheel.py `same_program_problems` refuses a release in
+# which an NVIDIA `identical` library's device program is not the verified library's (measured for the `fast` sets on
+# 2026-12-16: every module of sm_89's equalled one of sm_80's once the `.target` line was masked).
+_HEAD_LINE = re.compile(rb"^([ \t]*\.(?:version|target))[ \t][^\n]*", re.M)
+#: the directives are the first lines of a module (`modules` finds a module by them in the same span)
+_HEAD_SPAN = 4096
+PROGRAM_FORM = "p1"
+
+
+def program_modules(data):
+    """The sha256 of every PTX module of `data`, its `.version` and `.target` lines masked, sorted."""
+    out = []
+    for start, end in modules(data):
+        h = hashlib.sha256(_HEAD_LINE.sub(rb"\1", data[start:min(end, start + _HEAD_SPAN)]))
+        h.update(data[min(end, start + _HEAD_SPAN):end])
+        out.append(h.hexdigest())
+    return sorted(out)
+
+
+def program_digest(data):
+    """THE DEVICE PROGRAM of a library's bytes: "p1:<sha256 over its modules' masked sha256, sorted>"; "" for a
+    library with no PTX module (a front or unit with no kernel, or one whose PTX the cubin stage already replaced:
+    capi_split.py reads it BEFORE that stage and records it in the library's row of units.json)."""
+    digests = program_modules(data)
+    if not digests:
+        return ""
+    return PROGRAM_FORM + ":" + hashlib.sha256("\n".join(digests).encode()).hexdigest()
+
+
 #: THE STAGE SWITCH (audit of lane lost-mechanisms, 2026-12-09): the `.rn` rewrite is one named build stage, "PTX .rn
 #: PIN", on unless MOJOLEARN_PTX_RN_PIN=0 (the old build ran it unconditionally). Off, nothing is rewritten and the
 #: audit alone runs, so an identical NVIDIA library whose PTX still carries a contractable op FAILS its build. It
@@ -273,12 +315,16 @@ def pin_file(path, flags="", require_ptx=True, rewrite=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=("pin", "patch", "audit"))
+    ap.add_argument("mode", choices=("pin", "patch", "audit", "program"))
     ap.add_argument("--defines", default="", help="the build's defines (a comma list or `-D` flags)")
     ap.add_argument("paths", nargs="+", type=Path, help="library files (patched/audited whatever their path)")
     a = ap.parse_args(argv)
     rc = 0
     for p in a.paths:
+        if a.mode == "program":
+            # THE DEVICE PROGRAM of each library ("-": no PTX module), to compare two targets' libraries by hand
+            print("%s  %s" % (program_digest(p.read_bytes()) or "-", p))
+            continue
         if a.mode == "patch":
             print(json.dumps(patch_file(p)))
             continue

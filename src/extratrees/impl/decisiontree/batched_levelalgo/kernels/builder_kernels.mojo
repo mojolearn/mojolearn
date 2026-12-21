@@ -100,14 +100,16 @@ from extratrees.checks.pcg_rng import (
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
+    identical_div,
     identical_exp,
-    identical_mul64,
     identical_log,
-    identical_log64,
     portable_expf,
     portable_log64,
     portable_logf,
 )
+# lane w524 (2026-12-20): the algo-L reservoir's double W on binary64 words, one body for the host twin and the kernel
+# (`algo_l_jump`, `algo_l_w_next`): the double unit on the host, NVIDIA and AMD, the integer binary64 on the Apple GPU
+from core.d64_words import D64, D64_ONE, D64_ZERO, dsub, ddiv, dmul, dlog, dlt, dge, dfrom_int, dto_int, dfrom_f32
 
 
 # ------------------------------------------- DEVIATION 2264 (2026-09-08) --
@@ -117,8 +119,8 @@ from checks.numerics import (
 # carries ~5e-8 absolute error (`objectives.mojo` DEVIATION 113,
 # `binarization.mojo`) and cuML's types are
 # `double`/`float` through `std::` exactly. That made the HOST algo-L
-# sampler -- which IS the identical path on a device without float64
-# (`builder.mojo`'s `sample_features_*` dispatch) -- depend on which C
+# sampler -- then the identical path on a device without float64 (since
+# lane w524 the host twin of the kernel every GPU runs) -- depend on which C
 # library the host links: macOS and glibc differ in the last bit, and
 # `Int(log(u) / log(1 - W)) + 1` truncates. Now: `portable_log64` /
 # `portable_logf` / `portable_expf` from `checks/numerics.mojo` (Cephes
@@ -463,6 +465,31 @@ def algo_l_sample(
     algo_l_sample_host(colids, work_items, tree_ids, seed, n, k)
 
 
+@always_inline
+def algo_l_jump(lu: Float32, W: D64, n: Int) -> Int:
+    """The reservoir's skip `Int(double(log u) / log(1 - W)) + 1` (`builder_kernels.cuh:291`), `lu` the column's float32
+    log of u, on binary64 words (core/d64_words.mojo: the double unit on the host, NVIDIA and AMD; core/soft_f64.mojo's
+    integer binary64 on the Apple GPU, which has no float64): ONE body for `algo_l_sample_host` and
+    `algo_l_sample_kernel` (lane w524, which removed the Apple refusal of this arm). The widening is exact, the
+    subtraction and division IEEE, the log `dlog` (the portable log64 every column runs in identical), so every column
+    computes the same quotient. Only 0 <= q < n is a column; every other quotient jumps past the end on every
+    column: q at or past n (+inf at u = 0), NaN, and -inf, which is what the rounding gives when W is so small that
+    1 - W rounds to 1 (log(1) = +0 and log(u) < 0: the exact skip is +inf, its sign lost to the zero). Such a skip
+    writes no column either way, and a hardware Int() of an infinite or NaN double has no defined value (it was the
+    one case where the columns could disagree; audit w524a: the -inf case reached dto_int before)."""
+    var q = ddiv(dfrom_f32(lu), dlog(dsub(D64_ONE, W)))
+    if not (dlt(q, dfrom_int(n)) and dge(q, D64_ZERO)):
+        return n + 1
+    return dto_int(q) + 1
+
+
+@always_inline
+def algo_l_w_next(W: D64, e: Float32) -> D64:
+    """`W *= double(exp(log(u) / k))` (`builder_kernels.cuh:296`), `e` the column's float32 exp: the exact widening and
+    one pinned product (`dmul`: never fused into the next `1 - W`), on every column."""
+    return dmul(W, dfrom_f32(e))
+
+
 def algo_l_sample_host(
     mut colids: List[Int32],
     work_items: List[NodeWorkItem],
@@ -471,7 +498,7 @@ def algo_l_sample_host(
     n: Int,
     k: Int,
 ):
-    """`algo_L_sample_kernel`, `builder_kernels.cuh:268-316`, ON THE HOST. `colids` is `[work_items_size, k]` row-major, their `:259`. This is the arm the identical path runs on a device without float64 (`builder.mojo`'s dispatch), so its `logf`/`expf`/`log` are the library's own since DEVIATION 2264 -- see the block above the wrappers."""
+    """`algo_L_sample_kernel`, `builder_kernels.cuh:268-316`, ON THE HOST. `colids` is `[work_items_size, k]` row-major, their `:259`. The host column of `algo_l_sample_kernel` (its float64 steps the shared `algo_l_jump` / `algo_l_w_next`, lane w524); its `logf`/`expf` are the library's own since DEVIATION 2264 -- see the block above the wrappers."""
     for tid in range(len(work_items)):
         var node_id = UInt32(work_items[tid].idx)  # `:279`
         var gen = PCGenerator(
@@ -481,7 +508,7 @@ def algo_l_sample_host(
         )  # `:280-281`
 
         var fp_uniform_val = gen.next_float()
-        var W = Float64(_expf32(_logf32(fp_uniform_val) / Float32(k)))
+        var W = dfrom_f32(_expf32(identical_div(_logf32(fp_uniform_val), Float32(k))))
 
         var col = 0
         while True:
@@ -493,16 +520,14 @@ def algo_l_sample_host(
 
         while col < n:
             fp_uniform_val = gen.next_float()
-            col += (
-                Int(Float64(_logf32(fp_uniform_val)) / _log64(1.0 - W)) + 1
-            )
+            col += algo_l_jump(_logf32(fp_uniform_val), W, n)
             if col < n:
                 var int_uniform_val = Int(
                     uniform_int_u64(gen, 0, UInt64(k))
                 )
                 colids[tid * k + int_uniform_val] = Int32(col)
                 fp_uniform_val = gen.next_float()
-                W *= Float64(_expf32(_logf32(fp_uniform_val) / Float32(k)))
+                W = algo_l_w_next(W, _expf32(identical_div(_logf32(fp_uniform_val), Float32(k))))
 
 
 
@@ -578,7 +603,6 @@ def sample_features_pertree_host(
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv, exp
 from std.memory import stack_allocation
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceContext
 from max.gpu.primitives.block import prefix_sum as block_prefix_sum
 from max.gpu.primitives.block import sum as block_sum
@@ -661,12 +685,6 @@ def sampler_scratch_len(work_items_size: Int, n: Int, k: Int) raises -> Int:
 def sampler_report_len(work_items_size: Int) -> Int:
     """Int32s the caller must allocate for `d_report`, and seed with `SAMPLER_UNVISITED`."""
     return 3 * work_items_size
-
-
-def device_has_float64() -> Bool:
-    """Can a kernel on this box hold a `double`? Mojo 1.0 exposes no fp64 capability query, so this is written as the one fact that is true today: of the three GPU targets Mojo supports, Apple is the one whose backend refuses the TYPE."""
-    return not TARGET_HAS_APPLE_GPU
-
 
 
 
@@ -912,13 +930,8 @@ def _dev_expf32(x: Float32) -> Float32:
     return identical_exp(x)
 
 
-def _dev_log64(x: Float64) -> Float64:
-    """`raft::log(double)`. `_log64`'s device twin, and the one the Metal backend refuses."""
-    # IDENTITY (lane fb13-identity-audit, 2026-11-17): was the raw stdlib `log`, a different float64 log on
-    # NVIDIA, AMD and the host, reached in IDENTICAL by algo_l_sample_kernel (n_parallel_samples > 9216), whose
-    # column count it sets. `identical_log64` = `portable_log64` under IDENTICAL (as the host twin `_log64`),
-    # the stdlib under FAST. Bits change (IDENTICAL device column only, now equal to the host's).
-    return identical_log64(x)
+# (lane w524: `_dev_log64`, the kernel's float64 log, is gone with the kernel's Float64: the skip's log is `dlog`
+# inside the shared `algo_l_jump`, the word identical_log64 gave on NVIDIA and AMD and its integer twin on Apple.)
 
 
 
@@ -935,7 +948,10 @@ def algo_l_sample_kernel[
     k_in: Int32,
     sabotage_in: Int32,
 ):
-    """`algo_L_sample_kernel`, `builder_kernels.cuh:268-316`, ON THE DEVICE. DEVIATION 199.** It carries `W` as a `double` because cuML does, and the Metal backend refuses the type outright -- not the operation, the TYPE."""
+    """`algo_L_sample_kernel`, `builder_kernels.cuh:268-316`, ON THE DEVICE. DEVIATION 199. cuML carries `W` as a
+    `double`; here it is a binary64 word (core/d64_words.mojo), the hardware double on NVIDIA and AMD and the integer
+    binary64 on the Apple GPU, whose Metal backend has no double type (lane w524: the arm was refused there before).
+    The float64 steps are `algo_l_jump` / `algo_l_w_next`, the host twin's own bodies."""
     var tid = Int(block_idx.x) * BLOCK_THREADS + Int(thread_idx.x)
     if tid >= Int(work_items_size_in):  # `:278`
         return
@@ -952,7 +968,7 @@ def algo_l_sample_kernel[
     )  # `:280-281`
 
     var fp_uniform_val = gen.next_float()
-    var W = Float64(_dev_expf32(_dev_logf32(fp_uniform_val) / Float32(k)))
+    var W = dfrom_f32(_dev_expf32(identical_div(_dev_logf32(fp_uniform_val), Float32(k))))
 
     var col = 0
     while True:
@@ -964,16 +980,13 @@ def algo_l_sample_kernel[
 
     while col < n:
         fp_uniform_val = gen.next_float()
-        col += (
-            Int(Float64(_dev_logf32(fp_uniform_val)) / _dev_log64(1.0 - W)) + 1
-        )
+        col += algo_l_jump(_dev_logf32(fp_uniform_val), W, n)
         if col < n:
             var int_uniform_val = Int(uniform_int_u64(gen, 0, UInt64(k)))
             colids[unsafe_offset = tid * k + int_uniform_val] = Int32(col)
             fp_uniform_val = gen.next_float()
-            # pinned: `1.0 - W` follows across the loop; the PTX kept a plain
-            # mul.f64 feeding that sub.f64, which ptxas may fuse (lane/pinned-mul-contract-free)
-            W = identical_mul64(W, Float64(_dev_expf32(_dev_logf32(fp_uniform_val) / Float32(k))))
+            # pinned (dmul): `1 - W` follows across the loop (lane/pinned-mul-contract-free)
+            W = algo_l_w_next(W, _dev_expf32(identical_div(_dev_logf32(fp_uniform_val), Float32(k))))
 
     report[unsafe_offset = 3 * tid + 0] = Int32(SAMPLE_ALGO_L)
     report[unsafe_offset = 3 * tid + 1] = Int32(0)
@@ -1056,32 +1069,18 @@ def sample_features_device[
             )
         return plan
 
-    comptime if not device_has_float64():
-        raise Error(
-            String(
-                "the algo-L reservoir arm has no device path on this target:"
-                " the sampler carries W, log(1 - W) and the truncated jump in"
-                " double precision, which this GPU does not support. It is"
-                " refused rather than run in float32, which at k/n=",
-                Float64(k) / Float64(n),
-                " loses 1 - W to cancellation. n=",
-                n,
-                " k=",
-                k,
-            )
-        )
-    else:
-        ctx.enqueue_function[algo_l_sample_kernel[SAMPLER_BLOCK_THREADS]](
-            d_colids,
-            d_report,
-            d_work_items,
-            d_tree_ids,
-            Int32(work_items_size),
-            seed,
-            Int32(n),
-            Int32(k),
-            sabotage,
-            grid_dim=ceildiv(work_items_size, SAMPLER_BLOCK_THREADS),
-            block_dim=SAMPLER_BLOCK_THREADS,
-        )
+    # lane w524: every target runs the algo-L kernel (its double W is binary64 words: the Apple GPU too)
+    ctx.enqueue_function[algo_l_sample_kernel[SAMPLER_BLOCK_THREADS]](
+        d_colids,
+        d_report,
+        d_work_items,
+        d_tree_ids,
+        Int32(work_items_size),
+        seed,
+        Int32(n),
+        Int32(k),
+        sabotage,
+        grid_dim=ceildiv(work_items_size, SAMPLER_BLOCK_THREADS),
+        block_dim=SAMPLER_BLOCK_THREADS,
+    )
     return plan

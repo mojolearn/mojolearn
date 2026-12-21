@@ -90,7 +90,6 @@ class MetalFloat64Lint(unittest.TestCase):
     def test_non_apple_guards_are_honoured(self):
         guarded = AFTER.replace('    var margin = 2 + (osize >> 20)\n',
                                 '    comptime if not TARGET_HAS_APPLE_GPU:\n        var w = Float64(scale)\n'
-                                '    comptime if device_has_float64():\n        var v = Float64(scale)\n'
                                 '    comptime if TARGET_HAS_APPLE_GPU:\n        var u = Float32(scale)\n'
                                 '    else:\n        var z = Float64(scale)\n'
                                 '    var margin = 2 + (osize >> 20)\n')

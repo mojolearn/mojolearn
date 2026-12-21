@@ -155,3 +155,26 @@ def test_approximate_instruction_is_attributed_to_its_function():
     text = _kernel(b"entry_a", b"sqrt.approx.f32").replace(
         b"\tret;\n}\n.visible", b"\tsin.approx.f32 %r1, %r2;\n\tret;\n}\n.visible")
     assert pc.approx_sites(text) == [("helper", "sin.approx.f32"), ("entry_a", "sqrt.approx.f32")]
+
+
+def test_the_device_program_masks_only_what_a_module_was_compiled_for():
+    """(audit w521a) THE DEVICE PROGRAM: two libraries whose PTX modules differ only in their `.version` and `.target`
+    lines are one program (what lets one NVIDIA verification stand for every NVIDIA target, tools/ops/capi_wheel.py
+    same_program_problems); a changed instruction, a module more or a module less is another."""
+    a = PTX_EXACT
+    b = a.replace(b".target sm_90a", b".target sm_80").replace(b".version 8.5", b".version 7.0")
+    assert a != b and pc.program_digest(blob(a)) == pc.program_digest(blob(b))
+    assert pc.program_digest(blob(a)).startswith(pc.PROGRAM_FORM + ":")
+    # the order of the modules in the library does not matter
+    k = _kernel(b"k2", b"sqrt.rn.f32")
+    assert pc.program_digest(blob(a, k)) == pc.program_digest(blob(k, b))
+    assert len(pc.program_modules(blob(a, k))) == 2
+    # PLANTED: one instruction's operands exchanged; a module more
+    c = a.replace(b"%r4, %r2, %r3", b"%r4, %r3, %r2", 1)
+    assert c != a and pc.program_digest(blob(c)) != pc.program_digest(blob(a))
+    assert pc.program_digest(blob(a, k)) != pc.program_digest(blob(a))
+    # PLANTED: the same words anywhere but on the directive's own line are the module's text
+    d = a.replace(b"\tret;\n", b"\t// .target sm_80\n\tret;\n")
+    assert d != a and pc.program_digest(blob(d)) != pc.program_digest(blob(a))
+    # a library with no PTX module has no device program
+    assert pc.program_digest(b"\x7fELF" + b"\0" * 64 + b"no kernel\0") == ""

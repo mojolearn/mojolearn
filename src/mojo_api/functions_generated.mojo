@@ -233,6 +233,18 @@ comptime FN_DIAGNOSTICS_ACTIVITY_END = "diagnostics.activity_end"
 comptime FN_DIAGNOSTICS_MODE_POLICY_MASK = "diagnostics.mode_policy_mask"
 #: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
 comptime FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE = "ensemble.catboost_auto_learning_rate"
+#: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+comptime FN_FEATURE_SELECTION_F_CLASSIF = "feature_selection.f_classif"
+#: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+comptime FN_FEATURE_SELECTION_CHI2 = "feature_selection.chi2"
+#: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+comptime FN_FEATURE_SELECTION_F_REGRESSION = "feature_selection.f_regression"
+#: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+comptime FN_FEATURE_SELECTION_R_REGRESSION = "feature_selection.r_regression"
+#: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
+comptime FN_FEATURE_SELECTION_MUTUAL_INFO_CLASSIF = "feature_selection.mutual_info_classif"
+#: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
+comptime FN_FEATURE_SELECTION_MUTUAL_INFO_REGRESSION = "feature_selection.mutual_info_regression"
 #: One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
 comptime FN_FFT_FFT = "fft.fft"
 #: One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.
@@ -417,6 +429,8 @@ comptime FN_LOWBIT_INT8WEIGHT = "lowbit.Int8Weight"
 comptime FN_MANIFOLD_SPECTRAL_EMBEDDING = "manifold.spectral_embedding"
 #: Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without branching): 0 at the root, 1 at the farthest node.
 comptime FN_MANIFOLD_DIFFUSION_PSEUDOTIME = "manifold.diffusion_pseudotime"
+#: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+comptime FN_MANIFOLD_TRUSTWORTHINESS = "manifold.trustworthiness"
 #: The Black-Scholes price of a European call or put (py_vollib's black_scholes).
 comptime FN_MCRISK_BLACK_SCHOLES = "mcrisk.black_scholes"
 #: The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).
@@ -605,8 +619,6 @@ comptime FN_METRICS_RAND_SCORE = "metrics.rand_score"
 comptime FN_METRICS_SILHOUETTE_SAMPLES = "metrics.silhouette_samples"
 #: Mean silhouette coefficient (scikit-learn's silhouette_score).
 comptime FN_METRICS_SILHOUETTE_SCORE = "metrics.silhouette_score"
-#: How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
-comptime FN_METRICS_TRUSTWORTHINESS = "metrics.trustworthiness"
 #: V-measure of a clustering (scikit-learn's v_measure_score).
 comptime FN_METRICS_V_MEASURE_SCORE = "metrics.v_measure_score"
 #: Balanced accuracy (scikit-learn's balanced_accuracy_score).
@@ -655,6 +667,13 @@ comptime FN_METRICS_DAVIES_BOULDIN_SCORE = "metrics.davies_bouldin_score"
 comptime FN_METRICS_NORMALIZED_MUTUAL_INFO_SCORE = "metrics.normalized_mutual_info_score"
 #: Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).
 comptime FN_METRICS_PAIR_CONFUSION_MATRIX = "metrics.pair_confusion_matrix"
+#: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+comptime FN_METRICS_GET_SCORER_NAMES = "metrics.get_scorer_names"
+#: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
+comptime FN_METRICS_GET_SCORER = "metrics.get_scorer"
+#: metrics.get_scorer's scorer is a state handle: FunctionOutputs.take_handle("scorer", FN_METRICS_GET_SCORER_SCORER_HANDLE_FAMILY), unless FunctionOutputs.handle("scorer") is the estimator you gave as FN_METRICS_GET_SCORER_SCORER_GIVEN_PARAM.
+comptime FN_METRICS_GET_SCORER_SCORER_HANDLE_FAMILY = 57
+comptime FN_METRICS_GET_SCORER_SCORER_GIVEN_PARAM = "scoring"
 #: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 comptime FN_MODEL_SELECTION_SPLIT_DESCRIPTOR = "model_selection.split_descriptor"
 #: model_selection.split_descriptor's fold_sizes is Python's list of ints: FunctionOutputs.ints("fold_sizes").
@@ -673,15 +692,10 @@ comptime FN_MODEL_SELECTION_CHECK_CV_CV_GIVEN_PARAM = "cv"
 comptime FN_MODEL_SELECTION_TRAIN_TEST_SPLIT = "model_selection.train_test_split"
 #: model_selection.train_test_split's train is Python's list of arrays: FunctionOutputs.list("train").
 #: model_selection.train_test_split's test is Python's list of arrays: FunctionOutputs.list("test").
-#: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
-comptime FN_MODEL_SELECTION_GET_SCORER_NAMES = "model_selection.get_scorer_names"
-#: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
-comptime FN_MODEL_SELECTION_GET_SCORER = "model_selection.get_scorer"
-#: model_selection.get_scorer's scorer is a state handle: FunctionOutputs.take_handle("scorer", FN_MODEL_SELECTION_GET_SCORER_SCORER_HANDLE_FAMILY), unless FunctionOutputs.handle("scorer") is the estimator you gave as FN_MODEL_SELECTION_GET_SCORER_SCORER_GIVEN_PARAM.
-comptime FN_MODEL_SELECTION_GET_SCORER_SCORER_HANDLE_FAMILY = 57
-comptime FN_MODEL_SELECTION_GET_SCORER_SCORER_GIVEN_PARAM = "scoring"
 #: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
 comptime FN_MODEL_SELECTION_SCORER_CALL = "model_selection.scorer_call"
+#: Evaluate an estimator by cross-validation and return one score per fold.
+comptime FN_MODEL_SELECTION_CROSS_VAL_SCORE = "model_selection.cross_val_score"
 #: Evaluate one or more scores by cross-validation, with fit and score times.
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE = "model_selection.cross_validate"
 #: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.list("indices_train").
@@ -698,10 +712,12 @@ comptime FN_MODEL_SELECTION_VALIDATION_CURVE = "model_selection.validation_curve
 comptime FN_MODEL_SELECTION_LEARNING_CURVE = "model_selection.learning_curve"
 #: Test the significance of a cross-validated score by permuting y.
 comptime FN_MODEL_SELECTION_PERMUTATION_TEST_SCORE = "model_selection.permutation_test_score"
-#: Evaluate an estimator by cross-validation and return one score per fold.
-comptime FN_CROSS_VAL_SCORE = "cross_val_score"
 #: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
 comptime FN_VERIFICATION_MODEL = "verification.model"
+#: The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
+comptime FN_NEIGHBORS_KNEIGHBORS_GRAPH = "neighbors.kneighbors_graph"
+#: The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
+comptime FN_NEIGHBORS_RADIUS_NEIGHBORS_GRAPH = "neighbors.radius_neighbors_graph"
 #: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 comptime FN_NEURALOPS_GCN_CONV = "neuralops.gcn_conv"
 #: The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
@@ -799,86 +815,6 @@ comptime FN_OPTIMIZE_LINPROG = "optimize.linprog"
 comptime FN_OPTIMIZE_MINIMIZE = "optimize.minimize"
 #: optimize.minimize's digest_ is the digest text of x, fun, status, success, jac, written by the core: FunctionOutputs.text("digest_").
 #: optimize.minimize's training_digest_ is the digest text of nit, nfev, message, written by the core: FunctionOutputs.text("training_digest_").
-#: Fit a LogisticRegression with its gradient columns spread across GPUs; the estimator state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_LOGISTIC = "parallel_classical.fit_logistic"
-#: Fit an ExponentialSmoothing model over its series (ts_num of them), groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-comptime FN_PARALLEL_CLASSICAL_FIT_EXPONENTIAL_SMOOTHING = "parallel_classical.fit_exponential_smoothing"
-#: Fit a LinearRegression, Ridge, PCA or TruncatedSVD with its Gram-matrix blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_GRAM_ESTIMATOR = "parallel_classical.fit_gram_estimator"
-#: Fit an ARIMA model over many series, groups of series_per_shard series per device; the state is fitted in place, equal to a one-GPU fit. Through the C library one device fits every series (several devices are refused in words); the CPU library fits them over the host's cores.
-comptime FN_PARALLEL_CLASSICAL_FIT_ARIMA = "parallel_classical.fit_arima"
-#: Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_KMEANS = "parallel_classical.fit_kmeans"
-#: Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.
-comptime FN_PARALLEL_CLASSICAL_FIT_COORDINATE_DESCENT = "parallel_classical.fit_coordinate_descent"
-#: Fit SVC or SVR with kernel rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_SVM = "parallel_classical.fit_svm"
-#: Predict with a fitted SVC or SVR, kernel rows computed across GPUs: the value estimator.<method>(X) returns ('decision_function' for SVC only).
-comptime FN_PARALLEL_CLASSICAL_PREDICT_SVM = "parallel_classical.predict_svm"
-#: Fit a GaussianProcessRegressor with covariance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_PROCESS = "parallel_classical.fit_gaussian_process"
-#: Predict with a fitted GaussianProcessRegressor, cross-covariance rows computed across GPUs: the mean, and with return_std the predictive standard deviation from the same query.
-comptime FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_PROCESS = "parallel_classical.predict_gaussian_process"
-#: Fit DBSCAN with neighborhood rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_DBSCAN = "parallel_classical.fit_dbscan"
-#: Fit a GaussianMixture with every E-step's row blocks spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_GAUSSIAN_MIXTURE = "parallel_classical.fit_gaussian_mixture"
-#: Score rows with a fitted GaussianMixture, row blocks spread across GPUs: the value estimator.<method>(X) returns.
-comptime FN_PARALLEL_CLASSICAL_PREDICT_GAUSSIAN_MIXTURE = "parallel_classical.predict_gaussian_mixture"
-#: resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
-comptime FN_PARALLEL_CLASSICAL_BOOTSTRAP = "parallel_classical.bootstrap"
-#: resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
-comptime FN_PARALLEL_CLASSICAL_PERMUTATION_TEST = "parallel_classical.permutation_test"
-#: resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
-comptime FN_PARALLEL_CLASSICAL_MONTE_CARLO_INTEGRATE = "parallel_classical.monte_carlo_integrate"
-#: Fit HDBSCAN with the core-distance and pairwise-distance rows computed across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_HDBSCAN = "parallel_classical.fit_hdbscan"
-#: Factor a symmetric positive-definite matrix with Cholesky, the trailing updates spread across GPUs; the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_CHOLESKY = "parallel_classical.fit_cholesky"
-#: Solve A x = B with a fitted Cholesky, right-hand-side columns spread across GPUs: equal to estimator.solve(B).
-comptime FN_PARALLEL_CLASSICAL_SOLVE_CHOLESKY = "parallel_classical.solve_cholesky"
-#: Fit KernelRidge or Nystroem with kernel-matrix rows computed across GPUs (the 'laplacian' kernel is refused); the state is fitted in place, equal to a one-GPU fit.
-comptime FN_PARALLEL_CLASSICAL_FIT_KERNEL_METHOD = "parallel_classical.fit_kernel_method"
-#: KernelRidge.predict or Nystroem.transform with kernel rows computed across GPUs: equal to the estimator's own method.
-comptime FN_PARALLEL_CLASSICAL_APPLY_KERNEL_METHOD = "parallel_classical.apply_kernel_method"
-#: RBFSampler.transform with blocks of rows_per_shard rows on separate GPUs (block r on devices[r mod k]), joined in input order: equal to estimator.transform(X). The CPU library transforms every row at once over the host's cores.
-comptime FN_PARALLEL_CLASSICAL_TRANSFORM_RBF_SAMPLER = "parallel_classical.transform_rbf_sampler"
-#: The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.
-comptime FN_PARALLEL_CLASSICAL_DEVICE_PLAN_LOG = "parallel_classical.device_plan_log"
-#: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_ENSEMBLE_FIT_BOOSTING = "parallel_ensemble.fit_boosting"
-#: Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
-comptime FN_PARALLEL_ENSEMBLE_FIT_FOREST = "parallel_ensemble.fit_forest"
-#: Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_ENSEMBLE_FIT_ISOLATION_FOREST = "parallel_ensemble.fit_isolation_forest"
-#: Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.
-comptime FN_PARALLEL_ENSEMBLE_SCORE_ISOLATION_FOREST = "parallel_ensemble.score_isolation_forest"
-#: Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).
-comptime FN_PARALLEL_ENSEMBLE_FIT_ORDERED_RMSE = "parallel_ensemble.fit_ordered_rmse"
-#: Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_ENSEMBLE_FIT_FEATURE_FREQ = "parallel_ensemble.fit_feature_freq"
-#: Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted length), the series of the batch spread over the devices: series x (end - start), float32.
-comptime FN_PARALLEL_FORECASTING_PREDICT_ARIMA = "parallel_forecasting.predict_arima"
-#: Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps)): series x steps, float32.
-comptime FN_PARALLEL_FORECASTING_FORECAST_ARIMA = "parallel_forecasting.forecast_arima"
-#: Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-major (end - start) x series float32, one column for one series or an index.
-comptime FN_PARALLEL_FORECASTING_PREDICT_EXPONENTIAL_SMOOTHING = "parallel_forecasting.predict_exponential_smoothing"
-#: Forecast every Holt-Winters series h steps ahead: time-major h x series float32, one column for one series or an index.
-comptime FN_PARALLEL_FORECASTING_FORECAST_EXPONENTIAL_SMOOTHING = "parallel_forecasting.forecast_exponential_smoothing"
-#: Fit a GaussianProcessClassifier with its one-vs-rest class fits spread over the devices; the fitted model equals a one-device fit.
-comptime FN_PARALLEL_GAUSSIAN_PROCESS_FIT_GAUSSIAN_PROCESS_CLASSIFIER = "parallel_gaussian_process.fit_gaussian_process_classifier"
-#: Predict with a fitted GaussianProcessClassifier, the rows spread over the devices: estimator.predict(X) or estimator.predict_proba(X).
-comptime FN_PARALLEL_GAUSSIAN_PROCESS_PREDICT_GAUSSIAN_PROCESS_CLASSIFIER = "parallel_gaussian_process.predict_gaussian_process_classifier"
-#: Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.
-comptime FN_PARALLEL_GRAPH_FIT_GRAPH = "parallel_graph.fit_graph"
-#: Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).
-comptime FN_PARALLEL_GRAPH_TRANSFORM_UMAP = "parallel_graph.transform_umap"
-#: Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.
-comptime FN_PARALLEL_MODEL_SELECTION_CROSS_VAL_SCORE = "parallel_model_selection.cross_val_score"
-#: Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.
-comptime FN_PARALLEL_PREPROCESSING_FIT_SCALER = "parallel_preprocessing.fit_scaler"
-#: Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).
-comptime FN_PARALLEL_PREPROCESSING_TRANSFORM_SCALER = "parallel_preprocessing.transform_scaler"
 #: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 comptime FN_PARALLEL_TRAINING_ORDERED_SUM_GRADIENTS = "parallel_training.ordered_sum_gradients"
 #: parallel_training.ordered_sum_gradients's total is Python's list of arrays: FunctionOutputs.list("total").
@@ -929,22 +865,30 @@ comptime FN_PORTFOLIO_CVAR_EFFICIENT_RETURN = "portfolio.cvar_efficient_return"
 comptime FN_PORTFOLIO_CVAR_EFFICIENT_RISK = "portfolio.cvar_efficient_risk"
 #: The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
 comptime FN_PORTFOLIO_CVAR_EFFICIENT_FRONTIER = "portfolio.cvar_efficient_frontier"
-#: ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
-comptime FN_F_CLASSIF = "f_classif"
-#: Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
-comptime FN_CHI2 = "chi2"
-#: F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
-comptime FN_F_REGRESSION = "f_regression"
-#: Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
-comptime FN_R_REGRESSION = "r_regression"
-#: Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X), float32, in nats.
-comptime FN_MUTUAL_INFO_CLASSIF = "mutual_info_classif"
-#: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
-comptime FN_MUTUAL_INFO_REGRESSION = "mutual_info_regression"
 #: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
 comptime FN_RANKDATA = "rankdata"
 #: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
 comptime FN_RANK_GENES_GROUPS = "rank_genes_groups"
+#: Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X).
+comptime FN_PREPROCESSING_SCALE = "preprocessing.scale"
+#: Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X).
+comptime FN_PREPROCESSING_MINMAX_SCALE = "preprocessing.minmax_scale"
+#: Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X).
+comptime FN_PREPROCESSING_MAXABS_SCALE = "preprocessing.maxabs_scale"
+#: Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X).
+comptime FN_PREPROCESSING_ROBUST_SCALE = "preprocessing.robust_scale"
+#: Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+comptime FN_PREPROCESSING_NORMALIZE = "preprocessing.normalize"
+#: Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X).
+comptime FN_PREPROCESSING_BINARIZE = "preprocessing.binarize"
+#: Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X).
+comptime FN_PREPROCESSING_POWER_TRANSFORM = "preprocessing.power_transform"
+#: Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X).
+comptime FN_PREPROCESSING_QUANTILE_TRANSFORM = "preprocessing.quantile_transform"
+#: Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+comptime FN_PREPROCESSING_LABEL_BINARIZE = "preprocessing.label_binarize"
+#: Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1).
+comptime FN_PREPROCESSING_ADD_DUMMY_FEATURE = "preprocessing.add_dummy_feature"
 #: Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.
 comptime FN_VERIFICATION_RECIPE = "verification.recipe"
 #: Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
@@ -994,6 +938,8 @@ comptime FN_RESIDENT_STATS = "resident_stats"
 comptime FN_ARRAY_REDUCE = "array_reduce"
 #: The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
 comptime FN_ARRAY_ASTYPE = "array_astype"
+#: The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two.
+comptime FN_DEVICE_PLAN_LOG = "device_plan_log"
 #: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
 comptime FN_MODELS_SAFETENSORS_WIDEN_F16 = "models.safetensors.widen_f16"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
@@ -1237,4 +1183,4 @@ comptime CROSS_VENDOR_PROTOCOL: StaticString = "mojolearn.cross-vendor.v1"
 #: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
 comptime CROSS_VENDOR_PROTOCOL_V2: StaticString = "mojolearn.cross-vendor.v2"
 #: Every function output that is a state handle (the manifest's "handle_family"), one "<path> <output>" per line: a new object each call, so two equal calls answer two different handles.
-comptime FN_STATE_HANDLE_OUTPUTS: StaticString = "causal.compute_propensity_score p_model\nlm_corpus.prepare corpus\nlm_corpus.require_vocabulary tokenizer\nlm_corpus.tokenizer_for tokenizer\nmodel_selection.check_cv cv\nmodel_selection.get_scorer scorer"
+comptime FN_STATE_HANDLE_OUTPUTS: StaticString = "causal.compute_propensity_score p_model\nlm_corpus.prepare corpus\nlm_corpus.require_vocabulary tokenizer\nlm_corpus.tokenizer_for tokenizer\nmetrics.get_scorer scorer\nmodel_selection.check_cv cv"

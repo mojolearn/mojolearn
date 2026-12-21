@@ -11,6 +11,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   installs the newest library the R package works with, checking each download against that list; `version =`
   names a release and `sha256 =` pins one archive. The R package changes only when its own interface does.
 - **Package descriptions** read the same in every language's index.
+- **Smaller GPU wheels.** Every GPU library, `identical` and `fast`, ships compressed in one archive per vendor, and
+  only the files of the library chosen for your GPU are unpacked, the first time it is loaded or ahead of time with
+  `mojolearn unpack` ([Install](docs-site/install.md#the-gpu-libraries)). `mojolearn unpack` replaces
+  `mojolearn unpack-fast`, and `MOJOLEARN_UNPACK_DIR` replaces `MOJOLEARN_FAST_DIR`.
 
 ### Verify
 
@@ -36,6 +40,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   log-likelihood, QuantileTransformer's normal output, Platt scaling and the survival models each ran their own
   copy of one of these functions before. Their results change in the last bits, on every device together; npde's
   t and chi-square tests no longer switch to a normal approximation above 100 degrees of freedom.
+
+### Several GPUs
+
+- **`devices` is a parameter of the estimator.** The estimators the `parallel_classical`, `parallel_ensemble`,
+  `parallel_forecasting`, `parallel_gaussian_process`, `parallel_graph` and `parallel_preprocessing` functions drove
+  take `devices` (and, where it applies, `trees_per_shard`, `columns_per_shard`, `rows_per_shard` or
+  `series_per_shard`) as constructor parameters: `RandomForestClassifier(devices=[0, 1]).fit(X, y)` in place of
+  `parallel_ensemble.fit_forest(...)`. `bootstrap`, `permutation_test`, `monte_carlo_integrate` and `cross_val_score`
+  take `devices=`. The modules `parallel_classical`, `parallel_forecasting`, `parallel_gaussian_process`,
+  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone (`parallel_ensemble` keeps
+  `ParallelForestPredictor`); `device_plan_log` is at the top level. The answers are the one-device
+  answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a fitted model's next call; an estimator
+  inside a `Pipeline` or a search keeps its devices; a CPU install runs the ordinary fit.
 
 ### Numerics
 

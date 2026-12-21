@@ -5,20 +5,22 @@
 \description{Exact Gaussian process regression on the GPU. The estimator GaussianProcessRegressor of the mojolearn core.}
 \usage{
 gaussian_process_regressor(kernel = NULL, ..., alpha = 9.5367431640625e-07,
-    optimizer = NULL, n_restarts_optimizer = 0, normalize_y = FALSE, copy_X_train = TRUE,
-    n_targets = NULL, random_state = NULL, numeric_mode = NULL, device = NULL)
+    optimizer = "fmin_l_bfgs_b", n_restarts_optimizer = 0, normalize_y = FALSE,
+    copy_X_train = TRUE, n_targets = NULL, random_state = NULL, numeric_mode = NULL,
+    device = NULL, devices = NULL)
 }
 \arguments{
 \item{kernel}{A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed') (default NULL).}
-\item{alpha}{Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time (default 9.5367431640625e-07).}
-\item{optimizer}{None fits the kernel as passed; 'fmin_l_bfgs_b' maximizes the log marginal likelihood over the kernel's free hyperparameters (default NULL).}
+\item{alpha}{Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. The default is 2**-20 (about 9.5e-7) where scikit-learn's is 1e-10: the kernel matrix is factored in float32, in which 1e-10 added to a diagonal near 1 is lost (default 9.5367431640625e-07).}
+\item{optimizer}{'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); None fits the kernel as passed (default "fmin_l_bfgs_b").}
 \item{n_restarts_optimizer}{Number of extra optimizer runs from log-uniform random starting points within the bounds (default 0).}
 \item{normalize_y}{Center and scale y by its mean and standard deviation before the fit, and scale the predictions back (default FALSE).}
 \item{copy_X_train}{Only True is accepted: X is always copied to float32 memory (default TRUE).}
 \item{n_targets}{Only None is accepted; multi-target models are not supported (default NULL).}
-\item{random_state}{Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{random_state}{Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
