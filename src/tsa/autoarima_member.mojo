@@ -15,8 +15,9 @@ THE C FORMS (core/schema/forecast_x.json, the AutoARIMA entry in RESULT "WIRING 
       [0] ic code (0 aic, 1 aicc, 2 bic), [1] maxiter, [2] s, [3] 1 when s is not None,
       then for D, d, p, q, P, Q, fit_intercept at 4, 7, 10, 13, 16, 19, 22 three words each: [form] (1 one value,
       2 a list, 3 "auto": fit_intercept only, 4 D only: a float / str / None / dict the door refuses when it reads
-      D, i.e. with a season), [value] (form 1), [count] (form 2: its values follow the 25 words in the schema's
+      D, i.e. with a season), [value] (form 1), [count] (form 2: its values follow the 26 words in the schema's
       parameter order, d, D, p, q, P, Q, fit_intercept, as the core appends them; the schema's count_tail);
+      [25] trace (task T17: 1 keeps every candidate's criterion as trace_);
     a call with no keywords takes Python's defaults (s=None, d=range(3), D=range(2), p=q=range(1, 4),
     P=Q=range(3), fit_intercept="auto", ic="aicc", maxiter=20). ic / test / method / h / truncate / maxiter / s are
     checked by the schema (their kind and value texts are the door's); the order options' rules are this body's.
