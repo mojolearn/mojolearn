@@ -1,0 +1,13 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+index 3025e6f610..32afcaae1b 100644
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -450,7 +450,7 @@ def sd_gammaln(x: D64) -> D64:
+         return dlgamma(x)
+     if _is_integer(x):
+         return D64_INF
+-    var s = dabs(dsinpi(x))
++    var s = dsinpi(x)  # SABOTAGE special-gammaln-reflection: the sign of sin(pi x) kept (log of a negative word)
+     return dsub(dsub(_LOG_PI, dlog(s)), dlgamma(dsub(D64_ONE, x)))
+ 
+ 
