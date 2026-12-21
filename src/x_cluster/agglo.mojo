@@ -51,21 +51,6 @@ from x_cluster.bodies import (
 from x_cluster.ops import ClusterOps
 
 
-@always_inline
-def distance_admitted(v: Float32, squared: Bool) raises -> Float32:
-    """One given distance (a precomputed matrix's upper cell, a condensed vector's entry) as the host loop holds it:
-    refused unless finite and non-negative; squared for the squared linkages, refused when the square overflows.
-    The device's `agglo_mirror` runs the same two bodies."""
-    if not agglo_distance_ok(v):
-        raise Error(AGGLO_DISTANCE_TEXT)
-    if not squared:
-        return v
-    var s = agglo_distance_square(v)
-    if not agglo_distance_ok(s):
-        raise Error(AGGLO_SQUARE_TEXT)
-    return s
-
-
 def _components(adj: List[Bool], n: Int, mut comp: List[Int]) -> Int:
     """Connected components by a breadth-first walk from the lowest unseen
     vertex; component ids in the order found (scipy's connected_components
@@ -279,14 +264,27 @@ def agglo_tree[O: ClusterOps](
         if x_slot >= 0:
             raise Error("AgglomerativeClustering: the host column reads a precomputed matrix as host words")
         dm = List[Float32](length=n * n, fill=Float32(0))
+        # every distance is read first and the refusals follow in one order (a bad distance before an overflowing
+        # square), as the device's `_agg_mirror_kernel` flags them: the same words on both columns
+        var bad_distance = False
+        var bad_square = False
         for i in range(n):
             # metric 6: row i's run of the condensed vector starts at n i - i (i + 1) / 2 (SciPy's condensed index)
             var row = i * n if metric == 5 else i * n - (i * (i + 1)) // 2 - i - 1
             for j in range(i + 1, n):
                 var v = x[row + j]
-                v = distance_admitted(v, squared)
+                if not agglo_distance_ok(v):
+                    bad_distance = True
+                elif squared:
+                    v = agglo_distance_square(v)
+                    if not agglo_distance_ok(v):
+                        bad_square = True
                 dm[i * n + j] = v
                 dm[j * n + i] = v
+        if bad_distance:
+            raise Error(AGGLO_DISTANCE_TEXT)
+        if bad_square:
+            raise Error(AGGLO_SQUARE_TEXT)
     else:
         var xs = x_slot if x_slot >= 0 else ops.put(x)
         var ds = ops.zeros(n * n)
