@@ -197,11 +197,15 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.neural_model_ops import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS  # the leaf (split-stack-nn)
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
-# lane w600 (S1): the protocol by which a standalone optimizer steps this model's own parameters (`_params_live`)
-from training.module_live_params import (
-    LIVE_QUERY, LIVE_OP_SIZE, LIVE_OP_EXPORT, LIVE_OP_IMPORT, LIVE_W_OP, LIVE_W_BUFFER, LIVE_W_FLOATS, LIVE_W_SHAPES,
-    LIVE_W_CAPACITY, LIVE_W_COUNT, LIVE_W_ANSWER, LIVE_WORDS,
+# lane w600 (S1), w600a: the protocol by which a standalone optimizer steps this model's own parameters in place
+# (`_params_live`); the words are a leaf both units import (the optimizer's code is never compiled here)
+from sequence.module_params_words import (
+    LIVE_QUERY, LIVE_OP_LAYOUT, LIVE_OP_VIEW, LIVE_OP_DONE, LIVE_W_OP, LIVE_W_ANSWER, LIVE_W_SHAPES, LIVE_W_CAPACITY,
+    LIVE_WORDS, LIVE_A_PARAMS, LIVE_A_COUNT, LIVE_A_KEY, LIVE_A_TENSORS, LIVE_SHAPE_HEAD,
 )
+# lane w600a: the native layout of each parameter tensor (the shapes and offsets the compiled fit's Adafactor reads,
+# autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
+from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
 from core.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
@@ -2331,17 +2335,23 @@ def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) ra
 
 
 def _params_live(slot: _SlotP, call: _CallP) raises:
-    """A standalone optimizer's export / import of this model's parameters (lane w600, S1: training/module_live_params
-    .mojo, its module note; `opt = Adam(model.parameters()); opt.step(grads)` updates THIS model). Reached only by
-    that module's TRANSFORM call (query LIVE_QUERY, no schema row), after the member's settle (`_sequential_member`:
-    a training session's parameters are in params_ first). The words (LIVE_W_*): SIZE answers len(params_); EXPORT is
-    state_dict's transfer (MODEL_EXPORT_PARAMS into the optimizer's buffer, PyTorch's layouts, state_dict order) and
-    answers the tensor count (or -(shape words needed)); IMPORT is load_state_dict's transfer of that buffer
-    (MODEL_IMPORT_PARAMS, the same records and names) written into params_ IN PLACE (every parameter is covered once,
-    autograd/weight_import.mojo), then the resident weight token renewed (`token`: the next predict uploads the new
-    weights). Nothing else of the model changes: loss curve, iteration count and the compiled optimizer's state stay.
-    Once per optimizer call: one transfer; the record words are built per call from the tensor count (a few words a
-    tensor), nothing per element."""
+    """A standalone optimizer's view of THIS model's own parameter storage (lane w600 S1, rewritten by w600a: the
+    module note of sequence/module_params_words.mojo; `opt = Adam(model.parameters()); opt.step(grads)` updates this
+    model). Reached only by training/module_live_params.mojo's TRANSFORM call (query LIVE_QUERY, no schema row), after
+    the member's settle (`_sequential_member`: a training session's parameters are in params_ first, as for every
+    method that is not a step). The optimizer's own call holds this state's lock for the whole step (the C root's
+    `_call_locks`: an optimizer's calls lock the states it holds), so params_ does not move between the VIEW, the step
+    that writes it in place and the DONE.
+      LAYOUT (once, at bind): params_' address and length, the layout key, and per tensor its offset, rank and dims in
+             the model's own layout (`_expected(..., WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's
+             Adafactor and LAMB read: the same storage, the same tensor boundaries), in state_dict order.
+      VIEW   (per step): params_' address and length and the layout key. NOTHING IS COPIED: the step writes params_
+             in place, exactly the storage `fit`, `train_step` and `apply_gradients` update.
+      DONE   (per step, after the write): the resident weight token renewed, so the next predict uploads the new
+             weights (as load_state_dict and apply_gradients do). Nothing else of the model changes.
+    Per step: two member calls, one compare of a few description words for the key (a driver loop over the
+    description, never over parameters), no allocation, no transfer. A float64 or float16 model is refused in words:
+    the standalone optimizers step float32 storage only, as for arrays (the compiled fit trains those dtypes)."""
     var o = _options(call)
     if o[1] < LIVE_WORDS:
         raise Error("RuntimeError: mojolearn core: the live parameter call packed " + String(o[1]) + " words, not "
@@ -2349,74 +2359,44 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     var w = _F64P(unsafe_from_address=o[0])
     var op = Int(w[LIVE_W_OP])
     var answer = _I64P(unsafe_from_address=Int(w[LIVE_W_ANSWER]))
+    if op == LIVE_OP_DONE:
+        slot[].token = seq_resident_token()
+        return
     if slot[].wide != MEMBER_F32:
-        raise Error("ValueError: an optimizer steps a float32 Sequential's parameters; this model is "
-            + wide_dtype_name(slot[].wide) + " (call .to(dtype='float32') first)")
+        raise Error("TypeError: an optimizer given model.parameters() steps a float32 Sequential's parameters in "
+            + "place; this model is " + wide_dtype_name(slot[].wide) + ": train it with compile and fit or "
+            + "train_step, which run in " + wide_dtype_name(slot[].wide) + ", or call .to(dtype='float32') first")
     if not slot[].has_params:
-        raise Error("ValueError: the model has no parameters yet; fit it or load_state_dict first, then give "
-            + "model.parameters() to the optimizer")
+        raise Error("ValueError: the model has no parameters yet; fit it, take a train_step or load_state_dict "
+            + "before the optimizer's first step")
     _fitted_program(slot)
-    if op == LIVE_OP_SIZE:
-        answer[0] = Int64(len(slot[].params))
-        return
-    var buffer = Int(w[LIVE_W_BUFFER])
-    if Int(w[LIVE_W_FLOATS]) != len(slot[].params):
-        raise Error("RuntimeError: the model's parameters changed since the optimizer was bound to them ("
-            + String(len(slot[].params)) + " values now, " + String(Int(w[LIVE_W_FLOATS]))
-            + " then); give model.parameters() to a new optimizer")
-    var shapes_at = Int(w[LIVE_W_SHAPES])
-    if op == LIVE_OP_EXPORT:
-        var ints: List[Int] = [len(slot[].prog), Int(w[LIVE_W_CAPACITY])]
-        for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
-            ints.append(slot[].prog[k])
-        var addresses: List[Int] = [Int(slot[].params.unsafe_ptr()), buffer, shapes_at]
-        answer[0] = Int64(xseq_neural_run_call(_entry(call), MODEL_EXPORT_PARAMS, addresses, ints, slot[].prog_scal))
-        _ = slot[].params.unsafe_ptr()
-        return
-    if op != LIVE_OP_IMPORT:
-        raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
-    var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes_at)
-    var count = Int(w[LIVE_W_COUNT])
-    var records = List[Int]()
-    var text = List[UInt8]()
-    var lengths = List[Int](capacity=count)
-    var base = 0
-    for _ in range(count):  # driver-loop: over the model's parameter tensors
-        var layer_at = sh[base]
-        var which = sh[base + 1]
-        var off = sh[base + 2]
-        var rank = sh[base + 3]
-        var dims = List[Int](capacity=rank)
-        for k in range(rank):  # small-loop(the tensor's rank)
-            dims.append(sh[base + 4 + k])
-        base += 4 + rank
-        _record_into(records, layer_at, which, buffer + 4 * off, _NPY_FLOAT32, 4, dims)
-        # the tensor's name as state_dict names it (an import refusal names it)
-        ref layer = slot[].desc.layers[layer_at]
-        var name = String(layer_at) + (".bias" if which == 1 else ".weight")
-        if is_block(layer.code):
-            name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
-        var bytes = name.as_bytes()
-        for i in range(len(bytes)):  # small-loop(the bytes of one tensor name)
-            text.append(bytes[i])
-        lengths.append(len(bytes))
-    if len(text) == 0:
-        text.append(0)
-    var ints: List[Int] = [len(slot[].prog), len(records), count]
+    # the layout key: the description words the parameter layout is built from (layers, widths, the input width)
+    var h = UInt64(1469598103934665603)
     for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
-        ints.append(slot[].prog[k])
-    for k in range(len(records)):  # driver-loop: over the import records (metadata words)
-        ints.append(records[k])
-    for k in range(len(lengths)):  # driver-loop: over the tensor names
-        ints.append(lengths[k])
-    var counts = List[Int](length=3, fill=0)
-    var addresses: List[Int] = [Int(slot[].params.unsafe_ptr()), Int(text.unsafe_ptr()), Int(counts.unsafe_ptr())]
-    _ = xseq_neural_run_call(_entry(call), MODEL_IMPORT_PARAMS, addresses, ints, slot[].prog_scal)
-    _ = len(text)
-    _ = len(counts)
-    _ = slot[].params.unsafe_ptr()
-    slot[].token = seq_resident_token()
-    answer[0] = Int64(0)
+        h = (h ^ UInt64(slot[].prog[k] & 0x7FFFFFFFFFFFFFFF)) * UInt64(1099511628211)
+    answer[LIVE_A_PARAMS] = Int64(Int(slot[].params.unsafe_ptr()))
+    answer[LIVE_A_COUNT] = Int64(len(slot[].params))
+    answer[LIVE_A_KEY] = (h >> 1).cast[DType.int64]()
+    if op == LIVE_OP_VIEW:
+        return
+    if op != LIVE_OP_LAYOUT:
+        raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    var capacity = Int(w[LIVE_W_CAPACITY])
+    var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[LIVE_W_SHAPES]))
+    var needed = 0
+    var tensors = 0
+    for i in range(spec.n_layers()):  # driver-loop: over layers (model structure, once per bind)
+        for s in range(_slots(spec, i)):  # small-loop(at most WI_MAX_SLOTS tensors of a layer)
+            var dims = _expected(spec, i, s, WI_LAYOUT_NATIVE)
+            if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
+                sh[needed] = _slot_offset(spec, i, s)
+                sh[needed + 1] = len(dims)
+                for k in range(len(dims)):  # small-loop(the tensor's rank)
+                    sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
+            needed += LIVE_SHAPE_HEAD + len(dims)
+            tensors += 1
+    answer[LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
 
 
 def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
