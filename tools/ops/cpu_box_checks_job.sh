@@ -325,7 +325,7 @@ pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
 TIERS=$BASE/tiers; TSC=${NC_TS_CACHE-$BASE/ts-cache}
 SEL_FILE=""; ADAPTERS_SEL=""
 mkdir -p "$TIERS" "$RES/tiers" "$RES/plan"
-if [ "$TIER" != suite ]; then
+if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
     [ -n "$SINCE" ] || [ "$TIER" = release ] || SINCE=$(python3 tools/ops/check_tiers.py since --store "$TIERS" 2> /dev/null)
     python3 tools/ops/check_tiers.py select --sha "$SHA" ${SINCE:+--since "$SINCE"} --tier "$TIER" --column cpu \
         --out "$RES/tiers" > "$RES/logs/select.log" 2>&1 || { say "selection failed: $(tail -n 5 "$RES/logs/select.log")"; exit 2; }
@@ -338,7 +338,7 @@ fi
 
 # ---- plan (the steps script's plan step: planned.txt) ----
 case "$SUITE" in native) IN_SUITE=checks ;; *) IN_SUITE=all ;; esac
-if [ "$SUITE" != tools ]; then
+if [ "$SUITE" != tools ] && [ "$TIER" != compile ]; then
     IN_SUITE=$IN_SUITE IN_FILTER=$FILTER IN_FILTER_FILE="$SEL_FILE" IN_COLUMN=cpu bash "$STEPS" plan > "$RES/logs/plan.log" 2>&1 \
         || { say "plan failed: $(tail -n 5 "$RES/logs/plan.log")"; exit 2; }
     cp planned.txt "$RES/plan/"
@@ -348,6 +348,9 @@ case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; D
 # A TIER RUNS NO TOOL TESTS (header; AGENTS.md part 5): only the suites tools and all, asked for by name, run them here
 TOOLS_OFF_BOX="not run on a rented box (AGENTS.md part 5); run on the laptop before the push"
 [ "$TIER" = suite ] || { DO_TOOLS=0; say "tools: $TOOLS_OFF_BOX"; }
+# TIER compile (THE STAGE ORDER, header): the library units only; no check program, no adapter, no verify smoke
+COMPILE_ONLY="the compile tier compiles the library units only (check <sha> compile; THE STAGE ORDER)"
+[ "$TIER" != compile ] || { DO_NATIVE=0; say "native checks, adapters, verify smoke: not run: $COMPILE_ONLY"; }
 
 # ---- THE EVIDENCE TABLE (tools/ops/verdict_table.py): run.txt is what this job compiles and runs ----
 # Every tier keys the rows it considers (the planned native checks; the selected adapters, every adapter for main and
@@ -370,7 +373,7 @@ BUILD_SOURCES_OK=0   # tools/ops/write_build_sources.sh wrote the build's genera
 PLAN_OK=0; PLAN_ADAPTERS=""   # the first evidence plan succeeded; the adapters it considered
 BUILT_BYTES=""                # the built library's record, once lib-cpu is done (THE SECOND PLAN)
 [ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
-if [ "$TIER" != suite ]; then
+if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
     mkdir -p "$EV" "$RES/native/results"
     # release: every unit's verify lanes, unless the plan carries them (a failed plan: every unit); affected and main:
     # the verify smoke's unit when the plan runs it (VERIFICATION IS RECORDED ONCE, AT THE RELEASE above; a failed plan:
@@ -492,7 +495,11 @@ LIB_STORE=$BASE/lib/host-identical
 # job built is copied by the other by its store key, not compiled; unless the caller named a store, or none (empty)
 export MOJOLEARN_UNIT_STORE="${MOJOLEARN_UNIT_STORE-$BASE/unit-store}"
 LIB_QUEUED=0
-if [ "$TIER" != suite ]; then
+if [ "$TIER" = compile ]; then
+    # THE STAGE ORDER (header): the library units are the whole job
+    LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
+    QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
+elif [ "$TIER" != suite ]; then
     if { [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ]; } || [ -n "$ADAPTERS_SEL" ]; then
         LINK_LIB_DIR=$WT/build/capi
         [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ] && LINK_UNIT=link-cpu
@@ -517,9 +524,9 @@ FAST_LIBS=()
 # (CPU_CHECK_FAST_PASS=1, THE FAST CHECKS' PROGRAMS below: any tier builds the fast libraries into the box's store, from
 # which THE PRE-FREEZE GPU PASS's LIBRARIES, after sched_loop, packs this box's bytes for the pass)
 FAST_PASS=${CPU_CHECK_FAST_PASS:-0}
-if { [ "$TIER" = main ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then
+if { [ "$TIER" = main ] || [ "$TIER" = compile ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then
     FAST_LIBS=(sm_80 gfx942)  # the release's fast sets (capi_wheel.py MODES_OF)
-elif [ "$TIER" = main ] || [ "$FAST_PASS" = 1 ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
+elif [ "$TIER" = main ] || [ "$TIER" = compile ] || [ "$FAST_PASS" = 1 ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
 for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(peak_of fastlib $(( 24 * GIB )))	lock"); done
 # THE FAST CHECKS' PROGRAMS (lane w503, 2026-12-18; header): units fastchecks-<target>, tools/ops/fast_checks_build.sh,
 # the release build's own compile and pack. `release` always; `affected` and `main` when the change since SINCE reaches
@@ -557,6 +564,28 @@ if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ "$LIB_QUEUED" = 0 ]; then
     LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
     QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
 fi
+# GATED ON THE HOST LIBRARY (THE STAGE ORDER, header; lane w590). The fast libraries and the fast check programs
+# compile the host library's code for the GPU targets: in cpc1-0001 both stopped on the host library's own errors. With
+# lib-cpu in this job they wait in AFTER_LIB and are queued when it passes (sched_on_done); when it is red they end
+# NOT RUN with that reason. (The pre-freeze GPU pass packs them only beside a green lib-cpu anyway.)
+AFTER_LIB=()
+if [ "$LIB_QUEUED" = 1 ]; then
+    rest=()
+    for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
+        case "$line" in fastlib-*|fastchecks-*) AFTER_LIB+=("$line") ;; *) rest+=("$line") ;; esac
+    done
+    QUEUE=(${rest[@]+"${rest[@]}"})
+fi
+# THE LIBRARY IS RED (THE STAGE ORDER; tools/ops/native_testsuite_groups.py LibraryRed): written by lib_red_scan as
+# soon as a library unit failed; build-cpu's compile scheduler watches it
+LIB_RED_FILE="$RES/plan/lib-red"; rm -f "$LIB_RED_FILE"; LIB_RED_SEEN=""
+# THE MEASURED PEAKS OF THE LIBRARY UNITS ON A NEW BOX (item 3 of lane w590). capi_split.py plans each unit's memory
+# from the good compiles in its history (tools/ops/compile_sched.py, keyed by target, mode and unit), else from a
+# module-count estimate: cpc1-0001 ran on a new box with no history and admitted prep at 3.3 GiB (it peaked at 25.6)
+# and trees at 7.0 (0.6). One box-wide history every library build of every job here appends to
+# (MOJOLEARN_COMPILE_HISTORY), copied into the results and brought back to a new box by `tools/cpu_central.sh up`
+# (restore_pick `history`), so a unit is reserved by its measured peak and the estimate is only for one never measured.
+export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
 VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release whose VERIFY_UNITS is all (THE RELEASE'S VERIFY SCOPE)
@@ -568,6 +597,47 @@ if [ "$DO_TOOLS" = 1 ]; then
     else echo "$TEST_ENV_RED" > "$RES/notrun/tools"; fi
 fi
 
+# keep_unit_logs <logs dir> <dest dir> [<unit>...]: THE UNIT LOGS (header). Each <unit>.log of the dir (only the named
+# units when names are given: the host store's logs dir also holds logs of units an earlier job built) copied to
+# <dest>/<unit>.log; a log over 4,000 lines keeps its first and last 2,000, said in its first line. One copy per unit,
+# once per library build.
+keep_unit_logs() {
+    local src=$1 dst=$2 f u n; shift 2
+    mkdir -p "$dst"
+    for f in "$src"/*.log; do
+        [ -f "$f" ] || continue
+        u=$(basename "$f" .log)
+        if [ $# -gt 0 ]; then case " $* " in *" $u "*) ;; *) continue ;; esac; fi
+        n=$(wc -l < "$f" | tr -d ' ')
+        if [ "$n" -le 4000 ]; then cp "$f" "$dst/$u.log"
+        else
+            { echo "# $u.log: $n lines; kept the first 2000 and the last 2000 (tools/ops/cpu_box_checks_job.sh THE UNIT LOGS)"
+              head -n 2000 "$f"; echo "# ... $(( n - 4000 )) lines left out here ..."; tail -n 2000 "$f"; } > "$dst/$u.log"
+        fi
+    done
+}
+export -f keep_unit_logs
+# lib_units_built: the units the host library build of this job compiled (its `capi_split: <unit> rc=` lines)
+lib_units_built() { sed -n 's/^capi_split: \([a-z][a-z]*\)  *rc=-\{0,1\}[0-9].*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u; }
+# lib_red_scan: THE LIBRARY IS RED (header). Once a host library unit has failed (its `rc=` line is not 0) the library
+# will not be there: LIB_RED_FILE gets the reason and every module the failed units' logs name in an error (paths under
+# the staged tree, read as src-relative), rewritten whole when another unit fails. Called each scheduler turn while
+# lib-cpu runs (one sed over its log; a unit's own log only once, when it is first seen failed) and at its end.
+lib_red_scan() {
+    local failed u mods tmp
+    [ "$LIB_QUEUED" = 1 ] || return 0
+    failed=$(sed -n 's/^capi_split: \([a-z][a-z]*\)  *rc=\([1-9][0-9]*\|-[0-9][0-9]*\) .*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u | tr '\n' ' ')
+    [ -n "$failed" ] && [ "$failed" != "$LIB_RED_SEEN" ] || return 0
+    LIB_RED_SEEN=$failed
+    mods=$(for u in $failed; do
+               grep -a -o -E '[^ :]+\.mojo:[0-9]+:[0-9]+: error:' "$LIB_STORE/logs/$u.log" 2> /dev/null \
+                   | sed -E 's#:[0-9]+:[0-9]+: error:$##; s#^.*/mojolearn-capi-split/[^/]*/##; s#^.*/capi_split_[^/]*/##'
+           done | sort -u)
+    tmp="$LIB_RED_FILE.tmp"
+    { echo "library units ${failed% } did not compile (logs/lib-cpu.log; lib/host-identical/<unit>.log)"; [ -z "$mods" ] || echo "$mods"; } > "$tmp"
+    mv -f "$tmp" "$LIB_RED_FILE"
+    say "THE LIBRARY IS RED: ${failed% } did not compile; the check programs that open the built units or import $(echo "$mods" | grep -c .) failed module(s) are not compiled"
+}
 # run_unit <name>: starts the unit in the background FROM THIS SHELL (UNIT_PID), so this shell reaps it (a container's
 # pid 1 may not reap an orphan, and kill -0 answers for a zombie); the unit is over when $RES/rc/<name> exists
 run_unit() {
@@ -576,9 +646,13 @@ run_unit() {
         fastlib-*)
             # THE FAST LIBRARIES (header): the release build's own command (capi_release_build_job.sh run_unit), its
             # directory of no use after it (the stores hold the units) and removed; the GPU compile needs the stack
+            # (THE UNIT LOGS, header: every unit this build compiled keeps its log in the results before the directory
+            # goes; the directory is this job's own, so every log in it is of this build)
             cmd=(bash -c 'ulimit -s unlimited 2> /dev/null
                  python3 tools/ops/unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate; rc=$?
-                 rm -rf "$1"; exit $rc' "${name#fastlib-}" "$WT/build/capi-${name#fastlib-}-fast") ;;
+                 keep_unit_logs "$1/logs" "$2"
+                 rm -rf "$1"; exit $rc' "${name#fastlib-}" "$WT/build/capi-${name#fastlib-}-fast" \
+                 "$RES/lib/${name#fastlib-}-fast") ;;
         fastchecks-*)
             # THE FAST CHECKS' PROGRAMS (QUEUE note): the release build's compile and pack (one implementation), the
             # set stored by key for that build; planned against a directory of its own (NC_TS_LIB_LATER: no library is
@@ -609,7 +683,7 @@ run_unit() {
             # library is built by lib-cpu or libcore-cpu, so the build plans the front form though it is not there yet
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
                  NC_TS_CACHE="$TSC" NC_LINK_IN_BUILD=0 NC_TS_UPLOADS="$RES/ts-uploads" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
-                 NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv"
+                 NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv" NC_TS_LIB_RED="$([ "$LIB_QUEUED" = 1 ] && echo "$LIB_RED_FILE")"
                  NC_TS_LIB_LATER="$([ "$LIB_QUEUED" = 1 ] || [ "$LINK_UNIT" = libcore-cpu ] && echo 1 || echo 0)"
                  bash "$STEPS" build) ;;
         link-cpu)
@@ -726,13 +800,29 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             --reach tools/ops/core_reach_budget.tsv --sha "$SHA" --host "$(hostname), $CORES cores, $(( TOTAL_KB / GIB )) GiB" \
             --stage-end-s "$(( $(date +%s) - START ))" --out "$RES/compile-board" \
             > "$RES/logs/compile-board.log" 2>&1 || say "the compilation board was not written (logs/compile-board.log)"
+        # THE UNIT LOGS (header): every unit this build compiled, passed or failed
+        # shellcheck disable=SC2046
+        keep_unit_logs "$LIB_STORE/logs" "$RES/lib/host-identical" $(lib_units_built)
+        say "unit logs: $(ls "$RES/lib/host-identical" 2> /dev/null | grep -c '\.log$') of this build's library units in lib/host-identical/"
+        # GATED ON THE HOST LIBRARY (AFTER_LIB): the fast libraries and the fast check programs
+        if [ "$rc" = 0 ]; then
+            [ ${#AFTER_LIB[@]} -eq 0 ] || { QUEUE+=("${AFTER_LIB[@]}"); say "host library green: queued ${#AFTER_LIB[@]} fast unit(s)"; }
+        else
+            lib_red_scan
+            for line in ${AFTER_LIB[@]+"${AFTER_LIB[@]}"}; do
+                IFS=$'\t' read -r u _ <<< "$line"
+                echo "not run: the host library is red (lib-cpu rc $rc; logs/lib-cpu.log): its failed units fail the same way for the GPU targets" > "$RES/notrun/$u"
+            done
+        fi
+        AFTER_LIB=()
+        [ "$TIER" != compile ] || return 0
         # THE TIERS' LIBRARY is ready (or failed): the linked checks and the adapters follow it
         if [ "$rc" = 0 ]; then
             # THE SECOND PLAN (header): before the verify scope, the link unit and the adapters are decided below
             bytes_replan
             : > "$RES/plan/lib-planned"   # lib_ready: the checks that open the built units may be dealt from here on
             # the C runner's case scope (affected: the rebuilt units and the units reaching them; check_tiers.py cases)
-            CASE_UNITS=$(tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null)
+            CASE_UNITS=$( { tr -d ' \n' < "$LINK_LIB_DIR/changed-units.txt"; } 2> /dev/null)
             # the verify lanes: affected and main the verify smoke's unit when its row runs (VERIFICATION IS RECORDED
             # ONCE, AT THE RELEASE); none: no lane (the refusals and the tamper check still run).
             # THE RELEASE'S VERIFY SCOPE (audit w99a-verify-release-only; verdict_table.py module note): the C runner
@@ -780,15 +870,17 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
         # were not reused)
         local rest=() held=0
         mapfile -t rest < <(grep -v -x -F -f "$DEALT" "$RES/plan/run.txt" | grep .)
-        if [ -s "$READY_LIB" ] && ! lib_ready; then
+        if { [ -s "$READY_LIB" ] || [ -s "$SKIPPED_LIB" ]; } && ! lib_ready; then
             # THE UNIT FRONT FOR CHECKS: the built programs that open the units, with no library of this job to open
             # (lib-cpu or libcore-cpu failed): NOT RUN with that reason (no result row), never dealt to read red
-            # (audit w46-build: the build's end dealt them with the rest)
-            tr ' ' '\n' < "$READY_LIB" | grep . | sort -u > "$RES/plan/held-lib.txt"
+            # (audit w46-build: the build's end dealt them with the rest). THE LIBRARY IS RED (lane w590): with them
+            # the programs build-cpu did not compile because the library was red (SKIPPED_LIB), never dealt to read
+            # "no binary" as failed
+            { tr ' ' '\n' < "$READY_LIB"; cat "$SKIPPED_LIB"; } 2> /dev/null | grep . | sort -u > "$RES/plan/held-lib.txt"
             mapfile -t rest < <(printf '%s\n' ${rest[@]+"${rest[@]}"} | grep . | grep -v -x -F -f "$RES/plan/held-lib.txt")
             held=$(grep -c -x -F -f "$RES/plan/run.txt" "$RES/plan/held-lib.txt")
-            echo "$held native checks open the built units and this job's library did not build (logs/${LINK_UNIT:-lib-cpu}.log, logs/lib-cpu.log): not run" > "$RES/notrun/front-units"
-            say "$held built checks that open the units are not run: this job's library is not there"
+            echo "$held native checks not run: library red (they open the built units, or their import closure holds a module that did not compile in the library build; logs/${LINK_UNIT:-lib-cpu}.log, logs/lib-cpu.log)" > "$RES/notrun/front-units"
+            say "$held checks are not run: library red (their programs need this job's library or hold a module that failed in it)"
         fi
         deal_slices "$CORES" ${rest[@]+"${rest[@]}"}
         say "build passed: ${#rest[@]} checks left in up to $CORES slices queued first ($(grep -c . "$DEALT") dealt in all, $SHARD_N slices)"
@@ -808,6 +900,8 @@ DEALT="$RES/plan/dealt.txt"; : > "$DEALT"; SHARD_N=0; READY_SEEN=0
 # THE UNIT FRONT FOR CHECKS (tools/ops/native_testsuite.sh unit_ready): a built program that opens the built unit
 # libraries is listed in READY_LIB and dealt only once this job's library is there (lib_ready); the rest as before
 READY_LIB="$RES/native/logs/testsuite-ready-lib-cpu.txt"; READY_LIB_SEEN=0
+# the programs build-cpu did not compile because the library is red (native_testsuite.sh TS_SKIPPED_LIB)
+SKIPPED_LIB="$RES/native/logs/testsuite-skipped-lib-cpu.txt"
 lib_ready() {
     # lib-cpu passed; or libcore-cpu ended AND left the library (its link step ends rc 0 with red rows when the library
     # build failed: audit w46-build); or the library was there before the job
@@ -839,6 +933,7 @@ active_slices() {  # slices queued or running
 }
 sched_on_tick() {
     disk_tick
+    [ -z "${SCHED_PID[lib-cpu]:-}" ] || lib_red_scan   # THE LIBRARY IS RED, as soon as a unit failed
     local total=0 total_lib=0 running=0 free names=()
     [ -s "$READY" ] && total=$(( $(wc -l < "$READY") ))   # arithmetic: a wc that pads its count still gives a bare number
     [ -s "$READY_LIB" ] && lib_ready && total_lib=$(( $(wc -l < "$READY_LIB") ))
@@ -931,9 +1026,12 @@ for t in "$RES"/time/*.txt; do
     printf '%s\t%s\n' "$class" "$kb"
 done > "$RES/peaks.tsv"
 ( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
+# the library units' compile history (THE MEASURED PEAKS OF THE LIBRARY UNITS ON A NEW BOX, above) leaves the box with
+# the results, so `tools/cpu_central.sh up` brings it back to the next box
+[ ! -s "$MOJOLEARN_COMPILE_HISTORY" ] || cp "$MOJOLEARN_COMPILE_HISTORY" "$RES/compile_history.tsv"
 
 # ---- THE EVIDENCE TABLE's update: the rows this job really ran, nothing else; the last sha of every check not run ----
-if [ "$TIER" != suite ]; then
+if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
     if [ -s "$EV/keys.tsv" ]; then
         # one job at a time updates the box's table; the job's copy (verdict-table/table/) goes to R2 with the results
         # (--built-bytes: each really-run row's built-bytes key, and the key of every row the built bytes keep brought
@@ -993,16 +1091,7 @@ if [ "$DO_NATIVE" = 1 ]; then
             *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- build-cpu (rc $brc): $(unit_error build-cpu "$RES/native/logs/build-cpu.log" "$RES/logs/build-cpu.log")") ;;
         esac
     fi
-    # the tiers' library (lib-cpu) is a compile unit too
-    if [ "$LIB_QUEUED" = 1 ]; then
-        librc=$(cat "$RES/rc/lib-cpu" 2> /dev/null || echo none)
-        TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 ))
-        case "$librc" in
-            0) PASSED=$(( PASSED + 1 )) ;;
-            none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- lib-cpu: $(why_not_run lib-cpu)") ;;
-            *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- lib-cpu (rc $librc): $(unit_error lib-cpu "$RES/logs/lib-cpu.log")") ;;
-        esac
-    fi
+    # (the tiers' library, lib-cpu, is counted below for every tier: the compile tier runs no native check)
     # the link unit (QUEUE note) is a compile unit too: its own setup failure (each linked check's compile is its row)
     if [ "$planned" -gt 0 ] && [ -n "$LINK_UNIT" ]; then
         lrc=$(cat "$RES/rc/$LINK_UNIT" 2> /dev/null || echo none)
@@ -1044,6 +1133,30 @@ if [ "$DO_NATIVE" = 1 ]; then
     fi
     while IFS= read -r g; do FIRST+=("- native $g"); done < <(grep '^## ' "$RES/native/REPORT.txt" 2> /dev/null | head -n 15 | cut -c4-240)
 fi
+# failed_unit_lines <build log> <unit logs dir, results-relative>: EVERY library unit the build log says did not compile,
+# one line each with its first error and its log (THE UNIT LOGS). Before (lane w590), the summary named one error of
+# one unit per library build: cpc1-0001 showed decomposition's and "link-cpu" while nine units had failed.
+failed_unit_lines() {
+    awk -v d="$2" '
+        function noerr() { print "  - unit " u ": no error line in its log (lib/" d "/" u ".log)" }
+        /^capi_split: [a-z]+ did not compile: / { if (want) noerr(); u = $2; want = 1; next }
+        want && /^capi_split:   / { sub(/^capi_split:   /, ""); print "  - unit " u ": " substr($0, 1, 220) " (lib/" d "/" u ".log)"; want = 0; next }
+        want { noerr(); want = 0 }
+        END { if (want) noerr() }' "$1" 2> /dev/null
+}
+# the tiers' library (lib-cpu) is a compile unit, in every tier that queued it (the compile tier: the whole job)
+if [ "$LIB_QUEUED" = 1 ]; then
+    librc=$(cat "$RES/rc/lib-cpu" 2> /dev/null || echo none)
+    TOTAL=$(( TOTAL + 1 )); CT=$(( ${CT:-0} + 1 ))
+    case "$librc" in
+        0) PASSED=$(( PASSED + 1 )) ;;
+        none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- lib-cpu: $(why_not_run lib-cpu)") ;;
+        *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 ))
+           nfu=$(failed_unit_lines "$RES/logs/lib-cpu.log" host-identical | grep -c .)
+           FIRST+=("- lib-cpu (rc $librc): $nfu library units did not compile; $(unit_error lib-cpu "$RES/logs/lib-cpu.log")")
+           while IFS= read -r l; do FIRST+=("$l"); done < <(failed_unit_lines "$RES/logs/lib-cpu.log" host-identical) ;;
+    esac
+fi
 # THE FAST LIBRARIES (header): one compile unit each, with how many of its libraries were copied and compiled
 for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do
     u="fastlib-$t"; frc=$(cat "$RES/rc/$u" 2> /dev/null || echo none)
@@ -1051,7 +1164,8 @@ for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do
     case "$frc" in
         0) PASSED=$(( PASSED + 1 )) ;;
         none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- $u: $(why_not_run "$u")") ;;
-        *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- $u (rc $frc): $(unit_error "$u" "$RES/logs/$u.log")") ;;
+        *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- $u (rc $frc): $(unit_error "$u" "$RES/logs/$u.log")")
+           while IFS= read -r l; do FIRST+=("$l"); done < <(failed_unit_lines "$RES/logs/$u.log" "$t-fast") ;;
     esac
     PARTS+=("fast library $t: $(grep -a "^unit_store: $t fast: " "$RES/logs/$u.log" 2> /dev/null | tail -n 1 | cut -c1-240 || true)")
 done
@@ -1138,6 +1252,7 @@ grep -h '^TOOLS: ' "$RES/logs/tools.log" 2> /dev/null | head -n 1 | sed 's/^/- /
 # carried now: it runs again in every job until it passes, tools/ops/verdict_table.py plan.)
 # the free disk fell under the floor between stages (FREE DISK above): one red row, its units' reasons under "not run"
 if [ -n "$DISK_RED" ]; then TOTAL=$(( TOTAL + 1 )); FAILED=$(( FAILED + 1 )); FIRST+=("- $DISK_RED"); fi
+[ "$TIER" != compile ] || PARTS+=("native checks, adapters, verify smoke: not in this tier ($COMPILE_ONLY)")
 if [ "$TIER" = affected ] && [ "$TOTAL" -eq 0 ]; then
     # the change reaches no check, no library unit and no adapter (tiers/selection.txt says why; a tooling-only change
     # lands here: its tests are the laptop's)
@@ -1166,13 +1281,14 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     echo "verdict forms: $TOOLS_OFF_BOX (tools/ops/adapter_forms.sh)"
     echo
     for l in "${PARTS[@]}"; do echo "- $l"; done
-    if [ "$TIER" != suite ]; then
+    if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
         echo "- tier $TIER${SINCE:+ since ${SINCE:0:10}}: $(grep -m 1 '^native: ' "$RES/tiers/selection.txt" 2> /dev/null)"
         if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash|built bytes)' "$EV/plan.txt" | sed 's/^/- /'
         else echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"; fi
         echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
         echo "- library: the C runner's case scope (the units rebuilt and the units reaching them)" \
-             "$(tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt" 2> /dev/null || echo '-')"
+             "$( { tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt"; } 2> /dev/null || echo '-')"
+        # (the braces: a missing file's redirect error went to the job log, cpc1-0001 line 1147; lane w590)
     fi
     cat "$RES/tool-notes.txt"
     echo "- busy cores of $CORES: $BUSY (sampled every 60 s); wall ${WALL}s"
@@ -1210,6 +1326,8 @@ fi
 # the adapters' logs are pinned whole (lane w49-adapters, 2026-12-12: job 0104 kept only box_persist's 200-line tail of
 # each, so R's 930 failures and the C smoke's were unnamed; tools/ops/capi_release_build_job.sh pins the same paths)
 printf '%s\n' 'tiers/*' 'verdict-table/*' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
+# THE UNIT LOGS (header) whole, and the library units' compile history (lane w590)
+printf '%s\n' 'lib/*/*.log' 'compile_history.tsv' >> "$RES/persist-keep.txt"
 # the worktree goes (its results are in $RES); the shared repo and the measured peaks stay
 cd / || true
 ( flock 9; git -C "$SRC" worktree remove --force "$WT" ) 9> "$BASE/src.lock" > /dev/null 2>&1 || true
