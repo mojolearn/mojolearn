@@ -26,7 +26,7 @@ from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, INIT_RANDOM
 from x_cluster.bodies import SplitMix64
 from x_cluster.common import gather_rows
 from x_cluster.ops import ClusterOps
-from x_cluster.post_bodies import FM_PROD, FM_VAL
+from cluster.plus_plus_cells import FM_PROD, FM_VAL
 
 # fam2-cluster (2026-10-04), IDENTICAL, default ON, BOTH COLUMNS (this is the
 # one driver): BisectingKMeans' child scores and final inertia folded where

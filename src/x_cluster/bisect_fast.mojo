@@ -42,7 +42,7 @@ from x_cluster.bisect import BisectTree
 from x_cluster.bodies import FPtr, IPtr, SplitMix64
 from x_cluster.device_ops import DeviceOps
 from x_cluster.out import ClusterOut
-from x_cluster.post_bodies import FM_VAL
+from cluster.plus_plus_cells import FM_VAL
 
 # BISECT_FAST_ZEROCOPY and its TOMBSTONE (MOJOLEARN_BISECT_FAST_ZEROCOPY_OFF) moved to x_cluster/bisect_fast_gate.mojo,
 # a leaf every build reads (the dispatch tests it before naming this module).
