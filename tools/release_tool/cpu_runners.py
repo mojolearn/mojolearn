@@ -18,8 +18,8 @@ references compiled into it (recorded from the x86-64 Linux column `cpu` only). 
      checks commit: runner_ref), with the checks commit (`ref`), the
      gate-inputs tag the candidate step sealed, the package's file name and the sha256 the candidate step sealed it
      with, the runner label of the package's platform tag floor (tools/ops/release_channels.py macos_runners: macos-15
-     for macosx_15_0; only GitHub's free standard labels, CPU_COLUMN_RUNNERS), and a run-name token of 16 hex digits
-     kept in the step's record (KEPT `tokens`); OWED: the rest of the run goes on (the toolbox, this Mac's Apple
+     for macosx_15_0, macos-26 for macosx_26_0; only GitHub's free standard labels, CPU_COLUMN_RUNNERS), and a
+     run-name token of 16 hex digits kept in the step's record (KEPT `tokens`); OWED: the rest of the run goes on (the toolbox, this Mac's Apple
      column, the gates on their boxes) and a rerun reads it.
   3. Read on a rerun, found by its WHOLE run-name (runner_title: column, version, checks commit, token; audit w525a):
      owed while it runs; a run that ended cancelled, timed out or anything but success or failure FAILS (never read as

@@ -241,10 +241,16 @@ def test_the_package_must_be_the_sealed_one_and_the_runner_is_its_tag_floor(tmp_
     wheel.write_bytes(b"other bytes")
     with pytest.raises(RC.Failed, match="is not the bytes sealed on"):
         r.step_cpu_runners()
-    # (audit w525a) only GitHub's free standard macOS labels: a wheel whose floor is macOS 26 has no such runner
-    with pytest.raises(RC.Failed, match="not one of GitHub's free standard macOS labels"):
-        RC.Release.runner_label("macos", Path("mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl"))
+    # 0.9.1's wheel is tagged macosx_26_0: the free standard macos-26 runs it
+    assert RC.Release.runner_label("macos", Path("mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl")) == "macos-26"
     assert RC.Release.runner_label("macos", Path("mojolearn-0.9.1-py3-none-macosx_14_0_arm64.whl")) == "macos-14"
+    # (audit w525a) only GitHub's free standard macOS labels, which are the hosted labels the channels know
+    import release_channels as CH
+    assert set(RC.CPU_COLUMN_RUNNERS) == set(CH.MACOS_RUNNERS.values())
+    monkeypatch.setattr(CH, "macos_runners", lambda names: (["macos-15-xlarge"], []))
+    with pytest.raises(RC.Failed, match="not one of GitHub's free standard macOS labels"):
+        RC.Release.runner_label("macos", Path(WHEEL))
+    monkeypatch.undo()
     assert RC.Release.runner_label("macos", Path(WHEEL)) == "macos-15"
     with pytest.raises(RC.Failed, match="Intel macOS wheel"):
         RC.Release.runner_label("macos", Path("mojolearn-0.9.2-py3-none-macosx_15_0_x86_64.whl"))
@@ -273,9 +279,9 @@ def test_the_step_and_its_workflow_are_one_mechanism_for_every_github_column():
     uses = re.findall(r"uses:\s*(\S+)", text)
     assert uses and all(re.fullmatch(r"actions/[a-z-]+@[0-9a-f]{40}", u) for u in uses), uses
     # the free standard macOS labels only, refused by a Linux guard job BEFORE a macOS job is asked for
-    assert "runs-on: ubuntu-24.04" in text and "macos-15|macos-14) ;;" in text
+    assert "runs-on: ubuntu-24.04" in text and "macos-14|macos-15|macos-26) ;;" in text
     assert "runs-on: ${{ needs.guard.outputs.runner }}" in text and "needs: guard" in text
-    assert set(RC.CPU_COLUMN_RUNNERS) == {"macos-15", "macos-14"}
+    assert set(RC.CPU_COLUMN_RUNNERS) == {"macos-14", "macos-15", "macos-26"}
     # no runner context in a job's env (GitHub does not give it there)
     job_env = re.findall(r"\n    env:\n((?:      .*\n)+)", text)
     assert job_env and not any("runner." in block for block in job_env)

@@ -168,8 +168,8 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     GITHUB'S FREE RUNNERS (tools/release_tool/cpu_runners.py), right after candidate (the first step at
                     which the sealed macOS package exists): for each CPU column of tools/ops/release_targets.py
                     CPU_COLUMNS run on GitHub (cpu-arm64-macos: the macOS package's CPU library on Apple Arm macOS, on
-                    GitHub's free standard runner of the wheel's platform tag floor, macos-15; macos-15 and macos-14
-                    only), .github/workflows/cpu-column.yml dispatched once on the freeze branch with the checks commit,
+                    GitHub's free standard runner of the wheel's platform tag floor, macos-15 or macos-26; the standard
+                    labels only), .github/workflows/cpu-column.yml dispatched once on the freeze branch with the checks commit,
                     the gate-inputs tag and the sealed package's name and sha256; it takes that package by its digest,
                     installs it and runs tools/ops/core_verify_column.sh --target host over its CPU library and its
                     models, every verify test against the references recorded from the x86-64 Linux column (no
