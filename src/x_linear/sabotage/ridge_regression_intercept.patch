@@ -1,0 +1,13 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+index f1ddcce26c..d53d4c6f99 100644
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -205,7 +205,7 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
+         solver = String("auto")  # 'sag' (its 'auto' with return_intercept): the closed-form solve of the same problem
+     var s = _Settings()
+     s.put_float(String("alpha"), f[0])
+-    s.put_flag(String("fit_intercept"), 1 if with_intercept else 0)
++    s.put_flag(String("fit_intercept"), 1)  # SABOTAGE ridge_regression: an intercept is always fitted
+     s.put_text(String("solver"), solver^)
+     s.put_float(String("tol"), f[1])
+     if fn_given(q, _I + 5):

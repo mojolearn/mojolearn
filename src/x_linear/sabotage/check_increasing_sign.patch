@@ -1,0 +1,13 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+index f1ddcce26c..658d63cb8c 100644
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -469,7 +469,7 @@ def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
+     var entry = _companion(a)
+     var increasing = False
+     if (n > 0 and _spearman_sign(entry, a[0], a[0], n) != 0 and _spearman_sign(entry, a[1], a[1], n) != 0):
+-        increasing = _spearman_sign(entry, a[0], a[1], n) >= 0
++        increasing = _spearman_sign(entry, a[0], a[1], n) < 0  # SABOTAGE check_increasing: the sign read reversed
+     fields.append(_bool_scalar(String("increasing_bool"), increasing))
+ 
+ 

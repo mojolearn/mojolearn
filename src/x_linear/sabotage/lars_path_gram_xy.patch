@@ -1,0 +1,13 @@
+diff --git a/x_linear/lars.mojo b/x_linear/lars.mojo
+index b671db0c33..60b8773cda 100644
+--- a/x_linear/lars.mojo
++++ b/x_linear/lars.mojo
+@@ -323,7 +323,7 @@ def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
+         for c in range(t.tid, d * d, t.nt):
+             st(fw, gg + c, ld(x, c))
+         for j in range(t.tid, d, t.nt):
+-            st(fw, xty + j, ld(y, j))
++            st(fw, xty + j, fs(Float32(0), ld(y, j)))  # SABOTAGE lars_path_gram: the given X'y negated
+             st(fw, xm + j, Float32(0))
+         t.sync()
+         if t.lead():

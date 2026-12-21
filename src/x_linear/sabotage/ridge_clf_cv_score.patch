@@ -1,0 +1,13 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+index 4bc890dd2c..4261d0e04a 100644
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -2777,7 +2777,7 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int)
+         for a in range(grid):  # driver-loop: over the alpha grid (the first least mean)
+             if a == 0 or total[a] < total[best]:
+                 best = a
+-        best_score = -(total[best] / Float64(outputs))
++        best_score = total[best] / Float64(outputs)  # SABOTAGE RidgeClassifierCV: best_score_ loses its sign
+     else:
+         # GridSearchCV(RidgeClassifier(alpha), cv): the accuracy of every split and alpha
+         if call[].x.data >= 0 and not call[].route.has_fourth:

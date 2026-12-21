@@ -1,0 +1,13 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+index f1ddcce26c..76da7038de 100644
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -413,7 +413,7 @@ def _row_order(n: Int) raises -> List[Float32]:
+     def fill(task: Int) {imm at, imm chunk, imm n}:
+         var dst = _F32P(unsafe_from_address=at)
+         for i in range(task * chunk, min(n, (task + 1) * chunk)):  # this task's row block
+-            dst[i] = Float32(i)
++            dst[i] = Float32(n - 1 - i)  # SABOTAGE isotonic_regression: the row order reversed
+ 
+     if n > 0:
+         host_parallelize(fill, tasks)

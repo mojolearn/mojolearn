@@ -1,0 +1,13 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+index 4bc890dd2c..9611959b66 100644
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -1635,7 +1635,7 @@ def _interp_mse(path_alphas: List[Float64], s0: List[Float64], s1: List[Float64]
+             seg += 1
+         var lo = at[seg]
+         var hi = at[seg + 1] if seg + 1 < points else lo
+-        var t = (a - lo) / (hi - lo) if hi > lo else 0.0
++        var t = 0.0  # SABOTAGE LarsCV: every grid alpha takes the lower path point's residues (no interpolation)
+         var u = step[seg]
+         var v = step[seg + 1] if seg + 1 < points else u
+         var cross = s0[u] if u == v else s1[min(u, v)]
