@@ -8550,7 +8550,13 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     # with y=None hands no y (the search RUN's target-free words).
     var y_free = (_search_kind(slot[].kind) and not _classifier_kind(slot[].kind) and call[].y.rows == 0
                   and call[].y.data == 0)
-    if _rfe_kind(slot[].kind) and not call[].y.given():
+    # SequentialFeatureSelector.fit(X, y=None) validates X only and hands y=None to cross_val_score (scikit-learn 1.9.1
+    # _sequential.py): over an estimator that is not a classifier its candidates are fitted and scored with no y (the
+    # member set's target-free units, the carrier search's y=None fit), lane w550-a2a; a classifier's carrier reads class
+    # codes, so a classifier given no y keeps the words below
+    var sfs_y_free = (_rfe_kind(slot[].kind) and slot[].kind != META_RFE_CLASSIFIER
+                      and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL)
+    if _rfe_kind(slot[].kind) and not call[].y.given() and not sfs_y_free:
         # scikit-learn's RFE.fit validates (X, y) with check_X_y, whatever its estimator reads (lane w4-core-owed,
         # parity_a meta2 row 3; the schema's y is optional so these words come, not the missing-argument TypeError)
         # (lane w550-a2: in the selector's own name: SelectFromModel, RFECV, SequentialFeatureSelector on this kind)
@@ -8560,6 +8566,8 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     # (their codes) (parity_a meta2 row 2; `_fit_rfe` hands the rounds no y). One compare per RFE fit
     var y_any = (_rfe_kind(slot[].kind) and len(slot[].base_masks) > 0
                  and (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0)
+    if sfs_y_free and not call[].y.given():
+        y_free = True  # SequentialFeatureSelector given y=None (above): no y to check
     if not y_free and call[].y.given() and call[].y.rows != call[].x.rows:
         # lane nf-pa: scikit-learn's check_consistent_length words before the ABI's (a RFE / search given a short y:
         # box run 0083, parity_a meta row 6); one compare per fit
