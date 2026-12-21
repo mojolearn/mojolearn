@@ -9,7 +9,7 @@
       "kind": 0,
       "role": "clusterer",
       "doc": "Mini-batch k-means clustering.",
-      "signature": ["n_clusters", "*", "init", "max_iter", "batch_size", "verbose", "compute_labels", "random_state", "tol", "max_no_improvement", "init_size", "n_init", "reassignment_ratio", "numeric_mode", "device"],
+      "signature": ["n_clusters", "*", "init", "max_iter", "batch_size", "verbose", "compute_labels", "random_state", "tol", "max_no_improvement", "init_size", "n_init", "reassignment_ratio", "store_history", "numeric_mode", "device"],
       "words": 11,
       "fixed": {"0": 0.0},
       "params": [
@@ -146,6 +146,9 @@
           "value": "float",
           "doc": "Controls how often low-count centers are reassigned."
         },
+        {"name": "store_history", "type": "truthy", "default": false, "pack": {"fit_option": 0}, "kind_texts": ["", "", "", "", ""],
+         "note": "lane w530-t11b (task T11): the fit option word 0, read once per fit by x_cluster/xcluster_member.mojo `_minibatch_fit` (a partial_fit's option words take its kept path, as before); x_cluster/minibatch.mojo `_minibatch_fit[True]` adds the replay's values per step",
+         "stage": "fit", "value": "bool", "doc": "A Mojolearn parameter scikit-learn does not have: when True, fit keeps the values its early-stopping test compares at every mini-batch step in `history_`. With False (the default) nothing is kept and the fit does no extra work."},
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {"name": "compute_labels", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; `labels_` is always computed."},
         {
@@ -185,6 +188,9 @@
         {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their nearest center."},
         {"name": "n_steps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of mini-batch steps run."},
+        {"name": "history_", "block": "HISTORY", "none_when_empty": true, "shape": "[i,k]", "dtype": "F64",
+         "note": "lane w530-t11b (task T11): core/member_history.mojo; the values the host replay of _mini_batch_convergence already holds after each group's one read (x_cluster/minibatch.mojo); saved with the model; a partial_fit clears it",
+         "doc": "With `store_history=True`, one row per mini-batch step after the first (scikit-learn's convergence test skips the first) and three columns: the exponentially weighted average of the batch inertia (the value the `max_no_improvement` test compares with its best), the step's batch inertia per sample, and the squared change of the centers (the value compared with `tol`; 0 when `tol` is 0). None when `store_history` is False or after a `partial_fit`."},
         {"name": "n_iter_", "block": "FAMILY+49", "shape": "scalar", "dtype": "F64", "as": "I64", "note": "parity-main G12: x_cluster/xcluster_member.mojo `_BLOCK_N_ITER`, by name: SCALARS[2] as 1 x 1, absent (AttributeError) while only partial_fit steps ran, as origin/main (its partial_fit never set n_iter_); was SCALARS at 2 (0 there)", "doc": "Number of passes over the data (set by fit)."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+48", "shape": "[2]", "dtype": "F64", "note": "lane M-XCL (pass 3): the member's by-name block [the last fit's mini-batch steps, its loop milliseconds] (x_cluster/xcluster_member.mojo `_BLOCK_FIT_LOOP`), kept across partial_fit steps as the Python door keeps the attribute (old door member_xcluster_public_door); empty before a fit", "doc": "The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
@@ -195,7 +201,7 @@
       "kind": 1,
       "role": "clusterer",
       "doc": "Bisecting k-means clustering.",
-      "signature": ["n_clusters", "*", "init", "n_init", "random_state", "max_iter", "verbose", "tol", "copy_x", "algorithm", "bisecting_strategy", "numeric_mode", "device"],
+      "signature": ["n_clusters", "*", "init", "n_init", "random_state", "max_iter", "verbose", "tol", "copy_x", "algorithm", "bisecting_strategy", "store_history", "numeric_mode", "device"],
       "words": 8,
       "fixed": {"0": 1.0},
       "params": [
@@ -319,6 +325,9 @@
         },
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {"name": "copy_x", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "store_history", "type": "truthy", "default": false, "pack": {"fit_option": 0}, "kind_texts": ["", "", "", "", ""],
+         "note": "lane w530-t11b (task T11): the fit option word 0, read once per fit by x_cluster/xcluster_member.mojo `_bisect_fit`; BisectFitRequest.history reaches x_cluster/bisect.mojo `bisect_fit`",
+         "stage": "fit", "value": "bool", "doc": "A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per bisection in `history_`. With False (the default) nothing is kept and the fit does no extra work."},
         {
           "name": "numeric_mode",
           "type": "mode",
@@ -353,6 +362,9 @@
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Leaf cluster centers."},
         {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their cluster center."},
+        {"name": "history_", "block": "HISTORY", "none_when_empty": true, "shape": "[i,k]", "dtype": "F64",
+         "note": "lane w530-t11b (task T11): core/member_history.mojo; x_cluster/bisect.mojo `bisect_fit` (the one driver of both columns) adds each bisection's row from values it already holds on the host; saved with the model",
+         "doc": "With `store_history=True`, one row per bisection (`n_clusters` - 1 rows, in the order they ran) and three columns: the inertia of the chosen 2-means split (the value its `n_init` restarts compared), the score of the bisected cluster (its inertia, or its size with bisecting_strategy='largest_cluster': the value compared to pick the cluster) and the cluster's row count. Bisecting runs a fixed number of splits and tests no convergence, so these are the values each split chose by. None when `store_history` is False."},
         {"name": "tree_nodes_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I32", "note": "lane M-XCL (pass 3): the member's tree block, nodes x 3 int32 (x_cluster/xcluster_member.mojo `_export`), the door's view (old door member_xcluster_public_door)", "doc": "The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label."},
         {"name": "tree_centers_", "block": "FAMILY+2", "shape": "[m,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_cluster/xcluster_member.mojo _BLOCK_TREE_CENTERS, the node centers predict descends the tree by (:1805); hashed by digest_", "doc": "The center of every node of the bisecting tree, in tree_nodes_ order."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
