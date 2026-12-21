@@ -235,7 +235,8 @@ def pairwise_distances(
     # different formula from the by-difference rows of
     # neighbors/impl/distance/detail/distance_cells.mojo (the body of
     # spatial.distance.cdist / metrics.pairwise_distances), kept because the
-    # direct (x - y)^2 tile lost its A/B (MOJOLEARN_GRAPH_DIRECT_DISTANCE, below);
+    # direct (x - y)^2 tile lost its A/B (MOJOLEARN_GRAPH_DIRECT_DISTANCE, below: grid ge123e6f9, HDBSCAN istella
+    # NV 1.76x / AMD 1.70x and taxi 1.14x / 1.16x slower; docs/apple-fast/EXPERIMENTS.md, docs/TOMBSTONES.md);
     # its epilogue is distance_ops.mojo `l2_exp_epilog`, shared with the k-NN
     # tile, and hierarchy/checks/ compares the tile with its float64 reference.
     ctx.enqueue_function[row_norm_kernel](
