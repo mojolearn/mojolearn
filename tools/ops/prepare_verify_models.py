@@ -253,15 +253,27 @@ def _check_file(path, supported):
 
 
 def _weights_kept(floats, state, where):
-    """Every float source weight of WEIGHT_FLOOR values or more is among the initializers, as sorted values."""
+    """Every float source weight of WEIGHT_FLOOR values or more is among the initializers, as sorted values; or, for a
+    table of rows (2-D), its LEADING ROWS are (audit w526a: at a static sequence length the exporter's constant folding
+    replaces the gather of BERT's position table by the 16 rows the test reads, unchanged values, so the whole table is
+    not in the file and the whole-table test alone would stop the tool on a correct export)."""
     import numpy as np
-    have = {hashlib.sha256(np.sort(a.astype(np.float32).ravel()).tobytes()).hexdigest() for a in floats}
+
+    def key(v):
+        return hashlib.sha256(np.sort(v.astype(np.float32).ravel()).tobytes()).hexdigest()
+
+    have = {key(a) for a in floats}
+    sizes = {a.size for a in floats}
     lost = []
     for name, t in state.items():
         a = t.detach().cpu().numpy() if hasattr(t, "detach") else np.asarray(t)
         if a.dtype != np.float32 or a.size < WEIGHT_FLOOR:
             continue
-        if hashlib.sha256(np.sort(a.ravel()).tobytes()).hexdigest() not in have:
+        if key(a) in have:
+            continue
+        rows = [s // a.shape[1] for s in sizes if a.ndim == 2 and s % a.shape[1] == 0 and 0 < s // a.shape[1]
+                < a.shape[0]]
+        if not any(key(a[:r]) in have for r in rows):
             lost.append(name)
     if lost:
         raise Stop("%s: source weights not found unchanged among the file's float32 initializers: %s" % (
