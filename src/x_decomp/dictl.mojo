@@ -169,21 +169,41 @@ def dict_learning_loop[E: Exec](mut k: Kit[E], X: Mat, mut code: Mat, mut D: Mat
     return ii
 
 
-def minibatch_loop[E: Exec](mut k: Kit[E], Xt: Mat, mut D: Mat, a: DlArgs, bs: Int, n_steps: Int) raises -> Int:
+def minibatch_step[E: Exec](mut k: Kit[E], Xb: Mat, D: Mat, mut A: Mat, mut B: Mat, a: DlArgs, st: Int,
+                            mut counter: Int, mut code: Mat) raises -> Mat:
+    """ONE BODY of a mini-batch step (scikit-learn's `MiniBatchDictionaryLearning._minibatch_step`; lane w520-s3,
+    2026-12-20: moved out of `minibatch_loop` so `partial_fit` runs the same statements): the batch Xb coded on D
+    (`code` receives it), the inner statistics A (nc x nc) and B (m x nc) forgotten by step `st`'s factor and
+    updated in place (`_update_inner_stats`, the batch size Xb's rows), then the new D returned (`_update_dict`,
+    `counter` the resample count, advanced when an atom is resampled). The caller keeps D: the loop's cost and its
+    dictionary change read it."""
+    var b_n = Xb.r
+    var none = k.zeros(0, 0)
+    code = sparse_encode(k, Xb, D, a.algo, a.alpha, -1, none, False, a.enc_iter, a.pos_code)
+    var theta = (st + 1) * b_n if st < b_n - 1 else b_n * b_n + st + 1 - b_n
+    var beta = Float64(theta + 1 - b_n) / Float64(theta + 1)
+    A = k.ew2(OP_ADD, k.ew1(OP_SCALE, A, beta), k.ew1(OP_SCALE, k.mm(code, code, True, False), 1.0 / Float64(b_n)))
+    B = k.ew2(OP_ADD, k.ew1(OP_SCALE, B, beta), k.ew1(OP_SCALE, k.mm(Xb, code, True, False), 1.0 / Float64(b_n)))
+    var code2 = k.zeros(0, 0)
+    var zeroed = False
+    return update_dict(k, D, Xb, code, A, B, a.pos_dict, a.seed, counter, code2, zeroed)
+
+
+def minibatch_loop[E: Exec](mut k: Kit[E], Xt: Mat, mut D: Mat, mut A: Mat, mut B: Mat, mut counter: Int,
+                            a: DlArgs, bs: Int, n_steps: Int) raises -> Int:
     """MiniBatchDictionaryLearning.fit's step loop over Xt (the shuffled
-    rows): D replaced. Returns the number of steps taken (step + 1)."""
+    rows): D replaced; A (nc x nc), B (m x nc) and `counter` the inner statistics and the resample count the caller
+    starts (zeros and 0 for a fit) and keeps (scikit-learn's `_A`, `_B`, which `partial_fit` continues from).
+    Returns the number of steps taken (step + 1)."""
     var n = Xt.r
     var m = Xt.c
     var nc = D.r
-    var A = k.zeros(nc, nc)
-    var B = k.zeros(m, nc)
     var nb = n // bs + (1 if n % bs != 0 else 0)
     var ewa = 0.0
     var have_ewa = False
     var ewa_min = 0.0
     var have_min = False
     var no_imp = 0
-    var counter = 0
     var step = -1
     for st in range(n_steps):
         step = st
@@ -192,17 +212,10 @@ def minibatch_loop[E: Exec](mut k: Kit[E], Xt: Mat, mut D: Mat, a: DlArgs, bs: I
         var b0 = min(a0 + bs, n)
         var Xb = k.rows(Xt, a0, b0)
         var b_n = Xb.r
-        var none = k.zeros(0, 0)
-        var code = sparse_encode(k, Xb, D, a.algo, a.alpha, -1, none, False, a.enc_iter, a.pos_code)
-        var c = cost(k, Xb, code, D, a.alpha) / Float64(b_n)
-        var theta = (st + 1) * b_n if st < b_n - 1 else b_n * b_n + st + 1 - b_n
-        var beta = Float64(theta + 1 - b_n) / Float64(theta + 1)
-        A = k.ew2(OP_ADD, k.ew1(OP_SCALE, A, beta), k.ew1(OP_SCALE, k.mm(code, code, True, False), 1.0 / Float64(b_n)))
-        B = k.ew2(OP_ADD, k.ew1(OP_SCALE, B, beta), k.ew1(OP_SCALE, k.mm(Xb, code, True, False), 1.0 / Float64(b_n)))
         var old = k.copy(D)
-        var code2 = k.zeros(0, 0)
-        var zeroed = False
-        D = update_dict(k, D, Xb, code, A, B, a.pos_dict, a.seed, counter, code2, zeroed)
+        var code = k.zeros(0, 0)
+        D = minibatch_step(k, Xb, old, A, B, a, st, counter, code)
+        var c = cost(k, Xb, code, old, a.alpha) / Float64(b_n)
         var s1 = st + 1
         var lim = Float64(n) / Float64(b_n)
         if not (lim < 100.0):
@@ -228,6 +241,7 @@ def minibatch_loop[E: Exec](mut k: Kit[E], Xt: Mat, mut D: Mat, a: DlArgs, bs: I
             no_imp += 1
         if a.max_no_imp >= 0 and no_imp >= a.max_no_imp:
             break
+    _ = m
     return step + 1
 # ---- end driver
 
@@ -256,15 +270,58 @@ def dict_learning_run[E: Exec](
 
 
 def minibatch_run[E: Exec](
-    px: F32Ptr, pd: F32Ptr, n: Int, m: Int, nc: Int, bs: Int, n_steps: Int, a: DlArgs
+    px: F32Ptr, pd: F32Ptr, pa: Int, pb: Int, pcounter: Int, n: Int, m: Int, nc: Int, bs: Int, n_steps: Int,
+    a: DlArgs,
 ) raises -> Int:
-    """x (n x m) the (shuffled) rows; d (nc x m) the start, replaced.
-    Returns the steps taken."""
+    """x (n x m) the (shuffled) rows; d (nc x m) the start, replaced; the inner statistics the fit ends with
+    written to pa (nc x nc float32), pb (m x nc float32) and the resample count to the int64 word pcounter (each
+    skipped when its address is 0: MiniBatchSparsePCA keeps none). Returns the steps taken."""
     if nc < 1 or bs < 1 or n * m > 2147483647 or nc * m > 2147483647:
         raise Error("x_decomp: minibatch dict shape out of range")
     var k = Kit[E]()
     var D = mat_from(pd, nc, m)
-    var steps = minibatch_loop(k, mat_from(px, n, m), D, a, bs, n_steps)
+    var A = k.zeros(nc, nc)
+    var B = k.zeros(m, nc)
+    var counter = 0
+    var steps = minibatch_loop(k, mat_from(px, n, m), D, A, B, counter, a, bs, n_steps)
     for i in range(nc * m):
         pd.unsafe_store(i, D.d[i])
+    _minibatch_stats_out(A, B, counter, pa, pb, pcounter, nc, m)
     return steps
+
+
+def _minibatch_stats_out(A: Mat, B: Mat, counter: Int, pa: Int, pb: Int, pcounter: Int, nc: Int, m: Int):
+    """The inner statistics and the resample count into the caller's words (an address 0 skips that one)."""
+    if pa != 0:
+        var dst = F32Ptr(unsafe_from_address=pa)
+        for i in range(nc * nc):
+            dst.unsafe_store(i, A.d[i])
+    if pb != 0:
+        var dst = F32Ptr(unsafe_from_address=pb)
+        for i in range(m * nc):
+            dst.unsafe_store(i, B.d[i])
+    if pcounter != 0:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0] = counter
+
+
+def minibatch_partial_run[E: Exec](
+    px: F32Ptr, pd: F32Ptr, pa: F32Ptr, pb: F32Ptr, pcounter: Int, n: Int, m: Int, nc: Int, step: Int, a: DlArgs,
+) raises -> Int:
+    """MiniBatchDictionaryLearning.partial_fit's one step (lane w520-s3, 2026-12-20; scikit-learn's `partial_fit`:
+    `_minibatch_step(X, dictionary, random_state, self.n_steps_)`): x (n x m) the whole batch, in order; d (nc x m),
+    a (nc x nc), b (m x nc) the dictionary and the inner statistics, read and replaced; the int64 word pcounter the
+    resample count, read and advanced; `step` the steps taken before (n_steps_). The same statements as a fit's step
+    (`minibatch_step`). Returns 1."""
+    if nc < 1 or n < 1 or n * m > 2147483647 or nc * m > 2147483647 or m * nc > 2147483647:
+        raise Error("x_decomp: minibatch dict shape out of range")
+    var k = Kit[E]()
+    var D = mat_from(pd, nc, m)
+    var A = mat_from(pa, nc, nc)
+    var B = mat_from(pb, m, nc)
+    var counter = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pcounter)[0]
+    var code = k.zeros(0, 0)
+    var Dn = minibatch_step(k, mat_from(px, n, m), D, A, B, a, step, counter, code)
+    for i in range(nc * m):
+        pd.unsafe_store(i, Dn.d[i])
+    _minibatch_stats_out(A, B, counter, Int(pa), Int(pb), pcounter, nc, m)
+    return 1

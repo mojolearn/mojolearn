@@ -197,6 +197,7 @@ struct McdFit(Movable):
     var precision: Int
     var support: List[UInt8]
     var dist: Int
+    var raw_dist: Int  # lane w520-s3a: the raw estimate's squared Mahalanobis distances (fast_mcd's dist)
     var offset: Float64
 
     def __init__(out self):
@@ -208,6 +209,7 @@ struct McdFit(Movable):
         self.precision = -1
         self.support = List[UInt8]()
         self.dist = -1
+        self.raw_dist = -1
         self.offset = 0.0
 
 
@@ -261,6 +263,9 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
         dist = kit.rowsum(terms)
     result.raw_loc = loc
     result.raw_cov = cov
+    # lane w520-s3a: the raw distances, before correct_covariance rescales them (scikit-learn's fast_mcd returns
+    # them; MinCovDet keeps them for the function form), the same kit matrix: no extra pass
+    result.raw_dist = dist
     # correct_covariance: consistency at the normal model (dist_ is rescaled)
     var n_support = decomp_count_u8(McdU8(unsafe_from_address=Int(support.unsafe_ptr())), n)
     result.raw_support = support^

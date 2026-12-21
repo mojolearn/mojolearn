@@ -184,3 +184,17 @@ def test_dropout_tensor_lane() raises:
 
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
+
+
+def test_cluster_decomposition_step_functions() raises:
+    # lane w520-s3a: the function forms of the clustering / decomposition / covariance fits' steps (their arms:
+    # x_cluster/sabotage/c_*.patch, x_decomp/sabotage/c_fastica_*.patch, c_fast_mcd_*.patch)
+    _matched(String("cluster.kmeans_plusplus"))
+    _matched(String("cluster.estimate_bandwidth"))
+    _matched(String("cluster.get_bin_seeds"))
+    _matched(String("cluster.cluster_optics_dbscan"))
+    _matched(String("cluster.cluster_optics_xi"))
+    _matched(String("decomposition.fastica"))
+    _matched(String("covariance.fast_mcd"))
+    # HDBSCAN store_centers (hdbscan/impl/centers.mojo): its existing lane keeps both kinds of center
+    _matched(String("identity.x-cluster-hdbscan-epsilon"))

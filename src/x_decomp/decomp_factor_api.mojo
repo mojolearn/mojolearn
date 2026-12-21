@@ -48,6 +48,7 @@ struct ICAFitRequest(Copyable, Movable):
     var tol: Float64
     var loop_out: Int      # 0, or one int64: the fixed-point loop's nanoseconds (`fit_loop_`)
     var source_pool: Int   # X's resident pool id (`source` unread), -1: X is `source` (lane vdf-scope-neural3)
+    var unmixing: Int      # 0, or nc x nc float32 words receiving W (scikit-learn's `_unmixing`; lane w520-s3a)
 
 
 @fieldwise_init
@@ -168,7 +169,8 @@ struct RPProjectRequest(Copyable, Movable):
 
 def ica_fit_call(entry: EntryRef, r: ICAFitRequest) raises -> Int:
     """FastICA fit / fit_transform; returns n_iter_."""
-    var a: Array[Int, 8] = [r.source, r.w_init, r.components, r.mixing, r.whitening, r.mean, r.sources, r.loop_out]
+    var a: Array[Int, 9] = [r.source, r.w_init, r.components, r.mixing, r.whitening, r.mean, r.sources, r.loop_out,
+        r.unmixing]
     var p: Array[Int, 10] = [r.rows, r.features, r.count, r.whiten, r.seed, r.algorithm, r.fun, r.max_iter,
         Int(r.project), r.source_pool]
     var f: Array[Float64, 2] = [r.alpha, r.tol]

@@ -41,8 +41,7 @@ from autograd.rankn import ShapeN
 from autograd.special_api import spf_gamma_sample, spf_poisson_sample
 from autograd.special_api import SpfCsr, spf_csr_rows_into, spf_take_cols_into, spf_ln_mean_into
 from core.philox_neural import neural_normal_at
-from core.row_cells import softmax_row_from_max_f32
-from checks.numerics import ftz, identical_sqrt, identical_div, identical_mul
+from checks.numerics import ftz, identical_sqrt, identical_div, identical_mul, identical_exp
 from autograd.program_runtime import fit_schedule_value
 from sequence.ops import FP, Args, OP_FILL
 from sequence.exec_trait import Exec
@@ -304,9 +303,20 @@ def _ln_oracle(q_m: List[Float32], q_v: List[Float32], rows: Int, k_dim: Int, dr
                 var sd = ftz(identical_sqrt(ftz(q_v[r * k_dim + k])))
                 z[k] = ftz(ftz(q_m[r * k_dim + k]) + ftz(identical_mul(sd, ftz(e))))
                 top = z[k] if k == 0 else max(top, z[k])
-            # In place (y may be x): one MutAnyOrigin pointer, since two borrows of z are an aliasing error.
-            var zp = z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            softmax_row_from_max_f32(zp, zp, 0, k_dim, top)
+            # the softmax written out (audit lane w530-t5a: not a call of core/lse_line.mojo, the body this oracle
+            # checks): each exp(z - top) once, their sum in the fold32 order (slot k % 32 adds k ascending from +0.0,
+            # then the slots' tree at offsets 16, 8, 4, 2, 1), then each exp over the sum
+            var sl = List[Float32](length=32, fill=Float32(0))
+            for k in range(k_dim):  # small-loop(oracle coordinates)
+                z[k] = ftz(identical_exp(ftz(z[k] - top)))
+                sl[k % 32] = ftz(sl[k % 32] + z[k])
+            var off = 16
+            while off >= 1:
+                for l in range(off):  # small-loop(oracle tree level)
+                    sl[l] = ftz(sl[l] + sl[l + off])
+                off //= 2
+            for k in range(k_dim):  # small-loop(oracle coordinates)
+                z[k] = ftz(identical_div(z[k], sl[0]))
             for k in range(k_dim):  # small-loop(oracle sum)
                 out[r * k_dim + k] = ftz(out[r * k_dim + k] + z[k])
     var inv = ftz(identical_div(Float32(1), Float32(draws)))

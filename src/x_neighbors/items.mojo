@@ -36,9 +36,9 @@ from checks.numerics import (
 )
 
 from std.memory import bitcast
-from core.row_cells import softmax_row_from_max_f32
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, nan_sqeuclidean_rows  # lane w530-t3: the one distance body
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # audit w530-t3a: the fused items' steps
+from core.lse_line import lse_line_max, lse_softmax_from_max, lse_log_softmax_from_max
 from std.sys.info import is_gpu
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -81,7 +81,7 @@ def sqdist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
     features folded in ascending order through the pinned fma."""
     var i = t // m
     var j = t - i * m
-    # core/row_cells.mojo: the one by-difference body (the same statements)
+    # distance_cells.mojo: the one by-difference body (the same statements)
     res.unsafe_store(t, sqeuclidean_rows(x, i * d, y, j * d, d))
 
 
@@ -946,34 +946,18 @@ def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: In
 
 # DEVIATION 5209 (row 123)
 def softmax_item(t: Int, x: FP, res: FP, n: Int, c: Int):
-    """Row t: exp(x - max) / sum, the sum ascending."""
-    var mx = x.unsafe_load(t * c)
-    for j in range(1, c):
-        var v = x.unsafe_load(t * c + j)
-        if v > mx:
-            mx = v
-    # core/row_cells.mojo: the one body of the exponentials, their ascending
-    # sum and the division (the same flushes as the statements that stood here)
-    softmax_row_from_max_f32(x, res, t * c, c, mx)
+    """Row t: exp(x - max) / sum. core/lse_line.mojo, the one body of the
+    maximum, the exponentials, their fold32 sum and the division (lane
+    w530-t5: the sum was serial ascending; bits change on every column)."""
+    lse_softmax_from_max(x, res, t * c, 1, c, lse_line_max(x, t * c, 1, c))
 
 
 # DEVIATION 5209 (row 123)
 def log_softmax_item(t: Int, x: FP, res: FP, n: Int, c: Int):
-    """Row t: sklearn's predict_log_proba, (x - max) - log(sum(exp(x - max))),
-    the sum ascending."""
-    var mx = x.unsafe_load(t * c)
-    for j in range(1, c):
-        var v = x.unsafe_load(t * c + j)
-        if v > mx:
-            mx = v
-    var acc = Float32(0)
-    for j in range(c):
-        var l = _sub(x.unsafe_load(t * c + j), mx)
-        res.unsafe_store(t * c + j, l)
-        acc = _add(acc, ftz(identical_exp(l)))
-    var ls = ftz(identical_log(acc))
-    for j in range(c):
-        res.unsafe_store(t * c + j, _sub(res.unsafe_load(t * c + j), ls))
+    """Row t: sklearn's predict_log_proba, (x - max) - log(sum(exp(x - max))):
+    core/lse_line.mojo's log-softmax line (lane w530-t5: its serial copy that
+    stood here is gone; bits change on every column)."""
+    lse_log_softmax_from_max(x, res, t * c, 1, c, lse_line_max(x, t * c, 1, c))
 
 
 # ------------------------------------------------------------------ kernel approximation

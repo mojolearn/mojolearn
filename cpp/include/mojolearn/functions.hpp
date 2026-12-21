@@ -18,7 +18,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(738100804776405596LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(539060576076614683LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1699,6 +1699,363 @@ inline AnyArray maxmin_pick(const Input &fingerprints, const maxmin_pick_params 
 
 } // namespace chem
 
+namespace cluster {
+
+/// The parameters of k_means (Python's names); a field left unset is not sent: the core's default applies.
+struct k_means_params {
+    std::optional<Value> n_clusters;  ///< int, required: The number of clusters.
+    std::optional<Value> init;  ///< str or array, default 'k-means++': How the starting centers are chosen: 'k-means++', 'random', or an array of shape (n_clusters, n_features) holding them (KMeans' init).
+    std::optional<Value> n_init;  ///< int or str, default 'auto': Restarts from different starting centers; 'auto' is 10 with init='random' and 1 otherwise (KMeans' n_init).
+    std::optional<Value> max_iter;  ///< int, default 300: Most Lloyd iterations of one run.
+    std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> tol;  ///< float, default 0.0001: Relative tolerance on the centers' movement that declares convergence.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the starting centers. None (the default) is the fixed seed 0, so an unseeded call gives the same clusters on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> copy_x;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
+    std::optional<Value> algorithm;  ///< str, default 'lloyd': 'lloyd' or 'elkan'; both run the same exact Lloyd iterations and give the same result (KMeans' algorithm).
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of the best run.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<k_means_params>(*this, false, {{"n_clusters", &k_means_params::n_clusters}, {"init", &k_means_params::init}, {"n_init", &k_means_params::n_init}, {"max_iter", &k_means_params::max_iter}, {"verbose", &k_means_params::verbose}, {"tol", &k_means_params::tol}, {"random_state", &k_means_params::random_state}, {"copy_x", &k_means_params::copy_x}, {"algorithm", &k_means_params::algorithm}, {"return_n_iter", &k_means_params::return_n_iter}, {"device", &k_means_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+/// Python: k_means(X, n_clusters, *, sample_weight=None, init='k-means++', n_init='auto', max_iter=300, verbose=False, tol=0.0001, random_state=None, copy_x=True, algorithm='lloyd', return_n_iter=False, device=None). Returns the outputs by name: centroid (data), label (data), inertia (data), best_n_iter (data, when given).
+inline Outputs k_means(const Input &X, const Input &sample_weight = Input(), const k_means_params &params = k_means_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.k_means");  // found once per process
+    static const char *const names[] = {"X", "sample_weight"};
+    const Input arrays[] = {X, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of dbscan (Python's names); a field left unset is not sent: the core's default applies.
+struct dbscan_params {
+    std::optional<Value> eps;  ///< float, default 0.5: The neighborhood radius.
+    std::optional<Value> min_samples;  ///< int, default 5: Rows (the row itself included) within eps that make a core sample.
+    std::optional<Value> metric;  ///< str, default 'minkowski': The distance (DBSCAN's metric); 'minkowski' with p.
+    std::optional<Value> metric_params;  ///< dict or None, default None: None only; the Minkowski power is p.
+    std::optional<Value> algorithm;  ///< str, default 'auto': How the neighbors are found (DBSCAN's algorithm); every value finds the same exact neighbors.
+    std::optional<Value> leaf_size;  ///< int, default 30: DBSCAN's leaf_size: it changes no result here.
+    std::optional<Value> p;  ///< float or None, default 2: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance; another power is refused by DBSCAN.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<dbscan_params>(*this, false, {{"eps", &dbscan_params::eps}, {"min_samples", &dbscan_params::min_samples}, {"metric", &dbscan_params::metric}, {"metric_params", &dbscan_params::metric_params}, {"algorithm", &dbscan_params::algorithm}, {"leaf_size", &dbscan_params::leaf_size}, {"p", &dbscan_params::p}, {"n_jobs", &dbscan_params::n_jobs}, {"device", &dbscan_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+/// Python: dbscan(X, eps=0.5, *, min_samples=5, metric='minkowski', metric_params=None, algorithm='auto', leaf_size=30, p=2, sample_weight=None, n_jobs=None, device=None). Returns the outputs by name: core_sample_indices (data), labels (data).
+inline Outputs dbscan(const Input &X, const Input &sample_weight = Input(), const dbscan_params &params = dbscan_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.dbscan");  // found once per process
+    static const char *const names[] = {"X", "sample_weight"};
+    const Input arrays[] = {X, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of affinity_propagation (Python's names); a field left unset is not sent: the core's default applies.
+struct affinity_propagation_params {
+    std::optional<Value> preference;  ///< float or array or None, default None: The preference of each row to be an exemplar: one number for every row, one per row, or None (the median of S).
+    std::optional<Value> convergence_iter;  ///< int, default 15: Iterations without a change of the exemplars that stop the run.
+    std::optional<Value> max_iter;  ///< int, default 200: Most iterations.
+    std::optional<Value> damping;  ///< float, default 0.5: Damping of the messages, in [0.5, 1).
+    std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; S is never modified.
+    std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the small noise added to S. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<affinity_propagation_params>(*this, false, {{"preference", &affinity_propagation_params::preference}, {"convergence_iter", &affinity_propagation_params::convergence_iter}, {"max_iter", &affinity_propagation_params::max_iter}, {"damping", &affinity_propagation_params::damping}, {"copy", &affinity_propagation_params::copy}, {"verbose", &affinity_propagation_params::verbose}, {"return_n_iter", &affinity_propagation_params::return_n_iter}, {"random_state", &affinity_propagation_params::random_state}, {"device", &affinity_propagation_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.
+/// Python: affinity_propagation(S, *, preference=None, convergence_iter=15, max_iter=200, damping=0.5, copy=True, verbose=False, return_n_iter=False, random_state=None, device=None). Returns the outputs by name: cluster_centers_indices (data), labels (data), n_iter (data, when given).
+inline Outputs affinity_propagation(const Input &S, const affinity_propagation_params &params = affinity_propagation_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.affinity_propagation");  // found once per process
+    static const char *const names[] = {"S"};
+    const Input arrays[] = {S};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of mean_shift (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_shift_params {
+    std::optional<Value> bandwidth;  ///< float or None, default None: The kernel's bandwidth; None: estimated from the data, as MeanShift does.
+    std::optional<Value> bin_seeding;  ///< bool, default False: Seed from a grid of bins of size bandwidth instead of every row.
+    std::optional<Value> min_bin_freq;  ///< int, default 1: Fewest rows of a bin that seeds (with bin_seeding).
+    std::optional<Value> cluster_all;  ///< bool, default True: Give every row a cluster; False labels the rows outside every kernel -1.
+    std::optional<Value> max_iter;  ///< int, default 300: Most shifts of one seed.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_shift_params>(*this, false, {{"bandwidth", &mean_shift_params::bandwidth}, {"bin_seeding", &mean_shift_params::bin_seeding}, {"min_bin_freq", &mean_shift_params::min_bin_freq}, {"cluster_all", &mean_shift_params::cluster_all}, {"max_iter", &mean_shift_params::max_iter}, {"n_jobs", &mean_shift_params::n_jobs}, {"device", &mean_shift_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+/// Python: mean_shift(X, *, bandwidth=None, seeds=None, bin_seeding=False, min_bin_freq=1, cluster_all=True, max_iter=300, n_jobs=None, device=None). Returns the outputs by name: cluster_centers (data), labels (data).
+inline Outputs mean_shift(const Input &X, const Input &seeds = Input(), const mean_shift_params &params = mean_shift_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.mean_shift");  // found once per process
+    static const char *const names[] = {"X", "seeds"};
+    const Input arrays[] = {X, seeds};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of spectral_clustering (Python's names); a field left unset is not sent: the core's default applies.
+struct spectral_clustering_params {
+    std::optional<Value> n_clusters;  ///< int, default 8: The number of clusters.
+    std::optional<Value> n_components;  ///< int or None, default None: Eigenvectors of the embedding; None: n_clusters.
+    std::optional<Value> eigen_solver;  ///< str or None, default None: None only: the one eigen-solver here (SpectralClustering's eigen_solver).
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> n_init;  ///< int, default 10: Restarts of the k-means label assignment.
+    std::optional<Value> eigen_tol;  ///< float or str, default 'auto': Stopping tolerance of the eigen-solver; 'auto' is the solver's own 1e-5.
+    std::optional<Value> assign_labels;  ///< str, default 'kmeans': How the embedding becomes labels.
+    std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<spectral_clustering_params>(*this, false, {{"n_clusters", &spectral_clustering_params::n_clusters}, {"n_components", &spectral_clustering_params::n_components}, {"eigen_solver", &spectral_clustering_params::eigen_solver}, {"random_state", &spectral_clustering_params::random_state}, {"n_init", &spectral_clustering_params::n_init}, {"eigen_tol", &spectral_clustering_params::eigen_tol}, {"assign_labels", &spectral_clustering_params::assign_labels}, {"verbose", &spectral_clustering_params::verbose}, {"device", &spectral_clustering_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
+/// Python: spectral_clustering(affinity, *, n_clusters=8, n_components=None, eigen_solver=None, random_state=None, n_init=10, eigen_tol='auto', assign_labels='kmeans', verbose=False, device=None). Returns the array labels (I32 None).
+inline AnyArray spectral_clustering(const Input &affinity, const spectral_clustering_params &params = spectral_clustering_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.spectral_clustering");  // found once per process
+    static const char *const names[] = {"affinity"};
+    const Input arrays[] = {affinity};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of compute_optics_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct compute_optics_graph_params {
+    std::optional<Value> min_samples;  ///< int or float, required: Rows in a neighborhood that make a core point: an int above 1, or a fraction of the rows in (0, 1].
+    std::optional<Value> max_eps;  ///< float, required: The largest neighborhood radius (numpy.inf: no limit).
+    std::optional<Value> metric;  ///< str, required: The distance (OPTICS' metric); 'minkowski' with p.
+    std::optional<Value> p;  ///< float, required: The Minkowski power with metric='minkowski' (OPTICS' p).
+    std::optional<Value> metric_params;  ///< dict or None, default None: None only; the Minkowski power is p.
+    std::optional<Value> algorithm;  ///< str, required: How the neighbors are found; every value finds the same exact neighbors (OPTICS' algorithm).
+    std::optional<Value> leaf_size;  ///< int, required: OPTICS' leaf_size: it changes no result here.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<compute_optics_graph_params>(*this, false, {{"min_samples", &compute_optics_graph_params::min_samples}, {"max_eps", &compute_optics_graph_params::max_eps}, {"metric", &compute_optics_graph_params::metric}, {"p", &compute_optics_graph_params::p}, {"metric_params", &compute_optics_graph_params::metric_params}, {"algorithm", &compute_optics_graph_params::algorithm}, {"leaf_size", &compute_optics_graph_params::leaf_size}, {"n_jobs", &compute_optics_graph_params::n_jobs}, {"device", &compute_optics_graph_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
+/// Python: compute_optics_graph(X, *, min_samples, max_eps, metric, p, metric_params=None, algorithm, leaf_size, n_jobs=None, device=None). Returns the outputs by name: ordering_ (data), core_distances_ (data), reachability_ (data), predecessor_ (data).
+inline Outputs compute_optics_graph(const Input &X, const compute_optics_graph_params &params = compute_optics_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.compute_optics_graph");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of ward_tree (Python's names); a field left unset is not sent: the core's default applies.
+struct ward_tree_params {
+    std::optional<Value> connectivity;  ///< array or None, default None: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+    std::optional<Value> n_clusters;  ///< int or None, default None: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+    std::optional<Value> return_distance;  ///< bool, default False: Also return the distance of each merge.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ward_tree_params>(*this, false, {{"connectivity", &ward_tree_params::connectivity}, {"n_clusters", &ward_tree_params::n_clusters}, {"return_distance", &ward_tree_params::return_distance}, {"device", &ward_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+/// Python: ward_tree(X, *, connectivity=None, n_clusters=None, return_distance=False, device=None). Returns the outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data, when given).
+inline Outputs ward_tree(const Input &X, const ward_tree_params &params = ward_tree_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.ward_tree");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of linkage_tree (Python's names); a field left unset is not sent: the core's default applies.
+struct linkage_tree_params {
+    std::optional<Value> connectivity;  ///< array or None, default None: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+    std::optional<Value> n_clusters;  ///< int or None, default None: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+    std::optional<Value> linkage;  ///< str, default 'complete': The linkage criterion.
+    std::optional<Value> affinity;  ///< str, default 'euclidean': The distance between rows (AgglomerativeClustering's metric).
+    std::optional<Value> return_distance;  ///< bool, default False: Also return the distance of each merge.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<linkage_tree_params>(*this, false, {{"connectivity", &linkage_tree_params::connectivity}, {"n_clusters", &linkage_tree_params::n_clusters}, {"linkage", &linkage_tree_params::linkage}, {"affinity", &linkage_tree_params::affinity}, {"return_distance", &linkage_tree_params::return_distance}, {"device", &linkage_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+/// Python: linkage_tree(X, connectivity=None, n_clusters=None, linkage='complete', affinity='euclidean', return_distance=False, device=None). Returns the outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data, when given).
+inline Outputs linkage_tree(const Input &X, const linkage_tree_params &params = linkage_tree_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.linkage_tree");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of kmeans_plusplus (Python's names); a field left unset is not sent: the core's default applies.
+struct kmeans_plusplus_params {
+    std::optional<Value> n_clusters;  ///< int, required: The number of centers to pick.
+    std::optional<Value> x_squared_norms;  ///< array or None, default None: Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> n_local_trials;  ///< int or None, default None: None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kmeans_plusplus_params>(*this, false, {{"n_clusters", &kmeans_plusplus_params::n_clusters}, {"x_squared_norms", &kmeans_plusplus_params::x_squared_norms}, {"random_state", &kmeans_plusplus_params::random_state}, {"n_local_trials", &kmeans_plusplus_params::n_local_trials}, {"device", &kmeans_plusplus_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+/// Python: kmeans_plusplus(X, n_clusters, *, sample_weight=None, x_squared_norms=None, random_state=None, n_local_trials=None, device=None). Returns the outputs by name: centers (data), indices (data).
+inline Outputs kmeans_plusplus(const Input &X, const Input &sample_weight = Input(), const kmeans_plusplus_params &params = kmeans_plusplus_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.kmeans_plusplus");  // found once per process
+    static const char *const names[] = {"X", "sample_weight"};
+    const Input arrays[] = {X, sample_weight};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of estimate_bandwidth (Python's names); a field left unset is not sent: the core's default applies.
+struct estimate_bandwidth_params {
+    std::optional<Value> quantile;  ///< float, default 0.3: Which neighbor: int(n_samples * quantile) (at least 1).
+    std::optional<Value> n_samples;  ///< int or None, default None: None only: every row is read. To estimate from a subset, pass that subset as X.
+    std::optional<Value> random_state;  ///< int or None or estimator, default 0: Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<estimate_bandwidth_params>(*this, false, {{"quantile", &estimate_bandwidth_params::quantile}, {"n_samples", &estimate_bandwidth_params::n_samples}, {"random_state", &estimate_bandwidth_params::random_state}, {"n_jobs", &estimate_bandwidth_params::n_jobs}, {"device", &estimate_bandwidth_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
+/// Python: estimate_bandwidth(X, *, quantile=0.3, n_samples=None, random_state=0, n_jobs=None, device=None). Returns the array bandwidth (F64 None).
+inline AnyArray estimate_bandwidth(const Input &X, const estimate_bandwidth_params &params = estimate_bandwidth_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.estimate_bandwidth");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of get_bin_seeds (Python's names); a field left unset is not sent: the core's default applies.
+struct get_bin_seeds_params {
+    std::optional<Value> bin_size;  ///< float, required: The grid step.
+    std::optional<Value> min_bin_freq;  ///< int, default 1: Fewest rows of a kept grid point.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<get_bin_seeds_params>(*this, false, {{"bin_size", &get_bin_seeds_params::bin_size}, {"min_bin_freq", &get_bin_seeds_params::min_bin_freq}, {"device", &get_bin_seeds_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.
+/// Python: get_bin_seeds(X, bin_size, min_bin_freq=1, device=None). Returns the array bin_seeds (F32 None).
+inline AnyArray get_bin_seeds(const Input &X, const get_bin_seeds_params &params = get_bin_seeds_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.get_bin_seeds");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of cluster_optics_dbscan (Python's names); a field left unset is not sent: the core's default applies.
+struct cluster_optics_dbscan_params {
+    std::optional<Value> eps;  ///< float, required: The DBSCAN radius.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cluster_optics_dbscan_params>(*this, false, {{"eps", &cluster_optics_dbscan_params::eps}, {"device", &cluster_optics_dbscan_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// DBSCAN labels from an OPTICS reachability graph at radius eps (scikit-learn's cluster_optics_dbscan): along the ordering, a row reached farther than eps but itself a core point within eps starts a cluster; a row reached farther than eps that is no core point within eps is noise (-1).
+/// Python: cluster_optics_dbscan(*, reachability, core_distances, ordering, eps, device=None). Returns the array labels (I32 None).
+inline AnyArray cluster_optics_dbscan(const Input &reachability, const Input &core_distances, const Input &ordering, const cluster_optics_dbscan_params &params = cluster_optics_dbscan_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.cluster_optics_dbscan");  // found once per process
+    static const char *const names[] = {"reachability", "core_distances", "ordering"};
+    const Input arrays[] = {reachability, core_distances, ordering};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace cluster
+
+namespace cluster {
+
+/// The parameters of cluster_optics_xi (Python's names); a field left unset is not sent: the core's default applies.
+struct cluster_optics_xi_params {
+    std::optional<Value> min_samples;  ///< int or float, required: OPTICS' min_samples: an int above 1, or a fraction of the rows in (0, 1].
+    std::optional<Value> min_cluster_size;  ///< int or float or None, default None: Fewest rows of a cluster: an int above 1, a fraction of the rows, or None (min_samples).
+    std::optional<Value> xi;  ///< float, default 0.05: The steepness: a steep point changes the reachability by at least the factor 1 - xi.
+    std::optional<Value> predecessor_correction;  ///< bool, default True: Correct the clusters by the predecessors (Schubert and Gertz).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cluster_optics_xi_params>(*this, false, {{"min_samples", &cluster_optics_xi_params::min_samples}, {"min_cluster_size", &cluster_optics_xi_params::min_cluster_size}, {"xi", &cluster_optics_xi_params::xi}, {"predecessor_correction", &cluster_optics_xi_params::predecessor_correction}, {"device", &cluster_optics_xi_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// OPTICS' xi clusters from its reachability graph (scikit-learn's cluster_optics_xi): steep down and up areas of the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the labels (the leaf cluster of each row, -1 noise) and every cluster's start and end in the ordering.
+/// Python: cluster_optics_xi(*, reachability, predecessor, ordering, min_samples, min_cluster_size=None, xi=0.05, predecessor_correction=True, device=None). Returns the outputs by name: labels (data), clusters (data).
+inline Outputs cluster_optics_xi(const Input &reachability, const Input &predecessor, const Input &ordering, const cluster_optics_xi_params &params = cluster_optics_xi_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.cluster_optics_xi");  // found once per process
+    static const char *const names[] = {"reachability", "predecessor", "ordering"};
+    const Input arrays[] = {reachability, predecessor, ordering};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace cluster
+
 namespace conformal {
 
 /// The parameters of split_conformal_interval (Python's names); a field left unset is not sent: the core's default applies.
@@ -2126,6 +2483,31 @@ inline double log_likelihood(const Input &emp_cov, const Input &precision, const
 
 } // namespace covariance
 
+namespace covariance {
+
+/// The parameters of fast_mcd (Python's names); a field left unset is not sent: the core's default applies.
+struct fast_mcd_params {
+    std::optional<Value> support_fraction;  ///< float or None, default None: The share of rows in the support; None: (n_samples + n_features + 1) / 2 rows.
+    std::optional<Value> cov_computation_method;  ///< None, default None: The empirical covariance only (scikit-learn's default, empirical_covariance).
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fast_mcd_params>(*this, false, {{"support_fraction", &fast_mcd_params::support_fraction}, {"cov_computation_method", &fast_mcd_params::cov_computation_method}, {"random_state", &fast_mcd_params::random_state}, {"device", &fast_mcd_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+/// Python: fast_mcd(X, support_fraction=None, cov_computation_method=None, random_state=None, device=None). Returns the outputs by name: location (data), covariance (data), support (data), dist (data).
+inline Outputs fast_mcd(const Input &X, const fast_mcd_params &params = fast_mcd_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("covariance.fast_mcd");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace covariance
+
 namespace cross_vendor {
 
 /// The parameters of ordered_fold (Python's names); a field left unset is not sent: the core's default applies.
@@ -2191,101 +2573,14 @@ inline std::vector<std::string> state_hash(const std::vector<std::pair<std::stri
 
 } // namespace cross_vendor
 
-
-/// The parameters of lu_factor (Python's names); a field left unset is not sent: the core's default applies.
-struct lu_factor_params {
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lu_factor_params>(*this, false, {{"numeric_mode", &lu_factor_params::numeric_mode}, {"device", &lu_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
-/// Python: lu_factor(a, *, numeric_mode=None, device=None). Returns the outputs by name: lu (data), piv (data), singular (data), pair (data), a (data, when given).
-inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_factor_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lu_factor");  // found once per process
-    static const char *const names[] = {"a"};
-    const Input arrays[] = {a};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer;
-}
-
-
-
-/// The parameters of lu_solve (Python's names); a field left unset is not sent: the core's default applies.
-struct lu_solve_params {
-    std::optional<Value> lu_and_piv;  ///< int or None, default None: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
-    std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
-    std::optional<Value> trans;  ///< int or float or bool, default 0: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lu_solve_params>(*this, false, {{"lu_and_piv", &lu_solve_params::lu_and_piv}, {"pair", &lu_solve_params::pair}, {"trans", &lu_solve_params::trans}, {"numeric_mode", &lu_solve_params::numeric_mode}, {"device", &lu_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-/// Python: lu_solve(lu_and_piv=None, b, *, lu=None, piv=None, a=None, pair=0, trans=0, numeric_mode=None, device=None). Returns the array x (F32 [...]).
-inline AnyArray lu_solve(const Input &b, const Input &lu = Input(), const Input &piv = Input(), const Input &a = Input(), const lu_solve_params &params = lu_solve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lu_solve");  // found once per process
-    static const char *const names[] = {"b", "lu", "piv", "a"};
-    const Input arrays[] = {b, lu, piv, a};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 4, values);
-    return answer.take(0);
-}
-
-
-
-/// The parameters of solve (Python's names); a field left unset is not sent: the core's default applies.
-struct solve_params {
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<solve_params>(*this, false, {{"numeric_mode", &solve_params::numeric_mode}, {"device", &solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
-/// Python: solve(a, b, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), singular (data).
-inline Outputs solve(const Input &a, const Input &b, const solve_params &params = solve_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("solve");  // found once per process
-    static const char *const names[] = {"a", "b"};
-    const Input arrays[] = {a, b};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
-
-/// The parameters of lstsq (Python's names); a field left unset is not sent: the core's default applies.
-struct lstsq_params {
-    std::optional<Value> rcond;  ///< float or None, default None: Relative cutoff for small singular values; None is float32 epsilon times max(M, N).
-    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lstsq_params>(*this, false, {{"rcond", &lstsq_params::rcond}, {"numeric_mode", &lstsq_params::numeric_mode}, {"device", &lstsq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
-/// Python: lstsq(a, b, rcond=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), residuals (data), rank (data), s (data).
-inline Outputs lstsq(const Input &a, const Input &b, const lstsq_params &params = lstsq_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lstsq");  // found once per process
-    static const char *const names[] = {"a", "b"};
-    const Input arrays[] = {a, b};
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer;
-}
-
-
+namespace decomposition {
 
 /// The parameters of randomized_svd (Python's names); a field left unset is not sent: the core's default applies.
 struct randomized_svd_params {
     std::optional<Value> n_components;  ///< int, required: Number of singular values and vectors, 1 .. min(n_samples, n_features).
     std::optional<Value> n_oversamples;  ///< int, default 10: Extra random vectors used to sample the range.
     std::optional<Value> n_iter;  ///< int or str, default 'auto': Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4.
-    std::optional<Value> power_iteration_normalizer;  ///< str, default 'auto': Accepted for scikit-learn compatibility: every choice spans the same subspace.
+    std::optional<Value> power_iteration_normalizer;  ///< str, default 'auto': 'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by n_iter: the same subspace up to rounding); 'LU' and 'none' are refused.
     std::optional<Value> transpose;  ///< bool or str, default 'auto': Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
     std::optional<Value> flip_sign;  ///< bool, default True: Make the largest-magnitude entry of each column of u positive (svd_flip).
     std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -2294,10 +2589,10 @@ struct randomized_svd_params {
     detail::Pack pack() const { return detail::pack_fields<randomized_svd_params>(*this, false, {{"n_components", &randomized_svd_params::n_components}, {"n_oversamples", &randomized_svd_params::n_oversamples}, {"n_iter", &randomized_svd_params::n_iter}, {"power_iteration_normalizer", &randomized_svd_params::power_iteration_normalizer}, {"transpose", &randomized_svd_params::transpose}, {"flip_sign", &randomized_svd_params::flip_sign}, {"random_state", &randomized_svd_params::random_state}, {"numeric_mode", &randomized_svd_params::numeric_mode}, {"device", &randomized_svd_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
+/// Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 /// Python: randomized_svd(M, n_components, *, n_oversamples=10, n_iter='auto', power_iteration_normalizer='auto', transpose='auto', flip_sign=True, random_state=None, numeric_mode=None, device=None). Returns the outputs by name: u (data), s (data), vt (data).
 inline Outputs randomized_svd(const Input &M, const randomized_svd_params &params = randomized_svd_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("randomized_svd");  // found once per process
+    static const detail::FunctionTable table("decomposition.randomized_svd");  // found once per process
     static const char *const names[] = {"M"};
     const Input arrays[] = {M};
     detail::Pack values = params.pack();
@@ -2306,7 +2601,9 @@ inline Outputs randomized_svd(const Input &M, const randomized_svd_params &param
     return answer;
 }
 
+} // namespace decomposition
 
+namespace decomposition {
 
 /// The parameters of sparse_encode (Python's names); a field left unset is not sent: the core's default applies.
 struct sparse_encode_params {
@@ -2329,7 +2626,7 @@ struct sparse_encode_params {
 /// Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
 /// Python: sparse_encode(X, dictionary, *, gram=None, cov=None, algorithm='lasso_lars', n_nonzero_coefs=None, alpha=None, copy_cov=True, init=None, max_iter=1000, n_jobs=None, check_input=True, verbose=0, positive=False, numeric_mode=None, device=None). Returns the array code (F32 [n,kc]).
 inline AnyArray sparse_encode(const Input &X, const Input &dictionary, const Input &init = Input(), const sparse_encode_params &params = sparse_encode_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("sparse_encode");  // found once per process
+    static const detail::FunctionTable table("decomposition.sparse_encode");  // found once per process
     static const char *const names[] = {"X", "dictionary", "init"};
     const Input arrays[] = {X, dictionary, init};
     detail::Pack values = params.pack();
@@ -2338,25 +2635,149 @@ inline AnyArray sparse_encode(const Input &X, const Input &dictionary, const Inp
     return answer.take(0);
 }
 
+} // namespace decomposition
 
+namespace decomposition {
 
-/// The parameters of johnson_lindenstrauss_min_dim (Python's names); a field left unset is not sent: the core's default applies.
-struct johnson_lindenstrauss_min_dim_params {
-    std::optional<Value> n_samples;  ///< int or float or bool, required: Number of samples, greater than zero.
-    std::optional<Value> eps;  ///< float or int or bool, default 0.1: Maximum distortion, strictly between 0 and 1.
-    detail::Pack pack() const { return detail::pack_fields<johnson_lindenstrauss_min_dim_params>(*this, false, {{"n_samples", &johnson_lindenstrauss_min_dim_params::n_samples}, {"eps", &johnson_lindenstrauss_min_dim_params::eps}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+/// The parameters of dict_learning (Python's names); a field left unset is not sent: the core's default applies.
+struct dict_learning_params {
+    std::optional<Value> n_components;  ///< int, required: The number of dictionary atoms.
+    std::optional<Value> alpha;  ///< float, required: The sparsity penalty.
+    std::optional<Value> max_iter;  ///< int, default 100: Most iterations.
+    std::optional<Value> tol;  ///< float, default 1e-08: Tolerance on the objective's change that stops the iterations.
+    std::optional<Value> method;  ///< str, default 'lars': The sparse coding solver of the fit (DictionaryLearning's fit_algorithm).
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> callback;  ///< None, default None: None only: a Python callable cannot run inside the library.
+    std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the starting dictionary. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations.
+    std::optional<Value> positive_dict;  ///< bool, default False: Keep the dictionary's entries non-negative.
+    std::optional<Value> positive_code;  ///< bool, default False: Keep the code's entries non-negative.
+    std::optional<Value> method_max_iter;  ///< int, default 1000: Most iterations of the sparse coding solver (DictionaryLearning's transform_max_iter).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<dict_learning_params>(*this, false, {{"n_components", &dict_learning_params::n_components}, {"alpha", &dict_learning_params::alpha}, {"max_iter", &dict_learning_params::max_iter}, {"tol", &dict_learning_params::tol}, {"method", &dict_learning_params::method}, {"n_jobs", &dict_learning_params::n_jobs}, {"callback", &dict_learning_params::callback}, {"verbose", &dict_learning_params::verbose}, {"random_state", &dict_learning_params::random_state}, {"return_n_iter", &dict_learning_params::return_n_iter}, {"positive_dict", &dict_learning_params::positive_dict}, {"positive_code", &dict_learning_params::positive_code}, {"method_max_iter", &dict_learning_params::method_max_iter}, {"device", &dict_learning_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
-/// Python: johnson_lindenstrauss_min_dim(n_samples, *, eps=0.1). Returns the number n_components.
-inline double johnson_lindenstrauss_min_dim(const johnson_lindenstrauss_min_dim_params &params = johnson_lindenstrauss_min_dim_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("johnson_lindenstrauss_min_dim");  // found once per process
+/// Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+/// Python: dict_learning(X, n_components, *, alpha, max_iter=100, tol=1e-08, method='lars', n_jobs=None, dict_init=None, code_init=None, callback=None, verbose=False, random_state=None, return_n_iter=False, positive_dict=False, positive_code=False, method_max_iter=1000, device=None). Returns the outputs by name: code (data), dictionary (data), errors (data), n_iter (data, when given).
+inline Outputs dict_learning(const Input &X, const Input &dict_init = Input(), const Input &code_init = Input(), const dict_learning_params &params = dict_learning_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("decomposition.dict_learning");  // found once per process
+    static const char *const names[] = {"X", "dict_init", "code_init"};
+    const Input arrays[] = {X, dict_init, code_init};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.scalar(std::size_t{0});
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
 }
 
+} // namespace decomposition
+
+namespace decomposition {
+
+/// The parameters of dict_learning_online (Python's names); a field left unset is not sent: the core's default applies.
+struct dict_learning_online_params {
+    std::optional<Value> n_components;  ///< int, default 2: The number of dictionary atoms.
+    std::optional<Value> alpha;  ///< float, default 1: The sparsity penalty (also the transform's).
+    std::optional<Value> max_iter;  ///< int, default 100: Most passes over the data.
+    std::optional<Value> return_code;  ///< bool, default True: Also return the code of the rows (the fitted transform of X).
+    std::optional<Value> callback;  ///< None, default None: None only: a Python callable cannot run inside the library.
+    std::optional<Value> batch_size;  ///< int, default 256: Rows per mini-batch.
+    std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> shuffle;  ///< bool, default True: Shuffle the rows before batching.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> method;  ///< str, default 'lars': The sparse coding solver of the fit and of the transform ('lasso_' + method).
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the starting dictionary and the shuffle. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> positive_dict;  ///< bool, default False: Keep the dictionary's entries non-negative.
+    std::optional<Value> positive_code;  ///< bool, default False: Keep the code's entries non-negative.
+    std::optional<Value> method_max_iter;  ///< int, default 1000: Most iterations of the sparse coding solver.
+    std::optional<Value> tol;  ///< float, default 0.001: Tolerance on the dictionary's change that stops early.
+    std::optional<Value> max_no_improvement;  ///< int or None, default 10: Mini-batches without improvement of the smoothed cost that stop early; None: no such stop.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<dict_learning_online_params>(*this, false, {{"n_components", &dict_learning_online_params::n_components}, {"alpha", &dict_learning_online_params::alpha}, {"max_iter", &dict_learning_online_params::max_iter}, {"return_code", &dict_learning_online_params::return_code}, {"callback", &dict_learning_online_params::callback}, {"batch_size", &dict_learning_online_params::batch_size}, {"verbose", &dict_learning_online_params::verbose}, {"shuffle", &dict_learning_online_params::shuffle}, {"n_jobs", &dict_learning_online_params::n_jobs}, {"method", &dict_learning_online_params::method}, {"random_state", &dict_learning_online_params::random_state}, {"positive_dict", &dict_learning_online_params::positive_dict}, {"positive_code", &dict_learning_online_params::positive_code}, {"method_max_iter", &dict_learning_online_params::method_max_iter}, {"tol", &dict_learning_online_params::tol}, {"max_no_improvement", &dict_learning_online_params::max_no_improvement}, {"device", &dict_learning_online_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+/// Python: dict_learning_online(X, n_components=2, *, alpha=1, max_iter=100, return_code=True, dict_init=None, callback=None, batch_size=256, verbose=False, shuffle=True, n_jobs=None, method='lars', random_state=None, positive_dict=False, positive_code=False, method_max_iter=1000, tol=0.001, max_no_improvement=10, device=None). Returns the outputs by name: code (data, when given), dictionary (data).
+inline Outputs dict_learning_online(const Input &X, const Input &dict_init = Input(), const dict_learning_online_params &params = dict_learning_online_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("decomposition.dict_learning_online");  // found once per process
+    static const char *const names[] = {"X", "dict_init"};
+    const Input arrays[] = {X, dict_init};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace decomposition
+
+namespace decomposition {
+
+/// The parameters of non_negative_factorization (Python's names); a field left unset is not sent: the core's default applies.
+struct non_negative_factorization_params {
+    std::optional<Value> n_components;  ///< int or str or None, default 'auto': The number of components; 'auto' takes it from W or H, else n_features; None: n_features.
+    std::optional<Value> init;  ///< str or None, default None: How W and H start (NMF's init); None: NMF's own rule.
+    std::optional<Value> update_H;  ///< bool, default True: True only: W and H are both fitted. W for a fixed H is NMF's transform.
+    std::optional<Value> solver;  ///< str, default 'cd': The numerical solver.
+    std::optional<Value> beta_loss;  ///< str, default 'frobenius': The divergence minimized.
+    std::optional<Value> tol;  ///< float, default 0.0001: Tolerance of the stopping condition.
+    std::optional<Value> max_iter;  ///< int, default 200: Most iterations.
+    std::optional<Value> alpha_W;  ///< float, default 0.0: The regularization of W.
+    std::optional<Value> alpha_H;  ///< float or str, default 'same': The regularization of H; 'same' takes alpha_W.
+    std::optional<Value> l1_ratio;  ///< float, default 0.0: The share of L1 in the regularization.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random start and the shuffle. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> shuffle;  ///< bool, default False: Randomize the order of the coordinates of the 'cd' solver.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<non_negative_factorization_params>(*this, false, {{"n_components", &non_negative_factorization_params::n_components}, {"init", &non_negative_factorization_params::init}, {"update_H", &non_negative_factorization_params::update_H}, {"solver", &non_negative_factorization_params::solver}, {"beta_loss", &non_negative_factorization_params::beta_loss}, {"tol", &non_negative_factorization_params::tol}, {"max_iter", &non_negative_factorization_params::max_iter}, {"alpha_W", &non_negative_factorization_params::alpha_W}, {"alpha_H", &non_negative_factorization_params::alpha_H}, {"l1_ratio", &non_negative_factorization_params::l1_ratio}, {"random_state", &non_negative_factorization_params::random_state}, {"verbose", &non_negative_factorization_params::verbose}, {"shuffle", &non_negative_factorization_params::shuffle}, {"device", &non_negative_factorization_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+/// Python: non_negative_factorization(X, W=None, H=None, n_components='auto', *, init=None, update_H=True, solver='cd', beta_loss='frobenius', tol=0.0001, max_iter=200, alpha_W=0.0, alpha_H='same', l1_ratio=0.0, random_state=None, verbose=0, shuffle=False, device=None). Returns the outputs by name: W (data), H (data), n_iter (data).
+inline Outputs non_negative_factorization(const Input &X, const Input &W = Input(), const Input &H = Input(), const non_negative_factorization_params &params = non_negative_factorization_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("decomposition.non_negative_factorization");  // found once per process
+    static const char *const names[] = {"X", "W", "H"};
+    const Input arrays[] = {X, W, H};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace decomposition
+
+namespace decomposition {
+
+/// The parameters of fastica (Python's names); a field left unset is not sent: the core's default applies.
+struct fastica_params {
+    std::optional<Value> n_components;  ///< int or None, default None: The number of components; None: min(n_samples, n_features). Read only when whitening.
+    std::optional<Value> algorithm;  ///< str, default 'parallel': Find the components together or one by one.
+    std::optional<Value> whiten;  ///< str or bool, default 'unit-variance': The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as whitened).
+    std::optional<Value> fun;  ///< str, default 'logcosh': The contrast function.
+    std::optional<Value> fun_args;  ///< dict or None, default None: None only (logcosh's alpha 1.0); FastICA takes fun_args.
+    std::optional<Value> max_iter;  ///< int, default 200: Most iterations.
+    std::optional<Value> tol;  ///< float, default 0.0001: The tolerance on the unmixing matrix's change.
+    std::optional<Value> whiten_solver;  ///< str, default 'svd': Accepted for scikit-learn compatibility; the whitening uses one solver (FastICA's).
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the starting unmixing matrix. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> return_X_mean;  ///< bool, default False: Also return the feature means.
+    std::optional<Value> compute_sources;  ///< bool, default True: Return the sources (else None).
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fastica_params>(*this, false, {{"n_components", &fastica_params::n_components}, {"algorithm", &fastica_params::algorithm}, {"whiten", &fastica_params::whiten}, {"fun", &fastica_params::fun}, {"fun_args", &fastica_params::fun_args}, {"max_iter", &fastica_params::max_iter}, {"tol", &fastica_params::tol}, {"whiten_solver", &fastica_params::whiten_solver}, {"random_state", &fastica_params::random_state}, {"return_X_mean", &fastica_params::return_X_mean}, {"compute_sources", &fastica_params::compute_sources}, {"return_n_iter", &fastica_params::return_n_iter}, {"device", &fastica_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+/// Python: fastica(X, n_components=None, *, algorithm='parallel', whiten='unit-variance', fun='logcosh', fun_args=None, max_iter=200, tol=0.0001, w_init=None, whiten_solver='svd', random_state=None, return_X_mean=False, compute_sources=True, return_n_iter=False, device=None). Returns the outputs by name: K (data), W (data), S (data), X_mean (data, when given), n_iter (data, when given).
+inline Outputs fastica(const Input &X, const Input &w_init = Input(), const fastica_params &params = fastica_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("decomposition.fastica");  // found once per process
+    static const char *const names[] = {"X", "w_init"};
+    const Input arrays[] = {X, w_init};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace decomposition
 
 namespace diagnostics {
 
@@ -4028,6 +4449,204 @@ inline AnyArray expm_multiply(const Input &A, const Input &B, const Input &u = I
 
 } // namespace linalg
 
+namespace linalg {
+
+/// The parameters of lu_factor (Python's names); a field left unset is not sent: the core's default applies.
+struct lu_factor_params {
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lu_factor_params>(*this, false, {{"numeric_mode", &lu_factor_params::numeric_mode}, {"device", &lu_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+/// Python: lu_factor(a, *, numeric_mode=None, device=None). Returns the outputs by name: lu (data), piv (data), singular (data), pair (data), a (data, when given).
+inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_factor_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.lu_factor");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of lu_solve (Python's names); a field left unset is not sent: the core's default applies.
+struct lu_solve_params {
+    std::optional<Value> lu_and_piv;  ///< int or None, default None: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
+    std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
+    std::optional<Value> trans;  ///< int or float or bool, default 0: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lu_solve_params>(*this, false, {{"lu_and_piv", &lu_solve_params::lu_and_piv}, {"pair", &lu_solve_params::pair}, {"trans", &lu_solve_params::trans}, {"numeric_mode", &lu_solve_params::numeric_mode}, {"device", &lu_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+/// Python: lu_solve(lu_and_piv=None, b, *, lu=None, piv=None, a=None, pair=0, trans=0, numeric_mode=None, device=None). Returns the array x (F32 [...]).
+inline AnyArray lu_solve(const Input &b, const Input &lu = Input(), const Input &piv = Input(), const Input &a = Input(), const lu_solve_params &params = lu_solve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.lu_solve");  // found once per process
+    static const char *const names[] = {"b", "lu", "piv", "a"};
+    const Input arrays[] = {b, lu, piv, a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of solve (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_params {
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<solve_params>(*this, false, {{"numeric_mode", &solve_params::numeric_mode}, {"device", &solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+/// Python: solve(a, b, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), singular (data).
+inline Outputs solve(const Input &a, const Input &b, const solve_params &params = solve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.solve");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of lstsq (Python's names); a field left unset is not sent: the core's default applies.
+struct lstsq_params {
+    std::optional<Value> rcond;  ///< float or None, default None: Relative cutoff for small singular values; None is float32 epsilon times max(M, N).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lstsq_params>(*this, false, {{"rcond", &lstsq_params::rcond}, {"numeric_mode", &lstsq_params::numeric_mode}, {"device", &lstsq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+/// Python: lstsq(a, b, rcond=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), residuals (data), rank (data), s (data).
+inline Outputs lstsq(const Input &a, const Input &b, const lstsq_params &params = lstsq_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.lstsq");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of solve_triangular (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_triangular_params {
+    std::optional<Value> trans;  ///< int or str, default 0: The system: 0 or 'N' a x = b; 1 or 'T' a^T x = b; 2 or 'C' a^H x = b (a^T x = b for a real a).
+    std::optional<Value> lower;  ///< bool, default False: Read a's lower triangle; the default reads the upper one.
+    std::optional<Value> unit_diagonal;  ///< bool, default False: Take a's diagonal as ones; it is not read.
+    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written (x is a new array).
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a or b before solving; False skips the check, as SciPy's does (a NaN propagates into x).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<solve_triangular_params>(*this, false, {{"trans", &solve_triangular_params::trans}, {"lower", &solve_triangular_params::lower}, {"unit_diagonal", &solve_triangular_params::unit_diagonal}, {"overwrite_b", &solve_triangular_params::overwrite_b}, {"check_finite", &solve_triangular_params::check_finite}, {"device", &solve_triangular_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. a is (M, M) or a stack (..., M, M); b is (M,) or (M, N), or a stack (..., M, N) (b's last two extents are its core when it has two or more), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].
+/// Python: solve_triangular(a, b, trans=0, lower=False, unit_diagonal=False, overwrite_b=False, check_finite=True, *, device=None). Returns the array x (F32 None).
+inline AnyArray solve_triangular(const Input &a, const Input &b, const solve_triangular_params &params = solve_triangular_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.solve_triangular");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of cholesky (Python's names); a field left unset is not sent: the core's default applies.
+struct cholesky_params {
+    std::optional<Value> lower;  ///< bool, default False: Answer the lower factor L (a = L L^T) from a's lower triangle; the default answers U (a = U^T U) from the upper one.
+    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (a NaN that reaches a pivot is then the not-positive-definite LinAlgError, and a NaN in the answer stays NaN).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cholesky_params>(*this, false, {{"lower", &cholesky_params::lower}, {"overwrite_a", &cholesky_params::overwrite_a}, {"check_finite", &cholesky_params::check_finite}, {"device", &cholesky_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cholesky factor of a symmetric positive-definite matrix (scipy.linalg.cholesky): the upper-triangular U with a = U^T U (the default), or the lower-triangular L with a = L L^T when lower is true; the other triangle of the answer is zero. Only the triangle `lower` names is read. A stack (..., M, M) is factored matrix by matrix. The factorization is the Cholesky estimator's, with no ridge added, so it is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN, ValueError when its last two extents differ. Example: cholesky([[4, 2], [2, 5]]) is [[2, 1], [0, 2]] and cholesky([[4, 2], [2, 5]], lower=True) is [[2, 0], [1, 2]].
+/// Python: cholesky(a, lower=False, overwrite_a=False, check_finite=True, *, device=None). Returns the array c (F32 None).
+inline AnyArray cholesky(const Input &a, const cholesky_params &params = cholesky_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.cholesky");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of cho_factor (Python's names); a field left unset is not sent: the core's default applies.
+struct cho_factor_params {
+    std::optional<Value> lower;  ///< bool, default False: Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U).
+    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cho_factor_params>(*this, false, {{"lower", &cho_factor_params::lower}, {"overwrite_a", &cho_factor_params::overwrite_a}, {"check_finite", &cho_factor_params::check_finite}, {"device", &cho_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cholesky factor of a symmetric positive-definite matrix for cho_solve (scipy.linalg.cho_factor): returns (c, lower), c holding U (a = U^T U, the default) or L (a = L L^T, lower true) in its triangle. Pass the pair to cho_solve. The factorization is the Cholesky estimator's, with no ridge added. Differences from SciPy: c is float32 and its other triangle is always zero (SciPy's with overwrite_a=False), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN. Example: cho_factor([[4, 2], [2, 5]]) is ([[2, 1], [0, 2]], False).
+/// Python: cho_factor(a, lower=False, overwrite_a=False, check_finite=True, *, device=None). Returns the outputs by name: c (data), lower (data).
+inline Outputs cho_factor(const Input &a, const cho_factor_params &params = cho_factor_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.cho_factor");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of cho_solve (Python's names); a field left unset is not sent: the core's default applies.
+struct cho_solve_params {
+    std::optional<Value> lower;  ///< bool, default False: cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower).
+    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written (x is a new array).
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in b or c before solving; False skips the check, as SciPy's does (a NaN propagates into x).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cho_solve_params>(*this, false, {{"lower", &cho_solve_params::lower}, {"overwrite_b", &cho_solve_params::overwrite_b}, {"check_finite", &cho_solve_params::check_finite}, {"device", &cho_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].
+/// Python: cho_solve(c, b, lower=False, overwrite_b=False, check_finite=True, *, device=None). Returns the array x (F32 None).
+inline AnyArray cho_solve(const Input &c, const Input &b, const cho_solve_params &params = cho_solve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.cho_solve");  // found once per process
+    static const char *const names[] = {"c", "b"};
+    const Input arrays[] = {c, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
 namespace linalg_fast {
 
 /// Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
@@ -4588,6 +5207,71 @@ inline double trustworthiness(const Input &X, const Input &X_embedded, const tru
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
     return answer.scalar(std::size_t{0});
+}
+
+} // namespace manifold
+
+namespace manifold {
+
+/// The parameters of locally_linear_embedding (Python's names); a field left unset is not sent: the core's default applies.
+struct locally_linear_embedding_params {
+    std::optional<Value> n_neighbors;  ///< int, required: Neighbors of each row.
+    std::optional<Value> n_components;  ///< int, required: Dimensions of the embedding.
+    std::optional<Value> reg;  ///< float, default 0.001: Regularization of the local weights.
+    std::optional<Value> eigen_solver;  ///< str, default 'auto': The eigen-solver (LocallyLinearEmbedding's eigen_solver: a value it does not run is refused by it in words).
+    std::optional<Value> tol;  ///< float, default 1e-06: Tolerance of the eigen-solver.
+    std::optional<Value> max_iter;  ///< int, default 100: Most iterations of the eigen-solver.
+    std::optional<Value> method;  ///< str, default 'standard': The embedding variant.
+    std::optional<Value> hessian_tol;  ///< float, default 0.0001: Tolerance of method='hessian'.
+    std::optional<Value> modified_tol;  ///< float, default 1e-12: Tolerance of method='modified'.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the eigen-solver's start. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<locally_linear_embedding_params>(*this, false, {{"n_neighbors", &locally_linear_embedding_params::n_neighbors}, {"n_components", &locally_linear_embedding_params::n_components}, {"reg", &locally_linear_embedding_params::reg}, {"eigen_solver", &locally_linear_embedding_params::eigen_solver}, {"tol", &locally_linear_embedding_params::tol}, {"max_iter", &locally_linear_embedding_params::max_iter}, {"method", &locally_linear_embedding_params::method}, {"hessian_tol", &locally_linear_embedding_params::hessian_tol}, {"modified_tol", &locally_linear_embedding_params::modified_tol}, {"random_state", &locally_linear_embedding_params::random_state}, {"n_jobs", &locally_linear_embedding_params::n_jobs}, {"device", &locally_linear_embedding_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+/// Python: locally_linear_embedding(X, *, n_neighbors, n_components, reg=0.001, eigen_solver='auto', tol=1e-06, max_iter=100, method='standard', hessian_tol=0.0001, modified_tol=1e-12, random_state=None, n_jobs=None, device=None). Returns the outputs by name: Y (data), squared_error (data).
+inline Outputs locally_linear_embedding(const Input &X, const locally_linear_embedding_params &params = locally_linear_embedding_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("manifold.locally_linear_embedding");  // found once per process
+    static const char *const names[] = {"X"};
+    const Input arrays[] = {X};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace manifold
+
+namespace manifold {
+
+/// The parameters of smacof (Python's names); a field left unset is not sent: the core's default applies.
+struct smacof_params {
+    std::optional<Value> metric;  ///< bool, default True: Metric SMACOF; False the non-metric (ordinal) variant (MDS's metric_mds).
+    std::optional<Value> n_components;  ///< int, default 2: Dimensions of the embedding.
+    std::optional<Value> n_init;  ///< int, default 1: Runs from different starts; the lowest stress is kept (one run when init is given).
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
+    std::optional<Value> max_iter;  ///< int, default 300: Most iterations of one run.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+    std::optional<Value> eps;  ///< float, default 1e-06: Relative tolerance on the stress that declares convergence.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random starts. None (the default) is the fixed seed 0, so an unseeded call gives the same answer on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of the best run.
+    std::optional<Value> normalized_stress;  ///< bool or str, default 'auto': Report the stress normalized (Stress-1); 'auto' normalizes for the non-metric variant only (MDS's normalized_stress).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<smacof_params>(*this, false, {{"metric", &smacof_params::metric}, {"n_components", &smacof_params::n_components}, {"n_init", &smacof_params::n_init}, {"n_jobs", &smacof_params::n_jobs}, {"max_iter", &smacof_params::max_iter}, {"verbose", &smacof_params::verbose}, {"eps", &smacof_params::eps}, {"random_state", &smacof_params::random_state}, {"return_n_iter", &smacof_params::return_n_iter}, {"normalized_stress", &smacof_params::normalized_stress}, {"device", &smacof_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+/// Python: smacof(dissimilarities, *, metric=True, n_components=2, init=None, n_init=1, n_jobs=None, max_iter=300, verbose=0, eps=1e-06, random_state=None, return_n_iter=False, normalized_stress='auto', device=None). Returns the outputs by name: X (data), stress (data), n_iter (data, when given).
+inline Outputs smacof(const Input &dissimilarities, const Input &init = Input(), const smacof_params &params = smacof_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("manifold.smacof");  // found once per process
+    static const char *const names[] = {"dissimilarities", "init"};
+    const Input arrays[] = {dissimilarities, init};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
 }
 
 } // namespace manifold
@@ -10065,6 +10749,27 @@ inline AnyArray add_dummy_feature(const Input &X, const add_dummy_feature_params
 
 } // namespace preprocessing
 
+namespace random_projection {
+
+/// The parameters of johnson_lindenstrauss_min_dim (Python's names); a field left unset is not sent: the core's default applies.
+struct johnson_lindenstrauss_min_dim_params {
+    std::optional<Value> n_samples;  ///< int or float or bool, required: Number of samples, greater than zero.
+    std::optional<Value> eps;  ///< float or int or bool, default 0.1: Maximum distortion, strictly between 0 and 1.
+    detail::Pack pack() const { return detail::pack_fields<johnson_lindenstrauss_min_dim_params>(*this, false, {{"n_samples", &johnson_lindenstrauss_min_dim_params::n_samples}, {"eps", &johnson_lindenstrauss_min_dim_params::eps}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.
+/// Python: johnson_lindenstrauss_min_dim(n_samples, *, eps=0.1). Returns the number n_components.
+inline double johnson_lindenstrauss_min_dim(const johnson_lindenstrauss_min_dim_params &params = johnson_lindenstrauss_min_dim_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("random_projection.johnson_lindenstrauss_min_dim");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.scalar(std::size_t{0});
+}
+
+} // namespace random_projection
+
 namespace verification {
 
 /// The parameters of recipe (Python's names); a field left unset is not sent: the core's default applies.
@@ -12028,6 +12733,74 @@ inline Outputs long_frame(const Input &values_, const Input &bins, const Keyword
 
 } // namespace single_cell
 } // namespace adapters
+
+namespace special {
+
+/// The parameters of logsumexp (Python's names); a field left unset is not sent: the core's default applies.
+struct logsumexp_params {
+    std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes over which the sum is taken. None (the default) sums every element; negative axes count from the end.
+    std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
+    std::optional<Value> return_sign;  ///< bool, default False: If True, return (res, sgn): res the log of the absolute value of the sum, sgn its sign (+1, 0 or -1). If False, a negative sum gives NaN.
+    detail::Pack pack() const { return detail::pack_fields<logsumexp_params>(*this, false, {{"axis", &logsumexp_params::axis}, {"keepdims", &logsumexp_params::keepdims}, {"return_sign", &logsumexp_params::return_sign}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
+/// Python: logsumexp(a, axis=None, b=None, keepdims=False, return_sign=False). Returns the outputs by name: res (data), sgn (data, when given).
+inline Outputs logsumexp(const Input &a, const Input &b = Input(), const logsumexp_params &params = logsumexp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.logsumexp");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of softmax (Python's names); a field left unset is not sent: the core's default applies.
+struct softmax_params {
+    std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes to compute values along. None (the default) computes the softmax over the entire array.
+    detail::Pack pack() const { return detail::pack_fields<softmax_params>(*this, false, {{"axis", &softmax_params::axis}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332].
+/// Python: softmax(x, axis=None). Returns the array s (F32 [...]).
+inline AnyArray softmax(const Input &x, const softmax_params &params = softmax_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.softmax");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of log_softmax (Python's names); a field left unset is not sent: the core's default applies.
+struct log_softmax_params {
+    std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes to compute values along. None (the default) computes over the entire array.
+    detail::Pack pack() const { return detail::pack_fields<log_softmax_params>(*this, false, {{"axis", &log_softmax_params::axis}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
+/// Python: log_softmax(x, axis=None). Returns the array s (F32 [...]).
+inline AnyArray log_softmax(const Input &x, const log_softmax_params &params = log_softmax_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.log_softmax");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace special
 
 
 /// The parameters of mannwhitneyu (Python's names); a field left unset is not sent: the core's default applies.

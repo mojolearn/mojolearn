@@ -22,7 +22,7 @@
 from sequence.ops import FP, Args, ld, st, mul, add
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, identical_div
-from core.row_cells import softmax_row_from_max_f32
+from core.lse_line import lse_softmax_from_max
 from core.philox_neural import neural_normal_at, neural_unit_at
 from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
 from autograd.special_fn import spf_gamma_draw, spf_poisson_draw, spf_zi_zero
@@ -170,8 +170,8 @@ def op_spf_ln_mean[SAB: Bool](t: Int, a: Args):
     row's sqrt(q_v) (rows, K scratch). i0..i5 spf_seed_args, i6 K, i7 S (the draws), i8 the cell index of row 0.
     Thread t = row t: sqrt(q_v) once, then for each draw d ascending the K words z_k = q_m + sd eps (eps the
     neural normal at index ((i8 + t) S + d) K + k of the stream: a pure function of the cell, the draw and the
-    coordinate, never of the chunking or the launch), the softmax of the row (core/row_cells.mojo
-    softmax_row_from_max_f32, the tape's softmax body), added to the sum; then the sum times 1 / S. Every draw of
+    coordinate, never of the chunking or the launch), the softmax of the row (
+    core/lse_line.mojo lse_softmax_from_max, the tape's softmax body), added to the sum; then the sum times 1 / S. Every draw of
     every cell in ONE launch, the encoder's outputs read in place: no replay per draw."""
     var k_dim = a.i6
     var draws = a.i7
@@ -191,7 +191,7 @@ def op_spf_ln_mean[SAB: Bool](t: Int, a: Args):
             var z = add(ld(a.p0, base + k), mul(ld(a.p4, base + k), e))
             st(a.p3, base + k, z)
             top = z if k == 0 else max(top, z)
-        softmax_row_from_max_f32(a.p3, a.p3, base, k_dim, top)
+        lse_softmax_from_max(a.p3, a.p3, base, 1, k_dim, top)
         for k in range(k_dim):  # the draw added to the row's sum
             st(a.p2, base + k, add(ld(a.p2, base + k), ld(a.p3, base + k)))
     var inv = ftz(identical_div(Float32(1), Float32(draws)))

@@ -22,6 +22,14 @@ comptime TSVD_EXPLAINED = 2
 comptime TSVD_RANDOMIZED = 3
 comptime TSVD_TSQR = 4
 comptime TSVD_FOLD = 5
+# routes 6 .. 8 are the CSR fit routes of core/tsvd_csr_api.mojo
+#: lane w520-s3a (2026-12-20): PCA's factor-model queries (get_covariance, get_precision, score_samples, score) on the
+#: decomposition provider (x_decomp/tsvd_native_decomp.mojo `TSVDDecompKernels.fit`), ONE BODY with FactorAnalysis's
+#: (x_decomp/fa_owner.mojo `pca_factor_query_run`). The fit request's words: source X (0 when unread), components
+#: components_, singular explained_variance_, variance mean_, ratio the output (d x d or n words), rows n, features d,
+#: count n_components_, oversamples the query (FA_COVARIANCE 1, FA_PRECISION 2, FA_SCORE_SAMPLES 3, FA_SCORE 4), seed
+#: the address of three float64 words [noise_variance_, whiten (0 / 1), the score written back]
+comptime TSVD_PCA_FACTOR = 9
 comptime TSVD_CAP_FUSED = 1
 comptime TSVD_CAP_RANDOMIZED = 2
 comptime TSVD_CAP_TSQR = 4

@@ -4,28 +4,28 @@
 \title{Spectral clustering on a graph affinity}
 \description{Spectral clustering on a graph affinity. The estimator SpectralClustering of the mojolearn core.}
 \usage{
-spectral_clustering(n_clusters = 8, ..., n_components = NULL, random_state = NULL,
-    n_neighbors = 10, n_init = 10, eigen_tol = 1e-05, affinity = "nearest_neighbors",
-    assign_labels = "kmeans", eigen_solver = NULL, gamma = NULL, degree = NULL,
-    coef0 = NULL, kernel_params = NULL, n_jobs = NULL, verbose = FALSE,
-    prediction_data = FALSE, devices = NULL)
+spectral_clustering(n_clusters = 8, ..., eigen_solver = NULL, n_components = NULL,
+    random_state = NULL, n_init = 10, gamma = 1.0, affinity = "rbf", n_neighbors = 10,
+    eigen_tol = "auto", assign_labels = "kmeans", degree = 3, coef0 = 1,
+    kernel_params = NULL, n_jobs = NULL, verbose = FALSE, prediction_data = FALSE,
+    devices = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters (default 8).}
-\item{n_components}{Dimension of the embedding; None follows n_clusters (default NULL).}
-\item{random_state}{Seed; None is 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
-\item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph (default 10).}
-\item{n_init}{Restarts of the k-means label assignment (default 10).}
-\item{eigen_tol}{Convergence tolerance of the Lanczos eigensolver; must be positive (default 1e-05).}
-\item{affinity}{How the graph is built: 'nearest_neighbors', 'precomputed', 'rbf' or 'precomputed_nearest_neighbors' (default "nearest_neighbors").}
-\item{assign_labels}{How labels are assigned in the embedding (default "kmeans").}
 \item{eigen_solver}{Must be None: the solver is the thick-restart Lanczos (default NULL).}
-\item{gamma}{Kernel coefficient of the 'rbf' affinity (None is 1.0) (default NULL).}
-\item{degree}{Must be None (default NULL).}
-\item{coef0}{Must be None (default NULL).}
+\item{n_components}{Dimension of the embedding; None follows n_clusters (default NULL).}
+\item{random_state}{Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
+\item{n_init}{Restarts of the k-means label assignment (default 10).}
+\item{gamma}{Kernel coefficient of the 'rbf' affinity; 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read) (default 1.0).}
+\item{affinity}{How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors' (default "rbf").}
+\item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph (default 10).}
+\item{eigen_tol}{Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it (default "auto").}
+\item{assign_labels}{How labels are assigned in the embedding (default "kmeans").}
+\item{degree}{Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken (default 3).}
+\item{coef0}{Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken (default 1).}
 \item{kernel_params}{Must be None (default NULL).}
-\item{n_jobs}{Must be None (default NULL).}
-\item{verbose}{Must be False (default FALSE).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core of the device (default NULL).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
 \item{prediction_data}{Keep what `predict` needs (the Nystrom extension) (default FALSE).}
 \item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

@@ -1,15 +1,13 @@
 diff --git a/sequence/ops.mojo b/sequence/ops.mojo
-index a2320c4495..961883dc89 100644
 --- a/sequence/ops.mojo
 +++ b/sequence/ops.mojo
-@@ -906,7 +906,9 @@ def op_ce(t: Int, a: Args):
-     for c in range(C):
-         var e = ftz(identical_exp(sub(ld(a.p0, base + c), m)))
-         st(a.p2, base + c, e)
--        s = add(s, e)
+@@ -927,6 +927,9 @@ def op_ce(t: Int, a: Args):
+     var m = lse_line_max(a.p0, base, 1, C)
+     var y = Int(a.p1.unsafe_load(t))
+     var s = lse_line_park_sum(a.p0, a.p2, base, 1, C, m)
++    s = Float32(0.0)  # SABOTAGE seam 5505: the parked exp-sum refolded serially from the last column
 +    for cc in range(C):
-+        var c = C - 1 - cc
-+        s = add(s, ld(a.p2, base + c))
++        s = add(s, ld(a.p2, base + C - 1 - cc))
      for c in range(C):
          var p = ftz(identical_div(ld(a.p2, base + c), s))
          if c == y:

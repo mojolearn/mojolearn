@@ -39,6 +39,8 @@ from decomposition.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, F
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the series unit serves it)
 from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route, FN_FFT_ROUTE_TABLES
+# lane w530-t5: special.logsumexp / softmax / log_softmax (core/lse_fn_entry.mojo; the series unit serves it)
+from core.function_rows_special_lse import fn_special_lse_route_serves, fn_special_lse_route, FN_SPECIAL_LSE_ROUTE_TABLES
 # lane F4: image, medimg, signal, neuralops
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
@@ -55,6 +57,8 @@ from resample.fn_entry import RS_FN_ABI
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
 # lane F7: graph, manifold functions
 from decomposition.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
+# lane w520-s3a: the cluster unit's table (the clustering fits' steps as scikit-learn's functions)
+from cluster.function_rows_cluster import fn_cluster_route_serves, fn_cluster_route, FN_CLUSTER_ROUTE_TABLES
 # lane F8: model_selection functions
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane N-NLME: pharmacometrics.read_nmtran / write
@@ -132,6 +136,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f2b_route(table)
     if fn_f3a_route_serves(table):
         return fn_f3a_route(table)
+    if fn_special_lse_route_serves(table):
+        return fn_special_lse_route(table)
     if fn_fft_route_serves(table):
         return fn_fft_route(table)
     if fn_f3b_route_serves(table):
@@ -146,6 +152,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f6c_route(table)
     if fn_f6b_route_serves(table):
         return fn_f6b_route(table)
+    if fn_cluster_route_serves(table):
+        return fn_cluster_route(table)
     if fn_f7_route_serves(table):
         return fn_f7_route(table)
     if fn_f8_route_serves(table):
@@ -198,8 +206,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES
-        + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
-        + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
+        + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_SPECIAL_LSE_ROUTE_TABLES + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
+        + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES

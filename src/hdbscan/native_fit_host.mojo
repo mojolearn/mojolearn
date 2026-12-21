@@ -8,6 +8,7 @@ from hdbscan.hdbscan_fit_api import HDBSCAN_FIT_ABI, HdbscanFitRequest, HdbscanF
 from hdbscan.native_fit_dispatch import HdbscanFitBackend, hdbscan_fit_dispatch
 from hdbscan.host.hdbscan_door_host_impl import hdbscan_fit_host_run, prediction_data_host_run
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from hdbscan.impl.centers import hdbscan_centers_host  # lane w520-s3a
 
 
 struct HdbscanFitHostBackend(HdbscanFitBackend):
@@ -47,6 +48,12 @@ struct HdbscanFitHostBackend(HdbscanFitBackend):
             edges, rows, condensed, state.labels, state.inverse, clusters,
             f32_ptr(deaths), i32_ptr(selected), i32_ptr(Int(state.exemplars.unsafe_ptr())),
             i32_ptr(offsets), i32_ptr(index_into))
+
+    @staticmethod
+    def centers(x: Int, labels: Int, probabilities: Int, rows: Int, features: Int, clusters: Int,
+        centroids: Int, medoids: Int) raises:
+        # lane w520-s3a: store_centers on the host column, the same bodies as the device kernels
+        hdbscan_centers_host(x, labels, probabilities, rows, features, clusters, centroids, medoids)
 
 
 def hdbscan_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

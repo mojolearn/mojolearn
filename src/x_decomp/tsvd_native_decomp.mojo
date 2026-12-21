@@ -17,6 +17,11 @@ from x_decomp.tsvd_native_api import (
     TSVDQueryRequest, tsvd_native_dispatch,
 )
 from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
+# lane w520-s3a: PCA's factor-model queries (TSVD_PCA_FACTOR), FactorAnalysis's body with the column's decomp routes
+from x_decomp.tsvd_native_api import TSVD_PCA_FACTOR
+from x_decomp.fa_owner import pca_factor_query_run, FA_SCORE, FA_SCORE_SAMPLES
+from x_decomp.decomp_owner_host import HostDecomp
+from x_decomp.decomp_owner_dev import DevDecomp
 
 
 def _decomp_pointer(address: Int) raises -> F32Ptr:
@@ -28,6 +33,34 @@ def _decomp_pointer(address: Int) raises -> F32Ptr:
 def _decomp_dimension(value: Int) raises:
     if value < 0 or value > 2147483647:
         raise Error("x_decomp: dimension out of range")
+
+
+def _pca_factor[E: Exec, D: RDev, RES: Bool](r: TSVDFitRequest) raises:
+    """TSVD_PCA_FACTOR (x_decomp/tsvd_native_api.mojo, the request's words): PCA's get_covariance, get_precision,
+    score_samples or score through FactorAnalysis's query body (`pca_factor_query_run`), with the column's decomp
+    routes (DevDecomp on a GPU column, HostDecomp on the CPU column: the routes FactorAnalysis's own x_decomp table
+    instantiates). Once per query."""
+    _decomp_dimension(r.rows)
+    _decomp_dimension(r.features)
+    _decomp_dimension(r.count)
+    if r.seed == 0:
+        raise Error("x_decomp: PCA factor query: null scalar words")
+    var op = r.oversamples
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=r.seed)
+    var cp = _decomp_pointer(r.components)
+    var vp = _decomp_pointer(r.singular)
+    var mp = _decomp_pointer(r.variance)
+    # the score writes no output buffer (its value comes back in words[2]); X is unread by the two matrix queries
+    var out = _decomp_pointer(r.ratio) if op != FA_SCORE else cp
+    var xp = _decomp_pointer(r.source) if op == FA_SCORE_SAMPLES or op == FA_SCORE else cp
+    var answer = Float64(0)
+    comptime if RES:
+        answer = pca_factor_query_run[E, D, RES, DevDecomp](op, xp, r.rows, r.features, r.count, cp, vp, mp,
+                                                            words[0], words[1] != 0.0, out)
+    else:
+        answer = pca_factor_query_run[E, D, RES, HostDecomp](op, xp, r.rows, r.features, r.count, cp, vp, mp,
+                                                             words[0], words[1] != 0.0, out)
+    words[2] = answer
 
 
 struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):
@@ -55,6 +88,11 @@ struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):
             # routes run exactly the compares they ran before.
             if r.route == TSVD_CSR_FIT or r.route == TSVD_CSR_PROJECT or r.route == TSVD_CSR_COV:
                 return tsvd_csr_fit[Self.E, Self.D, Self.RES](r)
+            if r.route == TSVD_PCA_FACTOR:
+                # lane w520-s3a: PCA's factor-model queries, FactorAnalysis's body (inside the refusal branch: the
+                # randomized and TSQR routes run exactly the compares they ran before)
+                _pca_factor[Self.E, Self.D, Self.RES](r)
+                return TSVDFitResult(0, 0)
             raise Error("TruncatedSVD decomposition provider does not provide this fit route")
         if r.route == TSVD_TSQR and not Self.RES:
             raise Error("TruncatedSVD host decomposition provider does not provide TSQR components")

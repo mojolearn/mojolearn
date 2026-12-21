@@ -275,10 +275,10 @@ functions_linalg.py	fn-linalg-qr	linalg.qr r / reduced / complete tall, raw and 
 functions_linalg.py	fn-linalg-eigh	linalg.eigh lower and UPLO=U; w, v	identity.fn-linalg-eigh,linalg.eigh	NEW	UPLO=U added
 functions_linalg.py	fn-linalg-svd	linalg.svd thin tall, full wide, compute_uv=False; U, S, Vh	identity.fn-linalg-svd,linalg.svd	NEW	thin (TSQR) added; full is the own lane; compute_uv=False not carried
 functions_linalg.py	fn-linalg-svdvals	linalg.svdvals tall and wide; values	linalg.svdvals	EXISTING	default call, fixture only (shape)
-functions_linalg.py	fn-lstsq	lstsq vector and matrix right-hand side; x, residuals, rank, s	identity.fn-lstsq,lstsq	NEW	matrix b added; vector is the own lane
-functions_linalg.py	fn-solve	solve vector and matrix right-hand side; x	identity.fn-solve,solve	NEW	matrix b added
-functions_linalg.py	fn-lu-factor	lu_factor of a nonsingular 10x10; lu, piv	lu_factor	EXISTING	default call, fixture only
-functions_linalg.py	fn-lu-solve	lu_solve vector, matrix, trans=1; x	identity.fn-lu-solve,lu_solve	NEW	trans=1 with matrix b added
+functions_linalg.py	fn-lstsq	lstsq vector and matrix right-hand side; x, residuals, rank, s	identity.fn-linalg-lstsq,linalg.lstsq	NEW	matrix b added; vector is the own lane (lane w530-t6: moved into linalg)
+functions_linalg.py	fn-solve	solve vector and matrix right-hand side; x	identity.fn-linalg-solve,linalg.solve	NEW	matrix b added (lane w530-t6: moved into linalg)
+functions_linalg.py	fn-lu-factor	lu_factor of a nonsingular 10x10; lu, piv	linalg.lu_factor	EXISTING	default call, fixture only (lane w530-t6: moved into linalg)
+functions_linalg.py	fn-lu-solve	lu_solve vector, matrix, trans=1; x	identity.fn-linalg-lu-solve,linalg.lu_solve	NEW	trans=1 with matrix b added (lane w530-t6: moved into linalg)
 functions_linalg.py	fn-randomized-svd	randomized_svd k3 seed 0, k2 n_iter 2 seed 1; U, s, Vt	identity.fn-randomized-svd,randomized_svd	NEW	k2 n_iter 2 added
 functions_linalg.py	fn-sparse-encode	sparse_encode threshold, lasso_cd (max_iter 30), omp; code	identity.fn-sparse-encode,sparse_encode	NEW	lasso_cd added; threshold is the own lane; omp not carried
 functions_metrics.py	fn-metrics-accuracy-score	metrics.accuracy_score default and normalize=False+sample_weight; score	identity.fn-metrics-accuracy-score,metrics.accuracy_score	NEW	weighted count added; every metric lane's GPU resident() store-hit check is a device pair: covered by the column

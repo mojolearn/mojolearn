@@ -6593,7 +6593,7 @@
    "fixture": "test_parity_device_words.py:250-326 (archive) lu_factor(ones (2, 2) float32) device words (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "lu_factor",
+     "function": "linalg.lu_factor",
      "values": [
       {
        "key": "device",
@@ -6622,7 +6622,7 @@
      }
     },
     {
-     "function": "lu_factor",
+     "function": "linalg.lu_factor",
      "values": [
       {
        "key": "device",
@@ -6651,7 +6651,7 @@
      }
     },
     {
-     "function": "lu_factor",
+     "function": "linalg.lu_factor",
      "values": [
       {
        "key": "device",
@@ -6680,7 +6680,7 @@
      }
     },
     {
-     "function": "lu_factor",
+     "function": "linalg.lu_factor",
      "values": [
       {
        "key": "device",
@@ -6723,7 +6723,7 @@
    "fixture": "test_parity_device_words.py:250-326 (archive) solve(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "solve",
+     "function": "linalg.solve",
      "values": [
       {
        "key": "device",
@@ -6766,7 +6766,7 @@
      }
     },
     {
-     "function": "solve",
+     "function": "linalg.solve",
      "values": [
       {
        "key": "device",
@@ -6809,7 +6809,7 @@
      }
     },
     {
-     "function": "solve",
+     "function": "linalg.solve",
      "values": [
       {
        "key": "device",
@@ -6852,7 +6852,7 @@
      }
     },
     {
-     "function": "solve",
+     "function": "linalg.solve",
      "values": [
       {
        "key": "device",
@@ -6909,7 +6909,7 @@
    "fixture": "test_parity_device_words.py:250-326 (archive) lstsq(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "lstsq",
+     "function": "linalg.lstsq",
      "values": [
       {
        "key": "device",
@@ -6952,7 +6952,7 @@
      }
     },
     {
-     "function": "lstsq",
+     "function": "linalg.lstsq",
      "values": [
       {
        "key": "device",
@@ -6995,7 +6995,7 @@
      }
     },
     {
-     "function": "lstsq",
+     "function": "linalg.lstsq",
      "values": [
       {
        "key": "device",
@@ -7038,7 +7038,7 @@
      }
     },
     {
-     "function": "lstsq",
+     "function": "linalg.lstsq",
      "values": [
       {
        "key": "device",
@@ -7095,7 +7095,7 @@
    "fixture": "test_parity_device_words.py:250-326 (archive) randomized_svd(ones (2, 2) float32, 1) device words (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7129,7 +7129,7 @@
      }
     },
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7163,7 +7163,7 @@
      }
     },
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7197,7 +7197,7 @@
      }
     },
     {
-     "function": "randomized_svd",
+     "function": "decomposition.randomized_svd",
      "values": [
       {
        "key": "n_components",
@@ -7245,7 +7245,7 @@
    "fixture": "test_parity_device_words.py:250-326 (archive) sparse_encode(ones (2, 2) float32 x2) device words (checks-fn 942, 944)",
    "calls": [
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",
@@ -7288,7 +7288,7 @@
      }
     },
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",
@@ -7331,7 +7331,7 @@
      }
     },
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",
@@ -7374,7 +7374,7 @@
      }
     },
     {
-     "function": "sparse_encode",
+     "function": "decomposition.sparse_encode",
      "values": [
       {
        "key": "device",
