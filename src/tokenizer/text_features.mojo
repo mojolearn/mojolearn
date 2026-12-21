@@ -474,7 +474,7 @@ def text_doc_terms(a: TextAnalyzer, docs: Int, lengths: List[Int64], mut terms: 
         try:
             var scratch = RegexScratch()
             var feats = List[String]()
-            var raw = Span(ptr=_U8P(unsafe_from_address=docs + starts_at[k]), length=starts_at[k + 1] - starts_at[k])
+            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[k]), length=starts_at[k + 1] - starts_at[k])
             text_analyze(a_at[], raw, scratch, feats)
             var seen = Dict[String, Int]()
             for f in range(len(feats)):  # the document's features: their counts, first occurrence kept
@@ -802,7 +802,7 @@ def text_hash_documents(a: TextAnalyzer, docs: Int, lengths: List[Int64], n_feat
         try:
             var scratch = RegexScratch()
             var feats = List[String]()
-            var raw = Span(ptr=_U8P(unsafe_from_address=docs + starts_at[k]), length=starts_at[k + 1] - starts_at[k])
+            var raw = Span(unsafe_ptr=_U8P(unsafe_from_address=docs + starts_at[k]), length=starts_at[k + 1] - starts_at[k])
             text_analyze(a_at[], raw, scratch, feats)
             var ones = List[Float64](length=len(feats), fill=1.0)
             var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at) + k

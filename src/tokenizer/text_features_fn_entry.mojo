@@ -41,7 +41,7 @@ def _strings(operation: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Int:
     var capacity = Int(p[1])
     if count < 0 or (count > 0 and a[0] == 0) or a[1] == 0 or capacity < 0:
         raise Error("RuntimeError: text function entry ABI: invalid text or output")
-    var src = Span(ptr=_U8P(unsafe_from_address=a[0]), length=count)
+    var src = Span(unsafe_ptr=_U8P(unsafe_from_address=a[0]), length=count)
     var out: List[UInt8]
     if operation == TEXTFEAT_OP_STRIP_TAGS:
         out = text_strip_tags(src)
