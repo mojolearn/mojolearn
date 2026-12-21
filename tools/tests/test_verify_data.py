@@ -184,3 +184,45 @@ def test_the_front_is_keyed_without_the_seals_one_word_only_under_its_proof(tmp_
     (core / "other.mojo").unlink()
     (core / "verify_seal.mojo").write_text(g_text + "comptime OTHER = 1\n")  # more than the one word
     assert not cs._seal_skip_holds(tmp_path)
+
+
+def test_the_equivalence_listing_reads_the_retired_form_and_the_data_form_alike(tmp_path, monkeypatch):
+    # one lane in one unit, written in the retired compiled form (as the generator wrote it before lane w591) and in
+    # the data form: the two listings are equal line for line (audit w591a: the orchestrator diffs the real ones)
+    ref = "ab" * 32
+    row, pool = 'i7;s3:a\\"b.', "s5:Ridge"
+    index_mojo = "\n".join([
+        "comptime VERIFY_TABLE_SCHEMA_HASH = 5", "comptime VERIFY_LANE_COUNT = 1", "comptime VERIFY_ESTIMATOR_LANES = 1",
+        'comptime VERIFY_LANE_NAMES: StaticString = "Ridge"', 'comptime VERIFY_TABLE_UNITS: StaticString = "linear"',
+        'comptime VERIFY_LANE_PLACES: StaticString = "0000000"',
+        'comptime VERIFY_LANE_REFERENCES: StaticString = "%s"' % ref,
+        'comptime VERIFY_LANE_FAMILIES: StaticString = "012"', 'comptime VERIFY_LANE_OWNERS: StaticString = "-----"',
+        'comptime VERIFY_LANE_QUICK: StaticString = "1"', "comptime VERIFY_COVERAGE_COUNT = 1",
+        'comptime VERIFY_COVERAGE_NAMES: StaticString = "Ridge"', 'comptime VERIFY_COVERAGE_FLAGS: StaticString = "01111"',
+        'comptime VERIFY_COVERAGE_WHY: StaticString = "-"', 'comptime VERIFY_COVERAGE_BY: StaticString = "0"', ""])
+    table_mojo = "\n".join([
+        '# reach: String("Ridge")', "comptime VERIFY_LINEAR_LANE_COUNT = 1", "comptime VERIFY_LINEAR_LANE_LAYOUT = 9",
+        'comptime _P0: StaticString = "%s"' % pool, 'comptime _R0: StaticString = "%s"' % row,
+        "def _rows_0(at: Int) raises -> PackedText:", "    if at == 0:", "        return packed_text(_R0, _P0)", ""])
+    fixtures_mojo = "\n".join([
+        "def verify_fixture(which: Int) raises -> VerifyFixture:", "    if which == 0:",
+        "        var x: List[Float32] = [0.5, -0.25]", "        var y: List[Float32] = [1.0]",
+        "        var codes: List[Int32] = [0]", '        return VerifyFixture(String("shared"), 1, 2, x^, y^, codes^, 2)',
+        '    raise Error("no fixture")', ""])
+    files = {"src/core/verify_table.mojo": index_mojo, "src/core/verify_table_linear.mojo": table_mojo,
+             "src/core/verify_fixtures.mojo": fixtures_mojo}
+    monkeypatch.setattr(VD, "_git_show", lambda commit, rel: files[rel])
+    retired = VD.listing_mojo("C")
+    raw_row = row.replace('\\"', '"')
+    t = VD.encode("table", "linear", [("unit", "linear"), ("layout", "9"), ("lanes", "1"), ("reach", "Ridge"),
+                                      ("pool", pool), ("row", "0\n" + raw_row)], 5)
+    (tmp_path / VD.table_name("linear")).write_bytes(t)
+    ix = VD.encode("index", "index", [
+        ("schema", "5"), ("layout", "9"), ("lanes", "1"), ("estimators", "1"), ("names", "Ridge"), ("tables", "linear"),
+        ("library", "linear"), ("places", "0000000"), ("references", ref), ("families", "012"), ("owners", "-----"),
+        ("quick", "1"), ("coverage_count", "1"), ("coverage_names", "Ridge"), ("coverage_flags", "01111"),
+        ("coverage_why", "-"), ("coverage_by", "0"), ("table_sha", "linear " + VD.body_sha(t)), ("fixture_count", "1"),
+        ("fixture", VD.fixture_entry("shared", 1, 2, 2, [0.5, -0.25], [1.0], [0]))], 5)
+    (tmp_path / VD.INDEX_NAME).write_bytes(ix)
+    assert VD.listing(tmp_path) == retired
+    assert any(line.startswith("lane\tRidge\tlinear\t0\testimator\t12\t-\t1\t" + ref) for line in retired)

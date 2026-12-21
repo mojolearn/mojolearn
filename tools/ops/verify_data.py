@@ -274,9 +274,155 @@ def fixture_entry(name: str, rows: int, cols: int, classes: int, x, y, codes) ->
                                          " ".join(str(int(v)) for v in codes))
 
 
+# ---- THE EQUIVALENCE LISTING (audit w591a, 2026-12-21; Andrew: "all 4,087 existing verify lanes survive with their
+# inputs, expected results and checks"): one canonical line per lane, per table's reach, per fixture and per coverage
+# row, from the data files (`listing`) or from the retired compiled Mojo form at a commit (`listing_mojo`), so that
+#     python3 tools/ops/verify_data.py listing --mojo-at ae821a5aa3 > retired.txt
+#     python3 tools/ops/verify_data.py listing > data.txt
+#     diff retired.txt data.txt
+# is empty exactly when every lane kept its name, unit, number, kind, family, rider owner, quick word, expected digest
+# (its reference) and its whole statement (the packed row: its construction, inputs, calls and every check it states)
+# with its group's pool byte for byte, every table its reach, every fixture its values (float32 bit words) and the
+# coverage listing its rows. Both sides are generated from the same inputs when the commits' schema and conformance
+# files agree (the lane w591 diff changed none).
+
+def _lane_line(name, unit, at, kind, family, owner, quick, reference, row, pool):
+    return "lane\t%s\t%s\t%d\t%s\t%d\t%s\t%d\t%s\trow:%s:%d\tpool:%s" % (
+        name, unit, at, kind, family, owner, 1 if quick else 0, reference or "OWED",
+        hashlib.sha256(row).hexdigest(), len(row), hashlib.sha256(pool).hexdigest())
+
+
+def _f32_word(text: str) -> str:
+    return "%08x" % struct.unpack("<I", struct.pack("<f", float(text)))[0]
+
+
+def _fixture_line(name, rows, cols, classes, x_words, y_words, codes):
+    return "fixture\t%s\t%d %d %d\tx:%s\ty:%s\tcodes:%s" % (name, rows, cols, classes, " ".join(x_words),
+                                                            " ".join(y_words), " ".join(str(c) for c in codes))
+
+
+def _coverage_lines(names, flags, why, by):
+    return ["coverage\t%s\t%s\t%s\t%s" % (n, flags[5 * k:5 * k + 5], why[k], by[k]) for k, n in enumerate(names)]
+
+
+def listing(models: Path = MODELS) -> list[str]:
+    """THE EQUIVALENCE LISTING of the data files (module section above)."""
+    ix = index(models)
+    tables = {u: table(u, models) for u in ix["tables"]}
+    out = ["schema\t%d" % ix["schema"], "layout\t%d" % ix["layout"], "lanes\t%d" % ix["lanes"],
+           "estimators\t%d" % ix["estimators"]]
+    for k, name in enumerate(ix["names"]):
+        t, at = ix["places"][k]
+        unit = ix["tables"][t]
+        group, row = tables[unit]["rows"][at]
+        owner = ix["owners"][k]
+        out.append(_lane_line(name, unit, at, "estimator" if k < ix["estimators"] else "function",
+                              ix["families"][k], ix["names"][owner] if owner >= 0 else "-", ix["quick"][k],
+                              ix["references"][k], row, tables[unit]["pools"][group]))
+    for u in ix["tables"]:
+        out.append("reach\t%s\t%s" % (u, ",".join(sorted(tables[u]["reach"]))))
+    for raw in ix["fixtures"]:
+        parts = raw.decode().split("\n")
+        rows, cols, classes = (int(w) for w in parts[1].split(" "))
+        out.append(_fixture_line(parts[0], rows, cols, classes, parts[2].split() if parts[2] else [],
+                                 parts[3].split() if parts[3] else [], [int(w) for w in parts[4].split()]))
+    _k, _n, _s, entries = decode(Path(models, INDEX_NAME).read_bytes(), INDEX_NAME)
+    text = {t: v.decode() for t, v in entries if t.startswith("coverage_")}
+    out += _coverage_lines(lines(text["coverage_names"].encode()), text["coverage_flags"],
+                           text["coverage_why"].split("\n"), text["coverage_by"].split("\n"))
+    return out
+
+
+_MOJO_ESCAPE = re.compile(r'\\(x[0-9a-fA-F]{2}|.)')
+
+
+def _unescape(literal: str) -> str:
+    """The value of a Mojo string literal's body (tools/ops/packed_rows.py `_escaped`, gen_verify_table.py
+    `mojo_string`: backslash, quote, newline, tab, return, \\xNN)."""
+    def one(m):
+        c = m.group(1)
+        if c.startswith("x") and len(c) == 3:
+            return chr(int(c[1:], 16))
+        return {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}[c]
+    return _MOJO_ESCAPE.sub(one, literal)
+
+
+def _git_show(commit: str, rel: str) -> str:
+    import subprocess
+    r = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, rel)], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if r.returncode != 0:
+        raise DataError("verify data: %s is not at %s (%s)" % (rel, commit, r.stderr.decode(errors="replace").strip()))
+    return r.stdout.decode("utf-8")
+
+
+def _consts(text: str) -> dict:
+    out = {}
+    for m in re.finditer(r'^comptime (\w+)(?:: StaticString)? = (?:"((?:[^"\\]|\\.)*)"|(-?\d+))\s*$', text, re.M):
+        out[m.group(1)] = _unescape(m.group(2)) if m.group(2) is not None else int(m.group(3))
+    return out
+
+
+def listing_mojo(commit: str) -> list[str]:
+    """THE EQUIVALENCE LISTING of the retired compiled form at COMMIT: src/core/verify_table.mojo (the index),
+    src/core/verify_table_<unit>.mojo (each unit's packed rows `_R<k>` with their pools `_P<g>`, joined by its
+    `packed_text(_R<k>, _P<g>)` returns, and its reach lines) and src/core/verify_fixtures.mojo."""
+    c = _consts(_git_show(commit, "src/core/verify_table.mojo"))
+    names = c["VERIFY_LANE_NAMES"].split("\n")
+    units = c["VERIFY_TABLE_UNITS"].split("\n")
+    n, est = c["VERIFY_LANE_COUNT"], c["VERIFY_ESTIMATOR_LANES"]
+    places, refs = c["VERIFY_LANE_PLACES"], c["VERIFY_LANE_REFERENCES"]
+    fams, owners, quick = c["VERIFY_LANE_FAMILIES"], c["VERIFY_LANE_OWNERS"], c["VERIFY_LANE_QUICK"]
+    tables, layouts = {}, {}
+    for u in units:
+        text = _git_show(commit, "src/core/verify_table_%s.mojo" % u)
+        tc = _consts(text)
+        rows = {int(k[2:]): v for k, v in tc.items() if re.fullmatch(r"_R\d+", k)}
+        pools = {int(k[2:]): v for k, v in tc.items() if re.fullmatch(r"_P\d+", k)}
+        pool_of = {int(r): int(p) for r, p in re.findall(r"return packed_text\(_R(\d+), _P(\d+)\)", text)}
+        reach = sorted(set(re.findall(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)',
+                                      "\n".join(l for l in text.splitlines() if l.startswith("# reach:")))))
+        tables[u] = (rows, pools, pool_of, reach)
+        layouts[u] = tc["VERIFY_%s_LANE_LAYOUT" % u.upper()]
+
+    def digits(text, k, w):
+        word = text[k * w:(k + 1) * w]
+        return int(word) if word.isdigit() else -1
+    if len(set(layouts.values())) != 1:
+        raise DataError("verify data: the tables at %s are of %d layouts" % (commit, len(set(layouts.values()))))
+    out = ["schema\t%d" % c["VERIFY_TABLE_SCHEMA_HASH"], "layout\t%d" % layouts[units[0]], "lanes\t%d" % n,
+           "estimators\t%d" % est]
+    for k in range(n):
+        t, at = int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7])
+        rows, pools, pool_of, _reach = tables[units[t]]
+        owner = digits(owners, k, 5)
+        ref = refs[64 * k:64 * k + 64]
+        out.append(_lane_line(names[k], units[t], at, "estimator" if k < est else "function", digits(fams, k, 3),
+                              names[owner] if owner >= 0 else "-", quick[k:k + 1] == "1",
+                              "" if ref.startswith("-") else ref, rows[at].encode("utf-8"),
+                              pools[pool_of[at]].encode("utf-8")))
+    for u in units:
+        out.append("reach\t%s\t%s" % (u, ",".join(tables[u][3])))
+    fx = _git_show(commit, "src/core/verify_fixtures.mojo")
+    for block in re.split(r"\n    if which == \d+:\n", fx)[1:]:
+        def values(var):
+            m = re.search(r"var %s: List\[\w+\] = \[([^\]]*)\]" % var, block)
+            return [w.strip() for w in m.group(1).split(",")] if m else []
+        m = re.search(r'return VerifyFixture\(String\("((?:[^"\\]|\\.)*)"\), (\d+), (\d+), x\^, y\^, codes\^, (\d+)\)',
+                      block)
+        out.append(_fixture_line(_unescape(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)),
+                                 [_f32_word(v) for v in values("x")], [_f32_word(v) for v in values("y")],
+                                 [int(v) for v in values("codes")]))
+    out += _coverage_lines(c["VERIFY_COVERAGE_NAMES"].split("\n") if c["VERIFY_COVERAGE_NAMES"] else [],
+                           c["VERIFY_COVERAGE_FLAGS"], c["VERIFY_COVERAGE_WHY"].split("\n"),
+                           c["VERIFY_COVERAGE_BY"].split("\n"))
+    return out
+
+
 def main(argv=None) -> int:
     """`verify_data.py units`: the units holding lanes, one a line; `verify_data.py lanes <unit>`: its lane count
-    (tools/ops/core_verify_column.sh). Exit 2 with the reason when the index does not read."""
+    (tools/ops/core_verify_column.sh); `verify_data.py listing [--mojo-at COMMIT]`: THE EQUIVALENCE LISTING of the data
+    files, or of the retired compiled Mojo form at COMMIT. Exit 2 with the reason when the index does not read."""
     import sys
     args = list(sys.argv[1:] if argv is None else argv)
     try:
@@ -286,10 +432,16 @@ def main(argv=None) -> int:
         if len(args) == 2 and args[0] == "lanes":
             print(len(unit_lanes().get(args[1], [])))
             return 0
+        if args == ["listing"]:
+            print("\n".join(listing()))
+            return 0
+        if len(args) == 3 and args[:2] == ["listing", "--mojo-at"]:
+            print("\n".join(listing_mojo(args[2])))
+            return 0
     except DataError as e:
         print("verify_data: %s (run python3 tools/ops/gen_verify_table.py)" % e, file=sys.stderr)
         return 2
-    print("usage: verify_data.py units | lanes <unit>", file=sys.stderr)
+    print("usage: verify_data.py units | lanes <unit> | listing [--mojo-at COMMIT]", file=sys.stderr)
     return 2
 
 
