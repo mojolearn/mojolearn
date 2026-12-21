@@ -56,6 +56,8 @@ comptime _I64U = MutPointer[Int64, MutUntrackedOrigin]
 comptime _ROWS_PER_ITEM = 256
 #: the document frequency's row ranges: bounded so its counts take at most _DF_PARTS words a column
 comptime _DF_PARTS = 8
+#: columns per host work item of the document frequency's sum
+comptime _DF_COLS_PER_ITEM = 4096
 
 
 @always_inline
@@ -264,7 +266,19 @@ def csr_document_frequency(rows: Int, cols: Int, indptr: Int, indices: Int, mut 
             mine[Int(ix[k])] += 1
 
     host_parallelize(_range, parts, Int(ip[rows]))
-    for t in range(parts):  # the ranges' counts added in range order (exact integers)
-        for c in range(cols):  # small-loop(one range's column counts)
-            df[c] += Int(counts[t * cols + c])
+    var df_at = Int(df.unsafe_ptr())
+    var blocks = (cols + _DF_COLS_PER_ITEM - 1) // _DF_COLS_PER_ITEM
+
+    # the ranges' counts added per column (exact integers), column blocks on the host's cores (audit w550-a17a: was
+    # one serial pass over parts x cols counts)
+    def _sum(b: Int) {imm counts_at, imm df_at, imm cols, imm parts}:
+        var mine = _I32U(unsafe_from_address=counts_at)
+        var out_df = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=df_at)
+        for c in range(b * _DF_COLS_PER_ITEM, min((b + 1) * _DF_COLS_PER_ITEM, cols)):  # one block's columns
+            var total = 0
+            for t in range(parts):  # small-loop(the row ranges: at most _DF_PARTS)
+                total += Int(mine[t * cols + c])
+            out_df[c] = total
+
+    host_parallelize(_sum, blocks, parts * cols)
     _ = len(counts)
