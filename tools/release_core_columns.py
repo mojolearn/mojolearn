@@ -15,9 +15,7 @@ exec "$p" "$0" "$@"
 #
 # One module for every column door: the release (tools/release_capi.py, the command) and the by-hand column (`record`):
 #
-#   THE COLUMNS   cpu (the Linux host library, x86-64), cpu-arm64-macos (the macOS package's host library on a free
-#                 GitHub Apple Arm runner: .github/workflows/cpu-column.yml, the release step cpu-runners; checked
-#                 against cpu's references, recording none) and ONE per vendor: metal (Apple), cuda (NVIDIA: the library
+#   THE COLUMNS   cpu (the Linux host library) and ONE per vendor: metal (Apple), cuda (NVIDIA: the library
 #                 tools/ops/release_targets.py VERIFY names, sm_80's PTX), hip (AMD: gfx942): the word
 #                 tools/ops/core_verify_admit.py takes, the release.py column name, the capi_build.sh target and the
 #                 library each one verifies (COLUMNS).
@@ -81,11 +79,8 @@ COLUMN_TOOL = "tools/ops/core_verify_column.sh"
 #: lane w521 NVIDIA had two, `cuda` for sm_89 and `ptx` for sm_80: the second verification of one vendor is gone; the
 #: vendor's one column runs the library VERIFY names, the PTX one, which most NVIDIA cards run.)
 #: admit word -> (release.py column, capi_build.sh target, library, the vendor word of its provenance)
-#: TWO CPU ARCHITECTURES (AGENTS.md "Two CPU architectures at the release", lane w525): the CPU columns of
-#: tools/ops/release_targets.py CPU_COLUMNS (`cpu`, x86-64 Linux; `cpu-arm64-macos`, the macOS package's host library on
-#: a GitHub Apple Arm runner) all run the host library, whose evidence document says vendor `cpu`
-RELEASE_NAME = dict({w: w for w in RT.CPU_COLUMNS}, metal="apple", cuda="nvidia", hip="amd")
-COLUMNS = {word: (RELEASE_NAME[word], target, library, "cpu" if RT.is_cpu_column(word) else word)
+RELEASE_NAME = {"cpu": "cpu", "metal": "apple", "cuda": "nvidia", "hip": "amd"}
+COLUMNS = {word: (RELEASE_NAME[word], target, library, word)
            for word, (target, library) in RT.verify_columns().items()}
 #: release.py's column name -> the admit word
 FROM_RELEASE = {v[0]: k for k, v in COLUMNS.items()}
