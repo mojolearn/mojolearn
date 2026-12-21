@@ -32,9 +32,9 @@ average (n_outputs x the grid's extents) and / or individual (n_outputs x n_samp
 THE DRAWS (random_state, `seed_of_none`'s splitter group for None: a new seed per call, as scikit-learn's): the rows of
 max_samples and each repeat's permutation are RandomStream's permutations (ensemble/meta_more_run.mojo
 `stream_permutation`, the one permutation body): Mojolearn's own stream, the same values on the CPU and every GPU for
-one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. method='recursion' (and
-'auto' where scikit-learn would pick it) is not served: 'auto' is 'brute' here, 'recursion' is refused in words naming
-'brute'; custom_values and feature_names are refused unless None (features are column numbers).
+one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed.
+method='recursion' (and 'auto' where scikit-learn would pick it) is not served: 'auto' is 'brute' here, 'recursion' is
+refused in words naming 'brute'.
 
 CARE: once per call; nothing kept. SECOND BINARY: the C library only (it reads the C state table).
 """

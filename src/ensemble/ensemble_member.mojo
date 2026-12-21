@@ -294,6 +294,7 @@ from core.label_weights_native_api import (
 from core.label_weights_native import label_weights_native_v1
 from ensemble.forest_class_weight import forest_class_rows
 from core.member_notices import member_notice_add, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_FOLD_LACKING
+from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_SELF_K_BEST  # audit w550-a7a
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
     msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
@@ -7753,7 +7754,8 @@ def _more_mask(kind: Int, base: Int) -> Int:
     else:
         mask |= MEMBER_CAN_CLASSIFIER | (base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION))
         if kind == META_SELF_TRAINING:
-            mask |= base & MEMBER_CAN_PREDICT
+            # its fit's own UserWarnings are notices (`_fit_self`), whatever the base keeps
+            mask |= (base & MEMBER_CAN_PREDICT) | MEMBER_CAN_NOTICES
         elif scores:
             mask |= MEMBER_CAN_PREDICT
     return mask
@@ -8541,6 +8543,18 @@ def _fit_self(slot: _SlotPtr, call: _CallPtr) raises:
     var criterion = Int(slot[].words[SELF_CRITERION])
     var threshold = slot[].words[SELF_THRESHOLD]
     var k_best = Int(slot[].words[SELF_K_BEST])
+    # scikit-learn's two UserWarnings of SelfTrainingClassifier.fit, in its order, as fit notices the PACK raises
+    # (audit w550-a7a: the lane raised neither)
+    if labelled == n:
+        var words = List[Float64]()
+        member_notice_add(words, MEMBER_NOTICE_SELF_NO_UNLABELED)
+        slot[].notice_owner.append(0)
+        slot[].notice_words.append(words^)
+    if criterion == 1 and k_best > n - labelled:
+        var words = List[Float64]()
+        member_notice_add(words, MEMBER_NOTICE_SELF_K_BEST)
+        slot[].notice_owner.append(0)
+        slot[].notice_words.append(words^)
     _expand(slot, 1)
     var cols = _all_columns(d)
     var n_iter = 0

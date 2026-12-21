@@ -157,6 +157,14 @@ comptime MEMBER_NOTICE_TTR_INVERSE = 27
 #: multivariate_normal); NumPy's RuntimeWarning "covariance is not symmetric positive-semidefinite.". A TRANSFORM
 #: notice: the state's notices are its last call's (every call but the seed query clears them). a, b unused.
 comptime MEMBER_NOTICE_MVN_NOT_PSD = 28
+#: SelfTrainingClassifier.fit (audit w550-a7a; ensemble/ensemble_member.mojo `_fit_self`): y holds no unlabelled row
+#: (no -1); scikit-learn's UserWarning "y contains no unlabeled samples" (sklearn/semi_supervised/_self_training.py
+#: fit). a, b unused.
+comptime MEMBER_NOTICE_SELF_NO_UNLABELED = 29
+#: SelfTrainingClassifier.fit with criterion='k_best' and k_best above the unlabelled rows; scikit-learn's UserWarning
+#: "k_best is larger than the amount of unlabeled samples. All unlabeled samples will be labeled in the first
+#: iteration". a, b unused.
+comptime MEMBER_NOTICE_SELF_K_BEST = 30
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py
