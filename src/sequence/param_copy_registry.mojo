@@ -26,12 +26,14 @@ struct ParamCopyRing(Defaultable, Movable):
     var lock: List[Int64]
     var keys: List[UInt64]
     var counts: List[Int]
+    var owners: List[Int]  # the noting model's identity word (its slot address); 0 a free cell
     var at: Int
 
     def __init__(out self):
         self.lock = List[Int64](length=1, fill=Int64(0))
         self.keys = List[UInt64](length=_RING, fill=UInt64(0))
         self.counts = List[Int](length=_RING, fill=0)
+        self.owners = List[Int](length=_RING, fill=0)
         self.at = 0
 
 
@@ -57,15 +59,32 @@ def param_copy_key_add(key: UInt64, addr: Int, nbytes: Int) -> UInt64:
     return h
 
 
-def param_copy_note(key: UInt64, count: Int):
-    """Remember one parameters() call's key (its `count` tensors). Never raises."""
+def param_copy_note(key: UInt64, count: Int, owner: Int):
+    """Remember one parameters() call's key (its `count` tensors) for the live model `owner`. Never raises."""
     try:
         var ring = _SLOT.get_or_create_ptr()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](ring[].lock.unsafe_ptr())
         shared_slot_lock(lock)
         ring[].keys[ring[].at] = key
         ring[].counts[ring[].at] = count
+        ring[].owners[ring[].at] = owner
         ring[].at = (ring[].at + 1) % _RING
+        shared_slot_unlock(lock)
+    except:
+        pass
+
+
+def param_copy_forget(owner: Int):
+    """The model `owner` is freed: its copies are no longer recognised (arrays of the same bytes bound later belong to
+    nobody's model). One scan of the ring per Sequential free. Never raises."""
+    try:
+        var ring = _SLOT.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](ring[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        for k in range(_RING):  # small-loop(the remembered calls)
+            if ring[].owners[k] == owner:
+                ring[].owners[k] = 0
+                ring[].counts[k] = 0
         shared_slot_unlock(lock)
     except:
         pass

@@ -207,7 +207,7 @@ from sequence.module_params_words import (
 # autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
 from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
 # lane w600a: the copies parameters() hands out, recognised by an optimizer's bind in every language (a leaf)
-from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_note
+from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_note, param_copy_forget
 from core.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
@@ -2320,7 +2320,7 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
                           src=_U8P(unsafe_from_address=Int(exported.unsafe_ptr()) + 4 * off), count=4 * size)
         seq_result_append(call, seq_result_shaped(name^, MEMBER_F32, dims, bytes^))
     if noting:
-        param_copy_note(key, count)
+        param_copy_note(key, count, Int(slot))  # forgotten when this model is freed (`_sequential_member` FREE)
     _ = exported.unsafe_ptr()
 
 
@@ -5121,6 +5121,7 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
                 pass
         if slot[].w_session != 0:
             seq_wide_session_drop(Int(slot))  # lane audit-wide: the wide session's arena goes with the state
+        param_copy_forget(Int(slot))  # lane w600a: its parameters()' copies are nobody's once it is freed
         _release_state(call[].state, Int(slot))
         call[].state = 0
         return 0
