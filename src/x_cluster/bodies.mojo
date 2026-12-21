@@ -642,6 +642,25 @@ def link_squared(linkage: Int) -> Bool:
     return linkage == LINK_WARD or linkage == LINK_CENTROID or linkage == LINK_MEDIAN
 
 
+#: the refusal of a precomputed matrix or condensed vector holding a negative, infinite or NaN distance (both
+#: columns: agglo.agglo_tree's host loop, DeviceOps.agglo_mirror's flag)
+comptime AGGLO_DISTANCE_TEXT = "ValueError: the distance matrix must contain only finite, non-negative values"
+#: the refusal of a given distance whose square overflows float32 (the squared linkages only)
+comptime AGGLO_SQUARE_TEXT = "ValueError: a distance is too large to square in float32 (ward, centroid and median merge on squared distances)"
+
+
+@always_inline
+def agglo_distance_ok(v: Float32) -> Bool:
+    """A given distance the loop admits: finite and non-negative (a NaN is not)."""
+    return v >= Float32(0) and v != Float32.MAX * Float32(2)
+
+
+@always_inline
+def agglo_distance_square(v: Float32) -> Float32:
+    """A given distance squared for the squared linkages: one pinned product, flushed (both columns)."""
+    return ftz(identical_mul(ftz(v), ftz(v)))
+
+
 # DEVIATION 5117 (the Lance-Williams update of agglomerative linkage, in
 # FLOAT32 on every column since lane hr2-mds-agglo, 2026-10-02: the merge loop
 # runs on the device and Apple's GPU has no Float64; it was Float64 from the
@@ -652,11 +671,12 @@ def link_squared(linkage: Int) -> Bool:
 # flushed. The sizes are cluster counts, exact in Float32 below 2^24 rows.
 # Row 120; agglo_check.
 @always_inline
-def lance_williams(
-    linkage: Int, dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32,
-    has_a: Bool, has_b: Bool,
+def lance_williams[LINK: Int](
+    dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32, has_a: Bool, has_b: Bool,
 ) -> Float32:
-    """The dissimilarity of the merged cluster (a u b) to cluster k.
+    """The dissimilarity of the merged cluster (a u b) to cluster k. LINK is a compile-time parameter (lane w530-t9,
+    AGENTS.md part 6: a kernel does not choose among float formulas by a run-time code): each caller picks its
+    variant once per step or per launch, and each element runs only its own formula.
 
     ward (on SQUARED euclidean dissimilarities, scipy `_hierarchy_distance_
     update.pxi::_ward` squared out): ((na + nk) dak + (nb + nk) dbk - nk dab)
@@ -673,32 +693,34 @@ def lance_williams(
     size pinned, one quotient, subtracted last; median (WPGMC, on SQUARED dissimilarities) (dak + dbk) / 2 - dab / 4,
     each scaling exact. centroid and median, like ward, always from both (the squared matrix is complete; no caller
     gives them a connectivity graph) and clamped at +0 (the subtraction can round below zero)."""
-    if linkage == LINK_WARD:
+    comptime if LINK == LINK_WARD:
         var t1 = identical_mul(ftz(na + nk), ftz(dak))
         var t2 = identical_mul(ftz(nb + nk), ftz(dbk))
         var t3 = identical_mul(nk, ftz(dab))
         var num = ftz(ftz(ftz(t1) + ftz(t2)) - ftz(t3))
         var w = ftz(identical_div(num, ftz(ftz(na + nb) + nk)))
         return w if w > Float32(0) else Float32(0)
-    if linkage == LINK_CENTROID:
+    elif LINK == LINK_CENTROID:
         var s = ftz(na + nb)
         var c1 = ftz(identical_div(ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk)))), s))
         var c2 = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), ftz(identical_mul(s, s))))
         var w = ftz(c1 - c2)
         return w if w > Float32(0) else Float32(0)
-    if linkage == LINK_MEDIAN:
+    elif LINK == LINK_MEDIAN:
         var h = ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
         var w = ftz(h - ftz(identical_mul(ftz(dab), Float32(0.25))))
         return w if w > Float32(0) else Float32(0)
-    if not has_b:
-        return dak
-    if not has_a:
-        return dbk
-    if linkage == LINK_COMPLETE:
-        return dak if dak >= dbk else dbk
-    if linkage == LINK_SINGLE:
-        return dak if dak <= dbk else dbk
-    if linkage == LINK_WEIGHTED:
-        return ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
-    var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
-    return ftz(identical_div(s, ftz(na + nb)))
+    else:
+        if not has_b:
+            return dak
+        if not has_a:
+            return dbk
+        comptime if LINK == LINK_COMPLETE:
+            return dak if dak >= dbk else dbk
+        elif LINK == LINK_SINGLE:
+            return dak if dak <= dbk else dbk
+        elif LINK == LINK_WEIGHTED:
+            return ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
+        else:
+            var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+            return ftz(identical_div(s, ftz(na + nb)))

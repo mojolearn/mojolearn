@@ -1170,7 +1170,7 @@ struct HostOps(ClusterOps):
     def agglo_on_device(self) -> Bool:
         return False
 
-    def agglo_mirror(mut self, x: Int, n: Int, dst: Int) raises:
+    def agglo_mirror(mut self, x: Int, n: Int, dst: Int, condensed: Bool, square: Bool) raises:
         raise Error("x_cluster: agglo_mirror is the GPU column's (the host column runs agglo_tree's loop)")
 
     def agglo_merge(

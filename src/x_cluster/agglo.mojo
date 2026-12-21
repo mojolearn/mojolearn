@@ -28,13 +28,42 @@ graph); the host column runs the loop below, the same order:
   scikit-learn's `_fix_connected_components`: for every pair of components
   (i, j < i, in the order components are found from vertex 0) the closest
   pair of points, the lowest (row of i, row of j) on a tie, becomes an edge.
+
+ONE BODY (lane w530-t9, 2026-12-20; AGENTS.md "One body per operation"):
+AgglomerativeClustering's tree route, scikit-learn's `ward_tree` /
+`linkage_tree` function forms (they fit the class) and SciPy's
+`cluster.hierarchy.linkage` (hierarchy/linkage_fn.mojo) all run this loop.
+linkage adds what SciPy's function has and the class has not: the
+'weighted', 'centroid' and 'median' updates (`bodies.lance_williams`;
+centroid and median run on squared dissimilarities as ward does,
+`bodies.link_squared`), the condensed distance vector as input (metric 6)
+and the 'sqeuclidean' metric (-2). The class never passes them, so its
+fits run exactly the statements they ran before.
 """
 from std.sys.compile import is_defined
 from std.time import perf_counter_ns
 
 from checks.numerics import identical_sqrt
-from x_cluster.bodies import LINK_SINGLE, LINK_WARD, lance_williams
+from x_cluster.bodies import (
+    LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE, LINK_WEIGHTED, LINK_CENTROID, LINK_MEDIAN,
+    lance_williams, link_squared, agglo_distance_ok, agglo_distance_square, AGGLO_DISTANCE_TEXT, AGGLO_SQUARE_TEXT,
+)
 from x_cluster.ops import ClusterOps
+
+
+@always_inline
+def distance_admitted(v: Float32, squared: Bool) raises -> Float32:
+    """One given distance (a precomputed matrix's upper cell, a condensed vector's entry) as the host loop holds it:
+    refused unless finite and non-negative; squared for the squared linkages, refused when the square overflows.
+    The device's `agglo_mirror` runs the same two bodies."""
+    if not agglo_distance_ok(v):
+        raise Error(AGGLO_DISTANCE_TEXT)
+    if not squared:
+        return v
+    var s = agglo_distance_square(v)
+    if not agglo_distance_ok(s):
+        raise Error(AGGLO_SQUARE_TEXT)
+    return s
 
 
 def _components(adj: List[Bool], n: Int, mut comp: List[Int]) -> Int:
@@ -149,6 +178,32 @@ def _row_min_open(
             return
 
 
+@always_inline
+def _lw_row[LINK: Int](
+    a: Int, b: Int, n: Int, dab: Float32, na: Float32, nb: Float32, constrained: Bool, live: List[Bool],
+    size: List[Float32], mut dm: List[Float32], mut adj: List[Bool],
+):
+    """Row and column a of the matrix after merging a and b: the Lance-Williams value of (a u b) to every live k
+    other than a and b (`bodies.lance_williams[LINK]`); under a connectivity graph the merged cluster takes the
+    union of the edges and a pair neither child touched keeps its value (unless the update is a squared one)."""
+    comptime squared = LINK == LINK_WARD or LINK == LINK_CENTROID or LINK == LINK_MEDIAN
+    for k in range(n):
+        if not live[k] or k == a or k == b:
+            continue
+        var ha = True
+        var hb = True
+        if constrained:
+            ha = adj[a * n + k]
+            hb = adj[b * n + k]
+        if squared or ha or hb:
+            var v = lance_williams[LINK](dm[a * n + k], dm[b * n + k], dab, na, nb, size[k], ha, hb)
+            dm[a * n + k] = v
+            dm[k * n + a] = v
+        if constrained and (ha or hb):
+            adj[a * n + k] = True
+            adj[k * n + a] = True
+
+
 #: x_cluster phase timer, as x_cluster/device_ops.mojo XC_PHASES_ON. Before
 #: (lane envgate-classical-deviceplan): a getenv per agglomerative fit.
 comptime XC_PHASES_ON = is_defined["MOJOLEARN_XC_PHASES"]()
@@ -163,10 +218,15 @@ def agglo_tree[O: ClusterOps](
     mut children: List[Int32], mut dist: List[Float32], mut n_components: Int,
     edge_mode: Int = 0, x_slot: Int = -1,
 ) raises:
-    """metric -1: euclidean (squared for ward, rooted otherwise, through the
-    squared distance); 0-4 the `bodies.pdist_cell` metrics; 5 precomputed
-    (`x` is the n x n matrix; its UPPER triangle is read, as scipy's condensed
-    form). `edges` holds n_edges (row, col) pairs of the connectivity graph
+    """metric -1: euclidean (squared for ward, centroid and median, rooted
+    otherwise, through the squared distance); -2 squared euclidean (lane
+    w530-t9: SciPy's 'sqeuclidean', never rooted); 0-4 the
+    `bodies.pdist_cell` metrics; 5 precomputed (`x` is the n x n matrix; its
+    UPPER triangle is read, as scipy's condensed form); 6 condensed (lane
+    w530-t9: `x` is SciPy's condensed vector of the n (n - 1) / 2 upper
+    distances, row by row). A precomputed or condensed distance is squared
+    (one pinned product) for the squared linkages (`bodies.link_squared`).
+    `edges` holds n_edges (row, col) pairs of the connectivity graph
     (as exact floats), symmetrized here, the diagonal dropped; n_edges < 0
     means no connectivity (every pair). edge_mode 1: `edges` is the dense
     n x n connectivity matrix (n_edges = n * n), 2: its COO rows, columns and
@@ -182,6 +242,8 @@ def agglo_tree[O: ClusterOps](
     if n_merges < 0 or n_merges > n - 1:
         raise Error("AgglomerativeClustering: n_merges must be in [0, n - 1]")
     var inf = Float32.MAX * Float32(2)
+    # read once per fit: ward, centroid and median merge on squared dissimilarities
+    var squared = link_squared(linkage)
     # THE MERGE LOOP ON THE DEVICE (lane hr2-mds-agglo; with a connectivity
     # graph lane cgr2-cluster): the GPU column keeps the n x n matrix
     # resident and runs every step as parallel kernels (`DeviceOps.
@@ -196,13 +258,13 @@ def agglo_tree[O: ClusterOps](
     if ops.agglo_on_device():
         var xs0 = x_slot if x_slot >= 0 else ops.put(x)
         var ds_dev = ops.alloc(n * n)
-        if metric == 5:
-            ops.agglo_mirror(xs0, n, ds_dev)
+        if metric == 5 or metric == 6:
+            ops.agglo_mirror(xs0, n, ds_dev, metric == 6, squared)
         elif metric >= 0:
             ops.pdist(xs0, n, xs0, n, d, metric, p, ds_dev)
         else:
             ops.sqdist(xs0, n, xs0, n, d, ds_dev)
-            if linkage != LINK_WARD:
+            if metric == -1 and not squared:
                 ops.sqrt(ds_dev, n * n)
         var adj_dev = -1
         n_components = 1
@@ -213,15 +275,16 @@ def agglo_tree[O: ClusterOps](
         ops.agglo_merge(ds_dev, adj_dev, n, linkage, n_merges, children, dist)
         return
     var dm = List[Float32]()
-    if metric == 5:
+    if metric == 5 or metric == 6:
         if x_slot >= 0:
             raise Error("AgglomerativeClustering: the host column reads a precomputed matrix as host words")
         dm = List[Float32](length=n * n, fill=Float32(0))
         for i in range(n):
+            # metric 6: row i's run of the condensed vector starts at n i - i (i + 1) / 2 (SciPy's condensed index)
+            var row = i * n if metric == 5 else i * n - (i * (i + 1)) // 2 - i - 1
             for j in range(i + 1, n):
-                var v = x[i * n + j]
-                if not (v >= Float32(0)) or v == inf:
-                    raise Error("AgglomerativeClustering: a precomputed distance matrix must be finite and non-negative")
+                var v = x[row + j]
+                v = distance_admitted(v, squared)
                 dm[i * n + j] = v
                 dm[j * n + i] = v
     else:
@@ -231,7 +294,7 @@ def agglo_tree[O: ClusterOps](
             ops.pdist(xs, n, xs, n, d, metric, p, ds)
         else:
             ops.sqdist(xs, n, xs, n, d, ds)
-            if linkage != LINK_WARD:
+            if metric == -1 and not squared:
                 ops.sqrt(ds, n * n)
         dm = ops.get(ds, n * n)
 
@@ -278,7 +341,7 @@ def agglo_tree[O: ClusterOps](
                     for a in members[ci]:
                         for b in members[cj]:
                             var v = dm[a * n + b]
-                            if linkage == LINK_WARD:
+                            if squared:
                                 v = identical_sqrt(v)
                             if bi < 0 or v < bv:
                                 bi = a
@@ -331,24 +394,25 @@ def agglo_tree[O: ClusterOps](
         var hi = node[b] if node[a] < node[b] else node[a]
         children.append(Int32(lo))
         children.append(Int32(hi))
-        dist.append(identical_sqrt(dab) if linkage == LINK_WARD else dab)
+        dist.append(identical_sqrt(dab) if squared else dab)
         var na = size[a]
         var nb = size[b]
-        for k in range(n):
-            if not live[k] or k == a or k == b:
-                continue
-            var ha = True
-            var hb = True
-            if constrained:
-                ha = adj[a * n + k]
-                hb = adj[b * n + k]
-            if linkage == LINK_WARD or ha or hb:
-                var v = lance_williams(linkage, dm[a * n + k], dm[b * n + k], dab, na, nb, size[k], ha, hb)
-                dm[a * n + k] = v
-                dm[k * n + a] = v
-            if constrained and (ha or hb):
-                adj[a * n + k] = True
-                adj[k * n + a] = True
+        # the linkage chosen once per step (lane w530-t9: was a run-time code read by the body per element; the
+        # update is now a compile-time variant, so each element runs only its own formula)
+        if linkage == LINK_WARD:
+            _lw_row[LINK_WARD](a, b, n, dab, na, nb, constrained, live, size, dm, adj)
+        elif linkage == LINK_COMPLETE:
+            _lw_row[LINK_COMPLETE](a, b, n, dab, na, nb, constrained, live, size, dm, adj)
+        elif linkage == LINK_AVERAGE:
+            _lw_row[LINK_AVERAGE](a, b, n, dab, na, nb, constrained, live, size, dm, adj)
+        elif linkage == LINK_SINGLE:
+            _lw_row[LINK_SINGLE](a, b, n, dab, na, nb, constrained, live, size, dm, adj)
+        elif linkage == LINK_WEIGHTED:
+            _lw_row[LINK_WEIGHTED](a, b, n, dab, na, nb, constrained, live, size, dm, adj)
+        elif linkage == LINK_CENTROID:
+            _lw_row[LINK_CENTROID](a, b, n, dab, na, nb, constrained, live, size, dm, adj)
+        else:
+            _lw_row[LINK_MEDIAN](a, b, n, dab, na, nb, constrained, live, size, dm, adj)
         if ph_on:
             var now = Int(perf_counter_ns())
             ph_lw += now - ph_t

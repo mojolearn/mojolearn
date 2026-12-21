@@ -475,10 +475,13 @@ trait ClusterOps(Movable):
         host column answers False and `agglo.agglo_tree` runs its loop."""
         ...
 
-    def agglo_mirror(mut self, x: Int, n: Int, dst: Int) raises:
+    def agglo_mirror(mut self, x: Int, n: Int, dst: Int, condensed: Bool, square: Bool) raises:
         """dst (n x n) = the precomputed matrix x's UPPER triangle mirrored
         below the diagonal, a zero diagonal; raises unless every upper value
-        is finite and non-negative."""
+        is finite and non-negative. `condensed` (lane w530-t9): x is SciPy's
+        condensed vector of the n (n - 1) / 2 upper distances instead;
+        `square`: each distance squared (the squared linkages), raising when
+        a square overflows."""
         ...
 
     def agglo_merge(
