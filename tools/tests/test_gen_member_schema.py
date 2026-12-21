@@ -1620,8 +1620,15 @@ def test_w560_rank_and_dtype_words():
     for p, want in ((param(rank_word=3), "rank_word goes with a count_tail"),
                     (param(dtype_word=3), "dtype_word goes with a count_tail"),
                     (param(rank_word=-1), "rank_word takes a nonnegative integer"),
-                    (param(rank_text="ValueError: no"), "rank_text refuses an array of rank 3 or more")):
+                    (param(rank_text="ValueError: no"), "rank_text refuses an array of rank 3 or more"),
+                    # audit w560a: the default 1-D rule's exception goes on a vector count_tail row only
+                    (param(flat_matrix=True), "flat_matrix takes true, on a count_tail row"),
+                    (dict(lst, flat_matrix=True), "flat_matrix takes true, on a count_tail row")):
         assert any(want in x for x in problems(est([p]))), (want, problems(est([p])))
+    flat = param("holidays", type="number_list", value="array|list|None", default=None, pack={"count_tail": 1},
+                 items="number", flat_matrix=True)
+    assert problems(est([flat])) == []
+    assert "p0.flat_matrix = True" in emitted(est([flat]))
 
 
 def test_w2_method_keyword_hooks_and_texts():
