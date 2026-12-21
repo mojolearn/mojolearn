@@ -19,6 +19,10 @@ every class but not across them +inf with p-value 0; chi2 of an all-zero
 feature is NaN with p-value NaN. f_regression / r_regression apply the
 reference's force_finite values (0 and p-value 1 for NaN, float32 max and
 p-value 0 for an infinite F) only when asked.
+
+The ANOVA, Pearson and chi-square cell math is written once below (`anova_between`, `anova_f`, `pearson_take`,
+`pearson_r`, `chi2_cell`, lane w530-t14) and is also the math of the public scipy.stats.f_oneway, pearsonr and
+chi2_contingency (x_prep/stats_measures.mojo): one body each.
 """
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st, canonical_nan, RUN, run_block
