@@ -372,12 +372,18 @@ def _fixed_vocabulary(slot: _SlotPtr) raises -> Bool:
             v.terms.append(t.terms[i].copy())
     else:
         var n = len(t.terms)
+        # scikit-learn's order: repeated indices first (`len(set(values)) != len(vocabulary)`, over every value), then
+        # the first index of range(n) missing (audit w550-a17a: an out-of-range index met before a repeat was refused
+        # as missing)
+        var sorted_ix = t.indices.copy()
+        sort(sorted_ix)
+        for i in range(1, n):  # small-loop(the given indices, sorted: a repeat is two neighbours)
+            if sorted_ix[i] == sorted_ix[i - 1]:
+                raise Error("ValueError: Vocabulary contains repeated indices.")
         var at = List[Int](length=n, fill=-1)
         for i in range(n):  # the given (term, index) pairs
             var j = t.indices[i]
-            if j < 0 or j >= n or at[j] >= 0:
-                if j >= 0 and j < n:
-                    raise Error("ValueError: Vocabulary contains repeated indices.")
+            if j < 0 or j >= n:
                 raise Error("ValueError: Vocabulary of size " + String(n) + " doesn't contain index "
                     + String(_first_missing(t.indices, n)) + ".")
             at[j] = i
@@ -447,8 +453,11 @@ def _fit_idf(slot: _SlotPtr, df: List[Int], n_samples: Int):
 
 
 def _not_fitted(slot: _SlotPtr, what: String) raises:
+    """scikit-learn's `check_is_fitted` words (its default message names "this estimator" whatever the method:
+    `what` is kept for the callers' reading only)."""
+    _ = what
     raise Error("NotFittedError: This " + tf_kind_name(slot[].kind) + " instance is not fitted yet. Call 'fit' with "
-        + "appropriate arguments before using " + what + ".")
+        + "appropriate arguments before using this estimator.")
 
 
 def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
@@ -461,16 +470,16 @@ def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
     var fixed = _fixed_vocabulary(slot)
     var terms = List[DocTerms]()
     text_doc_terms(a, docs, lengths, terms)
+    var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     if not fixed:
         var v = text_vocabulary(terms)
         if len(v.terms) == 0:
             raise Error("ValueError: empty vocabulary; perhaps the documents only contain stop words")
         text_limit_features(v, len(lengths), _w(slot, TF_W_MAX_DF, 1.0), _w(slot, TF_W_MAX_DF + 1, 0.0) != 0.0,
                             _w(slot, TF_W_MIN_DF, 1.0), _w(slot, TF_W_MIN_DF + 1, 1.0) != 0.0,
-                            Int(_w(slot, TF_W_MAX_FEATURES, -1.0)))
+                            Int(_w(slot, TF_W_MAX_FEATURES, -1.0)), binary)
         slot[].vocab = v^
     slot[].fixed = fixed
-    var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     _put_csr(slot, text_csr_from_terms(terms, slot[].vocab, binary))
     _ = len(owned)
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:

@@ -175,10 +175,36 @@ def test_vocabulary_and_max_df() raises:
     assert_equal(v.terms[0], String("a"))
     assert_equal(v.df[0], 2)
     # max_df = 1 (an int): 'a' (in both documents) is dropped
-    text_limit_features(v, 2, 1.0, True, 1.0, True, -1)
+    text_limit_features(v, 2, 1.0, True, 1.0, True, -1, False)
     assert_equal(len(v.terms), 2)
     assert_equal(v.terms[0], String("b"))
     assert_equal(v.terms[1], String("c"))
+
+
+def test_max_features_ties_and_binary() raises:
+    # documents "a a b" and "b c": term frequencies a 2, b 2, c 1; document frequencies a 1, b 2, c 1 (audit w550-a17a)
+    var empty = List[String]()
+    var a = text_analyzer_build(TF_ANALYZER_WORD, True, 0, 1, 1, 0, String("(?u)\\b\\w+\\b"), True, empty, False, False)
+    var docs = text_bytes(String("a a bb c"))
+    var lengths: List[Int64] = [5, 3]
+    var terms = List[DocTerms]()
+    text_doc_terms(a, Int(docs.unsafe_ptr()), lengths, terms)
+    var v = text_vocabulary(terms)
+    # max_features=1 on counts: a and b tie at 2, the earlier in sorted order is kept
+    text_limit_features(v, 2, 1.0, False, 1.0, True, 1, False)
+    assert_equal(len(v.terms), 1)
+    assert_equal(v.terms[0], String("a"))
+    # binary=True: the frequencies are the document frequencies, b (2) is kept
+    var w = text_vocabulary(terms)
+    text_limit_features(w, 2, 1.0, False, 1.0, True, 1, True)
+    assert_equal(len(w.terms), 1)
+    assert_equal(w.terms[0], String("b"))
+    # max_features=2 with binary: b, then a (tied with c at 1, earlier); kept in sorted order
+    var u = text_vocabulary(terms)
+    text_limit_features(u, 2, 1.0, False, 1.0, True, 2, True)
+    assert_equal(len(u.terms), 2)
+    assert_equal(u.terms[0], String("a"))
+    assert_equal(u.terms[1], String("b"))
 
 
 def test_tfidf_idf_and_row() raises:

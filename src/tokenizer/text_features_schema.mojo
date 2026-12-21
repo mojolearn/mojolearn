@@ -87,30 +87,63 @@ def _texts_of(value: SchemaValue) -> List[String]:
     return one^
 
 
+def _shown(v: SchemaValue) -> String:
+    """Python's repr of a refused value as far as its kind tells it (a sequence of str shown as a list)."""
+    if v.kind == SCHEMA_VALUE_TEXT:
+        if len(v.texts) == 0:
+            return py_str_repr(v.text)
+        var s = String("[")
+        for i in range(len(v.texts)):  # small-loop(the refused value's items, refusal path only)
+            if i > 0:
+                s += ", "
+            s += py_str_repr(v.texts[i])
+        return s + "]"
+    if v.kind == SCHEMA_VALUE_INT:
+        return String(v.integer)
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return schema_float_repr(v.number)
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return String("True") if v.number != 0.0 else String("False")
+    if v.kind == SCHEMA_VALUE_NONE:
+        return String("None")
+    if v.kind == SCHEMA_VALUE_NUMBERS:
+        var s = String("[")
+        for i in range(len(v.numbers)):  # small-loop(the refused value's numbers, refusal path only)
+            if i > 0:
+                s += ", "
+            s += schema_float_repr(v.numbers[i])
+        return s + "]"
+    return String("{...}") if v.kind == SCHEMA_VALUE_DICT else String("<the given value>")
+
+
 def tf_texts_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                   validate: Bool) raises:
     """encoding / token_pattern / stop_words / vocabulary (module note): this param checked in scikit-learn's words,
     then the whole tail rewritten from the four final values."""
     ref own = finals[at]
     var name = e.params[at].name
+    # scikit-learn's parameter validation words (`_parameter_constraints`, InvalidParameterError, a ValueError):
+    # "The '<name>' parameter of <Estimator> must be <constraints>. Got <repr> instead." (audit w550-a17a: the words
+    # were this library's own)
+    var head = "ValueError: The '" + name + "' parameter of " + e.name + " must be "
+    var got = ". Got " + _shown(own) + " instead."
     if name == "encoding" and (own.kind != SCHEMA_VALUE_TEXT or len(own.texts) > 0):
-        _ = schema_hook_refuse(validate, "TypeError: encoding must be a str (the codec of bytes documents)")
+        _ = schema_hook_refuse(validate, head + "an instance of 'str'" + got)
     if name == "separator" and (own.kind != SCHEMA_VALUE_TEXT or len(own.texts) > 0):
-        _ = schema_hook_refuse(validate, "ValueError: The 'separator' parameter of " + e.name
-            + " must be an instance of 'str'.")
+        _ = schema_hook_refuse(validate, head + "an instance of 'str'" + got)
     if name == "token_pattern" and own.kind != SCHEMA_VALUE_NONE and (own.kind != SCHEMA_VALUE_TEXT
                                                                       or len(own.texts) > 0):
-        _ = schema_hook_refuse(validate, "TypeError: token_pattern must be a str or None")
+        _ = schema_hook_refuse(validate, head + "an instance of 'str' or None" + got)
     if name == "stop_words":
-        if own.kind == SCHEMA_VALUE_TEXT and len(own.texts) == 0 and own.text != "english":
-            _ = schema_hook_refuse(validate, "ValueError: not a built-in stop list: " + own.text)
-        elif own.kind != SCHEMA_VALUE_TEXT and own.kind != SCHEMA_VALUE_NONE:
-            _ = schema_hook_refuse(validate, "TypeError: stop_words must be 'english', a list of str or None")
+        if (own.kind == SCHEMA_VALUE_TEXT and len(own.texts) == 0 and own.text != "english") or (
+            own.kind != SCHEMA_VALUE_TEXT and own.kind != SCHEMA_VALUE_NONE
+        ):
+            _ = schema_hook_refuse(validate, head + "a str among {'english'}, an instance of 'list' or None" + got)
     if name == "vocabulary" and own.kind != SCHEMA_VALUE_NONE and own.kind != SCHEMA_VALUE_TEXT and (
         own.kind != SCHEMA_VALUE_DICT or len(own.keys) != len(own.numbers)
     ):
-        _ = schema_hook_refuse(validate, "TypeError: vocabulary must be a mapping of terms to indices, an iterable "
-            + "of terms or None")
+        _ = schema_hook_refuse(validate, head + "an instance of 'Mapping', an object implementing '__iter__' or None"
+            + got)
     _grow(words, TF_TAIL_FIRST)
     var k_enc = schema_param_index(e, "encoding")
     if k_enc < 0:

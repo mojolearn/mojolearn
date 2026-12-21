@@ -573,11 +573,12 @@ def text_vocabulary(terms: List[DocTerms]) -> TextVocab:
 
 
 def text_limit_features(mut v: TextVocab, n_doc: Int, max_df: Float64, max_df_int: Bool, min_df: Float64,
-                        min_df_int: Bool, max_features: Int) raises:
+                        min_df_int: Bool, max_features: Int, binary: Bool) raises:
     """scikit-learn's `fit_transform` thresholds and `_limit_features` on a sorted vocabulary: max_doc_count = max_df
     (an int) or max_df * n_doc, min_doc_count likewise; a feature is kept when min_doc_count <= df <= max_doc_count;
-    then, past max_features kept, the max_features of largest term frequency (equal frequencies: the earlier feature
-    in sorted order first). The kept features keep their sorted order. `max_features` -1: no limit."""
+    then, past max_features kept, the max_features of largest term frequency (the document frequency with `binary`;
+    equal frequencies: the earlier feature in sorted order first). The kept features keep their sorted order.
+    `max_features` -1: no limit."""
     var high = max_df if max_df_int else identical_mul64(max_df, Float64(n_doc))
     var low = min_df if min_df_int else identical_mul64(min_df, Float64(n_doc))
     if high < low:
@@ -590,17 +591,31 @@ def text_limit_features(mut v: TextVocab, n_doc: Int, max_df: Float64, max_df_in
             keep[i] = True
             kept += 1
     if max_features >= 0 and kept > max_features:
-        # (-tfs[mask]).argsort()[:limit]: largest term frequency first; ties by sorted position (a stable order)
-        var keys = List[Int](capacity=kept)
-        for i in range(len(v.terms)):  # the kept features as (-tf, position) keys
+        # (-tfs[mask]).argsort()[:limit]: largest term frequency first. TIES: NumPy's default argsort (introsort, or
+        # x86-simd-sort on CPUs that have it) is not stable, and which of the tied terms it keeps depends on the array
+        # and on the machine, so scikit-learn's choice among tied terms is not defined; this library takes the earlier
+        # term in sorted order, on every machine.
+        # With binary=True the frequencies are the binary matrix's sums (scikit-learn fills X.data with 1 first): the
+        # document frequencies.
+        var order = List[Int](capacity=kept)
+        for i in range(len(v.terms)):  # the kept features' positions, ascending
             if keep[i]:
-                keys.append(((1 << 40) - v.tf[i]) * (1 << 22) + i)
-        sort(keys)
-        for i in range(len(keep)):  # small-loop(the mask cleared)
+                order.append(i)
+        var tf_at = Int(v.df.unsafe_ptr()) if binary else Int(v.tf.unsafe_ptr())
+
+        def larger_first(a: Int, b: Int) {imm tf_at} -> Bool:
+            var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tf_at)
+            return p[a] > p[b] or (p[a] == p[b] and a < b)
+
+        var span = Span(unsafe_ptr=order.unsafe_ptr(), length=len(order))
+        sort(span, larger_first)
+        for i in range(len(keep)):  # one pass: the mask cleared
             keep[i] = False
         for r in range(max_features):  # the max_features most frequent
-            keep[keys[r] & ((1 << 22) - 1)] = True
+            keep[order[r]] = True
         kept = max_features
+        _ = len(v.tf)
+        _ = len(v.df)
     if kept == 0:
         raise Error("ValueError: After pruning, no terms remain. Try a lower min_df or a higher max_df.")
     var out = TextVocab()
