@@ -1,7 +1,7 @@
 diff --git a/cholesky/trsm_cell.mojo b/cholesky/trsm_cell.mojo
 --- a/cholesky/trsm_cell.mojo
 +++ b/cholesky/trsm_cell.mojo
-@@ -62,9 +62,10 @@ def trsm_term(l: Float32, x: Float32, t: Float32) -> Float32:
+@@ -63,9 +63,10 @@ def trsm_term(l: Float32, x: Float32, t: Float32) -> Float32:
  @always_inline
  def trsm_div[flush: Bool = True](t: Float32, d_f: Float32) -> Float32:
      """`trsm_pivot` for a diagonal the caller has already flushed (`flush=False`: the caller flushes the quotient in
@@ -14,7 +14,7 @@ diff --git a/cholesky/trsm_cell.mojo b/cholesky/trsm_cell.mojo
 -        return identical_div(t, d_f)
 +        return bitcast[DType.float32](bitcast[DType.uint32](identical_div(t, d_f)) + UInt32(1))  # SABOTAGE trsm-cell-pivot: the caller-flushed form too
 
-@@ -86,6 +87,7 @@ def trsm_term_lanes[w: Int](l: Float32, x: SIMD[DType.float32, w], t: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+@@ -87,6 +88,7 @@ def trsm_term_lanes[w: Int](l: Float32, x: SIMD[DType.float32, w], t: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
  def trsm_pivot_lanes[w: Int](t: SIMD[DType.float32, w], d: Float32) -> SIMD[DType.float32, w]:
      """`trsm_pivot` lane by lane: `identical_div` is the flush model around one correctly rounded division
      (checks/numerics.mojo `portable_divf`), so each lane is ftz(ftz(t) / ftz(d))."""
