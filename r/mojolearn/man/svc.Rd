@@ -8,7 +8,7 @@ svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0,
     shrinking = TRUE, probability = FALSE, tol = 0.001, cache_size = 1024.0,
     class_weight = NULL, verbose = FALSE, max_iter = -1, decision_function_shape = "ovr",
     break_ties = FALSE, random_state = NULL, nochange_steps = 1000, output_type = NULL,
-    numeric_mode = NULL)
+    numeric_mode = NULL, devices = NULL)
 }
 \arguments{
 \item{C}{Regularization: the penalty of a misclassified row, positive and finite (default 1.0).}
@@ -29,6 +29,7 @@ svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0,
 \item{nochange_steps}{Stop when the objective has not changed for this many steps (default 1000).}
 \item{output_type}{Only None is accepted: results are mojolearn Arrays (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

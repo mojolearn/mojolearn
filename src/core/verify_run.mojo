@@ -4637,7 +4637,8 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> Strin
         if len(post.calls) == 0:
             raise Error("RuntimeError: " + _WORDS + lane.name + " names a state field and no after calls")
         var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
-        digest = _calls_digest(post, state, held, False, False, none)
+        var no_riders = VerifyRiders()  # (the after-calls of a state field carry no riders)
+        digest = _calls_digest(post, state, held, False, False, none, no_riders)
     except error:
         _free_handle(state)
         raise error^

@@ -201,10 +201,14 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the columns each device task fits (whole column blocks); None: 16. Default: `none`. -/
+  columnsPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("copy", p.copy), ("with_mean", p.withMean), ("with_std", p.withStd), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("copy", p.copy), ("with_mean", p.withMean), ("with_std", p.withStd), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices), ("columns_per_shard", p.columnsPerShard)]
 
 mojolearn_new StandardScaler "StandardScaler"
 
@@ -275,10 +279,14 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+  /-- With devices given: the columns each device task fits (whole column blocks); None: 16. Default: `none`. -/
+  columnsPerShard : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("feature_range", p.featureRange), ("copy", p.copy), ("clip", p.clip), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("feature_range", p.featureRange), ("copy", p.copy), ("clip", p.clip), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices), ("columns_per_shard", p.columnsPerShard)]
 
 mojolearn_new MinMaxScaler "MinMaxScaler"
 
@@ -2447,10 +2455,12 @@ structure Params where
   verbose : Arg := .unset
   /-- Keep what `predict` needs (the Nystrom extension). Default: `false`. -/
   predictionData : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_clusters", p.nClusters), ("n_components", p.nComponents), ("random_state", p.randomState), ("n_neighbors", p.nNeighbors), ("n_init", p.nInit), ("eigen_tol", p.eigenTol), ("affinity", p.affinity), ("assign_labels", p.assignLabels), ("eigen_solver", p.eigenSolver), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("kernel_params", p.kernelParams), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("prediction_data", p.predictionData)]
+  #[("n_clusters", p.nClusters), ("n_components", p.nComponents), ("random_state", p.randomState), ("n_neighbors", p.nNeighbors), ("n_init", p.nInit), ("eigen_tol", p.eigenTol), ("affinity", p.affinity), ("assign_labels", p.assignLabels), ("eigen_solver", p.eigenSolver), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("kernel_params", p.kernelParams), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("prediction_data", p.predictionData), ("devices", p.devices)]
 
 mojolearn_new SpectralClustering "SpectralClustering"
 

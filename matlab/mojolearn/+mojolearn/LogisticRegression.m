@@ -23,6 +23,7 @@ classdef LogisticRegression < mojolearn.Model
 %     linesearch_max_iter: A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration (int, default 50).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: decision_function, predict_log_proba
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, objective_, retcode_, classes_, n_features_in_, input_copied_
 %

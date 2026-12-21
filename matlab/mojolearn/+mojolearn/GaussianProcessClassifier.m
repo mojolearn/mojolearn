@@ -17,6 +17,7 @@ classdef GaussianProcessClassifier < mojolearn.Model
 %     n_jobs: Only None is accepted; the binary fits run on one device (int|None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: latent_mean_and_variance, log_marginal_likelihood
 %   Fitted attributes (properties): classes_, n_classes_, X_train_, log_marginal_likelihood_value_, n_iter_, nb_, n_features_in_, y_train_, L_, pi_, W_sr_, kernel_, estimators_, input_copied_
 %

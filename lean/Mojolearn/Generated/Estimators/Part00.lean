@@ -1404,10 +1404,12 @@ structure Params where
   selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("precompute", p.precompute), ("max_iter", p.maxIter), ("copy_X", p.copyX), ("tol", p.tol), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("selection", p.selection), ("numeric_mode", p.numericMode)]
+  #[("alpha", p.alpha), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("precompute", p.precompute), ("max_iter", p.maxIter), ("copy_X", p.copyX), ("tol", p.tol), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("selection", p.selection), ("numeric_mode", p.numericMode), ("devices", p.devices)]
 
 mojolearn_new ElasticNet "ElasticNet"
 
@@ -1481,10 +1483,12 @@ structure Params where
   selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("fit_intercept", p.fitIntercept), ("precompute", p.precompute), ("copy_X", p.copyX), ("max_iter", p.maxIter), ("tol", p.tol), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("selection", p.selection), ("numeric_mode", p.numericMode)]
+  #[("alpha", p.alpha), ("fit_intercept", p.fitIntercept), ("precompute", p.precompute), ("copy_X", p.copyX), ("max_iter", p.maxIter), ("tol", p.tol), ("warm_start", p.warmStart), ("positive", p.positive), ("random_state", p.randomState), ("selection", p.selection), ("numeric_mode", p.numericMode), ("devices", p.devices)]
 
 mojolearn_new Lasso "Lasso"
 
@@ -1542,10 +1546,12 @@ structure Params where
   numericMode : Arg := .unset
   /-- Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("jitter", p.jitter), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("jitter", p.jitter), ("numeric_mode", p.numericMode), ("device", p.device), ("devices", p.devices)]
 
 mojolearn_new Cholesky "Cholesky"
 
