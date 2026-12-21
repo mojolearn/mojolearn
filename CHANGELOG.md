@@ -53,6 +53,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   32-slot order on every device). Edge cases follow SciPy: a weighted sum whose result is infinite is NaN where a
   zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
   sum, and softmax / log_softmax refuse an empty reduction as numpy does.
+- **`linalg.eigh_tridiagonal` and `linalg.eigvalsh_tridiagonal`** with SciPy's names and parameters (`eigvals_only`,
+  `select` 'a' / 'v' / 'i' with `select_range`, `check_finite`, `tol`, `lapack_driver`, batches of matrices), on the
+  CPU and every GPU. Float32 input runs the tridiagonal step of `linalg.eigh` and of the Lanczos solves (bisection
+  and twisted vectors); float64 input runs the step behind `signal.windows.dpss` (bisection and inverse iteration),
+  now one computation for both, reading the matrix from arrays (the tapers keep their values). Each eigenvector's
+  sign is fixed (its largest entry positive); `lapack_driver` 'stemr', 'sterf', 'stev' and 'stevd' are refused.
 
 ## 0.9.1
 

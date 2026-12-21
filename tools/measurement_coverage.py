@@ -195,6 +195,13 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t8 (2026-12-20): the public forms of the symmetric tridiagonal eigensolver's two bodies
+    ("mojolearn.linalg.eigh_tridiagonal", "the public form of the tridiagonal eigensolver's bodies "
+     "(x_decomp/eigh_tridiag_cells.mojo float32, core/tridiag64.mojo float64), timed inside the lanes whose fits run "
+     "them: the dense eigh's tridiagonal route (PCA, KernelPCA's dense solve), the Lanczos T solve and the "
+     "multitaper estimators' DPSS tapers"),
+    ("mojolearn.linalg.eigvalsh_tridiagonal", "eigh_tridiagonal with eigvals_only=True (SciPy's second name, one "
+     "body), timed where eigh_tridiagonal's bodies are"),
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),

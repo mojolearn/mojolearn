@@ -32,6 +32,7 @@ astro
 pde
 random_streams
 fft
+tridiagonal_eigen
 fingerprints
 preprocessing
 single_cell_preprocessing
