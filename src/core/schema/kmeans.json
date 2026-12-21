@@ -22,6 +22,7 @@
         "algorithm",
         "metric",
         "oversampling_factor",
+        "store_history",
         "numeric_mode",
         "device",
          "devices"
@@ -227,6 +228,13 @@
           "doc": "Accepted for scikit-learn compatibility; ignored."
         },
         {
+          "name": "store_history", "type": "truthy", "default": false, "pack": {"fit_option": 0},
+          "kind_texts": ["", "", "", "", ""],
+          "note": "lane w530-t11 (task T11): the fit option word 0, read once per fit by cluster/kmeans_member.mojo (core/member_history.mojo history_asked); each restart adds its row after the inertia readback it already makes",
+          "stage": "fit", "value": "bool",
+          "doc": "A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per `n_init` restart in `history_`. With False (the default) nothing is kept and the fit does no extra work."
+        },
+        {
           "name": "copy_x",
           "type": "ignored",
           "default": true,
@@ -387,6 +395,11 @@
           "dtype": "F64",
           "as": "I64",
           "doc": "Number of iterations run."
+        },
+        {
+          "name": "history_", "block": "HISTORY", "none_when_empty": true, "shape": "[i,k]", "dtype": "F64",
+          "note": "lane w530-t11 (task T11): core/member_history.mojo; one row per restart from the final-inertia readback each restart already makes (cluster/impl/detail/kmeans.mojo, cluster/host/kmeans_oracle.mojo). Per-iteration values are not kept: the Lloyd loop computes no per-iteration inertia (inertia_check is off, as scikit-learn's loop) and its centre shift stays on the device between its chunked reads; saved with the model",
+          "doc": "With `store_history=True`, one row per `n_init` restart in the order they ran (one row when `init` is an array) and two columns: the restart's final inertia (the value compared to choose the best restart, whose inertia is `inertia_`) and the number of Lloyd iterations it ran. None when `store_history` is False."
         },
         {
           "name": "fit_loop_",
