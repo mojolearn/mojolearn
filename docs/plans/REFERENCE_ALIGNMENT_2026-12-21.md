@@ -37,8 +37,8 @@ schema, so an alignment fix is made once, in the schema.
 |---|---|---|
 | scikit-learn names, parameters, defaults | done 2026-12-20, being implemented (lanes w520, w550) | `SKLEARN_ALIGNMENT_2026-12-20.md` |
 | Coverage by capability, SciPy and scikit-learn | done 2026-12-21 (lane w592) | `CAPABILITY_AUDIT_2026-12-21.md` |
-| SciPy and NumPy signatures of what we already serve: every argument, order, default, shape, return and refusal | lane w593, started 2026-12-21 | `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md` |
-| PyTorch: layers, optimizers, losses, model construction, serialization, namespaces | lane w594, started 2026-12-21 | `PYTORCH_ALIGNMENT_2026-12-21.md` |
+| SciPy and NumPy signatures of what we already serve: every argument, order, default, shape, return and refusal | done 2026-12-21 (lane w593): 249 names, 2 wrong answers, fix tasks T1-T13, decisions D1-D8 | `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md` |
+| PyTorch: layers, optimizers, losses, model construction, serialization, namespaces | done 2026-12-21 (lane w594): 507 rows, 10 correctness differences, construction option D recommended, decisions D1-D6 | `PYTORCH_ALIGNMENT_2026-12-21.md` |
 | statsmodels, CatBoost, Hugging Face forms | after the two above | to be written |
 
 ## Order of work
