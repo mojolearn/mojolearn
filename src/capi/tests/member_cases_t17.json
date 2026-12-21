@@ -1,6 +1,6 @@
 {
  "source": "Task T17 (2026-12-22): the intermediate results of the time-series, survival, sampler and language-model estimators, read through the C functions. Each case judges the result against its definition: a value worked by hand, or a relation to outputs the library already answers and verify already judges (an exact identity where the definition makes one), never a value the tested body computed for itself.",
- "note": "GARCH: resid_ is y - mu (mu 0 with mean 'Zero', params_[0] with 'Constant') and std_resid_ is resid_ / conditional_volatility_ (arch's definitions). ExponentialSmoothing: fittedvalues is predict(0, n) (statsmodels' one-step in-sample predictions) and resid is endog - fittedvalues.",
+ "note": "GARCH: resid_ is y - mu (mu 0 with mean 'Zero', params_[0] with 'Constant') and std_resid_ is resid_ / conditional_volatility_ (arch's definitions). ExponentialSmoothing and ETS: fittedvalues_ is the one-step in-sample predictions (statsmodels' fittedvalues; for ExponentialSmoothing predict(0, n)) and resid_ is endog - fittedvalues_ (statsmodels' resid; underscored as each class's other fitted attributes are).",
  "cases": [
   {"name": "t17_garch_resid_zero_mean",
    "fixture": "GARCH(mean='Zero') on one series of 12 observations (the series of garch_horizon_refusals): with a zero mean resid_ is y itself, exactly; std_resid_ is resid_ / conditional_volatility_ within float32 rounding of the quotient; both refused before a fit in arch's AttributeError words",
@@ -33,45 +33,45 @@
    ]},
 
   {"name": "t17_holtwinters_fittedvalues_resid",
-   "fixture": "ExponentialSmoothing(endog the 24 observations of lacka3_holtwinters_file as one series, seasonal_periods 4) fitted: fittedvalues is predict(start=0) (end None: the 24 in-sample steps), the same words; resid is y_ - fittedvalues within float32 rounding of the difference; refused before a fit; the state loaded from the model file answers the same fittedvalues",
+   "fixture": "ExponentialSmoothing(endog the 24 observations of lacka3_holtwinters_file as one series, seasonal_periods 4) fitted: fittedvalues_ is predict(start=0) (end None: the 24 in-sample steps), the same words; resid_ is y_ - fittedvalues_ within float32 rounding of the difference; refused before a fit; the state loaded from the model file answers the same fittedvalues_",
    "estimator": "ExponentialSmoothing", "construct": [{"param": "endog", "kind": "array", "cols": 24, "value": [[10, 14, 8, 25, 16, 22, 14, 35, 15, 27, 18, 40, 28, 40, 25, 65, 30, 44, 28, 70, 33, 48, 31, 75]]}, {"param": "seasonal_periods", "kind": "int", "value": 4}],
    "calls": [
-     {"attribute": "fittedvalues", "refusal": {"contains": "AttributeError"}},
+     {"attribute": "fittedvalues_", "refusal": {"contains": "AttributeError"}},
      {"method": "fit"},
      {"method": "predict", "as": "$p", "values": [{"key": "start", "kind": "int", "integer": 0}]},
      {"attribute": "y_", "as": "$y"},
-     {"attribute": "fittedvalues", "as": "$fv", "expect": [{"count": 24, "same_as": "$p"}]},
-     {"attribute": "resid", "expect": [{"count": 24, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues", "tolerance": 1e-4}]},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 24, "same_as": "$p"}]},
+     {"attribute": "resid_", "expect": [{"count": 24, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-4}]},
      {"save": true, "as": "$file"},
      {"load": "$file", "as": "$loaded"},
-     {"attribute": "fittedvalues", "on": "$loaded", "expect": [{"same_as": "$fv.fittedvalues"}]}
+     {"attribute": "fittedvalues_", "on": "$loaded", "expect": [{"same_as": "$fv.fittedvalues_"}]}
    ]},
 
   {"name": "t17_ets_fittedvalues_ann_fixed_alpha",
-   "fixture": "ETS(model='ANN', damped=False, alpha=0.9999) on one series of 12 observations: simple exponential smoothing with the level smoothing fixed, so by the recursion each fitted value is the previous one moved by alpha of its residual, f[t+1] = f[t] + 0.9999 (y[t] - f[t]), within 1e-4 |y[t] - f[t]| <= 1e-3 of y[t] whatever the estimated initial level (worked by hand: the observations lie in [3, 10]); resid is y_ - fittedvalues; both refused before a fit; they need no predict, and a predict (which runs the same estimation) leaves them the same words",
+   "fixture": "ETS(model='ANN', damped=False, alpha=0.9999) on one series of 12 observations: simple exponential smoothing with the level smoothing fixed, so by the recursion each fitted value is the previous one moved by alpha of its residual, f[t+1] = f[t] + 0.9999 (y[t] - f[t]), within 1e-4 |y[t] - f[t]| <= 1e-3 of y[t] whatever the estimated initial level (worked by hand: the observations lie in [3, 10]); resid_ is y_ - fittedvalues_; both refused before a fit; they need no predict, and a predict (which runs the same estimation) leaves them the same words",
    "estimator": "ETS",
    "construct": [{"param": "model", "kind": "str", "value": "ANN"}, {"param": "damped", "kind": "bool", "value": false}, {"param": "alpha", "kind": "float", "value": 0.9999}],
    "calls": [
-     {"attribute": "fittedvalues", "refusal": {"contains": "has no attribute 'fittedvalues'"}},
+     {"attribute": "fittedvalues_", "refusal": {"contains": "has no attribute 'fittedvalues_'"}},
      {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10]}]},
      {"attribute": "y_", "as": "$y"},
-     {"attribute": "fittedvalues", "as": "$fv", "expect": [{"count": 12}, {"at": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "same_as": "$y.y_", "ref_at": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "tolerance": 2e-3}]},
-     {"attribute": "resid", "expect": [{"count": 12, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues", "tolerance": 1e-5}]},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 12}, {"at": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "same_as": "$y.y_", "ref_at": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "tolerance": 2e-3}]},
+     {"attribute": "resid_", "expect": [{"count": 12, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-5}]},
      {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 3}]},
-     {"attribute": "fittedvalues", "expect": [{"same_as": "$fv.fittedvalues"}]}
+     {"attribute": "fittedvalues_", "expect": [{"same_as": "$fv.fittedvalues_"}]}
    ]},
 
   {"name": "t17_ets_fittedvalues_seasonal",
-   "fixture": "ETS(season_length=4, model='AAA', damped=False) on two seasonal series of 24 observations (the first is the verify test identity.sequence-ets' first series): fittedvalues (2 x 24) finite, resid = y_ - fittedvalues, the same words after a predict",
+   "fixture": "ETS(season_length=4, model='AAA', damped=False) on two seasonal series of 24 observations (the first is the verify test identity.sequence-ets' first series): fittedvalues_ (2 x 24) finite, resid_ = y_ - fittedvalues_, the same words after a predict",
    "estimator": "ETS",
    "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "model", "kind": "str", "value": "AAA"}, {"param": "damped", "kind": "bool", "value": false}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 3.25, 2.5, 0.75, 2, 4.25, 3.5, 1.75, 3, 5.25, 4.5, 2.75, 4, 6.25, 5.5, 3.75, 5, 7.25, 6.5, 4.75, 6, 8.25, 7.5, 5.75, 22, 26.5, 25, 21.5, 24, 26, 24.5, 21, 23.5, 28, 24, 20.5, 23, 27.5, 26, 20, 22, 26.5, 25, 21.5, 24, 26, 24.5, 21]}]},
      {"attribute": "y_", "as": "$y"},
-     {"attribute": "fittedvalues", "as": "$fv", "expect": [{"count": 48}, {"finite": true}]},
-     {"attribute": "resid", "expect": [{"count": 48, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues", "tolerance": 1e-4}]},
+     {"attribute": "fittedvalues_", "as": "$fv", "expect": [{"count": 48}, {"finite": true}]},
+     {"attribute": "resid_", "expect": [{"count": 48, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues_", "tolerance": 1e-4}]},
      {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}]},
-     {"attribute": "fittedvalues", "expect": [{"same_as": "$fv.fittedvalues"}]}
+     {"attribute": "fittedvalues_", "expect": [{"same_as": "$fv.fittedvalues_"}]}
    ]},
 
   {"name": "t17_autoarima_trace_one_candidate",

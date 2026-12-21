@@ -9221,6 +9221,9 @@ VERIFY_GRID_KEYS = {"key", "values", "dict"}
 VERIFY_CALL_KEYS = {"method", "keywords", "input",
                     # lane wire-gen (nn3): after the call, the state given to this param is the lane's digest
                     "then_digest"}
+#: audit w530-t17a: a lane's (or rider's) "call" whose method is "attribute:<name>" reads that fitted attribute through
+#: mojolearn_estimator_attribute and digests it (core/verify_run.mojo VERIFY_ATTRIBUTE_CALL, the same word)
+VERIFY_ATTRIBUTE_CALL = "attribute:"
 #: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
 VERIFY_FILLS = ("nn3_ramp",)
 #: the keys of one call of the multi-call form (nn1 W9, G4)
@@ -9985,7 +9988,23 @@ def check_conformance_verify(estimators, functions=(), classes=None):
         if "call" in cv:
             c = cv["call"]
             w = where + " call"
-            if _keys(c, VERIFY_CALL_KEYS, w):
+            keys_ok = _keys(c, VERIFY_CALL_KEYS, w)
+            attribute_call = (isinstance(c, dict) and isinstance(c.get("method"), str)
+                              and c["method"].startswith(VERIFY_ATTRIBUTE_CALL))
+            if attribute_call and keys_ok:
+                # audit w530-t17a: "attribute:<name>", the fitted attribute <name> read through
+                # mojolearn_estimator_attribute and digested as one RESULT field (core/verify_run.mojo
+                # `_attribute_digest`): a rider that judges an attribute made at its first read from the fitted state,
+                # which digest_ does not hash (core/member_digest.mojo `_run_names`), on the owner's one fit. It reads
+                # no input and takes no keyword
+                attr = c["method"][len(VERIFY_ATTRIBUTE_CALL):]
+                declared = {a.get("name") for a in t.get("attributes", []) if isinstance(a, dict)}
+                if attr not in declared or c.get("keywords") or c.get("input", "none") != "none" or "then_digest" in c:
+                    problem(w, "%r reads an attribute %s declares, with no input, keywords or then_digest"
+                               % (c["method"], name))
+                else:
+                    call = {"method": c["method"], "input": "none", "keywords": []}
+            elif keys_ok and not attribute_call:
                 # lane wire-gen2 (p1b2 x C56): a named constructor ("constructs") makes a state of its class, so its
                 # lane calls the class's method (the retired distributed IVF holder.from_index -> the retired distributed IVF holder.search)
                 owner = by_name.get(t["constructs"], t) if isinstance(t.get("constructs"), str) else t
