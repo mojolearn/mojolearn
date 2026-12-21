@@ -1218,8 +1218,11 @@ def early_claim(store: Path, given: Path | None):
     if not entry or not Path(entry).parent.is_dir():
         return None
     import capi_split
+    import compile_sched
     import native_testsuite_groups as ntg
     table = store / "peaks.tsv"
+    # (a failed compile's row read at its reservation, never its low peak: compile_sched.fold_failed_peaks, audit w590a)
+    compile_sched.fold_failed_peaks(table)
     peaks = capi_split.read_peaks(str(table)) if table.is_file() else {}
     try:
         names = json.loads(given.read_text()) if given is not None and given.is_file() else {}

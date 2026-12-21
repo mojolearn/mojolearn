@@ -377,6 +377,59 @@ def target_peaks(got):
     return {unit: row["peak_gib"] for unit, row in got.items() if row["tier"] <= 1 and row.get("peak_gib", -1.0) > 0}
 
 
+def fold_failed_peaks(path) -> int:
+    """A FAILED COMPILE'S PEAK IS NEVER PLANNED BELOW ITS RESERVATION (audit w590a, 2026-12-21). capi_split.py build
+    writes every unit's row into <out>/peaks.tsv (unit, seconds, peak_gib, est_gib, rc), a failed one too, and the
+    next build plans a unit's memory from that file wherever THE HISTORY (good compiles only) has no row of the unit
+    (capi_split.read_peaks, then target_peaks over it). A compile that stopped at its first error peaked low (cpc1-0001:
+    trees failed at 0.6 GiB, estimated 7.0), so a unit whose only measurement was a failure was admitted at that peak
+    and could over-fill the box when it compiled for real. This rewrites, in place, each row whose rc is not 0 to the
+    larger of its peak and its est_gib (the reservation that build planned for it: the estimate, or an earlier good
+    peak), keeping the measured peak in a sixth column (failed_peak_gib) so nothing measured is lost. Rows of good
+    compiles, and a row already folded, are kept byte for byte. Returns the rows changed (0 when the file is absent or
+    unreadable: it fails soft, as the history does).
+
+    Why here, not in capi_split.read_peaks: capi_split.py is in every library's build key (KEY_BUILD, its code bytes:
+    capi_split.key_file_bytes), so a code change there rebuilds every unit and re-runs every verify row; this module
+    and tools/ops/unit_store.py (the caller, around every split build of the box: check_tiers.py lib and the fast
+    libraries) are in no key (core_reach.build_common reads the KEY_TOOLCHAIN and KEY_BUILD files, the flags, KEY_ENV
+    and the C compiler; peaks.tsv is no input of any key). What a peak changes is when a unit is admitted, never a
+    compiled byte (module note THE RULE THAT KEEPS THAT TRUE)."""
+    p = Path(path)
+    try:
+        lines = p.read_text().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return 0
+    out, changed = [], 0
+    for i, line in enumerate(lines):
+        cols = line.split("\t")
+        if i == 0 or len(cols) < 5 or len(cols) > 5:
+            out.append(line)   # the header, a row of another form, or a row already folded (six columns)
+            continue
+        try:
+            peak, est, rc = float(cols[2]), float(cols[3]), int(cols[4])
+        except ValueError:
+            out.append(line)
+            continue
+        if rc == 0 or peak >= est:
+            out.append(line)
+            continue
+        out.append("\t".join(cols[:2] + ["%.2f" % est] + cols[3:5] + ["%.2f" % peak]))
+        changed += 1
+    if not changed:
+        return 0
+    if out and out[0].startswith("unit\t") and "failed_peak_gib" not in out[0]:
+        out[0] += "\tfailed_peak_gib"
+    tmp = p.with_name(".%s.%d.part" % (p.name, os.getpid()))
+    try:
+        tmp.write_text("\n".join(out) + "\n")
+        os.replace(tmp, p)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        return 0
+    return changed
+
+
 def plan_order(names, need, target, mode, out_dir=None, repo=REPO, peaks_path="", env=None, more=(), got=None):
     """(the start order of the units `names`, how it was decided in words) for a build of (`target`, `mode`): `order`
     over the compiler seconds THE HISTORY holds for that target (`got`: `history_for`'s rows when the caller has read
