@@ -1,0 +1,965 @@
+diff --git a/autograd/kernels/mamba3.mojo b/autograd/kernels/mamba3.mojo
+index b5fafc9270..71717f7130 100644
+--- a/autograd/kernels/mamba3.mojo
++++ b/autograd/kernels/mamba3.mojo
+@@ -1395,10 +1395,6 @@ def mamba3_backward_angle_into(
+     ctx.enqueue_function[mamba3_angle_reduce_kernel](d_angle.unsafe_ptr(),d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),Int32(0),grid_dim=(_grid(m*M3_NUM_ROPE_ANGLES),1,1),block_dim=(M3_BWD_TPB,1,1))
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 4f8466c7ca.
+-# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_BWD_CHUNK.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL (MERGED-UNMEASURED opt-in umbrella) read deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 4f8466c7ca.
+-# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_CHUNK, MOJOLEARN_AFN_SAMBA_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with the chunked angle kernels; code recoverable at c5085ac112.
+ # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
+ 
+diff --git a/autograd/kernels/mamba3_prefill.mojo b/autograd/kernels/mamba3_prefill.mojo
+index 32bff88ab7..4baa46df60 100644
+--- a/autograd/kernels/mamba3_prefill.mojo
++++ b/autograd/kernels/mamba3_prefill.mojo
+@@ -10,10 +10,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
+ 
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ 
+-# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
+-# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_BWD_ARENA.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL (MERGED-UNMEASURED opt-in umbrella) read deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
+-# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA, MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks; the scratch handle keeps only its keep-alive list) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+ # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
+ # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner expdel2-37-series); code recoverable at 62f98b1ca0.
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+index 88d8d7fd7f..600c7f734e 100644
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -20,7 +20,8 @@ from core.device_arena import ArenaPtr, arena_buffer
+ # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_FUSE / MOJOLEARN_AFN26_LM_BWD_FUSE (Apple FAST opt-in, never promoted) folded to False
+ # here 2026-11-15 by lane/expdel2-24-neural; code recoverable at c15b52cbb4.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_BWD_FUSE.expdel2-24-neural.patch
+-from training.byte_lm_afn import AFN_LM_BWD_NOSYNC
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++from training.byte_lm_afn import AFN_LM_BWD_FUSE, AFN_LM_BWD_NOSYNC
+ # TOMBSTONE: MOJOLEARN_AFN_LMGRAD_ALL, MOJOLEARN_AFN_LM_WGRAD_SPLIT, MOJOLEARN_AFN_LM_BWD_EPILOGUE and
+ # MOJOLEARN_AFN_LM_BWD_NORM1_RESID (Apple FAST block-backward arms, never measured) deleted 2026-11-15 by
+ # lane/expdel2-24-neural with autograd/kernels/transformer_afn.mojo; code recoverable at d2c4643c6b.
+@@ -28,7 +29,15 @@ from training.byte_lm_afn import AFN_LM_BWD_NOSYNC
+ # MOJOLEARN_AFN26_LM_WGRAD_CAP8 and MOJOLEARN_AFN26_LM_WGRAD_MIN128 (their AFN26 aliases and split-K knobs) deleted
+ # with them; code recoverable at d2c4643c6b.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
+-# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++# lane w2-lmgrad (2026-10-03): the block backward on the merged Apple FAST
++# GEMM; each False unless FAST, Apple, and its own -D MOJOLEARN_AFN_LM_* define
++# (or MOJOLEARN_AFN_LMGRAD_ALL). IDENTICAL compiles none of their arms.
++from autograd.kernels.transformer_afn import (
++    AFN_LM_BWD_NORM1_RESID,
++    AFN_LM_WGRAD_SPLIT,
++    afn_lm_wgrad_split_into,
++)
+ from core.step_phase import (
+     StepPhaseClock,
+     step_count_d2h,
+@@ -401,12 +410,15 @@ comptime BWD_ANY_SABOTAGE = (
+     or SAB_B_FANIN_ORDER_QKV_REVERSED
+ )
+ 
++# lane w2-lmgrad (2026-10-03): the FAST Apple arms, never in a sabotage build.
++comptime _AFN_WGRAD = AFN_LM_WGRAD_SPLIT and not BWD_ANY_SABOTAGE
+ # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_EPILOGUE (arm of the deleted hand decoder-layer backward walk) deleted 2026-10-19 by 7b6862e3d; code recoverable at 7b6862e3d^.
+ # Restore: git apply experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch
+ # TOMBSTONE: _AFN_WGRAD / _AFN_NORM1_RESID (MOJOLEARN_AFN_LM_WGRAD_SPLIT, MOJOLEARN_AFN_LM_BWD_NORM1_RESID) deleted
+ # 2026-11-15 by lane/expdel2-24-neural; code recoverable at d2c4643c6b.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
+-# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++comptime _AFN_NORM1_RESID = AFN_LM_BWD_NORM1_RESID and not BWD_ANY_SABOTAGE
+ 
+ #: Evidence-only control for pricing the pre-fusion RMSNorm backward. A
+ #: normal build never defines it. Sabotage builds also retain the split
+@@ -437,7 +449,7 @@ comptime BWD_GATED_SILU_FUSED_TRIAL = is_defined[
+ #: SwiGLU rule (`autograd/rules_transformer.mojo`); the hand walk that once
+ #: spelled it inline is deleted (docs/TOMBSTONES.md).
+ comptime BWD_FUSE_GATED_SILU = (
+-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or AFN_LM_BWD_FUSE)
+     and (
+         TARGET_COLUMN == COLUMN_APPLE
+         or TARGET_COLUMN == COLUMN_NVIDIA
+@@ -451,7 +463,7 @@ comptime BWD_FUSE_GATED_SILU = (
+ #: by the autograd RMSNorm rule (`autograd/rules_transformer.mojo`); the hand
+ #: walk that once spelled it inline is deleted (docs/TOMBSTONES.md).
+ comptime BWD_FUSE_NORM2_RESIDUAL = (
+-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or AFN_LM_BWD_FUSE)
+     and (
+         TARGET_COLUMN == COLUMN_APPLE
+         or TARGET_COLUMN == COLUMN_NVIDIA
+@@ -1959,6 +1971,9 @@ def _route_b(
+     # lane w2-lmgrad WGRAD_SPLIT (FAST + Apple + define only): the weight
+     # gradient, whose `k'` is the token count and whose output is small,
+     # on the split-K simdgroup route; falls through when it does not split.
++    comptime if _AFN_WGRAD:
++        if _afn_wgrad(ctx, out_buf, dc, other, call):
++            return
+     if call[4] == BWD_DC_LEFT:
+         workspace.run(
+             ctx, out_buf, dc, other, call[1], call[2], call[3], call[0]
+@@ -1969,6 +1984,34 @@ def _route_b(
+     )
+ 
+ 
++# lane w2-lmgrad (2026-10-03): FAST + Apple helpers, reached only from
++# `comptime if _AFN_*` arms; IDENTICAL never instantiates them.
++
++
++def _afn_ptr(mut buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutAnyOrigin]:
++    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
++
++
++def _afn_wgrad(
++    ctx: DeviceContext,
++    mut out_buf: DeviceBuffer[DType.float32],
++    mut dc: DeviceBuffer[DType.float32],
++    mut other: DeviceBuffer[DType.float32],
++    call: Tuple[Int, Int, Int, Int, Int],
++) raises -> Bool:
++    """`_route_b`'s product (`call` from `gemm_backward_b_call`) on the
++    split-K route (WGRAD_SPLIT). False when it does not serve it."""
++    if call[4] == BWD_DC_LEFT:
++        return afn_lm_wgrad_split_into(
++            ctx, _afn_ptr(out_buf), _afn_ptr(dc), _afn_ptr(other),
++            call[1], call[2], call[3], call[0],
++        )
++    return afn_lm_wgrad_split_into(
++        ctx, _afn_ptr(out_buf), _afn_ptr(other), _afn_ptr(dc),
++        call[1], call[2], call[3], call[0],
++    )
++
++
+ # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_EPILOGUE (_afn_route_a_resid_ok, _afn_bwd_epi_on, _afn_route_a_resid: the fused
+ # dA + residual store of the hand walk's two fan-ins) deleted 2026-10-19 by 7b6862e3d; code recoverable at 7b6862e3d^.
+ # Restore: git apply experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch
+@@ -3000,7 +3043,7 @@ def _bwd_rms_norm_kernels[which: Int](
+     comptime if (
+         BWD_ANY_SABOTAGE
+         or BWD_NORM_SPLIT_TRIAL
+-        or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
++        or (GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not AFN_LM_BWD_FUSE)
+     ):
+         ctx.enqueue_function[bwd_norm_dh_kernel](
+             dh.unsafe_ptr(), dy.unsafe_ptr(), weight.unsafe_ptr(), Int32(m),
+@@ -3166,6 +3209,15 @@ def bwd_rms_norm_routed[which: Int](
+         residual_out, residual_branch, fuse_residual, m, dm, eps,
+     )
+     var pc = StepPhaseClock(ctx)
++    # lane w2-lmgrad WGRAD_SPLIT (FAST + Apple + define only): `ones . dprod`
++    # at (1, dm, M) is a weight gradient over the tokens too; split-K, no
++    # env read, no workspace.
++    comptime if _AFN_WGRAD:
++        if afn_lm_wgrad_split_into(
++            ctx, _afn_ptr(dw_out), _afn_ptr(ones), _afn_ptr(dprod), 1, dm, m, OP_NN
++        ):
++            _bwd_rms_norm_dw_tick[which](ctx, pc)
++            return
+     workspace.run(ctx, dw_out, ones, dprod, 1, dm, m, OP_NN)
+     _bwd_rms_norm_dw_tick[which](ctx, pc)
+ 
+diff --git a/autograd/kernels/transformer_afn.mojo b/autograd/kernels/transformer_afn.mojo
+new file mode 100644
+index 0000000000..4620c53972
+--- /dev/null
++++ b/autograd/kernels/transformer_afn.mojo
+@@ -0,0 +1,219 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
++"""lane w2-lmgrad (2026-10-03): the byte LM block backward on the merged
++Apple FAST GEMM (gemm/afn_apple_fast.mojo, read and never edited here).
++
++Every name below is reached only from a `comptime if` arm that is False
++unless the build is FAST, targets the Apple GPU, is not the CPU column, and
++carries its own `-D MOJOLEARN_AFN_LM_*` define (or `MOJOLEARN_AFN_LMGRAD_ALL`).
++IDENTICAL never instantiates a function of this file.
++
++  MOJOLEARN_AFN_LM_WGRAD_SPLIT     the block backward's weight-gradient
++      GEMMs (seven projections, `k` = tokens, outputs 384x384 / 1024x384 /
++      384x1024, plus the two RMSNorm weight GEMMs `ones . dprod` at
++      (1, d_model, tokens)) run the FAST simdgroup kernel with `k` split over
++      `grid.y`: one zero launch, then every split ADDS its partial tile into
++      the output with global f32 atomics. Independent of the gemm lane's
++      own defines (it calls the kernel launcher directly) and of the
++      GemmWorkspace sizing. The outputs are the bound `bst.dw_*`, which are
++      views of the flat gradient when PARAM_VIEWS is on.
++  MOJOLEARN_AFN_LM_BWD_EPILOGUE    the two activation fan-ins that follow a
++      dA GEMM (gate + up into d(norm2.out), q + k + v into d(norm1.out))
++      are folded into the next dA GEMM's store through the BIAS_RESID
++      epilogue with a zero bias, so the add2 and add3 launches and their
++      full [M, d_model] passes go. The zero bias is the block's `dw_norm1`
++      (d_model floats), zeroed once per block before the first use and
++      overwritten whole later by the norm1 weight GEMM.
++  MOJOLEARN_AFN_LM_BWD_NORM1_RESID the input RMSNorm backward's dx kernel
++      writes `d_x = dx + d_residual1` itself (the kernel's existing
++      `fuse_residual` arm, the one norm2 already uses), so the block's last
++      add2 launch goes.
++  MOJOLEARN_AFN_LMGRAD_ALL         all three.
++
++f32 throughout: the products and accumulation stay f32, only the fold order
++moves (split partials added in any order; the fan-in adds keep the
++forward-use order q, k, v). No approximation.
++"""
++
++from std.sys.compile import is_defined
++from std.sys.defines import get_defined_int
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from max.gpu.host import DeviceContext
++
++from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++from core.step_phase import step_count_launch
++from gemm.afn_apple_fast import (
++    AFN_EPI_BIAS_RESID,
++    AFN_EPI_NONE,
++    AFN_GEMM_CORES,
++    AFN_GEMM_KB,
++    AFN_ZERO_TPB,
++    _afn_launch_tile,
++    _afn_strides,
++    afn_gemm_tile,
++    afn_gemm_tile_count,
++    afn_zero_kernel,
++)
++from gemm.contract import OP_NN, OP_NT, OP_TN
++
++
++# ===========================================================================
++# The define table
++# ===========================================================================
++
++comptime AFN_LMGRAD_APPLE = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
++    and TARGET_HAS_APPLE_GPU
++    and not is_defined["MOJOLEARN_COLUMN_CPU"]()
++    and TARGET_COLUMN == COLUMN_APPLE
++)
++comptime _AFN_LMGRAD_ALL = is_defined["MOJOLEARN_AFN_LMGRAD_ALL"]()
++# T04 AFN26 alias: not tested in this campaign; enables the existing split arm.
++comptime AFN_LM_WGRAD_SPLIT = AFN_LMGRAD_APPLE and (
++    is_defined["MOJOLEARN_AFN_LM_WGRAD_SPLIT"]() or _AFN_LMGRAD_ALL
++    or is_defined["MOJOLEARN_AFN26_LM_WGRAD_SPLIT"]()
++)
++# T05 AFN26 alias: not tested in this campaign; independently selectable.
++comptime AFN_LM_BWD_EPILOGUE = AFN_LMGRAD_APPLE and (
++    is_defined["MOJOLEARN_AFN_LM_BWD_EPILOGUE"]() or _AFN_LMGRAD_ALL
++    or is_defined["MOJOLEARN_AFN26_LM_BWD_EPILOGUE"]()
++)
++# T05 AFN26 alias: not tested in this campaign; independently selectable.
++comptime AFN_LM_BWD_NORM1_RESID = AFN_LMGRAD_APPLE and (
++    is_defined["MOJOLEARN_AFN_LM_BWD_NORM1_RESID"]() or _AFN_LMGRAD_ALL
++    or is_defined["MOJOLEARN_AFN26_LM_BWD_NORM1_RESID"]()
++)
++
++#: Blocks the split weight-gradient grid aims for (tiles x splits). The
++#: gemm lane's policy uses 2 x AFN_GEMM_CORES; a define, never an env read.
++comptime AFN_LM_WGRAD_BLOCKS = get_defined_int[
++    "MOJOLEARN_AFN_LM_WGRAD_BLOCKS", 2 * AFN_GEMM_CORES
++]()
++#: Fewest `k` steps one split walks (whole KB windows).
++# T09: not tested. Lower minimum exposes more parallel output tiles when the
++# hardware occupancy target is not met, but increases launch/atomic overhead
++# per reduction element. It applies to all neighboring K, never named shapes.
++comptime AFN_LM_WGRAD_MIN_STEPS = (
++    128 if AFN_LMGRAD_APPLE and is_defined["MOJOLEARN_AFN26_LM_WGRAD_MIN128"]()
++    else 256
++)
++#: Most splits per product.
++# T09: not tested. Fewer splits bound concurrent atomic partials per output
++# tile. Independent of the minimum-work control; neither enables splitting.
++comptime AFN_LM_WGRAD_MAX_SPLITS = (
++    8 if AFN_LMGRAD_APPLE and is_defined["MOJOLEARN_AFN26_LM_WGRAD_CAP8"]()
++    else 16
++)
++
++
++# ===========================================================================
++# Host helpers (asynchronous: every buffer is the caller's, nothing waits)
++# ===========================================================================
++
++
++def afn_lm_wgrad_k_split(tiles: Int, k: Int) -> Int:
++    """Steps per split, or 0 when the product should not split (the grid
++    already covers AFN_LM_WGRAD_BLOCKS, or `k` is too short for two
++    splits). The gemm lane's `afn_gemm_k_split` policy without its define
++    check, rounded to whole KB windows."""
++    var target = AFN_LM_WGRAD_BLOCKS
++    if tiles <= 0 or tiles >= target or k < 2 * AFN_LM_WGRAD_MIN_STEPS:
++        return 0
++    var s = (target + tiles - 1) // tiles
++    s = min(s, k // AFN_LM_WGRAD_MIN_STEPS)
++    s = min(s, AFN_LM_WGRAD_MAX_SPLITS)
++    if s <= 1:
++        return 0
++    var per = (k + s - 1) // s
++    per = ((per + AFN_GEMM_KB - 1) // AFN_GEMM_KB) * AFN_GEMM_KB
++    if (k + per - 1) // per <= 1:
++        return 0
++    return per
++
++
++def afn_lm_zero_into(
++    ctx: DeviceContext, c: MutPointer[Float32, MutAnyOrigin], count: Int
++) raises:
++    """`c[0, count) = +0.0` in one launch (the gemm lane's zero kernel)."""
++    comptime if not AFN_LMGRAD_APPLE:
++        raise Error("afn_lm_zero_into: FAST Apple build only")
++    else:
++        if count <= 0:
++            return
++        step_count_launch()
++        ctx.enqueue_function[afn_zero_kernel](
++            c, Int32(count),
++            grid_dim=((count + 4 * AFN_ZERO_TPB - 1) // (4 * AFN_ZERO_TPB), 1, 1),
++            block_dim=(AFN_ZERO_TPB, 1, 1),
++        )
++
++
++def afn_lm_wgrad_split_into(
++    ctx: DeviceContext,
++    c: MutPointer[Float32, MutAnyOrigin],
++    a: MutPointer[Float32, MutAnyOrigin],
++    b: MutPointer[Float32, MutAnyOrigin],
++    m: Int,
++    n: Int,
++    k: Int,
++    op: Int,
++) raises -> Bool:
++    """`C[m x n] = op(A) . op(B)` as a split-K product (WGRAD_SPLIT): one
++    zero launch over the `m n` cells, then one simdgroup GEMM launch whose
++    `grid.y` walks the splits and adds into `C` with f32 atomics. False
++    (nothing enqueued) when the define is off, the op or shape is not
++    served, or the product does not split: the caller runs its own route."""
++    comptime if not AFN_LM_WGRAD_SPLIT:
++        return False
++    else:
++        if m <= 0 or n <= 0 or k <= 0:
++            return False
++        if op != OP_NN and op != OP_NT and op != OP_TN:
++            return False
++        var tile = afn_gemm_tile(m, n)
++        var k_split = afn_lm_wgrad_k_split(afn_gemm_tile_count(tile, m, n), k)
++        if k_split <= 0:
++            return False
++        var splits = (k + k_split - 1) // k_split
++        var st = _afn_strides(op, m, n, k)
++        afn_lm_zero_into(ctx, c, m * n)
++        step_count_launch()
++        _afn_launch_tile[DType.float32, DType.float32, True, AFN_EPI_NONE](
++            ctx, tile, c, a, b, c, c, m, n, k, st, splits, k_split
++        )
++        return True
++
++
++def afn_lm_gemm_resid_into(
++    ctx: DeviceContext,
++    c: MutPointer[Float32, MutAnyOrigin],
++    a: MutPointer[Float32, MutAnyOrigin],
++    b: MutPointer[Float32, MutAnyOrigin],
++    zero_bias: MutPointer[Float32, MutAnyOrigin],
++    resid: MutPointer[Float32, MutAnyOrigin],
++    m: Int,
++    n: Int,
++    k: Int,
++    op: Int,
++) raises -> Bool:
++    """`C[m x n] = op(A) . op(B) + zero_bias[j] + resid[i, j]` in ONE launch
++    (BWD_EPILOGUE): the gemm lane's BIAS_RESID store with a bias of `n`
++    zeros, which is the residual-gradient fan-in add. `resid` may be a
++    buffer other than `c` (each cell is read, then written, by the same
++    thread, so `c == resid` would also be safe; the callers do not alias).
++    False when the define is off or the op or shape is not served."""
++    comptime if not AFN_LM_BWD_EPILOGUE:
++        return False
++    else:
++        if m <= 0 or n <= 0 or k <= 0:
++            return False
++        if op != OP_NN and op != OP_NT and op != OP_TN:
++            return False
++        var st = _afn_strides(op, m, n, k)
++        var tile = afn_gemm_tile(m, n)
++        step_count_launch()
++        _afn_launch_tile[DType.float32, DType.float32, False, AFN_EPI_BIAS_RESID](
++            ctx, tile, c, a, b, zero_bias, resid, m, n, k, st, 1, k
++        )
++        return True
+diff --git a/autograd/rules_lm.mojo b/autograd/rules_lm.mojo
+index accf2e51d1..c32067c073 100644
+--- a/autograd/rules_lm.mojo
++++ b/autograd/rules_lm.mojo
+@@ -17,6 +17,8 @@
+ # "fwd[k]" layer k's LlamaBackwardStages / LlamaDeviceStages.
+ #
+ #   loss    v1 head: identical_ce_backward_into (L14-L16) -> tb.ce_dlogits
++#           (skipped under AFN_LM_HEAD_FUSE: the forward's fused row kernel
++#           already wrote dlogits)
+ #           chunked v2 head: chunked_lm_head_v2_gemm_backward_into, per vocab
+ #           chunk a GEMM and the dhidden / dweight kernels -> tb.d_h, tb.dw_lm
+ #           (loss, head dA and head dB in one fused kernel set)
+@@ -65,7 +67,8 @@
+ # the layers is ONE contribution, written in place by its rule (no fill, no
+ # scratch, no OP_AG_ACCUMULATE). The two consumers of a layer input (norm1
+ # and the residual1 add) are joined inside the layer as the hand path does:
+-# d_x = norm1_dx + d_residual1 (S36's bwd_add2_kernel), by the norm1 rule (writes_total); the residual
++# d_x = norm1_dx + d_residual1 (S36's bwd_add2_kernel, or the
++# _AFN_NORM1_RESID fusion), by the norm1 rule (writes_total); the residual
+ # rule writes nothing. Inside a layer the order is the transformer lane's:
+ # d(norm2.out) = gate + up (S9), d(norm1.out) = (q + k) + v (S32),
+ # d_residual1 = norm2_dx + d(residual2) (S10-13). The embedding gradient is
+@@ -97,6 +100,7 @@ from gemm.experiments.neural_switches import ROLE_HEAD
+ from gemm.neural_backward import identical_gemm_backward_a_into, identical_gemm_backward_b_into
+ from autograd.kernels.embedding import (
+     identical_embedding_backward_into,
++    identical_embedding_backward_prerefused_into,
+ )
+ from embedding.checks.embedding_oracle import EmbConfig
+ # TOMBSTONE: MOJOLEARN_NN50_OWNED_RUNS (owned embedding runs, opt-in arm, no A/B recorded) folded to False here
+@@ -215,6 +219,8 @@ struct LmRules(BackwardRules):
+     var vocab: Int
+     var seed: FP
+     var chunked: Bool
++    var dlogits_ready: Bool
++    var emb_prerefused: Bool
+     var emb_plan: Int
+     var x: _F32Ref
+     var emb_w: _F32Ref
+@@ -244,7 +250,7 @@ struct LmRules(BackwardRules):
+     def __init__(
+         out self, ctx: DeviceContext, var bsts: List[_BstRef], var fwds: List[_FwdRef], var eps: List[Float32],
+         cos_tab: FP, sin_tab: FP, b: Int, l: Int, dm: Int, vocab: Int, seed: FP,
+-        chunked: Bool, emb_plan: Int,
++        chunked: Bool, dlogits_ready: Bool, emb_prerefused: Bool, emb_plan: Int,
+         x: _F32Ref, emb_w: _F32Ref, dw_emb: _F32Ref, lm_w: _F32Ref, dw_lm: _F32Ref, d_h: _F32Ref,
+         logits: _F32Ref, ce_dlogits: _F32Ref, ce_weights: _F32Ref, ce_expo: _F32Ref, ce_denom: _F32Ref,
+         ce_logp: _F32Ref, ce_max: _F32Ref, head_ws: _F32Ref, head_bwd_ws: _F32Ref,
+@@ -263,6 +269,8 @@ struct LmRules(BackwardRules):
+         self.vocab = vocab
+         self.seed = seed
+         self.chunked = chunked
++        self.dlogits_ready = dlogits_ready
++        self.emb_prerefused = emb_prerefused
+         self.emb_plan = emb_plan
+         self.x = x
+         self.emb_w = emb_w
+@@ -351,10 +359,16 @@ struct LmRules(BackwardRules):
+         _same(gradients[0], self.dw_emb[], "the embedding weight gradient")
+         var m = self.b * self.l
+         var emb = EmbConfig.llama(self.vocab, self.dm)
+-        identical_embedding_backward_into(
+-            self.ctx, self.dw_emb[], bst0.d_x, self.ids[], self.emb_counts[],
+-            self.emb_run_begin[], self.emb_perm[], m, emb, self.emb_plan,
+-        )
++        if self.emb_prerefused:
++            identical_embedding_backward_prerefused_into(
++                self.ctx, self.dw_emb[], bst0.d_x, self.ids[], self.emb_counts[],
++                self.emb_run_begin[], self.emb_perm[], m, emb, self.emb_plan,
++            )
++        else:
++            identical_embedding_backward_into(
++                self.ctx, self.dw_emb[], bst0.d_x, self.ids[], self.emb_counts[],
++                self.emb_run_begin[], self.emb_perm[], m, emb, self.emb_plan,
++            )
+ 
+     def _head(self, upstream: FP, gradients: List[FP]) raises:
+         # forward logits [M, V] = h [M, DM] . lm_w [V, DM]^T (OP_NT): the hand
+@@ -377,6 +391,8 @@ struct LmRules(BackwardRules):
+         if Int(upstream) != Int(self.seed):
+             raise Error("byte LM backward (autograd): the loss rule takes only the unit seed")
+         _same(gradients[0], self.ce_dlogits[], "the logits gradient")
++        if self.dlogits_ready:
++            return  # AFN_LM_HEAD_FUSE: the forward's row kernel wrote dlogits
+         var m = self.b * self.l
+         identical_ce_backward_into(
+             self.ctx, self.ce_weights[], self.ce_dlogits[], self.ce_expo[], self.ce_denom[],
+@@ -440,6 +456,8 @@ def byte_backward_autograd(
+     l: Int,
+     vocab: Int,
+     chunked: Bool,
++    dlogits_ready: Bool,
++    emb_prerefused: Bool,
+     emb_plan: Int,
+ ) raises:
+     """The byte LM's whole backward on one tape: embedding gather, every
+@@ -509,7 +527,7 @@ def byte_backward_autograd(
+         eps.append(ws[k].eps)
+     var rules = LmRules(
+         ctx, bst_refs^, fwd_refs^, eps^, _fp(cos_tab), _fp(sin_tab), b, l, dm, vocab, one,
+-        chunked, emb_plan,
++        chunked, dlogits_ready, emb_prerefused, emb_plan,
+         _f32(x), _f32(emb_w), _f32(dw_emb), _f32(lm_w), _f32(dw_lm), _f32(d_h),
+         _f32(logits), _f32(ce_dlogits), _f32(ce_weights), _f32(ce_expo), _f32(ce_denom),
+         _f32(ce_logp), _f32(ce_max), _f32(head_ws), _f32(head_bwd_ws),
+diff --git a/autograd/rules_transformer.mojo b/autograd/rules_transformer.mojo
+index bdbe32fc77..8aee0f9247 100644
+--- a/autograd/rules_transformer.mojo
++++ b/autograd/rules_transformer.mojo
+@@ -54,7 +54,7 @@
+ #   TF_RMS_NORM_INPUT / TF_RMS_NORM_POST  [x, weight] -> norm out
+ #                     bwd_rms_norm_routed[1|2] with the hand path's residual
+ #                     join: norm2 fused (BWD_FUSE_NORM2_RESIDUAL) or S13's
+-#                     add2, norm1 S36's add2
++#                     add2, norm1 S36's add2 (or _AFN_NORM1_RESID's fusion)
+ #   TF_LINEAR         [X, W] -> X W^T (OP_NT): _route_b dW, _route_a dX; a
+ #                     fan-in member writes dX to the hand path's tmp0/1/2 and
+ #                     the last one runs S9's add2 or S32's add3
+@@ -143,6 +143,7 @@ from autograd.kernels.transformer import (
+     BWD_FUSE_NORM2_RESIDUAL,
+     BWD_TPB,
+     IDN_BWD_ENTRY_ALIAS,
++    _AFN_NORM1_RESID,
+     LlamaBackwardStages,
+     _rec,
+     _route_a,
+@@ -378,14 +379,20 @@ struct TransformerRules(BackwardRules):
+             # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_NORM1_RESID (the fused residual arm) deleted 2026-11-15 by
+             # lane/expdel2-24-neural; code recoverable at d2c4643c6b.
+             # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_BWD_NORM1_RESID.patch
+-            # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
+-            # S33-35, then S36
+-            var own = _fp(bst.norm1_dx).unsafe_origin_cast[MutAnyOrigin]()
+-            bwd_rms_norm_routed[1](
+-                self.ctx, bst.gemm_workspace, dot, bst.norm1_dx, dw, bst.dh, bst.dprod, bst.rstd,
+-                bst.dvcoef, bst.ones, dy, x, weight, sumsq, own, own, False, m, dm, self.eps,
+-            )
+-            self._add2(gradients[0], _fp(bst.norm1_dx), saved.p2, m * dm)
++            # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++            # S33-35, then S36 (or _AFN_NORM1_RESID's fused residual)
++            comptime if _AFN_NORM1_RESID:
++                bwd_rms_norm_routed[1](
++                    self.ctx, bst.gemm_workspace, dot, bst.norm1_dx, dw, bst.dh, bst.dprod, bst.rstd,
++                    bst.dvcoef, bst.ones, dy, x, weight, sumsq, total, branch, True, m, dm, self.eps,
++                )
++            else:
++                var own = _fp(bst.norm1_dx).unsafe_origin_cast[MutAnyOrigin]()
++                bwd_rms_norm_routed[1](
++                    self.ctx, bst.gemm_workspace, dot, bst.norm1_dx, dw, bst.dh, bst.dprod, bst.rstd,
++                    bst.dvcoef, bst.ones, dy, x, weight, sumsq, own, own, False, m, dm, self.eps,
++                )
++                self._add2(gradients[0], _fp(bst.norm1_dx), saved.p2, m * dm)
+             # cards 33-36 (the add above writes none of 33-35)
+             self._card(33, bst.norm1_dot, m)
+             self._card(34, bst.dw_norm1, dm)
+diff --git a/sequence/layernorm.mojo b/sequence/layernorm.mojo
+index 2d644f64cd..59dec6df52 100644
+--- a/sequence/layernorm.mojo
++++ b/sequence/layernorm.mojo
+@@ -8,9 +8,11 @@ column's weight and bias gradients over rows. The backward is the
+ reference's closed form dx = rstd (g - mean(g) - xhat mean(g xhat)) with
+ g = dy w."""
+ from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
+-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_rsqrt
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST, ftz, identical_div, identical_rsqrt
+ from sequence.fold32 import FOLD_L, tree32
+ from max.gpu.primitives.warp import shuffle_xor
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ 
+ #: lane layernorm-idn N3 (2026-10-09), MOJOLEARN_IDN_LN_ROW_WARP, IDENTICAL,
+ #: the DEFAULT since 2026-10-10 (lane/postmerge-act-6; the old on-define
+@@ -63,7 +65,8 @@ comptime LN_RW_LANES = FOLD_L
+ # Restore: git apply experiments/removed/MOJOLEARN_LN_FAST_BLOCK_FOLD.patch
+ # TOMBSTONE: MOJOLEARN_LN_FOLD_BLOCK_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at 8e9b1a9eb5.
+ # Restore: git apply experiments/removed/MOJOLEARN_LN_FOLD_BLOCK_OFF.patch
+-comptime LN_FOLD_BLOCK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_LN_FAST_BLOCK_FOLD opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++comptime LN_FOLD_BLOCK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_LN_FAST_BLOCK_FOLD"]())
+ 
+ 
+ def ln_fold_rows(M: Int) -> Int:
+diff --git a/training/byte_lm.mojo b/training/byte_lm.mojo
+index f3eccc88a3..5a0d9443a2 100644
+--- a/training/byte_lm.mojo
++++ b/training/byte_lm.mojo
+@@ -50,7 +50,7 @@ from checks.vendor import COMPILED_VENDOR
+ # TOMBSTONE: MOJOLEARN_AFN_LM_PARAM_VIEWS / MOJOLEARN_AFN26_LM_PARAM_VIEWS (Apple FAST opt-in, never promoted) folded to False
+ # 2026-11-15 by lane/expdel2-31-neural; code recoverable at f6652fc1ac.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_PARAM_VIEWS.patch
+-# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
+ from training.byte_lm_afn import (
+     BYTE_LM_FAST_APPLE, afn_upload_ids,
+ )
+@@ -859,8 +859,8 @@ def _block_offsets(o: List[Int], base: Int) raises -> List[Int]:
+ # nothing. The binds are therefore redone from the CURRENT owner at the top of every forward (`_unpack_block`,
+ # `_bind_emb_head`) and of every backward (`_bind_grad_views`): handle creation only, no launch, and proof against
+ # a handle change this list missed. `grad` is never swapped.
+-# MOJOLEARN_AFN_LM_PARAM_VIEWS (Apple fast opt-in) selected exactly this for the block tensors; it selected nothing
+-# after this and was deleted 2026-12-03 (lane/purge-neural).
++# MOJOLEARN_AFN_LM_PARAM_VIEWS (Apple fast opt-in) selected exactly this for the block tensors; it now selects
++# nothing here.
+ # TOMBSTONE: MOJOLEARN_IDN_PARAM_GRAD_VIEWS (every parameter and gradient of the hand train step a view of the flat owners; default off, never promoted; its step went with lane x7) deleted 2026-11-09 by lane x7b-step-ops-host-arm; code recoverable at the deletion commit's parent.
+ # Restore: git apply experiments/removed/BYTE_LM_X7_LEFTOVERS.patch
+ 
+@@ -1749,7 +1749,7 @@ def _byte_backward_tape(ctx: DeviceContext, mut tr: ByteTrainer) raises:
+         tr.buffers.ce_logp, tr.buffers.ce_max, tr.buffers.head_ws, tr.buffers.head_bwd_ws,
+         tr.buffers.targets, tr.buffers.ids, tr.buffers.emb_counts, tr.buffers.emb_run_begin,
+         tr.buffers.emb_perm, config.batch, config.length, config.vocab_size,
+-        config.chunked_lm_head_v2, emb_plan,
++        config.chunked_lm_head_v2, False, False, emb_plan,
+     )
+     # The tape's backward has drained the queue (its one wait): the
+     # per-layer policy and release steps, after every layer.
+diff --git a/training/byte_lm_afn.mojo b/training/byte_lm_afn.mojo
+index cff66f8f94..094ec3ffec 100644
+--- a/training/byte_lm_afn.mojo
++++ b/training/byte_lm_afn.mojo
+@@ -1,13 +1,26 @@
+ # SPDX-License-Identifier: Apache-2.0
+-"""The byte LM's Apple `fast` switch, the promoted block-backward NOSYNC default and the trainer's id upload.
++"""Apple FAST neural experiments for the byte LM (lane afn-lm, 2026-10-03).
+ 
+-`BYTE_LM_FAST_APPLE` is true only on a FAST build whose target is an Apple GPU.
++`BYTE_LM_FAST_APPLE` is true only on a FAST build (no
++`-D MOJOLEARN_NUMERIC_IDENTICAL`) whose host is Apple silicon. Every
++experiment below is that AND its own `-D MOJOLEARN_AFN_LM_<NAME>` define
++(or `-D MOJOLEARN_AFN_LM_ALL`), default OFF, so an IDENTICAL build, and a
++FAST build on NVIDIA or AMD, compiles main's code unchanged.
++docs/apple-fast/notes/neural-lm.md lists what each one changes.
+ """
+ from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++from std.atomic import Atomic
++from max.gpu import block_dim, block_idx, grid_dim, thread_idx
++from std.memory import bitcast, stack_allocation
+ from max.gpu.host import DeviceBuffer, DeviceContext
+-from core.step_phase import step_count_h2d
++from max.gpu.memory import AddressSpace
++from max.gpu.sync import barrier
++from checks.numerics import identical_div, identical_exp, identical_fmax, identical_log
++from core.device_scan import DeviceScanScratch, NONFINITE_NONE
++from core.step_phase import step_count_d2h, step_count_h2d, step_count_launch, step_count_sync
++from training.checks.loss_contract import CE_NEG_INF_BITS
+ 
+ comptime BYTE_LM_FAST_APPLE = (
+     GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_COLUMN_CPU"]()
+@@ -21,15 +34,20 @@ comptime BYTE_LM_FAST_APPLE = (
+ # deleted 2026-11-15 by lane/expdel2-31-neural; with them the NOSYNC status kernel, afn_step_finish, afn_reset and the
+ # HEAD_FUSE row kernel afn_ce_fused (nothing launched them any more); code recoverable at f6652fc1ac.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_ALL.patch (one patch per define, same diff)
+-# TOMBSTONE: MOJOLEARN_AFN_LM_ALL, MOJOLEARN_AFN_LM_NOSYNC, MOJOLEARN_AFN26_LM_NOSYNC, MOJOLEARN_AFN_LM_BWD_FUSE,
+-# MOJOLEARN_AFN26_LM_BWD_FUSE, MOJOLEARN_AFN_LM_PARAM_VIEWS, MOJOLEARN_AFN26_LM_PARAM_VIEWS, MOJOLEARN_AFN_LM_HEAD_FUSE,
+-# MOJOLEARN_AFN26_LM_HEAD_FUSE, MOJOLEARN_AFN26_LM_CE_BLOCK128, MOJOLEARN_AFN26_LM_CE_BLOCK512 (Apple FAST opt-in arms,
+-# restored 2026-11-15, never measured in four weeks; PARAM_VIEWS selected nothing since 2026-11-20) and
+-# MOJOLEARN_AFN_LM_BWD_NOSYNC_OFF (unmeasured old path beside the promoted F08 default), with the NOSYNC status kernel,
+-# afn_step_finish, afn_reset and the HEAD_FUSE row kernel afn_ce_fused, deleted again 2026-12-03 by lane/purge-neural;
+-# code recoverable at c5085ac112.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
++# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
++comptime _AFN_LM_ALL = is_defined["MOJOLEARN_AFN_LM_ALL"]()
+ 
++#: -D MOJOLEARN_AFN_LM_NOSYNC: ONE host wait per train step. The ids go up
++#: from the caller's own List (no staging host buffers, no waits), the loss
++#: stays on the device until the end, the update is the shadow copy plus
++#: the Adam kernel with no entry scans and no wait, and every validation
++#: (loss, gradients, parameters, moments, v >= 0) is ONE status kernel with
++#: integer atomic minimums, read back with the loss in one copy and one wait.
++# T01 AFN26 alias: not tested in this campaign; preserves the existing arm.
++comptime AFN_LM_NOSYNC = BYTE_LM_FAST_APPLE and (
++    is_defined["MOJOLEARN_AFN_LM_NOSYNC"]() or _AFN_LM_ALL
++    or is_defined["MOJOLEARN_AFN26_LM_NOSYNC"]()
++)
+ #: -D MOJOLEARN_AFN_LM_BWD_NOSYNC: the block backward's RMSNorm stage drops
+ #: the three host waits the non-IDENTICAL tiers kept there ("old fences",
+ #: transformer_backward.mojo `_bwd_rms_norm_kernels`): 6 per layer.
+@@ -41,7 +59,237 @@ comptime BYTE_LM_FAST_APPLE = (
+ # hardware claim. Caller67d0efb29; reused artifact hashes/builds in
+ # ~/mojolearn-evidence/ab-overnight-20261006/m3/artifacts/results/F08/default.
+ # Identity/compile receipts reused, not rerun. Active frozen binaries unchanged.
+-comptime AFN_LM_BWD_NOSYNC = BYTE_LM_FAST_APPLE
++# Explicit OFF permits rollback and future baseline captures.
++comptime AFN_LM_BWD_NOSYNC = BYTE_LM_FAST_APPLE and (
++    not is_defined["MOJOLEARN_AFN_LM_BWD_NOSYNC_OFF"]()
++)
++#: -D MOJOLEARN_AFN_LM_BWD_FUSE: the block backward takes IDENTICAL's fused
++#: Apple routes on FAST (fused SiLU-gate VJP, norm2 + residual fused, the
++#: shipped norm kernel arm), which FAST had been routed around.
++# F08/fused M3 2026-10-06: B/A trajectory0.9494, first-step0.8546 on the
++# same 12-step/513-vocab task; heldout/resume unchanged. Small single-shape
++# gain remains tentative; retain OFF. Same caller/build provenance and
++# evidence root as F08/default above, results/F08/fused; no identity retest.
++# T05 AFN26 alias: not tested in this campaign; historical evidence above stands.
++comptime AFN_LM_BWD_FUSE = BYTE_LM_FAST_APPLE and (
++    is_defined["MOJOLEARN_AFN_LM_BWD_FUSE"]() or _AFN_LM_ALL
++    or is_defined["MOJOLEARN_AFN26_LM_BWD_FUSE"]()
++)
++#: -D MOJOLEARN_AFN_LM_PARAM_VIEWS: every block's nine weights are views of
++#: the flat `param` and its nine weight gradients views of the flat `grad`,
++#: re-bound each step: no unpack and no pack launch (2 per layer), and the
++#: 18 per-layer separately allocated buffers are dropped.
++# F08/views M3 2026-10-06: B/A trajectory0.9765 but first-step1.0455;
++# heldout/resume unchanged. Mixed small single-sample gain; retain OFF.
++# Same 12-step task and provenance, evidence results/F08/views; promoting
++# NOSYNC does not claim the unmeasured combination with views or fusion.
++# T03 AFN26 alias: not tested in this campaign; historical evidence above stands.
++# 2026-11-20 (lane fx-percall-copies): the views are the one form of training/byte_lm.mojo on every column and in
++# both modes (the copies were repeated work on unchanged data; no float operation, no bits). This define has no
++# reader left there and selects nothing; the name stays declared for the paused Apple fast programme's records.
++comptime AFN_LM_PARAM_VIEWS = BYTE_LM_FAST_APPLE and (
++    is_defined["MOJOLEARN_AFN_LM_PARAM_VIEWS"]() or _AFN_LM_ALL
++    or is_defined["MOJOLEARN_AFN26_LM_PARAM_VIEWS"]()
++)
++#: -D MOJOLEARN_AFN_LM_HEAD_FUSE: softmax, cross entropy, the mean loss and
++#: the logits gradient in ONE row kernel after the head GEMM (plus a one-cell
++#: reset), replacing the CE forward (refusal scan, targets download, two
++#: waits, its kernels) and the CE backward's two kernels.
++# T02 AFN26 alias: not tested in this campaign; default remains disabled.
++comptime AFN_LM_HEAD_FUSE = BYTE_LM_FAST_APPLE and (
++    is_defined["MOJOLEARN_AFN_LM_HEAD_FUSE"]() or _AFN_LM_ALL
++    or is_defined["MOJOLEARN_AFN26_LM_HEAD_FUSE"]()
++)
++
++#: Status cells of the NOSYNC step (in `DeviceScanScratch.part`).
++comptime AFN_ST_LOSS = 0
++comptime AFN_ST_GRAD = 1
++comptime AFN_ST_PARAM = 2
++comptime AFN_ST_M = 3
++comptime AFN_ST_V = 4
++comptime AFN_ST_VNEG = 5
++comptime AFN_ST_CELLS = 8
++comptime AFN_TPB = 256
++# T11: not tested. Power-of-two blocks preserve the complete reduction tree;
++# fewer threads trade vocabulary strides for occupancy, more trade occupancy
++# for fewer strides. This CE-only choice leaves status scan geometry unchanged.
++# These controls do not enable HEAD_FUSE; use one geometry define per arm.
++comptime AFN_LM_CE_TPB = (
++    128 if BYTE_LM_FAST_APPLE and is_defined["MOJOLEARN_AFN26_LM_CE_BLOCK128"]()
++    else 512 if BYTE_LM_FAST_APPLE and is_defined["MOJOLEARN_AFN26_LM_CE_BLOCK512"]()
++    else 256
++)
++comptime AFN_SCAN_MAX_BLOCKS = 1024
++
++
++def afn_reset_kernel(
++    status: MutPointer[Int32, MutAnyOrigin],
++    loss: MutPointer[Float32, MutAnyOrigin],
++    reset_status: Int32,
++    reset_loss: Int32,
++):
++    """Fixed size (AFN_ST_CELLS threads, one block): status cells to
++    NONFINITE_NONE and/or the loss cell to +0.0."""
++    var t = Int(thread_idx.x)
++    if reset_status != 0 and t < AFN_ST_CELLS:
++        status.unsafe_store(t, NONFINITE_NONE)
++    if reset_loss != 0 and t == 0:
++        loss.unsafe_store(0, Float32(0.0))
++
++
++@always_inline
++def _afn_nonfinite(x: Float32) -> Bool:
++    return (bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000)
++
++
++@always_inline
++def _afn_negative(x: Float32) -> Bool:
++    var bits = bitcast[DType.uint32](x)
++    return (bits & UInt32(0x80000000)) != UInt32(0) and (bits & UInt32(0x7FFFFFFF)) != UInt32(0)
++
++
++def afn_step_status_kernel(
++    status: MutPointer[Int32, MutAnyOrigin],
++    loss: MutPointer[Float32, MutAnyOrigin],
++    grad: MutPointer[Float32, MutAnyOrigin],
++    param: MutPointer[Float32, MutAnyOrigin],
++    m: MutPointer[Float32, MutAnyOrigin],
++    v: MutPointer[Float32, MutAnyOrigin],
++    n_in: Int32,
++):
++    """Every validation of the step in one grid-stride pass: each thread
++    keeps the FIRST failing index of its own stride per predicate and
++    folds it with an integer atomic minimum, so each cell ends holding
++    the smallest failing index (the index the per-buffer scans report),
++    or NONFINITE_NONE. Integer minimum is order-free."""
++    var n = Int(n_in)
++    var gid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    var stride = Int(grid_dim.x) * Int(block_dim.x)
++    if gid == 0 and _afn_nonfinite(loss.unsafe_load(0)):
++        _ = Atomic[Int32].min(status + AFN_ST_LOSS, Int32(0))
++    var bg = NONFINITE_NONE
++    var bp = NONFINITE_NONE
++    var bm = NONFINITE_NONE
++    var bv = NONFINITE_NONE
++    var bn = NONFINITE_NONE
++    var i = gid
++    while i < n:
++        if bg == NONFINITE_NONE and _afn_nonfinite(grad.unsafe_load(i)):
++            bg = Int32(i)
++        if bp == NONFINITE_NONE and _afn_nonfinite(param.unsafe_load(i)):
++            bp = Int32(i)
++        if bm == NONFINITE_NONE and _afn_nonfinite(m.unsafe_load(i)):
++            bm = Int32(i)
++        var vi = v.unsafe_load(i)
++        if bv == NONFINITE_NONE and _afn_nonfinite(vi):
++            bv = Int32(i)
++        if bn == NONFINITE_NONE and _afn_negative(vi):
++            bn = Int32(i)
++        i += stride
++    if bg != NONFINITE_NONE:
++        _ = Atomic[Int32].min(status + AFN_ST_GRAD, bg)
++    if bp != NONFINITE_NONE:
++        _ = Atomic[Int32].min(status + AFN_ST_PARAM, bp)
++    if bm != NONFINITE_NONE:
++        _ = Atomic[Int32].min(status + AFN_ST_M, bm)
++    if bv != NONFINITE_NONE:
++        _ = Atomic[Int32].min(status + AFN_ST_V, bv)
++    if bn != NONFINITE_NONE:
++        _ = Atomic[Int32].min(status + AFN_ST_VNEG, bn)
++
++
++def afn_ce_fused_kernel(
++    loss: MutPointer[Float32, MutAnyOrigin],
++    dlogits: MutPointer[Float32, MutAnyOrigin],
++    logits: MutPointer[Float32, MutAnyOrigin],
++    targets: MutPointer[Int32, MutAnyOrigin],
++    vocab_in: Int32,
++    divisor: Float32,
++):
++    """One threadgroup per row: row max, the softmax denominator, the row's
++    negative log likelihood folded into the mean loss (f32 atomic add, the
++    one reassociated sum), and `dlogits = (softmax - onehot) / divisor`.
++    The same identical_exp/identical_log/identical_div as the IDENTICAL CE,
++    so only the fold order of the denominator and the loss mean moves.
++    `dlogits` must not alias `logits` (the trainer's `ce_dlogits` is a
++    view of `ce_expo`, never of `logits`)."""
++    var row = Int(block_idx.x)
++    var tid = Int(thread_idx.x)
++    var vocab = Int(vocab_in)
++    var base = row * vocab
++    var red = stack_allocation[
++        AFN_LM_CE_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED
++    ]()
++    var mx = bitcast[DType.float32](CE_NEG_INF_BITS)
++    var j = tid
++    while j < vocab:
++        mx = identical_fmax(mx, logits.unsafe_load(base + j))
++        j += AFN_LM_CE_TPB
++    red.unsafe_store(tid, mx)
++    barrier()
++    var active = AFN_LM_CE_TPB // 2
++    while active > 0:
++        if tid < active:
++            red.unsafe_store(tid, identical_fmax(red.unsafe_load(tid), red.unsafe_load(tid + active)))
++        barrier()
++        active = active // 2
++    var rmax = red.unsafe_load(0)
++    barrier()
++    var s = Float32(0.0)
++    j = tid
++    while j < vocab:
++        s += identical_exp(logits.unsafe_load(base + j) - rmax)
++        j += AFN_LM_CE_TPB
++    red.unsafe_store(tid, s)
++    barrier()
++    active = AFN_LM_CE_TPB // 2
++    while active > 0:
++        if tid < active:
++            red.unsafe_store(tid, red.unsafe_load(tid) + red.unsafe_load(tid + active))
++        barrier()
++        active = active // 2
++    var denom = red.unsafe_load(0)
++    var target = Int(targets.unsafe_load(row))
++    j = tid
++    while j < vocab:
++        var p = identical_div(identical_exp(logits.unsafe_load(base + j) - rmax), denom)
++        var t = Float32(1.0) if j == target else Float32(0.0)
++        dlogits.unsafe_store(base + j, identical_div(p - t, divisor))
++        j += AFN_LM_CE_TPB
++    if tid == 0:
++        var nll = identical_log(denom) - (logits.unsafe_load(base + target) - rmax)
++        _ = Atomic.fetch_add(loss, identical_div(nll, divisor))
++
++
++def afn_reset(ctx: DeviceContext, mut status: DeviceBuffer[DType.int32],
++              mut loss: DeviceBuffer[DType.float32], reset_status: Bool,
++              reset_loss: Bool) raises:
++    step_count_launch()
++    ctx.enqueue_function[afn_reset_kernel](
++        status.unsafe_ptr(), loss.unsafe_ptr(),
++        Int32(1 if reset_status else 0), Int32(1 if reset_loss else 0),
++        grid_dim=(1, 1, 1), block_dim=(AFN_ST_CELLS, 1, 1),
++    )
++
++
++def afn_ce_fused(ctx: DeviceContext, mut loss: DeviceBuffer[DType.float32],
++                 mut dlogits: DeviceBuffer[DType.float32],
++                 mut logits: DeviceBuffer[DType.float32],
++                 mut targets: DeviceBuffer[DType.int32],
++                 mut status: DeviceBuffer[DType.int32],
++                 rows: Int, vocab: Int) raises:
++    """HEAD_FUSE: reset the loss cell, then the fused row kernel. Every
++    target was validated on the host (`byte_validate_tokens`), so no row is
++    ignored and the MEAN divisor is `rows`, as `ce_divisor` gives it."""
++    if rows < 1 or vocab < 1:
++        raise Error("byte LM: fused CE needs rows and vocab")
++    afn_reset(ctx, status, loss, False, True)
++    step_count_launch()
++    ctx.enqueue_function[afn_ce_fused_kernel](
++        loss.unsafe_ptr(), dlogits.unsafe_ptr(), logits.unsafe_ptr(),
++        targets.unsafe_ptr(), Int32(vocab), Float32(rows),
++        grid_dim=(rows, 1, 1), block_dim=(AFN_LM_CE_TPB, 1, 1),
++    )
+ 
+ 
+ def afn_upload_ids(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DType.int32],
+@@ -62,3 +310,55 @@ def afn_upload_ids(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DType.int32],
+         ctx.enqueue_copy(dst_buf=vi, src_ptr=src + b * (length + 1))
+         step_count_h2d()
+         ctx.enqueue_copy(dst_buf=vt, src_ptr=src + b * (length + 1) + 1)
++
++
++def afn_status_view(mut scan: DeviceScanScratch) raises -> DeviceBuffer[DType.int32]:
++    return scan.part.create_sub_buffer[DType.int32](0, AFN_ST_CELLS)
++
++
++def afn_step_finish(ctx: DeviceContext, mut scan: DeviceScanScratch,
++                    mut loss: DeviceBuffer[DType.float32],
++                    mut grad: DeviceBuffer[DType.float32],
++                    mut param: DeviceBuffer[DType.float32],
++                    mut m: DeviceBuffer[DType.float32],
++                    mut v: DeviceBuffer[DType.float32],
++                    n: Int) raises -> Float32:
++    """NOSYNC: the one status launch, ONE readback (8 status cells and the
++    loss, into the scratch's pinned host mirror) and the step's ONE wait.
++    Raises the message of the FIRST failing check in the order the
++    synchronous step checks them (loss, gradients, parameters, first
++    moments, second moments, negative second moment); the caller's
++    shadow point makes that a rollback. Returns the loss."""
++    var status = afn_status_view(scan)
++    var blocks = (n + AFN_TPB - 1) // AFN_TPB
++    if blocks > AFN_SCAN_MAX_BLOCKS:
++        blocks = AFN_SCAN_MAX_BLOCKS
++    if blocks < 1:
++        blocks = 1
++    step_count_launch()
++    ctx.enqueue_function[afn_step_status_kernel](
++        status.unsafe_ptr(), loss.unsafe_ptr(), grad.unsafe_ptr(),
++        param.unsafe_ptr(), m.unsafe_ptr(), v.unsafe_ptr(), Int32(n),
++        grid_dim=(blocks, 1, 1), block_dim=(AFN_TPB, 1, 1),
++    )
++    var hp = scan.host.unsafe_ptr()
++    step_count_d2h()
++    ctx.enqueue_copy(dst_ptr=hp, src_buf=status)
++    var loss_cell = loss.create_sub_buffer[DType.float32](0, 1)
++    step_count_d2h()
++    ctx.enqueue_copy(dst_ptr=hp.bitcast[Float32]() + AFN_ST_CELLS, src_buf=loss_cell)
++    step_count_sync()
++    ctx.synchronize()
++    _ = status^
++    _ = loss_cell^
++    var value = hp.bitcast[Float32]().unsafe_load(AFN_ST_CELLS)
++    if hp.unsafe_load(AFN_ST_LOSS) != NONFINITE_NONE:
++        raise Error("byte LM: nonfinite loss at 0")
++    var names: List[String] = ["gradients", "parameters", "first moments", "second moments"]
++    for c in range(4):
++        var bad = hp.unsafe_load(AFN_ST_GRAD + c)
++        if bad != NONFINITE_NONE:
++            raise Error("byte LM: nonfinite " + names[c] + " at " + String(bad))
++    if hp.unsafe_load(AFN_ST_VNEG) != NONFINITE_NONE:
++        raise Error("byte LM: negative second moment")
++    return value
