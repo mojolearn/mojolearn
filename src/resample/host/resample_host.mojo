@@ -946,7 +946,7 @@ def host_permutation_statistic(
 
 def host_exact_ranks(k: Int, n_pooled: Int, n_x: Int) -> List[Int]:
     """Partition `k` of SciPy's exact enumeration (lane w602, T2;
-    `perm_exact_stat_kernel`'s membership) as rank words the ranked fold
+    `perm_select_stat_kernel[exact=True]`'s membership) as rank words the ranked fold
     reads: 0 for a position of the first sample, n_x for the second (`rank <
     n_x` is the membership). The partition is `exact_minor_positions`, the
     device's thread-0 body."""

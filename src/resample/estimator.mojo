@@ -158,7 +158,6 @@ from resample.resample_statistics import (
     order_stat_kernel,
     perm_observed_chunks_kernel,
     perm_observed_fold_kernel,
-    perm_exact_stat_kernel,
     perm_select_stat_kernel,
     perm_stat_kernel,
     quantile_of_sorted_host,
@@ -809,24 +808,28 @@ def _launch_perm_exact_at[
     n_x: Int,
     stat: Int,
 ) raises:
-    """SciPy's exact null of permutation_type='independent' (lane w602, T2): one block per partition,
-    `perm_exact_stat_kernel`. The statistic's refusal is `_launch_perm_stat_at`'s."""
+    """SciPy's exact null of permutation_type='independent' (lane w602, T2): one block per partition, the sampled
+    null's own kernel with the enumeration as the membership's source (`perm_select_stat_kernel[..., exact=True]`,
+    lane w602a: one statistic body; no key words, r_first 0). The statistic's refusal is `_launch_perm_stat_at`'s."""
     if stat == STAT_DIFF_MEANS:
-        comptime kern = perm_exact_stat_kernel[STAT_DIFF_MEANS, tpb]
+        comptime kern = perm_select_stat_kernel[STAT_DIFF_MEANS, tpb, ~UInt64(0), True]
         ctx.enqueue_function[kern](
-            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(n_partitions), Int32(n_pooled), Int32(n_x),
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
             grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
         )
     elif stat == STAT_MEAN:
-        comptime kern2 = perm_exact_stat_kernel[STAT_MEAN, tpb]
+        comptime kern2 = perm_select_stat_kernel[STAT_MEAN, tpb, ~UInt64(0), True]
         ctx.enqueue_function[kern2](
-            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(n_partitions), Int32(n_pooled), Int32(n_x),
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
             grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
         )
     elif stat == STAT_STD:
-        comptime kern3 = perm_exact_stat_kernel[STAT_STD, tpb]
+        comptime kern3 = perm_select_stat_kernel[STAT_STD, tpb, ~UInt64(0), True]
         ctx.enqueue_function[kern3](
-            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(n_partitions), Int32(n_pooled), Int32(n_x),
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
             grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
         )
     else:
@@ -2003,7 +2006,7 @@ def permutation_test_host_into(
     THE EXACT TEST (lane w602, T2; until then this lane always sampled and
     always adjusted): `exact > 0` is SciPy's n_max, C(n_x + n_y, n_x), which the
     function entry found at most n_resamples and passes AS n_resamples: the
-    null is every partition once, in SciPy's order (`perm_exact_stat_kernel`,
+    null is every partition once, in SciPy's order (`perm_select_stat_kernel[exact=True]`,
     one device: the partitions are few by construction), no seed is read and
     the p-value drops the `+1` (adjustment 0). `exact = 0`: the sampled null,
     as before.
