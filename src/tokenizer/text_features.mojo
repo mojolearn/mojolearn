@@ -813,6 +813,7 @@ def text_hash_documents(a: TextAnalyzer, docs: Int, lengths: List[Int64], n_feat
 
     if n > 0:
         host_parallelize(_doc, n, starts[n])
+    _ = len(starts)  # the tasks read the offsets through starts_at: named past the split (audit w550-a17a)
     for k in range(n):  # the first refusal, in document order
         if errors[k].byte_length() > 0:
             raise Error(errors[k])
