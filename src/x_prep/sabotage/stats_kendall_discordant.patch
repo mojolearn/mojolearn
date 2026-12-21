@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -672,7 +672,7 @@
+             yt += 1
+         if ex and ey:
+             nt += 1
+-        if (xj > xi and yj < yi) or (xj < xi and yj > yi):
++        if (xj >= xi and yj < yi) or (xj < xi and yj > yi):  # SABOTAGE stats-kendall-discordant (lane w530-t14): a pair tied in x counts as discordant (kendalltau's tau and p move), both columns
+             dis += 1
+     st_put64(f, rec, 1)
+     st_put64(f, rec + 4, dis)

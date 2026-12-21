@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -724,7 +724,7 @@
+     if is_nan(lo) or is_nan(hi):
+         f.unsafe_store(p(q, 3) + t, canonical_nan())
+         return
+-    _put(f, p(q, 3) + t, div(sub(ftz(hi), ftz(lo)), ld(f, p(q, 2))))
++    _put(f, p(q, 3) + t, div(add(ftz(hi), ftz(lo)), ld(f, p(q, 2))))  # SABOTAGE stats-iqr-difference (lane w530-t14): the two percentiles are added (iqr moves), both columns
+
+
+ # ---------------------------------------------------------------- the dispatch
