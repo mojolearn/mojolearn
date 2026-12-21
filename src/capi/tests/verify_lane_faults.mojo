@@ -182,6 +182,22 @@ def test_dropout_tensor_lane() raises:
     _matched("Generator.dropout_tensor")
 
 
+def test_signal_integrate_functions() raises:
+    # lane w530-t15: signal.detrend / convolve / correlate / zpk2tf / zpk2sos / sos2tf and integrate.trapezoid /
+    # cumulative_trapezoid / simpson on their one bodies (their arms: signal/sabotage/c_detrend_*.patch,
+    # c_conv_*.patch, c_fftconv_*.patch, c_zpk2tf_*.patch, c_zpk2sos_*.patch, c_sos2tf_*.patch, c_integ_*.patch,
+    # core/sabotage/c_trapezoid_term_half.patch)
+    _matched(String("signal.detrend"))
+    _matched(String("signal.convolve"))
+    _matched(String("signal.correlate"))
+    _matched(String("signal.zpk2tf"))
+    _matched(String("signal.zpk2sos"))
+    _matched(String("signal.sos2tf"))
+    _matched(String("integrate.trapezoid"))
+    _matched(String("integrate.cumulative_trapezoid"))
+    _matched(String("integrate.simpson"))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
 
