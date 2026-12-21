@@ -1,0 +1,8 @@
+diff --git a/autograd/row_ops.mojo b/autograd/row_ops.mojo
+--- a/autograd/row_ops.mojo
++++ b/autograd/row_ops.mojo
+@@ -242,3 +242,3 @@
+     comptime if WEIGHTED:
+-        g = mul(g, ld(a.p4, y))
++        g = mul(g, Float32(1))  # SABOTAGE coverage-c-session-ce-grad-unweighted (lane w601a, 2026-12-22): the class weight dropped from a kept row's gradient (the value keeps it)
+     return g

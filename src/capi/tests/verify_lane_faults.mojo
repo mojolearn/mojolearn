@@ -246,7 +246,13 @@ def test_session_torch_conventions() raises:
         "identity.session-torch.linear-nonsquare", "identity.session-torch.linear-square",
         "identity.session-torch.linear-weight-grad", "identity.session-torch.mha-torch-weights",
         "identity.session-torch.ce-class-weight-ignore", "identity.session-torch.ce-class-weight-none",
-        "identity.session-torch.backward-accumulates", "identity.session-torch.backward-zero-grad"]
+        "identity.session-torch.backward-accumulates", "identity.session-torch.backward-zero-grad",
+        # lane w601a: the fused class loss (Tape.cross_entropy_classes) of Session.cross_entropy and the top-level
+        # cross_entropy; arms autograd/sabotage/c_session_ce_mean_counts_ignored.patch (ce-ignore-mean and
+        # weighted-ignore WRONG) and c_session_ce_grad_unweighted.patch (ce-weight-grad and weighted-ignore WRONG)
+        "identity.session-torch.ce-ignore-mean", "identity.session-torch.ce-all-ignored",
+        "identity.session-torch.ce-weight-grad", "identity.cross-entropy-arms.weighted-ignore",
+        "identity.cross-entropy-arms.all-ignored"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 
