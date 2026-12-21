@@ -20,15 +20,22 @@ every transcendental through the `identical_*` seams of checks/numerics.mojo (po
 `identical` build), and every float result through `ftz`.
 
 THE DECISIONS (the family's rows of the paper's hazards table):
-  * gamma accept / reject: `log(u) < 0.5 z^2 + d ((1 - v) + log v)`, in that order, strict: equality rejects;
-    `1 + c z <= 0` rejects; at most 256 attempts, then the pinned value `d * scale`.
+  * gamma accept / reject: `1 + c z <= 0` rejects; then the squeeze `u < 1 - 0.0331 z^4` accepts, else
+    `log(u) < 0.5 z^2 + d ((1 - v) + log v)`, strict: equality rejects; at most 256 attempts (each accepts with
+    probability >= 0.951: the cap is never reached, < 1e-330), then the pinned value `d * scale`.
   * integers: Lemire's rejection `low64 < (2^64 - range) mod range` on integer words; two tries, then the second
     try's value.
   * permutation: cycle walking `while y >= n`, integer words only.
   * Poisson and binomial (lane w530-t18): inversion by sequential search (at most 1024 terms, or until the float32 sum
-    stops growing); PTRS / BTRS accept-reject by Hormann's tests against Loader's log mass, at most 64 attempts, then
-    the floor of the mean.
-  * choice: bisection of the cumulative table (`cdf <= u`); the weighted key's float order as u32.
+    stops growing: below a mean of 10 the mass past 1024 terms is far below float32's rounding, so the bound is never
+    what stops it); PTRS / BTRS accept-reject by Hormann's tests against Loader's log mass, at most 64 attempts, then
+    the pinned value (Poisson: floor(lam); binomial: the mode floor((n + 1) p')). An attempt accepts with probability
+    at least 0.75 (PTRS: 1 / invalpha, 0.75 at lam = 10 and rising with lam) or about 0.7 (BTRS at n p' = 10, rising),
+    so all 64 reject with probability below 0.3^64 < 1e-33: the pinned value never biases a draw.
+  * choice: bisection of the cumulative table (`cdf <= u`, u on the 2^-24 grid: an entry's probability is resolved
+    to float32's 2^-24); the weighted key's float order as u32.
+Every rejection loop reads its attempts' blocks by (draw index, attempt) alone, so every column takes the same number
+of proposals per element.
 No other draw makes a decision (beta, standard_t, Dirichlet read the gamma decision; lognormal and the multivariate
 normal read the normal).
 No module state.
@@ -65,9 +72,10 @@ comptime RS_MAX_PERMUTATION: UInt64 = UInt64(1) << 32
 comptime RS_ONE_THIRD_BITS: UInt32 = 0x3EAAAAAB
 #: float32 -inf (the log of a zero gamma)
 comptime RS_NEG_INF_BITS: UInt32 = 0xFF800000
-#: Poisson and binomial draws: blocks reserved per draw (one per rejection attempt) and the attempt cap. PTRS and
-#: BTRS accept an attempt with probability above 0.85, so 64 rejections have probability below 1e-52; then the pinned
-#: value (floor of the mean). Draw indices are below 2^58 so that `i * 64 + a` is a 64-bit block index.
+#: Poisson and binomial draws: blocks reserved per draw (one per rejection attempt) and the attempt cap. PTRS accepts
+#: an attempt with probability at least 0.75 (lam >= 10) and BTRS about 0.7 or more (n p' >= 10), so 64 rejections have
+#: probability below 1e-33; then the pinned value (module note). Draw indices are below 2^58 so that `i * 64 + a` is a
+#: 64-bit block index.
 comptime RS_COUNT_SHIFT: UInt64 = 6
 comptime RS_COUNT_ATTEMPTS = 64
 comptime RS_COUNT_MAX_INDEX: UInt64 = UInt64(1) << 58
@@ -228,10 +236,14 @@ def rs_gamma_parts(s: RandStream, i: UInt64, shape: Float32, d: Float32, c: Floa
     """THE ONE GAMMA SAMPLER (Marsaglia and Tsang 2000): the two parts of Gamma(shape, 1) draw `i` (i < 2^56), shape
     > 0: (dv, lbs) with the draw = dv * exp(lbs). dv = d * v of the accepted attempt; lbs = log(ub) / shape of that
     attempt's boost uniform when shape < 1, else 0. Attempt `a` reads block `i * 256 + a`: words 0 and 1 the normal z,
-    word 2 the acceptance uniform, word 3 the boost uniform. DECISION: accept iff `log(u) < 0.5 z^2 + d ((1 - v) +
-    log v)` (strict: equality rejects), after `1 + c z > 0`. The loop is bounded by RS_GAMMA_ATTEMPTS; past it the
-    pinned parts (d, 0) (probability below 0.05^256). `rs_gamma_at` (the value) and `rs_gamma_log_at` (its log, which
-    never underflows: Dirichlet, beta, standard_t) both read these parts, so the gamma decision is written once."""
+    word 2 the acceptance uniform, word 3 the boost uniform. DECISION: after `1 + c z > 0`, accept iff
+    `u < 1 - 0.0331 z^4` (the squeeze, strict) or `log(u) < 0.5 z^2 + d ((1 - v) + log v)` (strict: equality
+    rejects). The loop is bounded by RS_GAMMA_ATTEMPTS = 256; an attempt accepts with probability at least 0.951 for
+    every k = shape (or shape + 1) >= 1, so the cap is reached with probability below 0.049^256 (< 1e-330: never);
+    past it the pinned parts (d, 0). `rs_gamma_at` (the value) and `rs_gamma_log_at` (its log, which never underflows:
+    Dirichlet, beta, standard_t) both read these parts, so the gamma decision is written once. Audit w530-t18a: the
+    squeeze is back (the folded copies had it; without it every attempt paid two logarithms): bits change for every
+    gamma draw, on every column together."""
     var boosted = shape < Float32(1.0)
     var base = i << RS_GAMMA_SHIFT
     var dv = d
@@ -243,12 +255,20 @@ def rs_gamma_parts(s: RandStream, i: UInt64, shape: Float32, d: Float32, c: Floa
         var t = ftz(Float32(1.0) + ftz(identical_mul(c, z)))
         if t > Float32(0.0):
             var v = ftz(identical_mul(ftz(identical_mul(t, t)), t))
-            var lu = identical_log(rs_unit_open(w[2]))
-            var lv = identical_log(v)
-            var half_zz = ftz(identical_mul(Float32(0.5), ftz(identical_mul(z, z))))
-            var inner = ftz(ftz(Float32(1.0) - v) + lv)
-            var rhs = ftz(half_zz + ftz(identical_mul(d, inner)))
-            if lu < rhs:
+            var u = rs_unit_open(w[2])
+            var zz = ftz(identical_mul(z, z))
+            # Marsaglia and Tsang's squeeze (audit w530-t18a): `u < 1 - 0.0331 z^4` accepts without a logarithm (about
+            # nine attempts in ten), so the folded callers (scVI's counts, LDA's start) pay no log they did not pay
+            var squeeze = ftz(Float32(1.0) - ftz(identical_mul(Float32(0.0331), ftz(identical_mul(zz, zz)))))
+            var accept = u < squeeze
+            if not accept:
+                var lu = identical_log(u)
+                var lv = identical_log(v)
+                var half_zz = ftz(identical_mul(Float32(0.5), zz))
+                var inner = ftz(ftz(Float32(1.0) - v) + lv)
+                var rhs = ftz(half_zz + ftz(identical_mul(d, inner)))
+                accept = lu < rhs
+            if accept:
                 dv = ftz(identical_mul(d, v))
                 if boosted:
                     var lb = identical_log(rs_unit_open(w[3]))
@@ -261,7 +281,8 @@ def rs_gamma_parts(s: RandStream, i: UInt64, shape: Float32, d: Float32, c: Floa
 @always_inline
 def rs_gamma_at(s: RandStream, i: UInt64, shape: Float32, scale: Float32, d: Float32, c: Float32) -> Float32:
     """Gamma(shape, scale) draw `i` (i < 2^56): `(dv * scale) * exp(lbs)` of `rs_gamma_parts` (the same operations in
-    the same order as before the parts were split out: the bits did not change). Shape 0 gives 0 (NumPy's)."""
+    the same order as before the parts were split out; the squeeze of audit w530-t18a changed the parts' bits). Shape 0
+    gives 0 (NumPy's)."""
     if shape == Float32(0.0):
         return Float32(0.0)  # numpy's gamma(0) is 0
     var parts = rs_gamma_parts(s, i, shape, d, c)
@@ -441,9 +462,13 @@ def rs_bd0(x: Float32, mean: Float32, delta: Float32) -> Float32:
 def rs_poisson_consts(lam: Float32) -> SIMD[DType.float32, 8]:
     """The words of a Poisson draw that depend on lam alone, once per lam (the fill hoists them per parameter
     element): [0] exp(-lam) (the inversion's first mass), PTRS's [1] b, [2] a, [3] v_r, [4] log(1 / alpha) (Hormann
-    1993, the constants NumPy's random_poisson_ptrs uses), [5] floor(lam), [6] lam - floor(lam) (exact), [7] unused."""
+    1993, the constants NumPy's random_poisson_ptrs uses), [5] floor(lam), [6] lam - floor(lam) (exact), [7] unused.
+    Only the words of lam's own arm are computed (audit w530-t18a: the scVI count sampler calls this per element, and
+    its folded copy computed one arm's set-up only); the other arm's words stay 0 and no draw reads them."""
     var k8 = SIMD[DType.float32, 8](0.0)
-    k8[0] = ftz(identical_exp(Float32(0.0) - lam))
+    if lam < RS_COUNT_SMALL:
+        k8[0] = ftz(identical_exp(Float32(0.0) - lam))
+        return k8
     var slam = ftz(identical_sqrt(lam))
     var b = _ra(Float32(0.931), _rm(Float32(2.53), slam))
     var a = _ra(Float32(-0.059), _rm(Float32(0.02483), b))
@@ -550,7 +575,7 @@ def rs_binomial_at(s: RandStream, i: UInt64, n: Int64, p_in: Float32) -> Int64:
     p' / q; at most min(n, 1024) terms, stopping when F no longer grows in float32); n p' >= 10, BTRS (Hormann 1993,
     "The generation of binomial random variates", the transformed rejection TensorFlow and JAX use): attempt a reads
     block i * 64 + a, U = unit(word 0) - 1/2, V = unit(word 1), k = floor(n p' + 1/2) + floor((2a / u_s + b) U +
-    frac(n p' + 1/2)); DECISION: accept at once when u_s >= 0.07 and V <= v_r; reject k outside [0, n]; else accept
+    frac(n p' + 1/2)); DECISION: reject k outside [0, n]; accept at once when u_s >= 0.07 and V <= v_r; else accept
     iff log(V alpha / (a / u_s^2 + b)) <= log P(k) - log P(m), m = floor((n + 1) p') (rs_binomial_logpmf). At most
     64 attempts, then the pinned m."""
     if n == 0 or p_in == Float32(0.0):
@@ -604,11 +629,13 @@ def rs_binomial_at(s: RandStream, i: UInt64, n: Int64, p_in: Float32) -> Int64:
                 continue
             var ft = floor(_ra(_rm(_ra(_rd(two_a, us), b), uu), cfr))
             var kk = Int64(Int(cfl)) + Int64(Int(ft))
+            # Hormann's order (and TensorFlow's): a count outside [0, n] is rejected BEFORE the quick acceptance
+            # (audit w530-t18a; for n p' >= 10 the quick region cannot leave [0, n], so no draw changes)
+            if kk < 0 or kk > n:
+                continue
             if us >= Float32(0.07) and vv <= vr:
                 k = kk
                 break
-            if kk < 0 or kk > n:
-                continue
             var kf = Float32(Int(kk))  # exact: kk <= n <= 2^24
             var lhs = _rs(_ra(_rl(vv), log_alpha), _rl(_ra(_rd(a, _rm(us, us)), b)))
             if lhs <= _rs(rs_binomial_logpmf(kf, nf, p, mean, qmean, _rs(kf, mean)), lm):
