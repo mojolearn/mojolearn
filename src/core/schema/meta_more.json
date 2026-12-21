@@ -391,11 +391,12 @@
       ]
     },
     {
-      "name": "FrozenEstimator", "sklearn_tags": {"requires_fit": false},
+      "name": "FrozenEstimator",
       "modules": ["frozen"],
       "conformance_verify": {"make": [{"estimator": "LogisticRegression", "fit": true}], "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
       "kind": 29,
       "role": "classifier",
+      "note": "audit w550-a7a: the role word is a placeholder (scikit-learn's FrozenEstimator tags are its estimator's, `__sklearn_tags__`): the state's record takes its estimator's role at construction and at set_params(estimator=...) (core/member_host_params.mojo `member_host_adopt`), as a Pipeline's record takes its last step's; every method the estimator has is delegated (ensemble/ensemble_member.mojo `_forward_unit`, the kind's mask the estimator's methods), one it lacks raises AttributeError.",
       "doc": "A fitted estimator whose fit does nothing, so a meta-estimator or a search leaves it as it is.",
       "signature": ["estimator", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
@@ -429,6 +430,10 @@
          "doc": "The estimator's decision_function of the rows of X. The estimator must have decision_function."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,m]", "member_dtype": true,
          "doc": "The estimator's transform of the rows of X. The estimator must have transform."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F64[n,d]", "member_dtype": true,
+         "doc": "The estimator's inverse_transform of the rows of X. The estimator must have inverse_transform."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F64[n]", "member_dtype": true,
+         "doc": "The estimator's score_samples of the rows of X. The estimator must have score_samples."},
         {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:labels[n]?", "sample_weight:F32[n]?"], "output": "F64",
          "note": "y coded against the estimator's labels the frozen record took (a classifier's), then the estimator's own SCORE (ensemble/ensemble_member.mojo `_forward_unit`)",
          "doc": "The estimator's own score of X and y. The estimator must have score."}

@@ -87,11 +87,10 @@ from core.member_devices import member_devices_fit, member_devices_fit_result  #
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
 from core.member_meta_archive import meta_holds_states
 from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
-# lane w550-a7: FrozenEstimator's adoption of its fitted estimator (`_frozen_adopt`), through the member ABI only
-from core.meta_fitted_copy import meta_fitted_copy
-from core.meta_words import META_FROZEN, META_BLOCK_NESTED
-from core.meta_words import META_TUNED_THRESHOLD, META_BLOCK_PREFIT  # audit w550-a7a: TunedThresholdClassifierCV prefit
-from core.member_abi import member_new, member_free, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS
+# lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
+# fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt`, through the member ABI)
+from core.meta_words import META_FROZEN, META_TUNED_THRESHOLD
+from core.member_host_params import member_host_adopt
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 # lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
 # through the neural unit in a split build)
@@ -1225,83 +1224,26 @@ def _prefit_given(keys: List[String], values: List[SchemaValue]) -> Bool:
 def _prefit_adopt(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
     """TunedThresholdClassifierCV(estimator, cv='prefit') made by name (audit w550-a7a; scikit-learn's
     `_classification_threshold.py` `_fit`: with cv='prefit' estimator_ IS the given fitted estimator and no fold is
-    fitted): a FITTED estimator's state is copied once (`meta_fitted_copy`, the walk `_frozen_adopt` takes) into a new
-    state of its member, which the META state owns from then on (IMPORT META_BLOCK_PREFIT); the record stays unfitted,
+    fitted): a FITTED estimator's state is copied once by the META member (IMPORT META_BLOCK_ADOPT), which owns the
+    copy from then on; the record stays unfitted,
     each fit copies it into estimator_ (ensemble/ensemble_member.mojo `_fit_tuned`). An unfitted estimator is not
-    copied: the fit raises scikit-learn's NotFittedError. Once per construction."""
-    var source = 0
-    for k in range(len(keys)):  # small-loop(the given values)
-        if keys[k] == "estimator" and values[k].kind == SCHEMA_VALUE_ESTIMATOR:
-            source = Int(values[k].handles[0]) if len(values[k].handles) > 0 else Int(values[k].integer)
-    if source <= 0:
-        return
-    var src = member_state_find(source)
-    if not src[].record.fitted:
-        return
+    copied: the fit raises scikit-learn's NotFittedError. THE ADOPTION's one body (core/member_host_params.mojo
+    `member_host_adopt`). Once per construction."""
     var entry = member_state_find(handle)
-    var made = member_new(src[].plan)
-    try:
-        meta_fitted_copy(src[].plan, src[].state, src[].plan, made.state)
-        var words: List[Int64] = [Int64(made.state)]
-        var held = MemberCall(entry[].plan.route, entry[].state)
-        held.block = META_BLOCK_PREFIT
-        held.x = MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_I64)
-        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, held)
-        _ = len(words)  # read by the import through its address
-    except error:
-        member_free(src[].plan, made)
-        raise error^
+    _ = member_host_adopt(entry[].plan, entry[].state, entry[].record, keys, values, False)
 
 
 def _frozen_adopt(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
     """FrozenEstimator(estimator) made by name (lane w550-a7; scikit-learn's frozen/_frozen.py: the frozen estimator is
-    fitted when its estimator is, and `fit` changes nothing): a FITTED estimator's state is copied once
-    (core/meta_fitted_copy.mojo `meta_fitted_copy`, the one walk of every fitted copy) into a new state of its member,
-    which the FrozenEstimator's META state takes over through its restore walk (META_BLOCK_NESTED, then
-    MEMBER_BLOCK_SCALARS [features, classes], then MEMBER_IMPORT_DONE with the class count: ensemble/ensemble_member.mojo
-    `_import_more_done`); the record takes the estimator's labels, fitted shape and y dtype and is fitted, so every call
-    answers at once (`requires_fit` is False in the schema). An unfitted estimator leaves the frozen state unfitted
-    (its fit raises scikit-learn's NotFittedError). The caller's handle stays the caller's (the copy is the frozen
-    state's own, as a clone). Once per construction."""
-    var source = 0
-    for k in range(len(keys)):  # small-loop(the given values)
-        if keys[k] == "estimator" and values[k].kind == SCHEMA_VALUE_ESTIMATOR:
-            source = Int(values[k].handles[0]) if len(values[k].handles) > 0 else Int(values[k].integer)
-    if source <= 0:
-        return
-    var src = member_state_find(source)
-    if not src[].record.fitted:
-        return
+    fitted when its estimator is, and `fit` changes nothing): a FITTED estimator's state is copied once by the META
+    member (IMPORT META_BLOCK_ADOPT, then MEMBER_BLOCK_SCALARS [features, classes], then MEMBER_IMPORT_DONE with the
+    class count: ensemble/ensemble_member.mojo `_import_more_done`); the record takes the estimator's role, labels,
+    fitted shape and y dtype and is fitted, so every call answers at once. An unfitted estimator leaves the frozen
+    state unfitted (its fit raises scikit-learn's NotFittedError). The caller's handle stays the caller's (the copy is
+    the frozen state's own, as a clone). THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt`,
+    also run by set_params(estimator=...)). Once per construction."""
     var entry = member_state_find(handle)
-    var made = member_new(src[].plan)
-    try:
-        meta_fitted_copy(src[].plan, src[].state, src[].plan, made.state)
-        var words: List[Int64] = [Int64(made.state)]
-        var nest = MemberCall(entry[].plan.route, entry[].state)
-        nest.block = META_BLOCK_NESTED
-        nest.x = MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_I64)
-        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, nest)
-        _ = len(words)
-    except error:
-        member_free(src[].plan, made)
-        raise error^
-    var classes = src[].record.labels[0].count() if len(src[].record.labels) > 0 else src[].plan.classes
-    var features = src[].record.fitted_shape[0] if len(src[].record.fitted_shape) == 3 else 0
-    var scalars: List[Float64] = [Float64(features), Float64(classes)]
-    var scal = MemberCall(entry[].plan.route, entry[].state)
-    scal.block = MEMBER_BLOCK_SCALARS
-    scal.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
-    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, scal)
-    var done = MemberCall(entry[].plan.route, entry[].state)
-    done.block = 0
-    done.flags = MEMBER_IMPORT_DONE
-    done.classes = classes
-    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, done)
-    _ = len(scalars)
-    entry[].record.labels = src[].record.labels.copy()
-    entry[].record.fitted_shape = src[].record.fitted_shape.copy()
-    entry[].record.y_dtype = src[].record.y_dtype
-    entry[].record.fitted = True
+    _ = member_host_adopt(entry[].plan, entry[].state, entry[].record, keys, values, True)
 
 
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:

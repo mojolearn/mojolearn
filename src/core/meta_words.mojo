@@ -82,11 +82,14 @@ comptime META_PARAM_COUNT = 6
 #: NEW does not read it.
 comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
-#: IMPORT of a TunedThresholdClassifierCV(cv='prefit') at its construction by name (audit w550-a7a;
-#: core/member_state_ops.mojo `_frozen_adopt`): int64 1 x 1, the fitted copy of its estimator, owned by the state from
-#: then on (freed with it or by the next such import), the estimator_ every fit copies (ensemble/ensemble_member.mojo
-#: `_fit_tuned`). The next block after ensemble/ensemble_member.mojo META_BLOCK_CHAIN_METHOD (FAMILY + 50).
-comptime META_BLOCK_PREFIT = MEMBER_BLOCK_FAMILY + 51
+#: THE ADOPTION (audit w550-a7a; core/member_host_params.mojo `member_host_adopt`, at a construction by name and at
+#: set_params(estimator=...)): IMPORT int64 1 x 1, the C state handle of a FITTED estimator, whose state the META member
+#: copies ONCE as its own (core/meta_fitted_copy.mojo `meta_fitted_copy_late`, the one walk of every fitted copy; the
+#: caller's handle stays the caller's): a FrozenEstimator's estimator (its one unit, MEMBER_BLOCK_SCALARS and
+#: MEMBER_IMPORT_DONE follow), a TunedThresholdClassifierCV(cv='prefit')'s (kept apart, the estimator_ each fit copies:
+#: ensemble/ensemble_member.mojo `_fit_tuned`). The next block after ensemble/ensemble_member.mojo
+#: META_BLOCK_CHAIN_METHOD (FAMILY + 50).
+comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
 #: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
 #: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
 #: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word

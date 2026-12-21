@@ -391,7 +391,7 @@ from ensemble.meta_more_run import (
     SELF_DONE_ALL_LABELED,
 )
 from ensemble.meta_more_run import CHAIN_CV_PREFIT, TUN_CV_KIND, TUN_CV_PREFIT  # audit w550-a7a: cv='prefit'
-from core.meta_words import META_BLOCK_PREFIT  # audit w550-a7a: TunedThresholdClassifierCV(cv='prefit')
+from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (FrozenEstimator, a prefit tuned threshold)
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels_types import MemberLabels
 from checks.numerics import identical_log64
@@ -2202,7 +2202,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var more_label_words: List[String]
     var more_text: List[Int32]  # one text code an attribute read hands out (termination_condition_, chain_method_)
     # audit w550-a7a: a TunedThresholdClassifierCV(cv='prefit')'s fitted copy of its estimator (core/meta_words.mojo
-    # META_BLOCK_PREFIT, adopted at the construction), owned here (freed at FREE); 0 for every other state
+    # META_BLOCK_ADOPT, adopted at the construction), owned here (freed at FREE); 0 for every other state
     var more_prefit: Int
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
@@ -11186,15 +11186,29 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].more_words = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the fitted words, once per restore)
             slot[].more_words.append(words[i])
-    elif call[].block == META_BLOCK_PREFIT and slot[].kind == META_TUNED_THRESHOLD:
-        # audit w550-a7a: TunedThresholdClassifierCV(cv='prefit')'s fitted estimator copy, adopted at its construction
-        # (core/member_state_ops.mojo `_prefit_adopt`); the state owns it from now on
+    elif call[].block == META_BLOCK_ADOPT and (slot[].kind == META_FROZEN or slot[].kind == META_TUNED_THRESHOLD):
+        # audit w550-a7a, THE ADOPTION (core/meta_words.mojo META_BLOCK_ADOPT; core/member_host_params.mojo
+        # `member_host_adopt`): the C state handle of a fitted estimator, copied ONCE here as this state's own by the
+        # one walk of every fitted copy; a FrozenEstimator's one unit (its scalars and DONE follow), a
+        # TunedThresholdClassifierCV(cv='prefit')'s kept copy (`more_prefit`, the estimator_ each fit copies)
         if call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:
-            raise Error("member ABI: a TunedThresholdClassifierCV member imports its prefit estimator as one int64 "
-                        + "state handle")
-        if slot[].more_prefit != 0 and len(slot[].base_plans) > 0:
-            _free_unit(slot[].base_plans[0], slot[].more_prefit)
-        slot[].more_prefit = Int(_I64P(unsafe_from_address=call[].x.data)[0])
+            raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle")
+        var given = member_state_find(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
+        var plan = given[].plan.copy()
+        var made = member_new(plan)
+        try:
+            meta_fitted_copy_late(plan, given[].state, plan, made.state)
+        except error:
+            member_free(plan, made)
+            raise error^
+        if slot[].kind == META_FROZEN:
+            _drop_states(slot)
+            _expand(slot, 1)
+            slot[].states = List[Int](length=1, fill=made.state)
+        else:
+            if slot[].more_prefit != 0 and len(slot[].base_plans) > 0:
+                _free_unit(slot[].base_plans[0], slot[].more_prefit)
+            slot[].more_prefit = made.state
         return
     elif call[].block == META_BLOCK_MORE_CODES and slot[].kind == META_SELF_TRAINING:
         var count = call[].x.rows * call[].x.cols
