@@ -253,7 +253,7 @@ def _d_gamma_temme(a: D64, x: D64, upper: Bool) -> D64:
 
 
 def d_upper_gamma_q(a: D64, x: D64) -> D64:
-    """Q(a, x) for a > 0 finite, x >= 0 (1 for x not above 0): core/tails64.mojo `upper_gamma_q`. Near x = a for
+    """Q(a, x) for a > 0 finite, x >= 0 (1 for x not above 0). Near x = a for
     a > 20 Temme's expansion (`_d_gamma_temme`), else the series of P below a + 1 and the fraction of Q above."""
     if not dgt(x, D64_ZERO):
         return D64_ONE
@@ -653,7 +653,7 @@ def d_norm_logpdf(z: D64) -> D64:
 def d_student_sf2(dof: D64, t: D64) -> D64:
     """P(|T| > |t|) for Student's T with `dof` > 0 degrees of freedom: I_{dof / (dof + t^2)}(dof / 2, 1 / 2), the
     complement t^2 / (dof + t^2) formed directly; the normal tail at an infinite dof. NaN for NaN or dof <= 0; 0 at an
-    infinite t (core/tails64.mojo `student_sf2`)."""
+    infinite t (the statistics tests' two-sided t p-value)."""
     if disnan(t) or disnan(dof) or not dgt(dof, D64_ZERO):
         return D64_NAN
     if deq(dof, D64_INF):
