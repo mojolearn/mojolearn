@@ -1590,7 +1590,7 @@ def _lu_solve_arrays(lu: List[Float64], piv: List[Float64], a: List[Float64], pa
     var all_values = values.copy()
     all_keys.append(String("pair"))
     all_values.append(named_int(pair))
-    return call(String("lu_solve"), all_keys, all_values, array_keys, arrays).get(String("x"))
+    return call(String("linalg.lu_solve"), all_keys, all_values, array_keys, arrays).get(String("x"))
 
 
 def _lu_pair_arrays() raises:
@@ -1598,7 +1598,7 @@ def _lu_pair_arrays() raises:
     var arrays = List[FunctionArray]()
     arrays.append(FunctionArray.f32(a_words^, 2, 2))
     var array_keys: List[String] = ["a"]
-    var factored = call(String("lu_factor"), List[String](), List[SchemaValue](), array_keys, arrays)
+    var factored = call(String("linalg.lu_factor"), List[String](), List[SchemaValue](), array_keys, arrays)
     var lu = factored.get(String("lu"))
     var piv = factored.get(String("piv"))
     var pair = Int(factored.get(String("pair"))[0])
