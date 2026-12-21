@@ -3,10 +3,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """MurmurHash3 x86 32-bit, ONE BODY (lane w550-a17, 2026-12-20): Austin Appleby's public-domain MurmurHash3_x86_32
 (smhasher src/MurmurHash3.cpp), the hash scikit-learn's `utils.murmurhash3_32`, `FeatureHasher` and
-`HashingVectorizer` use (sklearn/utils/src/MurmurHash3.cpp, the same code), and its finalizer `fmix32`, which the byte
-language model's initial draw, the extra-trees split rank and the epoch permutations call.
+`HashingVectorizer` use (sklearn/utils/src/MurmurHash3.cpp, the same code). It ends with the finalizer `fmix32`, which is
+checks/fixture_rng.mojo `murmur3_fmix32` (the one body, which the byte language model's initial draw, the extra-trees
+split rank and the epoch permutations call too; audit w550-a17a).
 
-  murmur3_fmix32(h) -> UInt32                     the finalizer (a full-avalanche bijection on UInt32)
   murmur3_x86_32(address, count, seed) -> UInt32  the hash of `count` bytes at `address`, seed as an unsigned 32-bit
   murmur3_int32(key, seed) -> UInt32              the hash of one int32's four little-endian bytes (scikit-learn's
                                                   `murmurhash3_int_u32`: `MurmurHash3_x86_32(&key, sizeof(int), ...)`)
@@ -21,6 +21,8 @@ Cost: one pass over the bytes; no allocation. Every function is `@always_inline`
 the same statements.
 """
 
+from checks.fixture_rng import murmur3_fmix32
+
 comptime _C1 = UInt32(0xCC9E2D51)
 comptime _C2 = UInt32(0x1B873593)
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -30,18 +32,6 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 def murmur3_rotl32(x: UInt32, r: UInt32) -> UInt32:
     """`ROTL32(x, r)` of the reference (0 < r < 32)."""
     return (x << r) | (x >> (UInt32(32) - r))
-
-
-@always_inline
-def murmur3_fmix32(h_in: UInt32) -> UInt32:
-    """MurmurHash3's 32-bit finalizer (`fmix32`): a full-avalanche bijection on UInt32, so no two inputs collide."""
-    var h = h_in
-    h = h ^ (h >> 16)
-    h = h * UInt32(0x85EBCA6B)
-    h = h ^ (h >> 13)
-    h = h * UInt32(0xC2B2AE35)
-    h = h ^ (h >> 16)
-    return h
 
 
 @always_inline

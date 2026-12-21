@@ -27,7 +27,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.adafactor import AF_NORM_BLOCK, af_fold_parts
 from autograd.ops import ag_fold_block
 from std.sys.compile import is_defined
-from core.murmur3 import murmur3_fmix32
+from checks.fixture_rng import murmur3_fmix32
 
 #: nr-small (2026-10-04, review item 7: "MLP fit has one-thread folds per
 #: batch"). IDENTICAL, every column and the host together (the epoch loop
@@ -488,11 +488,8 @@ def mlp_perm_args(n: Int, key: UInt64, dst: FP) -> Args:
     return a
 
 
-@always_inline
-def _mlp_perm_mix(x: UInt32) -> UInt32:
-    """murmur3's 32-bit finalizer (x_cnn/ops.mojo `_perm_mix`). ONE BODY (lane w550-a17): core/murmur3.mojo
-    `murmur3_fmix32`, the same statements and the same word."""
-    return murmur3_fmix32(x)
+# The Feistel round function is checks/fixture_rng.mojo `murmur3_fmix32` (murmur3's 32-bit finalizer, ONE BODY:
+# audit w550-a17a deleted the wrapper `_mlp_perm_mix`; op_mlp_perm and seq_wide.mojo call the always-inlined body).
 
 
 def op_mlp_perm(t: Int, a: Args):
@@ -510,8 +507,8 @@ def op_mlp_perm(t: Int, a: Args):
         var l = (x >> h) & mask
         var r = x & mask
         for rd in range(6):
-            var rk = _mlp_perm_mix(k0 + UInt32(rd) * UInt32(0x9E3779B9)) ^ k1
-            var f = _mlp_perm_mix(r + rk) & mask
+            var rk = murmur3_fmix32(k0 + UInt32(rd) * UInt32(0x9E3779B9)) ^ k1
+            var f = murmur3_fmix32(r + rk) & mask
             var tmp = l ^ f
             l = r
             r = tmp
