@@ -942,7 +942,9 @@ def zpk2tf_unit(u: Int, x: DW, rows: Int, nz: Int, np: Int, nk: Int, dst: DW, ws
     var tmp = w + 2 * (m + 1)
     var den = u == rows
     var n = np if den else nz
-    var roots = (x + 2 * rows * nz) if den else (x + 2 * u * nz)
+    # the offset is chosen (a scalar), then one pointer is made: no conditional expression between two pointers (lane
+    # nf-integrate-1, the Metal pointer-select defect)
+    var roots = x + (2 * rows * nz if den else 2 * u * nz)
     poly_build(roots, n, w)
     var cplx = not roots_conjugate(roots, n, tmp)
     dst[u] = UInt64(1 if cplx else 0)

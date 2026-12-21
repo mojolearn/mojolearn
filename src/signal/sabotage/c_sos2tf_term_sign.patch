@@ -1,7 +1,7 @@
 diff --git a/signal/design_words.mojo b/signal/design_words.mojo
 --- a/signal/design_words.mojo
 +++ b/signal/design_words.mojo
-@@ -999,7 +999,7 @@
+@@ -1001,7 +1001,7 @@
                  var j = i - mm
                  if j >= 0 and j < length:
                      var c = c0 if mm == 0 else (c1 if mm == 1 else c2)

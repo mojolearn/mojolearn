@@ -1,7 +1,7 @@
 diff --git a/signal/design_words.mojo b/signal/design_words.mojo
 --- a/signal/design_words.mojo
 +++ b/signal/design_words.mojo
-@@ -960,6 +960,6 @@
+@@ -962,6 +962,6 @@
              dst[at + 2 * i] = dmul(re, k)
              dst[at + 2 * i + 1] = dmul(im, k)
          else:
