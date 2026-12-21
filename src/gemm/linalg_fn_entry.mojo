@@ -55,6 +55,10 @@ The same kernels on the same words in the same order: bits unchanged against the
   30  lowbit.Int8Weight                     (:302, kind 2), `low_exponents` (:110)
   31  models.safetensors.widen_f16          bindings/causal_checkpoint_door.mojo `checkpoint_widen_f16` (:690-760 at
                                             838ad63a2e), its `_lin_from_f16` (bindings/linalg_ops_lowbit_door.mojo :613)
+  32  linalg.solve_triangular               (lane w530-t6, no door: scipy.linalg's function) the table's LIN_OP_TRSM
+  33  linalg.cholesky                       (lane w530-t6) the table's LIN_OP_CHOL_FACTOR: the Cholesky estimator's body
+  34  linalg.cho_factor                     (lane w530-t6) op 33 plus the lower flag
+  35  linalg.cho_solve                      (lane w530-t6) the table's LIN_OP_CHOL_SOLVE: the estimator's solve
 
 THE REQUEST (all words borrowed until return; the generic call keeps every buffer):
   addresses (LINALG_FN_ADDRESSES):
@@ -100,6 +104,11 @@ from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16,
 )
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
+# lane w530-t6: SciPy's triangular solve and Cholesky functions over the column's linalg table (ops 32-35 below)
+from x_decomp.linalg_ops_lowbit_run import LIN_OP_TRSM, LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
+from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
@@ -116,7 +125,7 @@ from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 32
+comptime LINALG_FN_OPERATION_COUNT = 36
 comptime LINALG_FN_ADDRESSES = 24
 #: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
 #: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
@@ -128,7 +137,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -173,6 +182,11 @@ comptime LINALG_FN_UNPACK = 28
 comptime LINALG_FN_BF16_WEIGHT = 29
 comptime LINALG_FN_INT8_WEIGHT = 30
 comptime LINALG_FN_WIDEN_F16 = 31
+# lane w530-t6 (2026-12-20): scipy.linalg's triangular solve and Cholesky functions
+comptime LINALG_FN_SOLVE_TRIANGULAR = 32
+comptime LINALG_FN_CHOLESKY = 33
+comptime LINALG_FN_CHO_FACTOR = 34
+comptime LINALG_FN_CHO_SOLVE = 35
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -1516,6 +1530,266 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
     _f32_field(a, String("values"), dst, out_shape)
 
 
+# ---- SciPy's triangular solve and Cholesky functions (lane w530-t6, 2026-12-20; ops 32-35)
+#
+# `linalg.solve_triangular`, `linalg.cholesky`, `linalg.cho_factor` and `linalg.cho_solve` with scipy.linalg's names,
+# signatures and answers, on the Cholesky estimator's ONE body: the column's linalg table's LIN_OP_CHOL_FACTOR /
+# LIN_OP_CHOL_SOLVE (the CPU column: cholesky/host/chol_oracle.mojo, the estimator's host route; a GPU column:
+# cholesky/estimator.mojo `cholesky_factor_run` / `cholesky_solve_run`, the estimator's device route) and LIN_OP_TRSM
+# (the same substitution, cholesky/trsm_cell.mojo's cell, host driver or the estimator solve's kernels). What this
+# file adds is SciPy's layout around them, done at admission and pack, once per call (or per matrix of a stack): the
+# one triangle SciPy reads made into the symmetric matrix the factor reads, an upper factor as the transpose of the
+# lower one, a stack of matrices one factor each, and SciPy's refusals in its words. Every copy here is a parallel
+# data move over the caller's host words (`_lin_move`); nothing is computed on the host for a GPU column.
+#
+# Differences from SciPy, each stated in the function's doc: float32 results (float64 input is cast once); a
+# non-finite matrix is refused by the factor even with check_finite=False; overwrite_a / overwrite_b are accepted and
+# never write the caller's array; cho_factor's unused triangle is zero (SciPy's with overwrite_a=False).
+
+comptime _MOVE_COPY = 0
+comptime _MOVE_TRANSPOSE = 1
+comptime _MOVE_SYM_LOWER = 2
+comptime _MOVE_SYM_UPPER = 3
+
+
+def _lin_move[how: Int](src: _F32P, dst: _F32P, n: Int):
+    """dst (n x n) from src (n x n): a copy, the transpose, or the symmetric matrix of src's lower (upper) triangle
+    (cell (i, j) = src[max(i, j), min(i, j)], resp. src[min, max]). Data movement only, the form chosen at compile
+    time, rows split across the host's cores (each output row is its own task's)."""
+    var tasks = host_predict_task_count_work(n, n * n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _rows(t: Int) {imm src, imm dst, imm n, imm chunk}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # parallel: this task's output rows
+            for j in range(n):
+                var at = i * n + j
+                comptime if how == _MOVE_TRANSPOSE:
+                    at = j * n + i
+                elif how == _MOVE_SYM_LOWER:
+                    at = max(i, j) * n + min(i, j)
+                elif how == _MOVE_SYM_UPPER:
+                    at = min(i, j) * n + max(i, j)
+                dst.unsafe_store(i * n + j, src.unsafe_load(at))
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+
+
+def _f32_at(a: _IntP, which: Int) -> _F32P:
+    return _F32P(unsafe_from_address=a[LINALG_FN_IN0 + which])
+
+
+def _finite_or_refuse(a: _IntP, which: Int, count: Int) raises:
+    """SciPy's check_finite (`_asarray_validated` / `asarray_chkfinite`): numpy's words. One parallel scan."""
+    if count > 0 and not host_all_finite_f32(_f32_at(a, which), count):
+        raise Error("ValueError: array must not contain infs or NaNs")
+
+
+def _f32_words(count: Int) -> List[UInt8]:
+    return List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+
+
+def _solve_triangular(a: _IntP, q: _IntP) raises:
+    """Op 32 `solve_triangular(a, b, trans=0, lower=False, unit_diagonal=False, overwrite_b=False,
+    check_finite=True, *, device)` (scipy.linalg._basic.solve_triangular): ints 0 trans (0, 1, 2: the schema took
+    'N' / 'T' / 'C' as their codes), 1 lower, 2 unit_diagonal, 3 check_finite; the field `x` (b's shape). SciPy's
+    order: both arrays' finiteness, a square, b's rows, LAPACK trtrs' exact-zero diagonal (not with
+    unit_diagonal), then the solve. trans 2 is trans 1 for a real matrix."""
+    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+    var ashape = linalg_fn_shape(a, 0)
+    var bshape = linalg_fn_shape(a, 1)
+    var trans = q[0] != 0
+    var lower = q[1] != 0
+    var unit = q[2] != 0
+    if q[3] != 0:
+        _finite_or_refuse(a, 0, linalg_fn_count(ashape))
+        _finite_or_refuse(a, 1, linalg_fn_count(bshape))
+    if len(ashape) != 2 or ashape[0] != ashape[1]:
+        raise Error("ValueError: expected square matrix")
+    var n = ashape[0]
+    if len(bshape) < 1 or len(bshape) > 2 or bshape[0] != n:
+        raise Error("ValueError: shapes of a " + shape_text(ashape) + " and b " + shape_text(bshape)
+                    + " are incompatible")
+    var nrhs = bshape[1] if len(bshape) == 2 else 1
+    var count = n * nrhs
+    var x = _f32_words(count)
+    if count > 0:
+        if not unit:
+            var ap = _f32_at(a, 0)
+            for i in range(n):  # small-loop(the diagonal: n words, trtrs' singularity refusal, once per call)
+                if ap.unsafe_load(i * n + i) == Float32(0.0):
+                    raise Error("LinAlgError: singular matrix: resolution failed at diagonal " + String(i))
+        var addresses: List[Int] = [a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], Int(x.unsafe_ptr())]
+        var params: List[Int] = [n, nrhs, 1 if lower else 0, 1 if trans else 0, 1 if unit else 0]
+        _ = _lin_call(lin, LIN_OP_TRSM, addresses, params)
+    linalg_fn_field(a, String("x"), MEMBER_F32, bshape, x^)
+
+
+def _chol_stack(shape: List[Int], mut batch: Int, mut n: Int) raises -> List[Int]:
+    """SciPy's `_cholesky` shape rule: `np.atleast_2d(a)`, then the last two extents square (a stack of matrices:
+    the leading extents); returns the answer's shape."""
+    var s = List[Int]()
+    if len(shape) == 0:
+        s = [1, 1]
+    elif len(shape) == 1:
+        s = [1, shape[0]]
+    else:
+        s = shape.copy()
+    var r = len(s)
+    if s[r - 1] != s[r - 2]:
+        raise Error("ValueError: Expected a square matrix or batch thereof, got a1.shape=" + shape_text(s))
+    n = s[r - 1]
+    batch = 1
+    for axis in range(r - 2):  # small-loop(the stack's axes: at most 6)
+        batch *= s[axis]
+    return s^
+
+
+def _cholesky_into(a: _IntP, q: _IntP, with_lower: Bool) raises:
+    """Ops 33 `cholesky` and 34 `cho_factor` `(a, lower=False, overwrite_a=False, check_finite=True, *, device)`
+    (scipy.linalg._decomp_cholesky): ints 0 lower, 1 check_finite; the field `c` (a's shape after atleast_2d): L
+    (lower) or U = L^T, the other triangle zero; cho_factor also `lower` (an int64 scalar, SciPy's flag). Each
+    matrix of a stack: the triangle SciPy reads made symmetric (`_lin_move`), the estimator's factor with no ridge
+    (jitter 0: SciPy adds none), a failed factor refused in SciPy's words, the factor (or its transpose) packed."""
+    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+    var lower = q[0] != 0
+    var shape = linalg_fn_shape(a, 0)
+    if q[1] != 0:
+        _finite_or_refuse(a, 0, linalg_fn_count(shape))
+    var batch = 1
+    var n = 0
+    var out_shape = _chol_stack(shape, batch, n)
+    var cells = n * n
+    var c = _f32_words(batch * cells)
+    if cells > 0 and batch > 0:
+        var sym = List[Float32](unsafe_uninit_length=cells)
+        var factor = List[Float32](unsafe_uninit_length=cells)
+        var scalars = List[Float64](length=4, fill=Float64(0.0))
+        var src = _f32_at(a, 0)
+        var dst = _F32P(unsafe_from_address=Int(c.unsafe_ptr()))
+        var sym_at = _F32P(unsafe_from_address=Int(sym.unsafe_ptr()))
+        var factor_at = _F32P(unsafe_from_address=Int(factor.unsafe_ptr()))
+        var no_ridge = Int(bitcast[DType.int64](Float64(0.0)))
+        for m in range(batch):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
+            if lower:
+                _lin_move[_MOVE_SYM_LOWER](src + m * cells, sym_at, n)
+            else:
+                _lin_move[_MOVE_SYM_UPPER](src + m * cells, sym_at, n)
+            var addresses: List[Int] = [Int(sym_at), Int(factor_at), Int(scalars.unsafe_ptr())]
+            var params: List[Int] = [n, no_ridge]
+            var info = _lin_call(lin, LIN_OP_CHOL_FACTOR, addresses, params)
+            if info != 0:
+                raise Error("LinAlgError: " + String(info) + "-th leading minor of the array is not positive definite")
+            if lower:
+                _lin_move[_MOVE_COPY](factor_at, dst + m * cells, n)
+            else:
+                _lin_move[_MOVE_TRANSPOSE](factor_at, dst + m * cells, n)
+        _ = len(sym)  # written and read through their addresses above
+        _ = len(factor)
+        _ = len(scalars)
+    linalg_fn_field(a, String("c"), MEMBER_F32, out_shape, c^)
+    if with_lower:
+        linalg_fn_int(a, String("lower"), 1 if lower else 0)
+
+
+def _bcast_index(m: Int, out_batch: List[Int], src_batch: List[Int]) -> Int:
+    """The flat index, in an operand's own batch, of the output's batch item `m` (numpy broadcasting: the batch
+    shapes right-aligned, an extent of 1 or a missing axis repeated). Once per stack item."""
+    var index = 0
+    var stride = 1
+    var rest = m
+    var r_out = len(out_batch)
+    var r_src = len(src_batch)
+    for k in range(r_out):  # small-loop(the batch axes: at most 6)
+        var axis = r_out - 1 - k
+        var coord = rest % out_batch[axis]
+        rest //= out_batch[axis]
+        var s_axis = r_src - 1 - k
+        if s_axis >= 0:
+            var extent = src_batch[s_axis]
+            index += (coord if extent != 1 else 0) * stride
+            stride *= extent
+    return index
+
+
+def _cho_solve(a: _IntP, q: _IntP) raises:
+    """Op 35 `cho_solve(c_and_lower, b, overwrite_b=False, check_finite=True)` (scipy.linalg._decomp_cholesky:
+    `cho_solve` over `_cho_solve`, batched by `_apply_over_batch(('c', 2), ('b', '1|2'))`): inputs c (cho_factor's
+    c) and b; ints 0 lower (the tuple's flag), 1 check_finite; the field `x` (the broadcast batch, then b's core
+    shape). Python's (c, lower) tuple is the arrays c and the flag (python_tuple). Each item: c's factor triangle as
+    the lower L the estimator's solve reads (lower: c itself, never copied; upper: its transpose, the other triangle
+    never read), the estimator's solve (LIN_OP_CHOL_SOLVE) on b's slice into x's."""
+    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+    var lower = q[0] != 0
+    var cshape = linalg_fn_shape(a, 0)
+    var bshape = linalg_fn_shape(a, 1)
+    if q[1] != 0:
+        _finite_or_refuse(a, 1, linalg_fn_count(bshape))
+        _finite_or_refuse(a, 0, linalg_fn_count(cshape))
+    var rc = len(cshape)
+    if rc < 2 or cshape[rc - 1] != cshape[rc - 2]:
+        raise Error("ValueError: The factored matrix c is not square.")
+    var n = cshape[rc - 1]
+    var rb = len(bshape)
+    var core = List[Int]()
+    var b_batch = List[Int]()
+    if rb >= 2:
+        core = [bshape[rb - 2], bshape[rb - 1]]
+        for axis in range(rb - 2):  # small-loop(b's batch axes)
+            b_batch.append(bshape[axis])
+    elif rb == 1:
+        core = [bshape[0]]
+    var c_batch = List[Int]()
+    for axis in range(rc - 2):  # small-loop(c's batch axes)
+        c_batch.append(cshape[axis])
+    if len(core) == 0 or core[0] != n:
+        var square: List[Int] = [n, n]
+        raise Error("ValueError: incompatible dimensions (" + shape_text(square) + " and " + shape_text(core) + ")")
+    # numpy's broadcast of the two batch shapes (np.broadcast_shapes' refusal words)
+    var r_out = max(len(c_batch), len(b_batch))
+    var out_batch = List[Int](length=r_out, fill=1)
+    for k in range(r_out):  # small-loop(the batch axes)
+        var ce = c_batch[len(c_batch) - 1 - k] if k < len(c_batch) else 1
+        var be = b_batch[len(b_batch) - 1 - k] if k < len(b_batch) else 1
+        if ce != be and ce != 1 and be != 1:
+            raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is "
+                        + "between arg 0 with shape " + shape_text(c_batch) + " and arg 1 with shape "
+                        + shape_text(b_batch) + ".")
+        out_batch[r_out - 1 - k] = be if ce == 1 else ce
+    var items = 1
+    for k in range(r_out):  # small-loop(the batch axes)
+        items *= out_batch[k]
+    var nrhs = core[1] if len(core) == 2 else 1
+    var out_shape = out_batch.copy()
+    for k in range(len(core)):  # small-loop(b's core axes)
+        out_shape.append(core[k])
+    var per = n * nrhs
+    var x = _f32_words(items * per)
+    if per > 0 and items > 0:
+        var cells = n * n
+        var scratch = List[Float32](unsafe_uninit_length=cells if not lower else 1)
+        var scratch_at = _F32P(unsafe_from_address=Int(scratch.unsafe_ptr()))
+        var c_at = _f32_at(a, 0)
+        var b_at = _f32_at(a, 1)
+        var x_at = _F32P(unsafe_from_address=Int(x.unsafe_ptr()))
+        # the estimator's solve words: a complete factor (info 0); nb, logdet and jitter are not read by a solve
+        var params: List[Int] = [n, nrhs, 0, 0, 0, 0]
+        for m in range(items):  # driver-loop: over the broadcast stack's items (each solve is parallel in its table)
+            var l_at = c_at + _bcast_index(m, out_batch, c_batch) * cells
+            if not lower:
+                _lin_move[_MOVE_TRANSPOSE](l_at, scratch_at, n)
+                l_at = scratch_at
+            var addresses: List[Int] = [Int(l_at), Int(b_at + _bcast_index(m, out_batch, b_batch) * per),
+                                        Int(x_at + m * per)]
+            _ = _lin_call(lin, LIN_OP_CHOL_SOLVE, addresses, params)
+        _ = len(scratch)  # read through its address above
+    linalg_fn_field(a, String("x"), MEMBER_F32, out_shape, x^)
+
+
 # ---- the packed weights (bindings/lowbit_weight_pyapi_door.mojo)
 
 
@@ -2032,6 +2306,14 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _widen_f16(a)
         elif operation == LINALG_FN_INT8_WEIGHT:
             _low_weight(a, q, _FMT_INT8)
+        elif operation == LINALG_FN_SOLVE_TRIANGULAR:
+            _solve_triangular(a, q)
+        elif operation == LINALG_FN_CHOLESKY:
+            _cholesky_into(a, q, False)
+        elif operation == LINALG_FN_CHO_FACTOR:
+            _cholesky_into(a, q, True)
+        elif operation == LINALG_FN_CHO_SOLVE:
+            _cho_solve(a, q)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
             raise Error("RuntimeError: unknown linalg function " + String(operation))
