@@ -114,8 +114,8 @@ from x_decomp.cells import (
     trsm_row,
     rand_cell,
     rowsum_cell,
-    pdist_cell,
-    sqdist_cell,
+    xd_distance_cell,
+    XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
 from x_decomp.exec_trait import Exec
 # TOMBSTONE: MOJOLEARN_IDN_OLS_R_TRISOLVE (loser: noise, ols taxi/istella avg ~0.98x, bits changed) deleted 2026-10-11 by c14beeda5; code recoverable at c14beeda5^.
@@ -557,13 +557,14 @@ def rowsum_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32):
         dst.unsafe_store(i, rowsum_cell(a, i, Int(d)))
 
 
-def sqdist_kernel(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int32, nb: Int32, d: Int32, kind: Int32, pw: Float32):
+
+
+def sqdist_kernel[KIND: Int](a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int32, nb: Int32, d: Int32, pw: Float32):
+    """dst[i * nb + j] = distance KIND of a_i and b_j (cells.mojo `xd_distance_cell`: distance_cells.mojo's one body),
+    one thread per cell; KIND compile-time (one kernel per metric, AGENTS.md part 6)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(na) * Int(nb):
-        if kind == 0:
-            dst.unsafe_store(t, sqdist_cell(a, b, t // Int(nb), t % Int(nb), Int(d)))
-        else:
-            dst.unsafe_store(t, pdist_cell(a, b, t // Int(nb), t % Int(nb), Int(d), Int(kind), pw))
+        dst.unsafe_store(t, xd_distance_cell[KIND](a, b, t // Int(nb), t % Int(nb), Int(d), pw))
 
 
 def rand_kernel(dst: F32Ptr, count: Int32, seed: UInt32, stream: UInt32, kind: Int32):
@@ -2159,9 +2160,30 @@ def launch_rowsum(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int,
 def launch_sqdist(
     ctx: DeviceContext, a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int, pw: Float32
 ) raises:
-    ctx.enqueue_function[sqdist_kernel](
-        a, b, dst, Int32(na), Int32(nb), Int32(d), Int32(kind), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
-    )
+    """The kit's distance matrix, enqueued: `kind` (cells.mojo XD_DIST_*) picks the compile-time instance once per
+    launch."""
+    if kind == XD_DIST_SQEUCLIDEAN:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_SQEUCLIDEAN]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_MANHATTAN:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_MANHATTAN]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_CHEBYSHEV:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_CHEBYSHEV]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_MINKOWSKI:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_MINKOWSKI]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_COSINE:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_COSINE]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    else:
+        raise Error("RuntimeError: x_decomp: unknown distance kind " + String(kind))
 
 
 def absmax_scratch(n: Int, d: Int, by_col: Bool) -> Int:

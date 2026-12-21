@@ -38,7 +38,9 @@ from checks.numerics import (
     identical_tanh,
 )
 from core.philox import philox4x32_10
-from core.row_cells import sqdist_diff_cell
+from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
+    sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
+)
 from core.special_scalar import special_lgamma_pos, special_digamma_pos
 
 #: The one-sided Jacobi SVD's sweep budget in this lane (x_decomp svd):
@@ -497,66 +499,36 @@ def rowsum_part_cell(a: F32Ptr, i: Int, d: Int, c0: Int, c1: Int) -> Float32:
     return acc
 
 
-# DEVIATION 5302 (PIN; row 130): features ascending, t = a - b flushed, one fused
-# multiply-add per term; arm 5302_sqdist_order.
+# DEVIATION 5302 / 5319 (PIN; row 130), lane w530-t3 (2026-12-20): the decomposition kit's distances (sklearn's
+# pairwise metrics for Isomap, MDS, spectral's RBF affinity and the kit's sqdist) are THE ONE pairwise distance body,
+# neighbors/impl/distance/detail/distance_cells.mojo, called here; this file's own `sqdist_cell` / `pdist_cell` (the
+# third copy of the math, Minkowski as exp(p log t), cosine by its own clip) are deleted. KIND: 0 the squared
+# euclidean distance, then the manifold metric hook's codes (x_decomp/xdecomp_schema.mojo) 1 manhattan, 2 chebyshev,
+# 3 minkowski (p = pw), 4 cosine (a zero row counts as norm 1, sklearn's normalize: distance 1). A compile-time KIND:
+# one kernel per metric (AGENTS.md part 6), chosen once per launch. BITS CHANGE for minkowski (the portable pow) and
+# cosine (the shared clip) on every column together; the squared euclidean, manhattan and chebyshev words are the
+# same statements as before.
+comptime XD_DIST_SQEUCLIDEAN = 0
+comptime XD_DIST_MANHATTAN = 1
+comptime XD_DIST_CHEBYSHEV = 2
+comptime XD_DIST_MINKOWSKI = 3
+comptime XD_DIST_COSINE = 4
+
+
 @always_inline
-def sqdist_cell(a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int) -> Float32:
-    """||a_i - b_j||^2, features ascending: core/row_cells.mojo's one
-    by-difference body (the same statements)."""
-    return sqdist_diff_cell(a, b, i, j, d)
+def xd_distance_cell[KIND: Int](a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int, pw: Float32) -> Float32:
+    """Distance KIND of row i of `a` (n x d) and row j of `b`: distance_cells.mojo's row body."""
+    comptime if KIND == XD_DIST_SQEUCLIDEAN:
+        return sqeuclidean_rows(a, i * d, b, j * d, d)
+    elif KIND == XD_DIST_MANHATTAN:
+        return cityblock_rows[False](a, i * d, b, j * d, d, a)
+    elif KIND == XD_DIST_CHEBYSHEV:
+        return chebyshev_rows[False](a, i * d, b, j * d, d, a)
+    elif KIND == XD_DIST_MINKOWSKI:
+        return minkowski_rows[False](a, i * d, b, j * d, d, pw, a)
+    else:
+        return cosine_rows[False, False](a, i * d, b, j * d, d, a, False)
 
-
-comptime PD_MANHATTAN = 1
-comptime PD_CHEBYSHEV = 2
-comptime PD_MINKOWSKI = 3
-comptime PD_COSINE = 4
-
-
-# DEVIATION 5319 (PIN; row 130): the non-Euclidean distances (sklearn's
-# pairwise metrics for Isomap and MDS): features ascending, t = a - b flushed;
-# manhattan sums |t| by IEEE adds, chebyshev keeps the first strict maximum,
-# minkowski p sums exp(p log|t|) (|t| = 0 adds nothing) and returns
-# exp(log(sum) / p), cosine folds a.b, a.a and b.b by fused multiply-adds and
-# returns 1 - a.b / (sqrt(a.a) sqrt(b.b)) clipped to [0, 2] (a zero norm
-# counts as 1, sklearn's normalize of a zero row); arm 5319_pdist_order.
-def pdist_cell(a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int, kind: Int, pw: Float32) -> Float32:
-    if kind == PD_COSINE:
-        var ab = Float32(0)
-        var aa = Float32(0)
-        var bb = Float32(0)
-        for q in range(d):
-            var x = ftz(a.unsafe_load(i * d + q))
-            var y = ftz(b.unsafe_load(j * d + q))
-            ab = ftz(identical_mul_add(x, y, ab))
-            aa = ftz(identical_mul_add(x, x, aa))
-            bb = ftz(identical_mul_add(y, y, bb))
-        var na = sqrt0(aa)
-        var nb = sqrt0(bb)
-        if na == Float32(0):
-            na = Float32(1)
-        if nb == Float32(0):
-            nb = Float32(1)
-        var r = sub(Float32(1), div0(ab, mul(na, nb)))
-        if r < Float32(0):
-            r = Float32(0)
-        if r > Float32(2):
-            r = Float32(2)
-        return r
-    var acc = Float32(0)
-    for q in range(d):
-        var t = abs(sub(a.unsafe_load(i * d + q), b.unsafe_load(j * d + q)))
-        if kind == PD_MANHATTAN:
-            acc = add(acc, t)
-        elif kind == PD_CHEBYSHEV:
-            if t > acc:
-                acc = t
-        elif t > Float32(0):
-            acc = add(acc, exp_c(mul(pw, log_floor(t, Float32(1.1754943508222875e-38)))))
-    if kind == PD_MINKOWSKI:
-        if not (acc > Float32(0)):
-            return Float32(0)
-        return exp_c(div0(log_floor(acc, Float32(1.1754943508222875e-38)), pw))
-    return acc
 
 
 # DEVIATION 5306 (REPLACE; row 133): draws are Philox4x32-10 at a counter, the

@@ -7,7 +7,7 @@ Before this file the spectral embedding's rbf affinity was built by the x_decomp
 image (`core/spectral_affinity_plan.mojo`: XD_DEV_SQDIST, then XD_DEV_EW op
 OP_SCALE with s = -gamma, then op OP_EXP), downloaded to host storage and
 uploaded again by this image's dense spectral route. Here one thread per cell
-runs the SAME three cell bodies in the same order (`sqdist_cell`, then
+runs the SAME three cell bodies in the same order (`sqeuclidean_rows`, then
 `ew_cell(OP_SCALE)`, then `ew_cell(OP_EXP)`, each on a Float32 value and each
 flushing its inputs exactly as the stored-and-reloaded intermediate was), so the
 cell's bits are the three-launch chain's and the x_decomp host column's
@@ -15,7 +15,8 @@ cell's bits are the three-launch chain's and the x_decomp host column's
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_decomp.cells import F32Ptr, OP_EXP, OP_SCALE, ew_cell, sqdist_cell
+from x_decomp.cells import F32Ptr, OP_EXP, OP_SCALE, ew_cell
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from metrics.metrics_store import metrics_store_buffer
 from core.fold_x_word import fold_x_slot
 
@@ -28,7 +29,7 @@ def rbf_affinity_kernel(x: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, scale: Float
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var nn = Int(n) * Int(n)
     if t < nn:
-        var sq = sqdist_cell(x, x, t // Int(n), t % Int(n), Int(d))
+        var sq = sqeuclidean_rows(x, (t // Int(n)) * Int(d), x, (t % Int(n)) * Int(d), Int(d))
         var scaled = ew_cell(OP_SCALE, sq, Float32(0), Float32(0), scale)
         dst.unsafe_store(t, ew_cell(OP_EXP, scaled, Float32(0), Float32(0), Float32(0)))
 
