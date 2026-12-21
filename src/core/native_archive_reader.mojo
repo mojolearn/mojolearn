@@ -2345,21 +2345,24 @@ def native_archive_ann_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     return plan^
 
 
-# HDBSCAN load (`mojolearn-hdbscan-2` / `-3`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
+# HDBSCAN load (`mojolearn-hdbscan-2` / `-3` / `-4`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
 # core_distances, labels, parents, lambdas, deaths, selected_clusters, index_into_children, exemplar_idx,
-# exemplar_label_offsets, then (`-3`) centroids and medoids or -1; ints: the 11 saved ints (12 in `-3`); reals: alpha,
-# cluster_selection_epsilon.
+# exemplar_label_offsets, then (`-3`) centroids and medoids or -1, then (`-4`, audit w530-t16a) minimum_spanning_tree
+# or -1; ints: the 11 saved ints (12 in `-3`, 13 in `-4`); reals: alpha, cluster_selection_epsilon.
 
 def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                                 ancestry: ArchiveClass, version: Int) raises -> NativeArchivePlan:
-    """ints (11, or 12 for `version` 3) and reals (2), the two texts, the saving class, the mode, raw_data's shape,
-    the nine arrays' sizes (the old loader's words and order), and the two optional store_centers arrays."""
+    """ints (11, 12 for `version` 3, 13 for 4) and reals (2), the two texts, the saving class, the mode, raw_data's
+    shape, the nine arrays' sizes (the old loader's words and order), the two optional store_centers arrays and the
+    optional gen_min_span_tree tree."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "ints", "<i8")
     var reals = archive_exact(members, "reals", "<f8")
     # lane w520-s3a: `mojolearn-hdbscan-3` adds a twelfth int (store_centers: 0 None, 1 centroid, 2 medoid, 3 both)
     # and the optional `centroids` / `medoids` members; a `-2` file holds eleven and neither
-    var n_ints = 12 if version >= 3 else 11
+    # audit w530-t16a: `mojolearn-hdbscan-4` adds a thirteenth int (gen_min_span_tree: 0 False, 1 True) and the
+    # optional `minimum_spanning_tree` member
+    var n_ints = 13 if version >= 4 else (12 if version >= 3 else 11)
     if members[meta].layout.count != n_ints or members[reals].layout.count != 2:
         raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " ints and "
                     + String(members[reals].layout.count) + " reals, " + String(n_ints) + " and 2 are needed")
@@ -2403,6 +2406,18 @@ def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool
             raise Error(archive_where() + " " + centers[i] + " has shape " + archive_shape_text(held) + ", ints say "
                         + String(selected) + " clusters of " + String(d) + " features")
         plan.blocks.append(index)
+    # audit w530-t16a: block 12, gen_min_span_tree's tree ((rows - 1) x 3 <f8), -1 when the file holds none (a `-3`
+    # file or older, or a fit that did not ask it); held exactly when the thirteenth int says gen_min_span_tree True
+    var tree = -1
+    if version >= 4 and archive_has(members, "minimum_spanning_tree"):
+        tree = archive_exact(members, "minimum_spanning_tree", "<f8")
+        ref held = members[tree].layout.shape
+        if len(held) != 2 or held[0] != n - 1 or held[1] != 3:
+            raise Error(archive_where() + " minimum_spanning_tree has shape " + archive_shape_text(held) + ", "
+                        + String(n - 1) + " x 3 are needed")
+    if version >= 4 and (tree >= 0) != (archive_i64(members[meta], 12) == 1):
+        raise Error(archive_where() + " holds a minimum_spanning_tree exactly when gen_min_span_tree is True")
+    plan.blocks.append(tree)
     plan.ints = _archive_words_i64(members[meta])
     plan.reals = [archive_f64(members[reals], 0), archive_f64(members[reals], 1)]
     return plan^

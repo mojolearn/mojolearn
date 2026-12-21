@@ -4114,7 +4114,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
       AgglomerativeClustering  children_, distances_, n_boruvka_rounds_, n_connected_components_
                                (cluster/archive_member_cluster.mojo, its load)
       SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows; the same file)
-      HDBSCAN                  probabilities_, minimum_spanning_tree_ (the same file)
+      HDBSCAN                  probabilities_ (the same file)
       RandomForest*, ExtraTrees*, DecisionTree*   feature_importances_, oob_score_, oob_decision_function_,
                                oob_prediction_ (xtrees/archive_member_trees.mojo `archive_load_forest`,
                                ensemble/host_forest_admit.mojo)
@@ -4134,9 +4134,8 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     if name == "SpectralClustering":
         return attr == "embedding_" or attr == "n_features_in_"
     if name == "HDBSCAN":
-        # lane w530-t16: minimum_spanning_tree_ (gen_min_span_tree) is not held by the model file, whose load sets
-        # gen_min_span_tree False, as it keeps no probabilities_
-        return attr == "probabilities_" or attr == "minimum_spanning_tree_"
+        # (audit w530-t16a: minimum_spanning_tree_ is held by `mojolearn-hdbscan-4`, so its load declares nothing for it)
+        return attr == "probabilities_"
     if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
             or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"):
         return (attr == "feature_importances_" or attr == "oob_score_" or attr == "oob_decision_function_"
@@ -4152,7 +4151,9 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     if name == "LogisticRegression":
         return attr == "n_iter_" or attr == "objective_" or attr == "retcode_"
     if name == "UMAP":
-        # lane w530-t16: the graph's k-NN, sigmas and rhos go with graph_ (built from the graph record a file lacks)
+        # lane w530-t16: the graph's k-NN, sigmas and rhos go with graph_ (built from the graph record; audit
+        # w530-t16a: declared only by a `mojolearn-umap-1` file, which lacks the record, and, the four, by a supplied
+        # graph's state, which never had them; a `-2` file holds the record and its loaded model builds all five)
         return (attr == "a_" or attr == "b_" or attr == "graph_" or attr == "_knn_indices" or attr == "_knn_dists"
                 or attr == "_sigmas" or attr == "_rhos")
     if name == "TruncatedSVD":
