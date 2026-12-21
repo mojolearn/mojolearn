@@ -1513,6 +1513,14 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_scaler_features_short.patch	#
 capi/tests/verify_lane_faults.mojo	sequence/sabotage/c_embedding_table_word_early.patch	# column: cpu
 # coverage-c-unet-concat-source: autograd/sequential_describe.mojo:448 concat source b + 1 (every column); UNet
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_unet_concat_source.patch	# column: cpu
+# coverage-c-session-linear-layout-in-out (lane w601, N1): autograd/session_op_admit.mojo:2084 Session.linear's layout
+# word 0, the weight read (in, out) (every column); Session.linear (test_session_torch_conventions:
+# identity.session-torch.linear-nonsquare and .linear-weight-grad refused, .linear-square WRONG)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_linear_layout_in_out.patch	# column: cpu
+# coverage-c-session-mha-out-proj-in-out (lane w601, N1): autograd/nn_attention.mojo:529 nn_mha_core's out projection
+# read (in, out) for the Session's torch-layout weights (every column); Session.multihead_attention
+# (test_session_torch_conventions: identity.session-torch.mha-torch-weights WRONG)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_mha_out_proj_in_out.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)

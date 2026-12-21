@@ -234,6 +234,22 @@ def test_cluster_hierarchy_functions() raises:
     _matched(String("cluster.hierarchy.inconsistent"))
 
 
+def test_session_torch_conventions() raises:
+    # lane w601 (PyTorch alignment Task N, N1-N3): the Session's torch conventions, each lane's answer worked by hand
+    # in torch's (core/schema/verify_lanes.d/nn_session_torch.json); their arms: autograd/sabotage/
+    # c_session_linear_layout_in_out.patch (linear's (in, out) reading: the non-square lanes refused, the square one
+    # WRONG), c_session_mha_out_proj_in_out.patch (out_proj.weight read transposed: WRONG),
+    # c_session_ce_class_weight_per_position.patch, c_session_ce_ignore_index_none.patch and
+    # c_session_backward_replaces.patch
+    var names: List[String] = [
+        "identity.session-torch.linear-nonsquare", "identity.session-torch.linear-square",
+        "identity.session-torch.linear-weight-grad", "identity.session-torch.mha-torch-weights",
+        "identity.session-torch.ce-class-weight-ignore", "identity.session-torch.ce-class-weight-sum",
+        "identity.session-torch.backward-accumulates", "identity.session-torch.backward-zero-grad"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each)
+        _matched(names[i])
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
 
