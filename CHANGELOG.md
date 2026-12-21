@@ -292,7 +292,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`calibration.calibration_curve`**, as scikit-learn names it: uniform or quantile bins, the fraction of positives
   and the mean probability of every bin that holds a sample, on the CPU and every GPU.
 - **`metrics.consensus_score`** compares two biclusterings: the Jaccard coefficient of every pair of biclusters,
-  matched one to one by SciPy's linear sum assignment.
+  matched one to one by the linear sum assignment below.
+- **`optimize.linear_sum_assignment(cost_matrix, maximize=False)`**, SciPy's: the best one-to-one matching of a
+  square or rectangular cost matrix, by SciPy's algorithm step by step (ties broken as SciPy breaks them), the same
+  answer on every machine. consensus_score runs the same code.
+- `metrics.precision_recall_curve` refuses `pos_label=None` with labels other than {0, 1} or {-1, 1} in scikit-learn's
+  words on both of its routes.
 - **`metrics.check_scoring`** answers the scorer for an estimator and a scoring argument, as `get_scorer` does for a
   name, and `None` (the estimator's own score) when no scoring is given.
 

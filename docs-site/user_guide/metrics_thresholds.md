@@ -11,6 +11,7 @@ every threshold are the ones the ROC curve is drawn from, on the CPU and on ever
 | A metric at every threshold | `metrics.metric_at_thresholds` |
 | A reliability diagram's points | `calibration.calibration_curve` |
 | The similarity of two sets of biclusters | `metrics.consensus_score` |
+| The best one-to-one matching of a cost matrix | `optimize.linear_sum_assignment` |
 | The scorer for an estimator and a scoring argument | `metrics.check_scoring` |
 
 ## The confusion matrix and a metric at every threshold
@@ -37,9 +38,10 @@ scikit-learn's `metric_at_thresholds` calls the function you pass. Here `metric_
 library's binary metrics, or that metric function itself: `accuracy_score`, `balanced_accuracy_score`,
 `cohen_kappa_score`, `f1_score`, `fbeta_score`, `hamming_loss`, `jaccard_score`, `matthews_corrcoef`,
 `precision_score`, `recall_score` or `zero_one_loss`. Every value is computed from the confusion counts at its
-threshold. Any other function is refused before it is called. `metric_params` gives the metric's numeric arguments:
-`normalize` (accuracy and zero-one loss), `adjusted` (balanced accuracy), `beta` (F-beta, required) and
-`zero_division` (0, 1 or NaN). `y_true` holds 0 and 1, the predictions' own classes.
+threshold. The module's other metrics, and any other function, are refused before anything is called.
+`metric_params` gives the metric's numeric arguments: `normalize` (accuracy and zero-one loss), `adjusted` (balanced
+accuracy), `beta` (F-beta, required), and for precision, recall, F1, F-beta and Jaccard `zero_division` (0, 1 or NaN)
+and `pos_label` (0 or 1, the class scored). `y_true` holds 0 and 1, the predictions' own classes.
 
 ## Calibration curves
 
@@ -69,9 +71,28 @@ print(metrics.consensus_score(a, b))   # 1.0
 
 Each set is a tuple of its row and column indicators, `(n_biclusters, n_rows)` and `(n_biclusters, n_columns)`.
 The Jaccard coefficient of every pair of biclusters is computed on the device, the two sets are matched one to one
-by the linear sum assignment scikit-learn uses (SciPy's `linear_sum_assignment`, run here on the CPU over the small
-matrix of biclusters), and the matched similarities are summed and divided by the size of the larger set.
+by the linear sum assignment scikit-learn uses (`optimize.linear_sum_assignment` below, run on the CPU over the
+small matrix of biclusters), and the matched similarities are summed and divided by the size of the larger set.
 `similarity` is `"jaccard"`.
+
+## Linear sum assignment
+
+```python
+from mojolearn.optimize import linear_sum_assignment
+
+cost = np.array([[4, 1, 3], [2, 0, 5], [3, 2, 2]])
+row_ind, col_ind = linear_sum_assignment(cost)
+print(row_ind, col_ind)        # [0 1 2] [1 0 2]
+print(cost[row_ind, col_ind].sum())   # 5
+```
+
+`linear_sum_assignment(cost_matrix, maximize=False)` is SciPy's: each row is matched to at most one column and each
+column to at most one row so that the total cost is the smallest (the largest with `maximize=True`); a rectangular
+matrix matches `min(n_rows, n_cols)` pairs and `row_ind` is ascending. It follows SciPy's algorithm step by step, so
+ties are broken as SciPy breaks them. The costs are read as float64 and only added, subtracted and compared, so the
+answer is the same on every machine. The algorithm is sequential (each row's step depends on the one before), so it
+runs on the CPU whatever device is chosen. A matrix with NaN or `-inf`, or one with no assignment of finite cost, is
+refused with SciPy's message.
 
 ## Scorers
 
