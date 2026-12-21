@@ -43,6 +43,7 @@ from core.member_abi import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
+from checks.numerics import identical_mul64
 from x_linear.linext_words import (
     LX_KIND_OMP, LX_KIND_OMP_CV, LX_KIND_MTEN, LX_KIND_MTLASSO, LX_KIND_MTEN_CV, LX_KIND_MTLASSO_CV, LX_KIND_RANSAC,
     LX_KIND_THEILSEN, LX_KINDS, LX_MTCV_WORDS, LX_BLOCK_ALPHAS, LX_BLOCK_MSE_PATH, LX_BLOCK_INLIERS, LX_BLOCK_N_ITER,
@@ -257,7 +258,7 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
                 raise Error("ValueError: Epsilon cannot be negative")
             nnz = -1
         elif nnz < 0:
-            nnz = max(Int(Float64(d) * 0.1), 1)  # scikit-learn: max(int(0.1 * n_features), 1)
+            nnz = max(Int(identical_mul64(0.1, Float64(d))), 1)  # scikit-learn: max(int(0.1 * n_features), 1)
         if not tol_given and nnz > d:
             raise Error("ValueError: The number of atoms cannot be more than the number of features")
         var fit = omp_fit_on(col, n, d, tn, w[4] != 0.0, nnz, w[3] if tol_given else -1.0, 0)
@@ -269,7 +270,7 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
                 + String(d) + ")) while a minimum of 2 is required by OrthogonalMatchingPursuitCV.")
         var steps = Int(w[2])
         if steps < 0:
-            steps = min(max(Int(Float64(d) * 0.1), 5), d)  # scikit-learn's max_iter None
+            steps = min(max(Int(identical_mul64(0.1, Float64(d))), 5), d)  # scikit-learn's max_iter None
         if steps == 0:
             # scikit-learn: orthogonal_mp(n_nonzero_coefs=max_iter) of each fold refuses no atom
             raise Error("ValueError: The number of atoms must be positive")
@@ -292,7 +293,7 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
         if w[1] == 0.0:
             m = d + 1  # scikit-learn: X.shape[1] + 1 for the default (linear) estimator
         elif w[1] == 1.0:
-            var v = w[2] * Float64(n)
+            var v = identical_mul64(w[2], Float64(n))  # the pinned product: it decides the subset size
             m = Int(v)
             if Float64(m) < v:
                 m += 1  # np.ceil(min_samples * X.shape[0])

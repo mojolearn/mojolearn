@@ -36,6 +36,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.fn_words import fn_given, fn_word_int
+from checks.numerics import identical_mul64
 from core.result_store import ResultArray, result_mint
 from x_linear.linext_host import LxHost
 from x_linear.linext_device import LxDevice
@@ -142,7 +143,7 @@ def _cap(q: _IntP, k: Int, tol_given: Bool, f: _F64P) raises -> Int:
         if f[0] < 0.0:
             raise Error("ValueError: Epsilon cannot be negative")
         return k
-    var nnz = fn_word_int(q, _NNZ) if fn_given(q, _NNZ_GIVEN) else max(Int(Float64(k) * 0.1), 1)
+    var nnz = fn_word_int(q, _NNZ) if fn_given(q, _NNZ_GIVEN) else max(Int(identical_mul64(0.1, Float64(k))), 1)
     if nnz <= 0:
         raise Error("ValueError: The number of atoms must be positive")
     if nnz > k:
