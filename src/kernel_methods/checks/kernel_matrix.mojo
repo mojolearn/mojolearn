@@ -110,11 +110,12 @@ WHAT IS NOT HERE, AND WHERE IT IS
 
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from kernel_methods.epilogue_cells import km_chi2_cell, km_dot_cell
+# the one pairwise kernel body (lane w530-t4): every cell and epilogue of this file's kernels
+from kernel_methods.kernel_cells import km_chi2_cell, km_dot_cell, exp_kernel_cell, laplacian_rows_cell
+from neighbors.impl.distance.detail.distance_cells import cosine_similarity_rows, cosine_similarity_finish
 
 from kde.impl.distance.distance import pairwise_distance
 from kde.impl.distance.distance_ops import DIST_L1
-from neighbors.impl.distance.detail.distance_ops import l1_core
 from kernel_methods.checks.km_sabotage import (
     KMSAB_NONE,
     km_sabotage_touches_kernel_matrix,
@@ -398,8 +399,8 @@ def laplacian_epilogue_kernel(
     var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if tid >= n:
         return
-    var d = ftz(inout_k.unsafe_load(tid))
-    inout_k.unsafe_store(tid, ftz(identical_exp(ftz(identical_mul(gain, d)))))
+    # the one pairwise kernel body's epilogue (kernel_methods/kernel_cells.mojo, lane w530-t4; the same statements)
+    inout_k.unsafe_store(tid, exp_kernel_cell(gain, inout_k.unsafe_load(tid)))
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, no A/B recorded beside the defaults) deleted 2026-11-15 by lane/expdel2-19-kernel (non-owner; owner expdel2-37-series) in this file; code recoverable at d55d80a7d4.
@@ -494,7 +495,9 @@ def km_laplacian_cell_kernel(
     sym_in: Int32,
 ):
     """KM_IDN_LAP_CELL: cell (i, j) = exp(gain * sum_c |a_ic - b_jc|), the
-    caller's `gain = -gamma`; the chain is `l1_core` over c ascending."""
+    caller's `gain = -gamma`: the one pairwise kernel body's
+    `laplacian_rows_cell` (distance_cells.mojo `cityblock_rows`, c ascending,
+    then `exp_kernel_cell`; lane w530-t4, the same statements)."""
     var m = Int(m_in)
     var n = Int(n_in)
     var k = Int(k_in)
@@ -505,13 +508,7 @@ def km_laplacian_cell_kernel(
     var j = t - i * n
     if sym_in != Int32(0) and j < i:
         return
-    var acc = Float32(0.0)
-    for c in range(k):
-        acc = l1_core(
-            acc, ftz(a.unsafe_load(i * k + c)), ftz(b.unsafe_load(j * k + c))
-        )
-    var d = ftz(acc)
-    var v = ftz(identical_exp(ftz(identical_mul(gain, d))))
+    var v = laplacian_rows_cell(a, i * k, b, j * k, k, gain)
     output.unsafe_store(t, v)
     if sym_in != Int32(0) and j != i:
         output.unsafe_store(j * n + i, v)
@@ -543,28 +540,58 @@ def chi2_cell_kernel(
     out_k.unsafe_store(t, km_chi2_cell(a, i * k, b, j * k, k, gain, exp_it != 0))
 
 
-def cosine_rows_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    src: MutPointer[Float32, MutAnyOrigin],
-    norms_sq: MutPointer[Float32, MutAnyOrigin],
-    rows_in: Int32,
+def km_cosine_cell_kernel(
+    output: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    n_in: Int32,
     k_in: Int32,
+    sym_in: Int32,
 ):
-    """scikit-learn's `normalize(X)` inside `cosine_similarity`: each row
-    divided by its l2 norm, `ftz(x / ftz(sqrt(ftz(norm^2))))` with the
-    squared norm from `row_norms_l2sq`'s ascending chain; a zero-norm row is
-    left as it is (their `norms[norms == 0] = 1`). One thread per cell."""
+    """scikit-learn's `cosine_similarity` cell (lane w530-t4: the one pairwise
+    kernel body's `cosine_similarity_rows`, the cosine distances' own fold and
+    quotient): the inner product and the two squared norms folded features
+    ascending, then dot / (sqrt(xx) sqrt(yy)), a zero row 0. One thread per
+    cell at k <= KM_DOT_CELL_MAX_D; `sym_in` != 0 (a IS b, m == n) computes the
+    upper triangle and mirrors it (the three products are symmetric in a, b).
+    BITS CHANGE against the normalize-then-GEMM route it replaced (the rows were
+    divided by their norms first, then contracted), on every column together."""
+    var m = Int(m_in)
+    var n = Int(n_in)
     var k = Int(k_in)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t >= Int(rows_in) * k:
+    if t >= m * n:
         return
-    var r = t // k
-    var v = ftz(src.unsafe_load(t))
-    var q = ftz(norms_sq.unsafe_load(r))
-    if q == Float32(0.0):
-        dst.unsafe_store(t, v)
-    else:
-        dst.unsafe_store(t, ftz(identical_div(v, ftz(identical_sqrt(q)))))
+    var i = t // n
+    var j = t - i * n
+    if sym_in != Int32(0) and j < i:
+        return
+    var v = cosine_similarity_rows(a, i * k, b, j * k, k)
+    output.unsafe_store(t, v)
+    if sym_in != Int32(0) and j != i:
+        output.unsafe_store(j * n + i, v)
+
+
+def cosine_epilogue_kernel(
+    inout_k: MutPointer[Float32, MutAnyOrigin],
+    rows_in: Int32,
+    cols_in: Int32,
+    norm_a: MutPointer[Float32, MutAnyOrigin],
+    norm_b: MutPointer[Float32, MutAnyOrigin],
+):
+    """The cosine kernel above KM_DOT_CELL_MAX_D features (and under `fast`):
+    the pinned GEMM's inner product of the raw rows in `inout_k`, then the one
+    quotient of the body (distance_cells.mojo `cosine_similarity_finish`) over
+    the squared row norms of `row_norms_l2sq` (the same ascending chain as the
+    cell's xx fold). One thread per cell."""
+    var cols = Int(cols_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(rows_in) * cols:
+        return
+    var i = t // cols
+    var j = t - i * cols
+    inout_k.unsafe_store(t, cosine_similarity_finish(inout_k.unsafe_load(t), norm_a.unsafe_load(i), norm_b.unsafe_load(j)))
 
 
 # ===========================================================================
@@ -687,9 +714,12 @@ def km_kernel_matrix(
     kernel rows shard over it (svm/multi_gpu.mojo::kernel_matrix_dispatch).
 
     `self_kernel` (fam2-kernel-gp): the caller states `a_input` IS `b_input`
-    and m == n. Read only by the KM_IDN_RBF_CELL, KM_IDN_DOT_CELL and
-    KM_IDN_LAP_CELL arms, which then compute one triangle and mirror it;
-    every other route ignores it.
+    and m == n. Read only by the KM_IDN_RBF_CELL, KM_IDN_DOT_CELL (the
+    polynomial, sigmoid and cosine cells) and KM_IDN_LAP_CELL arms, which then
+    compute one triangle and mirror it; every other route ignores it.
+
+    Every cell and epilogue is the one pairwise kernel body's
+    (kernel_methods/kernel_cells.mojo, distance_cells.mojo; lane w530-t4).
 
     ASYNCHRONOUS. `ws` must hold at least `km_kernel_workspace_floats(m, n,
     k)` floats and every buffer must outlive the caller's own
@@ -771,28 +801,35 @@ def km_kernel_matrix(
         return
 
     if kp.kernel == KM_KERNEL_COSINE:
-        # normalize both operands, then the pinned GEMM of the normalized
-        # rows (`cosine_similarity` = normalize(X) . normalize(Y)^T).
+        # lane w530-t4: the one pairwise kernel body's cosine similarity. In
+        # IDENTICAL at k <= KM_DOT_CELL_MAX_D one launch, one thread per cell
+        # (`km_cosine_cell_kernel`, the gate and bound of KM_IDN_DOT_CELL);
+        # otherwise the pinned GEMM of the RAW rows and the body's quotient
+        # over the squared row norms (`cosine_epilogue_kernel`). The
+        # normalized copies of both operands, their two launches and the
+        # synchronize that drained them are gone. Bits change (module note of
+        # km_cosine_cell_kernel).
+        comptime if KM_IDN_DOT_CELL:
+            if k <= KM_DOT_CELL_MAX_D:
+                ctx.enqueue_memset(norm_a, Float32(0.0))
+                ctx.enqueue_memset(norm_b, Float32(0.0))
+                ctx.enqueue_function[km_cosine_cell_kernel](
+                    out.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(),
+                    Int32(m), Int32(n), Int32(k),
+                    Int32(1) if (self_kernel and m == n) else Int32(0),
+                    grid_dim=(grid_all, 1, 1),
+                    block_dim=(elem_tpb, 1, 1),
+                )
+                return
         row_norms_l2sq(ctx, norm_a, a, m, k)
         row_norms_l2sq(ctx, norm_b, b, n, k)
-        var an = ctx.enqueue_create_buffer[DType.float32](m * k)
-        var bn = ctx.enqueue_create_buffer[DType.float32](n * k)
-        ctx.enqueue_function[cosine_rows_kernel](
-            an.unsafe_ptr(), a.unsafe_ptr(), norm_a.unsafe_ptr(), Int32(m), Int32(k),
-            grid_dim=((m * k + elem_tpb - 1) // elem_tpb, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
-        ctx.enqueue_function[cosine_rows_kernel](
-            bn.unsafe_ptr(), b.unsafe_ptr(), norm_b.unsafe_ptr(), Int32(n), Int32(k),
-            grid_dim=((n * k + elem_tpb - 1) // elem_tpb, 1, 1),
-            block_dim=(elem_tpb, 1, 1),
-        )
         var dot_only = KernelParams(KM_KERNEL_LINEAR, kp.degree, kp.gamma, kp.coef0)
-        _svm_kernel_op(plan, ctx, dot_only, out, an, bn, m, n, k, norm_a, norm_b, ws)
-        # the normalized copies are this call's own: drain before they go
-        ctx.synchronize()
-        _ = an^
-        _ = bn^
+        _svm_kernel_op(plan, ctx, dot_only, out, a, b, m, n, k, norm_a, norm_b, ws)
+        ctx.enqueue_function[cosine_epilogue_kernel](
+            out.unsafe_ptr(), Int32(m), Int32(n), norm_a.unsafe_ptr(), norm_b.unsafe_ptr(),
+            grid_dim=(grid_all, 1, 1),
+            block_dim=(elem_tpb, 1, 1),
+        )
         return
 
     # Every remaining kernel starts from `a . b^T`. `row_norms_l2sq` is
