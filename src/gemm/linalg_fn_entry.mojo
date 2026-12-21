@@ -1422,13 +1422,14 @@ def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
         var paired = kit.take_cols(su, 0, rows_vt) if kit.c(su) > rows_vt else su
         sv = kit.reshape(paired, rows_vt, 1)
     else:
+        # a full Vh of a wide matrix (N > M = K, so U is K x K and su has K columns): its first K rows take U's signs,
+        # the rest their own. Two column moves and one stack on the kit (on the device where su and the signs live;
+        # audit w530-t13a: was a host loop over the downloaded signs, AGENTS.md "The GPU path")
         var own = kit.absmax_signs(vt, False)  # rows(Vh) x 1
-        sv = kit.zeros(rows_vt, 1)
-        var pu = kit.ptr(su)
-        var po = kit.ptr(own)
-        var pv = kit.ptr(sv)
-        for i in range(rows_vt):  # small-loop(Vh's rows: the n signs of a full Vh, once per call)
-            pv[i] = pu[i] if i < k else po[i]
+        var own_row = kit.reshape(own, 1, rows_vt)  # the same words, as one row
+        var head = kit.take_cols(su, 0, k) if kit.c(su) > k else su
+        var tail = kit.take_cols(own_row, k, rows_vt)
+        sv = kit.reshape(kit.hstack2(head, tail), rows_vt, 1)
     u = kit.ew(OP_MUL, u, su)
     vt = kit.ew(OP_MUL, vt, sv)
 
