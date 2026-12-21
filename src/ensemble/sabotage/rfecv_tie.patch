@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -7552,7 +7552,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -7558,7 +7558,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
          var total = Float64(0)
          for f in range(len(scores)):  # small-loop(the folds' scores of one point, in fold order)
              total += scores[f][p]

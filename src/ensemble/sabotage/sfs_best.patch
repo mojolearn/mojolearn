@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -7648,7 +7648,7 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -7654,7 +7654,7 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
                  _carrier_free(slot, carrier)
              _ = len(block)  # read by the carrier's fit through its address
 -            if best_j < 0 or s > best_s:
