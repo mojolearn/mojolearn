@@ -59,7 +59,11 @@ GATE_JOB = "tools/ops/capi_gpu_gate_job.sh"
 # NVIDIA had two columns, `cuda` on sm_89 and `ptx` on sm_80; its one column, `cuda`, now runs the PTX library, the one
 # most NVIDIA cards run.)
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
-COLUMN_STEP = {"cpu": "build-linux", "metal": "smoke-macos", "cuda": "gate-nvidia", "hip": "gate-amd"}
+# TWO CPU ARCHITECTURES (lane w525; AGENTS.md "Two CPU architectures at the release"): the CPU columns of THE ONE LIST
+# (release_targets.CPU_COLUMNS): `cpu`, run on the CPU box by build-linux, and every column run on a free GitHub runner
+# (cpu-arm64-macos), all of which the step cpu-runners runs (tools/release_tool/cpu_runners.py)
+COLUMN_STEP = dict({w: ("build-linux" if row["runs"] == "box" else "cpu-runners")
+                    for w, row in CW.RT.CPU_COLUMNS.items()}, metal="smoke-macos", cuda="gate-nvidia", hip="gate-amd")
 COLUMNS = {word: (COLUMN_STEP[word], library) for word, (_target, library) in CW.RT.verify_columns().items()}
 # the libraries a vendor's gate machine loads (release_targets.gate_libraries): FIRST the `identical` library of its own
 # GPU (the one the installed package must choose there with no MOJOLEARN_LIB_NAME: the L40S is sm_89), then the vendor's
@@ -94,9 +98,11 @@ PART_DIRS = (LINKED_DIR, FAST_DIR, DEVICE_DIR)
 #: before it (it then overlaps build-linux and both gates). candidate needs only the audit, so it comes before
 #: smoke-macos, and toolbox (the MATLAB workflow on the candidate's tag, on GitHub's runners) is dispatched before this
 #: Mac's Apple column runs: the two overlap
+#: (lane w525) cpu-runners comes right after toolbox, before smoke-macos: it needs the sealed gate-inputs tag only, and
+#: dispatches the CPU columns' runs on GitHub's free runners, which then overlap the toolbox and this Mac's Apple column
 STEPS = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit", "build-linux", "build-macos", "stage-linux",
-         "gate-nvidia", "gate-amd", "audit", "candidate", "toolbox", "smoke-macos", "admit", "publish", "published",
-         "crates", "record")
+         "gate-nvidia", "gate-amd", "audit", "candidate", "toolbox", "cpu-runners", "smoke-macos", "admit", "publish",
+         "published", "crates", "record")
 #: the steps that run before a commit is frozen (no frozen tree; a failure stops the run)
 PRE_FREEZE = ("freeze-version", "freeze-changelog", "fast-pass", "freeze-commit")
 #: the state of ONE freeze (with "commit" and "steps"): set aside by a --refreeze (refreeze), never carried as such
@@ -156,6 +162,11 @@ TOOLBOX_WORKFLOW = "matlab-toolbox.yml"
 #: (audit w505a) how many times the toolbox step reruns a macOS job no hosted runner took before it FAILS (a Linux-only
 #: toolbox is then the orchestrator's word: --toolbox-linux-only)
 TOOLBOX_RERUNS = 3
+#: (lane w525) THE CPU COLUMNS ON GITHUB'S FREE RUNNERS (.github/workflows/cpu-column.yml; tools/release_tool/
+#: cpu_runners.py): dispatched by the step cpu-runners per column with these inputs (tools/release_rehearsal.py
+#: workflow_inputs reads them), its artifact named cpu-column-<column>-<token>
+CPU_COLUMN_WORKFLOW = "cpu-column.yml"
+CPU_COLUMN_INPUTS = ("column", "runner", "ref", "release", "tag", "wheel_name", "wheel_sha256", "token")
 #: (lane w505) THE APPLE BUILD (tools/ops/apple_release_build.sh <commit> <out>, lane w504): started by build-macos in the
 #: background; its out directory holds status, builds.txt and macos-libs.txt
 APPLE_BUILD = "tools/ops/apple_release_build.sh"
@@ -234,7 +245,9 @@ KEPT = ("job", "tag", "verify_smoke",
         # the Apple build's commit (build-macos started tools/ops/apple_release_build.sh for it), the fast pass's jobs
         "token", "apple_commit", "jobs",
         # (audit w505a) how many times the toolbox step reran a macOS job no hosted runner took
-        "reruns")
+        "reruns",
+        # (lane w525) the cpu-runners step's run-name token of each CPU column it dispatched (cpu-column.yml)
+        "tokens")
 #: the evidence table's repository copy (tools/ops/verdict_table.py LATEST): written after the freeze, committed by record
 LATEST_DIR = str(VT.LATEST)
 
