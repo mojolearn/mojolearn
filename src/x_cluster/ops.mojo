@@ -544,6 +544,50 @@ trait ClusterOps(Movable):
         """The number of the first n values that are >= thr."""
         ...
 
+    # ------------------------------------------------------------------
+    # THE MERGE TREE (lane w530-t9): cluster.hierarchy's cophenet,
+    # inconsistent, leaves_list and fcluster over a linkage matrix
+    # (hierarchy/linkage_fn.mojo), each a body of x_cluster/tree_bodies.mojo
+    # per merge, leaf or pair: one thread each on the GPU column, the host's
+    # cores on the CPU column. `children` is the int slot (m x 2) of the
+    # merges, `parent` its `tree_parent` table, `hgt` the float slot of the
+    # m heights.
+    def tree_walk(
+        mut self, kind: Int, children: Int, parent: Int, hgt: Int, val: Int, vstride: Int, voff: Int, n: Int,
+        limit: Int, dsti: Int, dstf: Int,
+    ) raises:
+        """`tree_walk_cell[kind]` for every merge: kind TREE_WALK_SIZE the
+        int slot dsti (m) of leaf counts; TREE_WALK_MAX the float slot dstf
+        (m) of each subtree's largest val[u * vstride + voff]; TREE_WALK_STATS
+        the float slot dstf (m x 4) of inconsistent's rows, at most `limit`
+        levels below each merge. An unused slot argument names any slot of
+        its kind (it is not read)."""
+        ...
+
+    def tree_order(
+        mut self, children: Int, parent: Int, sizes: Int, n: Int, pos: Int, start: Int, order: Int
+    ) raises:
+        """Int slots: `order` (n) the leaves left to right (SciPy's
+        prelist), `pos` (n) each leaf's place in it, `start` (m) each
+        merge's first place; `sizes` (m) the leaf counts."""
+        ...
+
+    def tree_cophenet(
+        mut self, children: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, n: Int, dst: Int
+    ) raises:
+        """Float slot dst (n (n - 1) / 2): the condensed cophenetic
+        distances, every pair i < j the height of the merge that joins it."""
+        ...
+
+    def tree_flat(
+        mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
+    ) raises -> Int:
+        """SciPy's `cluster_monocrit` with cutoff thr over the float slot mc
+        (m): returns the number of flat clusters and, when labels >= 0,
+        writes the int slot labels (n) with each leaf's cluster number
+        (1 ..), numbered in SciPy's order."""
+        ...
+
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:
         """Every one of the first n values is >= 0 (a NaN is not)."""
         ...

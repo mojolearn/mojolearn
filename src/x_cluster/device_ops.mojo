@@ -121,7 +121,14 @@ from x_cluster.device_tree import (
     tree_root_flag_kernel,
     tree_root_rank_kernel,
     tree_scatter_kernel,
+    tree_walk_kernel,
+    tree_order_kernel,
+    tree_cophenet_kernel,
+    tree_tour_kernel,
+    tree_flat_key_kernel,
+    tree_flat_label_kernel,
 )
+from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
 from x_cluster.device_post import (
     IDN_OPTICS_FUSED_STEP,
     optics_fused_kernel,
@@ -3223,6 +3230,80 @@ struct DeviceOps(ClusterOps):
             )
         var c = self._int1(cnt)
         self._ph1("count_ge")
+        return c
+
+    def tree_walk(
+        mut self, kind: Int, children: Int, parent: Int, hgt: Int, val: Int, vstride: Int, voff: Int, n: Int,
+        limit: Int, dsti: Int, dstf: Int,
+    ) raises:
+        self._ph0()
+        var m = n - 1
+        if m > 0:
+            if kind == TREE_WALK_SIZE:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_SIZE]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+            elif kind == TREE_WALK_MAX:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_MAX]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+            else:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_STATS]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+        self._ph1("tree_walk")
+
+    def tree_order(
+        mut self, children: Int, parent: Int, sizes: Int, n: Int, pos: Int, start: Int, order: Int
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[tree_order_kernel](
+            self._ip(children), self._ip(parent), self._ip(sizes), Int32(n), self._ip(pos), self._ip(start),
+            self._ip(order), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        self._ph1("tree_order")
+
+    def tree_cophenet(
+        mut self, children: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, n: Int, dst: Int
+    ) raises:
+        self._ph0()
+        var m = n - 1
+        if m > 0:
+            # one block per merge, its threads over the merge's pairs
+            self.ctx.enqueue_function[tree_cophenet_kernel](
+                self._ip(children), self._ip(sizes), self._ip(pos), self._ip(start), self._ip(order), self._fp(hgt),
+                Int32(n), self._fp(dst), grid_dim=m, block_dim=PTPB,
+            )
+        self._ph1("tree_cophenet")
+
+    def tree_flat(
+        mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
+    ) raises -> Int:
+        self._ph0()
+        var m = n - 1
+        var ent = self.zeros_i(max(m, 1))
+        var ext = self.zeros_i(max(m, 1))
+        var keys = self.zeros_i(n)
+        var flags = self.zeros_i(4 * max(m, 1))
+        if m > 0:
+            self.ctx.enqueue_function[tree_tour_kernel](
+                self._ip(children), self._ip(parent), self._ip(sizes), Int32(n), Int32(m), self._ip(ent),
+                self._ip(ext), grid_dim=pgrid(m), block_dim=PTPB,
+            )
+        self.ctx.enqueue_function[tree_flat_key_kernel](
+            self._ip(children), self._ip(parent), self._fp(mc), thr, Int32(n), self._ip(ent), self._ip(ext),
+            self._ip(keys), self._ip(flags), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        var sc = self._scan(self._ip(flags), 4 * max(m, 1))
+        if labels >= 0:
+            self.ctx.enqueue_function[tree_flat_label_kernel](
+                self._ip(keys), self._ip(sc[0]), Int32(n), self._ip(labels), grid_dim=pgrid(n), block_dim=PTPB,
+            )
+        var c = self._int1(sc[1])
+        self._ph1("tree_flat")
         return c
 
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:

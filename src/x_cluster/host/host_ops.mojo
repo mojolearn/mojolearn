@@ -67,6 +67,10 @@ from x_cluster.bgmm_device import bgmm_host_step
 # FlowSOM (lane flowsom-1, 2026-11-29): the bodies of the HostOps.fs_* methods
 from checks.numerics import identical_sqrt
 from x_cluster.bodies import LINK_WARD
+from x_cluster.tree_bodies import (
+    TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
+    tree_flat_key_cell, tree_flat_label_cell, tree_node_size,
+)
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
     FS_PCA_ITERS, fs_draw, fs_nearest, fs_key_index, fs_assign_row, fs_scale_cell, fs_grid_cell, fs_hood, fs_sched,
@@ -1234,6 +1238,106 @@ struct HostOps(ClusterOps):
         for t in range(n):
             if p[t] >= thr:
                 c += 1
+        return c
+
+
+    # the merge tree (lane w530-t9): the bodies of x_cluster/tree_bodies.mojo over the host's cores (`host_cells`;
+    # every unit writes its own words, so the split moves no bit)
+    def tree_walk(
+        mut self, kind: Int, children: Int, parent: Int, hgt: Int, val: Int, vstride: Int, voff: Int, n: Int,
+        limit: Int, dsti: Int, dstf: Int,
+    ) raises:
+        var m = n - 1
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ph = self._fp(hgt)
+        var pv = self._fp(val)
+        var pi = self._ip(dsti)
+        var pf = self._fp(dstf)
+        def body_size(t: Int) {imm pc, imm pp, imm ph, imm pv, imm vstride, imm voff, imm n, imm limit, imm pi, imm pf}:
+            tree_walk_cell[TREE_WALK_SIZE](t, pc, pp, ph, pv, vstride, voff, n, limit, pi, pf)
+
+        def body_max(t: Int) {imm pc, imm pp, imm ph, imm pv, imm vstride, imm voff, imm n, imm limit, imm pi, imm pf}:
+            tree_walk_cell[TREE_WALK_MAX](t, pc, pp, ph, pv, vstride, voff, n, limit, pi, pf)
+
+        def body_stats(t: Int) {imm pc, imm pp, imm ph, imm pv, imm vstride, imm voff, imm n, imm limit, imm pi, imm pf}:
+            tree_walk_cell[TREE_WALK_STATS](t, pc, pp, ph, pv, vstride, voff, n, limit, pi, pf)
+
+        if kind == TREE_WALK_SIZE:
+            host_cells(body_size, m, n)
+        elif kind == TREE_WALK_MAX:
+            host_cells(body_max, m, n)
+        else:
+            host_cells(body_stats, m, n)
+
+    def tree_order(
+        mut self, children: Int, parent: Int, sizes: Int, n: Int, pos: Int, start: Int, order: Int
+    ) raises:
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ps = self._ip(sizes)
+        var ppos = self._ip(pos)
+        var pst = self._ip(start)
+        var po = self._ip(order)
+        def body(t: Int) {imm pc, imm pp, imm ps, imm n, imm ppos, imm pst, imm po}:
+            tree_order_cell(t, pc, pp, ps, n, ppos, pst, po)
+        host_cells(body, n, n)
+
+    def tree_cophenet(
+        mut self, children: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, n: Int, dst: Int
+    ) raises:
+        var pc = self._ip(children)
+        var ps = self._ip(sizes)
+        var ppos = self._ip(pos)
+        var pst = self._ip(start)
+        var po = self._ip(order)
+        var ph = self._fp(hgt)
+        var pd = self._fp(dst)
+        def body(t: Int) {imm pc, imm ps, imm ppos, imm pst, imm po, imm ph, imm n, imm pd}:
+            var pairs = tree_node_size(Int(pc[2 * t]), n, ps) * tree_node_size(Int(pc[2 * t + 1]), n, ps)
+            for k in range(pairs):
+                tree_cophenet_cell(t, k, pc, ps, ppos, pst, po, ph, n, pd)
+        host_cells(body, n - 1, n)
+
+    def tree_flat(
+        mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
+    ) raises -> Int:
+        var m = n - 1
+        var ent = self.zeros_i(max(m, 1))
+        var ext = self.zeros_i(max(m, 1))
+        var keys = self.zeros_i(n)
+        var nk = 4 * max(m, 1)
+        var flags = self.zeros_i(nk)
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ps = self._ip(sizes)
+        var pm = self._fp(mc)
+        var pe = self._ip(ent)
+        var px = self._ip(ext)
+        var pk = self._ip(keys)
+        var pfl = self._ip(flags)
+        def body_tour(t: Int) {imm pc, imm pp, imm ps, imm n, imm pe, imm px}:
+            tree_tour_cell(t, pc, pp, ps, n, pe, px)
+        host_cells(body_tour, m, n)
+        def body_key(t: Int) {imm pc, imm pp, imm pm, imm thr, imm n, imm pe, imm px, imm pk, imm pfl}:
+            tree_flat_key_cell(t, pc, pp, pm, thr, n, pe, px, pk, pfl)
+        host_cells(body_key, n, n)
+        # the exclusive scan of the key flags: serial by nature on the host (each count is the one before it plus a
+        # flag; 4 (n - 1) integer adds once per call); the GPU column scans them in parallel blocks
+        var rank = self.zeros_i(nk)
+        var pr = self._ip(rank)
+        var c = 0
+        for q in range(nk):
+            pr[q] = Int32(c)
+            c += Int(pfl[q])
+        # labels < 0: the count only (no slot is written; the closure below reads the keys slot as a stand-in)
+        var pl = self._ip(labels if labels >= 0 else keys)
+
+        def body_label(t: Int) {imm pk, imm pr, imm pl}:
+            tree_flat_label_cell(t, pk, pr, pl)
+
+        if labels >= 0:
+            host_cells(body_label, n, 1)
         return c
 
     def optics_order_fast(
