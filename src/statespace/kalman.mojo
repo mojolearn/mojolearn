@@ -44,6 +44,7 @@ M = F^{-T} Y_f F^{-1}, G = (I + M Q)^{-1}, Y_p = G M (lower, mirrored), y_p = G 
 Y_f = Y_p + H' R^{-1} H, y_f = y_p + H' R^{-1} (z - d). F^{-1}, R^{-1} and the two products with H are made once per
 filter (Gauss-Jordan with partial pivoting, statespace/mat.mojo; a singular F or R is refused by name).
 """
+from std.math import nan
 from statespace.arith import SP, sadd, ssub, smul, slog, sload, is_missing, tdot, tree_sum, SS_LOG_2PI
 from statespace.mat import (
     mirror_lower, copy_words, chol_lower, chol_psd, chol_solve_cols, chol_forward_vec, gj_inverse, mat_mul,
@@ -51,7 +52,7 @@ from statespace.mat import (
 )
 from statespace.request import (
     SS_NMAT, ss_status, SS_ST_S_NOT_PD, SS_ST_PRED_NOT_PD, SS_ST_F_SINGULAR, SS_ST_R_SINGULAR, SS_ST_P0_SINGULAR,
-    SS_ST_G_SINGULAR, SS_ST_COV_NEGATIVE,
+    SS_ST_G_SINGULAR, SS_ST_COV_NEGATIVE, SS_X_INNOV, SS_X_SCOV, SS_X_GAIN, SS_X_PRED,
 )
 
 # workspace matrix slots (nb x nb words each; statespace/request.mojo `ss_ws_words`)
@@ -179,8 +180,7 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
 def kf_predict[W: Int](n: Int, nb: Int, fb: SP, qb: SP, bob: SP, xf: SP, pf: SP, xp: SP, pp: SP, ws: SP):
     """x_p = F x_f + b; P_p = F P_f F' + Q (lower, mirrored). `pp` never aliases `pf`."""
     var fp = wmat(ws, nb, W_FP)
-    for i in range(n):
-        xp[i] = sadd(tdot[W](fb + i * n, 1, xf, 1, n), sload(bob, i))
+    lin_predict_mean[W](n, fb, bob, xf, xp)
     mat_mul[W](fb, pf, fp, n, n, n)
     sym_mul_bt_add[W](fp, fb, qb, pp, n, n)
 
@@ -250,6 +250,145 @@ def sqrt_update[W: Int](
 
 
 @always_inline
+def lin_predict_mean[W: Int](n: Int, fb: SP, bob: SP, xprev: SP, xp: SP):
+    """The linear time update of the mean, x_p = F x_prev + b (n words): ONE body for the filter's steps, its last
+    prediction past the data (`_kf_filter_body`, return_predicted) and the covariance form's `kf_predict`."""
+    for i in range(n):
+        xp[i] = sadd(tdot[W](fb + i * n, 1, xprev, 1, n), sload(bob, i))
+
+
+# ---------------------------------------------------------------- THE INTERMEDIATE RESULTS (task T10, 2026-12-22)
+#
+# statsmodels' filter results, asked by the caller (statespace/request.mojo SS_X_*, the addresses of the outputs):
+# forecasts_error v_t, forecasts_error_cov S_t = H P_p H' + R, kalman_gain (statsmodels' K_t = F P_p H' S^{-1}, the
+# gain into the next predicted state: the linear filters; the nonlinear filters write the filtered gain
+# P_p H' S^{-1}, their transition being no matrix), predicted_state / predicted_state_cov (steps 0 .. T: the last is
+# the prediction past the data, as statsmodels' nobs + 1 columns). A caller who asks nothing runs the body's variant
+# KX = False, the code it ran before: no store, no branch, no copy. In the KX variant the asked words are written
+# once per step from what the step already holds (v, L of S, the triangularized array's Kb, x_p, S_p), at most one
+# small triangular solve and one product more per step. A missing step (any NaN word: the step is skipped whole, the
+# update not made) has a zero gain; the linear filters write statsmodels' innovation z - H x_p - d there (NaN in the
+# missing words) and its covariance H P_p H' + R (`x_missing_linear_put`), the nonlinear ones NaN for both.
+
+
+@always_inline
+def xo(b: Int, t: Int, j: Int, steps: Int, w: Int, tmajor: Int) -> Int:
+    """The word of element j (of w per step) at step t of filter b in an intermediate result of `steps` steps per
+    filter: time first, (B, steps, w), the filters' layout (tmajor 1), or time last, (B, w, steps), statsmodels'
+    layout of the structural fit (tmajor 0)."""
+    if tmajor != 0:
+        return (b * steps + t) * w + j
+    return (b * w + j) * steps + t
+
+
+@always_inline
+def x_put(dst: SP, b: Int, t: Int, src: SP, w: Int, steps: Int, tmajor: Int):
+    """The w words at `src` as step t of filter b of the intermediate result at `dst` (`xo`)."""
+    for j in range(w):
+        dst[xo(b, t, j, steps, w, tmajor)] = src[j]
+
+
+@always_inline
+def x_fill(dst: SP, b: Int, t: Int, w: Int, steps: Int, tmajor: Int, value: Float32):
+    """Step t of filter b of the intermediate result at `dst` set to `value` (w words)."""
+    for j in range(w):
+        dst[xo(b, t, j, steps, w, tmajor)] = value
+
+
+@always_inline
+def gain_t_from_sqrt[W: Int](n: Int, m: Int, at: SP, lz: SP, kt: SP):
+    """K' (m x n, K[i, k] = kt[k n + i]) of the filtered gain K = P_p H' S^{-1}, from the square-root update
+    (`sqrt_update`): its triangularized array holds Kb = P_p H' L^{-T} at rows m .. m + n - 1, columns 0 .. m - 1
+    (row stride m + n), and L (m x m) is at `lz`. H P_p = L Kb' (L lower), then the two triangular solves with L
+    (`chol_solve_cols`, the body every gain of this family is solved with)."""
+    var c = m + n
+    for k in range(m):
+        for i in range(n):
+            kt[k * n + i] = tdot[W](lz + k * m, 1, at + (m + i) * c, 1, k + 1)
+    chol_solve_cols[W](lz, m, kt, n)
+
+
+@always_inline
+def x_gain_put[W: Int, TRANSITION: Bool](
+    b: Int, t: Int, nt: Int, n: Int, m: Int, kt: SP, fb: SP, dst: SP, tmajor: Int,
+):
+    """Step t's gain (n x m, row-major per step) from K' at `kt`: statsmodels' F K when TRANSITION (the linear
+    filters: F at `fb`), else the filtered gain K (the nonlinear filters)."""
+    for i in range(n):
+        for k in range(m):
+            var g: Float32
+            comptime if TRANSITION:
+                g = tdot[W](fb + i * n, 1, kt + k * n, 1, n)
+            else:
+                g = kt[k * n + i]
+            dst[xo(b, t, i * m + k, nt, n * m, tmajor)] = g
+
+
+@always_inline
+def x_pred_put[W: Int](
+    b: Int, t: Int, steps: Int, n: Int, xp: SP, pp: SP, is_factor: Bool, x_pmean: SP, x_pcov: SP, tmajor: Int,
+    tmp: SP,
+):
+    """Step t's predicted mean (n words at `xp`) and covariance: the n x n at `pp`, or S_p S_p' when it holds the
+    factor S_p (formed in `tmp`, n x n words of workspace)."""
+    x_put(x_pmean, b, t, xp, n, steps, tmajor)
+    if is_factor:
+        lower_times_upper[W](pp, n, tmp)
+        x_put(x_pcov, b, t, tmp, n * n, steps, tmajor)
+    else:
+        x_put(x_pcov, b, t, pp, n * n, steps, tmajor)
+
+
+@always_inline
+def x_update_put[W: Int, TRANSITION: Bool](
+    b: Int, t: Int, nt: Int, n: Int, m: Int, missing: Bool, xmask: Int, v: SP, lz: SP, kt: SP, fb: SP,
+    x_innov: SP, x_scov: SP, x_gain: SP, tmajor: Int, tmp: SP,
+):
+    """Step t's innovation (v, m words), its covariance S = L L' (L at `lz`; formed in `tmp`, m x m words) and its
+    gain (K' at `kt`, `x_gain_put`), each when asked; a missing step: NaN, NaN and 0."""
+    if missing:
+        if (xmask & SS_X_INNOV) != 0:
+            x_fill(x_innov, b, t, m, nt, tmajor, nan[DType.float32]())
+        if (xmask & SS_X_SCOV) != 0:
+            x_fill(x_scov, b, t, m * m, nt, tmajor, nan[DType.float32]())
+        if (xmask & SS_X_GAIN) != 0:
+            x_fill(x_gain, b, t, n * m, nt, tmajor, Float32(0.0))
+        return
+    if (xmask & SS_X_INNOV) != 0:
+        x_put(x_innov, b, t, v, m, nt, tmajor)
+    if (xmask & SS_X_SCOV) != 0:
+        lower_times_upper[W](lz, m, tmp)
+        x_put(x_scov, b, t, tmp, m * m, nt, tmajor)
+    if (xmask & SS_X_GAIN) != 0:
+        x_gain_put[W, TRANSITION](b, t, nt, n, m, kt, fb, x_gain, tmajor)
+
+
+@always_inline
+def x_missing_linear_put[W: Int](
+    b: Int, t: Int, nt: Int, n: Int, m: Int, xmask: Int, z: SP, hb: SP, dofb: SP, rb: SP, xp: SP, sp: SP, v: SP,
+    x_innov: SP, x_scov: SP, x_gain: SP, tmajor: Int, hs: SP, tmp: SP,
+):
+    """A missing step of a linear filter, as statsmodels fills it: the innovation z - H x_p - d (NaN in the missing
+    words; the filter's own form of it, `_kf_filter_body`), its covariance H P_p H' + R = (H S_p)(H S_p)' + R (H S_p
+    formed in `hs`, m x n words; S in `tmp`, m x m) and a zero gain (no update is made)."""
+    if (xmask & SS_X_INNOV) != 0:
+        for k in range(m):
+            v[k] = ssub(sload(z, k), sadd(tdot[W](hb + k * n, 1, xp, 1, n), sload(dofb, k)))
+        x_put(x_innov, b, t, v, m, nt, tmajor)
+    if (xmask & SS_X_SCOV) != 0:
+        for k in range(m):
+            for j in range(n):
+                hs[k * n + j] = tdot[W](hb + k * n, 1, sp + j, n, n)
+        for k in range(m):
+            for l in range(k + 1):
+                tmp[k * m + l] = sadd(tdot[W](hs + k * n, 1, hs + l * n, 1, n), sload(rb, k * m + l))
+        mirror_lower(tmp, m)
+        x_put(x_scov, b, t, tmp, m * m, nt, tmajor)
+    if (xmask & SS_X_GAIN) != 0:
+        x_fill(x_gain, b, t, n * m, nt, tmajor, Float32(0.0))
+
+
+@always_inline
 def kept_or_slot[KEEP: Bool](kept: SP, slot: SP) -> SP:
     """`kept` when KEEP, else the workspace `slot`, decided at compile time. Lane nf-integrate-1 (2026-12-01): a
     runtime conditional expression between an output pointer and a workspace pointer (thread-local words on
@@ -266,54 +405,78 @@ def kf_filter_one[W: Int](
     x: SP, f: SP, f_per: Int, h: SP, h_per: Int, q: SP, q_per: Int, r: SP, r_per: Int,
     bo: SP, bo_per: Int, dof: SP, dof_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, pmean: SP, pcov: SP, keep_pred: Int, llt: SP, ws: SP,
+    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP, tmajor: Int,
 ) -> Int32:
     """Filter b over its nt steps (module docstring). Filtered means go to `mean` (B, T, n) when kept, else to one
     workspace slot (overwritten step by step), the predicted means to `pmean` likewise; filtered covariances S_f S_f'
     go to `cov` (B, T, n, n) when kept. With keep_pred (the smoother follows) `cov` and `pcov` receive the factors
     S_f and S_p instead, which `kf_smooth_one` reads and turns into covariances. The log-likelihood terms go to llt
-    (B, T). Returns the status word (0 or the refusal).
+    (B, T). With xmask (statespace/request.mojo SS_X_*; the means and covariances kept) the asked intermediate
+    results are written too (the section above; tmajor their layout, `xo`). Returns the status word (0 or the
+    refusal).
     The keep flags choose the body's output pointers by a branch, never a conditional expression (Metal)."""
+    if xmask != 0 and keep_mean != 0 and keep_cov != 0:
+        # the intermediate results asked: the filter op and the structural fit's filter keep both outputs
+        if keep_pred != 0:
+            return _kf_filter_body[W, True, True, True, True](
+                b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+                xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
+        return _kf_filter_body[W, True, True, False, True](
+            b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
+            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+            xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
     if keep_pred != 0:
         if keep_mean != 0:
             if keep_cov != 0:
-                return _kf_filter_body[W, True, True, True](
+                return _kf_filter_body[W, True, True, True, False](
                     b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-                    x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
-            return _kf_filter_body[W, True, False, True](
+                    x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+                    0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
+            return _kf_filter_body[W, True, False, True, False](
                 b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+                0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
         if keep_cov != 0:
-            return _kf_filter_body[W, False, True, True](
+            return _kf_filter_body[W, False, True, True, False](
                 b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
-        return _kf_filter_body[W, False, False, True](
+                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+                0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
+        return _kf_filter_body[W, False, False, True, False](
             b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+            0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
     if keep_mean != 0:
         if keep_cov != 0:
-            return _kf_filter_body[W, True, True, False](
+            return _kf_filter_body[W, True, True, False, False](
                 b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
-        return _kf_filter_body[W, True, False, False](
+                x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+                0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
+        return _kf_filter_body[W, True, False, False, False](
             b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+            0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
     if keep_cov != 0:
-        return _kf_filter_body[W, False, True, False](
+        return _kf_filter_body[W, False, True, False, False](
             b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
-    return _kf_filter_body[W, False, False, False](
+            x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+            0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
+    return _kf_filter_body[W, False, False, False, False](
         b, nt, n, m, nb, x, f, f_per, h, h_per, q, q_per, r, r_per, bo, bo_per, dof, dof_per, x0,
-        x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws)
+        x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, pmean, pcov, keep_pred, llt, ws,
+        0, x_innov, x_scov, x_gain, x_pmean, x_pcov, tmajor)
 
 
 @always_inline
-def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool](
+def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool, KX: Bool](
     b: Int, nt: Int, n: Int, m: Int, nb: Int,
     x: SP, f: SP, f_per: Int, h: SP, h_per: Int, q: SP, q_per: Int, r: SP, r_per: Int,
     bo: SP, bo_per: Int, dof: SP, dof_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, pmean: SP, pcov: SP, keep_pred: Int, llt: SP, ws: SP,
+    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP, tmajor: Int,
 ) -> Int32:
-    """`kf_filter_one`'s one body; KM / KC / KP are its keep flags (keep_mean / keep_cov / keep_pred != 0)."""
+    """`kf_filter_one`'s one body; KM / KC / KP are its keep flags (keep_mean / keep_cov / keep_pred != 0), KX the
+    intermediate results (xmask != 0: KM and KC hold)."""
     var fb = per(f, f_per, b, n * n)
     var hb = per(h, h_per, b, m * n)
     var qb = per(q, q_per, b, n * n)
@@ -356,12 +519,15 @@ def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool](
             if chol_psd[W](sp, n) != 0:
                 return ss_status(SS_ST_COV_NEGATIVE, 0)
         else:
-            var xprev = xbase + (t - 1) * xs
-            for i in range(n):
-                xp[i] = sadd(tdot[W](fb + i * n, 1, xprev, 1, n), sload(bob, i))
+            lin_predict_mean[W](n, fb, bob, xbase + (t - 1) * xs, xp)
             sqrt_predict[W](n, fb, sf, sq, at, refl, sp)
+        comptime if KX:
+            if (xmask & SS_X_PRED) != 0:
+                # the predicted mean and covariance S_p S_p' of step t (scratch: slot W_T, which this body leaves free)
+                x_pred_put[W](b, t, nt + 1, n, xp, sp, True, x_pmean, x_pcov, tmajor, wmat(ws, nb, W_T))
         var z = x + (b * nt + t) * m
-        if obs_missing(z, m):
+        var missing = obs_missing(z, m)
+        if missing:
             copy_words(xf, xp, n)
             copy_words(sf, sp, n * n)
             lt[t] = Float32(0.0)
@@ -370,6 +536,19 @@ def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool](
                 v[k] = ssub(sload(z, k), sadd(tdot[W](hb + k * n, 1, xp, 1, n), sload(dofb, k)))
             if sqrt_update[W](n, m, hb, sr, sp, v, xp, xf, sf, lz, w, lg, at, refl, lt + t) != 0:
                 return ss_status(SS_ST_S_NOT_PD, t)
+        comptime if KX:
+            # the step's innovation, its covariance L L' and statsmodels' gain F K (K' formed in slot W_D from the
+            # triangularized array `at`, which the next step's predict overwrites; S in slot W_LP: both free here).
+            # A missing step: statsmodels' innovation and covariance, H S_p formed in `at` (unused by a skipped step)
+            if missing:
+                x_missing_linear_put[W](b, t, nt, n, m, xmask, z, hb, dofb, rb, xp, sp, v, x_innov, x_scov, x_gain,
+                                        tmajor, at, wmat(ws, nb, W_LP))
+            else:
+                var kt = wmat(ws, nb, W_D)
+                if (xmask & SS_X_GAIN) != 0:
+                    gain_t_from_sqrt[W](n, m, at, lz, kt)
+                x_update_put[W, True](b, t, nt, n, m, False, xmask, v, lz, kt, fb, x_innov, x_scov, x_gain, tmajor,
+                                      wmat(ws, nb, W_LP))
         comptime if KP:
             # the smoother follows: it reads the factors (kf_smooth_one turns them into covariances)
             copy_words(pcb + t * n * n, sp, n * n)
@@ -378,6 +557,14 @@ def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool](
         else:
             comptime if KC:
                 lower_times_upper[W](sf, n, cb + t * n * n)
+    comptime if KX:
+        if (xmask & SS_X_PRED) != 0 and nt > 0:
+            # statsmodels' last predicted state, past the data: x_p,T = F x_f,T-1 + b, S_p,T = tria([F S_f, S_Q])
+            # (the steps' own bodies, into workspace: the kept rows end at T - 1)
+            var xq = wvec(ws, nb, V_U)
+            lin_predict_mean[W](n, fb, bob, xbase + (nt - 1) * xs, xq)
+            sqrt_predict[W](n, fb, sf, sq, at, refl, sp)
+            x_pred_put[W](b, nt, nt + 1, n, xq, sp, True, x_pmean, x_pcov, tmajor, wmat(ws, nb, W_T))
     return Int32(0)
 
 
