@@ -62,7 +62,7 @@
 from sequence.ops import add, sub, mul
 from autograd.ops import div
 from checks.numerics import (
-    ftz, identical_log, identical_softplus, identical_sigmoid, identical_exp, identical_sqrt, identical_cos,
+    ftz, identical_log, identical_softplus, identical_sigmoid, identical_exp,
 )
 from std.memory import bitcast
 from core.special_scalar import (
