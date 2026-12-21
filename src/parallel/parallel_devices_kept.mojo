@@ -78,7 +78,7 @@ from core.host_parallel import host_parallelize
 from parallel.parallel_drive import (
     ParIntP, ParStrP, par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give, par_twin_heap,
     par_twin_fitted, par_twin_free, par_coop_enter, par_coop_exit, par_dispatch, par_unit_enter, par_unit_exit,
-    par_errors_raise, par_rows_call, par_csr_starts, par_devices_key, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
+    par_errors_raise, par_rows_call, par_csr_starts, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
 )
 from parallel.parallel_devices_shard import devices_param, devices_int_value, devices_rows_call
 from parallel.parallel_shard_common_run import shard_bounds
@@ -206,12 +206,11 @@ def devices_forest_predict(entry: MemberStatePtr, handle: Int, operation: Int, m
             + engine_text + "': set inference_engine='parallel_groves', or pass devices=None to predict on one device")
     par_twin_sweep()
     var epoch = par_epoch(entry)
-    var key = par_devices_key(devices)
     var cached = True
-    var at = par_twin_take(handle, epoch, devices[0], PAR_TWIN_POOLED, len(devices), key)
+    var at = par_twin_take_on(handle, epoch, PAR_TWIN_POOLED, devices)
     if at == 0:
         at = par_twin_heap(par_twin_fitted(entry))
-        cached = par_twin_put(handle, epoch, devices[0], PAR_TWIN_POOLED, len(devices), key, at)
+        cached = par_twin_put_on(handle, epoch, PAR_TWIN_POOLED, devices, at)
     try:
         ref twin = _NamedP(unsafe_from_address=at)[]
         var inner = MemberCall(twin.plan.route, twin.state)
@@ -764,9 +763,8 @@ def devices_ivf_search(entry: MemberStatePtr, handle: Int, mut call: MemberCall,
         raise _several(entry[].record.name, "search of a sparse, strided or device X (each part reads a dense host X)")
     par_twin_sweep()
     var epoch = par_epoch(entry)
-    var key = par_devices_key(devices)
     var cached = True
-    var at = par_twin_take(handle, epoch, devices[0], PAR_TWIN_IVF, len(devices), key)
+    var at = par_twin_take_on(handle, epoch, PAR_TWIN_IVF, devices)
     if at == 0:
         at = par_ivf_shards_heap()
         try:
@@ -774,7 +772,7 @@ def devices_ivf_search(entry: MemberStatePtr, handle: Int, mut call: MemberCall,
         except error:
             par_ivf_shards_free(at)
             raise error^
-        cached = par_twin_put(handle, epoch, devices[0], PAR_TWIN_IVF, len(devices), key, at)
+        cached = par_twin_put_on(handle, epoch, PAR_TWIN_IVF, devices, at)
     try:
         _ivf_search(ParIvfShardsP(unsafe_from_address=at), x, call, second)
     finally:

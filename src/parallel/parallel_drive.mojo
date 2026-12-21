@@ -320,7 +320,7 @@ comptime PAR_TWIN_BLOCK = 2      # a reference block [lo, hi) of a k-NN state (p
                                  # THE REFERENCE BLOCKS)
 # lane w540-p4 (NO_DUPLICATES P4: the Parallel* / Distributed* holders merged into the estimators' `devices`): the two
 # kinds of state a holder kept that an estimator with devices now keeps here, keyed like every twin by its state's fit
-# epoch and its device list (`par_devices_key`), so a refit or a new device list makes the old one stale and the free of
+# epoch and its exact device list (`par_twin_take_on` / `par_twin_put_on`: the whole list compared), so a refit or a new device list makes the old one stale and the free of
 # the state releases it
 comptime PAR_TWIN_POOLED = 3     # a fitted copy whose own predict runs over the whole device list (the forests: their
                                  # groves pool, built once at the copy's first predict under the list's plan; was
@@ -343,24 +343,45 @@ def par_twin_heap(var twin: MemberNamed) -> Int:
     return Int(kept)
 
 
-def par_devices_key(devices: List[Int]) -> Int:
-    """The cache word of a device LIST (lane w540-p4: PAR_TWIN_POOLED and PAR_TWIN_IVF entries are keyed by the list
-    their state spans, `lo` its length, `hi` this word, `device` its root): up to eight indices below 256 packed exactly
-    (eight bits each, in order), any longer list or larger index an FNV-1a hash of the indices in order. A list of the
-    multi-driver check (device 0 repeated) is told apart by its length. Once per call, k words."""
-    var exact = len(devices) <= 8
-    for i in range(len(devices)):  # small-loop(the device indices: a few)
-        if devices[i] < 0 or devices[i] > 255:
-            exact = False
-    if exact:
-        var word = 0
-        for i in range(len(devices)):  # small-loop(the device indices: a few)
-            word |= devices[i] << (8 * i)
-        return word
-    var h = UInt64(14695981039346656037)
-    for i in range(len(devices)):  # small-loop(the device indices: a few)
-        h = (h ^ UInt64(devices[i])) * UInt64(1099511628211)
-    return -1 - Int(h >> 2)  # the hashed words are negative: never an exact packing
+def par_twin_take_on(handle: Int, epoch: Int, tag: Int, devices: List[Int]) raises -> Int:
+    """The cached state of `handle`'s fit `epoch` built for EXACTLY the device list `devices` (lane w540-p4:
+    PAR_TWIN_POOLED, PAR_TWIN_IVF; the whole list is the key, compared element by element: two different lists never
+    share an entry), marked busy (its heap address), or 0: none cached, or in use by another call."""
+    var cache = _TWIN_CACHE.get_or_create_ptr()
+    var lock = _cache_lock(cache)
+    shared_slot_lock(lock)
+    var found = 0
+    for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+        ref c = cache[].entries[i]
+        if c.handle == handle and c.epoch == epoch and c.tag == tag and not c.busy and c.spans(devices):
+            c.busy = True
+            cache[].clock += 1
+            c.stamp = cache[].clock
+            found = c.twin
+            break
+    shared_slot_unlock(lock)
+    return found
+
+
+def par_twin_put_on(handle: Int, epoch: Int, tag: Int, devices: List[Int], twin: Int) raises -> Bool:
+    """Keep a state just built for the device list `devices` (`par_twin_take_on`'s key; busy until given back); False
+    when the same key is cached meanwhile: the caller then frees its own after use. The entry's `device` is the
+    list's root (its release binds it)."""
+    var cache = _TWIN_CACHE.get_or_create_ptr()
+    var lock = _cache_lock(cache)
+    shared_slot_lock(lock)
+    var kept = True
+    for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
+        ref c = cache[].entries[i]
+        if c.handle == handle and c.epoch == epoch and c.tag == tag and c.spans(devices):
+            kept = False
+            break
+    if kept:
+        cache[].clock += 1
+        cache[].entries.append(_CachedTwin(handle, epoch, devices[0] if len(devices) > 0 else 0, tag, 0, 0, twin,
+                                           cache[].clock, devices.copy()))
+    shared_slot_unlock(lock)
+    return kept
 
 
 def par_twin_free_tagged(address: Int, tag: Int):
@@ -416,7 +437,7 @@ def par_twin_put(handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: In
             break
     if kept:
         cache[].clock += 1
-        cache[].entries.append(_CachedTwin(handle, epoch, device, tag, lo, hi, twin, cache[].clock))
+        cache[].entries.append(_CachedTwin(handle, epoch, device, tag, lo, hi, twin, cache[].clock, List[Int]()))
     shared_slot_unlock(lock)
     return kept
 
