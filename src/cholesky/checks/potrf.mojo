@@ -380,6 +380,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
+from cholesky.trsm_cell import trsm_step, trsm_div
 
 
 #: The profile's name. Changing `CHOL_NB_PINNED`, the jitter, the panel
@@ -854,8 +855,8 @@ def _panel_factor_body(
             for k in range(j0, jc):
                 var lrk = ftz(a.unsafe_load(r * n + k))
                 var lck = ftz(a.unsafe_load(jc * n + k))
-                t = ftz(identical_mul_add(-lrk, lck, t))
-            a.unsafe_store(r * n + jc, ftz(identical_div(t, ljj)))
+                t = trsm_step(lrk, lck, t)  # cholesky/trsm_cell.mojo: the substitution cell (lane w530-t6)
+            a.unsafe_store(r * n + jc, trsm_div(t, ljj))
             i += width
         barrier()
 
