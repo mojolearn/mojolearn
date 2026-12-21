@@ -57,6 +57,10 @@ the same fit) refuses the whole record, with no override: a wrong answer's diges
 named commit that changed the lane's inputs, its digest definition or its algorithm on purpose); a differing lane the
 file does not name is a suspected regression and refuses the whole record, so an unexplained difference is never
 recorded as a reference.
+TWO CPU ARCHITECTURES (audit w525a; AGENTS.md "Two CPU architectures at the release"): the CPU column the references
+come from is the x86-64 Linux one (tools/ops/release_targets.py REFERENCE_COLUMN). A report that says it ran on another
+machine (the column tool's document's `machine`) is refused: the Arm CPU column records no references, and a lane whose
+Arm digest differs from the x86 reference is a bug to fix in code.
 A lane that was REFUSED or NOT_ON_COLUMN records nothing (it stays OWED; listed). Never edit
 core/verify_references.json by hand.
 GPU-ONLY LANES (2026-12-18, the 0.9.1 release: 58 lanes whose kernels exist on a GPU only are NOT_ON_COLUMN on the CPU
@@ -4069,6 +4073,34 @@ def read_explained(path):
     return names
 
 
+def report_machine_refusal(report_path):
+    """"" unless the evidence document REPORT_PATH says (its `machine`, written by tools/ops/core_verify_merge.py) that it
+    ran on a machine other than the reference CPU column's (tools/ops/release_targets.py CPU_COLUMNS[REFERENCE_COLUMN]:
+    Linux x86_64); then why it is never recorded, in words (audit w525a). A report that says no machine (the smoke's
+    lines, one `verify --json-out` process) is judged by the rest of the rules, as before."""
+    try:
+        doc = json.loads(Path(report_path).read_text(errors="replace").lstrip() or "null")
+    except ValueError:
+        return ""
+    machine = doc.get("machine") if isinstance(doc, dict) and isinstance(doc.get("machine"), dict) else None
+    if machine is None:
+        return ""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import release_targets as RT   # tools/ops (THE ONE LIST: which CPU column records the references)
+    row = RT.CPU_COLUMNS[RT.REFERENCE_COLUMN]
+    want = ({"linux": "Linux", "macos": "Darwin"}.get(row["platform"], row["platform"]), row["arch"])
+    have = (machine.get("system"), machine.get("arch"))
+    if have == want:
+        return ""
+    return ("%s ran on %s %s: references are recorded only from the %s CPU column on %s (%s %s), never from another "
+            "machine; a CPU whose digest differs from the x86 reference is a bug to fix in code (AGENTS.md \"Two CPU "
+            "architectures at the release\"). The GPU-only lanes are recorded with --record-gpu-only from two GPU "
+            "vendors that agree" % (report_path, have[0], have[1], RT.REFERENCE_COLUMN,
+                                    RT.column_machine(RT.REFERENCE_COLUMN), want[0], want[1]))
+
+
 def record(report_path, references, schema_hash, new_version, explained=None):
     """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError.
     `explained`: with `new_version`, the set of differing lanes whose change is explained (--explained FILE)."""
@@ -4086,6 +4118,12 @@ def record(report_path, references, schema_hash, new_version, explained=None):
         raise TableError("%s has no 'capi_smoke: verify lane ...' line" % report_path)
     # 2026-12-14: a lane whose ANSWER is wrong fails whatever its digest; a column with one is never recorded (its
     # digest would be the reference of a wrong answer): fix the code, or the case whose expectation is wrong
+    # (audit w525a) THE REFERENCES ARE THE x86-64 LINUX CPU COLUMN'S (AGENTS.md "Two CPU architectures at the release":
+    # the Arm run records no references): a document that says it ran on another machine (the column tool's merged
+    # document says where, tools/ops/core_verify_merge.py "machine") is refused, naming the machine
+    elsewhere = report_machine_refusal(report_path)
+    if elsewhere:
+        raise TableError(elsewhere)
     wrong = [lane[0] for lane in lanes if lane[5] == "wrong"]
     if wrong:
         raise TableError("%d lanes answer WRONG against the expectations their cases state (%s%s): a column with a "
