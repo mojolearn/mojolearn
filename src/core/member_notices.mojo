@@ -152,6 +152,12 @@ comptime MEMBER_NOTICE_HOST_STEP = 26
 #: you are sure you want to proceed regardless, set 'check_inverse=False'" (sklearn/compose/_target.py
 #: `_fit_transformer`). a, b unused.
 comptime MEMBER_NOTICE_TTR_INVERSE = 27
+#: FunctionTransformer (lane w550-a1; x_prep/prep_member.mojo `_fit_sc_pointwise`, x_prep/prep_scprep_run.mojo
+#: `func_check_inverse_stage`): with check_inverse and both functions given, inverse_func(func(X[::step])) for step =
+#: max(1, n // 100) is not np.allclose to X[::step]; scikit-learn's UserWarning "The provided functions are not
+#: strictly inverse of each other. If you are sure you want to proceed regardless, set 'check_inverse=False'."
+#: (sklearn/preprocessing/_function_transformer.py `_check_inverse_transform`). a, b unused.
+comptime MEMBER_NOTICE_FUNC_INVERSE = 28
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py

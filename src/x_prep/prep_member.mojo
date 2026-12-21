@@ -339,7 +339,8 @@ from x_prep.prep_encode_target_run import (
 )
 from x_prep.prep_encode_select_run import score_integral_stage
 from x_prep.prep_scprep_run import (
-    SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
+    SpInput, log1p_stage, asinh_stage, func_stage, func_check_inverse_stage, RowTotalFit, RowTotalApply,
+    rowtotal_fit_stage, rowtotal_fit_transform_stage,
     rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
     RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
     HvgDispersion, HvgV3Loess, HvgV3Select, hvg_dispersion_stage, hvg_v3_loess_stage, col_clipped_stage,
@@ -514,6 +515,14 @@ comptime PREP_TARGET_OUT_TABLE_WORDS = 4
 comptime PREP_SC_POINTWISE_PARAM_COUNT = 5
 comptime PREP_SC_LOG1P = 0
 comptime PREP_SC_ASINH = 1
+#: FunctionTransformer (lane w550-a1, 2026-12-22): kind 13's third operation, six words [13, 2, func's operation code,
+#: inverse_func's operation code (x_prep/sc_prep.mojo THE NAMED FUNCTIONS: core/special_values.mojo SP_*, 0 the
+#: identity, scikit-learn's None), the R3 work region word, check_inverse 0 / 1]. Stateless (scikit-learn's
+#: requires_fit False): a transform before any fit reads X's width. FIT records the width and, with check_inverse and
+#: both functions given, runs `func_check_inverse_stage` and leaves MEMBER_NOTICE_FUNC_INVERSE when the round trip is
+#: not np.allclose. TRANSFORM / INVERSE_TRANSFORM: `func_stage` of the dense X (a CSR X is refused).
+comptime PREP_SC_FUNC = 2
+comptime PREP_SC_FUNC_PARAM_COUNT = 6
 #: TotalCountNormalizer (lane pyout-w5-L6, wave 5b; the count-data door's `_rowtotal_fit` / `_rowtotal_transform`).
 # PREP_KIND_SC_ROWTOTAL (14): core/prep_kinds.mojo
 comptime PREP_SC_ROWTOTAL_PARAM_COUNT = 8

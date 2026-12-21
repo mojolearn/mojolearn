@@ -44,6 +44,7 @@ from core.member_abi import (
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
 )
 from core.member_notices import MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose
+from core.member_notices import MEMBER_NOTICE_FUNC_INVERSE  # lane w550-a1
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -303,6 +304,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w28-compose: TransformedTargetRegressor's check_inverse (sklearn/compose/_target.py)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The provided functions or transformer are not strictly "
                 + "inverse of each other. If you are sure you want to proceed regardless, set 'check_inverse=False'"))
+        elif code == MEMBER_NOTICE_FUNC_INVERSE:
+            # lane w550-a1: FunctionTransformer's check_inverse (sklearn/preprocessing/_function_transformer.py)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The provided functions are not strictly inverse of each "
+                + "other. If you are sure you want to proceed regardless, set 'check_inverse=False'."))
         elif code == MEMBER_NOTICE_HOST_STEP:
             # lane w29-device-io (THE DEVICE HAND-OFF): a step of a GPU chain kept on host views
             found.add(MEMBER_NOTICE_CATEGORY_USER, "mojolearn: step " + String(Int(a)) + " runs its "
