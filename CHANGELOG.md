@@ -57,8 +57,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   form; several optimizers over one model and one optimizer over several models too. `params_to_device` /
   `params_to_host` of a bound optimizer now open and settle the model's session (it keeps no copy of the
   parameters); its `param_device` is refused in words (read the model's own `parameters()` instead). The CPU library
-  runs the same body on the model's own arrays, so both give the same bits: bits change for a bound SGD, Adam or
-  AdamW (the compiled fit's update and clip, no longer the array optimizers' per-tensor profile) and for nothing else.
+  runs the same body on the model's own arrays, so both give the same bits. A step with `max_norm` makes no wait of
+  its own on the GPU (the clip's scale is applied there; `total_norm` is read after the step).
+- **SGD, Adam and AdamW have one element update.** The model's own `fit` / `train_step` optimizer, an optimizer given
+  `model.parameters()` and the optimizer over arrays compute the same update word for word (PyTorch's rule: L2 weight
+  decay into the gradient, AdamW's decay on the parameter, bias corrections as step scalars, `eps` outside the square
+  root, the momentum buffer started as the first gradient), so an optimizer over `model.parameters()` steps exactly
+  as the same optimizer over arrays (the same bias corrections too). Bits change on every device together for the
+  compiled fit's SGD with momentum, Adam and AdamW (which of each moment's two products is rounded before the sum).
 - **Every language: `module=model` takes one model** where it took a list, and **`groups=`** (SGD, Adam, AdamW)
   takes parameter groups over the models as `ParamGroup` specifications (`params` the group's count of tensors,
   model after model, and its own options), the form of PyTorch's `param_groups` for the languages without
