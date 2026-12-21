@@ -41,7 +41,8 @@ def kmeans_fit_host(
     """Fit k-means on the host; writes the centroids and labels and returns
     (inertia, n_iter, sum_scale, weight_scale, loop_iterations, loop_ns):
     the last two are the fit loop (`host_fit_main`'s two clock reads).
-    `history` (lane w530-t11, store_history): one row per restart; 0 none."""
+    `history` (lane w530-t11, store_history): one row per Lloyd iteration of
+    every restart (lane w530-t11b); 0 none."""
     host_kmeans_validate(ns, nf, nc, nw)
     var x = read_f32(x_address, ns * nf)
     var centroids: List[Float32]

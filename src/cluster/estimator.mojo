@@ -379,7 +379,8 @@ def kmeans_fit(
 ) raises -> KMeansFitResult:
     """Fit k-means on host-resident row-major data. See THE POLICY CHOICES.
     `history` (lane w530-t11, store_history): KMeansParams.history, the
-    member state's FitHistory address (one row per restart); 0 keeps none.
+    member state's FitHistory address (one row per Lloyd iteration of every
+    restart, lane w530-t11b); 0 keeps none.
 
     `finite_word` (lane a7d-device-x-decomp-cluster): when nonzero, the host
     address of one Int32 that receives X's finite status word
