@@ -17,6 +17,33 @@
      {"method": "named_parameters", "values": [{"key": "prefix", "kind": "str", "text": "net"}],
       "expect": [{"of": "net.0.weight", "values": [0.75, 0.5, 1.5]}, {"of": "net.0.bias", "values": [-1.0, 0.25, -0.125]}]}
    ]},
+  {"name": "w605_sgd_steps_the_model_device",
+   "fixture": "Lane w605: the first case's two steps in the bound optimizer's device form, every language: grads_to_device(G) puts the gradient in the optimizer's block in the model's library (sequence/model_live_host.mojo on this CPU library, sequence/model_live_device.mojo on a GPU one: the one upload), then step_device() with no gradient steps the model where its parameters live, twice from the one kept gradient: weight [0.875, 0.75, 1.25] then [0.75, 0.5, 1.5], bias [-0.5, 0.125, -0.0625] then [-1.0, 0.25, -0.125] (exact; the first case's words). grads_to_host(g) gives the kept gradient back.",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "layer_norm", "values": []},
+     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
+     {"method": "grads_to_device", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+     {"method": "step_device", "on": "$o"},
+     {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.875, 0.75, 1.25]}, {"of": "0.bias", "values": [-0.5, 0.125, -0.0625]}]},
+     {"method": "step_device", "on": "$o"},
+     {"method": "named_parameters", "values": [{"key": "prefix", "kind": "str", "text": "net"}],
+      "expect": [{"of": "net.0.weight", "values": [0.75, 0.5, 1.5]}, {"of": "net.0.bias", "values": [-1.0, 0.25, -0.125]}]}
+   ]},
+  {"name": "w605_param_device_refused",
+   "fixture": "Lane w605: an optimizer constructed over a model holds no copy of its parameters (it steps them where they live), so param_device is refused in the core's words naming the model's own reads (parameters(), named_parameters(), state_dict()).",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "layer_norm", "values": []},
+     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
+     {"method": "params_to_device", "on": "$o"},
+     {"method": "param_device", "on": "$o", "values": [{"key": "j", "kind": "int", "integer": 0}],
+      "refusal": {"contains": "holds no copy of them"}}
+   ]},
   {"name": "w600_lion_steps_the_model",
    "fixture": "Lion(lr=0.5, module=[model]) (a sequence optimizer) over the layer_norm of width 3: its first step from a zero momentum writes W0 - 0.5 sign(G) (lion-pytorch's update p.add_(sign(beta1 m + (1 - beta1) g), alpha=-lr), weight_decay 0): weight [1 - 0.5, 1 - 0.5, 1 + 0.5] = [0.5, 0.5, 1.5], bias [-0.5, 0.5, -0.5].",
    "estimator": "Sequential", "construct": [],
