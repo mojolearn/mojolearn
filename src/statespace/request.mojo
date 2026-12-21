@@ -208,6 +208,21 @@ struct KalmanRequest(Copyable, Movable):
     var out_extra: Int  # structural model: (B, n_params + 4) words: the variances, llf, aic, bic, nobs used
     # structural fit: (B, T) one-step-ahead predictions of the observations (0: not asked; the fit writes none)
     var out_pred: Int
+    # THE INTERMEDIATE RESULTS (statsmodels' filter results names; task T10, 2026-12-22), each asked by giving its
+    # address (0: not asked, nothing stored, copied or downloaded; the bodies run their unchanged variant). The
+    # filters write them time first, one block per (filter, step): (B, T, m) innovations, (B, T, m, m) their
+    # covariances, (B, T, n, m) gains, (B, T + 1, n) predicted means and (B, T + 1, n, n) predicted covariances; the
+    # structural fit writes them in statsmodels' layout, time last ((B, m, T), (B, m, m, T), (B, n, m, T),
+    # (B, n, T + 1), (B, n, n, T + 1)). out_llt is the (B, T) log-likelihood terms (the filters' summed terms; the
+    # structural fit's exact diffuse ones), out_sdist the structural fit's smoothed state disturbances
+    # (B, k_posdef, T), k_posdef its stochastic state components (statespace/structural.mojo `uc_posdef`).
+    var out_llt: Int
+    var out_innov: Int
+    var out_scov: Int
+    var out_gain: Int
+    var out_pmean: Int
+    var out_pcov: Int
+    var out_sdist: Int
 
     def __init__(out self):
         self.op = 0
@@ -257,9 +272,38 @@ struct KalmanRequest(Copyable, Movable):
         self.uc_maxiter = 0
         self.out_extra = 0
         self.out_pred = 0
+        self.out_llt = 0
+        self.out_innov = 0
+        self.out_scov = 0
+        self.out_gain = 0
+        self.out_pmean = 0
+        self.out_pcov = 0
+        self.out_sdist = 0
+
+    def extras_mask(self) -> Int:
+        """The intermediate results asked (SS_X_* bits) from their addresses: 0 when none is (the bodies' unchanged
+        variant). Read once per call, outside every loop."""
+        var mask = 0
+        if self.out_innov != 0:
+            mask |= SS_X_INNOV
+        if self.out_scov != 0:
+            mask |= SS_X_SCOV
+        if self.out_gain != 0:
+            mask |= SS_X_GAIN
+        if self.out_pmean != 0 or self.out_pcov != 0:
+            mask |= SS_X_PRED
+        return mask
 
 
-comptime SS_REQUEST_WORDS = 47
+#: the intermediate results a filter body writes per step when asked (`KalmanRequest.extras_mask`); the predicted
+#: mean and covariance are asked together (one keyword, return_predicted), the log-likelihood terms and the smoothed
+#: disturbances need no body variant (statespace/kalman.mojo `_kf_filter_body`)
+comptime SS_X_INNOV = 1
+comptime SS_X_SCOV = 2
+comptime SS_X_GAIN = 4
+comptime SS_X_PRED = 8
+
+comptime SS_REQUEST_WORDS = 54
 
 
 def f32_bits(v: Float32) -> Int:
@@ -278,7 +322,7 @@ def ss_request_words(r: KalmanRequest) -> List[Int64]:
         r.bo, r.bo_per, r.dof, r.dof_per, r.x0, r.x0_per, r.p0, r.p0_per, r.info0, r.iv0, r.iv0_per, r.im0,
         r.im0_per, r.out_mean, r.out_cov, r.out_ll, r.out_status, r.tmodel, r.omodel, r.sqrt_form, r.p_dt,
         r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa, r.uc_flags, r.uc_period, r.uc_maxiter, r.out_extra,
-        r.out_pred,
+        r.out_pred, r.out_llt, r.out_innov, r.out_scov, r.out_gain, r.out_pmean, r.out_pcov, r.out_sdist,
     ]
     for i in range(len(vals)):  # driver-loop: over the request's fields
         w.append(Int64(vals[i]))
@@ -339,6 +383,13 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
     r.uc_maxiter = Int(p[44])
     r.out_extra = Int(p[45])
     r.out_pred = Int(p[46])
+    r.out_llt = Int(p[47])
+    r.out_innov = Int(p[48])
+    r.out_scov = Int(p[49])
+    r.out_gain = Int(p[50])
+    r.out_pmean = Int(p[51])
+    r.out_pcov = Int(p[52])
+    r.out_sdist = Int(p[53])
     if r.nb != 4 and r.nb != 8 and r.nb != 16:
         raise Error("RuntimeError: state-space request: dimension bucket " + String(r.nb))
     return r^
