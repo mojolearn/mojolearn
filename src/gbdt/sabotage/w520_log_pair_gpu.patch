@@ -1,0 +1,13 @@
+diff --git a/gbdt/models/kernel/resident_link.mojo b/gbdt/models/kernel/resident_link.mojo
+index 33c024a712..2cc7507431 100644
+--- a/gbdt/models/kernel/resident_link.mojo
++++ b/gbdt/models/kernel/resident_link.mojo
+@@ -329,7 +329,7 @@ def log_pair_link_kernel(
+         var hi = Float32(0)
+         log_pair_values(cursor[r], lo, hi)
+         out_f32[2 * r] = lo
+-        out_f32[2 * r + 1] = hi
++        out_f32[2 * r + 1] = hi * 2.0  # SABOTAGE (lane w520-s4a): every log probability of the positive class doubled
+         r += stride
+ 
+ 

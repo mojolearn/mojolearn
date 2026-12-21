@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE PUBLIC TAIL FUNCTIONS ON A GPU COLUMN (lane w530-t2, 2026-12-20): the companion entry
-`special_tails_device_v1` the route row names on a GPU library (core/function_rows_special_tails.mojo), called once per
+`special_tails_device_v1` the route row names on a GPU library (metricsfn/function_rows_special_tails.mojo), called once per
 public call by core/special_tails_entry.mojo with the plan it made. The request is core/special_tails_host.mojo's.
 
 THE DEVICE WORK. One upload of the plan (TAILS_PLAN_WORDS words) and of each present operand's elements as lent (its

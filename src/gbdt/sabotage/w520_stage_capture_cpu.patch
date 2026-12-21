@@ -1,0 +1,13 @@
+diff --git a/gbdt/gbdt_host_predict.mojo b/gbdt/gbdt_host_predict.mojo
+index d732e08610..4fa8946d45 100644
+--- a/gbdt/gbdt_host_predict.mojo
++++ b/gbdt/gbdt_host_predict.mojo
+@@ -664,7 +664,7 @@ def _capture_block(
+         for d in range(dim):
+             var value = cursor_p.unsafe_load(d * nb + r)
+             for j in range(count):
+-                out_p.unsafe_store(((row0 + r) * n_stages + first + j) * dim + d, value)
++                out_p.unsafe_store(((row0 + r) * n_stages + first + j) * dim + d, value * 2.0)  # SABOTAGE (lane w520-s4a)
+ 
+ 
+ def _raise_first_failure(failed: List[Int], tasks: Int) raises:

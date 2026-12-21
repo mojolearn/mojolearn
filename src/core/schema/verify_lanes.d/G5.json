@@ -828,9 +828,9 @@
      "estimator": "SpectralEmbedding", "construct": {"n_components": 2, "affinity": "rbf", "gamma": 0.5, "eigen_tol": 0.001}, "fixture": "shared"},
 
     {"lane": "identity.x-decomp-lu", "old_case": "decomp.py:x-decomp-lu", "profile": "identity",
-     "note": "linalg.eigh(UPLO='U') of a NON-symmetric 4 x 4 matrix: the upper triangle mirrored before the solve (the old lane's lu_factor / lu_solve / solve / qr / svd arms are existing function lanes; the extra modes are noted in the map).",
+     "note": "linalg.eigh(lower=False) (SciPy's keyword; numpy's UPLO='U' before audit w530-t8a) of a NON-symmetric 4 x 4 matrix: the upper triangle mirrored before the solve (the old lane's lu_factor / lu_solve / solve / qr / svd arms are existing function lanes; the extra modes are noted in the map).",
      "function": "linalg.eigh",
-     "values": [{"key": "UPLO", "kind": "str", "text": "U"}],
+     "values": [{"key": "lower", "kind": "bool", "integer": 0}],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 4, "cols": 4, "data": [4.0, 1.5, -0.5, 0.25, 0.75, 3.0, 1.0, -1.25, 2.0, -0.5, 2.5, 0.5, 1.0, 0.25, -2.0, 1.5]}]},
 
     {"lane": "identity.x-decomp-lu.qr_raw", "old_case": "decomp.py:x-decomp-lu (qr mode='raw' on a wide matrix)", "profile": "identity",

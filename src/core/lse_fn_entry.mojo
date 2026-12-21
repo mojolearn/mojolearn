@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TYPED ENTRY OF `special.logsumexp`, `special.softmax` AND `special.log_softmax` (lane w530-t5, 2026-12-20):
 the table "mojolearn.special.lse.v1", one Python-free `NativeDescriptorCall` per column (`special_lse_fn_v1[DEVICE]`:
-DEVICE False the host column, True this library's GPU; core/function_rows_special_lse.mojo names the instance of the
+DEVICE False the host column, True this library's GPU; signal/function_rows_special_lse.mojo names the instance of the
 column). core/schema/functions/special_lse.json describes the three public functions over the operations below.
 
 WHY A PUBLIC FUNCTION (AGENTS.md "What we compute and is useful, we expose"; "No duplicates"). The library computes

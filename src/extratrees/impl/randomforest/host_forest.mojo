@@ -169,6 +169,7 @@ def fit_forest_exact(
     n_out: Int = 1,
     stride: Int = 0,
     tscales_addr: Int = 0,
+    weight_scale: Float32 = Float32(0),
 ) raises -> Forest:
     """The forest loop of `fit_classification` / `fit_regression` over
     `train_tree_exact`, the HOST RESTATEMENT OF THE DEVICE TRAINER (the CPU
@@ -290,6 +291,12 @@ def fit_forest_exact(
         if failed[k]:
             raise Error(messages[k])
     for t in range(n):
-        forest.trees.append(slots[t].take())
+        var tr = slots[t].take()
+        # (lane w520-s4a) the scales the leaves' units and moments are in: the label scale 1 / inv_scale (times the
+        # weight scale for a weighted fit, whose inv_scale is the label-to-weight ratio's reciprocal)
+        var unit = weight_scale if len(row_w_q) > 0 else Float32(1)
+        tr.label_scale = unit / inv_scale if inv_scale > Float32(0) else Float32(0)
+        tr.weight_scale = weight_scale
+        forest.trees.append(tr^)
     forest.n_trees = n_trees
     return forest^

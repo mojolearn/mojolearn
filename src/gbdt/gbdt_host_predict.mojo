@@ -389,6 +389,7 @@ def _apply_oblivious_block(
     cindex_p: MutPointer[UInt32, MutUntrackedOrigin],
     nb: Int,
     dim: Int,
+    t_first: Int,
     n_trees: Int,
     leaves_p: MutPointer[Float32, MutUntrackedOrigin],
     cursor_p: MutPointer[Float32, MutUntrackedOrigin],
@@ -405,7 +406,7 @@ def _apply_oblivious_block(
     var t_lo = plan.t_lo.unsafe_ptr()
     var t_n = plan.t_n.unsafe_ptr()
     var t_leaf = plan.t_leaf.unsafe_ptr()
-    for t in range(n_trees):
+    for t in range(t_first, n_trees):  # the trees t_first .. n_trees - 1 (lane w520-s4a: one at a time for a capture)
         var rlo = t_lo.unsafe_load(t)
         var depth = t_n.unsafe_load(t)
         var leaf_lo = t_leaf.unsafe_load(t)
@@ -501,6 +502,7 @@ def _apply_non_symmetric_block(
     nb: Int,
     row0: Int,
     dim: Int,
+    t_first: Int,
     n_trees: Int,
     leaves_p: MutPointer[Float32, MutUntrackedOrigin],
     cursor_p: MutPointer[Float32, MutUntrackedOrigin],
@@ -525,7 +527,7 @@ def _apply_non_symmetric_block(
     var t_lo = plan.t_lo.unsafe_ptr()
     var t_n = plan.t_n.unsafe_ptr()
     var t_leaf = plan.t_leaf.unsafe_ptr()
-    for t in range(n_trees):
+    for t in range(t_first, n_trees):  # the trees t_first .. n_trees - 1 (lane w520-s4a: one at a time for a capture)
         var rlo = t_lo.unsafe_load(t)
         var n_nodes = t_n.unsafe_load(t)
         var n_bins = n_nodes + 1
@@ -581,6 +583,8 @@ def _walk_rows(
     lo: Int,
     hi: Int,
     row_major: Bool,
+    capture: Int,
+    n_stages: Int,
 ):
     """One task's rows `[lo, hi)`, a block at a time: quantize the block,
     seed its cursor, add every tree, then write the block's rows to `out_p`
@@ -607,17 +611,60 @@ def _walk_rows(
             row_major,
         ):
             return
-        if non_symmetric:
-            if not _apply_non_symmetric_block(plan, cp, nb, row0, dim, n_trees, leaves_p, up, fail_p):
-                return
+        if capture == 0:
+            if non_symmetric:
+                if not _apply_non_symmetric_block(plan, cp, nb, row0, dim, 0, n_trees, leaves_p, up, fail_p):
+                    return
+            else:
+                _apply_oblivious_block(plan, cp, nb, dim, 0, n_trees, leaves_p, up)
+            for r in range(nb):
+                for d in range(dim):
+                    out_p.unsafe_store((row0 + r) * dim + d, up.unsafe_load(d * nb + r))
         else:
-            _apply_oblivious_block(plan, cp, nb, dim, n_trees, leaves_p, up)
-        for r in range(nb):
-            for d in range(dim):
-                out_p.unsafe_store((row0 + r) * dim + d, up.unsafe_load(d * nb + r))
+            # THE CAPTURE (lane w520-s4a; gbdt/models/kernel/stage_capture.mojo's layout, row-major here): the trees
+            # one at a time, each block row's cursor written to `out_p` at virtual row (row * n_stages + stage) after
+            # every tree; a staged capture repeats its last stage up to n_stages, a per-tree one zeroes the cursor
+            # before each tree
+            for t in range(n_trees):  # driver-loop: over the trees of the model
+                if capture == GBDT_HOST_CAPTURE_PER_TREE:
+                    for i in range(nb * dim):
+                        up.unsafe_store(i, Float32(0.0))
+                if non_symmetric:
+                    if not _apply_non_symmetric_block(plan, cp, nb, row0, dim, t, t + 1, leaves_p, up, fail_p):
+                        return
+                else:
+                    _apply_oblivious_block(plan, cp, nb, dim, t, t + 1, leaves_p, up)
+                _capture_block(up, out_p, nb, row0, dim, n_stages, t, 1)
+            if capture == GBDT_HOST_CAPTURE_STAGED and n_stages > n_trees:
+                _capture_block(up, out_p, nb, row0, dim, n_stages, n_trees, n_stages - n_trees)
         row0 += nb
     _ = cindex^
     _ = cursor^
+
+
+#: The capture kinds (gbdt/methods/doc_parallel_boosting.mojo PREDICT_CAPTURE_*; lane w520-s4a).
+comptime GBDT_HOST_CAPTURE_STAGED = 1
+comptime GBDT_HOST_CAPTURE_PER_TREE = 2
+
+
+@always_inline
+def _capture_block(
+    cursor_p: MutPointer[Float32, MutUntrackedOrigin],
+    out_p: MutPointer[Float32, MutUntrackedOrigin],
+    nb: Int,
+    row0: Int,
+    dim: Int,
+    n_stages: Int,
+    first: Int,
+    count: Int,
+):
+    """Stages `first` .. `first + count - 1` of the block's rows take the block cursor: `out[((row0 + r) * n_stages +
+    s) * dim + d] = cursor[d * nb + r]` (stage_capture_kernel's copy, row-major)."""
+    for r in range(nb):
+        for d in range(dim):
+            var value = cursor_p.unsafe_load(d * nb + r)
+            for j in range(count):
+                out_p.unsafe_store(((row0 + r) * n_stages + first + j) * dim + d, value)
 
 
 def _raise_first_failure(failed: List[Int], tasks: Int) raises:
@@ -687,9 +734,12 @@ def gbdt_host_predict(
     mut output: List[Float32],
     workers: Int = 0,
     row_major: Bool = False,
+    capture: Int = 0,
+    n_stages: Int = 0,
 ) raises:
     """`predict_floats` / `predict_multi_floats` on the host: RAW approxes,
-    `output[r * dim + d]`, ROW-major, `n_rows * dim` values.
+    `output[r * dim + d]`, ROW-major, `n_rows * dim` values; with `capture` (lane w520-s4a: `_walk_rows`), `n_rows *
+    n_stages * dim` values, `output[(r * n_stages + s) * dim + d]`.
 
     `x_colmajor` is COLUMN-major, `n_rows * n_features`, the layout the GPU
     binding takes (`gbdt_predict`, `bindings/_mojolearn_gbdt.mojo:410`).
@@ -706,7 +756,9 @@ def gbdt_host_predict(
         raise Error("gbdt host: n_rows, n_features and dim must be positive")
     if len(x_colmajor) < n_rows * n_features:
         raise Error("gbdt host: x holds fewer than n_rows * n_features values")
-    if len(output) < n_rows * dim:
+    if capture != 0 and (n_stages < 1 or (capture == GBDT_HOST_CAPTURE_PER_TREE and n_stages != n_trees)):
+        raise Error("gbdt host: a capture holds n_stages >= 1 stages (one per tree for a per-tree capture)")
+    if len(output) < n_rows * dim * (n_stages if capture != 0 else 1):
         raise Error("gbdt host: output holds fewer than n_rows * dim values")
     if Int(tree_offsets_p[0]) != 0 or Int(tree_offsets_p[n_trees]) != n_splits:
         raise Error("gbdt host: tree_offsets must start at 0 and end at n_splits")
@@ -743,7 +795,7 @@ def gbdt_host_predict(
 
     def _rows_task(c: Int) {imm pp, imm xp, imm borders_p, imm leaves_p, imm op, imm fp,
                             imm chunk, imm n_rows, imm n_features, imm dim, imm n_trees,
-                            imm non_symmetric, imm seed, imm row_major}:
+                            imm non_symmetric, imm seed, imm row_major, imm capture, imm n_stages}:
         var lo = c * chunk
         var hi = lo + chunk
         if hi > n_rows:
@@ -751,7 +803,7 @@ def gbdt_host_predict(
         _walk_rows(
             pp[], xp, borders_p, leaves_p, op, fp + c * GBDT_HOST_FAIL_WORDS,
             n_rows, n_features, dim, n_trees, non_symmetric, seed, lo, hi,
-            row_major,
+            row_major, capture, n_stages,
         )
 
     if tasks == 1:

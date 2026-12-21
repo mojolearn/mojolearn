@@ -380,21 +380,6 @@ def _rule(mut p: PadInfo, g: OnnxGraph, c: RCtx, n: GNode, op: String) raises:
             raise _refuse(op, "the selected rows must be an index axis other than the last (batch_dims 0)")
         p.mark(o, p.ax(idx), p.src[idx], p.off[idx])
         return
-    if op == "GatherElements":
-        # lane w527: output position p has the indices' coordinates, and the data's on every axis but `axis`
-        var idx = n.inputs[1]
-        var axn = _norm_axis(_ai(g, n, "axis", 0), _rank(c, x))
-        if p.padded(idx):
-            if p.padded(x):
-                raise _refuse(op, "a gather of selected rows by selected indices is not supported")
-            # the index rows past the count are replaced by 0 before the gather (autograd/import_lower.mojo
-            # `_gather_elements`), so they name a valid position
-            p.mark(o, p.ax(idx), p.src[idx], p.off[idx])
-            return
-        if p.ax(x) == axn:
-            raise _refuse(op, "a pick of the selected rows by fixed positions (a position may be past the count)")
-        p.mark(o, p.ax(x), p.src[x], p.off[x])
-        return
     if op == "Slice":
         var r = _rank(c, x)
         var ax = p.ax(x)
@@ -560,6 +545,22 @@ def _rule(mut p: PadInfo, g: OnnxGraph, c: RCtx, n: GNode, op: String) raises:
         if bad:
             raise _refuse(op, "only the selected rows as rows of A (transA 0) are supported")
         p.mark(o, 0, p.src[x], p.off[x])
+        return
+    if op == "GatherElements":
+        # lane w527 (audit w527a: after every older rule, so no other op pays its test): output position p has the
+        # indices' coordinates, and the data's on every axis but `axis`
+        var idx = n.inputs[1]
+        var axn = _norm_axis(_ai(g, n, "axis", 0), _rank(c, x))
+        if p.padded(idx):
+            if p.padded(x):
+                raise _refuse(op, "a gather of selected rows by selected indices is not supported")
+            # the index rows past the count are replaced by 0 before the gather (autograd/import_lower.mojo
+            # `_gather_elements`), so they name a valid position
+            p.mark(o, p.ax(idx), p.src[idx], p.off[idx])
+            return
+        if p.ax(x) == axn:
+            raise _refuse(op, "a pick of the selected rows by fixed positions (a position may be past the count)")
+        p.mark(o, p.ax(x), p.src[x], p.off[x])
         return
     raise _refuse(op, "not supported")
 

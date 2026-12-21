@@ -2969,10 +2969,20 @@ class Context:
     tools: dict = dataclasses.field(default_factory=dict)
 
 
+def column_word(column):
+    """The admit word of COLUMN (an admit word or a release.py name). A CPU column of release_targets.CPU_COLUMNS is
+    its own word (audit w525a: the Arm column, cpu-arm64-macos, is a column of the release's evidence set, kept and
+    required like every column, but run by the release step cpu-runners, never by a door of
+    tools/release_core_columns.py, whose word() knows the reference CPU column and one per vendor and whose bytes are in
+    every column's carry key); every other word as release_core_columns.word says."""
+    return column if release_targets.is_cpu_column(column) else _cc().word(column)
+
+
 def column_paths(ctx):
-    """{admit word: Path or None} of ctx.columns, in the columns' order (release_core_columns COLUMNS)."""
-    given = {_cc().word(c): (Path(p) if p else None) for c, p in (ctx.columns or {}).items()}
-    return {w: given[w] for w in tuple(_cc().COLUMNS) if w in given}
+    """{admit word: Path or None} of ctx.columns, in the release's column order (release_targets.release_columns: the
+    CPU columns, x86-64 Linux then Arm macOS, then one per vendor)."""
+    given = {column_word(c): (Path(p) if p else None) for c, p in (ctx.columns or {}).items()}
+    return {w: given[w] for w in DEVICE_COLUMNS if w in given}
 
 
 # ------------------------------------------------------------------------------------------- THE ITEM TABLE
@@ -3204,7 +3214,7 @@ def resolve(ctx, dest, source):
         if not path:
             return "missing", "no evidence document of the %s column" % name
     elif kind == "record":
-        path = {_cc().word(c): p for c, p in (ctx.records or {}).items() if p}.get(name)
+        path = {column_word(c): p for c, p in (ctx.records or {}).items() if p}.get(name)
         if not path:
             return "missing", "no record of the %s column" % name
         path = Path(path)

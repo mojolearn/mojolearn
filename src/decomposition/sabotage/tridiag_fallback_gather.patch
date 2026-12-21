@@ -1,0 +1,12 @@
+diff --git a/decomposition/tridiag_fn_run.mojo b/decomposition/tridiag_fn_run.mojo
+--- a/decomposition/tridiag_fn_run.mojo
++++ b/decomposition/tridiag_fn_run.mojo
+@@ -337,7 +337,7 @@
+     var q = t - m
+     var i = q // m
+     var j = q - i * m
+-    z[b * n * m + i * m + j] = zsrc[i * n + il + j]
++    z[b * n * m + i * m + j] = -zsrc[i * n + il + j]  # SABOTAGE linalg-tridiag-fallback (audit w530-t8a): every fallback column negated, both columns
+
+
+ # ---------------------------------------------------------------- the host column
