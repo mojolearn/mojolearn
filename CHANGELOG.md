@@ -15,6 +15,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
 - **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
 
+### Neural networks
+
+- **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
+  `named_parameters()`, any of the ten optimizers) is bound to the `Sequential`'s own parameters, and each `step`,
+  `step_accumulated`, `GradScaler.step` or `step_all_reduce` updates the model in place, as in PyTorch: the next
+  `predict`, `state_dict` or `fit` sees the new weights, and a `fit` or `train_step` in between is seen by the next
+  step. Before, the optimizer stepped copies and the model never changed. The gradients a step takes are one per
+  tensor, in `state_dict` order and PyTorch's layouts. Iterating `parameters()` yields read-only copies taken at the
+  call; a copy given to an optimizer as an array raises instead of being stepped. In C and the other languages the
+  same binding is the optimizer's `bind_params(module=model)`.
+- **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
+  PyTorch's arguments.
+- **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100);
+  `weight=` (PyTorch's per-class weight) is accepted by name and raises, since a compiled fit weights no class.
+
 ### Packages
 
 - **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
