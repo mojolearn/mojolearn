@@ -7380,21 +7380,21 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
 # (`_fit_rfecv` says why the folds are not split across workers).
 
 
-def _carrier_fit(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, cols: Int, indices: Bool) raises -> Int:
+def _carrier_fit(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, cols: Int) raises -> Int:
     """One fit of the cross-validation carrier (base plan 1, a GridSearchCV over the estimator, refit=False) on the
     n x cols float32 rows at `x` with the call's targets, class counts and groups: a new member state of the search
-    kind, OWNED by the caller (free it with `_carrier_free`). `indices`: THE CV TOOLS' tail asks the fit for its folds'
-    rows (`_search_tool_words`). Once per candidate column set (SequentialFeatureSelector) or per RFECV fit."""
+    kind, OWNED by the caller (free it with `_carrier_free`); THE CV TOOLS' tail asks the fit for its folds' rows
+    (`_search_tool_words`). Once per RFECV fit (SequentialFeatureSelector's candidates are fitted by a member set,
+    `_fit_sequential`)."""
     if len(slot[].base_plans) < 2:
         raise Error("RuntimeError: mojolearn core: the " + _rfe_class(slot[].words) + " holds no cross-validation "
                     + "carrier (its fit admits one)")
     var plan = slot[].base_plans[1].copy()
     var inner = member_new(plan)
     try:
-        if indices:
-            # keep 0, no response, the folds' rows, no result buffer (width 1, float64), no log
-            var tool: List[Float64] = [0.0, -1.0, 1.0, 0.0, 1.0, Float64(MEMBER_F64), 0.0]
-            meta_state_search_tool(inner.state, tool)
+        # keep 0, no response, the folds' rows, no result buffer (width 1, float64), no log
+        var tool: List[Float64] = [0.0, -1.0, 1.0, 0.0, 1.0, Float64(MEMBER_F64), 0.0]
+        meta_state_search_tool(inner.state, tool)
         inner.x = MemberMatrix(x, n, cols)
         inner.y = call[].y
         inner.classes = call[].classes
@@ -7495,7 +7495,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
     var nsel = min(Int(slot[].words[META_RFE_P0]), d)
     var k = call[].classes if classifier else 0
     var weights = call[].weights.data if call[].weights.given() else 0
-    var carrier = _carrier_fit(slot, call, call[].x.data, n, d, True)
+    var carrier = _carrier_fit(slot, call, call[].x.data, n, d)
     var counts = List[Int]()
     var scores = List[List[Float64]]()  # per fold, per point of the path (most columns first)
     var supports = List[List[List[Int32]]]()  # per fold, per point: its column ids (scikit-learn's step_support_)
