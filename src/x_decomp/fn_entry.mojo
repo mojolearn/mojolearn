@@ -926,6 +926,16 @@ def _factor_of(a: _IntP, q: _IntP, src: Int, n: Int, mut lu: List[Float32], mut 
         kit.close()
 
 
+def _pivot_flips(piv: List[Int32], n: Int) -> Int:
+    """The number of row interchanges in lu_factor's pivots (piv[i] != i: row i swapped with a later row), whose
+    parity is the permutation's sign: the one count linalg.det and linalg.slogdet take."""
+    var flips = 0
+    for i in range(n):  # small-loop(the n pivots, once per matrix)
+        if Int(piv[i]) != i:
+            flips += 1
+    return flips
+
+
 def _det(a: _IntP, q: _IntP) raises -> Int:
     """`linalg.det(a, overwrite_a=False, check_finite=True)` (scipy.linalg._basic.det): the product of the diagonal of
     lu_factor's U (`_factor_of`), its sign flipped once per row interchange, taken in float64 with pinned products
@@ -963,12 +973,9 @@ def _det(a: _IntP, q: _IntP) raises -> Int:
         else:
             _ = _factor_of(a, q, src, n, lu, piv)
             var product = Float64(1)
-            var flips = 0
-            for i in range(n):  # small-loop(U's diagonal and the pivots, n words, once per matrix)
+            for i in range(n):  # small-loop(U's diagonal, n words, once per matrix)
                 product = identical_mul64(product, Float64(lu[i * n + i]))
-                if Int(piv[i]) != i:
-                    flips += 1
-            out_at[item] = -product if (flips & 1) != 0 else product
+            out_at[item] = -product if (_pivot_flips(piv, n) & 1) != 0 else product
     _ = len(lu)  # written by the factor through its address, read above
     _ = len(piv)
     var fields = List[ResultArray]()
@@ -1017,11 +1024,9 @@ def _slogdet(a: _IntP, q: _IntP) raises -> Int:
             sign_at[item] = Float32(0)
             log_at[item] = bitcast[DType.float32](UInt32(0xFF800000))  # -inf
             continue
-        var negative = 0
-        for i in range(n):  # small-loop(U's diagonal signs and the pivots, n words, once per matrix)
+        var negative = _pivot_flips(piv, n)
+        for i in range(n):  # small-loop(U's diagonal signs, n words, once per matrix)
             if lu[i * n + i] < Float32(0):
-                negative += 1
-            if Int(piv[i]) != i:
                 negative += 1
         sign_at[item] = Float32(-1) if (negative & 1) != 0 else Float32(1)
         var kit = _kit(a, q)
