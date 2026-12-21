@@ -2094,3 +2094,12 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# 
 # stepped words back into the models (both columns); identity.sequential-parameters-live.two-models WRONG (b keeps
 # [2.0, -4.0] for [1.5, -4.25])
 capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: cpu
+# ---- the same six arms on the GPU column (lane w605a): each breaks the body both columns run (sequence/model_live_step.mojo,
+# the block's phases of sequence/model_live_device.mojo, training/optim_member.mojo), and on a GPU library the step is the
+# device one this wave added (the session's buffers, the block on the device), so its fault is caught there too
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_live_step_skipped.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_state_rebuilt_per_step.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_kept_gradient_ignored.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: gpu
