@@ -5181,12 +5181,16 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     var a = admission_array(desc, accept, ranks, name, True, False, held)
     var count = a.rows * a.cols
     var columns = a.cols if a.rank >= 2 else 0
-    # lane w560-array-params (THE ARRAY'S OWN SHAPE): the descriptor's rank and extents (words 2 and 6 .. 13), read
-    # once per such value (at most eight words), kept in the value beside its X_STEPS form; nothing per element
-    var shape = List[Int](capacity=max(a.rank, 1))
-    var desc_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
-    for k in range(a.rank):  # small-loop(the axes of one named value: at most eight)
-        shape.append(Int(desc_words[6 + k]))
+    # lane w560-array-params (THE ARRAY'S OWN SHAPE): the descriptor's extents (words 6 .. 13) kept in the value beside
+    # its X_STEPS form, ONLY where rows and cols cannot say the rank: a rank of 3 or more, or an empty matrix of 0
+    # columns. A vector or a matrix (every value of before) allocates nothing more: its rank is its cols word's
+    # (core/member_schema_types.mojo `schema_value_rank`). Nothing per element
+    var shape = List[Int]()
+    if a.rank >= 3 or (a.rank == 2 and columns == 0):
+        var desc_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+        shape = List[Int](capacity=a.rank)
+        for k in range(a.rank):  # small-loop(the axes of one named value: at most eight)
+            shape.append(Int(desc_words[6 + k]))
     var fortran = (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0
     var views = List[Float64](capacity=count)
     var exact = List[Int64]()

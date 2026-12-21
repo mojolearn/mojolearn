@@ -532,11 +532,12 @@ struct SchemaValue(Copyable, Movable):
     var lent_count: Int
     # THE ARRAY'S OWN SHAPE AND ELEMENT TYPE (lane w560-array-params): an ARRAY / NUMBERS / INTEGERS value given as a
     # `mojolearn_strided` descriptor (capi `_strided_value`; the descriptor states both) keeps its extents, axis 0
-    # first, in `shape` (its rank len(shape), 1 .. 8: a rank of 3 or more is otherwise lost in the X_STEPS form, rows
-    # its leading axis and cols the rest) and the caller's element type in `elem_dtype` (MOJOLEARN_DTYPE_*, the one
-    # dtype table of core/member_dtypes.mojo). Every other value: `shape` empty (an empty List allocates nothing; its
-    # rank is then 2 when `cols` > 0, else 1: `schema_value_rank`) and `elem_dtype` -1 (its kind's: int64 for exact
-    # words, else float64: `schema_value_dtype`). Read by the packer only for a row that asks (SchemaParam.rank_word /
+    # first, in `shape` WHERE ROWS AND COLS CANNOT SAY IT: a rank of 3 .. 8 (otherwise lost in the X_STEPS form, rows
+    # its leading axis and cols the rest) or an empty matrix of 0 columns; and the caller's element type in
+    # `elem_dtype` (MOJOLEARN_DTYPE_*, the one dtype table of core/member_dtypes.mojo). A vector, a matrix and every
+    # other value: `shape` empty (an empty List allocates nothing; the rank is then 2 when `cols` > 0, else 1:
+    # `schema_value_rank`); `elem_dtype` -1 for a value not described (its kind's: int64 for exact words, else
+    # float64: `schema_value_dtype`). Read by the packer only for a row that asks (SchemaParam.rank_word /
     # dtype_word) and by the default rank refusal (core/member_schema.mojo `_rank_refused`); nothing per element.
     var shape: List[Int]
     var elem_dtype: Int
