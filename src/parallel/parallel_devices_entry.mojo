@@ -85,7 +85,10 @@ from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted, 
 from parallel.parallel_classical_plan import pc_devices_admit
 from parallel.parallel_devices_shard import (
     devices_fit_forest, devices_fit_scaler, devices_fit_gpc, devices_rows_call, devices_fit_arima_split,
-    devices_fit_es_split, devices_series_call, devices_int_value,
+    devices_fit_es_split, devices_series_call, devices_int_value, devices_param,
+)
+from parallel.parallel_devices_kept import (
+    devices_forest_predict, devices_neighbors_call, devices_ivf_search, DEVICES_FOREST_CLASSES,
 )
 
 #: the drivers' entry table (core/member_devices.mojo MEMBER_DEVICES_TABLE; routed by parallel/function_rows_devices.mojo)
@@ -146,29 +149,10 @@ def _plan_exit(bound: Bool) raises:
         device_plan_exit()
 
 
-def _param(entry: MemberStatePtr, key: String) -> SchemaValue:
-    """The state's value of parameter `key` (given, else its schema default; NONE when the state was not made by name
-    or has no such parameter). Model-sized scans, once per read; read only by a call with several devices."""
-    ref record = entry[].record
-    for k in range(len(record.keys)):  # small-loop(the state's named values)
-        if record.keys[k] == key:
-            return record.values[k].copy()
-    if not record.named():
-        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    try:
-        ref e = schema_estimator_ref(record.index)[]
-        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
-            if e.params[j].name == key:
-                return e.params[j].default_value.copy()
-    except:
-        pass  # an index outside the table: no default
-    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-
-
 def _identical_word(entry: MemberStatePtr, refusal: String) raises:
     """The drivers' `optional` mode policy of the model's own word: absent, or exactly 'identical'. In a `fast`
     library (compile time): `_fast_word`."""
-    var mode = _param(entry, "numeric_mode")
+    var mode = devices_param(entry, "numeric_mode")
     comptime if MEMBER_ROUTE_MODE != 1:
         from parallel.parallel_devices_fast import _fast_word
         _fast_word(mode, refusal)
@@ -182,7 +166,7 @@ def _identical_word(entry: MemberStatePtr, refusal: String) raises:
 def _answered_word(entry: MemberStatePtr, refusal: String, family: Int) raises:
     """The direct drivers' rule: absent, 'identical', or 'fast' where the identical set answers it for the door
     `family` (core/mode_answer.mojo). In a `fast` library (compile time): `_fast_word`."""
-    var mode = _param(entry, "numeric_mode")
+    var mode = devices_param(entry, "numeric_mode")
     comptime if MEMBER_ROUTE_MODE != 1:
         from parallel.parallel_devices_fast import _fast_word
         _fast_word(mode, refusal)
@@ -301,7 +285,7 @@ def _km_admit(entry: MemberStatePtr) raises:
     """The kernel methods' rule (bindings/kernel_methods_native_door.mojo `_km_par_admit`): the mode, then the
     laplacian kernel's refusal."""
     _answered_word(entry, "parallel kernel methods require IDENTICAL numeric mode", MODE_FAMILY_KERNEL)
-    var kernel = _param(entry, "kernel")
+    var kernel = devices_param(entry, "kernel")
     if kernel.kind == SCHEMA_VALUE_TEXT and kernel.text == "laplacian":
         raise Error("ValueError: parallel kernel methods refuse kernel='laplacian' by name: its L1 "
                     + "distance matrix is not computed across several devices; use another kernel or the "
@@ -383,17 +367,17 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
             raise Error("ValueError: parallel Gram requires at least one feature")
         if name == "PCA":
             # PCA._DENSE_SOLVERS = ("full",) (bindings/mojolearn/decomposition.py:169)
-            var solver = _param(entry, "svd_solver")
+            var solver = devices_param(entry, "svd_solver")
             if solver.kind == SCHEMA_VALUE_TEXT and solver.text == "full" and call.x.rows < call.x.cols:
                 raise Error("ValueError: parallel full PCA currently requires the tall TSQR route")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "KMeans":
         _identical_word(entry, "parallel fit_kmeans requires IDENTICAL numeric mode")
         # the `kmeans` check (bindings/parallel_public_native_door.mojo:422-430)
-        var metric = _param(entry, "metric")
+        var metric = devices_param(entry, "metric")
         if metric.kind != SCHEMA_VALUE_NONE and (metric.kind != SCHEMA_VALUE_TEXT or metric.text != "euclidean"):
             raise Error("ValueError: parallel KMeans requires metric='euclidean'")
-        var factor = _param(entry, "oversampling_factor")
+        var factor = devices_param(entry, "oversampling_factor")
         if factor.kind != SCHEMA_VALUE_NONE and factor.number != 2.0:
             raise Error("ValueError: parallel KMeans requires the default oversampling_factor")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
