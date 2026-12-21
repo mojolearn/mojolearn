@@ -53,6 +53,65 @@ def f_sf(dfn: Float32, dfd: Float32, fv: Float32) -> Float32:
     return d_fdtrc_f32(dfn, dfd, fv)
 
 
+# ---------------------------------------------------------------- THE ONE BODIES (lane w530-t14, 2026-12-22)
+# The one-way ANOVA, the Pearson correlation and the chi-square cell are written once here and called by the
+# feature-selection units below (f_classif, f_regression / r_regression, chi2) and by the public statistics functions
+# of x_prep/stats_measures.mojo (scipy.stats.f_oneway, pearsonr, chi2_contingency): the same operations in the same
+# order, so the units below compile to the instructions they had (their words are unchanged).
+
+
+@always_inline
+def anova_between(f: FP, cnt: Int, cstep: Int, mean: Int, mstep: Int, K: Int, n: Int) -> Float32:
+    """The between-group sum of squares of K groups: group k's count at f[cnt + k cstep] and mean at
+    f[mean + k mstep], n samples in all; the grand mean as the count-weighted means over n (f_classif's spelling)."""
+    var tot = Float32(0)
+    for k in range(K):  # small-loop(the groups)
+        tot = add(tot, mul(ld(f, cnt + k * cstep), ld(f, mean + k * mstep)))
+    var gm = div(tot, Float32(n))
+    var ssb = Float32(0)
+    for k in range(K):  # small-loop(the groups)
+        var e = sub(ld(f, mean + k * mstep), gm)
+        ssb = add(ssb, mul(ld(f, cnt + k * cstep), mul(e, e)))
+    return ssb
+
+
+@always_inline
+def anova_f(ssb: Float32, ssw: Float32, K: Int, n: Int) -> Float32:
+    """The one-way ANOVA F of K groups of n samples in all from the between and within sums of squares: NaN (the one
+    quiet NaN word) for fewer than two groups or no spread at all, +inf for groups constant within but not across."""
+    if K < 2:
+        return canonical_nan()
+    if ssw > Float32(0):
+        return div(div(ssb, Float32(K - 1)), div(ssw, Float32(n - K)))
+    if ssb > Float32(0):
+        return pos_inf()
+    return canonical_nan()
+
+
+@always_inline
+def pearson_take(x: Float32, y: Float32, mx: Float32, my: Float32, mut sxy: Float32, mut sxx: Float32,
+                 mut syy: Float32):
+    """One sample (x, y, already flushed) of the Pearson cross sums about the means mx, my, folded in."""
+    var ex = sub(x, mx)
+    var ey = sub(y, my)
+    sxy = acc_add(sxy, mul(ex, ey))
+    sxx = acc_add(sxx, mul(ex, ex))
+    syy = acc_add(syy, mul(ey, ey))
+
+
+@always_inline
+def pearson_r(sxy: Float32, sxx: Float32, syy: Float32) -> Float32:
+    """Pearson's r from the centred cross sums (both spreads positive: the caller tests them)."""
+    return div(sxy, mul(sqrtf_(sxx), sqrtf_(syy)))
+
+
+@always_inline
+def chi2_cell(obs: Float32, ex: Float32) -> Float32:
+    """One cell of Pearson's chi-square, (obs - ex)^2 / ex (ex > 0: the caller tests it)."""
+    var e = sub(obs, ex)
+    return div(mul(e, e), ex)
+
+
 def f_classif_unit(t: Int, f: FP, q: IP):
     """q = [X, n, d, Y, K, CNT, MEAN, SCORES, PV]; t = feature. One-way ANOVA
     F over the class codes Y (CNT, MEAN from the class_stats unit)."""
@@ -60,14 +119,7 @@ def f_classif_unit(t: Int, f: FP, q: IP):
     var d = p(q, 2)
     var K = p(q, 4)
     var c = t
-    var tot = Float32(0)
-    for k in range(K):
-        tot = add(tot, mul(ld(f, p(q, 5) + k), ld(f, p(q, 6) + k * d + c)))
-    var gm = div(tot, Float32(n))
-    var ssb = Float32(0)
-    for k in range(K):
-        var e = sub(ld(f, p(q, 6) + k * d + c), gm)
-        ssb = add(ssb, mul(ld(f, p(q, 5) + k), mul(e, e)))
+    var ssb = anova_between(f, p(q, 5), 1, p(q, 6) + c, d, K, n)
     var ssw = Float32(0)
     var X = p(q, 0)
     var Y = p(q, 3)
@@ -83,18 +135,13 @@ def f_classif_unit(t: Int, f: FP, q: IP):
         var k = Int(ld(f, Y + i))
         var e = sub(ld(f, X + i * d + c), ld(f, M + k * d + c))
         ssw = add(ssw, mul(e, e))
-    var dfb = Float32(K - 1)
-    var dfw = Float32(n - K)
-    var score = canonical_nan()
+    var score = anova_f(ssb, ssw, K, n)
     var pv = canonical_nan()
-    if K < 2:
-        pass
-    elif ssw > Float32(0):
-        score = div(div(ssb, dfb), div(ssw, dfw))
-        pv = f_sf(dfb, dfw, score)
-    elif ssb > Float32(0):
-        score = pos_inf()
-        pv = Float32(0)
+    if K >= 2:
+        if ssw > Float32(0):
+            pv = f_sf(Float32(K - 1), Float32(n - K), score)
+        elif ssb > Float32(0):
+            pv = Float32(0)
     st(f, p(q, 7) + c, score)
     st(f, p(q, 8) + c, pv)
 
@@ -135,24 +182,16 @@ def f_regression_unit(t: Int, f: FP, q: IP):
         var bx = run_block[RUN](f, X + i0 * d + c, d)
         var by = run_block[RUN](f, Y + i0, 1)
         comptime for u in range(RUN):
-            var ex = sub(ftz(bx[u]), mx)
-            var ey = sub(ftz(by[u]), my)
-            sxy = acc_add(sxy, mul(ex, ey))
-            sxx = acc_add(sxx, mul(ex, ex))
-            syy = acc_add(syy, mul(ey, ey))
+            pearson_take(ftz(bx[u]), ftz(by[u]), mx, my, sxy, sxx, syy)
     for i in range(full, n):
-        var ex = sub(ld(f, X + i * d + c), mx)
-        var ey = sub(ld(f, Y + i), my)
-        sxy = acc_add(sxy, mul(ex, ey))
-        sxx = acc_add(sxx, mul(ex, ex))
-        syy = acc_add(syy, mul(ey, ey))
+        pearson_take(ld(f, X + i * d + c), ld(f, Y + i), mx, my, sxy, sxx, syy)
     var dof = Float32(n - 2) if p(q, 4) != 0 else Float32(n - 1)
     var ff = p(q, 8) != 0
     var score = Float32(0) if ff else canonical_nan()
     var pv = Float32(1) if ff else canonical_nan()
     var r = Float32(0) if ff else canonical_nan()
     if sxx > Float32(0) and syy > Float32(0):
-        r = div(sxy, mul(sqrtf_(sxx), sqrtf_(syy)))
+        r = pearson_r(sxy, sxx, syy)
         var r2 = mul(r, r)
         if r2 >= Float32(1):
             score = F32_MAX if ff else pos_inf()
@@ -188,8 +227,7 @@ def chi2_unit(t: Int, f: FP, q: IP):
     for k in range(K):
         var ex = mul(div(ld(f, p(q, 3) + k), Float32(p(q, 4))), total)
         if ex > Float32(0):
-            var e = sub(ld(f, p(q, 0) + k * d + c), ex)
-            chi = add(chi, div(mul(e, e), ex))
+            chi = add(chi, chi2_cell(ld(f, p(q, 0) + k * d + c), ex))
     if not total > Float32(0):
         st(f, p(q, 5) + c, canonical_nan())
         st(f, p(q, 6) + c, canonical_nan())
