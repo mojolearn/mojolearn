@@ -105,7 +105,7 @@ comptime FOREST_NODE_MOMENTS = 4
 
 
 def forest_export_node_moments(dst: Int, node: Int, rows: Int, leaf: Bool, units: Int, weight_scale: Float32,
-                               has_moments: Bool, q: Int64, z: Int64, label_scale: Float32):
+                               has_moments: Bool, q: Int64, z: Int64, label_scale: Float32, z_per_unit: Bool = False):
     """Node `node`'s moments into `dst` (lane w520-s4a, tree_ at its first read; ensemble/forest_member_run.mojo
     `_tree_arrays` folds the internal nodes up): its training rows; a LEAF's weight W (its rows, or its fixed-point
     weight units over the fit's weight scale), and for a regression leaf the dequantized label sum q / s and second
@@ -123,4 +123,5 @@ def forest_export_node_moments(dst: Int, node: Int, rows: Int, leaf: Bool, units
         var s = Float64(label_scale)
         p[2] = Float64(q) / s
         var nan_word = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-        p[3] = Float64(z) / identical_mul64(s, s) if z != Int64.MIN else nan_word
+        var zw = identical_mul64(Float64(z), Float64(weight_scale)) if z_per_unit else Float64(z)  # ET: z per unit
+        p[3] = zw / identical_mul64(s, s) if z != Int64.MIN else nan_word

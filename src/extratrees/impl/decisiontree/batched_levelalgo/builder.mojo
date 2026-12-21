@@ -5313,6 +5313,7 @@ def _et_take_leaf_units(
     mut h_units: HostBuffer[DType.int32],
     mut trees_out: List[TreeMetaDataNode[DType.float32]],
     g: Int,
+    weight_scale: Float32,
 ) raises:
     """THE LEAVES' WEIGHT UNITS of a group fitted with row weights, into its trees (`TreeMetaDataNode.leaf_units`):
     `h_units` holds the group's concatenated nodes' words (the weighted leaf kernels' `out_units`, copied back in
@@ -5329,6 +5330,7 @@ def _et_take_leaf_units(
         var units = List[Int32](length=n_s, fill=Int32(0))
         unsafe_memcpy(dest=units.unsafe_ptr(), src=up + base, count=n_s)
         trees_out[first_out + s].leaf_units = units^
+        trees_out[first_out + s].weight_scale = weight_scale  # (lane w520-s4a) the units' scale (tree_)
         base += n_s
 
 
@@ -8289,7 +8291,7 @@ def train_forest_classification_device_timed(
                 _et_host_download_trees(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
-            _et_take_leaf_units(h_units, out, g)
+            _et_take_leaf_units(h_units, out, g, Float32(dataset.weight_scale))
             _ = d_units^
             _ = h_units^
         else:
@@ -9460,7 +9462,7 @@ def train_forest_regression_device_timed(
                 _et_host_download_trees(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
-            _et_take_leaf_units(h_units, out, g)
+            _et_take_leaf_units(h_units, out, g, Float32(dataset.weight_scale))
             if take_moments:
                 _et_take_leaf_moments(h_ranges, out, g, Float32(scale * Float64(dataset.weight_scale)
                                       if dataset.weighted else scale), Float32(dataset.weight_scale)

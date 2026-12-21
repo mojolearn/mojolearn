@@ -38,10 +38,12 @@ def et_export_into(
     outputs: Int,
     counts_addr: Int = 0,
     gains_addr: Int = 0,
+    moments_addr: Int = 0,
 ) raises:
     """The retained forest into the caller's five validated arrays; `counts_addr` (nonzero: int32 per node) each
     node's training row count, the kept node's `instance_count` read in the same node loop (one store a node, no pass
     over the data)."""
+    from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
     var total = 0
     op[0] = 0
     var with_counts = counts_addr != 0
@@ -58,6 +60,15 @@ def et_export_into(
                 # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[total + i] = (
                     UInt64(0) if node.left_child_id == -1 else forest_export_gain(Float32(node.best_metric_val), Int(node.instance_count)))
+            if moments_addr != 0:
+                # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data); a weighted ET
+                # leaf's second moment is per weight unit (`_leaf_single_body`)
+                var held = len(tree.leaf_moments) > 0
+                var weighted = len(tree.leaf_units) > 0
+                forest_export_node_moments(moments_addr, total + i, Int(node.instance_count), node.left_child_id == -1,
+                    Int(tree.leaf_units[i]) if weighted else -1, tree.weight_scale, held,
+                    tree.leaf_moments[2 * i] if held else Int64(0), tree.leaf_moments[2 * i + 1] if held else Int64(0),
+                    tree.label_scale, weighted)
         copy_forest_export_leaves(
             tree.vector_leaf, leaves_addr, total * outputs
         )
