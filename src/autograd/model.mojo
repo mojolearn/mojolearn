@@ -23,6 +23,8 @@ from sequence.ops import (
 # logical shards over devices, the fixed shard fold, the periodic checkpoint and the mid-epoch position
 from sequence.ops import OP_SCALE
 from autograd.ops import OP_AG_ACCUMULATE
+from autograd.ops import AXIS_ROWS  # lane w600a: the kept curve's fold along the batches
+from autograd.ce_classes_body import nn_mean_over_kept  # lane w600a: the kept curve's quotient (torch's NaN at 0)
 from autograd.loss_fold import LossFold
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook, fit_checkpoint_call, fit_peer_copy
 from core.host_parallel import host_parallelize
@@ -2238,7 +2240,7 @@ def model_step_class_refuse(flag: Float32, target: Int, O: Int) raises:
 
 def _fit_loss[E: Exec](
     mut tape: Tape, mut ex: E, cfg: FitConfig, spec: ModelSpec, P: FP, Gr: FP, y_out: Tensor, target: Tensor,
-    train: Bool, ctc_dims: Tuple[Int, Int], rt: Int = 0,
+    train: Bool, ctc_dims: Tuple[Int, Int], rt: Int = 0, kept_dst: Int = 0,
 ) raises -> Tensor:
     """The batch loss of the fit and validation loops: model_loss, or the token cross-entropy, where `y_out` is
     the final lm_head layer's input (the forward stopped before it) and the fused op is the head. `ctc_dims` is
@@ -2253,7 +2255,8 @@ def _fit_loss[E: Exec](
                         ctc_zero_infinity_of(cfg.huber_delta))
     # nn-losses-2 end
     # nn-unet-2: dice and dice_ce are dispatched at the end of model_loss's code chain, past every older loss's test
-    return model_loss(tape, ex, cfg, y_out, target)
+    # (lane w600a: `kept_dst`, a masked or weighted cross_entropy's two curve words, `_fit_batch_backward`)
+    return model_loss(tape, ex, cfg, y_out, target, kept_dst)
 
 
 def model_token_loss[E: Exec](
@@ -2278,7 +2281,7 @@ def model_token_loss[E: Exec](
 
 
 def model_loss[E: Exec](
-    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
+    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor, kept_dst: Int = 0,
 ) raises -> Tensor:
     """The batch loss under cfg.reduction: the mean over every element (mse,
     l1, smooth_l1, huber, bce_with_logits, kl_div 'mean'), over the rows
@@ -2301,7 +2304,7 @@ def model_loss[E: Exec](
                 var weighted = len(cfg.class_weight) > 0
                 var wp = FP(unsafe_from_address=cfg.class_weight_dev) if weighted else dummy_ptr()
                 return tape.cross_entropy_classes(ex, pred, target, 1 if cfg.reduction == REDUCTION_SUM else 0, True,
-                                                  -1, weighted, wp, 0)
+                                                  -1, weighted, wp, 0, kept_dst)
             if cfg.reduction == REDUCTION_SUM:
                 return cross_entropy(tape, ex, pred, target, REDUCTION_SUM)
             return tape.softmax_cross_entropy(ex, pred, target)
@@ -3339,7 +3342,7 @@ def _amp_scaled_step[E: Exec](
 def _fit_batch_backward[E: Exec, keep_loss: Bool, T: _ForwardTopology](
     mut tape: Tape, mut ex: E, spec: ModelSpec, cfg: FitConfig, P: FP, Gr: FP, xb: FP, yb: FP, B: Int, D: Int,
     TW: Int, blens: Optional[FP], step: Int, topology: T, token: Bool, ctc: Bool,
-    ctc_dims: Tuple[Int, Int], curve_word: FP, loss_word: FP, rt: Int = 0, rules_scratch: Int = 0,
+    ctc_dims: Tuple[Int, Int], curve_word: FP, loss_word: FP, rt: Int = 0, rules_scratch: Int = 0, kept_dst: Int = 0,
 ) raises:
     """One training batch's forward, loss and backward into Gr, the body of `_model_fit_state`'s batch loop (moved
     here unchanged by lane p090n-step, so the fit and the stepped call run one body): the batch's rows xb (B, D)
@@ -3359,8 +3362,13 @@ def _fit_batch_backward[E: Exec, keep_loss: Bool, T: _ForwardTopology](
     # output (a scale of one), so it keeps the two launches below
     if cfg.loss != LOSS_CROSS_ENTROPY and not token and not ctc:  # nn-losses-2: ctc's curve word is the scale below
         tape.arm_fold_word(curve_word, model_curve_factor(cfg, B))
-    var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, out, target, True, ctc_dims, rt)
+    var loss = _fit_loss(tape, ex, cfg, spec, P, Gr, out, target, True, ctc_dims, rt, kept_dst)
     var word_done = tape.disarm_fold_word(loss)
+    if kept_dst != 0:
+        # lane w600a: a masked or class-weighted cross_entropy's curve words are the loss op's own fold, written at
+        # kept_dst ([kept terms' sum, kept weights' sum]: the epoch divides their sums, torch's mean over the epoch's
+        # kept targets); the scale and copy below are not run for it (two launches fewer)
+        word_done = True
     comptime if keep_loss:
         # lane p090n-step: the batch's loss as the loss op wrote it (train_step and loss_and_grads return it)
         _copy(ex, loss_word, tape.value(loss), 1)
@@ -3938,6 +3946,17 @@ def _model_fit_state[
                                                rate_count))
     var plateau_on = cfg.sched == NN_SCHED_PLATEAU
     var dloss = ex.alloc(n_batches)
+    # lane w600a: a masked or class-weighted cross_entropy (mean) keeps two curve words a batch, the loss op's own fold
+    # [kept terms' sum, kept weights' sum] (autograd/tape.mojo cross_entropy_classes `sums_dst`), and the epoch's word
+    # is their sums' quotient: torch's loss over the epoch's kept (weighted) targets, not each batch's mean weighted by
+    # all its rows. Decided once a fit; every other fit allocates nothing more and keeps its words
+    var kept_curve = ((cfg.masked or len(cfg.class_weight) > 0) and cfg.loss == LOSS_CROSS_ENTROPY
+                      and cfg.target == TARGET_CODES and cfg.reduction != REDUCTION_SUM)
+    comptime if planned or stepped:
+        kept_curve = False  # (the plan's shards are refused for these fits; a step ends no epoch)
+    var dkept = dummy_ptr()
+    if kept_curve:
+        dkept = ex.alloc(2 * n_batches)
     var dcurve = ex.alloc(cfg.epochs)
     var dstep = dummy_ptr()  # lane p090n-step: the stepped instance's batch loss
     comptime if stepped:
@@ -4381,9 +4400,10 @@ def _model_fit_state[
                         if has_blocks:
                             blocks.fold_ties(ex, Gr)
                 else:
+                    # (lane w600a: a masked or weighted cross_entropy's two curve words at dkept + 2 jb; 0 otherwise)
                     _fit_batch_backward[E, False, T](tape, ex, spec, cfg, P, Gr, xb, yb, B, D, TW, blens, step,
                                                      topology, token, ctc, ctc_dims, dloss + jb, dloss + jb, rt,
-                                                     rules_scratch)
+                                                     rules_scratch, Int(dkept + 2 * jb) if kept_curve else 0)
                     if has_blocks:
                         # p090n-blocks: a tied table's gradient += its head's, before the optimizer reads it
                         blocks.fold_ties(ex, Gr)
@@ -4601,7 +4621,18 @@ def _model_fit_state[
         var inv_rows = inv_n
         comptime if streamed:
             inv_rows = ftz(identical_div(Float32(1), Float32(rows_run)))
-        var mean = epoch_tape.scale(ex, epoch_tape.sum(ex, parts), inv_rows)
+        var mean: Tensor
+        if not kept_curve:
+            mean = epoch_tape.scale(ex, epoch_tape.sum(ex, parts), inv_rows)
+        else:
+            # lane w600a: the epoch's kept terms over its kept weights (each batch's two fold words, a (batches, 2)
+            # block folded along its rows), the quiet NaN when nothing was kept (nn_mean_over_kept): torch's mean
+            # over the epoch's targets that count. One fold and one quotient an epoch, nothing a batch
+            var pairs = epoch_tape.variable(ex, dkept + 2 * first_b, last_b - first_b, 2, False)
+            var sums = epoch_tape.sum(ex, pairs, AXIS_ROWS)
+            var sp = epoch_tape.value(sums)
+            mean = nn_mean_over_kept(epoch_tape, ex, epoch_tape.variable(ex, sp, 1, 1, False),
+                                     epoch_tape.variable(ex, sp + 1, 1, 1, False))
         _copy(ex, dcurve + e, epoch_tape.value(mean), 1)
         comptime if planned and not streamed:
             # (lane driver-gaps: a source fit's first batch is the source's position, never an array position)
