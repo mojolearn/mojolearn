@@ -2047,8 +2047,8 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 mojolearn_new PLSRegression "PLSRegression"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : PLSRegression) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1419 "fit" (Option.some X) y Option.none kwargs
+def fit (m : PLSRegression) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 1419 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; the input is never modified. -/
 def predict (m : PLSRegression) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2155,7 +2155,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new PLSCanonical "PLSCanonical"
 
-/-- Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. -/
+/-- Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. -/
 def fit (m : PLSCanonical) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 1426 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
@@ -2256,7 +2256,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new CCA "CCA"
 
-/-- Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. -/
+/-- Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. -/
 def fit (m : CCA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 1433 "fit" (Option.some X) (Option.some y) Option.none kwargs
 

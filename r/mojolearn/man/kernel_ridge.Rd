@@ -4,8 +4,8 @@
 \title{Kernel ridge regression}
 \description{Kernel ridge regression. The estimator KernelRidge of the mojolearn core.}
 \usage{
-kernel_ridge(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, ...,
-    numeric_mode = NULL, device = NULL)
+kernel_ridge(alpha = 1.0, ..., kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0,
+    kernel_params = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{alpha}{Regularization strength, added to the kernel matrix diagonal; must be >= 0 (default 1.0).}
@@ -13,6 +13,7 @@ kernel_ridge(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1
 \item{gamma}{Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2') (default NULL).}
 \item{degree}{Degree of the 'poly' kernel (default 3).}
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels (default 1.0).}
+\item{kernel_params}{Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0 (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

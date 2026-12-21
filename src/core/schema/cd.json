@@ -29,7 +29,6 @@
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
           "spellings": {"cyclic": 0},
           "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch, and the C++ standard does not specify std::shuffle's algorithm, so the order depends on the toolchain rather than on the seed and cannot give the same result on every machine. Pass selection='cyclic'"},
-          "range_after": "solver",
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "Coordinates are updated in order; 'random' raises `NotImplementedError`."
@@ -126,7 +125,6 @@
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
           "spellings": {"cyclic": 0},
           "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch, and the C++ standard does not specify std::shuffle's algorithm, so the order depends on the toolchain rather than on the seed and cannot give the same result on every machine. Pass selection='cyclic'"},
-          "range_after": "solver",
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "As on `ElasticNet`."

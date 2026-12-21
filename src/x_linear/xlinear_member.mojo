@@ -2331,7 +2331,9 @@ def _cls_proba(slot: _SlotP, call: _CallP) raises:
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
-    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == XL_QUERY_LOG:
+    # (a query code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py)
+    var log_query = call[].block == XL_QUERY_LOG
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and log_query:
         # predict_log_proba (lane w520-s1; core/schema/xlinear.json "query": 1): scikit-learn's
         # np.log(predict_proba), -inf where a probability is exactly 0; one parallel pass over the rows
         _log_words(call[].dst.data, call[].x.rows * width)

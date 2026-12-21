@@ -256,7 +256,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 776765880862964402LL;
+inline constexpr std::int64_t schema_hash = 622076306309663840LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -966,28 +966,28 @@ public:
         std::optional<Value> alpha;  ///< float, default 1.0: Overall penalty strength, >= 0.
         std::optional<Value> l1_ratio;  ///< float, default 0.5: The l1 share of the penalty, in [0, 1]; 1.0 is the lasso.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an (unpenalized) intercept.
-        std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
-        std::optional<Value> tol;  ///< float, default 0.001: Stopping tolerance.
-        std::optional<Value> solver;  ///< str, default 'auto': Both 'auto' and 'cd' mean coordinate descent; 'qn' raises `NotImplementedError`.
-        std::optional<Value> selection;  ///< str, default 'cyclic': Coordinates are updated in order; 'random' raises `NotImplementedError`.
         std::optional<Value> precompute;  ///< bool, default False: Only False is supported; anything else raises `NotImplementedError`.
+        std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
         std::optional<Value> copy_X;  ///< bool, default True: Only True is supported; False raises `NotImplementedError`.
+        std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is supported (every fit starts from zero); True raises `NotImplementedError`.
         std::optional<Value> positive;  ///< bool, default False: Only False is supported; True raises `NotImplementedError`.
         std::optional<Value> random_state;  ///< int or None, default None: Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'.
+        std::optional<Value> selection;  ///< str, default 'cyclic': Coordinates are updated in order; 'random' raises `NotImplementedError`.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"l1_ratio", &Params::l1_ratio}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"solver", &Params::solver}, {"selection", &Params::selection}, {"precompute", &Params::precompute}, {"copy_X", &Params::copy_X}, {"warm_start", &Params::warm_start}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"numeric_mode", &Params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"l1_ratio", &Params::l1_ratio}, {"fit_intercept", &Params::fit_intercept}, {"precompute", &Params::precompute}, {"max_iter", &Params::max_iter}, {"copy_X", &Params::copy_X}, {"tol", &Params::tol}, {"warm_start", &Params::warm_start}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"selection", &Params::selection}, {"numeric_mode", &Params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit ElasticNet(const Params &params = Params()) : Model("ElasticNet", params.pack()) {}
     static constexpr const char *python_class = "ElasticNet"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-cd-1";
     explicit ElasticNet(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    ElasticNet &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it.
+    ElasticNet &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &check_input = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, 0, {{"check_input", &check_input}}); return *this; }  ///< fit(X, y, sample_weight, check_input): fits the model in place and returns it. Keywords (by name): check_input (bool, default True): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
     template <class T = float> Matrix<T> coef_() { return attribute<T>("coef_"); }  ///< coef_: The fitted coefficients.
     double intercept_() { return scalar_attribute("intercept_"); }  ///< intercept_: The fitted intercept; exactly 0.0 when `fit_intercept` is False.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: The number of epochs run.
+    double dual_gap_() { return scalar_attribute("dual_gap_"); }  ///< dual_gap_: The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     bool input_copied_() { return flag_attribute("input_copied_"); }  ///< input_copied_: Whether `fit` had to copy `X` to float32.
     bool fortran_copied_() { return flag_attribute("fortran_copied_"); }  ///< fortran_copied_: Whether `fit` had to copy `X` to another memory order.
@@ -1003,28 +1003,28 @@ public:
     struct Params {
         std::optional<Value> alpha;  ///< float, default 1.0: Penalty strength, finite and >= 0.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an (unpenalized) intercept.
-        std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
-        std::optional<Value> tol;  ///< float, default 0.001: Stopping tolerance.
-        std::optional<Value> solver;  ///< str, default 'auto': As on `ElasticNet`.
-        std::optional<Value> selection;  ///< str, default 'cyclic': As on `ElasticNet`.
         std::optional<Value> precompute;  ///< bool, default False: As on `ElasticNet`.
         std::optional<Value> copy_X;  ///< bool, default True: As on `ElasticNet`.
+        std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
+        std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.
         std::optional<Value> warm_start;  ///< bool, default False: As on `ElasticNet`.
         std::optional<Value> positive;  ///< bool, default False: As on `ElasticNet`.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
+        std::optional<Value> selection;  ///< str, default 'cyclic': As on `ElasticNet`.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"solver", &Params::solver}, {"selection", &Params::selection}, {"precompute", &Params::precompute}, {"copy_X", &Params::copy_X}, {"warm_start", &Params::warm_start}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"numeric_mode", &Params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"fit_intercept", &Params::fit_intercept}, {"precompute", &Params::precompute}, {"copy_X", &Params::copy_X}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"warm_start", &Params::warm_start}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"selection", &Params::selection}, {"numeric_mode", &Params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit Lasso(const Params &params = Params()) : Model("Lasso", params.pack()) {}
     static constexpr const char *python_class = "Lasso"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-cd-1";
     explicit Lasso(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    Lasso &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it.
+    Lasso &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Value &check_input = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, 0, {{"check_input", &check_input}}); return *this; }  ///< fit(X, y, sample_weight, check_input): fits the model in place and returns it. Keywords (by name): check_input (bool, default True): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
     template <class T = float> Matrix<T> coef_() { return attribute<T>("coef_"); }  ///< coef_: The fitted coefficients; the l1 penalty sets some exactly to zero.
     double intercept_() { return scalar_attribute("intercept_"); }  ///< intercept_: The fitted intercept; exactly 0.0 when `fit_intercept` is False.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: The number of epochs run.
+    double dual_gap_() { return scalar_attribute("dual_gap_"); }  ///< dual_gap_: The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     bool input_copied_() { return flag_attribute("input_copied_"); }  ///< input_copied_: Whether `fit` had to copy `X` to float32.
     bool fortran_copied_() { return flag_attribute("fortran_copied_"); }  ///< fortran_copied_: Whether `fit` had to copy `X` to another memory order.
@@ -3191,7 +3191,7 @@ public:
         std::optional<Value> method;  ///< str, default 'sigmoid': Platt's sigmoid or isotonic regression.
         std::optional<Value> cv;  ///< int or estimator or None, default None: An int is the number of unshuffled stratified folds (>= 2); None means 5.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most folds fitted at once. None uses every core; -1 every core, -k every core but k - 1. The result does not depend on it.
-        std::optional<Value> ensemble;  ///< bool, default True: True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows.
+        std::optional<Value> ensemble;  ///< str or bool, default 'auto': 'auto' (the default, scikit-learn 1.9's) is True here: scikit-learn gives False only for a frozen estimator, which is not offered. True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimator", &Params::estimator}, {"method", &Params::method}, {"cv", &Params::cv}, {"n_jobs", &Params::n_jobs}, {"ensemble", &Params::ensemble}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -3199,7 +3199,7 @@ public:
     explicit CalibratedClassifierCV(const Params &params = Params()) : Model("CalibratedClassifierCV", params.pack()) {}
     static constexpr const char *python_class = "CalibratedClassifierCV"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit CalibratedClassifierCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    CalibratedClassifierCV &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    CalibratedClassifierCV &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers its text labels: predict_text reads them; a numeric T is refused for it), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords); }
     std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) { return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the core's text labels, read as it answers them); a model fitted on numeric labels is refused (its predict answers the labels themselves).
@@ -5477,9 +5477,10 @@ public:
         std::optional<Value> gamma;  ///< float or None, default None: Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2').
         std::optional<Value> degree;  ///< int, default 3: Degree of the 'poly' kernel.
         std::optional<Value> coef0;  ///< float, default 1.0: Independent term of the 'poly' and 'sigmoid' kernels.
+        std::optional<Value> kernel_params;  ///< dict or None, default None: Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"kernel", &Params::kernel}, {"gamma", &Params::gamma}, {"degree", &Params::degree}, {"coef0", &Params::coef0}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"kernel", &Params::kernel}, {"gamma", &Params::gamma}, {"degree", &Params::degree}, {"coef0", &Params::coef0}, {"kernel_params", &Params::kernel_params}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit KernelRidge(const Params &params = Params()) : Model("KernelRidge", params.pack()) {}
     static constexpr const char *python_class = "KernelRidge"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-kernel-ridge-1";
@@ -5652,9 +5653,13 @@ class LinearRegression : public Model {
 public:
     struct Params {
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
+        std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one).
+        std::optional<Value> tol;  ///< float, default 1e-06: scikit-learn reads it only in its sparse lsqr solve; X here is dense, so it has no effect, as in scikit-learn on dense data.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device.
+        std::optional<Value> positive;  ///< bool, default False: Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"fit_intercept", &Params::fit_intercept}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"fit_intercept", &Params::fit_intercept}, {"copy_X", &Params::copy_X}, {"tol", &Params::tol}, {"n_jobs", &Params::n_jobs}, {"positive", &Params::positive}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit LinearRegression(const Params &params = Params()) : Model("LinearRegression", params.pack()) {}
     static constexpr const char *python_class = "LinearRegression"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-linear-2";
@@ -5678,12 +5683,16 @@ class Ridge : public Model {
 public:
     struct Params {
         std::optional<Value> alpha;  ///< float, default 1.0: Regularization strength, non-negative.
-        std::optional<Value> solver;  ///< str, default 'auto': `'auto'` means `'eig'`, the one solver implemented.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
-        std::optional<Value> normalize;  ///< bool, default False: Only False is supported; True raises `NotImplementedError`.
+        std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one).
+        std::optional<Value> max_iter;  ///< int or None, default None: Read by scikit-learn's iterative solvers only ('sparse_cg', 'lsqr', 'sag', 'saga', 'lbfgs'); the closed-form solve runs no iterations, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'.
+        std::optional<Value> tol;  ///< float, default 0.0001: Read by scikit-learn's iterative solvers only; the closed-form solve is exact, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'.
+        std::optional<Value> solver;  ///< str, default 'auto': 'auto' (the default and the one solver): the closed-form solve by an eigendecomposition of the Gram matrix; it gives the solution scikit-learn's closed-form solvers give, in float32. The other scikit-learn solvers raise NotImplementedError.
+        std::optional<Value> positive;  ///< bool, default False: Only False is supported; True raises NotImplementedError.
+        std::optional<Value> random_state;  ///< int or None or estimator, default None: Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"solver", &Params::solver}, {"fit_intercept", &Params::fit_intercept}, {"normalize", &Params::normalize}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"fit_intercept", &Params::fit_intercept}, {"copy_X", &Params::copy_X}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"solver", &Params::solver}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit Ridge(const Params &params = Params()) : Model("Ridge", params.pack()) {}
     static constexpr const char *python_class = "Ridge"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-linear-2";
@@ -5694,7 +5703,8 @@ public:
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
     template <class T = float> Matrix<T> coef_() { return attribute<T>("coef_"); }  ///< coef_: The fitted coefficients, one row per target for a 2-D `y`.
     template <class T = double> Matrix<T> intercept_() { return attribute<T>("intercept_"); }  ///< intercept_: The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False.
-    std::string solver_() { return text_attribute("solver_"); }  ///< solver_: The solver used, always 'eig'.
+    std::string solver_() { return text_attribute("solver_"); }  ///< solver_: The solver used, always 'eig' (the closed-form eigen solve).
+    none_t n_iter_() const noexcept { return none; }  ///< n_iter_: None: the closed-form solve runs no iterations (scikit-learn's value for its closed-form solvers). Always Python's None (no core read).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     bool input_copied_() { return flag_attribute("input_copied_"); }  ///< input_copied_: Whether `fit` had to copy `X` to float32 C order.
 };
@@ -6793,18 +6803,24 @@ public:
 class LogisticRegression : public Model {
 public:
     struct Params {
-        std::optional<Value> penalty;  ///< str or None, default 'l2': The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only.
-        std::optional<Value> tol;  ///< float, default 0.0001: Convergence tolerance.
+        std::optional<Value> penalty;  ///< str or None, default 'deprecated': The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only.
         std::optional<Value> C;  ///< float, default 1.0: Inverse regularization strength, > 0; otherwise `ValueError`.
+        std::optional<Value> l1_ratio;  ///< float or None, default 0.0: The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read.
+        std::optional<Value> dual;  ///< bool, default False: Only False (the primal problem) is supported; True raises NotImplementedError.
+        std::optional<Value> tol;  ///< float, default 0.0001: Convergence tolerance.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an (unpenalized) intercept.
+        std::optional<Value> intercept_scaling;  ///< float, default 1: Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn.
         std::optional<Value> class_weight;  ///< dict or str or None, default None: Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)).
-        std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of L-BFGS iterations.
-        std::optional<Value> linesearch_max_iter;  ///< int, default 50: Maximum number of line-search steps per iteration.
-        std::optional<Value> l1_ratio;  ///< float or None, default None: The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise.
-        std::optional<Value> solver;  ///< str, default 'qn': Only 'qn' is supported; any other value raises `ValueError`.
+        std::optional<Value> random_state;  ///< int or None or estimator, default None: Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers only; the 'lbfgs' fit draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
+        std::optional<Value> solver;  ///< str, default 'lbfgs': 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError.
+        std::optional<Value> max_iter;  ///< int, default 100: Maximum number of solver iterations.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device.
+        std::optional<Value> linesearch_max_iter;  ///< int, default 50: A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"penalty", &Params::penalty}, {"tol", &Params::tol}, {"C", &Params::C}, {"fit_intercept", &Params::fit_intercept}, {"class_weight", &Params::class_weight}, {"max_iter", &Params::max_iter}, {"linesearch_max_iter", &Params::linesearch_max_iter}, {"l1_ratio", &Params::l1_ratio}, {"solver", &Params::solver}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"penalty", &Params::penalty}, {"C", &Params::C}, {"l1_ratio", &Params::l1_ratio}, {"dual", &Params::dual}, {"tol", &Params::tol}, {"fit_intercept", &Params::fit_intercept}, {"intercept_scaling", &Params::intercept_scaling}, {"class_weight", &Params::class_weight}, {"random_state", &Params::random_state}, {"solver", &Params::solver}, {"max_iter", &Params::max_iter}, {"verbose", &Params::verbose}, {"warm_start", &Params::warm_start}, {"n_jobs", &Params::n_jobs}, {"linesearch_max_iter", &Params::linesearch_max_iter}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit LogisticRegression(const Params &params = Params()) : Model("LogisticRegression", params.pack()) {}
     static constexpr const char *python_class = "LogisticRegression"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-logistic-1";
@@ -7526,6 +7542,7 @@ public:
     template <class T = float> Matrix<T> class_count_() { return attribute<T>("class_count_"); }  ///< class_count_: Number (or weighted number) of training rows per class.
     template <class T = float> Matrix<T> class_log_prior_() { return attribute<T>("class_log_prior_"); }  ///< class_log_prior_: Log prior of each class.
     template <class T = float> Matrix<T> feature_count_() { return attribute<T>("feature_count_"); }  ///< feature_count_: Sum of each feature per class.
+    template <class T = float> Matrix<T> feature_all_() { return attribute<T>("feature_all_"); }  ///< feature_all_: Sum of each feature over every class (feature_count_ summed over its rows).
     template <class T = float> Matrix<T> feature_log_prob_() { return attribute<T>("feature_log_prob_"); }  ///< feature_log_prob_: Class weights computed from the complement counts.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: The numeric mode used by the fit.
@@ -14090,7 +14107,7 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit PLSRegression(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    PLSRegression &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
+    PLSRegression &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
     template <class T = float> Matrix<T> predict(const Input &X, const Value &copy = Value(), const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}}); }  ///< predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view. Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords, Input()); }
     Outputs transform(const Input &X, const Input &y = Input(), const Value &copy = Value(), const Keywords &keywords = Keywords()) { return call_pair(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, keywords, "x_scores", MOJOLEARN_DTYPE_F32, "y_scores", MOJOLEARN_DTYPE_F32, true, {{"copy", &copy}}); }  ///< Outputs: - x_scores: The X scores. - y_scores: The y scores (only when y is given). transform(X, y, copy): two outputs by name (Outputs): x_scores (F32 [n,c]), sized by the core for the call, and y_scores (F32 [n,c]), written straight into the arrays returned. Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
@@ -14138,7 +14155,7 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit PLSCanonical(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    PLSCanonical &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. fit(X, y): fits the model in place and returns it.
+    PLSCanonical &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. fit(X, y): fits the model in place and returns it.
     template <class T = float> Matrix<T> predict(const Input &X, const Value &copy = Value(), const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}}); }  ///< predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view. Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords, Input()); }
     Outputs transform(const Input &X, const Input &y = Input(), const Value &copy = Value(), const Keywords &keywords = Keywords()) { return call_pair(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, keywords, "x_scores", MOJOLEARN_DTYPE_F32, "y_scores", MOJOLEARN_DTYPE_F32, true, {{"copy", &copy}}); }  ///< Outputs: - x_scores: The X scores. - y_scores: The y scores (only when y is given). transform(X, y, copy): two outputs by name (Outputs): x_scores (F32 [n,c]), sized by the core for the call, and y_scores (F32 [n,c]), written straight into the arrays returned. Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
@@ -14183,7 +14200,7 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit CCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    CCA &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. fit(X, y): fits the model in place and returns it.
+    CCA &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator. fit(X, y): fits the model in place and returns it.
     template <class T = float> Matrix<T> predict(const Input &X, const Value &copy = Value(), const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"copy", &copy}}); }  ///< predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view. Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords, Input()); }
     Outputs transform(const Input &X, const Input &y = Input(), const Value &copy = Value(), const Keywords &keywords = Keywords()) { return call_pair(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, keywords, "x_scores", MOJOLEARN_DTYPE_F32, "y_scores", MOJOLEARN_DTYPE_F32, true, {{"copy", &copy}}); }  ///< Outputs: - x_scores: The X scores. - y_scores: The y scores (only when y is given). transform(X, y, copy): two outputs by name (Outputs): x_scores (F32 [n,c]), sized by the core for the call, and y_scores (F32 [n,c]), written straight into the arrays returned. Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
@@ -16029,7 +16046,7 @@ public:
 ///
 /// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, decision_function, predict, predict_proba, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, partial_fit, decision_function, predict, predict_proba, predict_log_proba, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class SGDClassifier : public Model {
 public:
     struct Params {
@@ -16041,29 +16058,41 @@ public:
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of epochs.
         std::optional<Value> tol;  ///< float or None, default 0.001: The stopping tolerance; None never stops early.
         std::optional<Value> shuffle;  ///< bool, default True: Whether to shuffle the rows each epoch.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> epsilon;  ///< float, default 0.1: The width of the insensitive zone of the epsilon losses.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> learning_rate;  ///< str, default 'optimal': The learning-rate schedule.
         std::optional<Value> eta0;  ///< float, default 0.01: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules.
         std::optional<Value> power_t;  ///< float, default 0.5: The exponent of the 'invscaling' schedule.
         std::optional<Value> early_stopping;  ///< bool, default False: Only False is supported.
+        std::optional<Value> validation_fraction;  ///< float, default 0.1: The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect.
         std::optional<Value> n_iter_no_change;  ///< int, default 5: Epochs without improvement before stopping.
         std::optional<Value> class_weight;  ///< dict or str or None, default None: Weights per class; 'balanced' uses n_samples / (n_classes * count(c)).
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros.
         std::optional<Value> average;  ///< bool or int, default False: Only False is supported.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
-        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
-        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; ignored.
-        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; ignored.
+        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"loss", &Params::loss}, {"penalty", &Params::penalty}, {"alpha", &Params::alpha}, {"l1_ratio", &Params::l1_ratio}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"shuffle", &Params::shuffle}, {"epsilon", &Params::epsilon}, {"random_state", &Params::random_state}, {"learning_rate", &Params::learning_rate}, {"eta0", &Params::eta0}, {"power_t", &Params::power_t}, {"early_stopping", &Params::early_stopping}, {"n_iter_no_change", &Params::n_iter_no_change}, {"class_weight", &Params::class_weight}, {"average", &Params::average}, {"warm_start", &Params::warm_start}, {"batch_size", &Params::batch_size}, {"verbose", &Params::verbose}, {"n_jobs", &Params::n_jobs}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"loss", &Params::loss}, {"penalty", &Params::penalty}, {"alpha", &Params::alpha}, {"l1_ratio", &Params::l1_ratio}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"shuffle", &Params::shuffle}, {"verbose", &Params::verbose}, {"epsilon", &Params::epsilon}, {"n_jobs", &Params::n_jobs}, {"random_state", &Params::random_state}, {"learning_rate", &Params::learning_rate}, {"eta0", &Params::eta0}, {"power_t", &Params::power_t}, {"early_stopping", &Params::early_stopping}, {"validation_fraction", &Params::validation_fraction}, {"n_iter_no_change", &Params::n_iter_no_change}, {"class_weight", &Params::class_weight}, {"warm_start", &Params::warm_start}, {"average", &Params::average}, {"batch_size", &Params::batch_size}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit SGDClassifier(const Params &params = Params()) : Model("SGDClassifier", params.pack()) {}
     static constexpr const char *python_class = "SGDClassifier"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit SGDClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    SGDClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Arrays:
+    /// - coef_init: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.
+    /// - intercept_init: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.
+    /// fit(X, y, coef_init, intercept_init, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    SGDClassifier &fit(const Input &X, const Input &y, const Input &coef_init = Input(), const Input &intercept_init = Input(), const Input &sample_weight = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (coef_init.present()) keywords.array("coef_init", coef_init);
+        if (intercept_init.present()) keywords.array("intercept_init", intercept_init);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+    SGDClassifier &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}}); return *this; }  ///< One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them. partial_fit(X, y, classes, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     template <class T = float> Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers its text labels: predict_text reads them; a numeric T is refused for it), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -16071,6 +16100,8 @@ public:
     std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) { return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the core's text labels, read as it answers them); a model fitted on numeric labels is refused (its predict answers the labels themselves).
     template <class T = float> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = float> Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'. predict_log_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void predict_log_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = float> Matrix<T> coef_() { return attribute<T>("coef_"); }  ///< coef_: Coefficients: one row for two classes, one row per class for more.
     template <class T = float> Matrix<T> intercept_() { return attribute<T>("intercept_"); }  ///< intercept_: Intercepts, one per row of `coef_`.
@@ -16085,7 +16116,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, partial_fit, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class SGDRegressor : public Model {
 public:
     struct Params {
@@ -16097,27 +16128,39 @@ public:
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of epochs.
         std::optional<Value> tol;  ///< float or None, default 0.001: The stopping tolerance; None never stops early.
         std::optional<Value> shuffle;  ///< bool, default True: Whether to shuffle the rows each epoch.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> epsilon;  ///< float, default 0.1: The width of the insensitive zone of the epsilon losses and Huber's threshold.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> learning_rate;  ///< str, default 'invscaling': The learning-rate schedule.
         std::optional<Value> eta0;  ///< float, default 0.01: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules.
         std::optional<Value> power_t;  ///< float, default 0.25: The exponent of the 'invscaling' schedule.
         std::optional<Value> early_stopping;  ///< bool, default False: Only False is supported.
+        std::optional<Value> validation_fraction;  ///< float, default 0.1: The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect.
         std::optional<Value> n_iter_no_change;  ///< int, default 5: Epochs without improvement before stopping.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros.
         std::optional<Value> average;  ///< bool or int, default False: Only False is supported.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
-        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
-        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; ignored.
+        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"loss", &Params::loss}, {"penalty", &Params::penalty}, {"alpha", &Params::alpha}, {"l1_ratio", &Params::l1_ratio}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"shuffle", &Params::shuffle}, {"epsilon", &Params::epsilon}, {"random_state", &Params::random_state}, {"learning_rate", &Params::learning_rate}, {"eta0", &Params::eta0}, {"power_t", &Params::power_t}, {"early_stopping", &Params::early_stopping}, {"n_iter_no_change", &Params::n_iter_no_change}, {"average", &Params::average}, {"warm_start", &Params::warm_start}, {"batch_size", &Params::batch_size}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"loss", &Params::loss}, {"penalty", &Params::penalty}, {"alpha", &Params::alpha}, {"l1_ratio", &Params::l1_ratio}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"shuffle", &Params::shuffle}, {"verbose", &Params::verbose}, {"epsilon", &Params::epsilon}, {"random_state", &Params::random_state}, {"learning_rate", &Params::learning_rate}, {"eta0", &Params::eta0}, {"power_t", &Params::power_t}, {"early_stopping", &Params::early_stopping}, {"validation_fraction", &Params::validation_fraction}, {"n_iter_no_change", &Params::n_iter_no_change}, {"warm_start", &Params::warm_start}, {"average", &Params::average}, {"batch_size", &Params::batch_size}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit SGDRegressor(const Params &params = Params()) : Model("SGDRegressor", params.pack()) {}
     static constexpr const char *python_class = "SGDRegressor"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit SGDRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    SGDRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it.
+    /// Arrays:
+    /// - coef_init: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out.
+    /// - intercept_init: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out.
+    /// fit(X, y, coef_init, intercept_init, sample_weight): fits the model in place and returns it.
+    SGDRegressor &fit(const Input &X, const Input &y, const Input &coef_init = Input(), const Input &intercept_init = Input(), const Input &sample_weight = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (coef_init.present()) keywords.array("coef_init", coef_init);
+        if (intercept_init.present()) keywords.array("intercept_init", intercept_init);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+    SGDRegressor &partial_fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT); return *this; }  ///< One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
@@ -16133,7 +16176,7 @@ public:
 ///
 /// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, decision_function, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, partial_fit, decision_function, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class Perceptron : public Model {
 public:
     struct Params {
@@ -16152,8 +16195,8 @@ public:
         std::optional<Value> validation_fraction;  ///< float, default 0.1: Accepted for scikit-learn compatibility; unused (early_stopping is not implemented).
         std::optional<Value> n_iter_no_change;  ///< int, default 5: Epochs without improvement before stopping.
         std::optional<Value> class_weight;  ///< dict or str or None, default None: Weights per class; 'balanced' uses n_samples / (n_classes * count(c)).
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
-        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros.
+        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"penalty", &Params::penalty}, {"alpha", &Params::alpha}, {"l1_ratio", &Params::l1_ratio}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"shuffle", &Params::shuffle}, {"verbose", &Params::verbose}, {"eta0", &Params::eta0}, {"n_jobs", &Params::n_jobs}, {"random_state", &Params::random_state}, {"early_stopping", &Params::early_stopping}, {"validation_fraction", &Params::validation_fraction}, {"n_iter_no_change", &Params::n_iter_no_change}, {"class_weight", &Params::class_weight}, {"warm_start", &Params::warm_start}, {"batch_size", &Params::batch_size}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -16163,7 +16206,18 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit Perceptron(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    Perceptron &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Arrays:
+    /// - coef_init: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.
+    /// - intercept_init: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.
+    /// fit(X, y, coef_init, intercept_init, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    Perceptron &fit(const Input &X, const Input &y, const Input &coef_init = Input(), const Input &intercept_init = Input(), const Input &sample_weight = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (coef_init.present()) keywords.array("coef_init", coef_init);
+        if (intercept_init.present()) keywords.array("intercept_init", intercept_init);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+    Perceptron &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}}); return *this; }  ///< One epoch of perceptron updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them. partial_fit(X, y, classes, sample_weight): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     template <class T = float> Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers its text labels: predict_text reads them; a numeric T is refused for it), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -16183,7 +16237,7 @@ public:
 ///
 /// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, decision_function, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, partial_fit, decision_function, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class PassiveAggressiveClassifier : public Model {
 public:
     struct Params {
@@ -16199,10 +16253,10 @@ public:
         std::optional<Value> loss;  ///< str, default 'hinge': 'hinge' is PA-I, 'squared_hinge' PA-II.
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros.
         std::optional<Value> class_weight;  ///< dict or str or None, default None: Weights per class; 'balanced' uses n_samples / (n_classes * count(c)).
         std::optional<Value> average;  ///< bool or int, default False: Only False is supported.
-        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
+        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"C", &Params::C}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"early_stopping", &Params::early_stopping}, {"validation_fraction", &Params::validation_fraction}, {"n_iter_no_change", &Params::n_iter_no_change}, {"shuffle", &Params::shuffle}, {"verbose", &Params::verbose}, {"loss", &Params::loss}, {"n_jobs", &Params::n_jobs}, {"random_state", &Params::random_state}, {"warm_start", &Params::warm_start}, {"class_weight", &Params::class_weight}, {"average", &Params::average}, {"batch_size", &Params::batch_size}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -16212,7 +16266,18 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit PassiveAggressiveClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    PassiveAggressiveClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    /// Arrays:
+    /// - coef_init: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.
+    /// - intercept_init: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.
+    /// fit(X, y, coef_init, intercept_init): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    PassiveAggressiveClassifier &fit(const Input &X, const Input &y, const Input &coef_init = Input(), const Input &intercept_init = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (coef_init.present()) keywords.array("coef_init", coef_init);
+        if (intercept_init.present()) keywords.array("intercept_init", intercept_init);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+    PassiveAggressiveClassifier &partial_fit(const Input &X, const Input &y, const Value &classes = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_CLASSES | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT, {{"classes", &classes}}); return *this; }  ///< One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them. partial_fit(X, y, classes): one more batch over the fitted state; returns the model; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call.
     template <class T = float> Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< decision_function(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers its text labels: predict_text reads them; a numeric T is refused for it), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -16232,7 +16297,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, partial_fit, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class PassiveAggressiveRegressor : public Model {
 public:
     struct Params {
@@ -16248,9 +16313,9 @@ public:
         std::optional<Value> loss;  ///< str, default 'epsilon_insensitive': 'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II.
         std::optional<Value> epsilon;  ///< float, default 0.1: The width of the insensitive zone.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros.
         std::optional<Value> average;  ///< bool or int, default False: Only False is supported.
-        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
+        std::optional<Value> batch_size;  ///< int or str or None, default 'auto': A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"C", &Params::C}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"early_stopping", &Params::early_stopping}, {"validation_fraction", &Params::validation_fraction}, {"n_iter_no_change", &Params::n_iter_no_change}, {"shuffle", &Params::shuffle}, {"verbose", &Params::verbose}, {"loss", &Params::loss}, {"epsilon", &Params::epsilon}, {"random_state", &Params::random_state}, {"warm_start", &Params::warm_start}, {"average", &Params::average}, {"batch_size", &Params::batch_size}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -16260,7 +16325,18 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit PassiveAggressiveRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    PassiveAggressiveRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
+    /// Arrays:
+    /// - coef_init: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out.
+    /// - intercept_init: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out.
+    /// fit(X, y, coef_init, intercept_init): fits the model in place and returns it.
+    PassiveAggressiveRegressor &fit(const Input &X, const Input &y, const Input &coef_init = Input(), const Input &intercept_init = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (coef_init.present()) keywords.array("coef_init", coef_init);
+        if (intercept_init.present()) keywords.array("intercept_init", intercept_init);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+    PassiveAggressiveRegressor &partial_fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT); return *this; }  ///< One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients. partial_fit(X, y): one more batch over the fitted state; returns the model.
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
@@ -16276,7 +16352,7 @@ public:
 ///
 /// Role: outlier_detector. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, decision_function, score_samples, predict may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, partial_fit, fit_predict, decision_function, score_samples, predict may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class SGDOneClassSVM : public Model {
 public:
     struct Params {
@@ -16290,9 +16366,9 @@ public:
         std::optional<Value> learning_rate;  ///< str, default 'optimal': The learning-rate schedule.
         std::optional<Value> eta0;  ///< float, default 0.01: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules.
         std::optional<Value> power_t;  ///< float, default 0.5: The exponent of the 'invscaling' schedule.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros.
         std::optional<Value> average;  ///< bool or int, default False: Only False is supported.
-        std::optional<Value> batch_size;  ///< int or str or None, default None: Rows per step: None or 'auto' as the build's default, 0 one row at a time, else that many rows.
+        std::optional<Value> batch_size;  ///< int or str or None, default None: A Mojolearn parameter scikit-learn does not have: rows per step, None or 'auto' as the build's default, 0 one row at a time, else that many rows.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"nu", &Params::nu}, {"fit_intercept", &Params::fit_intercept}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"shuffle", &Params::shuffle}, {"verbose", &Params::verbose}, {"random_state", &Params::random_state}, {"learning_rate", &Params::learning_rate}, {"eta0", &Params::eta0}, {"power_t", &Params::power_t}, {"warm_start", &Params::warm_start}, {"average", &Params::average}, {"batch_size", &Params::batch_size}, {"numeric_mode", &Params::numeric_mode}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
@@ -16301,7 +16377,19 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit SGDOneClassSVM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    SGDOneClassSVM &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it.
+    /// Arrays:
+    /// - coef_init: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out.
+    /// - offset_init: The start offset, (1,); zero (or the previous fit's with warm_start=True) when left out.
+    /// fit(X, y, coef_init, offset_init, sample_weight): fits the model in place and returns it.
+    SGDOneClassSVM &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &coef_init = Input(), const Input &offset_init = Input(), const Input &sample_weight = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (coef_init.present()) keywords.array("coef_init", coef_init);
+        if (offset_init.present()) keywords.array("offset_init", offset_init);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
+        return *this;
+    }
+    SGDOneClassSVM &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT); return *this; }  ///< One epoch of stochastic gradient descent on X, continuing from the fitted coefficients and the update count t_; y is not read. partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
+    template <class T = std::int32_t> Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords); }  ///< Fit on X, then return +1 for each inlier row of X and -1 for each outlier. fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = float> Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -19066,7 +19154,7 @@ public:
         std::optional<Value> lambda_2;  ///< float, default 1e-06: Rate of the Gamma prior over lambda.
         std::optional<Value> alpha_init;  ///< float or None, default None: The initial alpha (noise precision); None uses 1 / var(y).
         std::optional<Value> lambda_init;  ///< float or None, default None: The initial lambda (weight precision); None uses 1.
-        std::optional<Value> compute_score;  ///< bool, default False: Only False is supported.
+        std::optional<Value> compute_score;  ///< bool, default False: Whether to compute the log marginal likelihood at each iteration and once more at the end (`scores_`).
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
         std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; ignored.
@@ -19089,6 +19177,7 @@ public:
     double alpha_() { return scalar_attribute("alpha_"); }  ///< alpha_: The estimated noise precision.
     double lambda_() { return scalar_attribute("lambda_"); }  ///< lambda_: The estimated weight precision.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: The number of iterations run.
+    template <class T = float> Matrix<T> scores_() { return attribute<T>("scores_"); }  ///< scores_: With `compute_score=True`, the log marginal likelihood at each iteration and once more at the end (n_iter_ + 1 values); empty otherwise.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     template <class T = float> Matrix<T> X_offset_() { return attribute<T>("X_offset_"); }  ///< X_offset_: The training features' means the fit centred X with.
     template <class T = float> Matrix<T> sigma_() { return attribute<T>("sigma_"); }  ///< sigma_: Posterior covariance of the weights.
@@ -19110,7 +19199,7 @@ public:
         std::optional<Value> alpha_2;  ///< float, default 1e-06: Rate of the Gamma prior over alpha.
         std::optional<Value> lambda_1;  ///< float, default 1e-06: Shape of the Gamma prior over each lambda.
         std::optional<Value> lambda_2;  ///< float, default 1e-06: Rate of the Gamma prior over each lambda.
-        std::optional<Value> compute_score;  ///< bool, default False: Only False is supported.
+        std::optional<Value> compute_score;  ///< bool, default False: Whether to compute the objective (the log marginal likelihood) at each iteration (`scores_`).
         std::optional<Value> threshold_lambda;  ///< float, default 10000.0: Features whose precision exceeds this are pruned.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
@@ -19132,6 +19221,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }  ///< intercept_: The fitted intercept.
     double alpha_() { return scalar_attribute("alpha_"); }  ///< alpha_: The estimated noise precision.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: The number of iterations run.
+    template <class T = float> Matrix<T> scores_() { return attribute<T>("scores_"); }  ///< scores_: With `compute_score=True`, the value of the objective (the log marginal likelihood) at each iteration (n_iter_ values); empty otherwise.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     template <class T = float> Matrix<T> lambda_() { return attribute<T>("lambda_"); }  ///< lambda_: The estimated precision of each weight.
     template <class T = float> Matrix<T> sigma_() { return attribute<T>("sigma_"); }  ///< sigma_: The posterior covariance over the kept features.
@@ -19165,7 +19255,7 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit Lars(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    Lars &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
+    Lars &fit(const Input &X, const Input &y, const Value &Xy = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, 0, {{"Xy", &Xy}}); return *this; }  ///< fit(X, y, Xy): fits the model in place and returns it. Keywords (by name): Xy (array or None, default None): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
@@ -19175,6 +19265,8 @@ public:
     double alpha_() { return scalar_attribute("alpha_"); }  ///< alpha_: The last maximum correlation of the path.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     NestedValue active_() { return nested_attribute("active_"); }  ///< active_: The active features, in the order the path took them. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    template <class T = float> Matrix<T> alphas_() { return attribute<T>("alphas_"); }  ///< alphas_: The maximum correlation (over the rows) at each step of the path, from the start to the end.
+    template <class T = float> Matrix<T> coef_path_() { return attribute<T>("coef_path_"); }  ///< coef_path_: The coefficients at each step of the path, one column per entry of `alphas_`.
 };
 
 /// Lasso fitted by least angle regression.
@@ -19205,7 +19297,7 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit LassoLars(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    LassoLars &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
+    LassoLars &fit(const Input &X, const Input &y, const Value &Xy = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, 0, {{"Xy", &Xy}}); return *this; }  ///< fit(X, y, Xy): fits the model in place and returns it. Keywords (by name): Xy (array or None, default None): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
@@ -19215,6 +19307,8 @@ public:
     double alpha_() { return scalar_attribute("alpha_"); }  ///< alpha_: The last maximum correlation of the path.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     NestedValue active_() { return nested_attribute("active_"); }  ///< active_: The active features, in the order the path took them. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    template <class T = float> Matrix<T> alphas_() { return attribute<T>("alphas_"); }  ///< alphas_: The maximum correlation (over the rows) at each step of the path, from the start to the end.
+    template <class T = float> Matrix<T> coef_path_() { return attribute<T>("coef_path_"); }  ///< coef_path_: The coefficients at each step of the path, one column per entry of `alphas_`.
 };
 
 /// Linear regression that predicts a conditional quantile.
@@ -19228,10 +19322,10 @@ public:
         std::optional<Value> quantile;  ///< float, default 0.5: The quantile to predict, strictly between 0 and 1.
         std::optional<Value> alpha;  ///< float, default 1.0: The l1 penalty strength, >= 0.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
-        std::optional<Value> solver;  ///< str, default 'highs': Accepted for scikit-learn compatibility; one solver is implemented.
-        std::optional<Value> solver_options;  ///< dict or None, default None: Accepted for scikit-learn compatibility; ignored.
-        std::optional<Value> max_iter;  ///< int, default 5000: Maximum number of solver iterations.
-        std::optional<Value> tol;  ///< float, default 0.0001: The stopping tolerance.
+        std::optional<Value> solver;  ///< str, default 'highs': 'highs' (the default) runs this library's one solver: ADMM on the quantile loss, stopped by max_iter and tol, which reaches scikit-learn's linear-programming solution to tol rather than exactly. scikit-learn's other solver names raise NotImplementedError.
+        std::optional<Value> solver_options;  ///< dict or None, default None: Only None (or an empty dict) is supported: scikit-learn hands it to scipy's linprog; the ADMM solver takes max_iter and tol.
+        std::optional<Value> max_iter;  ///< int, default 5000: A Mojolearn parameter scikit-learn does not have (its linprog solvers take solver_options): the most ADMM iterations.
+        std::optional<Value> tol;  ///< float, default 0.0001: A Mojolearn parameter scikit-learn does not have: the ADMM stopping tolerance on the primal and dual residuals.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"quantile", &Params::quantile}, {"alpha", &Params::alpha}, {"fit_intercept", &Params::fit_intercept}, {"solver", &Params::solver}, {"solver_options", &Params::solver_options}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -19288,6 +19382,8 @@ public:
     template <class T = float> Matrix<T> intercept_() { return attribute<T>("intercept_"); }  ///< intercept_: Intercepts, one per row of `coef_`.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The sorted class labels.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
+    none_t n_iter_() const noexcept { return none; }  ///< n_iter_: None: the Cholesky solve runs no iterations (scikit-learn's value for its closed-form solvers). Always Python's None (no core read).
+    std::string solver_() { return text_attribute("solver_"); }  ///< solver_: The solver used, always 'cholesky' (the closed-form solve 'auto' chooses here).
 };
 
 /// Ridge regression with the penalty chosen by cross-validation.
@@ -19335,7 +19431,6 @@ class LassoCV : public Model {
 public:
     struct Params {
         std::optional<Value> eps;  ///< float, default 0.001: The length of the path: alpha_min / alpha_max.
-        std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': The number of alphas on the path when `alphas` is None (deprecated).
         std::optional<Value> alphas;  ///< int or array or None, default 100: The number of alphas on the path, or the alphas themselves.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> precompute;  ///< bool or str, default 'auto': Accepted for scikit-learn compatibility; ignored.
@@ -19350,7 +19445,7 @@ public:
         std::optional<Value> selection;  ///< str, default 'cyclic': Only 'cyclic' is supported.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"eps", &Params::eps}, {"n_alphas", &Params::n_alphas}, {"alphas", &Params::alphas}, {"fit_intercept", &Params::fit_intercept}, {"precompute", &Params::precompute}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"copy_X", &Params::copy_X}, {"cv", &Params::cv}, {"verbose", &Params::verbose}, {"n_jobs", &Params::n_jobs}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"selection", &Params::selection}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"eps", &Params::eps}, {"alphas", &Params::alphas}, {"fit_intercept", &Params::fit_intercept}, {"precompute", &Params::precompute}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"copy_X", &Params::copy_X}, {"cv", &Params::cv}, {"verbose", &Params::verbose}, {"n_jobs", &Params::n_jobs}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"selection", &Params::selection}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit LassoCV(const Params &params = Params()) : Model("LassoCV", params.pack()) {}
     static constexpr const char *python_class = "LassoCV"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
@@ -19368,6 +19463,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     template <class T = float> Matrix<T> alphas_() { return attribute<T>("alphas_"); }  ///< alphas_: The alphas of the path.
     template <class T = float> Matrix<T> mse_path_() { return attribute<T>("mse_path_"); }  ///< mse_path_: The held-out mean squared error of each alpha and fold.
+    double dual_gap_() { return scalar_attribute("dual_gap_"); }  ///< dual_gap_: The duality gap at the end of the final fit on all rows, divided by the number of rows.
 };
 
 /// Elastic net with the penalty chosen by cross-validation along a regularization path.
@@ -19380,7 +19476,6 @@ public:
     struct Params {
         std::optional<Value> l1_ratio;  ///< float or array, default 0.5: The l1 share of the penalty, in (0, 1], or a list of them to search.
         std::optional<Value> eps;  ///< float, default 0.001: The length of the path: alpha_min / alpha_max.
-        std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': The number of alphas on the path when `alphas` is None (deprecated).
         std::optional<Value> alphas;  ///< int or array or None, default 100: The number of alphas on the path, or the alphas themselves.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> precompute;  ///< bool or str, default 'auto': Accepted for scikit-learn compatibility; ignored.
@@ -19395,7 +19490,7 @@ public:
         std::optional<Value> selection;  ///< str, default 'cyclic': Only 'cyclic' is supported.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"l1_ratio", &Params::l1_ratio}, {"eps", &Params::eps}, {"n_alphas", &Params::n_alphas}, {"alphas", &Params::alphas}, {"fit_intercept", &Params::fit_intercept}, {"precompute", &Params::precompute}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"cv", &Params::cv}, {"copy_X", &Params::copy_X}, {"verbose", &Params::verbose}, {"n_jobs", &Params::n_jobs}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"selection", &Params::selection}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"l1_ratio", &Params::l1_ratio}, {"eps", &Params::eps}, {"alphas", &Params::alphas}, {"fit_intercept", &Params::fit_intercept}, {"precompute", &Params::precompute}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"cv", &Params::cv}, {"copy_X", &Params::copy_X}, {"verbose", &Params::verbose}, {"n_jobs", &Params::n_jobs}, {"positive", &Params::positive}, {"random_state", &Params::random_state}, {"selection", &Params::selection}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit ElasticNetCV(const Params &params = Params()) : Model("ElasticNetCV", params.pack()) {}
     static constexpr const char *python_class = "ElasticNetCV"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
@@ -19414,23 +19509,25 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     AnyArray alphas_() { return shaped_attribute("alphas_"); }  ///< alphas_: The alphas of the path: one row per l1_ratio when a list of them is searched. In its run-time shape ([l,g] | [g] by the model's settings), as float64.
     AnyArray mse_path_() { return shaped_attribute("mse_path_"); }  ///< mse_path_: The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched. In its run-time shape ([l,g,f] | [g,f] by the model's settings), as float64.
+    double dual_gap_() { return scalar_attribute("dual_gap_"); }  ///< dual_gap_: The duality gap at the end of the final fit on all rows, divided by the number of rows.
 };
 
 /// Logistic regression with the regularization chosen by cross-validation.
 ///
 /// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, decision_function, predict, predict_proba, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, decision_function, predict, predict_proba, predict_log_proba, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class LogisticRegressionCV : public Model {
 public:
     struct Params {
         std::optional<Value> Cs;  ///< int or array, default 10: An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves.
+        std::optional<Value> l1_ratios;  ///< str or array or None, default 'warn': The default, 'warn' (scikit-learn 1.9's), and None mean the l2 penalty, the one implemented; a list of elastic-net ratios raises NotImplementedError.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> cv;  ///< int or estimator or None, default None: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs.
         std::optional<Value> dual;  ///< bool, default False: Only False (the primal problem) is supported.
-        std::optional<Value> penalty;  ///< str, default 'l2': Only 'l2' is supported.
-        std::optional<Value> scoring;  ///< str or None, default None: Only None (accuracy) is supported.
-        std::optional<Value> solver;  ///< str, default 'lbfgs': Every value runs L-BFGS.
+        std::optional<Value> penalty;  ///< str, default 'deprecated': The default, 'deprecated' (scikit-learn 1.9's: the penalty follows l1_ratios), is the l2 penalty here, the one implemented; 'l2' names it directly.
+        std::optional<Value> scoring;  ///< str or None, default 'warn': The default, 'warn' (scikit-learn 1.9's), None and 'accuracy' score each fold by accuracy, the one score implemented; any other scorer raises NotImplementedError.
+        std::optional<Value> solver;  ///< str, default 'lbfgs': 'lbfgs' (the default and the one solver); scikit-learn's other solvers raise NotImplementedError.
         std::optional<Value> tol;  ///< float, default 0.0001: The stopping tolerance.
         std::optional<Value> max_iter;  ///< int, default 100: Maximum number of L-BFGS iterations per fit.
         std::optional<Value> class_weight;  ///< dict or str or None, default None: Weights per class; 'balanced' weighs classes inversely to their frequency.
@@ -19439,10 +19536,10 @@ public:
         std::optional<Value> refit;  ///< bool, default True: Only True is supported.
         std::optional<Value> intercept_scaling;  ///< float, default 1.0: Accepted for scikit-learn compatibility; ignored (the intercept is not penalized).
         std::optional<Value> random_state;  ///< int or None, default None: Accepted for scikit-learn compatibility; unused.
-        std::optional<Value> l1_ratios;  ///< array or None, default None: Only None is supported.
+        std::optional<Value> use_legacy_attributes;  ///< str or bool, default 'warn': The default, 'warn' (scikit-learn 1.9's), and True keep scikit-learn's legacy attribute layout, the one implemented (scores_ maps each class to its table); False raises NotImplementedError.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"Cs", &Params::Cs}, {"fit_intercept", &Params::fit_intercept}, {"cv", &Params::cv}, {"dual", &Params::dual}, {"penalty", &Params::penalty}, {"scoring", &Params::scoring}, {"solver", &Params::solver}, {"tol", &Params::tol}, {"max_iter", &Params::max_iter}, {"class_weight", &Params::class_weight}, {"n_jobs", &Params::n_jobs}, {"verbose", &Params::verbose}, {"refit", &Params::refit}, {"intercept_scaling", &Params::intercept_scaling}, {"random_state", &Params::random_state}, {"l1_ratios", &Params::l1_ratios}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"Cs", &Params::Cs}, {"l1_ratios", &Params::l1_ratios}, {"fit_intercept", &Params::fit_intercept}, {"cv", &Params::cv}, {"dual", &Params::dual}, {"penalty", &Params::penalty}, {"scoring", &Params::scoring}, {"solver", &Params::solver}, {"tol", &Params::tol}, {"max_iter", &Params::max_iter}, {"class_weight", &Params::class_weight}, {"n_jobs", &Params::n_jobs}, {"verbose", &Params::verbose}, {"refit", &Params::refit}, {"intercept_scaling", &Params::intercept_scaling}, {"random_state", &Params::random_state}, {"use_legacy_attributes", &Params::use_legacy_attributes}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit LogisticRegressionCV(const Params &params = Params()) : Model("LogisticRegressionCV", params.pack()) {}
     static constexpr const char *python_class = "LogisticRegressionCV"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
@@ -19457,6 +19554,8 @@ public:
     std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) { return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the core's text labels, read as it answers them); a model fitted on numeric labels is refused (its predict answers the labels themselves).
     template <class T = float> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = float> Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The logarithm of predict_proba; -inf where a probability is exactly 0. predict_log_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void predict_log_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = float> Matrix<T> coef_() { return attribute<T>("coef_"); }  ///< coef_: Coefficients: one row for two classes, one row per class for more.
     template <class T = float> Matrix<T> intercept_() { return attribute<T>("intercept_"); }  ///< intercept_: Intercepts, one per row of `coef_`.
@@ -19465,7 +19564,10 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The sorted class labels.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
     NestedValue scores_() { return nested_attribute("scores_"); }  ///< scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). Python's labels_dict as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue coefs_paths_() { return nested_attribute("coefs_paths_"); }  ///< coefs_paths_: The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), only the second label for two classes. Python's labels_dict as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue Cs_() { return nested_attribute("Cs_"); }  ///< Cs_: The grid of C values searched. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    none_t l1_ratio_() const noexcept { return none; }  ///< l1_ratio_: None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). Always Python's None (no core read).
+    none_t l1_ratios_() const noexcept { return none; }  ///< l1_ratios_: None: no elastic-net ratios were searched (only the l2 penalty is implemented; scikit-learn holds an array of None there). Always Python's None (no core read).
 };
 
 /// Isotonic (monotonic) regression of one feature.

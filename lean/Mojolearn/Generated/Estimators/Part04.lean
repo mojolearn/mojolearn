@@ -1352,7 +1352,7 @@ end BernoulliNB
 
 /-- Complement naive Bayes classifier, suited to imbalanced text data.
 
-Make it with `ComplementNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureLogProb_`, `nFeaturesIn_`, `numericMode_`. -/
+Make it with `ComplementNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureAll_`, `featureLogProb_`, `nFeaturesIn_`, `numericMode_`. -/
 mojolearn_model ComplementNB
 
 namespace ComplementNB
@@ -1417,6 +1417,9 @@ def classLogPrior_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "c
 
 /-- Sum of each feature per class. (Python's `feature_count_`, shape [k,d].) -/
 def featureCount_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "feature_count_" 0
+
+/-- Sum of each feature over every class (feature_count_ summed over its rows). (Python's `feature_all_`, shape [d].) -/
+def featureAll_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "feature_all_" 0
 
 /-- Class weights computed from the complement counts. (Python's `feature_log_prob_`, shape [k,d].) -/
 def featureLogProb_ (m : ComplementNB) : IO Value := Runtime.attrDense m.model "feature_log_prob_" 0

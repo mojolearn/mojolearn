@@ -871,7 +871,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 776765880862964402
+comptime MOJO_API_SCHEMA_HASH = 622076306309663840
 
 
 trait MojolearnModel:
@@ -2792,22 +2792,21 @@ struct ElasticNet(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, *, l1_ratio: Float64 = 0.5, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.001, solver: String = "auto", selection: String = "cyclic", precompute: Bool = False, copy_X: Bool = True, warm_start: Bool = False, positive: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, alpha: Float64 = 1.0, *, l1_ratio: Float64 = 0.5, fit_intercept: Bool = True, precompute: Bool = False, max_iter: Int = 1000, copy_X: Bool = True, tol: Float64 = 0.0001, warm_start: Bool = False, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None) raises:
         """Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
         put(keys, values, "l1_ratio", named_float(l1_ratio))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "max_iter", named_int(max_iter))
-        put(keys, values, "tol", named_float(tol))
-        put(keys, values, "solver", named_text(solver))
-        put(keys, values, "selection", named_text(selection))
         put(keys, values, "precompute", named_bool(precompute))
+        put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "tol", named_float(tol))
         put(keys, values, "warm_start", named_bool(warm_start))
         put(keys, values, "positive", named_bool(positive))
         put(keys, values, "random_state", named_opt_int(random_state))
+        put(keys, values, "selection", named_text(selection))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         self.member = Member(String("ElasticNet"), keys^, values^)
 
@@ -2822,13 +2821,23 @@ struct ElasticNet(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("ElasticNet")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y -> self. Keywords: `check_input` (default true): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `check_input` (default true): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -2849,6 +2858,10 @@ struct ElasticNet(MojolearnModelFile, Movable):
     def n_iter_(self) raises -> Int:
         """The number of epochs run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
+
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -2880,22 +2893,21 @@ struct Lasso(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.001, solver: String = "auto", selection: String = "cyclic", precompute: Bool = False, copy_X: Bool = True, warm_start: Bool = False, positive: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, precompute: Bool = False, copy_X: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.0001, warm_start: Bool = False, positive: Bool = False, random_state: Seed = None, selection: String = "cyclic", numeric_mode: Optional[String] = None) raises:
         """Linear regression with an l1 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "max_iter", named_int(max_iter))
-        put(keys, values, "tol", named_float(tol))
-        put(keys, values, "solver", named_text(solver))
-        put(keys, values, "selection", named_text(selection))
         put(keys, values, "precompute", named_bool(precompute))
         put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "tol", named_float(tol))
         put(keys, values, "warm_start", named_bool(warm_start))
         put(keys, values, "positive", named_bool(positive))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "selection", named_text(selection))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         self.member = Member(String("Lasso"), keys^, values^)
 
@@ -2910,13 +2922,23 @@ struct Lasso(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("Lasso")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y -> self. Keywords: `check_input` (default true): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], check_input: Optional[Bool] = None) raises:
+        """`fit`: X, y, sample_weight -> self. Keywords: `check_input` (default true): Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite values), so there is no check to skip."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -2937,6 +2959,10 @@ struct Lasso(MojolearnModelFile, Movable):
     def n_iter_(self) raises -> Int:
         """The number of epochs run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
+
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the last check of the stopping rule (the end of the fit), divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -8386,8 +8412,8 @@ struct CalibratedClassifierCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, *, method: String = "sigmoid", cv: Seed = None, n_jobs: Optional[Int] = None, ensemble: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Calibrate a classifier's probabilities with cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, cv=None; `Value.none()` is Python's None)."""
+    def __init__(out self, estimator: Optional[Value] = None, *, method: String = "sigmoid", cv: Seed = None, n_jobs: Optional[Int] = None, ensemble: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Calibrate a classifier's probabilities with cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, cv=None, ensemble='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if estimator:
@@ -8396,7 +8422,8 @@ struct CalibratedClassifierCV(MojolearnModelFile, Movable):
         if cv:
             put(keys, values, "cv", cv.value().named())
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
-        put(keys, values, "ensemble", named_bool(ensemble))
+        if ensemble:
+            put(keys, values, "ensemble", ensemble.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("CalibratedClassifierCV"), keys^, values^)
@@ -8416,13 +8443,25 @@ struct CalibratedClassifierCV(MojolearnModelFile, Movable):
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
 
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -14507,8 +14546,8 @@ struct KernelRidge(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Kernel ridge regression (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, alpha: Float64 = 1.0, *, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Kernel ridge regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_params=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
@@ -14516,6 +14555,8 @@ struct KernelRidge(MojolearnModelFile, Movable):
         put(keys, values, "gamma", named_opt_float(gamma))
         put(keys, values, "degree", named_int(degree))
         put(keys, values, "coef0", named_float(coef0))
+        if kernel_params_keys and kernel_params_values:
+            put(keys, values, "kernel_params", named_dict(kernel_params_keys.value(), kernel_params_values.value()))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("KernelRidge"), keys^, values^)
@@ -15018,11 +15059,15 @@ struct LinearRegression(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, fit_intercept: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, fit_intercept: Bool = True, copy_X: Bool = True, tol: Float64 = 1e-06, n_jobs: Optional[Int] = None, positive: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Ordinary least squares linear regression (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "positive", named_bool(positive))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("LinearRegression"), keys^, values^)
@@ -15088,14 +15133,19 @@ struct Ridge(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, *, solver: String = "auto", fit_intercept: Bool = True, normalize: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Linear least squares with l2 regularization (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, copy_X: Bool = True, max_iter: Optional[Int] = None, tol: Float64 = 0.0001, solver: String = "auto", positive: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Linear least squares with l2 regularization (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
-        put(keys, values, "solver", named_text(solver))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "normalize", named_bool(normalize))
+        put(keys, values, "copy_X", named_bool(copy_X))
+        put(keys, values, "max_iter", named_opt_int(max_iter))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "solver", named_text(solver))
+        put(keys, values, "positive", named_bool(positive))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("Ridge"), keys^, values^)
@@ -15136,8 +15186,12 @@ struct Ridge(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("intercept_"))
 
     def solver_(self) raises -> String:
-        """The solver used, always 'eig' (UTF-8 text)."""
+        """The solver used, always 'eig' (the closed-form eigen solve) (UTF-8 text)."""
         return self.member.attribute_text(String("solver_"))
+
+    def n_iter_(self) -> Optional[List[Float64]]:
+        """None: the closed-form solve runs no iterations (scikit-learn's value for its closed-form solvers): always Python's None."""
+        return None
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -17829,19 +17883,26 @@ struct LogisticRegression(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, penalty: Optional[String] = "l2", *, tol: Float64 = 0.0001, C: Float64 = 1.0, fit_intercept: Bool = True, class_weight: Optional[String] = None, max_iter: Int = 1000, linesearch_max_iter: Int = 50, l1_ratio: Optional[Float64] = None, solver: String = "qn", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Logistic regression classifier, solved by a quasi-Newton method (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, penalty: Optional[String] = "deprecated", *, C: Float64 = 1.0, l1_ratio: Optional[Float64] = 0.0, dual: Bool = False, tol: Float64 = 0.0001, fit_intercept: Bool = True, intercept_scaling: Float64 = 1.0, class_weight: Optional[String] = None, random_state: Seed = None, solver: String = "lbfgs", max_iter: Int = 100, verbose: Int = 0, warm_start: Bool = False, n_jobs: Optional[Int] = None, linesearch_max_iter: Int = 50, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Logistic regression classifier, solved by a quasi-Newton method (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "penalty", named_opt_text(penalty))
-        put(keys, values, "tol", named_float(tol))
         put(keys, values, "C", named_float(C))
-        put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "class_weight", named_opt_text(class_weight))
-        put(keys, values, "max_iter", named_int(max_iter))
-        put(keys, values, "linesearch_max_iter", named_int(linesearch_max_iter))
         put(keys, values, "l1_ratio", named_opt_float(l1_ratio))
+        put(keys, values, "dual", named_bool(dual))
+        put(keys, values, "tol", named_float(tol))
+        put(keys, values, "fit_intercept", named_bool(fit_intercept))
+        put(keys, values, "intercept_scaling", named_float(intercept_scaling))
+        put(keys, values, "class_weight", named_opt_text(class_weight))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "solver", named_text(solver))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "verbose", named_int(verbose))
+        put(keys, values, "warm_start", named_bool(warm_start))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "linesearch_max_iter", named_int(linesearch_max_iter))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("LogisticRegression"), keys^, values^)
@@ -20157,6 +20218,10 @@ struct ComplementNB(MojolearnModel, Movable):
     def feature_count_(self) raises -> List[Float32]:
         """Sum of each feature per class (shape [k,d], F32)."""
         return self.member.attribute_f32(String("feature_count_"))
+
+    def feature_all_(self) raises -> List[Float32]:
+        """Sum of each feature over every class (feature_count_ summed over its rows) (shape [d], F32)."""
+        return self.member.attribute_f32(String("feature_all_"))
 
     def feature_log_prob_(self) raises -> List[Float32]:
         """Class weights computed from the complement counts (shape [k,d], F32)."""
@@ -37909,7 +37974,7 @@ struct PLSCanonical(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
-        """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
+        """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -38024,7 +38089,7 @@ struct CCA(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
-        """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `Y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
+        """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -42030,7 +42095,7 @@ struct SGDClassifier(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "hinge", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Seed = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, early_stopping: Bool = False, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, loss: String = "hinge", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, epsilon: Float64 = 0.1, n_jobs: Optional[Int] = None, random_state: Seed = None, learning_rate: String = "optimal", eta0: Float64 = 0.01, power_t: Float64 = 0.5, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, class_weight: Optional[String] = None, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Linear classifier fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, average=False, batch_size='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42042,22 +42107,23 @@ struct SGDClassifier(MojolearnModel, Movable):
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "tol", named_opt_float(tol))
         put(keys, values, "shuffle", named_bool(shuffle))
+        put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "epsilon", named_float(epsilon))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "learning_rate", named_text(learning_rate))
         put(keys, values, "eta0", named_float(eta0))
         put(keys, values, "power_t", named_float(power_t))
         put(keys, values, "early_stopping", named_bool(early_stopping))
+        put(keys, values, "validation_fraction", named_float(validation_fraction))
         put(keys, values, "n_iter_no_change", named_int(n_iter_no_change))
         put(keys, values, "class_weight", named_opt_text(class_weight))
+        put(keys, values, "warm_start", named_bool(warm_start))
         if average:
             put(keys, values, "average", average.value().named())
-        put(keys, values, "warm_start", named_bool(warm_start))
         if batch_size:
             put(keys, values, "batch_size", batch_size.value().named())
-        put(keys, values, "verbose", named_int(verbose))
-        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("SGDClassifier"), keys^, values^)
@@ -42070,28 +42136,64 @@ struct SGDClassifier(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
+        """`fit`: X, y, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
+        """`fit`: X, y, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
+        """`fit`: X, y, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
+
+    def partial_fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes -> self. One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes, sample_weight -> self. One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes -> self. One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes, sample_weight -> self. One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`decision_function`: X -> F32[n,t]."""
@@ -42112,6 +42214,10 @@ struct SGDClassifier(MojolearnModel, Movable):
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict_proba`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,c]. The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'."""
+        return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -42176,7 +42282,7 @@ struct SGDRegressor(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "squared_error", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, epsilon: Float64 = 0.1, random_state: Seed = None, learning_rate: String = "invscaling", eta0: Float64 = 0.01, power_t: Float64 = 0.25, early_stopping: Bool = False, n_iter_no_change: Int = 5, average: Optional[Value] = None, warm_start: Bool = False, batch_size: Optional[Value] = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, loss: String = "squared_error", *, penalty: Optional[String] = "l2", alpha: Float64 = 0.0001, l1_ratio: Float64 = 0.15, fit_intercept: Bool = True, max_iter: Int = 1000, tol: Optional[Float64] = 0.001, shuffle: Bool = True, verbose: Int = 0, epsilon: Float64 = 0.1, random_state: Seed = None, learning_rate: String = "invscaling", eta0: Float64 = 0.01, power_t: Float64 = 0.25, early_stopping: Bool = False, validation_fraction: Float64 = 0.1, n_iter_no_change: Int = 5, warm_start: Bool = False, average: Optional[Value] = None, batch_size: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Linear regressor fitted by stochastic gradient descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, average=False, batch_size='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42188,6 +42294,7 @@ struct SGDRegressor(MojolearnModel, Movable):
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "tol", named_opt_float(tol))
         put(keys, values, "shuffle", named_bool(shuffle))
+        put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "epsilon", named_float(epsilon))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
@@ -42195,13 +42302,13 @@ struct SGDRegressor(MojolearnModel, Movable):
         put(keys, values, "eta0", named_float(eta0))
         put(keys, values, "power_t", named_float(power_t))
         put(keys, values, "early_stopping", named_bool(early_stopping))
+        put(keys, values, "validation_fraction", named_float(validation_fraction))
         put(keys, values, "n_iter_no_change", named_int(n_iter_no_change))
+        put(keys, values, "warm_start", named_bool(warm_start))
         if average:
             put(keys, values, "average", average.value().named())
-        put(keys, values, "warm_start", named_bool(warm_start))
         if batch_size:
             put(keys, values, "batch_size", batch_size.value().named())
-        put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("SGDRegressor"), keys^, values^)
@@ -42214,12 +42321,20 @@ struct SGDRegressor(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
+        """`fit`: X, y, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X, y -> self. One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`partial_fit`: X, y, sample_weight -> self. One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -42307,28 +42422,64 @@ struct Perceptron(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
+        """`fit`: X, y, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
+        """`fit`: X, y, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, y, sample_weight -> self."""
+        """`fit`: X, y, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
+
+    def partial_fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes -> self. One epoch of perceptron updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes, sample_weight -> self. One epoch of perceptron updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes -> self. One epoch of perceptron updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes, sample_weight -> self. One epoch of perceptron updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`decision_function`: X -> F32[n,t]."""
@@ -42444,16 +42595,34 @@ struct PassiveAggressiveClassifier(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out."""
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue]())
+
+    def partial_fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes -> self. One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes -> self. One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients. The first call must give classes, every class y may hold; later calls code y against them."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`decision_function`: X -> F32[n,t]."""
@@ -42568,8 +42737,12 @@ struct PassiveAggressiveRegressor(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `intercept_init`: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X, y -> self. One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -42653,12 +42826,24 @@ struct SGDOneClassSVM(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
+        """`fit`: X -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `offset_init`: The start offset, (1,); zero (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, sample_weight -> self."""
+        """`fit`: X, sample_weight -> self. Arrays: `coef_init`: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out; `offset_init`: The start offset, (1,); zero (or the previous fit's with warm_start=True) when left out."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self. One epoch of stochastic gradient descent on X, continuing from the fitted coefficients and the update count t_; y is not read."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`partial_fit`: X, sample_weight -> self. One epoch of stochastic gradient descent on X, continuing from the fitted coefficients and the update count t_; y is not read."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]. Fit on X, then return +1 for each inlier row of X and -1 for each outlier."""
+        return self.member.fit_output_list[DType.int32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, MEMBER_I32)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`decision_function`: X -> F32[n]."""
@@ -49548,6 +49733,10 @@ struct BayesianRidge(MojolearnModel, Movable):
         """The number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
+    def scores_(self) raises -> List[Float32]:
+        """With `compute_score=True`, the log marginal likelihood at each iteration and once more at the end (n_iter_ + 1 values); empty otherwise (shape [s], F32)."""
+        return self.member.attribute_f32(String("scores_"))
+
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -49640,6 +49829,10 @@ struct ARDRegression(MojolearnModel, Movable):
         """The number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
+    def scores_(self) raises -> List[Float32]:
+        """With `compute_score=True`, the value of the objective (the log marginal likelihood) at each iteration (n_iter_ values); empty otherwise (shape [s], F32)."""
+        return self.member.attribute_f32(String("scores_"))
+
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -49703,9 +49896,14 @@ struct Lars(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, Xy: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if Xy:
+            fit_keys.append(String("Xy"))
+            fit_values.append(named_array(Xy.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -49743,6 +49941,14 @@ struct Lars(MojolearnModel, Movable):
         for k in range(n):  # small-loop(the container's items)
             out.append(r.int_at(String(k)))
         return out^
+
+    def alphas_(self) raises -> List[Float32]:
+        """The maximum correlation (over the rows) at each step of the path, from the start to the end (shape [s], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def coef_path_(self) raises -> List[Float32]:
+        """The coefficients at each step of the path, one column per entry of `alphas_` (shape [d,s], F32)."""
+        return self.member.attribute_f32(String("coef_path_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -49789,9 +49995,14 @@ struct LassoLars(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, Xy: Optional[List[Float64]] = None) raises:
+        """`fit`: X, y -> self. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if Xy:
+            fit_keys.append(String("Xy"))
+            fit_values.append(named_array(Xy.value(), 0))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -49829,6 +50040,14 @@ struct LassoLars(MojolearnModel, Movable):
         for k in range(n):  # small-loop(the container's items)
             out.append(r.int_at(String(k)))
         return out^
+
+    def alphas_(self) raises -> List[Float32]:
+        """The maximum correlation (over the rows) at each step of the path, from the start to the end (shape [s], F32)."""
+        return self.member.attribute_f32(String("alphas_"))
+
+    def coef_path_(self) raises -> List[Float32]:
+        """The coefficients at each step of the path, one column per entry of `alphas_` (shape [d,s], F32)."""
+        return self.member.attribute_f32(String("coef_path_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -50013,6 +50232,14 @@ struct RidgeClassifier(MojolearnModel, Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
+    def n_iter_(self) -> Optional[List[Float64]]:
+        """None: the Cholesky solve runs no iterations (scikit-learn's value for its closed-form solvers): always Python's None."""
+        return None
+
+    def solver_(self) raises -> String:
+        """The solver used, always 'cholesky' (the closed-form solve 'auto' chooses here) (UTF-8 text)."""
+        return self.member.attribute_text(String("solver_"))
+
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
         return text_values(self.member.attribute("classes_"))
@@ -50117,13 +50344,11 @@ struct LassoCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, copy_X: Bool = True, cv: Seed = None, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Lasso with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_alphas='deprecated', precompute='auto', cv=None, verbose=False; `Value.none()` is Python's None)."""
+    def __init__(out self, *, eps: Float64 = 0.001, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, copy_X: Bool = True, cv: Seed = None, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Lasso with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: precompute='auto', cv=None, verbose=False; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "eps", named_float(eps))
-        if n_alphas:
-            put(keys, values, "n_alphas", n_alphas.value().named())
         put(keys, values, "alphas", named_opt_int(alphas))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
         if precompute:
@@ -50194,6 +50419,10 @@ struct LassoCV(MojolearnModel, Movable):
         """The held-out mean squared error of each alpha and fold (shape [g,f], F32)."""
         return self.member.attribute_f32(String("mse_path_"))
 
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the end of the final fit on all rows, divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
+
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
@@ -50212,14 +50441,12 @@ struct ElasticNetCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, l1_ratio: Float64 = 0.5, eps: Float64 = 0.001, n_alphas: Optional[Value] = None, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, cv: Seed = None, copy_X: Bool = True, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Elastic net with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_alphas='deprecated', precompute='auto', cv=None, verbose=0; `Value.none()` is Python's None)."""
+    def __init__(out self, *, l1_ratio: Float64 = 0.5, eps: Float64 = 0.001, alphas: Optional[Int] = 100, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, tol: Float64 = 0.0001, cv: Seed = None, copy_X: Bool = True, verbose: Optional[Value] = None, n_jobs: Optional[Int] = None, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Elastic net with the penalty chosen by cross-validation along a regularization path (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: precompute='auto', cv=None, verbose=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "l1_ratio", named_float(l1_ratio))
         put(keys, values, "eps", named_float(eps))
-        if n_alphas:
-            put(keys, values, "n_alphas", n_alphas.value().named())
         put(keys, values, "alphas", named_opt_int(alphas))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
         if precompute:
@@ -50302,6 +50529,10 @@ struct ElasticNetCV(MojolearnModel, Movable):
         """[rank, extents...] of mse_path_ as this fit's settings shape it."""
         return self.member.attribute_shape(String("mse_path_"))
 
+    def dual_gap_(self) raises -> Float64:
+        """The duality gap at the end of the final fit on all rows, divided by the number of rows (shape scalar, F64)."""
+        return self.member.attribute_float(String("dual_gap_"))
+
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
@@ -50320,11 +50551,12 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, *, Cs: Int = 10, fit_intercept: Bool = True, cv: Seed = None, dual: Bool = False, penalty: String = "l2", scoring: Optional[String] = None, solver: String = "lbfgs", tol: Float64 = 0.0001, max_iter: Int = 100, class_weight: Optional[String] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, refit: Bool = True, intercept_scaling: Float64 = 1.0, random_state: Optional[Int] = None, l1_ratios: Optional[List[Float64]] = None, l1_ratios_cols: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Logistic regression with the regularization chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, l1_ratios=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, Cs: Int = 10, l1_ratios: Optional[String] = "warn", fit_intercept: Bool = True, cv: Seed = None, dual: Bool = False, penalty: String = "deprecated", scoring: Optional[String] = "warn", solver: String = "lbfgs", tol: Float64 = 0.0001, max_iter: Int = 100, class_weight: Optional[String] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, refit: Bool = True, intercept_scaling: Float64 = 1.0, random_state: Optional[Int] = None, use_legacy_attributes: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Logistic regression with the regularization chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, use_legacy_attributes='warn'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "Cs", named_int(Cs))
+        put(keys, values, "l1_ratios", named_opt_text(l1_ratios))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
         if cv:
             put(keys, values, "cv", cv.value().named())
@@ -50340,8 +50572,8 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
         put(keys, values, "refit", named_bool(refit))
         put(keys, values, "intercept_scaling", named_float(intercept_scaling))
         put(keys, values, "random_state", named_opt_int(random_state))
-        if l1_ratios:
-            put(keys, values, "l1_ratios", named_array(l1_ratios.value(), l1_ratios_cols))
+        if use_legacy_attributes:
+            put(keys, values, "use_legacy_attributes", use_legacy_attributes.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("LogisticRegressionCV"), keys^, values^)
@@ -50397,6 +50629,10 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
         """`predict_proba`: X -> F32[n,c]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict_log_proba`: X -> F32[n,c]. The logarithm of predict_proba; -inf where a probability is exactly 0."""
+        return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
@@ -50437,6 +50673,10 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
         """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (Python's dict keyed by the values of classes_: each label's table by `.f64(key)`, the key the label as the core writes it: an int label its digits, `names()` lists them)."""
         return self.member.attribute_result(String("scores_"))
 
+    def coefs_paths_(self) raises -> NamedOutputs:
+        """The coefficients fitted on each fold for each C: {class label: array of shape (n_folds, n_cs, n_features + 1)} (n_features without an intercept, the intercept last), only the second label for two classes (Python's dict keyed by the values of classes_: each label's table by `.f64(key)`, the key the label as the core writes it: an int label its digits, `names()` lists them)."""
+        return self.member.attribute_result(String("coefs_paths_"))
+
     def Cs_(self) raises -> List[Float64]:
         """The grid of C values searched (Python's list of float)."""
         var r = self.member.attribute_result(String("Cs_"))
@@ -50445,6 +50685,14 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
         for k in range(n):  # small-loop(the container's items)
             out.append(r.f64_at(String(k)))
         return out^
+
+    def l1_ratio_(self) -> Optional[List[Float64]]:
+        """None: no elastic-net ratio was searched (only the l2 penalty is implemented; scikit-learn holds an array of None there): always Python's None."""
+        return None
+
+    def l1_ratios_(self) -> Optional[List[Float64]]:
+        """None: no elastic-net ratios were searched (only the l2 penalty is implemented; scikit-learn holds an array of None there): always Python's None."""
+        return None
 
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""

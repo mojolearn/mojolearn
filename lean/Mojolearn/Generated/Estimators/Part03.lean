@@ -867,6 +867,8 @@ structure Params where
   degree : Arg := .unset
   /-- Independent term of the 'poly' and 'sigmoid' kernels. Default: `1.0`. -/
   coef0 : Arg := .unset
+  /-- Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0. Default: `none`. -/
+  kernelParams : Arg := .unset
   /-- Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
@@ -874,7 +876,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("alpha", p.alpha), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("kernel_params", p.kernelParams), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new KernelRidge "KernelRidge"
 
@@ -1244,6 +1246,14 @@ namespace LinearRegression
 structure Params where
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: `true`. -/
+  copyX : Arg := .unset
+  /-- scikit-learn reads it only in its sparse lsqr solve; X here is dense, so it has no effect, as in scikit-learn on dense data. Default: `1e-06`. -/
+  tol : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients. Default: `false`. -/
+  positive : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
@@ -1251,7 +1261,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("fit_intercept", p.fitIntercept), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("fit_intercept", p.fitIntercept), ("copy_X", p.copyX), ("tol", p.tol), ("n_jobs", p.nJobs), ("positive", p.positive), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new LinearRegression "LinearRegression"
 
@@ -1287,7 +1297,7 @@ end LinearRegression
 
 /-- Linear least squares with l2 regularization.
 
-Make it with `Ridge.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `solver_`, `nFeaturesIn_`, `inputCopied_`. -/
+Make it with `Ridge.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `solver_`, `nIter_`, `nFeaturesIn_`, `inputCopied_`. -/
 mojolearn_model Ridge
 
 namespace Ridge
@@ -1296,12 +1306,20 @@ namespace Ridge
 structure Params where
   /-- Regularization strength, non-negative. Default: `1.0`. -/
   alpha : Arg := .unset
-  /-- `'auto'` means `'eig'`, the one solver implemented. One of: "auto", "eig". Default: `"auto"`. -/
-  solver : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Only False is supported; True raises `NotImplementedError`. Default: `false`. -/
-  normalize : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: `true`. -/
+  copyX : Arg := .unset
+  /-- Read by scikit-learn's iterative solvers only ('sparse_cg', 'lsqr', 'sag', 'saga', 'lbfgs'); the closed-form solve runs no iterations, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'. Default: `none`. -/
+  maxIter : Arg := .unset
+  /-- Read by scikit-learn's iterative solvers only; the closed-form solve is exact, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'. Default: `0.0001`. -/
+  tol : Arg := .unset
+  /-- 'auto' (the default and the one solver): the closed-form solve by an eigendecomposition of the Gram matrix; it gives the solution scikit-learn's closed-form solvers give, in float32. The other scikit-learn solvers raise NotImplementedError. One of: "auto". Default: `"auto"`. -/
+  solver : Arg := .unset
+  /-- Only False is supported; True raises NotImplementedError. Default: `false`. -/
+  positive : Arg := .unset
+  /-- Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
@@ -1309,7 +1327,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("solver", p.solver), ("fit_intercept", p.fitIntercept), ("normalize", p.normalize), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("alpha", p.alpha), ("fit_intercept", p.fitIntercept), ("copy_X", p.copyX), ("max_iter", p.maxIter), ("tol", p.tol), ("solver", p.solver), ("positive", p.positive), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new Ridge "Ridge"
 
@@ -1331,8 +1349,11 @@ def coef_ (m : Ridge) : IO Value := Runtime.attrDense m.model "coef_" 0
 /-- The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
 def intercept_ (m : Ridge) : IO Value := Runtime.attrDense m.model "intercept_" 1
 
-/-- The solver used, always 'eig'. (Python's `solver_`, shape scalar.) -/
+/-- The solver used, always 'eig' (the closed-form eigen solve). (Python's `solver_`, shape scalar.) -/
 def solver_ (m : Ridge) : IO Value := Runtime.attr m.model "solver_"
+
+/-- None: the closed-form solve runs no iterations (scikit-learn's value for its closed-form solvers). (Python's `n_iter_`, shape scalar.) -/
+def nIter_ (m : Ridge) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : Ridge) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -2819,24 +2840,36 @@ namespace LogisticRegression
 
 /-- The parameters of `LogisticRegression` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only. One of: "l1", "l2", "elasticnet". Default: `"l2"`. -/
+  /-- The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only. One of: "l1", "l2", "elasticnet", "deprecated". Default: `"deprecated"`. -/
   penalty : Arg := .unset
-  /-- Convergence tolerance. Default: `0.0001`. -/
-  tol : Arg := .unset
   /-- Inverse regularization strength, > 0; otherwise `ValueError`. Default: `1.0`. -/
   C : Arg := .unset
+  /-- The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read. Default: `0.0`. -/
+  l1Ratio : Arg := .unset
+  /-- Only False (the primal problem) is supported; True raises NotImplementedError. Default: `false`. -/
+  dual : Arg := .unset
+  /-- Convergence tolerance. Default: `0.0001`. -/
+  tol : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
+  /-- Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn. Default: `1`. -/
+  interceptScaling : Arg := .unset
   /-- Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Maximum number of L-BFGS iterations. Default: `1000`. -/
-  maxIter : Arg := .unset
-  /-- Maximum number of line-search steps per iteration. Default: `50`. -/
-  linesearchMaxIter : Arg := .unset
-  /-- The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise. Default: `none`. -/
-  l1Ratio : Arg := .unset
-  /-- Only 'qn' is supported; any other value raises `ValueError`. One of: "qn". Default: `"qn"`. -/
+  /-- Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers only; the 'lbfgs' fit draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError. One of: "lbfgs". Default: `"lbfgs"`. -/
   solver : Arg := .unset
+  /-- Maximum number of solver iterations. Default: `100`. -/
+  maxIter : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed. Default: `0`. -/
+  verbose : Arg := .unset
+  /-- When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros. Default: `false`. -/
+  warmStart : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Default: `50`. -/
+  linesearchMaxIter : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
@@ -2844,7 +2877,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("penalty", p.penalty), ("tol", p.tol), ("C", p.C), ("fit_intercept", p.fitIntercept), ("class_weight", p.classWeight), ("max_iter", p.maxIter), ("linesearch_max_iter", p.linesearchMaxIter), ("l1_ratio", p.l1Ratio), ("solver", p.solver), ("numeric_mode", p.numericMode), ("device", p.device)]
+  #[("penalty", p.penalty), ("C", p.C), ("l1_ratio", p.l1Ratio), ("dual", p.dual), ("tol", p.tol), ("fit_intercept", p.fitIntercept), ("intercept_scaling", p.interceptScaling), ("class_weight", p.classWeight), ("random_state", p.randomState), ("solver", p.solver), ("max_iter", p.maxIter), ("verbose", p.verbose), ("warm_start", p.warmStart), ("n_jobs", p.nJobs), ("linesearch_max_iter", p.linesearchMaxIter), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new LogisticRegression "LogisticRegression"
 

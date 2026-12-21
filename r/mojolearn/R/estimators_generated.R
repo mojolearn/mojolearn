@@ -119,6 +119,8 @@
 # LEFT: SLearner.fit: Python's positional keywords (y, T) are given by name in R
 # LEFT: TLearner.fit: Python's positional keywords (y, T) are given by name in R
 # LEFT: XLearner.fit: Python's positional keywords (y, T) are given by name in R
+# LEFT: ElasticNet.fit: Python's positional keywords (X, y, sample_weight, check_input) are given by name in R
+# LEFT: Lasso.fit: Python's positional keywords (X, y, sample_weight, check_input) are given by name in R
 # LEFT: FeatureUnion.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: ColumnTransformer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: GaussianCopula.rvs: Python's positional keywords (nobs, args, random_state) are given by name in R
@@ -476,18 +478,18 @@
 # LEFT: DistributedProgram.join: Python's positional keywords (address, shards) are given by name in R
 # LEFT: ReferenceShardedNeighbors.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
 # LEFT: Pipeline.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
-# LEFT: PLSRegression.fit: Python's positional keywords (X, y, Y) are given by name in R
+# LEFT: PLSRegression.fit: Python's positional keywords (X, y) are given by name in R
 # LEFT: PLSRegression.predict: Python's positional keywords (copy) are given by name in R
-# LEFT: PLSRegression.transform: Python's positional keywords (X, y, Y, copy) are given by name in R
-# LEFT: PLSRegression.inverse_transform: Python's positional keywords (X, y, Y) are given by name in R
+# LEFT: PLSRegression.transform: Python's positional keywords (X, y, copy) are given by name in R
+# LEFT: PLSRegression.inverse_transform: Python's positional keywords (X, y) are given by name in R
 # LEFT: PLSRegression.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: PLSCanonical.predict: Python's positional keywords (copy) are given by name in R
-# LEFT: PLSCanonical.transform: Python's positional keywords (X, y, Y, copy) are given by name in R
-# LEFT: PLSCanonical.inverse_transform: Python's positional keywords (X, y, Y) are given by name in R
+# LEFT: PLSCanonical.transform: Python's positional keywords (X, y, copy) are given by name in R
+# LEFT: PLSCanonical.inverse_transform: Python's positional keywords (X, y) are given by name in R
 # LEFT: PLSCanonical.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: CCA.predict: Python's positional keywords (copy) are given by name in R
-# LEFT: CCA.transform: Python's positional keywords (X, y, Y, copy) are given by name in R
-# LEFT: CCA.inverse_transform: Python's positional keywords (X, y, Y) are given by name in R
+# LEFT: CCA.transform: Python's positional keywords (X, y, copy) are given by name in R
+# LEFT: CCA.inverse_transform: Python's positional keywords (X, y) are given by name in R
 # LEFT: CCA.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: RobustScaler.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: MaxAbsScaler.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
@@ -592,6 +594,12 @@
 # LEFT: RNNClassifier.hidden_sequence: Python's positional keywords (lengths, h_0, c_0) are given by name in R
 # LEFT: RNNClassifier.step: Python's positional keywords (state, lengths) are given by name in R
 # LEFT: RNNClassifier.load_state_dict: Python's positional keywords (state) are given by name in R
+# LEFT: SGDClassifier.fit: Python's positional keywords (X, y, coef_init, intercept_init, sample_weight) are given by name in R
+# LEFT: SGDRegressor.fit: Python's positional keywords (X, y, coef_init, intercept_init, sample_weight) are given by name in R
+# LEFT: Perceptron.fit: Python's positional keywords (X, y, coef_init, intercept_init, sample_weight) are given by name in R
+# LEFT: PassiveAggressiveClassifier.fit: Python's positional keywords (X, y, coef_init, intercept_init) are given by name in R
+# LEFT: PassiveAggressiveRegressor.fit: Python's positional keywords (X, y, coef_init, intercept_init) are given by name in R
+# LEFT: SGDOneClassSVM.fit: Python's positional keywords (X, y, coef_init, offset_init, sample_weight) are given by name in R
 # LEFT: Pelt.predict: Python's positional keywords (pen) are given by name in R
 # LEFT: Pelt.fit_predict: Python's positional keywords (pen) are given by name in R
 # LEFT: WaveletPacket.get_level: Python's positional keywords (level, order, decompose) are given by name in R
@@ -694,6 +702,8 @@
 # LEFT: AlternatingLeastSquares.recommend: Python's positional keywords (userid, user_items, N, filter_already_liked_items, filter_items) are given by name in R
 # LEFT: AlternatingLeastSquares.similar_items: Python's positional keywords (itemid, N) are given by name in R
 # LEFT: BayesianRidge.predict: Python's positional keywords (return_std) are given by name in R
+# LEFT: Lars.fit: Python's positional keywords (X, y, Xy) are given by name in R
+# LEFT: LassoLars.fit: Python's positional keywords (X, y, Xy) are given by name in R
 # LEFT: IsotonicRegression.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: LocalOutlierFactor.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
 # LEFT: LocalOutlierFactor.kneighbors_graph: Python's positional keywords (n_neighbors, mode) are given by name in R
@@ -704,7 +714,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "776765880862964402"
+.ml_schema_hash <- "622076306309663840"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -809,10 +819,10 @@
     readings = c(models = "hook", cate_models = "hook", propensity_model = "hook")),
   ElasticNet = list(r_class = "mojolearn_elastic_net", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CD",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_", "input_copied_", "fortran_copied_")),
+    attributes = c("coef_", "intercept_", "n_iter_", "dual_gap_", "n_features_in_", "input_copied_", "fortran_copied_")),
   Lasso = list(r_class = "mojolearn_lasso", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CD",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_", "input_copied_", "fortran_copied_")),
+    attributes = c("coef_", "intercept_", "n_iter_", "dual_gap_", "n_features_in_", "input_copied_", "fortran_copied_")),
   Cholesky = list(r_class = "mojolearn_cholesky", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CHOLESKY",
     methods = list(fit = list(output = "self", shape = NULL), solve = list(output = "rows", shape = "[n,r]", xform = TRUE), profile_jitter = list(output = "scalar", shape = NULL, query = 65L)),
     attributes = c("L_", "n_", "info_", "nb_", "logdet_", "jitter_")),
@@ -1246,7 +1256,7 @@
     attributes = c("coef_", "intercept_", "n_features_in_", "input_copied_")),
   Ridge = list(r_class = "mojolearn_ridge", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "solver_", "n_features_in_", "input_copied_")),
+    attributes = c("coef_", "intercept_", "solver_", "n_iter_", "n_features_in_", "input_copied_")),
   LinearSVC = list(r_class = "mojolearn_linear_svc", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "LINEAR_SVM",
     methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "classes_", "n_features_in_", "input_copied_")),
@@ -1418,7 +1428,7 @@
     attributes = c("classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "_w", "_bias", "n_features_in_", "numeric_mode_")),
   ComplementNB = list(r_class = "mojolearn_complement_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NAIVE_BAYES",
     methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
-    attributes = c("classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_log_prob_", "n_features_in_", "numeric_mode_")),
+    attributes = c("classes_", "class_count_", "class_log_prior_", "feature_count_", "feature_all_", "feature_log_prob_", "n_features_in_", "numeric_mode_")),
   CategoricalNB = list(r_class = "mojolearn_categorical_nb", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NAIVE_BAYES",
     methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), predict_log_proba = list(output = "rows", shape = "[n,k]", query = 1L), predict_joint_log_proba = list(output = "rows", shape = "[n,k]", query = 2L), score = list(output = "scalar", shape = NULL)),
     attributes = c("classes_", "class_count_", "class_log_prior_", "category_count_", "feature_log_prob_", "n_categories_", "n_features_in_", "numeric_mode_")),
@@ -1896,22 +1906,22 @@
     attributes = c("classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"),
     readings = c(lr_schedule = "hook")),
   SGDClassifier = list(r_class = "mojolearn_sgd_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
-    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "coef_init", "intercept_init", "sample_weight"), arrays = list(list(name = "coef_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "intercept_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_")),
   SGDRegressor = list(r_class = "mojolearn_sgd_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "coef_init", "intercept_init", "sample_weight"), arrays = list(list(name = "coef_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "intercept_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_")),
   Perceptron = list(r_class = "mojolearn_perceptron", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
-    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "coef_init", "intercept_init", "sample_weight"), arrays = list(list(name = "coef_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "intercept_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_")),
   PassiveAggressiveClassifier = list(r_class = "mojolearn_passive_aggressive_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
-    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "coef_init", "intercept_init"), arrays = list(list(name = "coef_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "intercept_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "classes_", "n_features_in_")),
   PassiveAggressiveRegressor = list(r_class = "mojolearn_passive_aggressive_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "coef_init", "intercept_init"), arrays = list(list(name = "coef_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "intercept_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "t_", "fit_loop_", "n_features_in_")),
   SGDOneClassSVM = list(r_class = "mojolearn_sgd_one_class_svm", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SGD",
-    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y", "coef_init", "offset_init", "sample_weight"), unused = c("y"), arrays = list(list(name = "coef_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE), list(name = "offset_init", dtypes = c("F32", "F64"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), partial_fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), score_samples = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]")),
     attributes = c("coef_", "offset_", "n_iter_", "t_", "fit_loop_", "n_features_in_")),
   Pelt = list(r_class = "mojolearn_pelt", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SIGNAL",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "result", shape = NULL, call = "result"), fit_predict = list(output = "result", shape = NULL, fit = "output", call = "result")),
@@ -2143,37 +2153,37 @@
     attributes = c("coef_", "intercept_", "scale_", "n_iter_", "outliers_", "n_features_in_")),
   BayesianRidge = list(r_class = "mojolearn_bayesian_ridge", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_std = list(output = "rows", shape = "[n]", call = "result"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "n_features_in_", "X_offset_", "sigma_", "posterior_factor_", "X_scale_")),
+    attributes = c("coef_", "intercept_", "alpha_", "lambda_", "n_iter_", "scores_", "n_features_in_", "X_offset_", "sigma_", "posterior_factor_", "X_scale_")),
   ARDRegression = list(r_class = "mojolearn_ard_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "lambda_", "sigma_", "X_offset_", "X_scale_")),
+    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "scores_", "n_features_in_", "lambda_", "sigma_", "X_offset_", "X_scale_")),
   Lars = list(r_class = "mojolearn_lars", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_")),
+    attributes = c("coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_", "alphas_", "coef_path_")),
   LassoLars = list(r_class = "mojolearn_lasso_lars", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_")),
+    attributes = c("coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_", "alphas_", "coef_path_")),
   QuantileRegressor = list(r_class = "mojolearn_quantile_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "n_iter_", "n_features_in_")),
   RidgeClassifier = list(r_class = "mojolearn_ridge_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "classes_", "n_features_in_")),
+    attributes = c("coef_", "intercept_", "classes_", "n_features_in_", "n_iter_", "solver_")),
   RidgeCV = list(r_class = "mojolearn_ridge_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "alpha_", "best_score_", "n_features_in_", "cv_results_"),
     readings = c(cv = "cv")),
   LassoCV = list(r_class = "mojolearn_lasso_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "alphas_", "mse_path_"),
+    attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "alphas_", "mse_path_", "dual_gap_"),
     readings = c(cv = "cv")),
   ElasticNetCV = list(r_class = "mojolearn_elastic_net_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "alpha_", "l1_ratio_", "n_iter_", "n_features_in_", "alphas_", "mse_path_"),
+    attributes = c("coef_", "intercept_", "alpha_", "l1_ratio_", "n_iter_", "n_features_in_", "alphas_", "mse_path_", "dual_gap_"),
     readings = c(cv = "cv")),
   LogisticRegressionCV = list(r_class = "mojolearn_logistic_regression_cv", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
-    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "Cs_"),
+    methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "coefs_paths_", "Cs_", "l1_ratio_", "l1_ratios_"),
     readings = c(cv = "cv")),
   IsotonicRegression = list(r_class = "mojolearn_isotonic_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names"), fit_transform = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
@@ -2324,13 +2334,13 @@ x_learner <- function(..., models = NULL, cate_models = NULL, propensity_model =
 }
 
 # elastic_net: Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent. (man/elastic_net.Rd)
-elastic_net <- function(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE, warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL) {
-  .ml_model("ElasticNet", c(list(alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode)[c(!missing(alpha), !missing(l1_ratio), !missing(fit_intercept), !missing(max_iter), !missing(tol), !missing(solver), !missing(selection), !missing(precompute), !missing(copy_X), !missing(warm_start), !missing(positive), !missing(random_state), !missing(numeric_mode))], .ml_extra("elastic_net", 1L, ...)))
+elastic_net <- function(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, precompute = FALSE, max_iter = 1000, copy_X = TRUE, tol = 0.0001, warm_start = FALSE, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL) {
+  .ml_model("ElasticNet", c(list(alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, copy_X = copy_X, tol = tol, warm_start = warm_start, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode)[c(!missing(alpha), !missing(l1_ratio), !missing(fit_intercept), !missing(precompute), !missing(max_iter), !missing(copy_X), !missing(tol), !missing(warm_start), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode))], .ml_extra("elastic_net", 1L, ...)))
 }
 
 # lasso: Linear regression with an l1 penalty, fitted by coordinate descent. (man/lasso.Rd)
-lasso <- function(alpha = 1.0, ..., fit_intercept = TRUE, max_iter = 1000, tol = 0.001, solver = "auto", selection = "cyclic", precompute = FALSE, copy_X = TRUE, warm_start = FALSE, positive = FALSE, random_state = NULL, numeric_mode = NULL) {
-  .ml_model("Lasso", c(list(alpha = alpha, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode)[c(!missing(alpha), !missing(fit_intercept), !missing(max_iter), !missing(tol), !missing(solver), !missing(selection), !missing(precompute), !missing(copy_X), !missing(warm_start), !missing(positive), !missing(random_state), !missing(numeric_mode))], .ml_extra("lasso", 1L, ...)))
+lasso <- function(alpha = 1.0, ..., fit_intercept = TRUE, precompute = FALSE, copy_X = TRUE, max_iter = 1000, tol = 0.0001, warm_start = FALSE, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL) {
+  .ml_model("Lasso", c(list(alpha = alpha, fit_intercept = fit_intercept, precompute = precompute, copy_X = copy_X, max_iter = max_iter, tol = tol, warm_start = warm_start, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode)[c(!missing(alpha), !missing(fit_intercept), !missing(precompute), !missing(copy_X), !missing(max_iter), !missing(tol), !missing(warm_start), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode))], .ml_extra("lasso", 1L, ...)))
 }
 
 # cholesky: Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves. (man/cholesky.Rd)
@@ -2589,7 +2599,7 @@ one_vs_rest_classifier <- function(estimator, ..., n_jobs = NULL, verbose = 0, n
 }
 
 # calibrated_classifier_cv: Calibrate a classifier's probabilities with cross-validation. (man/calibrated_classifier_cv.Rd)
-calibrated_classifier_cv <- function(estimator = NULL, ..., method = "sigmoid", cv = NULL, n_jobs = NULL, ensemble = TRUE, numeric_mode = NULL, device = NULL) {
+calibrated_classifier_cv <- function(estimator = NULL, ..., method = "sigmoid", cv = NULL, n_jobs = NULL, ensemble = "auto", numeric_mode = NULL, device = NULL) {
   .ml_model("CalibratedClassifierCV", c(list(estimator = estimator, method = method, cv = cv, n_jobs = n_jobs, ensemble = ensemble, numeric_mode = numeric_mode, device = device)[c(!missing(estimator), !missing(method), !missing(cv), !missing(n_jobs), !missing(ensemble), !missing(numeric_mode), !missing(device))], .ml_extra("calibrated_classifier_cv", 1L, ...)))
 }
 
@@ -2922,8 +2932,8 @@ rbf_sampler <- function(gamma = 1.0, n_components = 100, random_state = 0, ..., 
 }
 
 # kernel_ridge: Kernel ridge regression. (man/kernel_ridge.Rd)
-kernel_ridge <- function(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, ..., numeric_mode = NULL, device = NULL) {
-  .ml_model("KernelRidge", c(list(alpha = alpha, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, numeric_mode = numeric_mode, device = device)[c(!missing(alpha), !missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(numeric_mode), !missing(device))], .ml_extra("kernel_ridge", 5L, ...)))
+kernel_ridge <- function(alpha = 1.0, ..., kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, kernel_params = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("KernelRidge", c(list(alpha = alpha, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, numeric_mode = numeric_mode, device = device)[c(!missing(alpha), !missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(kernel_params), !missing(numeric_mode), !missing(device))], .ml_extra("kernel_ridge", 1L, ...)))
 }
 
 # svc: C-support vector classification. (man/svc.Rd)
@@ -2942,13 +2952,13 @@ k_means <- function(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 3
 }
 
 # linear_regression: Ordinary least squares linear regression. (man/linear_regression.Rd)
-linear_regression <- function(..., fit_intercept = TRUE, numeric_mode = NULL, device = NULL) {
-  .ml_model("LinearRegression", c(list(fit_intercept = fit_intercept, numeric_mode = numeric_mode, device = device)[c(!missing(fit_intercept), !missing(numeric_mode), !missing(device))], .ml_extra("linear_regression", 0L, ...)))
+linear_regression <- function(..., fit_intercept = TRUE, copy_X = TRUE, tol = 1e-06, n_jobs = NULL, positive = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("LinearRegression", c(list(fit_intercept = fit_intercept, copy_X = copy_X, tol = tol, n_jobs = n_jobs, positive = positive, numeric_mode = numeric_mode, device = device)[c(!missing(fit_intercept), !missing(copy_X), !missing(tol), !missing(n_jobs), !missing(positive), !missing(numeric_mode), !missing(device))], .ml_extra("linear_regression", 0L, ...)))
 }
 
 # ridge: Linear least squares with l2 regularization. (man/ridge.Rd)
-ridge <- function(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, normalize = FALSE, numeric_mode = NULL, device = NULL) {
-  .ml_model("Ridge", c(list(alpha = alpha, solver = solver, fit_intercept = fit_intercept, normalize = normalize, numeric_mode = numeric_mode, device = device)[c(!missing(alpha), !missing(solver), !missing(fit_intercept), !missing(normalize), !missing(numeric_mode), !missing(device))], .ml_extra("ridge", 1L, ...)))
+ridge <- function(alpha = 1.0, ..., fit_intercept = TRUE, copy_X = TRUE, max_iter = NULL, tol = 0.0001, solver = "auto", positive = FALSE, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("Ridge", c(list(alpha = alpha, fit_intercept = fit_intercept, copy_X = copy_X, max_iter = max_iter, tol = tol, solver = solver, positive = positive, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(alpha), !missing(fit_intercept), !missing(copy_X), !missing(max_iter), !missing(tol), !missing(solver), !missing(positive), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("ridge", 1L, ...)))
 }
 
 # linear_svc: Linear support vector classification. (man/linear_svc.Rd)
@@ -3107,8 +3117,8 @@ token_batches <- function(tokens_dir, batch, length) {
 }
 
 # logistic_regression: Logistic regression classifier, solved by a quasi-Newton method. (man/logistic_regression.Rd)
-logistic_regression <- function(penalty = "l2", ..., tol = 0.0001, C = 1.0, fit_intercept = TRUE, class_weight = NULL, max_iter = 1000, linesearch_max_iter = 50, l1_ratio = NULL, solver = "qn", numeric_mode = NULL, device = NULL) {
-  .ml_model("LogisticRegression", c(list(penalty = penalty, tol = tol, C = C, fit_intercept = fit_intercept, class_weight = class_weight, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, l1_ratio = l1_ratio, solver = solver, numeric_mode = numeric_mode, device = device)[c(!missing(penalty), !missing(tol), !missing(C), !missing(fit_intercept), !missing(class_weight), !missing(max_iter), !missing(linesearch_max_iter), !missing(l1_ratio), !missing(solver), !missing(numeric_mode), !missing(device))], .ml_extra("logistic_regression", 1L, ...)))
+logistic_regression <- function(penalty = "deprecated", ..., C = 1.0, l1_ratio = 0.0, dual = FALSE, tol = 0.0001, fit_intercept = TRUE, intercept_scaling = 1, class_weight = NULL, random_state = NULL, solver = "lbfgs", max_iter = 100, verbose = 0, warm_start = FALSE, n_jobs = NULL, linesearch_max_iter = 50, numeric_mode = NULL, device = NULL) {
+  .ml_model("LogisticRegression", c(list(penalty = penalty, C = C, l1_ratio = l1_ratio, dual = dual, tol = tol, fit_intercept = fit_intercept, intercept_scaling = intercept_scaling, class_weight = class_weight, random_state = random_state, solver = solver, max_iter = max_iter, verbose = verbose, warm_start = warm_start, n_jobs = n_jobs, linesearch_max_iter = linesearch_max_iter, numeric_mode = numeric_mode, device = device)[c(!missing(penalty), !missing(C), !missing(l1_ratio), !missing(dual), !missing(tol), !missing(fit_intercept), !missing(intercept_scaling), !missing(class_weight), !missing(random_state), !missing(solver), !missing(max_iter), !missing(verbose), !missing(warm_start), !missing(n_jobs), !missing(linesearch_max_iter), !missing(numeric_mode), !missing(device))], .ml_extra("logistic_regression", 1L, ...)))
 }
 
 # qn_regressor: Linear regression on the squared or absolute loss, solved by a quasi-Newton method. (man/qn_regressor.Rd)
@@ -3889,13 +3899,13 @@ rnn_classifier <- function(hidden_size = 16, num_layers = 1, optimizer = "adam",
 }
 
 # sgd_classifier: Linear classifier fitted by stochastic gradient descent. (man/sgd_classifier.Rd)
-sgd_classifier <- function(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1, random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5, early_stopping = FALSE, n_iter_no_change = 5, class_weight = NULL, average = FALSE, warm_start = FALSE, batch_size = "auto", verbose = 0, n_jobs = NULL, numeric_mode = NULL, device = NULL) {
-  .ml_model("SGDClassifier", c(list(loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, n_iter_no_change = n_iter_no_change, class_weight = class_weight, average = average, warm_start = warm_start, batch_size = batch_size, verbose = verbose, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(loss), !missing(penalty), !missing(alpha), !missing(l1_ratio), !missing(fit_intercept), !missing(max_iter), !missing(tol), !missing(shuffle), !missing(epsilon), !missing(random_state), !missing(learning_rate), !missing(eta0), !missing(power_t), !missing(early_stopping), !missing(n_iter_no_change), !missing(class_weight), !missing(average), !missing(warm_start), !missing(batch_size), !missing(verbose), !missing(n_jobs), !missing(numeric_mode), !missing(device))], .ml_extra("sgd_classifier", 1L, ...)))
+sgd_classifier <- function(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, epsilon = 0.1, n_jobs = NULL, random_state = NULL, learning_rate = "optimal", eta0 = 0.01, power_t = 0.5, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5, class_weight = NULL, warm_start = FALSE, average = FALSE, batch_size = "auto", numeric_mode = NULL, device = NULL) {
+  .ml_model("SGDClassifier", c(list(loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, verbose = verbose, epsilon = epsilon, n_jobs = n_jobs, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, class_weight = class_weight, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode, device = device)[c(!missing(loss), !missing(penalty), !missing(alpha), !missing(l1_ratio), !missing(fit_intercept), !missing(max_iter), !missing(tol), !missing(shuffle), !missing(verbose), !missing(epsilon), !missing(n_jobs), !missing(random_state), !missing(learning_rate), !missing(eta0), !missing(power_t), !missing(early_stopping), !missing(validation_fraction), !missing(n_iter_no_change), !missing(class_weight), !missing(warm_start), !missing(average), !missing(batch_size), !missing(numeric_mode), !missing(device))], .ml_extra("sgd_classifier", 1L, ...)))
 }
 
 # sgd_regressor: Linear regressor fitted by stochastic gradient descent. (man/sgd_regressor.Rd)
-sgd_regressor <- function(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, epsilon = 0.1, random_state = NULL, learning_rate = "invscaling", eta0 = 0.01, power_t = 0.25, early_stopping = FALSE, n_iter_no_change = 5, average = FALSE, warm_start = FALSE, batch_size = "auto", verbose = 0, numeric_mode = NULL, device = NULL) {
-  .ml_model("SGDRegressor", c(list(loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, n_iter_no_change = n_iter_no_change, average = average, warm_start = warm_start, batch_size = batch_size, verbose = verbose, numeric_mode = numeric_mode, device = device)[c(!missing(loss), !missing(penalty), !missing(alpha), !missing(l1_ratio), !missing(fit_intercept), !missing(max_iter), !missing(tol), !missing(shuffle), !missing(epsilon), !missing(random_state), !missing(learning_rate), !missing(eta0), !missing(power_t), !missing(early_stopping), !missing(n_iter_no_change), !missing(average), !missing(warm_start), !missing(batch_size), !missing(verbose), !missing(numeric_mode), !missing(device))], .ml_extra("sgd_regressor", 1L, ...)))
+sgd_regressor <- function(loss = "squared_error", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0.15, fit_intercept = TRUE, max_iter = 1000, tol = 0.001, shuffle = TRUE, verbose = 0, epsilon = 0.1, random_state = NULL, learning_rate = "invscaling", eta0 = 0.01, power_t = 0.25, early_stopping = FALSE, validation_fraction = 0.1, n_iter_no_change = 5, warm_start = FALSE, average = FALSE, batch_size = "auto", numeric_mode = NULL, device = NULL) {
+  .ml_model("SGDRegressor", c(list(loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, verbose = verbose, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode, device = device)[c(!missing(loss), !missing(penalty), !missing(alpha), !missing(l1_ratio), !missing(fit_intercept), !missing(max_iter), !missing(tol), !missing(shuffle), !missing(verbose), !missing(epsilon), !missing(random_state), !missing(learning_rate), !missing(eta0), !missing(power_t), !missing(early_stopping), !missing(validation_fraction), !missing(n_iter_no_change), !missing(warm_start), !missing(average), !missing(batch_size), !missing(numeric_mode), !missing(device))], .ml_extra("sgd_regressor", 1L, ...)))
 }
 
 # perceptron: The perceptron: a linear classifier updated on its mistakes. (man/perceptron.Rd)
@@ -4325,18 +4335,18 @@ ridge_cv <- function(alphas = c(0.1, 1.0, 10.0), ..., fit_intercept = TRUE, scor
 }
 
 # lasso_cv: Lasso with the penalty chosen by cross-validation along a regularization path. (man/lasso_cv.Rd)
-lasso_cv <- function(..., eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, copy_X = TRUE, cv = NULL, verbose = FALSE, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL) {
-  .ml_model("LassoCV", c(list(eps = eps, n_alphas = n_alphas, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, copy_X = copy_X, cv = cv, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device)[c(!missing(eps), !missing(n_alphas), !missing(alphas), !missing(fit_intercept), !missing(precompute), !missing(max_iter), !missing(tol), !missing(copy_X), !missing(cv), !missing(verbose), !missing(n_jobs), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode), !missing(device))], .ml_extra("lasso_cv", 0L, ...)))
+lasso_cv <- function(..., eps = 0.001, alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, copy_X = TRUE, cv = NULL, verbose = FALSE, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL) {
+  .ml_model("LassoCV", c(list(eps = eps, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, copy_X = copy_X, cv = cv, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device)[c(!missing(eps), !missing(alphas), !missing(fit_intercept), !missing(precompute), !missing(max_iter), !missing(tol), !missing(copy_X), !missing(cv), !missing(verbose), !missing(n_jobs), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode), !missing(device))], .ml_extra("lasso_cv", 0L, ...)))
 }
 
 # elastic_net_cv: Elastic net with the penalty chosen by cross-validation along a regularization path. (man/elastic_net_cv.Rd)
-elastic_net_cv <- function(..., l1_ratio = 0.5, eps = 0.001, n_alphas = "deprecated", alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, cv = NULL, copy_X = TRUE, verbose = 0, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL) {
-  .ml_model("ElasticNetCV", c(list(l1_ratio = l1_ratio, eps = eps, n_alphas = n_alphas, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, cv = cv, copy_X = copy_X, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device)[c(!missing(l1_ratio), !missing(eps), !missing(n_alphas), !missing(alphas), !missing(fit_intercept), !missing(precompute), !missing(max_iter), !missing(tol), !missing(cv), !missing(copy_X), !missing(verbose), !missing(n_jobs), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode), !missing(device))], .ml_extra("elastic_net_cv", 0L, ...)))
+elastic_net_cv <- function(..., l1_ratio = 0.5, eps = 0.001, alphas = 100, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, tol = 0.0001, cv = NULL, copy_X = TRUE, verbose = 0, n_jobs = NULL, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, device = NULL) {
+  .ml_model("ElasticNetCV", c(list(l1_ratio = l1_ratio, eps = eps, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, cv = cv, copy_X = copy_X, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device)[c(!missing(l1_ratio), !missing(eps), !missing(alphas), !missing(fit_intercept), !missing(precompute), !missing(max_iter), !missing(tol), !missing(cv), !missing(copy_X), !missing(verbose), !missing(n_jobs), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode), !missing(device))], .ml_extra("elastic_net_cv", 0L, ...)))
 }
 
 # logistic_regression_cv: Logistic regression with the regularization chosen by cross-validation. (man/logistic_regression_cv.Rd)
-logistic_regression_cv <- function(..., Cs = 10, fit_intercept = TRUE, cv = NULL, dual = FALSE, penalty = "l2", scoring = NULL, solver = "lbfgs", tol = 0.0001, max_iter = 100, class_weight = NULL, n_jobs = NULL, verbose = 0, refit = TRUE, intercept_scaling = 1.0, random_state = NULL, l1_ratios = NULL, numeric_mode = NULL, device = NULL) {
-  .ml_model("LogisticRegressionCV", c(list(Cs = Cs, fit_intercept = fit_intercept, cv = cv, dual = dual, penalty = penalty, scoring = scoring, solver = solver, tol = tol, max_iter = max_iter, class_weight = class_weight, n_jobs = n_jobs, verbose = verbose, refit = refit, intercept_scaling = intercept_scaling, random_state = random_state, l1_ratios = l1_ratios, numeric_mode = numeric_mode, device = device)[c(!missing(Cs), !missing(fit_intercept), !missing(cv), !missing(dual), !missing(penalty), !missing(scoring), !missing(solver), !missing(tol), !missing(max_iter), !missing(class_weight), !missing(n_jobs), !missing(verbose), !missing(refit), !missing(intercept_scaling), !missing(random_state), !missing(l1_ratios), !missing(numeric_mode), !missing(device))], .ml_extra("logistic_regression_cv", 0L, ...)))
+logistic_regression_cv <- function(..., Cs = 10, l1_ratios = "warn", fit_intercept = TRUE, cv = NULL, dual = FALSE, penalty = "deprecated", scoring = "warn", solver = "lbfgs", tol = 0.0001, max_iter = 100, class_weight = NULL, n_jobs = NULL, verbose = 0, refit = TRUE, intercept_scaling = 1.0, random_state = NULL, use_legacy_attributes = "warn", numeric_mode = NULL, device = NULL) {
+  .ml_model("LogisticRegressionCV", c(list(Cs = Cs, l1_ratios = l1_ratios, fit_intercept = fit_intercept, cv = cv, dual = dual, penalty = penalty, scoring = scoring, solver = solver, tol = tol, max_iter = max_iter, class_weight = class_weight, n_jobs = n_jobs, verbose = verbose, refit = refit, intercept_scaling = intercept_scaling, random_state = random_state, use_legacy_attributes = use_legacy_attributes, numeric_mode = numeric_mode, device = device)[c(!missing(Cs), !missing(l1_ratios), !missing(fit_intercept), !missing(cv), !missing(dual), !missing(penalty), !missing(scoring), !missing(solver), !missing(tol), !missing(max_iter), !missing(class_weight), !missing(n_jobs), !missing(verbose), !missing(refit), !missing(intercept_scaling), !missing(random_state), !missing(use_legacy_attributes), !missing(numeric_mode), !missing(device))], .ml_extra("logistic_regression_cv", 0L, ...)))
 }
 
 # isotonic_regression: Isotonic (monotonic) regression of one feature. (man/isotonic_regression.Rd)

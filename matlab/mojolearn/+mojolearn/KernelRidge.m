@@ -11,6 +11,7 @@ classdef KernelRidge < mojolearn.Model
 %     gamma: Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2') (float|None, default null).
 %     degree: Degree of the 'poly' kernel (int, default 3).
 %     coef0: Independent term of the 'poly' and 'sigmoid' kernels (float, default 1.0).
+%     kernel_params: Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0 (dict|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): dual_coef_, X_fit_, info_, n_features_in_, n_targets_
