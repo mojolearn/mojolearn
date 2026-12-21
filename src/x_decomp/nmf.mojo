@@ -21,7 +21,7 @@ from x_decomp.cells import F32Ptr, add, div0, mul, sqrt0, sub
 from std.math import sqrt
 from x_decomp.exec_trait import Exec
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
-from core.member_history import history_at
+from core.fit_history import history_at
 from x_decomp.kit import (
     Kit, Mat, OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_MUZ, OP_RECIP,
     OP_MINS, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye, mat_from, mat_rows, mat_t,

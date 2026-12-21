@@ -40,7 +40,7 @@ from x_cluster.flowsom_bodies import fs_draw, fs_sched, fs_sums_words, fs_moment
 from x_cluster.flowsom_api import FlowsomResult, FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN
 from x_cluster.minibatch import mb_fold_scratch
 from cluster.plus_plus_cells import FM_VAL
-from core.member_history import history_at
+from core.fit_history import history_at
 
 comptime FS_RADIUS_QUANTILE = 0.67
 comptime FS_SALT_INIT = UInt64(0x494E4954534F4D31)

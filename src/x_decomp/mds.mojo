@@ -17,7 +17,7 @@ run. The final normalized stress stays float64 (read once per start)."""
 from std.math import sqrt
 from x_decomp.cells import F32Ptr, I32Ptr, div0, mul, sqrt0, sub
 from x_decomp.exec_trait import Exec
-from core.member_history import history_at
+from core.fit_history import history_at
 from x_decomp.kit import (
     Kit, Mat, OP_ADD, OP_DIV, OP_FMA, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye,
     mat_from, mat_rows, mat_t,

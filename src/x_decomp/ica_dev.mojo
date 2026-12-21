@@ -9,7 +9,7 @@ eigenvalue, a norm, a convergence limit) is one word home where Python read
 it. GPU binding only."""
 from x_decomp.cells import F32Ptr
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
-from core.member_history import history_at
+from core.fit_history import history_at
 from x_decomp.ica import ICA_F32_EPS, ICA_FLT_MIN, _recip_or0
 from x_decomp.kit import (
     Mat, OP_ABS, OP_ADDS, OP_CUBE, OP_CUBEP, OP_EXPG, OP_EXPGP, OP_MAXS, OP_MUL, OP_ONEMSQ, OP_RECIP,

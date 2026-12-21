@@ -169,7 +169,7 @@ from checks.numerics import ftz, identical_mul_add, identical_sqrt, identical_lo
 from cluster.plus_plus_cells import FPtr, kmeans_plusplus_host_centers  # lane w520-s3a: the one k-means++ body
 from cluster.impl.detail.host_rng import HostRng
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
-from core.member_history import history_at
+from core.fit_history import history_at
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32
 from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value

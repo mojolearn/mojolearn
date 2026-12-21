@@ -41,7 +41,7 @@ from std.math import isinf, isnan
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
-from core.member_history import history_at
+from core.fit_history import history_at
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_DCONV
 # `dconv_applies` and `dconv_run` (glm/impl/qn/qn_dconv.mojo, fast-only) are NOT imported at module scope: their
 # imports are function-local, inside `comptime if QN_FAST_DCONV` in `_dconv_applies_arm` / `_dconv_run_arm` below.

@@ -133,7 +133,7 @@
         {"name": "message", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "scipy's message of the status (one str, or a list of B)."},
         {"name": "nit", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Iterations: a scalar or (B,)."},
         {"name": "nfev", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Objective evaluations: a scalar or (B,)."},
-        {"name": "njev", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "when": {"int": 79, "not": 1}, "note": "lane w530-t11 (task T11): scipy's OptimizeResult.njev; both methods evaluate the gradient with every objective evaluation, so it equals nfev (optimize/optimize_fn_entry.mojo `_minimize` PACK)", "doc": "Gradient evaluations, a scalar or (B,): L-BFGS-B and SLSQP only (absent for Nelder-Mead, as in SciPy). Both evaluate the gradient with every objective evaluation, so it equals `nfev`."},
+        {"name": "njev", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "when": {"int": 79, "not": 1}, "doc": "Gradient evaluations, a scalar or (B,): L-BFGS-B and SLSQP only (absent for Nelder-Mead, as in SciPy). Both evaluate the gradient with every objective evaluation, so it equals `nfev`."},
         {"name": "digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["x", "fun", "status", "success", "jac"], "doc": "The digest of the answer (x, fun, status, success, the gradient where answered): 64 hex digits, as mojolearn.digest hashes a value."},
         {"name": "training_digest_", "kind": "data", "dtype": "TEXT", "entry": true, "digest": ["nit", "nfev", "message"], "doc": "The digest of how the solve ran (iterations, evaluations, the message): 64 hex digits."}
       ],
