@@ -314,7 +314,7 @@ def _case_y(lane: VerifyLane) -> Bool:
 
 def _class_index(index: Int) raises -> Int:
     """The schema estimator whose methods a lane's state answers (contract B5 14, lane wire-core3): a NAMED
-    CONSTRUCTOR's entry (SchemaEstimator.constructs >= 0: DistributedIVFIndex.from_index) makes the constructed
+    CONSTRUCTOR's entry (SchemaEstimator.constructs >= 0: CausalLM.load) makes the constructed
     class's state, so its fit, its call and its family are that class's; any other index as given. Once per lane."""
     if index < 0:
         return index

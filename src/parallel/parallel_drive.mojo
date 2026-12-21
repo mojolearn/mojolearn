@@ -4,8 +4,9 @@
 P1b row of section 7): the drivers of the old Python doors (bindings/parallel_public_native_door.mojo,
 bindings/parallel_shard_native_door.mojo, bindings/parallel_forecast_native_door.mojo,
 bindings/parallel_cv_native_door.mojo), Python-free, on the estimator STATES of the C state table. The typed function
-entry of the estimators' `devices` (parallel/parallel_devices_entry.mojo, parallel_devices_shard.mojo; lane w520-d2) and the PARALLEL member (core/parallel_member.mojo) call these bodies; nothing
-here imports an adapter.
+entry of the estimators' `devices` (parallel/parallel_devices_entry.mojo, parallel_devices_shard.mojo; lane w520-d2;
+parallel_devices_kept.mojo, lane w540-p4, which took the bodies of the deleted PARALLEL member) calls these bodies;
+nothing here imports an adapter.
 
 IN C ONE LIBRARY IS ONE COLUMN (spec 5.4): the devices of a call are devices of this library's column, its
 process-lifetime contexts. The old doors ran a worker PROCESS per device; the core runs the same units IN PROCESS:

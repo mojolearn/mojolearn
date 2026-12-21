@@ -849,7 +849,7 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
             and (slot[].kind == CROSS_KIND_TRAINER or slot[].kind == CROSS_KIND_WORKER)):
         # rt4r2-rest (2026-12-08): the digest's weights, by name only (a view of up to n_total words, as the forest's
         # model_sha256 is by name only): the trainer's own, or a Worker's trainer (its own cell, or the named trainer
-        # state resolved once here), forwarded as core/parallel_member.mojo PAR_BLOCK_FOREST forwards its forest
+        # state resolved once here), forwarded as the deleted PARALLEL member's PAR_BLOCK_FOREST forwarded its forest
         var trainer_cell = slot[].cell
         if slot[].kind == CROSS_KIND_WORKER:
             var w = cross_worker_cell(slot[].cell)
