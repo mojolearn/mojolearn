@@ -7,7 +7,8 @@
 linear_svr(..., epsilon = 0.0, tol = 0.0001, C = 1.0, loss = "epsilon_insensitive",
     fit_intercept = TRUE, intercept_scaling = 1.0, dual = "auto", verbose = 0,
     random_state = NULL, max_iter = 1000, penalty = "l2", penalized_intercept = FALSE,
-    linesearch_max_iter = 100, lbfgs_memory = 5, numeric_mode = NULL)
+    linesearch_max_iter = 100, lbfgs_memory = 5, store_history = FALSE,
+    numeric_mode = NULL)
 }
 \arguments{
 \item{epsilon}{Width of the insensitive zone, finite and >= 0 (default 0.0).}
@@ -24,6 +25,7 @@ linear_svr(..., epsilon = 0.0, tol = 0.0001, C = 1.0, loss = "epsilon_insensitiv
 \item{penalized_intercept}{Only False is supported; True raises `NotImplementedError` (default FALSE).}
 \item{linesearch_max_iter}{Maximum number of line-search steps per iteration (default 100).}
 \item{lbfgs_memory}{Number of past updates kept by L-BFGS (default 5).}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

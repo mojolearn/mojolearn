@@ -1,0 +1,2609 @@
+diff --git b/checks/native_tests/rf_device_loop_early_exit_gpu.mojo a/checks/native_tests/rf_device_loop_early_exit_gpu.mojo
+new file mode 100644
+index 0000000000..2482bef374
+--- /dev/null
++++ a/checks/native_tests/rf_device_loop_early_exit_gpu.mojo
+@@ -0,0 +1,265 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
++"""The RF early-exit device loop grows the host queue's tree, bit for bit.
++
++    pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 \
++        -D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT=1 -I . \
++        checks/native_tests/rf_device_loop_early_exit_gpu.mojo
++
++`-D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT` must be set: without the device-loop form both
++fits take the host queue and the comparison proves nothing, so the suite
++refuses to run.
++
++The fixture makes the sampling rounds matter: 16 columns, `max_features`
++0.25 (k = 4, four rounds), and only columns 0-3 carry signal; columns 4-15
++are constant. A node whose round-0 draw is all constant columns finds no
++split and is retried in round 1 (and so on), while a batch whose nodes all
++split in round 0 has nothing to retry, which is where the early exit stops.
++Two builders with the same parameters, seed and tree id grow one tree each:
++one on the host queue (`force_host_queue`), one on the device loop. Every
++node word (column, threshold bits, metric bits, left child, instance count)
++and every leaf value bit must agree.
++"""
++from std.testing import TestSuite
++
++from max.gpu.host import DeviceContext
++from std.memory import bitcast
++
++from ensemble.decisiontree.batched_levelalgo.bins import ClassificationBin
++from ensemble.decisiontree.batched_levelalgo.objectives import (
++    ClassificationObjectiveFunction,
++)
++from ensemble.decisiontree.batched_levelalgo.builder import (
++    Builder,
++    IDN_RF_DEVICE_LOOP_EARLY_EXIT,
++    RF_DEVICE_QUEUE,
++)
++from ensemble.decisiontree.batched_levelalgo.dataset import DatasetView
++from ensemble.decisiontree.batched_levelalgo.quantiles import (
++    compute_quantiles,
++    Quantiles,
++)
++from ensemble.decisiontree.decisiontree import DecisionTreeParams, GINI
++from checks.native_tests.kit import upload_host_into
++
++comptime DT = DType.float32
++comptime LT = DType.int32
++
++comptime N_ROWS = 3000
++comptime N_COLS = 16
++comptime N_INFORMATIVE = 4
++comptime N_CLASSES = 4
++comptime MAX_FEATURES = Float32(0.25)
++
++
++def _hash01(i: Int, j: Int) -> Float32:
++    """A hashed value in [0, 1), distinct per (row, column)."""
++    var h = UInt32(i * 2654435761 + j * 40503 + 17)
++    h ^= h >> 15
++    h = h * UInt32(2246822519)
++    h ^= h >> 13
++    return Float32(Int(h % UInt32(1000))) / Float32(1000.0)
++
++
++struct TreeWords(Movable):
++    var colid: List[Int32]
++    var ques: List[UInt32]
++    var metric: List[UInt32]
++    var left: List[Int64]
++    var count: List[Int32]
++    var leaf: List[UInt32]
++    var loop_round: Int
++
++    def __init__(out self):
++        self.colid = List[Int32]()
++        self.ques = List[UInt32]()
++        self.metric = List[UInt32]()
++        self.left = List[Int64]()
++        self.count = List[Int32]()
++        self.leaf = List[UInt32]()
++        self.loop_round = 0
++
++
++def _grow(ctx: DeviceContext, force_host_queue: Bool) raises -> TreeWords:
++    var params = DecisionTreeParams(
++        max_depth=Int32(8),
++        max_leaves=Int32(-1),
++        max_features=MAX_FEATURES,
++        max_n_bins=Int32(16),
++        min_samples_leaf=Int32(1),
++        min_samples_split=Int32(2),
++        split_criterion=GINI,
++        min_impurity_decrease=Float32(0.0),
++        max_batch_size=Int32(16),
++    )
++
++    # Columns 0-3: hashed values; the class is two thresholds on them plus
++    # a hashed 15% flip, so the tree keeps splitting to depth 8. Columns
++    # 4-15: constant, so no split exists on them and a node that drew only
++    # those is retried in the next sampling round.
++    var hx = ctx.enqueue_create_host_buffer[DT](N_ROWS * N_COLS)
++    var hy = ctx.enqueue_create_host_buffer[LT](N_ROWS)
++    for i in range(N_ROWS):  # fixture setup on the host, not product code
++        for j in range(N_COLS):
++            var v = Float32(1.0)
++            if j < N_INFORMATIVE:
++                v = _hash01(i, j)
++            hx.unsafe_ptr().unsafe_store(j * N_ROWS + i, v)
++        var cls = 0
++        if _hash01(i, 0) + Float32(0.3) * _hash01(i, 2) > Float32(0.6):
++            cls += 1
++        if _hash01(i, 1) - Float32(0.2) * _hash01(i, 3) > Float32(0.4):
++            cls += 2
++        if _hash01(i, 99) < Float32(0.15):
++            cls = (cls + 1) % N_CLASSES
++        hy.unsafe_ptr().unsafe_store(i, Int32(cls))
++    var dx = ctx.enqueue_create_buffer[DT](N_ROWS * N_COLS)
++    upload_host_into[DT](ctx, dx, hx)
++    var dy = ctx.enqueue_create_buffer[LT](N_ROWS)
++    upload_host_into[LT](ctx, dy, hy)
++
++    var hr = ctx.enqueue_create_host_buffer[DType.int32](N_ROWS)
++    for i in range(N_ROWS):
++        hr.unsafe_ptr().unsafe_store(i, Int32(i))
++    var dr = ctx.enqueue_create_buffer[DType.int32](N_ROWS)
++    upload_host_into[DType.int32](ctx, dr, hr)
++
++    var dsw = ctx.enqueue_create_buffer[DT](1)
++    ctx.synchronize()
++
++    var qr = compute_quantiles(
++        ctx, dx, Int(params.max_n_bins), N_ROWS, N_COLS, seed=UInt64(7)
++    )
++    var quantiles = Quantiles[DT](
++        qr.quantiles_array.unsafe_ptr()
++        .unsafe_origin_cast[MutUntrackedOrigin](),
++        qr.n_bins_array.unsafe_ptr()
++        .unsafe_origin_cast[MutUntrackedOrigin](),
++    )
++
++    var dataset = DatasetView[DT, LT](
++        dx.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
++        dy.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
++        dsw.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
++        Int64(N_ROWS),
++        Int64(N_COLS),
++        Int64(1),
++        Int64(N_ROWS),
++        Int32(N_ROWS),
++        Int32(N_COLS),
++        dr.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
++        Int32(N_CLASSES),
++        False,
++        dx.unsafe_ptr()
++        .unsafe_origin_cast[MutUntrackedOrigin]()
++        .unsafe_bitcast[UInt8](),
++        False,
++        False,
++    )
++
++    var builder = Builder[
++        ClassificationObjectiveFunction[DT, LT, ClassificationBin]
++    ](
++        ctx, params, Int32(0), UInt64(42), N_ROWS, N_COLS,
++        Int32(N_CLASSES),
++    )
++    builder.force_host_queue = force_host_queue
++    var tree = builder.train(ctx, dataset, quantiles)
++
++    var words = TreeWords()
++    words.loop_round = builder.loop_round
++    for i in range(len(tree.sparsetree)):
++        ref n = tree.sparsetree[i]
++        words.colid.append(n.ColumnId())
++        words.ques.append(bitcast[DType.uint32](n.QueryValue()))
++        words.metric.append(bitcast[DType.uint32](n.BestMetric()))
++        words.left.append(n.LeftChildId())
++        words.count.append(n.InstanceCount())
++    for i in range(len(tree.vector_leaf)):
++        words.leaf.append(bitcast[DType.uint32](tree.vector_leaf[i]))
++
++    _ = qr^
++    _ = dx^
++    _ = dy^
++    _ = dr^
++    _ = dsw^
++    _ = builder^
++    return words^
++
++
++def _diff_u32(name: String, a: List[UInt32], b: List[UInt32]) raises:
++    if len(a) != len(b):
++        raise Error(name + ": length " + String(len(a)) + " vs " + String(len(b)))
++    for i in range(len(a)):
++        if a[i] != b[i]:
++            raise Error(name + " differs at " + String(i))
++
++
++def _diff_i32(name: String, a: List[Int32], b: List[Int32]) raises:
++    if len(a) != len(b):
++        raise Error(name + ": length " + String(len(a)) + " vs " + String(len(b)))
++    for i in range(len(a)):
++        if a[i] != b[i]:
++            raise Error(name + " differs at " + String(i))
++
++
++def _diff_i64(name: String, a: List[Int64], b: List[Int64]) raises:
++    if len(a) != len(b):
++        raise Error(name + ": length " + String(len(a)) + " vs " + String(len(b)))
++    for i in range(len(a)):
++        if a[i] != b[i]:
++            raise Error(name + " differs at " + String(i))
++
++
++def test_host_queue_equals_device_loop() raises:
++    comptime if not RF_DEVICE_QUEUE:
++        raise Error(
++            "rf_device_loop_early_exit: build with"
++            " -D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT=1; without the device-loop form"
++            " both fits take the host queue and nothing is compared"
++        )
++    var ctx = DeviceContext()
++    var host = _grow(ctx, True)
++    var dev = _grow(ctx, False)
++    if host.loop_round != 0:
++        raise Error("the host-queue fit touched the device loop")
++    comptime if IDN_RF_DEVICE_LOOP_EARLY_EXIT:
++        if dev.loop_round < 1:
++            raise Error(
++                "the device fit did not take the early-exit loop (the"
++                " fixture must have more than one sampling round)"
++            )
++    var splits = 0
++    var deep_cols = 0
++    for i in range(len(host.colid)):
++        if host.colid[i] >= Int32(0):
++            splits += 1
++            if host.colid[i] >= Int32(N_INFORMATIVE):
++                deep_cols += 1
++    if splits < 8:
++        raise Error(
++            "fixture too small: the host tree has only "
++            + String(splits)
++            + " splits"
++        )
++    if deep_cols != 0:
++        raise Error("a split landed on a constant column: fixture is wrong")
++    _diff_i32("colid", host.colid, dev.colid)
++    _diff_u32("quesval bits", host.ques, dev.ques)
++    _diff_u32("best_metric bits", host.metric, dev.metric)
++    _diff_i64("left child", host.left, dev.left)
++    _diff_i32("instance count", host.count, dev.count)
++    _diff_u32("leaf bits", host.leaf, dev.leaf)
++    print(
++        "rf_device_loop_early_exit: OK,",
++        len(host.colid),
++        "nodes,",
++        splits,
++        "splits, identical bits (early exit:",
++        IDN_RF_DEVICE_LOOP_EARLY_EXIT,
++        ")",
++    )
++
++
++def main() raises:
++    TestSuite.discover_tests[__functions_in_module()]().run()
+diff --git b/ensemble/decisiontree/batched_levelalgo/builder.mojo a/ensemble/decisiontree/batched_levelalgo/builder.mojo
+index b4331e45d2..7b3f49f107 100644
+--- b/ensemble/decisiontree/batched_levelalgo/builder.mojo
++++ a/ensemble/decisiontree/batched_levelalgo/builder.mojo
+@@ -53,6 +53,27 @@ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import
+     launch_finalize_pure_splits_kernel,
+     launch_phase_setup_kernel,
+ )
++from ensemble.decisiontree.batched_levelalgo.kernels.level_loop_kernels import (
++    LOOP_HDR_WORDS,
++    LOOP_H_CUR,
++    LOOP_H_HEAD,
++    LOOP_H_NEXT,
++    LOOP_H_NODES,
++    LOOP_H_OVERFLOW,
++    LOOP_H_TAIL,
++    LOOP_NODE_INTS,
++    LOOP_QUEUE_INTS,
++    launch_loop_finalize,
++    launch_loop_pop,
++    launch_loop_push,
++    launch_loop_retry_finish,
++    launch_loop_retry_merge,
++    launch_loop_retry_next,
++    launch_loop_tree,
++    loop_retry_words,
++    loop_root_words,
++    loop_scan_words,
++)
+ from ensemble.decisiontree.decisiontree import (
+     CRITERION_END,
+     DecisionTreeParams,
+@@ -955,17 +976,36 @@ comptime IDN_RF_FUSED_PARTITION = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+ # TOMBSTONE: MOJOLEARN_IDN_RF_DEVICE_LOOP (LOSER: the plain device level loop as the fit route, fit istella 4407 -> 30417 ms (6.90), taxi 5352 -> 8918 (1.67), infer 1.00; NV L40S ab4 2026-11-18, job nvc-ab-20261118T201200Z-d21ba0) deleted 2026-11-19 by lane/fx-old-arms-triage; code recoverable at a7c89e7558. The define only: the device loop's body stays, the early-exit form below runs it (single-round trees, and the batch machinery of every round).
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_RF_DEVICE_LOOP.patch; record in docs/TOMBSTONES.md.
+ 
+-# TOMBSTONE: MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT (LOSER: NV L40S 6 cells, median 1.00, rf istella fit 4406 -> 5760 ms 1.31, taxi 1.18) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+-# (The third form, the device level loop that read each sampling round's
+-# retry count back and stopped a batch's rounds at the first empty one, LOST
+-# to the host queue; as its block said, "loses -> delete with the device loop
+-# body": the device loop body below went with it -- `kernels/level_loop_kernels.mojo`,
+-# the `loop_*` tables, the batch / round / advance methods, the deferred device
+-# finish (`_finish_tree_device`, `collect_finished`, `pending_*`, `finished`,
+-# `tree_tag`) and the `force_host_queue` check hook. The host queue
+-# (`NodeQueue`, `begin_batch_replay` / `advance_batch_replay`) builds every
+-# tree, as it already did by default. The history of the device loop follows.)
++# THIRD FORM (lane fix-rf-et-device-loop-early-exit, 2026-11-13): the device
++# loop that EARLY-EXITS like the host queue. `-D
++# MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT` (default off; the host queue above
++# stays the default). It decides
++# whether the device queue (same kernels, same node ids, same queue order,
++# same retry sets as the plain device loop) may stop a batch's sampling rounds
++# at the first round with nothing to retry. Per round r >= 1 the retry
++# compaction (`launch_loop_retry_next`) writes the round's count into
++# `LOOP_H_NEXT`; the host reads that ONE 4-byte word back and, when it is
++# zero, skips the rest of the batch's rounds (each would be inert: its search
++# runs over dummies, its merge writes nothing, and `loop_retry_finish` then
++# overwrites every split slot from the batch's final splits). At a batch
++# boundary the batch's tail (finish, re-pop, finalize, partition, push) and
++# the NEXT batch's head (pop, round 0, merge, round 1's compaction) are
++# enqueued together and the 16-word header (which carries `LOOP_H_NEXT`) is
++# read once, so a batch costs one drain per round it actually runs; a batch
++# enqueued after the queue emptied is inert end to end, as in the device
++# loop. A tree with one sampling round (`max_sampling_rounds_for == 1`) has
++# nothing to exit early from and runs the device loop's `LOOP_K` batches per
++# drain unchanged. SAME BITS as the plain device loop and the host queue: the
++# rounds skipped are exactly the inert ones. Owed A/B: row
++# `rf-device-loop-early-exit` in bench/results/paper_compare/
++# owed-pre0867.json (RUN OWED, istella + taxi, fit). Wins over the host
++# queue -> promote; loses -> delete with the device loop body.
++comptime IDN_RF_DEVICE_LOOP_EARLY_EXIT = is_defined[
++    "MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT"
++]()
++# The device-loop form: the device tables are sized and `begin_tree` takes
++# the device route.
++comptime RF_DEVICE_QUEUE = IDN_RF_DEVICE_LOOP_EARLY_EXIT
+ 
+ # The level loop's control plane ON THE DEVICE (fam2-forests' candidate
+ # `IDN_RF_DEVICE_LOOP`; the only GPU route from cpu4-forest, 2026-10-04, to
+@@ -1010,6 +1050,7 @@ comptime IDN_RF_FUSED_PARTITION = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_K2.patch; record in docs/TOMBSTONES.md.
+ # TOMBSTONE: MOJOLEARN_TREES_T11_LEVELS (EXP:1582 DROP, no gain + duplicate) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
+ # Restore: git apply experiments/removed/MOJOLEARN_TREES_T11_LEVELS.expdel2-38-trees.patch; record in docs/TOMBSTONES.md.
++comptime LOOP_K = 4
+ 
+ 
+ @fieldwise_init
+@@ -1416,6 +1457,67 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+     var leaf_d_leaves: DeviceBuffer[Self.O.DataT]
+     var leaf_h_leaves: HostBuffer[Self.O.DataT]
+ 
++    # The device level loop's state. Layouts:
++    # `kernels/level_loop_kernels.mojo`.
++    var loop_hdr: DeviceBuffer[DType.int32]
++    var loop_h_hdr: HostBuffer[DType.int32]
++    var loop_queue: DeviceBuffer[DType.int32]
++    var loop_nodes_i: DeviceBuffer[DType.int32]
++    var loop_nodes_f: DeviceBuffer[Self.O.DataT]
++    var loop_scan: DeviceBuffer[DType.int32]
++    # the root's initial control words (pinned, written once: they depend
++    # only on `n_sampled_rows`) and the two device views they upload into
++    var loop_h_root: HostBuffer[DType.int32]
++    var loop_root_queue: DeviceBuffer[DType.int32]
++    var loop_root_node: DeviceBuffer[DType.int32]
++    # the sampling rounds' scratch (`loop_retry_words`), the compacted
++    # retry items (`max_batch` NodeWorkItem) and the batch's final splits
++    # (`max_batch` Split), used when `max_sampling_rounds_for(...) > 1`
++    var loop_retry: DeviceBuffer[DType.int32]
++    var loop_items_s: DeviceBuffer[DType.uint8]
++    var loop_final: DeviceBuffer[DType.uint8]
++    # node capacity of the tables above; 0 = no tree to grow (no rows)
++    var loop_cap: Int
++    # batches enqueued for the tree in flight (bounds the batch width)
++    var loop_batch: Int
++    # the tree in flight runs on the device queue
++    var loop_active: Bool
++    # `IDN_RF_DEVICE_LOOP_EARLY_EXIT` only: the sampling round whose retry
++    # count (`LOOP_H_NEXT`) the next drain reads (>= 1), whether that drain
++    # read the whole header (a batch boundary) or the one count word, and
++    # the device / pinned views of that word
++    var loop_round: Int
++    var loop_hdr_fresh: Bool
++    # CHECK HOOK: True makes `begin_tree` take the host queue even when a
++    # device-loop form is compiled in, so one binary can grow the same tree
++    # both ways (`checks/native_tests/rf_device_loop_early_exit_gpu_suite`).
++    # Product code never sets it.
++    var force_host_queue: Bool
++    var loop_next_d: DeviceBuffer[DType.int32]
++    var loop_next_h: HostBuffer[DType.int32]
++    # Tree op TREE_OP_FOREST_FINISH (lane t1b-tree-leaf-and-node-ops,
++    # gbdt/tree_ops.mojo): a device-loop tree's finish is ENQUEUED only -- node table to
++    # `SparseTreeNode`s, leaf pass, the two downloads -- and its host model
++    # is assembled by `collect_finished` after the caller's next drain,
++    # instead of the finish draining on its own. `tree_tag` is the caller's
++    # name for the tree being grown (its forest index); the `pending_*`
++    # fields are the one finish in flight; `finished` / `finished_tags` the
++    # collected trees the caller has not taken yet.
++    var tree_tag: Int
++    var pending_nodes: Int
++    var pending_out: Int
++    var pending_tag: Int
++    var pending_treeid: Int32
++    var pending_num_outputs: Int32
++    var pending_h_depth: HostBuffer[DType.int32]
++    var pending_keep_d8: List[DeviceBuffer[DType.uint8]]
++    var pending_keep_h8: List[HostBuffer[DType.uint8]]
++    var pending_keep_dl: List[DeviceBuffer[Self.O.DataT]]
++    var pending_keep_hl: List[HostBuffer[Self.O.DataT]]
++    var pending_keep_di: List[DeviceBuffer[DType.int32]]
++    var finished: List[TreeMetaDataNode[Self.O.DataT]]
++    var finished_tags: List[Int]
++
+     def __init__(
+         out self,
+         ctx: DeviceContext,
+@@ -1661,6 +1763,103 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+             self.leaf_capacity * n_out
+         )
+ 
++        # The device queue's tables. Node capacity is the dense bound for
++        # the depth, capped by 2 * rows + 1 (every split leaves two
++        # non-empty children) and by `2 * max_leaves - 1`; the push kernel
++        # refuses to write past it and flags the header, and the host
++        # raises.
++        self.loop_cap = 0
++        self.loop_batch = 0
++        self.loop_active = False
++        self.loop_round = 0
++        self.loop_hdr_fresh = False
++        self.force_host_queue = False
++        self.tree_tag = -1
++        self.pending_nodes = 0
++        self.pending_out = 0
++        self.pending_tag = -1
++        self.pending_treeid = Int32(-1)
++        self.pending_num_outputs = Int32(0)
++        self.pending_h_depth = ctx.enqueue_create_host_buffer[DType.int32](1)
++        self.pending_keep_d8 = List[DeviceBuffer[DType.uint8]]()
++        self.pending_keep_h8 = List[HostBuffer[DType.uint8]]()
++        self.pending_keep_dl = List[DeviceBuffer[Self.O.DataT]]()
++        self.pending_keep_hl = List[HostBuffer[Self.O.DataT]]()
++        self.pending_keep_di = List[DeviceBuffer[DType.int32]]()
++        self.finished = List[TreeMetaDataNode[Self.O.DataT]]()
++        self.finished_tags = List[Int]()
++        var cap = 2 * n_sampled_rows + 1
++        if Int(params.max_depth) < 29:
++            var dense = (1 << (Int(params.max_depth) + 1)) - 1
++            if dense < cap:
++                cap = dense
++        if params.max_leaves != Int32(-1) and Int(params.max_leaves) > 0:
++            var by_leaves = 2 * Int(params.max_leaves) - 1
++            if by_leaves < cap:
++                cap = by_leaves
++        if cap < 3:
++            cap = 3
++        if cap >= (1 << 31) - 1:
++            raise Error(
++                "RandomForest: the tree's node bound "
++                + String(cap)
++                + " does not fit the device node table's Int32 ids"
++            )
++        # The tables are sized to the node bound only under the device-loop
++        # B arm; the default host queue never reads them (one-entry stubs,
++        # `loop_cap` 0, so `begin_tree` never takes the device route).
++        comptime if not RF_DEVICE_QUEUE:
++            cap = 1
++        if n_sampled_rows > 0 and RF_DEVICE_QUEUE:
++            self.loop_cap = cap
++        self.loop_hdr = ctx.enqueue_create_buffer[DType.int32](
++            LOOP_HDR_WORDS
++        )
++        self.loop_h_hdr = ctx.enqueue_create_host_buffer[DType.int32](
++            LOOP_HDR_WORDS
++        )
++        self.loop_next_d = self.loop_hdr.create_sub_buffer[DType.int32](
++            LOOP_H_NEXT, 1
++        )
++        self.loop_next_h = self.loop_h_hdr.create_sub_buffer[DType.int32](
++            LOOP_H_NEXT, 1
++        )
++        self.loop_queue = ctx.enqueue_create_buffer[DType.int32](
++            cap * LOOP_QUEUE_INTS
++        )
++        self.loop_nodes_i = ctx.enqueue_create_buffer[DType.int32](
++            cap * LOOP_NODE_INTS
++        )
++        self.loop_nodes_f = ctx.enqueue_create_buffer[Self.O.DataT](cap * 2)
++        self.loop_scan = ctx.enqueue_create_buffer[DType.int32](
++            loop_scan_words(max_batch)
++        )
++        self.loop_h_root = ctx.enqueue_create_host_buffer[DType.int32](
++            LOOP_HDR_WORDS + LOOP_QUEUE_INTS + LOOP_NODE_INTS
++        )
++        loop_root_words(self.loop_h_root.unsafe_ptr(), n_sampled_rows)
++        self.loop_root_queue = self.loop_queue.create_sub_buffer[DType.int32](
++            0, LOOP_QUEUE_INTS
++        )
++        self.loop_root_node = self.loop_nodes_i.create_sub_buffer[
++            DType.int32
++        ](0, LOOP_NODE_INTS)
++        var multi_round = max_sampling_rounds_for(
++            n_cols, self.original_n_sampled_cols
++        ) > 1
++        var retry_slots = max_batch if (
++            multi_round and RF_DEVICE_QUEUE
++        ) else 1
++        self.loop_retry = ctx.enqueue_create_buffer[DType.int32](
++            loop_retry_words(retry_slots)
++        )
++        self.loop_items_s = ctx.enqueue_create_buffer[DType.uint8](
++            size_of[NodeWorkItem]() * retry_slots
++        )
++        self.loop_final = ctx.enqueue_create_buffer[DType.uint8](
++            size_of[Split[Self.O.DataT]]() * retry_slots
++        )
++
+         ctx.enqueue_memset(self.mutex, Int32(0))
+         ctx.synchronize()
+ 
+@@ -2215,13 +2414,23 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+         smem_config: SharedMemoryConfig,
+         mut instr: FitInstruments,
+         tag_prefix: String,
++        dev_n: Int = -1,
++        dev_blocks: Int = 0,
+     ) raises:
+-        """`Builder::computeBestSplits`, `:485-503`, in their order --
++        """The device level loop: `dev_n >= 0` says the device already
++        holds this batch's work items and block map (`launch_loop_pop`),
++        `dev_n` items and `dev_blocks` map entries wide; nothing is staged,
++        uploaded or downloaded here and `work_items` is not read. The
++        default (-1) is the host path, unchanged.
++
++        `Builder::computeBestSplits`, `:485-503`, in their order --
+         MINUS the trailing sync, which belongs to the caller so the
+         pipelined forest loop (DEVIATION 117) can share one synchronize
+         across every in-flight tree. `_compute_best_splits` below is the
+         serial composition."""
+         var n = len(work_items)
++        if dev_n >= 0:
++            n = dev_n
+         # DEVIATION 1916: `:489`'s initSplit, `:490`'s mutex re-zero and
+         # `:505-520`'s sampleFeatures now ride ONE fused launch, enqueued
+         # below AFTER the phase upload (the feature sample reads the
+@@ -2230,20 +2439,22 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+         # old one for every reader on the in-order queue).
+         # DEVIATION 1908: stage both, then ONE packed upload.
+         var t_h = instr.times.start()
+-        self._stage_work_items_host(work_items)
+-        # `:393-407` -- straight into the pinned array, as theirs.
+-        # DEVIATION 2011: the granularity constant folds to TPB_DEFAULT
+-        # under the default flag, i.e. this line IS theirs until the
+-        # flag flips; under R > 1 the table is coarser and its only
+-        # reader on this phase is the histogram launch (see the
+-        # deviation block by the flag).
+-        var n_blocks_dimx = update_workload_info_host(
+-            work_items, self._h_workload_ptr(), self.hist_task_rows
+-        )
+-        instr.times.stop_host("host_stage_items", t_h)
+-        t_h = instr.times.start()
+-        self._enqueue_phase_upload(ctx, n_blocks_dimx)
+-        instr.times.stop_host("host_phase_upload", t_h)
++        var n_blocks_dimx = dev_blocks
++        if dev_n < 0:
++            self._stage_work_items_host(work_items)
++            # `:393-407` -- straight into the pinned array, as theirs.
++            # DEVIATION 2011: the granularity constant folds to TPB_DEFAULT
++            # under the default flag, i.e. this line IS theirs until the
++            # flag flips; under R > 1 the table is coarser and its only
++            # reader on this phase is the histogram launch (see the
++            # deviation block by the flag).
++            n_blocks_dimx = update_workload_info_host(
++                work_items, self._h_workload_ptr(), self.hist_task_rows
++            )
++            instr.times.stop_host("host_stage_items", t_h)
++            t_h = instr.times.start()
++            self._enqueue_phase_upload(ctx, n_blocks_dimx)
++            instr.times.stop_host("host_phase_upload", t_h)
+ 
+         # DEVIATION 1893/1909: the two split kernels' argument blobs are
+         # a pure function of this tree's dataset and the round's
+@@ -2350,6 +2561,8 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+                 hist_argsp, find_argsp,
+             )
+             c += N_BLKS_FOR_COLS
++        if dev_n >= 0:
++            return
+         t_h = instr.times.start()
+         self._enqueue_splits_download(ctx, n)
+         instr.times.stop_host("host_splits_download", t_h)
+@@ -2829,6 +3042,535 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+         )
+         self._enqueue_splits_download(ctx, n)
+ 
++    def _enqueue_loop_batches(
++        mut self,
++        ctx: DeviceContext,
++        dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
++        quantiles: Quantiles[Self.O.DataT],
++        smem_config: SharedMemoryConfig,
++        mut instr: FitInstruments,
++    ) raises:
++        """Enqueue `LOOP_K` whole batches of `Builder::train`'s loop
++        (`:375-389`) with no host readback between them, then the header
++        download the next `advance_tree` reads.
++
++        Batch `b` of a tree holds at most `min(max_batch_size, 2^b)` items
++        (the queue at most doubles per batch and a pop takes at most
++        `max_batch_size`), and its block map at most
++        `1 + n_bound + n_sampled_rows / TPB` entries (`max_blocks_dimx_for`
++        with the batch bound); every launch uses those two bounds and the
++        device makes the excess inert. The block map sits at the aligned
++        end of `n_bound` work items, a host-known offset inside the
++        `d_work_items`/`workload_info` arena stretch (never past the
++        capacity span: `n_bound <= max_batch_size`, `blocks_bound <=
++        max_blocks`). A batch enqueued after the queue emptied pops
++        nothing and is inert end to end.
++
++        Per batch, in `doSplit`'s order (`:410-482`):
++          1. pop at histogram granularity (`HIST_WORKLOAD_GRANULARITY`);
++          2. sampling round 0's split search; then, for every further
++             round `r < max_sampling_rounds` (their `:420-458`), the
++             merge of the round's candidates into the batch's final
++             splits, the compaction of the nodes still without a split
++             (and not pure) into the next round's batch, and that round's
++             split search over its narrowed column window. Every round is
++             enqueued; a round with nothing to retry is inert;
++          3. the final splits back into the split slots, the batch popped
++             again at partition granularity (`TPB_DEFAULT`: the pop does
++             not move the head, so items and map are rebuilt as they were),
++             finalize, partition, push."""
++        var max_rounds = max_sampling_rounds_for(
++            self.n_cols, self.original_n_sampled_cols
++        )
++        for _ in range(LOOP_K):  # driver-loop: over batches per drain
++            self._loop_batch_head(ctx)
++            for r in range(max_rounds):  # driver-loop: over sampling rounds
++                if r > 0:
++                    self._loop_retry_next(ctx, r)
++                self._loop_round(
++                    ctx, dataset, quantiles, smem_config, instr, r, max_rounds
++                )
++            self._loop_batch_tail(ctx, dataset, max_rounds)
++        log_launch_ctx(ctx, "xfer_loop_header")
++        ctx.enqueue_copy(dst_buf=self.loop_h_hdr, src_buf=self.loop_hdr)
++
++    def _ee_multi_round(self) -> Bool:
++        """The early-exit form applies: more than one sampling round."""
++        return max_sampling_rounds_for(
++            self.n_cols, self.original_n_sampled_cols
++        ) > 1
++
++    def _loop_n_bound(self) -> Int:
++        """Batch `loop_batch`'s proven item bound, `min(max_batch_size, 2^b)`
++        (the queue at most doubles per batch)."""
++        var max_batch = Int(self.params.max_batch_size)
++        var b = self.loop_batch
++        var n_bound = max_batch
++        if b < 30 and (1 << b) < max_batch:
++            n_bound = 1 << b
++        return n_bound
++
++    def _loop_blocks_bound(self, n_bound: Int) -> Int:
++        """The block map's proven bound for a batch of `n_bound` items."""
++        return 1 + n_bound + self.n_sampled_rows // TPB_DEFAULT
++
++    def _loop_batch_head(mut self, ctx: DeviceContext) raises:
++        """Step 1 of a device-loop batch: pop at histogram granularity
++        (`HIST_WORKLOAD_GRANULARITY`) and build the histogram's block map."""
++        var max_batch = Int(self.params.max_batch_size)
++        var n_bound = self._loop_n_bound()
++        var blocks_bound = self._loop_blocks_bound(n_bound)
++        self.cur_wl_rel = calculate_aligned_bytes(
++            n_bound * size_of[NodeWorkItem]()
++        )
++        var hist_scale = self.hist_task_rows // TPB_DEFAULT
++        launch_loop_pop(
++            ctx,
++            self.loop_hdr.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
++            self.loop_queue.unsafe_ptr().unsafe_origin_cast[
++                MutUntrackedOrigin
++            ](),
++            self._work_items_ptr(),
++            self._workload_ptr(),
++            self.loop_scan.unsafe_ptr().unsafe_origin_cast[
++                MutUntrackedOrigin
++            ](),
++            max_batch,
++            n_bound,
++            blocks_bound,
++            self.hist_task_rows,
++            hist_scale,
++        )
++
++    def _loop_retry_next(mut self, ctx: DeviceContext, r: Int) raises:
++        """Sampling round `r >= 1`'s retry set: the nodes of round `r - 1`
++        still without a split (and not pure), compacted in batch order into
++        round `r`'s items and map; the count lands in `LOOP_H_NEXT`."""
++        var max_batch = Int(self.params.max_batch_size)
++        var n_bound = self._loop_n_bound()
++        var blocks_bound = self._loop_blocks_bound(n_bound)
++        var hist_scale = self.hist_task_rows // TPB_DEFAULT
++        launch_loop_retry_next[Self.O.DataT, False](
++            ctx,
++            self.loop_hdr.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
++            self._splits_ptr(),
++            self._work_items_ptr(),
++            self._workload_ptr(),
++            self.loop_items_s.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin]()
++            .unsafe_bitcast[NodeWorkItem](),
++            self.loop_retry.unsafe_ptr().unsafe_origin_cast[
++                MutUntrackedOrigin
++            ](),
++            self.loop_scan.unsafe_ptr().unsafe_origin_cast[
++                MutUntrackedOrigin
++            ](),
++            max_batch,
++            n_bound,
++            blocks_bound,
++            self.hist_task_rows,
++            hist_scale,
++            r == 1,
++        )
++
++    def _loop_round(
++        mut self,
++        ctx: DeviceContext,
++        dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
++        quantiles: Quantiles[Self.O.DataT],
++        smem_config: SharedMemoryConfig,
++        mut instr: FitInstruments,
++        r: Int,
++        max_rounds: Int,
++    ) raises:
++        """Sampling round `r`'s split search over its column window, then
++        (more than one round) the merge of its candidates into the batch's
++        final splits at their original slots."""
++        var max_batch = Int(self.params.max_batch_size)
++        var n_bound = self._loop_n_bound()
++        var blocks_bound = self._loop_blocks_bound(n_bound)
++        var no_items = List[NodeWorkItem]()
++        var n_sampled_cols = sampled_cols_in_round(
++            self.n_cols, self.original_n_sampled_cols, r
++        )
++        var ds_round = dataset.copy()
++        ds_round.n_sampled_cols = Int32(n_sampled_cols)
++        self.enqueue_best_splits(
++            ctx, ds_round, quantiles, no_items,
++            r * self.original_n_sampled_cols, n_sampled_cols,
++            smem_config, instr, String(""),
++            dev_n=n_bound, dev_blocks=blocks_bound,
++        )
++        if max_rounds > 1:
++            launch_loop_retry_merge[Self.O.DataT, False](
++                ctx,
++                self.loop_hdr.unsafe_ptr().unsafe_origin_cast[
++                    MutUntrackedOrigin
++                ](),
++                self._splits_ptr(),
++                self.loop_final.unsafe_ptr()
++                .unsafe_origin_cast[MutUntrackedOrigin]()
++                .unsafe_bitcast[Split[Self.O.DataT]](),
++                self.loop_retry.unsafe_ptr().unsafe_origin_cast[
++                    MutUntrackedOrigin
++                ](),
++                max_batch,
++                n_bound,
++                r == 0,
++            )
++
++    def _loop_batch_tail(
++        mut self,
++        ctx: DeviceContext,
++        dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
++        max_rounds: Int,
++    ) raises:
++        """Step 3 of a device-loop batch: the batch's answer back into the
++        split slots, the re-pop at partition granularity (`TPB_DEFAULT`; the
++        pop does not move the head, so items and map are rebuilt as they
++        were), finalize, partition, push. Advances `loop_batch`."""
++        var max_batch = Int(self.params.max_batch_size)
++        var n_bound = self._loop_n_bound()
++        var blocks_bound = self._loop_blocks_bound(n_bound)
++        var hdrp = self.loop_hdr.unsafe_ptr().unsafe_origin_cast[
++            MutUntrackedOrigin
++        ]()
++        var queuep = self.loop_queue.unsafe_ptr().unsafe_origin_cast[
++            MutUntrackedOrigin
++        ]()
++        var scanp = self.loop_scan.unsafe_ptr().unsafe_origin_cast[
++            MutUntrackedOrigin
++        ]()
++        var ds_split = dataset.copy()
++        ds_split.n_sampled_cols = Int32(self.original_n_sampled_cols)
++        if max_rounds > 1:
++            launch_loop_retry_finish[Self.O.DataT](
++                ctx,
++                self._splits_ptr(),
++                self.loop_final.unsafe_ptr()
++                .unsafe_origin_cast[MutUntrackedOrigin]()
++                .unsafe_bitcast[Split[Self.O.DataT]](),
++                n_bound,
++            )
++        launch_loop_pop(
++            ctx,
++            hdrp,
++            queuep,
++            self._work_items_ptr(),
++            self._workload_ptr(),
++            scanp,
++            max_batch,
++            n_bound,
++            blocks_bound,
++            TPB_DEFAULT,
++            1,
++        )
++        launch_loop_finalize[Self.O.DataT, True](
++            ctx,
++            self._splits_ptr(),
++            hdrp,
++            n_bound,
++        )
++        if not self.node_split_args_ready:
++            _ = self.node_split_args.upload(
++                ctx, NodeSplitArgs(ds_split.copy())
++            )
++            self.node_split_args_ready = True
++        var argsp = self.node_split_args.device_ptr()
++        launch_node_split_kernel(
++            ctx,
++            ds_split,
++            self._work_items_ptr(),
++            self._splits_ptr(),
++            self._workload_ptr(),
++            blocks_bound,
++            n_bound,
++            self.partition_row_ids.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin](),
++            self.node_split_scratch,
++            argsp,
++        )
++        launch_loop_push[Self.O.DataT](
++            ctx,
++            hdrp,
++            queuep,
++            self.loop_nodes_i.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin](),
++            self.loop_nodes_f.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin](),
++            self._work_items_ptr(),
++            self._splits_ptr(),
++            scanp,
++            max_batch,
++            n_bound,
++            Int(self.params.max_depth),
++            Int(self.params.min_samples_split),
++            self.loop_cap,
++            Int(self.params.max_leaves),
++        )
++        self.loop_batch += 1
++
++    def _ee_enqueue_batch_head(
++        mut self,
++        ctx: DeviceContext,
++        dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
++        quantiles: Quantiles[Self.O.DataT],
++        smem_config: SharedMemoryConfig,
++        mut instr: FitInstruments,
++    ) raises:
++        """`IDN_RF_DEVICE_LOOP_EARLY_EXIT`, more than one sampling round: a
++        batch's head (pop, round 0's search and merge, round 1's retry
++        compaction), then the header download the next `advance_tree`
++        reads (its `LOOP_H_NEXT` word is round 1's retry count)."""
++        var max_rounds = max_sampling_rounds_for(
++            self.n_cols, self.original_n_sampled_cols
++        )
++        self._loop_batch_head(ctx)
++        self._loop_round(
++            ctx, dataset, quantiles, smem_config, instr, 0, max_rounds
++        )
++        self._loop_retry_next(ctx, 1)
++        self.loop_round = 1
++        self.loop_hdr_fresh = True
++        log_launch_ctx(ctx, "xfer_loop_header")
++        ctx.enqueue_copy(dst_buf=self.loop_h_hdr, src_buf=self.loop_hdr)
++
++    def _ee_loop_advance(
++        mut self,
++        ctx: DeviceContext,
++        quantiles: Quantiles[Self.O.DataT],
++        mut ts: TreeState[Self.O],
++        mut instr: FitInstruments,
++    ) raises -> Bool:
++        """`IDN_RF_DEVICE_LOOP_EARLY_EXIT`'s consume step (more than one
++        sampling round). Call ONLY after a synchronize covering the last
++        enqueue's download. After a header download (a batch boundary):
++        queue empty -> finish the tree on the device. Then the pending
++        round's retry count: nonzero -> enqueue that round and the next
++        round's compaction plus the 4-byte count download; zero (or the
++        last round done) -> enqueue the batch's tail and the next batch's
++        head plus the header download."""
++        var hp = self.loop_h_hdr.unsafe_ptr()
++        if self.loop_hdr_fresh:
++            self.loop_hdr_fresh = False
++            if hp.unsafe_load(LOOP_H_OVERFLOW) != Int32(0):
++                raise Error(
++                    "RandomForest device level loop: the tree outgrew the"
++                    + " device node table ("
++                    + String(self.loop_cap)
++                    + " nodes, a proven bound; this is a bug)"
++                )
++            var head = Int(hp.unsafe_load(LOOP_H_HEAD))
++            var tail = Int(hp.unsafe_load(LOOP_H_TAIL))
++            if head == tail:
++                # The batch enqueued with this header popped nothing: it is
++                # inert end to end (as the device loop's trailing batches).
++                var n_nodes = Int(hp.unsafe_load(LOOP_H_NODES))
++                if n_nodes < 1 or n_nodes > self.loop_cap:
++                    raise Error(
++                        "RandomForest device level loop: device header"
++                        + " reports "
++                        + String(n_nodes)
++                        + " nodes"
++                    )
++                self.loop_active = False
++                self._finish_tree_device(ctx, ts, n_nodes, instr)
++                return True
++        var max_rounds = max_sampling_rounds_for(
++            self.n_cols, self.original_n_sampled_cols
++        )
++        var r = self.loop_round
++        # driver-loop: over sampling rounds -- the one 4-byte retry count of
++        # round r decides whether rounds r.. run (the host queue's stop at
++        # the first round with nothing to retry); a decision over model
++        # structure, never a loop over rows or a downloaded buffer.
++        var n_retry = Int(hp.unsafe_load(LOOP_H_NEXT))
++        if n_retry > 0:
++            self._loop_round(
++                ctx, ts.ds, quantiles, ts.smem_config, instr, r, max_rounds
++            )
++            if r + 1 < max_rounds:
++                self._loop_retry_next(ctx, r + 1)
++                self.loop_round = r + 1
++                log_launch_ctx(ctx, "xfer_loop_retry_count")
++                ctx.enqueue_copy(
++                    dst_buf=self.loop_next_h, src_buf=self.loop_next_d
++                )
++                return False
++        self._loop_batch_tail(ctx, ts.ds, max_rounds)
++        self._ee_enqueue_batch_head(
++            ctx, ts.ds, quantiles, ts.smem_config, instr
++        )
++        return False
++
++    def _loop_advance(
++        mut self,
++        ctx: DeviceContext,
++        quantiles: Quantiles[Self.O.DataT],
++        mut ts: TreeState[Self.O],
++        mut instr: FitInstruments,
++    ) raises -> Bool:
++        """The device loop's consume step. Call ONLY after a synchronize
++        covering `_enqueue_loop_batches`' header download. Queue not
++        empty: enqueue the next `LOOP_K` batches. Empty: finish the tree on
++        the device (`_finish_tree_device`)."""
++        var hp = self.loop_h_hdr.unsafe_ptr()
++        var head = Int(hp.unsafe_load(LOOP_H_HEAD))
++        var tail = Int(hp.unsafe_load(LOOP_H_TAIL))
++        var n_nodes = Int(hp.unsafe_load(LOOP_H_NODES))
++        if hp.unsafe_load(LOOP_H_OVERFLOW) != Int32(0):
++            raise Error(
++                "RandomForest device level loop: the tree outgrew the"
++                + " device node table ("
++                + String(self.loop_cap)
++                + " nodes, a proven bound; this is a bug)"
++            )
++        if head != tail:
++            self._enqueue_loop_batches(
++                ctx, ts.ds, quantiles, ts.smem_config, instr
++            )
++            return False
++        if n_nodes < 1 or n_nodes > self.loop_cap:
++            raise Error(
++                "RandomForest device level loop: device header reports "
++                + String(n_nodes)
++                + " nodes"
++            )
++        self.loop_active = False
++        self._finish_tree_device(ctx, ts, n_nodes, instr)
++        return True
++
++    def _finish_tree_device(
++        mut self,
++        ctx: DeviceContext,
++        mut ts: TreeState[Self.O],
++        n_nodes: Int,
++        mut instr: FitInstruments,
++    ) raises:
++        """`train`'s tail (`GetTree` + `SetLeafPredictions`, `:386-388`)
++        for a device-loop tree: the node table becomes the leaf pass's
++        `SparseTreeNode` + `InstanceRange` arrays ON THE DEVICE
++        (`loop_tree_kernel`), the leaf kernels run over them, and the
++        finished model -- nodes in node-id order (the order
++        `NodeQueue::Push` appends in) and the leaf values -- crosses to
++        the host once, as bulk copies ENQUEUED here; `collect_finished`
++        builds the tree's lists from them after the caller's next drain
++        (TREE_OP_FOREST_FINISH; `ts.tree` stays empty on this path).
++        `leaf_counter` is 1 plus one per split (`:111`, every split adds
++        two nodes); `depth_counter` is the deepest child's depth
++        (`:133-134`), which is the LAST node's: the FIFO hands out ids in
++        non-decreasing depth."""
++        # a deferred finish still in flight owns the leaf staging below
++        self._settle_pending(ctx)
++        var n_out = Int(ts.ds.num_outputs)
++        var t0 = instr.times.start()
++        self._ensure_leaf_capacity(ctx, n_nodes, n_out)
++        launch_loop_tree[Self.O.DataT](
++            ctx,
++            self.loop_nodes_i.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin](),
++            self.loop_nodes_f.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin](),
++            self.leaf_d_tree.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin]()
++            .unsafe_bitcast[SparseTreeNode[Self.O.DataT]](),
++            self.leaf_d_ranges.unsafe_ptr()
++            .unsafe_origin_cast[MutUntrackedOrigin]()
++            .unsafe_bitcast[InstanceRange](),
++            n_nodes,
++        )
++        self._enqueue_leaf_pass(ctx, n_nodes, ts.ds)
++        var dt = self.leaf_d_tree.create_sub_buffer[DType.uint8](
++            0, size_of[SparseTreeNode[Self.O.DataT]]() * n_nodes
++        )
++        var ht = self.leaf_h_tree.create_sub_buffer[DType.uint8](
++            0, size_of[SparseTreeNode[Self.O.DataT]]() * n_nodes
++        )
++        var dl = self.leaf_d_leaves.create_sub_buffer[Self.O.DataT](
++            0, n_nodes * n_out
++        )
++        var hl = self.leaf_h_leaves.create_sub_buffer[Self.O.DataT](
++            0, n_nodes * n_out
++        )
++        var d_depth = self.loop_nodes_i.create_sub_buffer[DType.int32](
++            (n_nodes - 1) * LOOP_NODE_INTS + 5, 1
++        )
++        log_launch_ctx(ctx, "xfer_loop_tree")
++        ctx.enqueue_copy(dst_buf=ht, src_buf=dt)
++        log_launch_ctx(ctx, "xfer_leaf_download")
++        ctx.enqueue_copy(dst_buf=hl, src_buf=dl)
++        # TREE_OP_FOREST_FINISH: enqueued only; the depth word gets its own
++        # host word (the next tree's header download rewrites `loop_h_hdr`),
++        # and the host model is `collect_finished`'s after the caller's next
++        # drain. The views ride along until then. Deleted by lane
++        # t1b-tree-leaf-and-node-ops (2026-11-09, no define): this finish's own
++        # `ctx.synchronize()` and its in-place host assembly into `ts.tree`
++        # (one drain per finished tree) are deleted; the assembly is
++        # `collect_finished`'s, statement for statement.
++        ctx.enqueue_copy(dst_buf=self.pending_h_depth, src_buf=d_depth)
++        self.pending_nodes = n_nodes
++        self.pending_out = n_out
++        self.pending_tag = self.tree_tag
++        self.pending_treeid = self.treeid
++        self.pending_num_outputs = ts.queue.tree.num_outputs
++        self.pending_keep_d8.append(dt^)
++        self.pending_keep_h8.append(ht^)
++        self.pending_keep_dl.append(dl^)
++        self.pending_keep_hl.append(hl^)
++        self.pending_keep_di.append(d_depth^)
++        instr.times.stop_host("leaf_values", t0)
++        ts.done = True
++
++    def collect_finished(mut self) raises:
++        """TREE_OP_FOREST_FINISH's host half: after a drain that covered a
++        deferred `_finish_tree_device`'s downloads, the tree's host model
++        (the same bulk copies, the same fields) lands in `finished` with its
++        tag in `finished_tags`. Nothing pending: nothing happens."""
++        if self.pending_nodes <= 0:
++            return
++        var n_nodes = self.pending_nodes
++        var n_out = self.pending_out
++        var tree = TreeMetaDataNode[Self.O.DataT](
++            self.pending_treeid,
++            self.pending_h_depth.unsafe_ptr().unsafe_load(0),
++            Int32(1 + (n_nodes - 1) // 2),
++            Float64(0),
++            List[Scalar[Self.O.DataT]](),
++            List[SparseTreeNode[Self.O.DataT]](),
++            self.pending_num_outputs,
++        )
++        tree.sparsetree.resize(n_nodes, SparseTreeNode[Self.O.DataT]())
++        tree.vector_leaf.resize(n_nodes * n_out, Scalar[Self.O.DataT](0))
++        unsafe_memcpy(
++            dest=tree.sparsetree.unsafe_ptr(),
++            src=self.leaf_h_tree.unsafe_ptr().unsafe_bitcast[
++                SparseTreeNode[Self.O.DataT]
++            ](),
++            count=n_nodes,
++        )
++        unsafe_memcpy(
++            dest=tree.vector_leaf.unsafe_ptr(),
++            src=self.leaf_h_leaves.unsafe_ptr(),
++            count=n_nodes * n_out,
++        )
++        self.finished.append(tree^)
++        self.finished_tags.append(self.pending_tag)
++        self.pending_nodes = 0
++        self.pending_keep_d8.clear()
++        self.pending_keep_h8.clear()
++        self.pending_keep_dl.clear()
++        self.pending_keep_hl.clear()
++        self.pending_keep_di.clear()
++
++    def _settle_pending(mut self, ctx: DeviceContext) raises:
++        """A deferred finish still in flight is drained and collected before
++        anything reuses the leaf staging (the next finish, or a host-queue
++        tree's `set_leaf_predictions`). The forest cycle collects after every
++        drain, so on its path this never drains."""
++        if self.pending_nodes > 0:
++            ctx.synchronize()
++            self.collect_finished()
++
+     def shared_memory_config(self) raises -> SharedMemoryConfig:
+         """`Builder::computeSharedMemoryConfig`, `:522-551`, with this
+         build's sizes filled in.
+@@ -2956,7 +3698,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+         dataset: DatasetView[Self.O.DataT, Self.O.LabelT],
+     ) raises:
+         """`Builder::SetLeafPredictions`, `:630-687`, for a tree the HOST
+-        queue built (every tree).
++        queue built (every fit tree by default; under
++        `-D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT` a fit's tree is finished by
++        `_finish_tree_device` instead).
+ 
+         Their `leafKernel` runs over EVERY node and returns immediately for
+         the ones that are not leaves (`:225`), so the launch is sized by
+@@ -3066,10 +3810,20 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+         # change behavior under an exported trace variable. Traced fits go
+         # through `fit_forest`.
+         var instr = FitInstruments.disabled()
++        self.tree_tag = 0
+         var ts = self.begin_tree[sabotage](ctx, dataset, quantiles, instr)
+         while not ts.done:
+             ctx.synchronize()
+             _ = self.advance_tree[sabotage](ctx, quantiles, ts, instr)
++        if self.pending_nodes > 0:
++            # a device-loop tree (TREE_OP_FOREST_FINISH): its model lands
++            # after the drain that settles the finish
++            ctx.synchronize()
++            self.collect_finished()
++            var done = self.finished[len(self.finished) - 1].copy()
++            self.finished.clear()
++            self.finished_tags.clear()
++            return done^
+         var tree = ts.tree.copy()
+         return tree^
+ 
+@@ -3126,8 +3880,49 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+             ),
+             False,
+         )
+-        # TOMBSTONE: MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT (LOSER: NV L40S 6 cells, median 1.00, rf istella fit 4406 -> 5760 ms 1.31, taxi 1.18) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++        self.loop_active = False
++        comptime if sabotage == 0 and RF_DEVICE_QUEUE:
++            # B arm (`-D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT`, the block
++            # above `RF_DEVICE_QUEUE`): a fit's tree with an expandable root
++            # runs its queue on the device. The default is the host queue
++            # below, the 0.8.25 route.
++            if (
++                self.loop_cap > 0
++                and ts.queue.has_work()
++                and not instr.trace.enabled
++                and not self.force_host_queue
++            ):
++                self.loop_active = True
++                self.loop_batch = 0
++                # The root: header, queue item 0, node 0 (control words
++                # fixed at construction, `loop_root_words`).
++                log_launch_ctx(ctx, "xfer_loop_root")
++                ctx.enqueue_copy(
++                    dst_buf=self.loop_hdr,
++                    src_ptr=self.loop_h_root.unsafe_ptr(),
++                )
++                ctx.enqueue_copy(
++                    dst_buf=self.loop_root_queue,
++                    src_ptr=self.loop_h_root.unsafe_ptr().unsafe_offset(
++                        LOOP_HDR_WORDS
++                    ),
++                )
++                ctx.enqueue_copy(
++                    dst_buf=self.loop_root_node,
++                    src_ptr=self.loop_h_root.unsafe_ptr().unsafe_offset(
++                        LOOP_HDR_WORDS + LOOP_QUEUE_INTS
++                    ),
++                )
++                comptime if IDN_RF_DEVICE_LOOP_EARLY_EXIT:
++                    if self._ee_multi_round():
++                        self._ee_enqueue_batch_head(
++                            ctx, ts.ds, quantiles, ts.smem_config, instr
++                        )
++                        return ts^
++                self._enqueue_loop_batches(
++                    ctx, ts.ds, quantiles, ts.smem_config, instr
++                )
++                return ts^
+         if ts.queue.has_work():
+             var work_items = ts.queue.pop()
+             ts.batch = self.begin_batch_replay[sabotage](
+@@ -3152,6 +3947,11 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+         step and carries its own syncs, exactly as the serial train did."""
+         if ts.done:
+             return True
++        if self.loop_active:
++            comptime if IDN_RF_DEVICE_LOOP_EARLY_EXIT:
++                if self._ee_multi_round():
++                    return self._ee_loop_advance(ctx, quantiles, ts, instr)
++            return self._loop_advance(ctx, quantiles, ts, instr)
+         # DEVIATION 2510 -- this step's HOST work, stamped piecewise with
+         # no drain so the stage table can split `other`: `advance_batch_replay`
+         # stamps its own readback decode and enqueues; here the queue
+@@ -3186,6 +3986,8 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+         DEVIATION 402 times the leaf pass here, where it runs, because
+         `set_leaf_predictions` carries its own per-batch syncs and its
+         wall time is real device work."""
++        # a deferred device finish still in flight owns the leaf staging
++        self._settle_pending(ctx)
+         # DEVIATION 2510 -- the tree copy out of the queue is host work,
+         # stamped without a drain.
+         var t_copy = instr.times.start()
+diff --git b/ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo a/ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo
+new file mode 100644
+index 0000000000..48ab5b8dae
+--- /dev/null
++++ a/ensemble/decisiontree/batched_levelalgo/kernels/level_loop_kernels.mojo
+@@ -0,0 +1,1191 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
++"""The RF/DT level loop's control plane ON THE DEVICE (fam2-forests; the
++only GPU route since cpu4-forest, 2026-10-04, in IDENTICAL and FAST on every
++vendor).
++
++NOT IN THEIR SOURCE. cuML's `Builder::train` (`builder.cuh:375-389`) pops a
++batch on the host, drains the stream to read the splits, retries the nodes
++that found no split with fresh columns (`:452-458`), and pushes the children
++on the host (`NodeQueue::Push`, `:91-143`). These kernels are the device
++form of that queue, every sampling round and every `max_leaves` budget
++included, so a tree runs K batches per drain and the host never holds a
++node list:
++
++  pop      `loop_pop_kernel` -> `loop_scan_offsets_kernel` ->
++           `loop_workload_kernel`: take up to `max_batch_size` items from
++           the head of the device FIFO into the staged `d_work_items`, and
++           build `updateWorkloadInfo`'s block map (`:393-407`) from them at
++           a given rows-per-block granularity. The pop does not move the
++           head (the commit does), so a second pop of the same batch at
++           another granularity rebuilds the items and the map identically:
++           the histogram map is `HIST_WORKLOAD_GRANULARITY`-grained, the
++           partition map `TPB_DEFAULT`-grained.
++  retry    `loop_retry_merge_kernel` -> `loop_retry_compact_kernel` ->
++           `loop_retry_stage_kernel` (+ the two map kernels): a sampling
++           round's candidates land in the batch's final splits at their
++           original slots, the nodes with no valid split and not pure are
++           compacted in batch order into the next round's items (the
++           host's `retry_items` / `retry_to_original`), and the next
++           round's map is built. `loop_retry_finish_kernel` copies the
++           final splits back into the split slots the partition reads.
++  finalize `loop_finalize_splits_kernel`: a pure slot (DEVIATION 2502) and
++           every slot past the live count become "no split".
++  push     `loop_push_valid_kernel` -> `loop_push_scan_kernel` ->
++           `loop_push_write_kernel` -> `loop_commit_kernel`:
++           `NodeQueue::Push`, `max_leaves` budget included.
++  tree     `loop_tree_kernel`: the node table as `SparseTreeNode` +
++           `InstanceRange` arrays for the device leaf pass; the finished
++           tree crosses to the host as two bulk copies.
++
++THE HOST DOES NOT KNOW THE LIVE COUNT. It launches every per-batch kernel
++at a bound it can prove (`n_bound` items, `blocks_bound` map entries) and
++the device makes the excess inert:
++
++  * items `[cur_n, n_bound)` are DUMMIES `NodeWorkItem(0, 0, (0, 0))`. They
++    own no block of the map, so no histogram cell of theirs is written, and
++    the finalize kernel stamps their split slot invalid whatever the split
++    search made of an all-zero histogram.
++  * map entries past the live total point at the LAST live node with
++    `offset_blockid == num_blocks`. Every row kernel computes
++    `range_pos = offset_blockid * TPB + tid` and guards it against the
++    node's count (histogram loops, `count_local_left_kernel`, the partition
++    functor's `load`/`store`, the copy-back), and `num_blocks * TPB >=
++    count`, so such a block touches no row. For the scan-by-key partition
++    they extend the last node's segment with invalid states, which its
++    writer skips. With no live item at all the map points at dummy item 0
++    (count 0).
++
++Everything here is integer control data: node ids, counts, ranges. The node
++ids are the ones the host push assigns (`left = n_nodes + 2 * rank`, rank =
++number of valid splits before the item in batch order), the queue order is
++push's (item order, left before right), so the feature sampler (seeded on
++the node id) and every row kernel see the same inputs as on the host loop
++and the tree is the same on every vendor.
++
++PREFIX SUMS are two-level and exact: a thread sums its block's earlier
++entries itself (at most `LOOP_TPB - 1` integer reads), writes the block
++total, and a second launch adds the earlier blocks' totals. Integer adds in
++any order give the same value.
++
++THE ROOT (`NodeQueue`'s constructor, `builder.cuh:50-62`) is not a kernel:
++the header, node 0 and queue item 0 of an expandable root are a few control
++words that depend only on the sampled row count, so the builder uploads them
++from one pinned buffer at the start of each tree (`loop_root_words`).
++
++HEADER WORDS (`Int32`, `LOOP_HDR_WORDS` of them): see the `LOOP_H_*`
++constants. NODE TABLE: `LOOP_NODE_INTS` Int32 per node
++`[colid, left_child, instance_count, range_begin, range_count, depth]` and
++two `dtype` values per node `[quesval, best_metric_val]` (written for split
++nodes only). QUEUE: four Int32 per item `[idx, depth, begin, count]`.
++"""
++
++from max.gpu import block_dim, block_idx, thread_idx
++from std.math import ceildiv
++from max.gpu.host import DeviceContext
++
++from core.launch_clock import log_launch_ctx
++from ensemble.decisiontree.batched_levelalgo.split import Split
++from ensemble.flatnode import SparseTreeNode
++from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels import (
++    InstanceRange,
++    NodeWorkItem,
++    WorkloadInfo,
++)
++
++comptime LOOP_TPB = 256
++comptime LOOP_HDR_WORDS = 16
++comptime LOOP_NODE_INTS = 6
++comptime LOOP_QUEUE_INTS = 4
++
++#: first unpopped queue item
++comptime LOOP_H_HEAD = 0
++#: one past the last queued item
++comptime LOOP_H_TAIL = 1
++#: nodes in the tree so far
++comptime LOOP_H_NODES = 2
++#: live items of the batch in flight
++comptime LOOP_H_CUR = 3
++#: 1 when a push would have exceeded the node capacity (host raises)
++comptime LOOP_H_OVERFLOW = 4
++#: live entries of the batch's block map
++comptime LOOP_H_BLOCKS = 5
++#: work items the batch in flight appends (committed by `loop_commit_kernel`)
++comptime LOOP_H_PEND_APPEND = 6
++#: valid splits of the batch in flight (committed likewise)
++comptime LOOP_H_PEND_VALID = 7
++#: items of the next sampling round (written by `loop_retry_compact_kernel`)
++comptime LOOP_H_NEXT = 8
++#: host slot only: the finished tree's depth (the last node's depth word)
++comptime LOOP_H_DEPTH = 9
++
++
++@always_inline
++def _loop_blocks_of(
++    queue: MutPointer[Int32, MutAnyOrigin],
++    head: Int,
++    j: Int,
++    cur: Int,
++    rows_per_block: Int,
++) -> Int:
++    """`max(ceildiv(count, TPB_DEFAULT), 1)` for live batch item `j`
++    (`builder.cuh:399`), 0 for a dummy."""
++    if j >= cur:
++        return 0
++    var count = Int(queue[unsafe_offset = (head + j) * LOOP_QUEUE_INTS + 3])
++    var nb = (count + rows_per_block - 1) // rows_per_block
++    if nb < 1:
++        nb = 1
++    return nb
++
++
++def loop_pop_kernel(
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    queue: MutPointer[Int32, MutAnyOrigin],
++    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    pre: MutPointer[Int32, MutAnyOrigin],
++    block_totals: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    max_batch: Int32,
++    rows_per_block: Int32,
++):
++    """`NodeQueue::Pop` (`:70-78`) plus the block-local half of
++    `updateWorkloadInfo`'s running total. One thread per batch slot.
++
++    `pre[i]` receives the blocks owned by this launch-block's earlier
++    slots; `block_totals[b]` the launch-block's total.
++    """
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var head = Int(hdr[unsafe_offset=LOOP_H_HEAD])
++    var tail = Int(hdr[unsafe_offset=LOOP_H_TAIL])
++    var cur = tail - head
++    if cur > Int(max_batch):
++        cur = Int(max_batch)
++    if cur > Int(n_bound):
++        cur = Int(n_bound)
++    if cur < 0:
++        cur = 0
++    var rpb = Int(rows_per_block)
++    var blk_start = Int(block_idx.x) * Int(block_dim.x)
++    var lp = 0
++    var j = blk_start
++    while j < i:
++        lp += _loop_blocks_of(queue, head, j, cur, rpb)
++        j += 1
++    var own = _loop_blocks_of(queue, head, i, cur, rpb)
++    pre[unsafe_offset=i] = Int32(lp)
++    var blk_last = blk_start + Int(block_dim.x) - 1
++    if blk_last > Int(n_bound) - 1:
++        blk_last = Int(n_bound) - 1
++    if i == blk_last:
++        block_totals[unsafe_offset = Int(block_idx.x)] = Int32(lp + own)
++    if i < cur:
++        var q = (head + i) * LOOP_QUEUE_INTS
++        work_items[unsafe_offset=i] = NodeWorkItem(
++            Int(queue[unsafe_offset=q]),
++            queue[unsafe_offset = q + 1],
++            InstanceRange(
++                Int(queue[unsafe_offset = q + 2]),
++                Int(queue[unsafe_offset = q + 3]),
++            ),
++        )
++    else:
++        work_items[unsafe_offset=i] = NodeWorkItem(
++            0, Int32(0), InstanceRange(0, 0)
++        )
++    if i == 0:
++        hdr[unsafe_offset=LOOP_H_CUR] = Int32(cur)
++
++
++def loop_scan_offsets_kernel(
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    pre: MutPointer[Int32, MutAnyOrigin],
++    block_totals: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++):
++    """Second level of the prefix sum: add the earlier launch-blocks'
++    totals, and publish the grand total as the live block count."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var blk = Int(block_idx.x)
++    var off = 0
++    for b in range(blk):
++        off += Int(block_totals[unsafe_offset=b])
++    pre[unsafe_offset=i] = Int32(Int(pre[unsafe_offset=i]) + off)
++    if i == Int(n_bound) - 1:
++        hdr[unsafe_offset=LOOP_H_BLOCKS] = Int32(
++            off + Int(block_totals[unsafe_offset=blk])
++        )
++
++
++def loop_workload_kernel(
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    pre: MutPointer[Int32, MutAnyOrigin],
++    workload_info: MutPointer[WorkloadInfo, MutAnyOrigin],
++    blocks_bound: Int32,
++    inert_scale: Int32,
++):
++    """`updateWorkloadInfo`'s writes (`:400-403`), one thread per map
++    entry: entry `e` belongs to the node whose block range holds `e`
++    (binary search on the exclusive prefix). Entries past the live total
++    are made inert (module docstring): their `offset_blockid` is the last
++    node's block count times `inert_scale` (rows per block / `block_dim`),
++    so `offset_blockid * block_dim >= count` on a coarse histogram map as
++    on the TPB-grained partition map, and no row is visited twice."""
++    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if e >= Int(blocks_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_CUR])
++    var total = Int(hdr[unsafe_offset=LOOP_H_BLOCKS])
++    if cur <= 0:
++        workload_info[unsafe_offset=e] = WorkloadInfo(
++            Int32(0), Int32(0), Int32(1)
++        )
++        return
++    if e < total:
++        # largest i in [0, cur) with pre[i] <= e; pre is strictly
++        # increasing over live items (every node owns at least one block)
++        var lo = 0
++        var hi = cur - 1
++        while lo < hi:
++            var mid = (lo + hi + 1) // 2
++            if Int(pre[unsafe_offset=mid]) <= e:
++                lo = mid
++            else:
++                hi = mid - 1
++        var first = Int(pre[unsafe_offset=lo])
++        var nxt = total
++        if lo + 1 < cur:
++            nxt = Int(pre[unsafe_offset = lo + 1])
++        workload_info[unsafe_offset=e] = WorkloadInfo(
++            Int32(lo), Int32(e - first), Int32(nxt - first)
++        )
++    else:
++        var last = cur - 1
++        var nbl = total - Int(pre[unsafe_offset=last])
++        workload_info[unsafe_offset=e] = WorkloadInfo(
++            Int32(last), Int32(nbl * Int(inert_scale)), Int32(nbl)
++        )
++
++
++def loop_finalize_splits_kernel[
++    dtype: DType, leaf_pure: Bool
++](
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++):
++    """`finalize_pure_splits_kernel` for a bound-sized batch: a slot past
++    the live count is reset to a default `Split` (no split, not pure),
++    and under `leaf_pure` a pure slot's `colid` becomes -1."""
++    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if idx >= Int(n_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_CUR])
++    if idx >= cur:
++        splits[unsafe_offset=idx] = Split[dtype]()
++        return
++    comptime if leaf_pure:
++        var s = splits[unsafe_offset=idx]
++        if s.pure != Int32(0):
++            s.colid = Int32(-1)
++            splits[unsafe_offset=idx] = s
++
++
++@always_inline
++def _loop_valid[
++    dtype: DType
++](splits: MutPointer[Split[dtype], MutAnyOrigin], j: Int, cur: Int) -> Int:
++    """1 when live batch item `j` holds a valid split (`:99`), else 0."""
++    if j >= cur:
++        return 0
++    if splits[unsafe_offset=j].colid == Int32(-1):
++        return 0
++    return 1
++
++
++@always_inline
++def _loop_leaves0(hdr: MutPointer[Int32, MutAnyOrigin]) -> Int:
++    """`tree->leaf_counter` at the start of the batch: 1 at the root, +1
++    per split (`:111`), and every split adds two nodes."""
++    return 1 + (Int(hdr[unsafe_offset=LOOP_H_NODES]) - 1) // 2
++
++
++@always_inline
++def _loop_push_code[
++    dtype: DType
++](
++    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    j: Int,
++    cur: Int,
++    rank: Int,
++    max_depth: Int,
++    min_samples_split: Int,
++    leaves0: Int,
++    max_leaves: Int,
++) -> Int:
++    """Batch item `j`'s contribution to `NodeQueue::Push`: bit 0 is "the
++    split is taken" (valid, `:99`, and inside the leaf budget, `:101`),
++    bits 1.. the number of its children that are expandable
++    (`IsExpandable`, `:82-88`). `rank` is the number of valid splits
++    before `j` in batch order.
++
++    The budget: `leaf_counter` only grows, so the splits taken are exactly
++    the first `max_leaves - leaves0` valid ones (their `break`), and a
++    child is expandable only while `leaves0 + rank + 1 < max_leaves`, the
++    counter's value after this split's `++`. `max_leaves == -1` is no
++    budget."""
++    if j >= cur:
++        return 0
++    var s = splits[unsafe_offset=j]
++    if s.colid == Int32(-1):
++        return 0
++    if max_leaves != -1 and leaves0 + rank >= max_leaves:
++        return 0
++    ref item = work_items[unsafe_offset=j]
++    var a = 0
++    if Int(item.depth) + 1 < max_depth and (
++        max_leaves == -1 or leaves0 + rank + 1 < max_leaves
++    ):
++        var left = Int(s.global_nLeft)
++        var right = item.instances.count - left
++        if left >= min_samples_split:
++            a += 1
++        if right >= min_samples_split:
++            a += 1
++    return 1 + 2 * a
++
++
++def loop_push_valid_kernel[
++    dtype: DType
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    pre_valid: MutPointer[Int32, MutAnyOrigin],
++    bt_valid: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++):
++    """Block-local prefix count of valid splits before each slot (with the
++    earlier launch-blocks' totals, the slot's `rank`, which fixes its
++    child ids and its place in the leaf budget)."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_CUR])
++    var blk_start = Int(block_idx.x) * Int(block_dim.x)
++    var lv = 0
++    var j = blk_start
++    while j < i:
++        lv += _loop_valid[dtype](splits, j, cur)
++        j += 1
++    pre_valid[unsafe_offset=i] = Int32(lv)
++    var blk_last = blk_start + Int(block_dim.x) - 1
++    if blk_last > Int(n_bound) - 1:
++        blk_last = Int(n_bound) - 1
++    if i == blk_last:
++        bt_valid[unsafe_offset = Int(block_idx.x)] = Int32(
++            lv + _loop_valid[dtype](splits, i, cur)
++        )
++
++
++def loop_push_scan_kernel[
++    dtype: DType
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    pre_valid: MutPointer[Int32, MutAnyOrigin],
++    pre_append: MutPointer[Int32, MutAnyOrigin],
++    bt_valid: MutPointer[Int32, MutAnyOrigin],
++    bt_append: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    max_depth: Int32,
++    min_samples_split: Int32,
++    max_leaves: Int32,
++):
++    """Block-local prefix count of work items appended before each slot
++    (which fixes its children's queue positions). Reads the ranks
++    `loop_push_valid_kernel` left."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_CUR])
++    var l0 = _loop_leaves0(hdr)
++    var md = Int(max_depth)
++    var mss = Int(min_samples_split)
++    var ml = Int(max_leaves)
++    var blk = Int(block_idx.x)
++    var off_v = 0
++    for b in range(blk):
++        off_v += Int(bt_valid[unsafe_offset=b])
++    var blk_start = blk * Int(block_dim.x)
++    var la = 0
++    var j = blk_start
++    while j < i:
++        var rj = Int(pre_valid[unsafe_offset=j]) + off_v
++        var c = _loop_push_code[dtype](
++            work_items, splits, j, cur, rj, md, mss, l0, ml
++        )
++        la += c >> 1
++        j += 1
++    pre_append[unsafe_offset=i] = Int32(la)
++    var blk_last = blk_start + Int(block_dim.x) - 1
++    if blk_last > Int(n_bound) - 1:
++        blk_last = Int(n_bound) - 1
++    if i == blk_last:
++        var ri = Int(pre_valid[unsafe_offset=i]) + off_v
++        var own = _loop_push_code[dtype](
++            work_items, splits, i, cur, ri, md, mss, l0, ml
++        )
++        bt_append[unsafe_offset=blk] = Int32(la + (own >> 1))
++
++
++def loop_push_write_kernel[
++    dtype: DType
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    pre_valid: MutPointer[Int32, MutAnyOrigin],
++    pre_append: MutPointer[Int32, MutAnyOrigin],
++    bt_valid: MutPointer[Int32, MutAnyOrigin],
++    bt_append: MutPointer[Int32, MutAnyOrigin],
++    queue: MutPointer[Int32, MutAnyOrigin],
++    nodes_i: MutPointer[Int32, MutAnyOrigin],
++    nodes_f: MutPointer[Scalar[dtype], MutAnyOrigin],
++    n_bound: Int32,
++    max_depth: Int32,
++    min_samples_split: Int32,
++    node_capacity: Int32,
++    max_leaves: Int32,
++):
++    """`NodeQueue::Push` (`:91-143`), one thread per batch slot, in the
++    reference's field order:
++
++      parent  overwritten as a split node whose left child id is the node
++              count before this slot's children (`:105-110`);
++      left    leaf with `global_nLeft` instances, range
++              `(begin, local_nLeft)` (`:113-117`);
++      right   leaf with `parent_count - global_nLeft` instances, range
++              `(begin + local_nLeft, count - local_nLeft)` (`:122-129`);
++      queue   each child appended only if expandable, left before right.
++
++    Only the splits inside the leaf budget are taken (`_loop_push_code`);
++    they are the first valid ones, so a taken split's `rank` is also its
++    rank among the taken. The header's node count, head and tail are read
++    here and advanced by `loop_commit_kernel` from the two pending words
++    the last slot writes.
++    """
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_CUR])
++    var l0 = _loop_leaves0(hdr)
++    var md = Int(max_depth)
++    var mss = Int(min_samples_split)
++    var ml = Int(max_leaves)
++    var blk = Int(block_idx.x)
++    var off_v = 0
++    var off_a = 0
++    for b in range(blk):
++        off_v += Int(bt_valid[unsafe_offset=b])
++        off_a += Int(bt_append[unsafe_offset=b])
++    var rank = Int(pre_valid[unsafe_offset=i]) + off_v
++    var before = Int(pre_append[unsafe_offset=i]) + off_a
++    var code = _loop_push_code[dtype](
++        work_items, splits, i, cur, rank, md, mss, l0, ml
++    )
++    if i == Int(n_bound) - 1:
++        var taken = rank + _loop_valid[dtype](splits, i, cur)
++        if ml != -1:
++            var budget = ml - l0
++            if budget < 0:
++                budget = 0
++            if taken > budget:
++                taken = budget
++        hdr[unsafe_offset=LOOP_H_PEND_VALID] = Int32(taken)
++        hdr[unsafe_offset=LOOP_H_PEND_APPEND] = Int32(before + (code >> 1))
++    if (code & 1) == 0:
++        return
++    var n0 = Int(hdr[unsafe_offset=LOOP_H_NODES])
++    var tail0 = Int(hdr[unsafe_offset=LOOP_H_TAIL])
++    var left_id = n0 + 2 * rank
++    if left_id + 1 >= Int(node_capacity):
++        hdr[unsafe_offset=LOOP_H_OVERFLOW] = Int32(1)
++        return
++    var s = splits[unsafe_offset=i]
++    ref item = work_items[unsafe_offset=i]
++    var pid = item.idx
++    var depth1 = item.depth + Int32(1)
++    var pbeg = item.instances.begin
++    var pcnt = item.instances.count
++    var gl = Int(s.global_nLeft)
++    var ll = Int(s.local_nLeft)
++
++    var pb = pid * LOOP_NODE_INTS
++    nodes_i[unsafe_offset=pb] = s.colid
++    nodes_i[unsafe_offset = pb + 1] = Int32(left_id)
++    nodes_i[unsafe_offset = pb + 2] = Int32(pcnt)
++    nodes_f[unsafe_offset = pid * 2] = s.quesval
++    nodes_f[unsafe_offset = pid * 2 + 1] = s.best_metric_val
++
++    var lb = left_id * LOOP_NODE_INTS
++    nodes_i[unsafe_offset=lb] = Int32(-1)
++    nodes_i[unsafe_offset = lb + 1] = Int32(-1)
++    nodes_i[unsafe_offset = lb + 2] = Int32(gl)
++    nodes_i[unsafe_offset = lb + 3] = Int32(pbeg)
++    nodes_i[unsafe_offset = lb + 4] = Int32(ll)
++    nodes_i[unsafe_offset = lb + 5] = depth1
++
++    var rb = lb + LOOP_NODE_INTS
++    nodes_i[unsafe_offset=rb] = Int32(-1)
++    nodes_i[unsafe_offset = rb + 1] = Int32(-1)
++    nodes_i[unsafe_offset = rb + 2] = Int32(pcnt - gl)
++    nodes_i[unsafe_offset = rb + 3] = Int32(pbeg + ll)
++    nodes_i[unsafe_offset = rb + 4] = Int32(pcnt - ll)
++    nodes_i[unsafe_offset = rb + 5] = depth1
++
++    # `code >> 1` counts exactly the expandable children (depth, size and
++    # leaf budget), left before right.
++    var pos = tail0 + before
++    var leaf_ok = ml == -1 or l0 + rank + 1 < ml
++    if Int(depth1) < md and leaf_ok:
++        if gl >= mss:
++            var ql = pos * LOOP_QUEUE_INTS
++            queue[unsafe_offset=ql] = Int32(left_id)
++            queue[unsafe_offset = ql + 1] = depth1
++            queue[unsafe_offset = ql + 2] = Int32(pbeg)
++            queue[unsafe_offset = ql + 3] = Int32(ll)
++            pos += 1
++        if pcnt - gl >= mss:
++            var qr = pos * LOOP_QUEUE_INTS
++            queue[unsafe_offset=qr] = Int32(left_id + 1)
++            queue[unsafe_offset = qr + 1] = depth1
++            queue[unsafe_offset = qr + 2] = Int32(pbeg + ll)
++            queue[unsafe_offset = qr + 3] = Int32(pcnt - ll)
++
++
++def loop_commit_kernel(hdr: MutPointer[Int32, MutAnyOrigin]):
++    """Advance the queue header past the batch: three scalar adds, one
++    thread. Separate from the push so no thread of the push reads a
++    header word another thread of the same launch writes."""
++    if Int(block_idx.x) != 0 or Int(thread_idx.x) != 0:
++        return
++    var cur = hdr[unsafe_offset=LOOP_H_CUR]
++    var appended = hdr[unsafe_offset=LOOP_H_PEND_APPEND]
++    var valid = hdr[unsafe_offset=LOOP_H_PEND_VALID]
++    hdr[unsafe_offset=LOOP_H_HEAD] = hdr[unsafe_offset=LOOP_H_HEAD] + cur
++    hdr[unsafe_offset=LOOP_H_TAIL] = (
++        hdr[unsafe_offset=LOOP_H_TAIL] + appended
++    )
++    hdr[unsafe_offset=LOOP_H_NODES] = (
++        hdr[unsafe_offset=LOOP_H_NODES] + Int32(2) * valid
++    )
++    hdr[unsafe_offset=LOOP_H_CUR] = Int32(0)
++    hdr[unsafe_offset=LOOP_H_PEND_APPEND] = Int32(0)
++    hdr[unsafe_offset=LOOP_H_PEND_VALID] = Int32(0)
++
++
++# ---------------------------------------------------------------------------
++# Sampling rounds (`doSplit`'s retry, `builder.cuh:452-458`) on the device
++# ---------------------------------------------------------------------------
++
++
++@always_inline
++def _loop_retry_flag[
++    dtype: DType, retry_pure: Bool
++](splits: MutPointer[Split[dtype], MutAnyOrigin], j: Int, cur: Int) -> Int:
++    """1 when active slot `j` goes to the next sampling round: no valid
++    split and not pure (`advance_batch_replay`'s `not is_valid and not
++    terminal`; under `retry_pure` a pure node is retried too)."""
++    if j >= cur:
++        return 0
++    var s = splits[unsafe_offset=j]
++    comptime if not retry_pure:
++        if s.pure != Int32(0):
++            return 0
++    if s.colid == Int32(-1):
++        return 1
++    return 0
++
++
++@always_inline
++def _loop_items_blocks_of(
++    items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    j: Int,
++    cur: Int,
++    rows_per_block: Int,
++) -> Int:
++    """`_loop_blocks_of` for a compacted item list."""
++    if j >= cur:
++        return 0
++    var count = items[unsafe_offset=j].instances.count
++    var nb = (count + rows_per_block - 1) // rows_per_block
++    if nb < 1:
++        nb = 1
++    return nb
++
++
++def loop_retry_merge_kernel[
++    dtype: DType, retry_pure: Bool
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    final_splits: MutPointer[Split[dtype], MutAnyOrigin],
++    a2o: MutPointer[Int32, MutAnyOrigin],
++    rpre: MutPointer[Int32, MutAnyOrigin],
++    rbt: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    first: Int32,
++):
++    """A round's candidates into the batch's answer at their ORIGINAL
++    slots (`st.final_splits[orig] = h[i]`), and the block-local prefix of
++    the retry flags. `first` (round zero) reads the identity map."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_CUR])
++    if i < cur:
++        var orig = i
++        if first == Int32(0):
++            orig = Int(a2o[unsafe_offset=i])
++        final_splits[unsafe_offset=orig] = splits[unsafe_offset=i]
++    var blk_start = Int(block_idx.x) * Int(block_dim.x)
++    var lf = 0
++    var j = blk_start
++    while j < i:
++        lf += _loop_retry_flag[dtype, retry_pure](splits, j, cur)
++        j += 1
++    rpre[unsafe_offset=i] = Int32(lf)
++    var blk_last = blk_start + Int(block_dim.x) - 1
++    if blk_last > Int(n_bound) - 1:
++        blk_last = Int(n_bound) - 1
++    if i == blk_last:
++        rbt[unsafe_offset = Int(block_idx.x)] = Int32(
++            lf + _loop_retry_flag[dtype, retry_pure](splits, i, cur)
++        )
++
++
++def loop_retry_compact_kernel[
++    dtype: DType, retry_pure: Bool
++](
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    a2o: MutPointer[Int32, MutAnyOrigin],
++    rpre: MutPointer[Int32, MutAnyOrigin],
++    rbt: MutPointer[Int32, MutAnyOrigin],
++    items_s: MutPointer[NodeWorkItem, MutAnyOrigin],
++    a2o_s: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    first: Int32,
++):
++    """The retried nodes, compacted in batch order (`retry_items`,
++    `retry_to_original`), into the scratch lists; the count goes to
++    `LOOP_H_NEXT`. Writes only scratch, so no thread reads a slot another
++    thread of this launch writes."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_CUR])
++    var blk = Int(block_idx.x)
++    var off = 0
++    for b in range(blk):
++        off += Int(rbt[unsafe_offset=b])
++    var rank = Int(rpre[unsafe_offset=i]) + off
++    var flag = _loop_retry_flag[dtype, retry_pure](splits, i, cur)
++    if flag != 0:
++        var orig = Int32(i)
++        if first == Int32(0):
++            orig = a2o[unsafe_offset=i]
++        # Field by field, not `dst[k] = src[k]`: a whole NodeWorkItem copy
++        # between device pointers (an aggregate load + store of the padded
++        # {Int, Int32, {Int, Int}}) crashes Apple's Metal compiler ("failed to
++        # compile metallib"); same words either way.
++        ref w = work_items[unsafe_offset=i]
++        items_s[unsafe_offset=rank] = NodeWorkItem(
++            w.idx, w.depth, InstanceRange(w.instances.begin, w.instances.count)
++        )
++        a2o_s[unsafe_offset=rank] = orig
++    if i == Int(n_bound) - 1:
++        hdr[unsafe_offset=LOOP_H_NEXT] = Int32(rank + flag)
++
++
++def loop_retry_stage_kernel(
++    hdr: MutPointer[Int32, MutAnyOrigin],
++    items_s: MutPointer[NodeWorkItem, MutAnyOrigin],
++    a2o_s: MutPointer[Int32, MutAnyOrigin],
++    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
++    a2o: MutPointer[Int32, MutAnyOrigin],
++    pre: MutPointer[Int32, MutAnyOrigin],
++    block_totals: MutPointer[Int32, MutAnyOrigin],
++    n_bound: Int32,
++    rows_per_block: Int32,
++):
++    """The next round's active items (`st.active_items = retry_items`):
++    the compacted list into the staged `d_work_items` (dummies past it),
++    its map's block-local prefix as `loop_pop_kernel` writes it, and the
++    live count into `LOOP_H_CUR` for the round's kernels."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    var cur = Int(hdr[unsafe_offset=LOOP_H_NEXT])
++    if cur > Int(n_bound):
++        cur = Int(n_bound)
++    var rpb = Int(rows_per_block)
++    var blk_start = Int(block_idx.x) * Int(block_dim.x)
++    var lp = 0
++    var j = blk_start
++    while j < i:
++        lp += _loop_items_blocks_of(items_s, j, cur, rpb)
++        j += 1
++    var own = _loop_items_blocks_of(items_s, i, cur, rpb)
++    pre[unsafe_offset=i] = Int32(lp)
++    var blk_last = blk_start + Int(block_dim.x) - 1
++    if blk_last > Int(n_bound) - 1:
++        blk_last = Int(n_bound) - 1
++    if i == blk_last:
++        block_totals[unsafe_offset = Int(block_idx.x)] = Int32(lp + own)
++    if i < cur:
++        # Field by field: see `loop_retry_compact_kernel` (Metal compiler).
++        ref w = items_s[unsafe_offset=i]
++        work_items[unsafe_offset=i] = NodeWorkItem(
++            w.idx, w.depth, InstanceRange(w.instances.begin, w.instances.count)
++        )
++        a2o[unsafe_offset=i] = a2o_s[unsafe_offset=i]
++    else:
++        work_items[unsafe_offset=i] = NodeWorkItem(
++            0, Int32(0), InstanceRange(0, 0)
++        )
++    if i == 0:
++        hdr[unsafe_offset=LOOP_H_CUR] = Int32(cur)
++
++
++def loop_retry_finish_kernel[
++    dtype: DType
++](
++    splits: MutPointer[Split[dtype], MutAnyOrigin],
++    final_splits: MutPointer[Split[dtype], MutAnyOrigin],
++    n_bound: Int32,
++):
++    """The batch's answer back into the split slots the partition and the
++    push read (`st.result = st.final_splits`). Slots past the batch's
++    live count carry stale words; the re-pop and `loop_finalize_splits`
++    stamp them invalid."""
++    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if i >= Int(n_bound):
++        return
++    splits[unsafe_offset=i] = final_splits[unsafe_offset=i]
++
++
++# ---------------------------------------------------------------------------
++# The finished tree
++# ---------------------------------------------------------------------------
++
++
++def loop_tree_kernel[
++    dtype: DType
++](
++    nodes_i: MutPointer[Int32, MutAnyOrigin],
++    nodes_f: MutPointer[Scalar[dtype], MutAnyOrigin],
++    tree_out: MutPointer[SparseTreeNode[dtype], MutAnyOrigin],
++    ranges_out: MutPointer[InstanceRange, MutAnyOrigin],
++    n_nodes: Int32,
++):
++    """The node table as the leaf pass's inputs, one thread per node:
++    `CreateSplitNode(colid, quesval, best_metric_val, left, count)` for a
++    split, `CreateLeafNode(count)` (`{0, 0, 0, -1, count}`) for a leaf,
++    exactly what the host push built; and the node's instance range."""
++    var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    if j >= Int(n_nodes):
++        return
++    var b = j * LOOP_NODE_INTS
++    var colid = nodes_i[unsafe_offset=b]
++    var count = nodes_i[unsafe_offset = b + 2]
++    if colid != Int32(-1):
++        tree_out[unsafe_offset=j] = SparseTreeNode[dtype](
++            colid,
++            nodes_f[unsafe_offset = 2 * j],
++            nodes_f[unsafe_offset = 2 * j + 1],
++            Int64(Int(nodes_i[unsafe_offset = b + 1])),
++            count,
++        )
++    else:
++        tree_out[unsafe_offset=j] = SparseTreeNode[dtype](
++            Int32(0),
++            Scalar[dtype](0),
++            Scalar[dtype](0),
++            Int64(-1),
++            count,
++        )
++    ranges_out[unsafe_offset=j] = InstanceRange(
++        Int(nodes_i[unsafe_offset = b + 3]),
++        Int(nodes_i[unsafe_offset = b + 4]),
++    )
++
++
++# ===========================================================================
++# Launchers
++# ===========================================================================
++
++
++def loop_root_words[
++    o: MutOrigin, //
++](dst: MutPointer[Int32, o], n_rows: Int):
++    """Fill `LOOP_HDR_WORDS + LOOP_QUEUE_INTS + LOOP_NODE_INTS` host words
++    with an expandable root's initial state, in upload order: the header
++    (queue holds one item, tree holds one node), queue item 0
++    `[idx 0, depth 0, begin 0, count n_rows]`, node 0 (a leaf holding every
++    sampled row: `[colid -1, left -1, count, begin 0, range count, depth
++    0]`)."""
++    for w in range(LOOP_HDR_WORDS):
++        dst[unsafe_offset=w] = Int32(0)
++    dst[unsafe_offset=LOOP_H_TAIL] = Int32(1)
++    dst[unsafe_offset=LOOP_H_NODES] = Int32(1)
++    var q = LOOP_HDR_WORDS
++    dst[unsafe_offset=q] = Int32(0)
++    dst[unsafe_offset = q + 1] = Int32(0)
++    dst[unsafe_offset = q + 2] = Int32(0)
++    dst[unsafe_offset = q + 3] = Int32(n_rows)
++    var nd = LOOP_HDR_WORDS + LOOP_QUEUE_INTS
++    dst[unsafe_offset=nd] = Int32(-1)
++    dst[unsafe_offset = nd + 1] = Int32(-1)
++    dst[unsafe_offset = nd + 2] = Int32(n_rows)
++    dst[unsafe_offset = nd + 3] = Int32(0)
++    dst[unsafe_offset = nd + 4] = Int32(n_rows)
++    dst[unsafe_offset = nd + 5] = Int32(0)
++
++
++def loop_scan_words(max_batch: Int) -> Int:
++    """Int32 words of the scan scratch: three per-slot prefix arrays and
++    three per-launch-block total arrays."""
++    return 3 * max_batch + 3 * ceildiv(max_batch, LOOP_TPB)
++
++
++def launch_loop_pop(
++    ctx: DeviceContext,
++    hdr: MutPointer[Int32, MutUntrackedOrigin],
++    queue: MutPointer[Int32, MutUntrackedOrigin],
++    work_items: MutPointer[NodeWorkItem, MutUntrackedOrigin],
++    workload_info: MutPointer[WorkloadInfo, MutUntrackedOrigin],
++    scan: MutPointer[Int32, MutUntrackedOrigin],
++    max_batch: Int,
++    n_bound: Int,
++    blocks_bound: Int,
++    rows_per_block: Int,
++    inert_scale: Int = 1,
++) raises:
++    """Pop + block map for one batch: three launches. `scan` is the
++    `loop_scan_words(max_batch)` scratch. `inert_scale` is
++    `rows_per_block / TPB_DEFAULT` (see `loop_workload_kernel`)."""
++    var pre = scan
++    var bt = scan.unsafe_offset(3 * max_batch)
++    var grid = ceildiv(n_bound, LOOP_TPB)
++    log_launch_ctx(ctx, "loop_pop")
++    ctx.enqueue_function[loop_pop_kernel](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        queue.unsafe_origin_cast[MutAnyOrigin](),
++        work_items.unsafe_origin_cast[MutAnyOrigin](),
++        pre.unsafe_origin_cast[MutAnyOrigin](),
++        bt.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        Int32(max_batch),
++        Int32(rows_per_block),
++        grid_dim=grid,
++        block_dim=LOOP_TPB,
++    )
++    _launch_loop_map(
++        ctx, hdr, workload_info, scan, max_batch, n_bound, blocks_bound,
++        inert_scale,
++    )
++
++
++def _launch_loop_map(
++    ctx: DeviceContext,
++    hdr: MutPointer[Int32, MutUntrackedOrigin],
++    workload_info: MutPointer[WorkloadInfo, MutUntrackedOrigin],
++    scan: MutPointer[Int32, MutUntrackedOrigin],
++    max_batch: Int,
++    n_bound: Int,
++    blocks_bound: Int,
++    inert_scale: Int,
++) raises:
++    """The block map's second half (offsets + entries) from the per-slot
++    block prefix a pop or a retry stage left in `scan`."""
++    var pre = scan
++    var bt = scan.unsafe_offset(3 * max_batch)
++    var grid = ceildiv(n_bound, LOOP_TPB)
++    log_launch_ctx(ctx, "loop_scan_offsets")
++    ctx.enqueue_function[loop_scan_offsets_kernel](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        pre.unsafe_origin_cast[MutAnyOrigin](),
++        bt.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        grid_dim=grid,
++        block_dim=LOOP_TPB,
++    )
++    log_launch_ctx(ctx, "loop_workload")
++    ctx.enqueue_function[loop_workload_kernel](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        pre.unsafe_origin_cast[MutAnyOrigin](),
++        workload_info.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(blocks_bound),
++        Int32(inert_scale),
++        grid_dim=ceildiv(blocks_bound, LOOP_TPB),
++        block_dim=LOOP_TPB,
++    )
++
++
++def launch_loop_finalize[
++    dtype: DType, leaf_pure: Bool
++](
++    ctx: DeviceContext,
++    splits: MutPointer[Split[dtype], MutUntrackedOrigin],
++    hdr: MutPointer[Int32, MutUntrackedOrigin],
++    n_bound: Int,
++) raises:
++    comptime k_fin = loop_finalize_splits_kernel[dtype, leaf_pure]
++    log_launch_ctx(ctx, "loop_finalize_splits")
++    ctx.enqueue_function[k_fin](
++        splits.unsafe_origin_cast[MutAnyOrigin](),
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        grid_dim=ceildiv(n_bound, LOOP_TPB),
++        block_dim=LOOP_TPB,
++    )
++
++
++def launch_loop_push[
++    dtype: DType
++](
++    ctx: DeviceContext,
++    hdr: MutPointer[Int32, MutUntrackedOrigin],
++    queue: MutPointer[Int32, MutUntrackedOrigin],
++    nodes_i: MutPointer[Int32, MutUntrackedOrigin],
++    nodes_f: MutPointer[Scalar[dtype], MutUntrackedOrigin],
++    work_items: MutPointer[NodeWorkItem, MutUntrackedOrigin],
++    splits: MutPointer[Split[dtype], MutUntrackedOrigin],
++    scan: MutPointer[Int32, MutUntrackedOrigin],
++    max_batch: Int,
++    n_bound: Int,
++    max_depth: Int,
++    min_samples_split: Int,
++    node_capacity: Int,
++    max_leaves: Int,
++) raises:
++    """`NodeQueue::Push` for one batch: four launches. Uses the second
++    and third per-slot arrays and block-total arrays of `scan` (the first
++    of each still holds the pop's block prefix, which nothing reads after
++    the map is built, but they are kept apart so a reader can inspect
++    both)."""
++    var nblk = ceildiv(max_batch, LOOP_TPB)
++    var pre_v = scan.unsafe_offset(max_batch)
++    var pre_a = scan.unsafe_offset(2 * max_batch)
++    var bt_v = scan.unsafe_offset(3 * max_batch + nblk)
++    var bt_a = scan.unsafe_offset(3 * max_batch + 2 * nblk)
++    var grid = ceildiv(n_bound, LOOP_TPB)
++    comptime k_valid = loop_push_valid_kernel[dtype]
++    comptime k_scan = loop_push_scan_kernel[dtype]
++    comptime k_write = loop_push_write_kernel[dtype]
++    log_launch_ctx(ctx, "loop_push_valid")
++    ctx.enqueue_function[k_valid](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        splits.unsafe_origin_cast[MutAnyOrigin](),
++        pre_v.unsafe_origin_cast[MutAnyOrigin](),
++        bt_v.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        grid_dim=grid,
++        block_dim=LOOP_TPB,
++    )
++    log_launch_ctx(ctx, "loop_push_scan")
++    ctx.enqueue_function[k_scan](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        work_items.unsafe_origin_cast[MutAnyOrigin](),
++        splits.unsafe_origin_cast[MutAnyOrigin](),
++        pre_v.unsafe_origin_cast[MutAnyOrigin](),
++        pre_a.unsafe_origin_cast[MutAnyOrigin](),
++        bt_v.unsafe_origin_cast[MutAnyOrigin](),
++        bt_a.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        Int32(max_depth),
++        Int32(min_samples_split),
++        Int32(max_leaves),
++        grid_dim=grid,
++        block_dim=LOOP_TPB,
++    )
++    log_launch_ctx(ctx, "loop_push_write")
++    ctx.enqueue_function[k_write](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        work_items.unsafe_origin_cast[MutAnyOrigin](),
++        splits.unsafe_origin_cast[MutAnyOrigin](),
++        pre_v.unsafe_origin_cast[MutAnyOrigin](),
++        pre_a.unsafe_origin_cast[MutAnyOrigin](),
++        bt_v.unsafe_origin_cast[MutAnyOrigin](),
++        bt_a.unsafe_origin_cast[MutAnyOrigin](),
++        queue.unsafe_origin_cast[MutAnyOrigin](),
++        nodes_i.unsafe_origin_cast[MutAnyOrigin](),
++        nodes_f.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        Int32(max_depth),
++        Int32(min_samples_split),
++        Int32(node_capacity),
++        Int32(max_leaves),
++        grid_dim=grid,
++        block_dim=LOOP_TPB,
++    )
++    log_launch_ctx(ctx, "loop_commit")
++    ctx.enqueue_function[loop_commit_kernel](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        grid_dim=1,
++        block_dim=1,
++    )
++
++
++def loop_retry_words(max_batch: Int) -> Int:
++    """Int32 words of the retry scratch: the active-to-original map, its
++    compacted twin, the per-slot flag prefix and the per-launch-block flag
++    totals."""
++    return 3 * max_batch + ceildiv(max_batch, LOOP_TPB)
++
++
++def launch_loop_retry_merge[
++    dtype: DType, retry_pure: Bool
++](
++    ctx: DeviceContext,
++    hdr: MutPointer[Int32, MutUntrackedOrigin],
++    splits: MutPointer[Split[dtype], MutUntrackedOrigin],
++    final_splits: MutPointer[Split[dtype], MutUntrackedOrigin],
++    retry: MutPointer[Int32, MutUntrackedOrigin],
++    max_batch: Int,
++    n_bound: Int,
++    first: Bool,
++) raises:
++    """A round's candidates into the batch's final splits (one launch)."""
++    var a2o = retry
++    var rpre = retry.unsafe_offset(2 * max_batch)
++    var rbt = retry.unsafe_offset(3 * max_batch)
++    comptime k_merge = loop_retry_merge_kernel[dtype, retry_pure]
++    log_launch_ctx(ctx, "loop_retry_merge")
++    ctx.enqueue_function[k_merge](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        splits.unsafe_origin_cast[MutAnyOrigin](),
++        final_splits.unsafe_origin_cast[MutAnyOrigin](),
++        a2o.unsafe_origin_cast[MutAnyOrigin](),
++        rpre.unsafe_origin_cast[MutAnyOrigin](),
++        rbt.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        Int32(1) if first else Int32(0),
++        grid_dim=ceildiv(n_bound, LOOP_TPB),
++        block_dim=LOOP_TPB,
++    )
++
++
++def launch_loop_retry_next[
++    dtype: DType, retry_pure: Bool
++](
++    ctx: DeviceContext,
++    hdr: MutPointer[Int32, MutUntrackedOrigin],
++    splits: MutPointer[Split[dtype], MutUntrackedOrigin],
++    work_items: MutPointer[NodeWorkItem, MutUntrackedOrigin],
++    workload_info: MutPointer[WorkloadInfo, MutUntrackedOrigin],
++    items_s: MutPointer[NodeWorkItem, MutUntrackedOrigin],
++    retry: MutPointer[Int32, MutUntrackedOrigin],
++    scan: MutPointer[Int32, MutUntrackedOrigin],
++    max_batch: Int,
++    n_bound: Int,
++    blocks_bound: Int,
++    rows_per_block: Int,
++    inert_scale: Int,
++    first: Bool,
++) raises:
++    """After `launch_loop_retry_merge`: compact the retried nodes and
++    stage them, with their block map, as the next round's batch (four
++    launches). A round with nothing to retry stages zero items and every
++    kernel of the next round is inert."""
++    var a2o = retry
++    var a2o_s = retry.unsafe_offset(max_batch)
++    var rpre = retry.unsafe_offset(2 * max_batch)
++    var rbt = retry.unsafe_offset(3 * max_batch)
++    var grid = ceildiv(n_bound, LOOP_TPB)
++    comptime k_compact = loop_retry_compact_kernel[dtype, retry_pure]
++    log_launch_ctx(ctx, "loop_retry_compact")
++    ctx.enqueue_function[k_compact](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        splits.unsafe_origin_cast[MutAnyOrigin](),
++        work_items.unsafe_origin_cast[MutAnyOrigin](),
++        a2o.unsafe_origin_cast[MutAnyOrigin](),
++        rpre.unsafe_origin_cast[MutAnyOrigin](),
++        rbt.unsafe_origin_cast[MutAnyOrigin](),
++        items_s.unsafe_origin_cast[MutAnyOrigin](),
++        a2o_s.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        Int32(1) if first else Int32(0),
++        grid_dim=grid,
++        block_dim=LOOP_TPB,
++    )
++    var pre = scan
++    var bt = scan.unsafe_offset(3 * max_batch)
++    log_launch_ctx(ctx, "loop_retry_stage")
++    ctx.enqueue_function[loop_retry_stage_kernel](
++        hdr.unsafe_origin_cast[MutAnyOrigin](),
++        items_s.unsafe_origin_cast[MutAnyOrigin](),
++        a2o_s.unsafe_origin_cast[MutAnyOrigin](),
++        work_items.unsafe_origin_cast[MutAnyOrigin](),
++        a2o.unsafe_origin_cast[MutAnyOrigin](),
++        pre.unsafe_origin_cast[MutAnyOrigin](),
++        bt.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        Int32(rows_per_block),
++        grid_dim=grid,
++        block_dim=LOOP_TPB,
++    )
++    _launch_loop_map(
++        ctx, hdr, workload_info, scan, max_batch, n_bound, blocks_bound,
++        inert_scale,
++    )
++
++
++def launch_loop_retry_finish[
++    dtype: DType
++](
++    ctx: DeviceContext,
++    splits: MutPointer[Split[dtype], MutUntrackedOrigin],
++    final_splits: MutPointer[Split[dtype], MutUntrackedOrigin],
++    n_bound: Int,
++) raises:
++    comptime k_fin = loop_retry_finish_kernel[dtype]
++    log_launch_ctx(ctx, "loop_retry_finish")
++    ctx.enqueue_function[k_fin](
++        splits.unsafe_origin_cast[MutAnyOrigin](),
++        final_splits.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_bound),
++        grid_dim=ceildiv(n_bound, LOOP_TPB),
++        block_dim=LOOP_TPB,
++    )
++
++
++def launch_loop_tree[
++    dtype: DType
++](
++    ctx: DeviceContext,
++    nodes_i: MutPointer[Int32, MutUntrackedOrigin],
++    nodes_f: MutPointer[Scalar[dtype], MutUntrackedOrigin],
++    tree_out: MutPointer[SparseTreeNode[dtype], MutUntrackedOrigin],
++    ranges_out: MutPointer[InstanceRange, MutUntrackedOrigin],
++    n_nodes: Int,
++) raises:
++    comptime k_tree = loop_tree_kernel[dtype]
++    log_launch_ctx(ctx, "loop_tree")
++    ctx.enqueue_function[k_tree](
++        nodes_i.unsafe_origin_cast[MutAnyOrigin](),
++        nodes_f.unsafe_origin_cast[MutAnyOrigin](),
++        tree_out.unsafe_origin_cast[MutAnyOrigin](),
++        ranges_out.unsafe_origin_cast[MutAnyOrigin](),
++        Int32(n_nodes),
++        grid_dim=ceildiv(n_nodes, LOOP_TPB),
++        block_dim=LOOP_TPB,
++    )
+diff --git b/ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo a/ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo
+index 5806f98497..f06b656542 100644
+--- b/ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo
++++ a/ensemble/decisiontree/batched_levelalgo/retained_count_histograms.mojo
+@@ -9,12 +9,7 @@ the original row loop computes it. Integer counts have no rounding seam.
+ The byte budget includes metadata, validity and routing arrays. High node
+ indices simply stop caching. All data work and routing execute on device.
+ """
+-# TOMBSTONE: MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT (LOSER: NV L40S 6 cells, median 1.00, rf istella fit 4406 -> 5760 ms 1.31, taxi 1.18) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+-# The device level loop's header layout this experiment reads (16 words,
+-# live count at word 3), kept here now that level_loop_kernels.mojo is gone.
+-comptime LOOP_HDR_WORDS = 16
+-comptime LOOP_H_CUR = 3
++from ensemble.decisiontree.batched_levelalgo.kernels.level_loop_kernels import LOOP_H_CUR, LOOP_HDR_WORDS
+ from max.gpu import block_idx, thread_idx, block_dim, grid_dim
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from core.launch_clock import log_launch_ctx
+diff --git b/ensemble/randomforest.mojo a/ensemble/randomforest.mojo
+index be2290e4a0..60a6b1be59 100644
+--- b/ensemble/randomforest.mojo
++++ a/ensemble/randomforest.mojo
+@@ -1604,8 +1604,8 @@ def _oob_append_from_builder[
+     tree_idx: Int,
+ ) raises:
+     """A finished tree's append from the builder that grew it: its device
+-    tree is `leaf_d_tree` / `leaf_d_leaves` (`set_leaf_predictions` leaves
+-    it there)."""
++    tree is `leaf_d_tree` / `leaf_d_leaves` (`set_leaf_predictions` and
++    `_finish_tree_device` both leave it there)."""
+     if not store.enabled:
+         return
+     store.append[O.DataT](
+@@ -2555,6 +2555,24 @@ def n_sampled_rows_for(
+     return Int(f)
+ 
+ 
++def _take_finished[
++    O: ObjectiveLike, sampled_labels: Bool
++](
++    mut builder: Builder[O, sampled_labels],
++    mut forest: RandomForestMetaData[O.DataT, O.LabelT],
++    mut instr: FitInstruments,
++) raises:
++    """TREE_OP_FOREST_FINISH's landing (lane t1b-tree-leaf-and-node-ops):
++    every tree `builder.collect_finished` assembled moves to its forest
++    index (`tree_tag`), with the tree's identity checkpoints."""
++    for i in range(len(builder.finished)):  # driver-loop: over the slot's collected trees (at most two)
++        var idx = builder.finished_tags[i]
++        forest.trees[idx] = builder.finished[i].copy()
++        _record_tree(instr, forest.trees[idx], idx)
++    builder.finished.clear()
++    builder.finished_tags.clear()
++
++
+ def _record_tree[
+     dt: DType
+ ](mut instr: FitInstruments, tree: TreeMetaDataNode[dt], idx: Int) raises:
+@@ -3209,6 +3227,7 @@ def fit_forest_prepared[
+                         )
+                 else:
+                     builders[k].stage_sampled_order(ctx, dataset)
++            builders[k].tree_tag = next_tree
+             var ts = builders[k].begin_tree(ctx, dataset, quantiles, instr)
+             instr.times.stop_host("host_begin_tree", t_host)
+             if ts.done:
+@@ -3250,6 +3269,11 @@ def fit_forest_prepared[
+         t_stage = instr.times.start()
+         ctx.synchronize()
+         instr.times.stop_host("device_wait", t_stage)
++        # the trees whose finish the previous pass enqueued (TREE_OP_FOREST_FINISH,
++        # lane t1b-tree-leaf-and-node-ops: their downloads rode the drain above)
++        for k in range(len(builders)):  # driver-loop: over the K pipeline slots
++            builders[k].collect_finished()
++            _take_finished(builders[k], forest, instr)
+         for k in range(len(states)):
+             if slot_tree[k] < 0:
+                 continue
+@@ -3259,15 +3283,21 @@ def fit_forest_prepared[
+                 continue
+             while True:
+                 t_host = instr.times.start()
+-                # the host-queue tree carries its model in `states[k].tree`
+-                _oob_append_from_builder(
+-                    ctx, oob_store, builders[k],
+-                    len(states[k].tree.sparsetree), slot_tree[k],
++                # a deferred device finish (`pending_nodes`) has no host
++                # model yet: the device tree's node count is the builder's;
++                # a host-queue tree carries its model in `states[k].tree`
++                var deferred = builders[k].pending_nodes > 0
++                var n_done = builders[k].pending_nodes if deferred else len(
++                    states[k].tree.sparsetree
+                 )
+-                forest.trees[slot_tree[k]] = states[k].tree.copy()
+-                _record_tree(
+-                    instr, forest.trees[slot_tree[k]], slot_tree[k]
++                _oob_append_from_builder(
++                    ctx, oob_store, builders[k], n_done, slot_tree[k],
+                 )
++                if not deferred:
++                    forest.trees[slot_tree[k]] = states[k].tree.copy()
++                    _record_tree(
++                        instr, forest.trees[slot_tree[k]], slot_tree[k]
++                    )
+                 instr.times.stop_host("tree_copy", t_host)
+                 if next_tree >= n_trees:
+                     slot_tree[k] = -1
+@@ -3358,6 +3388,7 @@ def fit_forest_prepared[
+                             )
+                     else:
+                         builders[k].stage_sampled_order(ctx, dataset)
++                builders[k].tree_tag = next_tree
+                 states[k] = builders[k].begin_tree(
+                     ctx, dataset, quantiles, instr
+                 )
+@@ -3369,6 +3400,10 @@ def fit_forest_prepared[
+ 
+     t_host = instr.times.start()
+     ctx.synchronize()
++    # the last deferred finishes (TREE_OP_FOREST_FINISH) rode that drain
++    for k in range(len(builders)):  # driver-loop: over the K pipeline slots
++        builders[k].collect_finished()
++        _take_finished(builders[k], forest, instr)
+     # Mojo frees a value at its LAST USE; the builders' buffers must
+     # outlive every launch that read them, so they are released only
+     # after the drain above. The shared splits staging (DEVIATION 1908)
+diff --git b/experiments/performance_ideas/I18/forest_check.mojo a/experiments/performance_ideas/I18/forest_check.mojo
+index 6e5871caee..7a7589f679 100644
+--- b/experiments/performance_ideas/I18/forest_check.mojo
++++ a/experiments/performance_ideas/I18/forest_check.mojo
+@@ -8,7 +8,7 @@ from ensemble.checks.rf_perf_candidates_check import Fixture, ObjT, BinT, N_COLS
+ from ensemble.checks.fingerprint_probe import _rf_params, _fit_clf, _fit_reg
+ from ensemble.decisiontree.decisiontree import GINI, MSE
+ from ensemble.decisiontree.batched_levelalgo.retained_count_histograms import RetainedCountHistograms, retained_histogram_reused
+-from ensemble.decisiontree.batched_levelalgo.retained_count_histograms import LOOP_HDR_WORDS
++from ensemble.decisiontree.batched_levelalgo.kernels.level_loop_kernels import LOOP_HDR_WORDS
+ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels import NodeWorkItem, InstanceRange, WorkloadInfo, SharedMemoryConfig
+ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import DeviceArgs, HistogramArgs, launch_build_histograms_kernel
+ 
+diff --git b/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo a/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
+index 185ab4553a..5339ad26c2 100644
+--- b/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
++++ a/extratrees/impl/decisiontree/batched_levelalgo/kernels/et_loop_kernels.mojo
+@@ -8,9 +8,8 @@ children on the host (`NodeQueue::Push`, `:91-143`). The merged-frontier ET
+ forest (DEVIATION 211) did the same over one host queue per in-flight tree.
+ These kernels keep the whole frontier on the device, so the host enqueues K
+ batches per drain and reads back one fixed-size header, never a node list.
+-The RandomForest form (`ensemble/.../kernels/level_loop_kernels.mojo`,
+-`IDN_RF_DEVICE_LOOP`) lost its A/Bs and was deleted 2026-11-24; this was its
+-forest-batched ExtraTrees counterpart.
++The RandomForest form is `ensemble/.../kernels/level_loop_kernels.mojo`
++(`IDN_RF_DEVICE_LOOP`); this is its forest-batched ExtraTrees counterpart.
+ 
+ ONE FIFO PER GROUP. The group's trees share one device FIFO of work items
+ (`ETL_Q_INTS` Int32 each: `[idx, depth, begin, count, slot, gpos]`). The host
+diff --git b/pixi.toml a/pixi.toml
+index f2355f172b..6e859d493d 100644
+--- b/pixi.toml
++++ a/pixi.toml
+@@ -52,6 +52,9 @@ check-native-gpu = "bash tools/ops/native_testsuite.sh one gpu"
+ # 2026-11-19). Each is the default build's check file: the host words, the oracle and the device follow the define.
+ check-nan-canon-off-cpu = "bash tools/ops/native_testsuite.sh one cpu -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF=1 nan_canon"
+ check-nan-canon-off-gpu = "bash tools/ops/native_testsuite.sh one gpu -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF=1 nan_canon"
++# The RF device-loop check builds with its route define, so it has its own task. Run any
++# other check with `pixi run check-native-cpu <name>` (or check-native-gpu).
++check-native-rf-device-loop-early-exit-gpu = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_IDN_RF_DEVICE_LOOP_EARLY_EXIT=1 -I . checks/native_tests/rf_device_loop_early_exit_gpu.mojo"
+ # Lane tmig-lm-1 (2026-11-14): byte LM and embedding tests moved from Python.
+ # Queued split-GEMM workspace growth/reuse, oracle bits and no-wait budget.
+ check-gemm-workspace = "mojo run -j 2 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_STEP_PHASE_TIMERS=1 -I . gemm/checks/gemm_workspace_check.mojo"

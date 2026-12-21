@@ -6,8 +6,8 @@
 \usage{
 k_means(n_clusters = 8, ..., init = "k-means++", n_init = "auto", max_iter = 300,
     tol = 0.0001, verbose = 0, random_state = NULL, copy_x = TRUE, algorithm = "lloyd",
-    metric = "euclidean", oversampling_factor = 2.0, numeric_mode = NULL, device = NULL,
-    devices = NULL)
+    metric = "euclidean", oversampling_factor = 2.0, store_history = FALSE,
+    numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
 \item{n_clusters}{Number of clusters (default 8).}
@@ -21,6 +21,7 @@ k_means(n_clusters = 8, ..., init = "k-means++", n_init = "auto", max_iter = 300
 \item{algorithm}{'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result (default "lloyd").}
 \item{metric}{'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances (default "euclidean").}
 \item{oversampling_factor}{Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling (default 2.0).}
+\item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps each Lloyd iteration's centre shift in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}

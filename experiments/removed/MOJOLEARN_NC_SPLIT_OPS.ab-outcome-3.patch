@@ -1,0 +1,268 @@
+diff --git b/bindings/neighbors_local_native_door.mojo a/bindings/neighbors_local_native_door.mojo
+index f33e7591ec..4ed1b5752a 100644
+--- b/bindings/neighbors_local_native_door.mojo
++++ a/bindings/neighbors_local_native_door.mojo
+@@ -11,8 +11,8 @@
+ # neighbors/knn_imputer_run.mojo. The A/B arms the module
+ # read at import (MOJOLEARN_XN_UNFUSED_KNN, MOJOLEARN_XN_UNCOMPACT_IMPUTE,
+ # MOJOLEARN_XN_OLD_ITEMS) are the import-time values in the context
+-# (`family_xn_loc_flags`). MOJOLEARN_NC_SPLIT_OPS (the split NearestCentroid fit) was deleted 2026-11-24
+-# (lane ab-outcome-3, LOSER; docs/TOMBSTONES.md). The opt-in lazy output map (MOJOLEARN_XN_LAZY_OUT) is a
++# (`family_xn_loc_flags`); NC_SPLIT_OPS is a build constant
++# (`-D MOJOLEARN_NC_SPLIT_OPS`, neighbors/neighbors_local_run.mojo). The opt-in lazy output map (MOJOLEARN_XN_LAZY_OUT) is a
+ # memory arm only: outputs are zero-filled Arrays either way, same values.
+ # Scalars derived on the host (the contamination percentile, the prior
+ # checks) are the same binary64 operations in the same order; products that
+diff --git b/checks/native_tests/core_ne3_fused_entries.mojo a/checks/native_tests/core_ne3_fused_entries.mojo
+index 14dc808791..82b0af6c69 100644
+--- b/checks/native_tests/core_ne3_fused_entries.mojo
++++ a/checks/native_tests/core_ne3_fused_entries.mojo
+@@ -230,7 +230,7 @@ struct NcFitted(Movable):
+ 
+ 
+ def _nc_fit(driver: XnDriver, b: Blobs, euclidean: Bool, empirical: Bool) raises -> NcFitted:
+-    """`_nc_fit` at shrink_threshold None (the fused statistics, the only form)."""
++    """`_nc_fit` at shrink_threshold None (the MOJOLEARN_NC_SPLIT_OPS default off)."""
+     var n = b.n
+     var d = b.d
+     var c = b.k
+diff --git b/checks/native_tests/nearest_centroid_descriptor_cases.mojo a/checks/native_tests/nearest_centroid_descriptor_cases.mojo
+index 537ae6c0ef..65ebab31c0 100644
+--- b/checks/native_tests/nearest_centroid_descriptor_cases.mojo
++++ a/checks/native_tests/nearest_centroid_descriptor_cases.mojo
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ """Bounded fit/query plan fixtures using the selected real native descriptor.
+ 
+-Four metric/shrink combinations and three empty-query contracts run
++Eight metric/split/shrink combinations and three empty-query contracts run
+ independently across host workers.
+ No `main()` and no `test_*`: the shared cases of the nearest_centroid_native (both columns) and
+ nearest_centroid_numeric (ordered device) checks.
+@@ -15,9 +15,8 @@ from checks.native_tests.testsuite_cases import require
+ 
+ def fixture(entry: NativeDescriptorCall, unit: Int) raises:
+     var euclidean = unit % 2 == 0
+-    # TOMBSTONE: MOJOLEARN_NC_SPLIT_OPS (LOSER) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees): the split units went with NcFitPlan.split; code recoverable at a0324a1c4c.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch
+-    var threshold = 0.0 if unit < 2 else 0.3
++    var split = (unit // 2) % 2 != 0
++    var threshold = 0.0 if unit < 4 else 0.3
+     var x: List[Float32] = [-3.0, -1.0, -3.0, 1.0, -1.0, -1.0, -1.0, 1.0,
+                             1.0, -1.0, 1.0, 1.0, 3.0, -1.0, 3.0, 1.0]
+     var labels: List[Int32] = [0, 0, 0, 0, 1, 1, 1, 1]
+@@ -25,7 +24,7 @@ def fixture(entry: NativeDescriptorCall, unit: Int) raises:
+     var centers = List[Float32](length=4, fill=0)
+     var deviations = List[Float32](length=4, fill=0)
+     var driver = NcDriver(entry)
+-    var plan = NcFitPlan(8, 2, 2, euclidean)
++    var plan = NcFitPlan(8, 2, 2, euclidean, split)
+     require(len(plan.centroids) == 0 and len(plan.dataset_centroid) == 0, "centroid scratch allocated before priors")
+     plan.count(driver, Int(labels.unsafe_ptr()))
+     require(plan.counts[0] == 4 and plan.counts[1] == 4, "class counts")
+diff --git b/checks/native_tests/nearest_centroid_native.mojo a/checks/native_tests/nearest_centroid_native.mojo
+index c9abdff5b1..ef0cc86a4d 100644
+--- b/checks/native_tests/nearest_centroid_native.mojo
++++ a/checks/native_tests/nearest_centroid_native.mojo
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # native-check: cpu gpu
+-"""The nearest_centroid_native native check: the four fit/query plan fixtures and three empty-query contracts of
++"""The nearest_centroid_native native check: the eight fit/query plan fixtures and three empty-query contracts of
+ `nearest_centroid_descriptor_cases.mojo` through the column's real native descriptor (host on the host column, the
+ device descriptor on the device column), independent rows across the host workers."""
+ from std.testing import TestSuite
+@@ -29,7 +29,7 @@ def _empty(unit: Int) raises:
+ 
+ 
+ def test_fit_query() raises:
+-    check_cases("fit_query", 4, _fit_query)
++    check_cases("fit_query", 8, _fit_query)
+ 
+ 
+ def test_empty() raises:
+diff --git b/checks/native_tests/nearest_centroid_numeric.mojo a/checks/native_tests/nearest_centroid_numeric.mojo
+index c0256da2ef..e015876d88 100644
+--- b/checks/native_tests/nearest_centroid_numeric.mojo
++++ a/checks/native_tests/nearest_centroid_numeric.mojo
+@@ -22,12 +22,12 @@ from checks.native_tests.testsuite_cases import require
+ def test_nearest_centroid_numeric() raises:
+     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and TARGET_COLUMN != COLUMN_CPU
+     var failures = String("")
+-    for unit in range(7):  # driver-loop: over fixtures, in order
++    for unit in range(11):  # driver-loop: over fixtures, in order
+         try:
+-            if unit < 4:
++            if unit < 8:
+                 fixture(xn_native_v1, unit)
+             else:
+-                empty_case(xn_native_v1, unit - 4)
++                empty_case(xn_native_v1, unit - 8)
+         except error:
+             failures += "\n      row " + String(unit) + ": " + String(error)
+     if failures.byte_length() > 0:
+diff --git b/core/nearest_centroid_plan.mojo a/core/nearest_centroid_plan.mojo
+index 6315c25dbd..fd8392e18f 100644
+--- b/core/nearest_centroid_plan.mojo
++++ a/core/nearest_centroid_plan.mojo
+@@ -2,8 +2,7 @@
+ """Typed NearestCentroid orchestration over the existing neighbor kernels.
+ 
+ Public buffers are borrowed descriptors; only private scratch lives here. Each
+-request uses fixed native words. Euclidean fits take the fused statistics
+-(`nc_stats`, `nc_shrink_d`); manhattan fits the medians, `nc_std` and `nc_shrink`.
++request uses fixed native words. The fused/split kernel choices are unchanged.
+ """
+ from std.math import isinf
+ from core.neighbors_native_driver import XnDriver as NcDriver
+@@ -165,16 +164,18 @@ struct NcFitPlan(Movable):
+     var features: Int
+     var classes: Int
+     var euclidean: Bool
++    var split: Bool
+     var counts: List[Float32]
+     var wide_counts: List[Int64]
+     var centroids: List[Float32]
+     var dataset_centroid: List[Float32]
+ 
+-    def __init__(out self, rows: Int, features: Int, classes: Int, euclidean: Bool = True):
++    def __init__(out self, rows: Int, features: Int, classes: Int, euclidean: Bool = True, split: Bool = False):
+         self.rows = rows
+         self.features = features
+         self.classes = classes
+         self.euclidean = euclidean
++        self.split = split
+         self.counts = List[Float32](length=classes, fill=0)
+         self.wide_counts = List[Int64](length=classes, fill=0)
+         self.centroids = List[Float32]()
+@@ -194,9 +195,12 @@ struct NcFitPlan(Movable):
+         # Rejected priors never allocate the potentially large centroid scratch.
+         self.centroids = List[Float32](length=self.classes * self.features, fill=0)
+         var f: Array[Float64, 0] = []
+-        # TOMBSTONE: MOJOLEARN_NC_SPLIT_OPS (LOSER: NV L40S 4 cells, median 5.76, nearest-centroid fit istella 59.45 -> 625 ms, taxi 16.58 -> 290 ms) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at a0324a1c4c.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch
+-        if not self.euclidean:
++        if self.euclidean:
++            if self.split:
++                var a: Array[Int, 3] = [x, labels, nc_scratch_address(self.centroids)]
++                var p: Array[Int, 3] = [self.rows, self.features, self.classes]
++                _ = driver.run("group_mean", a, p, f)
++        else:
+             var offsets = nc_class_offsets(Int(self.wide_counts.unsafe_ptr()), self.classes)
+             var steps = nc_power_steps(self.rows)
+             var a: Array[Int, 4] = [x, labels, Int(offsets.unsafe_ptr()), nc_scratch_address(self.centroids)]
+@@ -205,7 +209,7 @@ struct NcFitPlan(Movable):
+             _ = offsets^
+         var status = List[Int32](length=1, fill=0)
+         var p: Array[Int, 4] = [self.rows, self.features, self.classes, Int(status.unsafe_ptr())]
+-        if self.euclidean:
++        if self.euclidean and not self.split:
+             self.dataset_centroid = List[Float32](length=self.features, fill=0)
+             var a: Array[Int, 6] = [x, labels, Int(self.counts.unsafe_ptr()),
+                 nc_scratch_address(self.centroids), stats, nc_scratch_address(self.dataset_centroid)]
+@@ -234,7 +238,7 @@ struct NcFitPlan(Movable):
+ 
+     def shrink(mut self, driver: NcDriver, x: Int, stats: Int, dst: Int, deviations: Int,
+                median: Float64, threshold: Float64) raises:
+-        var fused = self.euclidean
++        var fused = self.euclidean and not self.split
+         var a: Array[Int, 6] = [nc_scratch_address(self.dataset_centroid) if fused else x,
+             nc_scratch_address(self.centroids), Int(self.counts.unsafe_ptr()), stats, dst, deviations]
+         var p: Array[Int, 4] = [self.rows, self.features, self.classes, 1 if threshold != 0 else 0]
+diff --git b/neighbors/nearest_centroid_run.mojo a/neighbors/nearest_centroid_run.mojo
+index 403eed98b8..1c65a6d1b9 100644
+--- b/neighbors/nearest_centroid_run.mojo
++++ a/neighbors/nearest_centroid_run.mojo
+@@ -12,7 +12,7 @@ from core.nearest_centroid_plan import (
+     nc_binary_decision, nc_scratch_address,
+ )
+ from core.admitted_weights import admitted_fill
+-from neighbors.neighbors_local_run import nc_refuse_decision_metric, nc_fused, nc_proba_mode
++from neighbors.neighbors_local_run import nc_split_ops, nc_refuse_decision_metric, nc_fused, nc_proba_mode
+ 
+ comptime _F64 = MutPointer[Float64, MutUntrackedOrigin]
+ 
+@@ -86,8 +86,7 @@ def nc_fit_run(driver: XnDriver, request: NcFitRequest, mut plan: NcFitPlan) rai
+     """Statistics, the variance test and the shrunken centroids. Stops at the
+     first refusal and reports it as a value."""
+     var outcome = NcFitOutcome()
+-    # TOMBSTONE: MOJOLEARN_NC_SPLIT_OPS (LOSER: NV L40S 4 cells, median 5.76, nearest-centroid fit istella 59.45 -> 625 ms, taxi 16.58 -> 290 ms) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at a0324a1c4c.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch
++    plan.split = nc_split_ops()
+     plan.euclidean = request.euclidean
+     outcome.status = plan.statistics(driver, request.x, request.labels, request.stats)
+     if outcome.status != 0:
+diff --git b/neighbors/neighbors_local_run.mojo a/neighbors/neighbors_local_run.mojo
+index 35d07d26d3..e6af3e8474 100644
+--- b/neighbors/neighbors_local_run.mojo
++++ a/neighbors/neighbors_local_run.mojo
+@@ -9,6 +9,7 @@ these functions at the point the public method made each step, so refusal
+ order and wording are unchanged. Nothing here imports the interpreter.
+ """
+ from std.memory import unsafe_memcpy
++from std.sys import is_defined
+ from core.lof_plan import LofPlan
+ 
+ comptime LOF_RESULT_SCORES = 0
+@@ -111,8 +112,18 @@ def nc_check_priors_size(size: Int, classes: Int) raises:
+         raise Error("priors must have one entry per class")
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_NC_SPLIT_OPS (LOSER: NV L40S 4 cells, median 5.76, nearest-centroid fit istella 59.45 -> 625 ms, taxi 16.58 -> 290 ms) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at a0324a1c4c.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch
++#: NearestCentroid split ops (the three separate ops instead of the fused
++#: fit): off by default. B arm `-D MOJOLEARN_NC_SPLIT_OPS`. Before (lane
++#: envgate-classical-deviceplan, plan ENV_GATES_2026-11-15 (git history)): the
++#: run-time MOJOLEARN_NC_SPLIT_OPS=1, a getenv per fit; never A/B-timed:
++#: RUN OWED (owed-pre0867.json "nc-split-ops", docs/apple-fast/EXPERIMENTS.md).
++comptime NC_SPLIT_OPS = is_defined["MOJOLEARN_NC_SPLIT_OPS"]()
++
++
++@always_inline
++def nc_split_ops() -> Bool:
++    """`NC_SPLIT_OPS`, a build constant."""
++    return NC_SPLIT_OPS
+ 
+ 
+ def nc_check_variance(constant: Bool) raises:
+diff --git b/python/mojolearn/tests/_legacy_neighbors_loc.py a/python/mojolearn/tests/_legacy_neighbors_loc.py
+index 2a77f879ec..f963aa579e 100644
+--- b/python/mojolearn/tests/_legacy_neighbors_loc.py
++++ a/python/mojolearn/tests/_legacy_neighbors_loc.py
+@@ -132,8 +132,8 @@ class LegacyNearestCentroid(NearestCentroid):
+         self.class_prior_ = Array.from_list(prior, "<f8")
+         if self.metric == "euclidean":
+             cent = _empty_out((C, d), "<f4")
+-            # TOMBSTONE: MOJOLEARN_NC_SPLIT_OPS (LOSER: NV L40S 4 cells, median 5.76, nearest-centroid fit istella 59.45 -> 625 ms, taxi 16.58 -> 290 ms) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at a0324a1c4c.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NC_SPLIT_OPS.ab-outcome-3.patch
++            if os.environ.get("MOJOLEARN_NC_SPLIT_OPS", "") == "1":
++                self._op("group_mean", [(X, 0), (lab, 0), (cent, 1)], (n, d, C))
+         else:
+             # the per-class medians on the device (cpu-gpu-cleanup w2-pyglue,
+             # x_neighbors/sort_items.mojo): a bitonic sort of every feature's
+@@ -154,10 +154,10 @@ class LegacyNearestCentroid(NearestCentroid):
+         new_cent = _empty_out((C, d), "<f4")
+         devs = _empty_out((C, d), "<f4")
+         dsc = None
+-        if self.metric == "euclidean":
++        if self.metric == "euclidean" and os.environ.get("MOJOLEARN_NC_SPLIT_OPS", "") != "1":
+             # lane/neural-pass95: the class means, the within-class std and the
+             # dataset centroid in one op (x_neighbors/items.mojo nc_stats_item):
+-            # X goes to the device once
++            # X goes to the device once; MOJOLEARN_NC_SPLIT_OPS=1 restores the three ops
+             dsc = _empty_out((d,), "<f4")
+             self._op("nc_stats", [(X, 0), (lab, 0), (nk, 0), (cent, 1), (stats, 1), (dsc, 1)], (n, d, C))
+         else:
+diff --git b/tools/identity_lanes/coverage_sabotage.tsv a/tools/identity_lanes/coverage_sabotage.tsv
+index e463a9e0cb..1d53911df9 100644
+--- b/tools/identity_lanes/coverage_sabotage.tsv
++++ a/tools/identity_lanes/coverage_sabotage.tsv
+@@ -250,7 +250,7 @@ coverage-x_linear-opt_quantile_sample_weight	x_linear/checks/sabotage/opt_quanti
+ coverage-x_linear-opt_ridge_sample_weight	x_linear/checks/sabotage/opt_ridge_sample_weight.patch	build_x_linear	x-ridge-cv-sw,x-ridge-clf-w	On the device ridge_wgram_part drops the sample weights from the weighted Gram; RidgeCV and RidgeClassifier with sample_weight build that Gram in ridge_grid's rw_gram_parts_kernel (device.mojo _ridge_device -> ridge_fit_grid). (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table)
+ coverage-x_linear-opt_sgd_weights	x_linear/checks/sabotage/opt_sgd_weights.patch	build_x_linear	x-sgd-clf-w,x-sgd-reg-sw	The three device per-sample SGD bodies (_sgd_ps_kernel/simd/warp_body) drop the class and sample weights from each update; SGDClassifier with class_weight+sample_weight and SGDRegressor with sample_weight train on those kernels on the GPU column. (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table)
+ coverage-x_neighbors-870_gamma_scale_device_column	x_neighbors/checks/sabotage/870_gamma_scale_device_column.patch	build_svm,build_kernel_methods	x-neighbors-gamma-scale	scale_gamma_from_limbs (core/scale_gamma_exact.mojo) returns gamma one ulp high whenever MOJOLEARN_VENDOR is not cpu; SVC, SVR (svm/impl/svc_impl, svc_kernel_fit_run) and RBFSampler (kernel_methods/native_call_run) resolve gamma='scale' there and the lane hashes the resolved gamma, so the device column moves (a different statement from coverage-svm-scale_gamma's variance sums). (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table)
+-coverage-x_neighbors-e2e_device_only	x_neighbors/checks/sabotage/e2e_device_only.patch	build_x_neighbors	x-neighbors-additive-chi2,x-neighbors-skewed-chi2,x-neighbors-louvain,x-neighbors-nearest-centroid,x-neighbors-ocsvm,x-neighbors-kpca	Every x_neighbors device item kernel is nudged (pcs gamma, achi2 interval, skew transform x1.0001, knn_impute reads m-1 rows, Louvain resolution x1.5, plus sqdist/kernel/matmul/group_mean); PolynomialCountSketch, AdditiveChi2Sampler, SkewedChi2Sampler, KNNImputer and louvain_communities reach op_pcs, op_achi2, skew_transform_kernel (kfeat_dev), op_knn_impute and op_louvain through native_descriptor_device. (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table) 2026-11-23 lane verify-gaps: sqdist_kernel reached by x-neighbors-nearest-centroid, kernel_kernel and matmul_kernel by x-neighbors-ocsvm and x-neighbors-kpca, achi2/skew_transform/op_louvain by the original lanes; DROPPED: group_mean_kernel (no NearestCentroid caller: MOJOLEARN_NC_SPLIT_OPS, its only one, deleted 2026-11-24 by lane ab-outcome-3), pcs_kernel (env MOJOLEARN_XN_OLD_ITEMS=1 only; PolynomialCountSketch runs pcs_resident) and knn_impute_kernel (env MOJOLEARN_XN_UNCOMPACT_IMPUTE only; KNNImputer runs the cells and tiled kernels), so x-neighbors-poly-sketch and x-neighbors-knn-imputer leave the arm; the pagerank_step and cc_step hunks went with their deleted kernels.
++coverage-x_neighbors-e2e_device_only	x_neighbors/checks/sabotage/e2e_device_only.patch	build_x_neighbors	x-neighbors-additive-chi2,x-neighbors-skewed-chi2,x-neighbors-louvain,x-neighbors-nearest-centroid,x-neighbors-ocsvm,x-neighbors-kpca	Every x_neighbors device item kernel is nudged (pcs gamma, achi2 interval, skew transform x1.0001, knn_impute reads m-1 rows, Louvain resolution x1.5, plus sqdist/kernel/matmul/group_mean); PolynomialCountSketch, AdditiveChi2Sampler, SkewedChi2Sampler, KNNImputer and louvain_communities reach op_pcs, op_achi2, skew_transform_kernel (kfeat_dev), op_knn_impute and op_louvain through native_descriptor_device. (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table) 2026-11-23 lane verify-gaps: sqdist_kernel reached by x-neighbors-nearest-centroid, kernel_kernel and matmul_kernel by x-neighbors-ocsvm and x-neighbors-kpca, achi2/skew_transform/op_louvain by the original lanes; DROPPED: group_mean_kernel (-D MOJOLEARN_NC_SPLIT_OPS only), pcs_kernel (env MOJOLEARN_XN_OLD_ITEMS=1 only; PolynomialCountSketch runs pcs_resident) and knn_impute_kernel (env MOJOLEARN_XN_UNCOMPACT_IMPUTE only; KNNImputer runs the cells and tiled kernels), so x-neighbors-poly-sketch and x-neighbors-knn-imputer leave the arm; the pagerank_step and cc_step hunks went with their deleted kernels.
+ coverage-x_neighbors-e2e_existing_device	x_neighbors/checks/sabotage/e2e_existing_device.patch	build,build_gp,build_kernel_methods,build_svm,build_estimators	knn-clf,knn-reg,knn-clf-distance,knn-reg-distance,svc,kernel-ridge,kernel-ridge-laplacian,kernel-ridge-poly,nystroem,gp,kde,rbf-sampler,radius,knn-rbc,kernel-ridge-wide	The family's existing device paths each move one ulp: k-NN distances (_knn_search_on_device_index, rbc_knn_search) and the uniform/distance vote and average kernels, SVC decision_kernel, km_kernel_matrix's rbf/poly gamma and laplacian epilogue, and gp_const_kernel; the named lanes fit and predict through exactly those device kernels (the kde/impl/kde.mojo score_samples and rbf_sampler_fit_host hunks are reached only by bench drivers and name no lane). (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table) 2026-11-23 lane verify-gaps: kde/impl/kde.mojo score_samples is reached by kde (KernelDensity, estimators binary), rbf_sampler_fit_host by rbf-sampler, rbc_edge_distance_kernel by radius (RadiusNeighbors), rbc_knn_search by knn-rbc (algorithm="rbc"), the poly and sigmoid epilogues by kernel-ridge-wide (80 features, past KM_DOT_CELL_MAX_D); DROPPED: laplacian_epilogue_kernel (IDENTICAL takes km_laplacian_cell_kernel, KM_IDN_LAP_CELL, kernel_matrix.mojo; FAST or -D MOJOLEARN_IDN_KM_LAP_CELL_OFF only).
+ coverage-x_neighbors-fused_chain_device	x_neighbors/checks/sabotage/fused_chain_device.patch	build_x_neighbors	x-neighbors-kpca,x-neighbors-ocsvm,x-neighbors-svgp	_fused_sabotage (iter_device.mojo) turns on unconditionally, adding 1e-3 to the first output cell of each fused device driver; KernelPCA.transform (op_kpca_transform), OneClassSVM labels (op_ocsvm_labels) and SVGP predict (op_svgp_predict) call it on the GPU column. (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table)
+ coverage-x_neighbors-gp_cov_device_not_self	x_neighbors/checks/sabotage/gp_cov_device_not_self.patch	build_gp	x-neighbors-gp-cov	gpr_predict_cov_host builds k(X*, X*) with the self flag False (gp.cov.kss), so the WhiteKernel diagonal drops out of the posterior covariance; GaussianProcessRegressor.predict(return_cov=True) with a WhiteKernel hashes that covariance. (re-registered 2026-11-23, lane patch-recut: run by hand in the September family campaign through the never-merged tools/merged_check driver, its notes removed by bc2e15d796, never registered in this table)

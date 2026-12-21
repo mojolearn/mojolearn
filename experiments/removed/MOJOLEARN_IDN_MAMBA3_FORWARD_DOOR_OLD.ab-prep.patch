@@ -1,0 +1,128 @@
+diff --git a/bindings/neural_prefill_native_door.mojo b/bindings/neural_prefill_native_door.mojo
+index 3ab14be5eb..8811616aa4 100644
+--- a/bindings/neural_prefill_native_door.mojo
++++ b/bindings/neural_prefill_native_door.mojo
+@@ -10,7 +10,7 @@ from core.entry_table import entry_ref_unresolved
+ from core.mamba_state_entry_table import Mamba3StateRoute
+ from core.neural_entry_table import (
+     NEURAL_MAMBA3_SESSION_FORWARD, NEURAL_MAMBA3_OWNED_FORWARD, MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_REPORTS_OPTIONAL,
+-    MAMBA3_CAP_HELD_FORWARD,
++    MAMBA3_CAP_HELD_FORWARD, IDN_MAMBA3_FORWARD_DOOR_OLD,
+ )
+ from providers.python.mamba3_prefill_session_pyapi_door import (
+     mamba3_prefill_caps, mamba3_prefill_session_ensure, mamba3_prefill_session_run,
+@@ -157,20 +157,23 @@ def _prefill_mamba3_reports(block: PythonObject, x: PythonObject, entries: Pytho
+     var session_entry = entry_ref_unresolved()
+     if route.has_sessions():
+         session_entry = route.session_ref()
+-        # TOMBSTONE: MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+-        # lane fix-mamba-forward-doors: the block's open session answers
+-        # its image's caps (read once when it opened); a table call only
+-        # before the first session
+-        var existing = py_get(fields, "_prefill_session")
+-        caps = -1
+-        if mamba3_prefill_session_serves(existing, session_entry):
+-            caps = mamba3_prefill_session_caps(existing)
+-        if caps < 0:
++        comptime if not IDN_MAMBA3_FORWARD_DOOR_OLD:
++            # lane fix-mamba-forward-doors: the block's open session answers
++            # its image's caps (read once when it opened); a table call only
++            # before the first session
++            var existing = py_get(fields, "_prefill_session")
++            caps = -1
++            if mamba3_prefill_session_serves(existing, session_entry):
++                caps = mamba3_prefill_session_caps(existing)
++            if caps < 0:
++                caps = mamba3_prefill_caps(session_entry)
++        else:
+             caps = mamba3_prefill_caps(session_entry)
+-    # lane fix-mamba-forward-doors: one table call per forward where the
+-    # image reserves, runs and releases itself
+-    var held = (caps & MAMBA3_CAP_HELD_FORWARD) != 0
++    # lane fix-mamba-forward-doors (IDN_MAMBA3_FORWARD_DOOR_OLD): one table
++    # call per forward where the image reserves, runs and releases itself
++    var held = False
++    comptime if not IDN_MAMBA3_FORWARD_DOOR_OLD:
++        held = (caps & MAMBA3_CAP_HELD_FORWARD) != 0
+     var session = (caps & MAMBA3_CAP_SESSION_PREFILL) != 0 or owned is not None
+     var skip = False
+     if session and Bool(py=py_get(fields, "_discard_reports", PythonObject(False))):
+diff --git a/core/neural_entry_table.mojo b/core/neural_entry_table.mojo
+index d1e71fd83b..0a799db5e8 100644
+--- a/core/neural_entry_table.mojo
++++ b/core/neural_entry_table.mojo
+@@ -178,7 +178,8 @@ comptime MAMBA3_CAP_OWNED_WEIGHTS = 4
+ """the owned weight snapshot (NN40_OWNED_WEIGHTS)."""
+ comptime MAMBA3_CAP_HELD_FORWARD = 8
+ """ops 6 / 8 take a trailing word 1: reserve, run and release in one call
+-(lane fix-mamba-forward-doors; every image with prefill sessions)."""
++(lane fix-mamba-forward-doors; the GPU image unless
++IDN_MAMBA3_FORWARD_DOOR_OLD)."""
+ 
+ #: Lane fix-mamba-forward-doors (2026-11-14): what this switch decides is the
+ #: per-forward door of a Mamba-3 block's prefill session
+@@ -190,11 +191,14 @@ comptime MAMBA3_CAP_HELD_FORWARD = 8
+ #: 0.8.55 reached the same `_m3_prefill_run` with one Python entry call
+ #: (`mamba3_prefill_session_forward`, _mamba_impl.py at 0e4de0f46e:1849).
+ #: Same session, same weights compare, same body: no bit moves on any vendor.
++#: `-D MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD` keeps a caps call per forward
++#: and the reserve / run / release triple (B arm of the owed A/B,
++#: bench/results/paper_compare/owed-pre0867.json row fix-mamba-forward-doors;
++#: L40S candidate ba08dac006 mamba3-forward 6.62 ms vs 0.8.55 3.95 ms).
+ # TOMBSTONE: MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 39aa5d2695.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e. (a caps table call per forward and reserve / run / release as three table calls, around the same session and _m3_prefill_run body)
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
++comptime IDN_MAMBA3_FORWARD_DOOR_OLD = is_defined["MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD"]()
+ 
+ 
+ @fieldwise_init
+diff --git a/mamba/native_block_dispatch.mojo b/mamba/native_block_dispatch.mojo
+index 09862ec9c6..bf1e87473c 100644
+--- a/mamba/native_block_dispatch.mojo
++++ b/mamba/native_block_dispatch.mojo
+@@ -22,7 +22,7 @@ from core.neural_entry_table import (
+     NEURAL_MAMBA_OPERATIONS, NEURAL_MAMBA3_SESSION_CREATE, NEURAL_MAMBA3_SESSION_INFO,
+     NEURAL_MAMBA3_SESSION_CAPS, NEURAL_MAMBA3_SESSION_CLOSE,
+     MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_REPORTS_OPTIONAL,
+-    MAMBA3_CAP_HELD_FORWARD,
++    MAMBA3_CAP_HELD_FORWARD, IDN_MAMBA3_FORWARD_DOOR_OLD,
+ )
+ from core.mamba3_prefill_session import mamba3_prefill_session_word, mamba3_prefill_session_of
+ 
+@@ -102,9 +102,8 @@ def mamba3_prefill_image_caps() -> Int:
+     var caps = MAMBA3_CAP_SESSION_PREFILL
+     comptime if IDN_MAMBA3_REPORTS_ON_REQUEST:
+         caps |= MAMBA3_CAP_REPORTS_OPTIONAL
+-    # TOMBSTONE: MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA3_FORWARD_DOOR_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+-    caps |= MAMBA3_CAP_HELD_FORWARD
++    comptime if not IDN_MAMBA3_FORWARD_DOOR_OLD:
++        caps |= MAMBA3_CAP_HELD_FORWARD
+     return caps
+ 
+ 
+@@ -157,7 +156,7 @@ def _mamba3_session_operation(op: Int, session: Int, a: List[Int], words: List[I
+     # word 1, PREFILL_BUSY above) reserves, runs and releases here. A failed
+     # run leaves the session as the reserved form did: usable False and
+     # released by the run's own handler, busy cleared.
+-    if (op == 6 and len(words) == 5) or (op == 8 and len(words) == 6):
++    if not IDN_MAMBA3_FORWARD_DOOR_OLD and ((op == 6 and len(words) == 5) or (op == 8 and len(words) == 6)):
+         if words[len(words) - 1] != 1:
+             raise Error("mamba3 prefill: invalid native descriptor arity")
+         _session_reserve(owner)
+diff --git a/providers/python/mamba3_prefill_session_pyapi_door.mojo b/providers/python/mamba3_prefill_session_pyapi_door.mojo
+index e9fbe0e2fc..123f1648be 100644
+--- a/providers/python/mamba3_prefill_session_pyapi_door.mojo
++++ b/providers/python/mamba3_prefill_session_pyapi_door.mojo
+@@ -116,7 +116,7 @@ def mamba3_prefill_session_run(owner: PythonObject, operation: Int, addresses: L
+ def mamba3_prefill_session_run_held(owner: PythonObject, operation: Int, addresses: List[Int],
+     scalars: List[Int]) raises -> Int:
+     """Lane fix-mamba-forward-doors (core/neural_entry_table.mojo
+-    MAMBA3_CAP_HELD_FORWARD): a session forward (op 6 / 8) as ONE call
++    IDN_MAMBA3_FORWARD_DOOR_OLD): a session forward (op 6 / 8) as ONE call
+     through the owner's Mamba entry with the GIL released: the trailing word
+     1 asks the image to reserve, run and release in that call
+     (MAMBA3_CAP_HELD_FORWARD; the caller checked the owner's caps). The

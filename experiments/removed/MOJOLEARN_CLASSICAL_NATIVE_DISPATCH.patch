@@ -1,0 +1,571 @@
+diff --git a/bindings/svc_kernel_native_door.mojo b/bindings/svc_kernel_native_door.mojo
+index f5d4cc54d6..a6b6fe3887 100644
+--- a/bindings/svc_kernel_native_door.mojo
++++ b/bindings/svc_kernel_native_door.mojo
+@@ -41,7 +41,7 @@ from svm.svc_kernel_native_run import svc_query_run, svc_coef_run, svc_gather_co
+ from svm.svc_kernel_fit_run import SvcFitResult, svc_fit_run, svc_fit_finish_run, svc_gamma_run, svc_bounds_run
+ from bindings.svc_kernel_fit_unpack import svc_fit_unpack, svc_fit_refused
+ from bindings.svc_kernel_fit_pack import svc_fit_vectors, svc_fit_pack
+-from bindings.svc_kernel_provider_unpack import SvcConnection, svc_connection
++from bindings.svc_kernel_provider_unpack import SvcConnection, svc_connection, svc_connection_publish
+ from bindings.svc_kernel_query_unpack import svc_query_unpack, svc_query_refused, svc_coef_unpack, SVC_QUERY_DECISION, SVC_QUERY_CODES, SVC_QUERY_PROBA, SVC_QUERY_LOG_PROBA
+ from bindings.svc_kernel_query_pack import svc_query_result, svc_query_pack, svc_coef_output
+ from bindings.svc_kernel_svr_unpack import svr_fit_unpack, svr_query_unpack, svr_query_refused, svr_score_unpack
+@@ -109,7 +109,7 @@ def _svr_fit(model: PythonObject, args: PythonObject, context: PythonObject, con
+     """`SVR.fit(X, y, sample_weight)`; args = (binding, X, y, sample_weight):
+     UNPACK; in ONE release of the GIL the gamma of host words, the bounds
+     C * sample_weight and the typed solve; PACK."""
+-    var unpacked = svr_fit_unpack(model, args, context, connection.drivers)
++    var unpacked = svr_fit_unpack(model, args, context, connection.drivers, connection.candidate)
+     var count = 0
+     with GILReleased(Python()):
+         if unpacked.host_gamma:
+@@ -131,7 +131,7 @@ def _svr_predict(model: PythonObject, fields: PythonObject, binding: PythonObjec
+     """`SVR.predict`: UNPACK, the public vector, then in one release of
+     the GIL the cross-kernel's support columns (kernel='precomputed') and
+     one typed query; then the refusal of a query the device entry flagged."""
+-    var unpacked = svr_query_unpack(model, fields, binding, source, context)
++    var unpacked = svr_query_unpack(model, fields, binding, source, context, connection.candidate)
+     var result = svr_query_output(unpacked.request.rows, context)
+     unpacked.request.dst = _addr(result)
+     with GILReleased(Python()):
+@@ -225,7 +225,7 @@ def svc_kernel_operation(model: PythonObject, operation: Int, args: PythonObject
+         # coef_ (the native property schema) and composed callers: algorithm only.
+         var connected = svc_connection(args[0])
+         var plain = _linear_coef(fields, operation == SVC_OPN_FAMILY_SVC_SVC_COEF, context, connected.drivers)
+-        _ = connected^
++        svc_connection_publish(fields, connected, context)
+         return plain
+     _svm_lifecycle_admit(model, fields, context)
+     var nk = svm_keys()
+@@ -245,13 +245,15 @@ def svc_kernel_operation(model: PythonObject, operation: Int, args: PythonObject
+                 _svr_fit(model, args, context, connection)
+         finally:
+             estimator_fit_end(model, initial_depth)
+-        # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-        _ = connection^
++        # A nested set_params may have replaced the dictionary's contents.
++        fields = py_fields(model)
++        svc_connection_publish(fields, connection, context)
+         estimator_fit_complete(model, args[1], classifier, context)
+         return model
+     var result = _svc_kernel_operation(model, operation, args, context, fields, connection)
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    _ = connection^
++    # A nested set_params may have replaced the dictionary's contents.
++    fields = py_fields(model)
++    svc_connection_publish(fields, connection, context)
+     # predict has one result for every caller (Andrew, 2026-11-22, lane
+     # predict-dtype): the kernel's float32 regression values (or the decoded
+     # labels) as a NumPy view, with no caller test and no float64 widening
+diff --git a/bindings/svc_kernel_provider_unpack.mojo b/bindings/svc_kernel_provider_unpack.mojo
+index 6150ecc8a9..b25d39c439 100644
+--- a/bindings/svc_kernel_provider_unpack.mojo
++++ b/bindings/svc_kernel_provider_unpack.mojo
+@@ -7,32 +7,55 @@
+ # solve, the host-words query, the epilogues and the row glue, and, on a GPU
+ # binding, the device table (svm/svc_native_device.mojo) for the device-X
+ # solve and the device-resident query. No entry is called through CPython.
+-# TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch; record in docs/TOMBSTONES.md.
++# B arm -D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (undecided, RUN OWED;
++# providers/python/classical_native_dispatch.mojo): the shared table only (no
++# device-X solve, no resident query), the binding's mode checked here, and
++# the diagnostic `_native_svc_dispatch` published after the operation.
+ from std.python import PythonObject
++from bindings.py_balanced import py_contains, py_setitem, py_item
++from bindings.native_owner_lifetime_door import native_release_admit
++from bindings.svm_keys_unpack import svm_keys
+ from core.svc_native_api import SvcDrivers, SVC_DEVICE_ABI, SVC_DEVICE_COUNT, SVC_TABLE_COUNT
+-from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once
++from providers.python.classical_native_dispatch import CLASSICAL_NATIVE_DISPATCH
++from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once, neural_descriptor_info
+ from svm.operation_metadata import SVC_ABI_NAME
+ 
+ 
+ @fieldwise_init
+ struct SvcConnection(Movable):
+     """`table` and `device` are the provider owners (`device` None: a host
+-    binding); `drivers` their entries."""
++    binding, or the B arm); `drivers` their entries; `candidate`: the B arm."""
+     var table: PythonObject
+     var device: PythonObject
+     var drivers: SvcDrivers
++    var candidate: Bool
+ 
+ 
+ def svc_connection(binding: PythonObject) raises -> SvcConnection:
+     var factory = neural_descriptor_entry(binding, "svm_binary_api_v1", False)
+     if factory is None:
+-        raise Error("RuntimeError: mojolearn: this SVM binding has no svm_binary_api_v1 table; rebuild it")
++        raise Error("SVC native dispatch candidate is unavailable for this binding" if CLASSICAL_NATIVE_DISPATCH
++                    else "RuntimeError: mojolearn: this SVM binding has no svm_binary_api_v1 table; rebuild it")
+     var table = neural_descriptor_connect_factory_once(factory, String(SVC_ABI_NAME), SVC_TABLE_COUNT)
+     var entry = table.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
++    if CLASSICAL_NATIVE_DISPATCH:
++        var shared = SvcDrivers(entry, entry, False)
++        if shared.mode() != 1:
++            raise Error("SVC native dispatch candidate requires identical mode")
++        return SvcConnection(table, PythonObject(None), shared^, True)
+     var device_factory = neural_descriptor_entry(binding, "svc_device_api_v1", False)
+     if device_factory is None:
+-        return SvcConnection(table, PythonObject(None), SvcDrivers(entry, entry, False))
++        return SvcConnection(table, PythonObject(None), SvcDrivers(entry, entry, False), False)
+     var device = neural_descriptor_connect_factory_once(device_factory, String(SVC_DEVICE_ABI), SVC_DEVICE_COUNT)
+     var device_entry = device.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
+-    return SvcConnection(table, device, SvcDrivers(entry, device_entry, True))
++    return SvcConnection(table, device, SvcDrivers(entry, device_entry, True), False)
++
++
++def svc_connection_publish(fields: PythonObject, connection: SvcConnection, context: PythonObject) raises:
++    """The B arm's dispatch diagnostic. Plain values only: never persist
++    module / capsule owners or make the table part of a model's pickle."""
++    if connection.candidate:
++        var nk = svm_keys()
++        if py_contains(fields, nk[].k__native_svc_dispatch):
++            native_release_admit(py_item(fields, nk[].k__native_svc_dispatch), context)
++        py_setitem(fields, nk[].k__native_svc_dispatch, neural_descriptor_info(connection.table))
+diff --git a/bindings/svc_kernel_svr_unpack.mojo b/bindings/svc_kernel_svr_unpack.mojo
+index bc983cc907..1a6754a24d 100644
+--- a/bindings/svc_kernel_svr_unpack.mojo
++++ b/bindings/svc_kernel_svr_unpack.mojo
+@@ -81,7 +81,7 @@ struct SvrFitUnpacked(Movable):
+ 
+ 
+ def svr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObject,
+-                   drivers: SvcDrivers) raises -> SvrFitUnpacked:
++                   drivers: SvcDrivers, candidate: Bool) raises -> SvrFitUnpacked:
+     """`SVR.fit(X, y, sample_weight)`; args = (binding, X, y, sample_weight)."""
+     var binding = args[0]
+     var fields = py_fields(model)
+@@ -134,14 +134,13 @@ def svr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObjec
+     var plan = SvrFitPlan(n_rows, n_cols)
+     var target_address = _addr(targets)
+     var connection = svr_connection(binding)
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    var device_form = device_x
++    var device_form = device_x and not candidate
+     var request = SvrFitRequest(x_meta.source.addr, target_address,
+         Int(plan.dual.unsafe_ptr()), Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()),
+         Int(plan.info.unsafe_ptr()), bounds_address, n_rows, n_cols, hp.kernel,
+         hp.max_iter, hp.nochange_steps, hp.degree,
+         fold.base_id, fold.base_rows, fold.index_id, device_form,
+-        scale_gamma, gamma, hp.c, hp.epsilon, hp.tol, hp.coef0)
++        scale_gamma, candidate, gamma, hp.c, hp.epsilon, hp.tol, hp.coef0)
+     var cells = x_meta.count
+     return SvrFitUnpacked(fields, x_pin^, x_meta^, targets, owners, weights.sample_weights, not device_x,
+                           hp.gamma_kind, cells, connection^, plan^, request, fold,
+@@ -191,15 +190,17 @@ struct SvrQueryUnpacked(Movable):
+ 
+ 
+ def svr_query_unpack(model: PythonObject, fields: PythonObject, binding: PythonObject, source: PythonObject,
+-                     context: PythonObject) raises -> SvrQueryUnpacked:
++                     context: PythonObject, candidate: Bool) raises -> SvrQueryUnpacked:
+     """`SVR.predict`: the fitted test, X, the fitted state and the kernel
+     parameters. The request's `dst` is 0: the door writes the address of the
+     public result PACK allocates."""
+     var nk = svm_keys()
+     if not svc_has(fields, nk[].k_dual_coef_):
+         raise Error("mojolearn SVR: call fit() first")
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    var resident = neural_descriptor_entry(binding, "svr_predict_resident", False) is not None
++    # The B arm (the descriptor candidate) has no resident route.
++    var resident = False
++    if not candidate:
++        resident = neural_descriptor_entry(binding, "svr_predict_resident", False) is not None
+     var n_support = svc_int(svc_field(fields, nk[].k_n_support_, "n_support_"))
+     var k = String(svc_field(fields, nk[].k__hp_kernel, "_hp_kernel"))
+     var precomputed = k == "precomputed"
+diff --git a/bindings/svm_keys_unpack.mojo b/bindings/svm_keys_unpack.mojo
+index f9b25294f2..708aa21fd7 100644
+--- a/bindings/svm_keys_unpack.mojo
++++ b/bindings/svm_keys_unpack.mojo
+@@ -47,6 +47,7 @@ struct SvmKeys(Defaultable, Movable):
+     var k__mojolearn_params_reset: PythonObject
+     var k__mojolearn_x_cluster: PythonObject
+     var k__native_kernel_method_provider: PythonObject
++    var k__native_svc_dispatch: PythonObject
+     var k__pairs: PythonObject
+     var k__params: PythonObject
+     var k__prob_ab: PythonObject
+@@ -181,6 +182,7 @@ struct SvmKeys(Defaultable, Movable):
+         self.k__mojolearn_params_reset = PythonObject(None)
+         self.k__mojolearn_x_cluster = PythonObject(None)
+         self.k__native_kernel_method_provider = PythonObject(None)
++        self.k__native_svc_dispatch = PythonObject(None)
+         self.k__pairs = PythonObject(None)
+         self.k__params = PythonObject(None)
+         self.k__prob_ab = PythonObject(None)
+@@ -319,6 +321,7 @@ def _svm_keys_fill(nk: UnsafePointer[SvmKeys, MutUntrackedOrigin]) raises:
+     nk[].k__mojolearn_params_reset = py_key("_mojolearn_params_reset")
+     nk[].k__mojolearn_x_cluster = py_key("_mojolearn_x_cluster")
+     nk[].k__native_kernel_method_provider = py_key("_native_kernel_method_provider")
++    nk[].k__native_svc_dispatch = py_key("_native_svc_dispatch")
+     nk[].k__pairs = py_key("_pairs")
+     nk[].k__params = py_key("_params")
+     nk[].k__prob_ab = py_key("_prob_ab")
+diff --git a/checks/native_tests/svr_native.mojo b/checks/native_tests/svr_native.mojo
+index 0b46766fc4..522fb27626 100644
+--- a/checks/native_tests/svr_native.mojo
++++ b/checks/native_tests/svr_native.mojo
+@@ -17,8 +17,7 @@ from std.testing import TestSuite
+ from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
+ 
+ 
+-# Unit 11 (the B arm's candidate fit, MOJOLEARN_CLASSICAL_NATIVE_DISPATCH) removed 2026-11-23 with the arm.
+-comptime SVR_NATIVE_CASES = 11
++comptime SVR_NATIVE_CASES = 12
+ comptime SVR_RESIDENT_CASES = 9
+ 
+ 
+@@ -79,7 +78,7 @@ def fixture(driver: SvrNativeDriver, unit: Int, resident: Bool = False) raises:
+         Int(bounds.unsafe_ptr()) if unit == 5 else 0, 0 if unit == 9 else n, d,
+         # base_id, base_rows, index_id: no model-selection fold, QueryFold.none() = (-1, 0, -1) as the door
+         # passes it (bindings/svc_kernel_native_door.mojo:1636). (0, 0, 0) named store id 0 as an active fold.
+-        kernel, -1 if planted else 100000, 1000, 2, -1, 0, -1, driver.device(), False,
++        kernel, -1 if planted else 100000, 1000, 2, -1, 0, -1, driver.device() and unit != 11, False, unit == 11,
+         gamma, c, epsilon, tolerance, coef0)
+     if unit == 9:
+         var refused = False
+@@ -243,7 +242,7 @@ def refit_fixture(driver: SvrNativeDriver) raises:
+         var target: List[Float32] = [-scale, scale]
+         var request = SvrFitRequest(Int(source.unsafe_ptr()), Int(target.unsafe_ptr()), Int(plan.dual.unsafe_ptr()),
+             Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), 0, n, d,
+-            0, 10000, 1000, 2, -1, 0, -1, device, False, 0.5, 2.0, 0.1, 0.000001, 0.0)
++            0, 10000, 1000, 2, -1, 0, -1, device, False, False, 0.5, 2.0, 0.1, 0.000001, 0.0)
+         plan.count = driver.fit(request)
+         require(plan.count == 2, "SVR refit " + String(generation) + ": support count " + String(plan.count))
+         var prediction = List[Float32](length=n, fill=-999)
+diff --git a/core/experiment_guards_kernel.mojo b/core/experiment_guards_kernel.mojo
+index 5ef1355895..c71fe4511f 100644
+--- a/core/experiment_guards_kernel.mojo
++++ b/core/experiment_guards_kernel.mojo
+@@ -138,9 +138,6 @@ def _check_configuration() -> Bool:
+     # TOMBSTONE: MOJOLEARN_IDN_QUERY_X_HELD_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_QUERY_X_HELD_OFF.ab-prep.patch; record in docs/TOMBSTONES.md.
+     comptime assert not is_defined["MOJOLEARN_IDN_QUERY_X_HELD_OFF"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: the per-call query buffers fed the same bytes to the same kernels, core/query_x_held.mojo NUMERICS; only per-call allocation, pinned pair and status fill went); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_QUERY_X_HELD_OFF.ab-prep.patch"
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch; record in docs/TOMBSTONES.md.
+-    comptime assert not is_defined["MOJOLEARN_CLASSICAL_NATIVE_DISPATCH"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: both arms ran the same numerical owners on the same words, svr_fit_host_borrowed / svc tables; the B arm only dropped the device-resident query and device-X fit and added a mode readback and a published diagnostic); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch"
+     # ---- end lane ab-prep-classical
+     return True
+ 
+diff --git a/core/kernel_svm_member.mojo b/core/kernel_svm_member.mojo
+index 6b7bb969f6..216dc085e7 100644
+--- a/core/kernel_svm_member.mojo
++++ b/core/kernel_svm_member.mojo
+@@ -13,11 +13,11 @@ epilogues, row glue, Platt, scale_gamma's limbs, the one-vs-one layout),
+ `second` the SVC device table (a GPU image only: the device-X binary solve
+ and the device-resident query), `third` the SVR table (SVR; and on a GPU
+ route for SVC too: its LEASE_OPEN / LEASE_CLOSE hold the state's device
+-copies). No kernel is touched. (The `route.flags` bit 1 of the
+--D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH B arm was removed 2026-11-23.)
++copies). `route.flags` bit 1: the -D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH B
++arm (the SVR request's candidate word). No kernel is touched.
+ 
+ PREDICT ON A GPU ROUTE is the estimator's own door's route: the resident
+-entry (SVC_DEVICE_RESIDENT, SVR_NATIVE_RESIDENT) reads each
++entry (SVC_DEVICE_RESIDENT, SVR_NATIVE_RESIDENT except the B arm) reads each
+ machine from slot (its index) of the state's lease, opened on the first
+ query and closed before a refit, an import or a free; X crosses from the
+ caller's view once per call and its finite and range words come back with
+@@ -526,6 +526,7 @@ def _fit_svr(slot: _Slot, call: _Call) raises:
+     var gamma_kind = Int(p[4])
+     var held = List[Float64]()
+     var sample_weights = _weights(call, rows, "SVR", held)
++    var candidate = (route.flags & 1) != 0
+     var device_x = drivers.has_device
+     var gamma = p[5]
+     var scale_gamma = False
+@@ -539,11 +540,10 @@ def _fit_svr(slot: _Slot, call: _Call) raises:
+         raise Error("ValueError: gamma='scale' needs at least one cell of X")
+     var bounds = List[Float32](length=rows if sample_weights != 0 else 0, fill=Float32(0))
+     var plan = SvrFitPlan(rows, cols)
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    var device_form = device_x
++    var device_form = device_x and not candidate
+     var request = SvrFitRequest(call[].x.data, call[].y.data, Int(plan.dual.unsafe_ptr()),
+         Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), _f32(bounds),
+-        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), -1, 0, -1, device_form, scale_gamma,
++        rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), -1, 0, -1, device_form, scale_gamma, candidate,
+         gamma, p[6], p[8], p[7], p[3])
+     if not device_x:
+         request.gamma = svc_gamma_run(drivers, gamma_kind, p[5], call[].x.data, rows * cols, cols)
+@@ -776,9 +776,8 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
+     var status = List[Int32](length=2, fill=Int32(0))
+     var n = slot[].machines[0].supports
+     # The estimator's own route (bindings/svc_kernel_svr_unpack.mojo): a GPU
+-    # binding's resident entry.
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    var resident = route.has_second
++    # binding's resident entry, except the B arm (no resident route).
++    var resident = route.has_second and (route.flags & 1) == 0
+     var lease = _lease(slot, call) if resident else 0
+     var request = SvrQueryRequest(call[].x.data, _f32(slot[].machines[0].dual) if n > 0 else 0,
+         _f32(slot[].machines[0].vectors) if n > 0 else 0, call[].dst.data, Int(status.unsafe_ptr()), rows,
+diff --git a/core/svr_native_api.mojo b/core/svr_native_api.mojo
+index 009af77b43..c0101c591d 100644
+--- a/core/svr_native_api.mojo
++++ b/core/svr_native_api.mojo
+@@ -34,7 +34,7 @@ struct SvrFitRequest(Copyable, Movable):
+     var index_id: Int
+     var device_form: Bool
+     var scale_gamma: Bool
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e. (the request's candidate word)
++    var candidate: Bool
+     var gamma: Float64
+     var c: Float64
+     var epsilon: Float64
+@@ -106,7 +106,7 @@ def svr_native_dispatch[K: SvrNativeKernels](operation: Int, aa: Int, na: Int,
+         var floats = 0
+         if operation == SVR_NATIVE_FIT:
+             addresses = 7
+-            integers = 11
++            integers = 12
+             floats = 5
+         elif operation == SVR_NATIVE_PREDICT or operation == SVR_NATIVE_RESIDENT:
+             addresses = 5
+@@ -125,7 +125,7 @@ def svr_native_dispatch[K: SvrNativeKernels](operation: Int, aa: Int, na: Int,
+             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+             value = K.fit(SvrFitRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6],
+                 p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8],
+-                p[9] != 0, p[10] != 0, f[0], f[1], f[2], f[3], f[4]))
++                p[9] != 0, p[10] != 0, p[11] != 0, f[0], f[1], f[2], f[3], f[4]))
+         elif operation == SVR_NATIVE_PREDICT or operation == SVR_NATIVE_RESIDENT:
+             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+@@ -153,9 +153,9 @@ struct SvrNativeDriver(Copyable, Movable):
+ 
+     def fit(self, r: SvrFitRequest) raises -> Int:
+         var a: Array[Int, 7] = [r.x, r.target, r.dual, r.support, r.vectors, r.info, r.bounds]
+-        var p: Array[Int, 11] = [r.rows, r.features, r.kernel, r.max_iter,
++        var p: Array[Int, 12] = [r.rows, r.features, r.kernel, r.max_iter,
+             r.nochange_steps, r.degree, r.base_id, r.base_rows, r.index_id,
+-            Int(r.device_form), Int(r.scale_gamma)]
++            Int(r.device_form), Int(r.scale_gamma), Int(r.candidate)]
+         var f: Array[Float64, 5] = [r.gamma, r.c, r.epsilon, r.tolerance, r.coef0]
+         return native_descriptor_call_fixed(self.entry, SVR_NATIVE_FIT, a, p, f)
+ 
+diff --git a/providers/python/classical_native_dispatch.mojo b/providers/python/classical_native_dispatch.mojo
+new file mode 100644
+index 0000000000..35f244ac65
+--- /dev/null
++++ b/providers/python/classical_native_dispatch.mojo
+@@ -0,0 +1,31 @@
++# SPDX-License-Identifier: Apache-2.0
++# The classical doors' descriptor dispatch, fixed at build time (lane
++# flag-classical-dispatch-gate, 2026-11-15). Before, the run-time environment
++# gate MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (default "0", added 2026-10-27 by
++# 32d1319e93 / f36744285f / d14bcf8251, before v0.8.66) chose the route per
++# public operation in three readers: the SVC/SVR provider admission
++# (bindings/svc_kernel_native_door.mojo `_svc_provider`), the x_neighbors
++# module admission (providers/python/x_neighbors_descriptor_pyapi_door.mojo
++# `xn_admit`) and the SVM / x_neighbors mode readback
++# (providers/python/estimator_binding_pyapi_door.mojo `estimator_checked_mode`).
++#
++# Default (A, the route every board row of 0.8.66 and of fcc934a37c ran, since
++# the gate was never set by any harness): SVC/SVR call their compiled entries
++# by name and keep the fitted state device resident (`svc_predict_resident`,
++# `svm_resident_lease`) and X on the device for a fit (`device_x`); an
++# x_neighbors MODULE handed to `xn_admit` (fast mode, explicit internal
++# callers) keeps its by-name packed entries. Identical x_neighbors public calls
++# are unaffected by this switch: `estimator_checked_mode` admits their native
++# snapshot unconditionally (d2b70e3047, 2026-10-28).
++#
++# B arm `-D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH` (never timed; RUN OWED,
++# bench/results/paper_compare/owed-pre0867.json "classical-native-dispatch",
++# docs/apple-fast/EXPERIMENTS.md): the SVC/SVR descriptor table (no CPython
++# entry call per pair, fold or epilogue, but no device-resident predict and no
++# device-X fit), native admission of x_neighbors modules, and no SVM mode
++# readback (the provider checks mode itself). Both arms run the same numerical
++# owners on the same words (experiments/classical_shared_provider_20261027,
++# experiments/x_neighbors_provider_20261027): no bit change.
++from std.sys import is_defined
++
++comptime CLASSICAL_NATIVE_DISPATCH = is_defined["MOJOLEARN_CLASSICAL_NATIVE_DISPATCH"]()
+diff --git a/providers/python/estimator_binding_pyapi_door.mojo b/providers/python/estimator_binding_pyapi_door.mojo
+index 0eb80c9a3d..9fc6cce47c 100644
+--- a/providers/python/estimator_binding_pyapi_door.mojo
++++ b/providers/python/estimator_binding_pyapi_door.mojo
+@@ -18,6 +18,7 @@
+ # selection of the process's own set below, unchanged.
+ from core.mode_answer import MODE_FAMILY_RESOLVER, answer_mode_word
+ from std.python import Python, PythonObject
++from providers.python.classical_native_dispatch import CLASSICAL_NATIVE_DISPATCH
+ from bindings.native_loaded_module_door import native_loaded_module
+ from bindings.py_cpython_table import cpython_table
+ from bindings.admitted_call_door import AdmittedCall
+@@ -293,8 +294,14 @@ def estimator_checked_mode(module: PythonObject, reader: String, name: String,
+     # owner validates descriptor mode once; fast retains its legacy readback.
+     if name == "_mojolearn_kernel_methods" and requested == "identical":
+         return module
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch; record in docs/TOMBSTONES.md.
++    # B arm only (-D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH,
++    # providers/python/classical_native_dispatch.mojo): the descriptor provider
++    # checks mode itself. A build constant: no environment read per operation.
++    if (CLASSICAL_NATIVE_DISPATCH
++            and (name == "_mojolearn_svm" or name == "_mojolearn_x_neighbors")):
++        if requested != "identical":
++            raise Error("native dispatch candidate requires identical mode")
++        return module
+     var getter = neural_descriptor_entry(module, reader, False)
+     if getter is not None:
+         var got = _estimator_mode_word(module, getter)
+diff --git a/providers/python/member_kernel_svm_boundary_door.mojo b/providers/python/member_kernel_svm_boundary_door.mojo
+index ae26eeb646..7ae8b66e64 100644
+--- a/providers/python/member_kernel_svm_boundary_door.mojo
++++ b/providers/python/member_kernel_svm_boundary_door.mojo
+@@ -105,7 +105,8 @@ def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int
+         route.third = EntryRef(svr.driver.entry, entry_ref_word(mode, vendor, SVR_NATIVE_COUNT))
+         route.has_third = True
+         svr_owner = svr.provider
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
++    if connection.candidate:
++        route.flags = 1
+     # random_state (validated: None or an int in [0, 2**64)) as two 32-bit halves.
+     var low = 0
+     var high = 0
+diff --git a/providers/python/x_neighbors_descriptor_pyapi_door.mojo b/providers/python/x_neighbors_descriptor_pyapi_door.mojo
+index 3e0df17679..1b975f9f0d 100644
+--- a/providers/python/x_neighbors_descriptor_pyapi_door.mojo
++++ b/providers/python/x_neighbors_descriptor_pyapi_door.mojo
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # One shared provider admission for the x_neighbors backend's existing packed
+ # CPU/GPU ABI. This introduces no provider class or estimator-specific transport.
++from providers.python.classical_native_dispatch import CLASSICAL_NATIVE_DISPATCH
+ from std.python import Python, PythonObject
+ from bindings.py_balanced import py_call, py_type
+ from bindings.native_loaded_module_door import native_loaded_module
+@@ -10,7 +11,7 @@ from providers.python.neural_descriptor_pyapi_door import (
+ )
+ from providers.python.estimator_binding_pyapi_door import estimator_binding
+ from providers.python.compiled_binding_snapshot_pyapi_door import CompiledBindingSnapshot
+-from providers.python.x_neighbors_admission_pyapi_door import xn_is_module, xn_module, xn_capabilities
++from providers.python.x_neighbors_admission_pyapi_door import xn_is_module, xn_module, xn_capabilities, xn_admit_checked
+ from x_neighbors.descriptor_schema import xn_operation_id
+ from bindings.py_optional import py_or_none, py_present
+ 
+@@ -21,10 +22,11 @@ def xn_admit(binding: PythonObject) raises -> PythonObject:
+         _ = xn_module(binding)
+         return binding
+     # A module (fast mode, explicit internal callers) keeps its by-name
+-    # entries; identical public calls arrive as the admitted snapshot.
+-    # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch; record in docs/TOMBSTONES.md.
+-    return binding
++    # entries unless the build admits it natively (CLASSICAL_NATIVE_DISPATCH,
++    # the B arm); identical public calls arrive as the admitted snapshot.
++    if not CLASSICAL_NATIVE_DISPATCH:
++        return binding
++    return xn_admit_checked(binding)
+ 
+ 
+ def xn_admit_arguments(args: PythonObject, context: PythonObject) raises -> PythonObject:
+diff --git a/python/mojolearn/tests/test_skewed_chi2_native_capability.py b/python/mojolearn/tests/test_skewed_chi2_native_capability.py
+index 4db9008042..c5ee605535 100644
+--- a/python/mojolearn/tests/test_skewed_chi2_native_capability.py
++++ b/python/mojolearn/tests/test_skewed_chi2_native_capability.py
+@@ -6,8 +6,9 @@ import mojolearn as ml
+ 
+ @pytest.mark.parametrize("features,components", [(3, 17), (7, 29)])
+ def test_identical_skewed_chi2_snapshot_fit_and_transform(monkeypatch, features, components):
+-    # Identical x_neighbors calls admit the native snapshot in every build
+-    # (the MOJOLEARN_CLASSICAL_NATIVE_DISPATCH B arm was removed 2026-11-23).
++    # Identical x_neighbors calls admit the native snapshot in every build;
++    # the former MOJOLEARN_CLASSICAL_NATIVE_DISPATCH environment gate is a build
++    # define now (providers/python/classical_native_dispatch.mojo).
+     x = np.arange(11 * features, dtype="f4").reshape(11, features) / 13
+     first = ml.SkewedChi2Sampler(skewedness=0.5, n_components=components, random_state=5)
+     second = ml.SkewedChi2Sampler(skewedness=0.5, n_components=components, random_state=5)
+diff --git a/svm/svr_native_device.mojo b/svm/svr_native_device.mojo
+index 708dff89b0..90c899f84c 100644
+--- a/svm/svr_native_device.mojo
++++ b/svm/svr_native_device.mojo
+@@ -21,7 +21,10 @@ struct SvrDeviceKernels(SvrNativeKernels):
+     def fit(r: SvrFitRequest) raises -> Int:
+         var fold = QueryFold(r.base_id, r.base_rows, r.index_id)
+         var source = 0 if fold.active() else r.x
+-        # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
++        if r.candidate:
++            # The existing candidate's short ABI admits its host X pointer
++            # before output pointers; the default device-X entry does not.
++            source = Int(f32_ptr(r.x))
+         var yp = f32_ptr(r.target)
+         var dp = f32_ptr(r.dual)
+         var sip = i32_ptr(r.support)
+@@ -38,6 +41,8 @@ struct SvrDeviceKernels(SvrNativeKernels):
+             r.nochange_steps, bounds, r.degree, r.coef0, r.scale_gamma)
+         _ = target
+         _ = bounds
++        if r.candidate and fitted.finite_word != 0:
++            raise Error("Input X contains NaN or infinity (SVR).")
+         copy_f32(fitted.dual_coefs.unsafe_ptr(), dp, fitted.n_support)
+         unsafe_memcpy(dest=sip, src=fitted.support_idx.unsafe_ptr(), count=fitted.n_support)
+         copy_f32(fitted.support_matrix.unsafe_ptr(), smp, fitted.n_support * r.features)
+diff --git a/tools/classical_route.py b/tools/classical_route.py
+index 66dea22a0a..ec6cdd5108 100644
+--- a/tools/classical_route.py
++++ b/tools/classical_route.py
+@@ -1,10 +1,12 @@
+ """The route a classical row's scored call took, read AFTER the round's clock.
+ 
+-Lane flag-classical-dispatch-gate (2026-11-15). The SVC/SVR doors have one
+-route: the by-name entries with the device-resident fitted state (the B arm
+-`-D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH`, the descriptor table, was removed
+-2026-11-23 as plumbing, and with it the `_native_svc_dispatch` field it
+-published). Every other classical
++Lane flag-classical-dispatch-gate (2026-11-15). The classical doors' descriptor
++dispatch is the build define CLASSICAL_NATIVE_DISPATCH
++(providers/python/classical_native_dispatch.mojo; B arm
++`-D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH`), no longer a run-time environment
++gate. The SVC/SVR door publishes `_native_svc_dispatch` on the model only when
++the descriptor table ran (B); without it the by-name entries with the
++device-resident fitted state ran (A, the default). Every other classical
+ estimator has no classical dispatch switch on its path (identical x_neighbors
+ calls admit the native snapshot in every build), which is recorded by name.
+ 
+@@ -41,7 +43,7 @@ def classical_route(runner, model=None):
+     try:
+         fields = vars(model)
+         if type(model).__name__ in _SVM_CLASSES:
+-            route["svc_dispatch"] = "by-name"
++            route["svc_dispatch"] = "descriptor" if fields.get("_native_svc_dispatch") is not None else "by-name"
+         else:
+             route["classical_dispatch"] = "none on this path"
+         # Any route word a door publishes on the model (generic: *_route).
+diff --git a/tools/test_classical_shared_provider.py b/tools/test_classical_shared_provider.py
+index 939ad49ae5..f2ee92164c 100644
+--- a/tools/test_classical_shared_provider.py
++++ b/tools/test_classical_shared_provider.py
+@@ -49,21 +49,23 @@ def test_repeated_binary_calls_do_not_reread_model_settings_or_query_shape():
+ 
+ def test_common_provider_is_selected_without_new_provider_type():
+     src = body('svc_connection')
+-    # One route, no environment read on the call path (the B arm -D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH was
+-    # removed 2026-11-23 as plumbing).
+-    assert 'CLASSICAL_NATIVE_DISPATCH' not in src
++    # A build constant (B arm -D MOJOLEARN_CLASSICAL_NATIVE_DISPATCH), never an
++    # environment read on the call path.
++    assert 'if CLASSICAL_NATIVE_DISPATCH:' in src
+     assert 'getenv' not in PUBLIC
+     assert 'neural_descriptor_entry(binding, "svm_binary_api_v1", False)' in src
+     assert 'neural_descriptor_connect_factory_once(factory, String(SVC_ABI_NAME), SVC_TABLE_COUNT)' in src
+     assert 'SVC_TABLE_COUNT = 12' in TRANSPORT
+-    assert 'has no svm_binary_api_v1 table; rebuild it' in src
+-    # The device table is connected when the binding registers one.
++    assert 'unavailable for this binding' in src
++    # The B arm keeps its mode check and has no device table; the default arm connects the device table when
++    # the binding registers one.
++    assert 'shared.mode() != 1' in src and 'requires identical mode' in src
+     assert 'neural_descriptor_entry(binding, "svc_device_api_v1", False)' in src
+     # No provider type of its own: the only structs are the door's records (the query record, the settings
+     # and weights records, the connection's owners, the UNPACK records `*Unpacked`).
+     structs = re.findall(r'^struct (\w+)', PUBLIC, re.M)
+     assert '_SvmQuery' in structs and all(name in ('_SvmQuery', 'SvmSettings', 'SvcConnection') or name.endswith('Unpacked') for name in structs), structs
+-    assert 'svc_connection_publish' not in PUBLIC
++    assert 'neural_descriptor_info(connection.table)' in body('svc_connection_publish')
+ 
+ 
+ def test_original_numerical_owners_and_output_layout_are_preserved():

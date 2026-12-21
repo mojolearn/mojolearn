@@ -7435,6 +7435,83 @@ pub mod survival {
 
 }
 
+/// The public module `calibration`.
+pub mod calibration {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// True and predicted probabilities for a calibration curve (scikit-learn's calibration_curve): the [0, 1] interval cut into n_bins bins of equal width ('uniform') or holding equal numbers of samples ('quantile', the bin edges the percentiles of y_prob), then, for every bin holding a sample, the fraction of its samples in the positive class (prob_true) and their mean predicted probability (prob_pred); empty bins are left out, so the arrays may be shorter than n_bins. Example: calibration_curve([0, 0, 0, 0, 1, 1, 1, 1, 1], [0.1, 0.2, 0.3, 0.4, 0.65, 0.7, 0.8, 0.9, 1.0], n_bins=3) gives prob_true [0.0, 0.5, 1.0] and prob_pred [0.2, 0.525, 0.85]. Probabilities are read as float32. Each sample falls in the bin scikit-learn puts it in, also on or next to an edge: the probability is compared exactly with the edges as numpy's searchsorted compares them (float64 edges j / n_bins for 'uniform'; for 'quantile' the float32 percentiles of y_prob, as numpy computes them for float32 input). A bin's sum of probabilities is a float32 sum in one fixed order on every device (scikit-learn's is float64), and the ratios are float64.
+    ///
+    /// Its outputs: `prob_true` (data), `prob_pred` (data). Optional arguments through [`CalibrationCurve`].
+    pub fn calibration_curve<'a>(y_true: impl Into<ArrayRef<'a>>, y_prob: impl Into<ArrayRef<'a>>) -> CalibrationCurve<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y_true", y_true.into());
+        call.array(c"y_prob", y_prob.into());
+        CalibrationCurve { call }
+    }
+
+    /// The call of [`calibration_curve`]: its optional arguments, then [`CalibrationCurve::call`].
+    #[must_use]
+    pub struct CalibrationCurve<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CalibrationCurve<'a> {
+        /// The label of the positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them (default `None`).
+        pub fn pos_label(mut self, pos_label: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pos_label", pos_label.into());
+            self
+        }
+
+        /// The number of bins (an int, at least 1) (default `5`).
+        pub fn n_bins(mut self, n_bins: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_bins", Value::Int(n_bins));
+            self
+        }
+
+        /// 'uniform': bins of equal width; 'quantile': bins holding the same number of samples (their edges y_prob's percentiles) (default `'uniform'`).
+        pub fn strategy(mut self, strategy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"strategy", Value::Text(strategy.to_owned()));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CALIBRATION_CURVE)
+        }
+    }
+
+    static F_CALIBRATION_CURVE: FunctionCell = FunctionCell::new(c"calibration.calibration_curve");
+
+}
+
 /// The public module `causal`.
 pub mod causal {
     #[allow(unused_imports)]
@@ -21439,7 +21516,7 @@ pub mod medimg {
 
     /// Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
     ///
-    /// Its outputs: `matrix` (data), `offset` (data), `metric_values` (data). Optional arguments through [`RegisterRigid`].
+    /// Its outputs: `matrix` (data), `offset` (data), `metric_values` (data), `metric_history` (data). Optional arguments through [`RegisterRigid`].
     pub fn register_rigid<'a>(fixed: impl Into<ArrayRef<'a>>, moving: impl Into<ArrayRef<'a>>) -> RegisterRigid<'a> {
         let mut call = FunctionCall::new();
         call.array(c"fixed", fixed.into());
@@ -21489,6 +21566,13 @@ pub mod medimg {
             self
         }
 
+        /// Also return metric_history, the metric of every step (SimpleITK's per-iteration GetMetricValue) (default `False`).
+        pub fn return_history(mut self, return_history: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_history", Value::Bool(return_history));
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -21519,7 +21603,7 @@ pub mod medimg {
 
     /// Affine registration: the matrix and translation that best map fixed onto moving.
     ///
-    /// Its outputs: `matrix` (data), `offset` (data), `metric_values` (data). Optional arguments through [`RegisterAffine`].
+    /// Its outputs: `matrix` (data), `offset` (data), `metric_values` (data), `metric_history` (data). Optional arguments through [`RegisterAffine`].
     pub fn register_affine<'a>(fixed: impl Into<ArrayRef<'a>>, moving: impl Into<ArrayRef<'a>>) -> RegisterAffine<'a> {
         let mut call = FunctionCall::new();
         call.array(c"fixed", fixed.into());
@@ -21566,6 +21650,13 @@ pub mod medimg {
         pub fn smoothing_sigmas(mut self, smoothing_sigmas: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"smoothing_sigmas", smoothing_sigmas.into());
+            self
+        }
+
+        /// Also return metric_history, the metric of every step (SimpleITK's per-iteration GetMetricValue) (default `False`).
+        pub fn return_history(mut self, return_history: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_history", Value::Bool(return_history));
             self
         }
 
@@ -26123,6 +26214,234 @@ pub mod metrics {
 
     static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"metrics.get_scorer", &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
 
+    /// The scorer for an estimator and a scoring argument (scikit-learn's check_scoring): a scorer name (one of get_scorer_names()) or a make_scorer specification gives get_scorer's scorer; None gives the estimator's own score (None, as get_scorer answers it) when the estimator's class has a score method, None again with allow_none=True, and a TypeError otherwise. Several scorers (a list of names) are given to cross_validate or a search's scoring directly. A Python callable is never called.
+    ///
+    /// Its outputs: `scorer` (scalar). Optional arguments through [`CheckScoring`].
+    pub fn check_scoring<'a>() -> CheckScoring<'a> {
+        let call = FunctionCall::new();
+        CheckScoring { call }
+    }
+
+    /// The call of [`check_scoring`]: its optional arguments, then [`CheckScoring::call`].
+    #[must_use]
+    pub struct CheckScoring<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CheckScoring<'a> {
+        /// The estimator to be scored; its class's score method is the scorer when scoring is None (default `None`).
+        pub fn estimator(mut self, estimator: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"estimator", estimator.into());
+            self
+        }
+
+        /// A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score). A list of names (scikit-learn's multimetric scorer) is refused in words naming cross_validate (default `None`).
+        pub fn scoring(mut self, scoring: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"scoring", scoring.into());
+            self
+        }
+
+        /// With scoring None and an estimator without a score method: True answers None, False raises a TypeError (default `False`).
+        pub fn allow_none(mut self, allow_none: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"allow_none", Value::Bool(allow_none));
+            self
+        }
+
+        /// scikit-learn's switch for the failing scorers of a multimetric scorer; a single scorer ignores it, as scikit-learn's does (default `True`).
+        pub fn raise_exc(mut self, raise_exc: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"raise_exc", Value::Bool(raise_exc));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHECK_SCORING)
+        }
+    }
+
+    static F_CHECK_SCORING: FunctionCell = FunctionCell::formed(c"metrics.check_scoring", &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
+
+    /// Binary confusion matrix terms at every classification threshold (scikit-learn's confusion_matrix_at_thresholds): tns, fps, fns and tps, the counts (weighted with sample_weight) of the samples whose score is below (tns, fns) or at or above (fps, tps) each threshold, and the thresholds, the distinct scores in decreasing order. The counts are the ones roc_curve folds. Example: confusion_matrix_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) gives tns [2, 1, 1, 0], fps [0, 1, 1, 2], fns [1, 1, 0, 0], tps [1, 1, 2, 2]. Scores are read as float32 and the thresholds are those float32 values widened to float64; weighted counts are float32 sums.
+    ///
+    /// Its outputs: `tns` (data), `fps` (data), `fns` (data), `tps` (data), `thresholds` (data). Optional arguments through [`ConfusionMatrixAtThresholds`].
+    pub fn confusion_matrix_at_thresholds<'a>(y_true: impl Into<ArrayRef<'a>>, y_score: impl Into<ArrayRef<'a>>) -> ConfusionMatrixAtThresholds<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y_true", y_true.into());
+        call.array(c"y_score", y_score.into());
+        ConfusionMatrixAtThresholds { call }
+    }
+
+    /// The call of [`confusion_matrix_at_thresholds`]: its optional arguments, then [`ConfusionMatrixAtThresholds::call`].
+    #[must_use]
+    pub struct ConfusionMatrixAtThresholds<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ConfusionMatrixAtThresholds<'a> {
+        /// The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. With more than two classes it must be given (default `None`).
+        pub fn pos_label(mut self, pos_label: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"pos_label", pos_label.into());
+            self
+        }
+
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CONFUSION_MATRIX_AT_THRESHOLDS)
+        }
+    }
+
+    static F_CONFUSION_MATRIX_AT_THRESHOLDS: FunctionCell = FunctionCell::new(c"metrics.confusion_matrix_at_thresholds");
+
+    /// A binary metric at every classification threshold (scikit-learn's metric_at_thresholds): for each distinct score, in decreasing order, the metric of y_true against the predictions y_score >= threshold (1, else 0). metric_func is the NAME of one of this library's metrics: 'accuracy_score', 'balanced_accuracy_score', 'cohen_kappa_score', 'f1_score', 'fbeta_score', 'hamming_loss', 'jaccard_score', 'matthews_corrcoef', 'precision_score', 'recall_score' or 'zero_one_loss', or that function of this library itself (taken by its name); any other callable is refused, never called. metric_params holds the metric's numeric keyword arguments: 'normalize' (accuracy_score, zero_one_loss), 'adjusted' (balanced_accuracy_score), 'beta' (fbeta_score, required), 'zero_division' (0.0, 1.0 or nan) and 'pos_label' (0 or 1, the class scored; default 1) for precision_score, recall_score, f1_score, fbeta_score and jaccard_score. y_true takes values in {0, 1}, the classes of the thresholded predictions: a str y_true is refused in scikit-learn's words ('Mix of label input types'), as are other labels for the binary-average metrics ('Target is multiclass'); the other metrics, which scikit-learn computes as multiclass metrics for other labels, refuse them here too. Example: metric_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8], 'accuracy_score') gives metric_values [0.75, 0.5, 0.75, 0.5] and thresholds [0.8, 0.4, 0.35, 0.1]. Scores are read as float32; every value is computed from the confusion counts at its threshold in float64.
+    ///
+    /// Its outputs: `metric_values` (data), `thresholds` (data). Optional arguments through [`MetricAtThresholds`].
+    pub fn metric_at_thresholds<'a>(y_true: impl Into<ArrayRef<'a>>, y_score: impl Into<ArrayRef<'a>>, metric_func: &str) -> MetricAtThresholds<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y_true", y_true.into());
+        call.array(c"y_score", y_score.into());
+        call.value(c"metric_func", Value::Text(metric_func.to_owned()));
+        MetricAtThresholds { call }
+    }
+
+    /// The call of [`metric_at_thresholds`]: its optional arguments, then [`MetricAtThresholds::call`].
+    #[must_use]
+    pub struct MetricAtThresholds<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MetricAtThresholds<'a> {
+        /// the array `sample_weight` (F32).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sample_weight", sample_weight.into());
+            self
+        }
+
+        /// The metric's numeric keyword arguments (see the function's description); a key the metric does not take here is refused in words (default `None`).
+        pub fn metric_params(mut self, metric_params: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"metric_params", metric_params.into());
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_METRIC_AT_THRESHOLDS)
+        }
+    }
+
+    static F_METRIC_AT_THRESHOLDS: FunctionCell = FunctionCell::new(c"metrics.metric_at_thresholds");
+
+    /// The similarity of two sets of biclusters (scikit-learn's consensus_score): the Jaccard coefficient of every pair of biclusters, the best one-to-one matching of the two sets (SciPy's linear_sum_assignment of 1 - similarity), then the sum of the matched similarities divided by the size of the larger set. a and b are each a tuple (rows, columns) of indicator arrays, of shapes (n_biclusters, n_rows) and (n_biclusters, n_columns). Example: consensus_score(([[True, False], [False, True]], [[False, True], [True, False]]), ([[False, True], [True, False]], [[True, False], [False, True]])) is 1.0. Indicators are read as float32 (a bool as 0 or 1); a similarity is computed in float64.
+    ///
+    /// Its outputs: `score` (data). Optional arguments through [`ConsensusScore`].
+    pub fn consensus_score<'a>(a: impl IntoIterator<Item = ArrayRef<'a>>, b: impl IntoIterator<Item = ArrayRef<'a>>) -> ConsensusScore<'a> {
+        let mut call = FunctionCall::new();
+        for array in a { call.array(c"a", array); }
+        for array in b { call.array(c"b", array); }
+        ConsensusScore { call }
+    }
+
+    /// The call of [`consensus_score`]: its optional arguments, then [`ConsensusScore::call`].
+    #[must_use]
+    pub struct ConsensusScore<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ConsensusScore<'a> {
+        /// 'jaccard', the Jaccard coefficient of two biclusters (scikit-learn also takes a function of four indicator vectors; a Python callable is never called inside the library) (default `'jaccard'`).
+        pub fn similarity(mut self, similarity: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"similarity", Value::Text(similarity.to_owned()));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CONSENSUS_SCORE)
+        }
+    }
+
+    static F_CONSENSUS_SCORE: FunctionCell = FunctionCell::new(c"metrics.consensus_score");
+
     /// Compute the distance matrix from a vector array X and optional Y (scikit-learn's pairwise_distances): the (n_samples_X, n_samples_Y) float32 matrix of the distance between each row of X and each row of Y, or of X with itself when Y is None (then symmetric with a zero diagonal, as scikit-learn computes squareform(pdist(X)) for SciPy's metrics). metric: scikit-learn's own 'cityblock', 'cosine', 'euclidean', 'haversine', 'l1', 'l2', 'manhattan', 'nan_euclidean', the SciPy metrics 'braycurtis', 'canberra', 'chebyshev', 'correlation', 'dice', 'hamming', 'jaccard', 'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao', 'seuclidean', 'sokalsneath', 'sqeuclidean', 'yule', or 'precomputed' (X is a distance matrix, returned after checking it is non-negative). Keyword arguments are the metric's: p (minkowski), w (weights), V (seuclidean; by default the variance of X's columns, ddof 1, and required when Y is given) and VI (mahalanobis; by default the inverse covariance of X, required when Y is given). cosine gives a zero row distance 1 (scikit-learn's), the SciPy metrics their own undefined values (NaN). Example: pairwise_distances([[2, 3], [3, 5], [5, 8]], [[1, 0], [2, 1]], metric='manhattan') is [[4, 2], [7, 5], [12, 10]].
     ///
     /// Its outputs: `D` (data). Optional arguments through [`PairwiseDistances`].
@@ -30659,7 +30978,7 @@ pub mod optimize {
 
     /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
     ///
-    /// Its outputs: `x` (data), `jac` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
+    /// Its outputs: `x` (data), `jac` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     pub fn minimize<'a>(x0: impl Into<ArrayRef<'a>>) -> Minimize<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x0", x0.into());
@@ -30798,6 +31117,57 @@ pub mod optimize {
     }
 
     static F_MINIMIZE: FunctionCell = FunctionCell::new(c"optimize.minimize");
+
+    /// Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').
+    ///
+    /// Its outputs: `row_ind` (data), `col_ind` (data). Optional arguments through [`LinearSumAssignment`].
+    pub fn linear_sum_assignment<'a>(cost_matrix: impl Into<ArrayRef<'a>>) -> LinearSumAssignment<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"cost_matrix", cost_matrix.into());
+        LinearSumAssignment { call }
+    }
+
+    /// The call of [`linear_sum_assignment`]: its optional arguments, then [`LinearSumAssignment::call`].
+    #[must_use]
+    pub struct LinearSumAssignment<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LinearSumAssignment<'a> {
+        /// Calculate a maximum weight matching if true (SciPy's maximize) (default `False`).
+        pub fn maximize(mut self, maximize: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"maximize", Value::Bool(maximize));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the assignment runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LINEAR_SUM_ASSIGNMENT)
+        }
+    }
+
+    static F_LINEAR_SUM_ASSIGNMENT: FunctionCell = FunctionCell::new(c"optimize.linear_sum_assignment");
 
 }
 

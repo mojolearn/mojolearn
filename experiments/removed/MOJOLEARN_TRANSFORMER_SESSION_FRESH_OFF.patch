@@ -1,0 +1,477 @@
+diff --git a/bindings/_mojolearn_transformer.mojo b/bindings/_mojolearn_transformer.mojo
+index 9dbf44bb45..7ca7198a7c 100644
+--- a/bindings/_mojolearn_transformer.mojo
++++ b/bindings/_mojolearn_transformer.mojo
+@@ -587,8 +587,8 @@ def transformer_forward_fresh_binding(
+ # `transformer_session_forward` (weights, cache and RoPE retained by the
+ # block's session) whenever the binding exports it; this per-call entry,
+ # which uploads the nine weights and both caches per call, is reached only
+-# by direct callers of the extension (the MOJOLEARN_TRANSFORMER_LEGACY_SETUP
+-# arm that also reached it was deleted 2026-11-23, lane/ab-prep-transformer). CPU host bindings export their own host entry.
++# under MOJOLEARN_TRANSFORMER_LEGACY_SETUP=1 (the A arm) and by direct callers
++# of the extension. CPU host bindings export their own host entry.
+ def transformer_forward_binding(
+     addrs: PythonObject,
+     params: PythonObject,
+@@ -688,8 +688,8 @@ def transformer_forward_binding(
+ # `transformer_session_forward` (weights, cache and RoPE retained by the
+ # block's session) whenever the binding exports it; this per-call entry,
+ # which uploads the nine weights and both caches per call, is reached only
+-# by direct callers of the extension (the MOJOLEARN_TRANSFORMER_LEGACY_SETUP
+-# arm that also reached it was deleted 2026-11-23, lane/ab-prep-transformer). CPU host bindings export their own host entry.
++# under MOJOLEARN_TRANSFORMER_LEGACY_SETUP=1 (the A arm) and by direct callers
++# of the extension. CPU host bindings export their own host entry.
+ def transformer_decode_step_binding(
+     addrs: PythonObject,
+     params: PythonObject,
+diff --git a/bindings/causal_lm_public_door.mojo b/bindings/causal_lm_public_door.mojo
+index 2c83e9a8ad..7264d2a926 100644
+--- a/bindings/causal_lm_public_door.mojo
++++ b/bindings/causal_lm_public_door.mojo
+@@ -104,14 +104,13 @@ from core.causal_lm_entry_table import (
+ # are build constants with today's defaults; each was a getenv per public
+ # call, per layer of a forward, or per generate. B arms are RUN OWED
+ # (bench/results/paper_compare/owed-pre0867.json; docs/apple-fast/EXPERIMENTS.md).
+-#   -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP (per-call layer setup through the
+-#   image's Python entries, no block session) ran the same
+-#   llama_decoder_layer_forward bodies as the block session:
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
++#   -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP       per-call layer setup, no block
++#                                               session (was =1); restored
++#                                               2026-11-09 (docs/TOMBSTONES.md)
+ #   -D MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF  no resident forward (was =0)
+ #   -D MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32  fp32 sampling stream (was =1)
+ #   -D MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_TRACE  route witness print (was =1)
++comptime TRANSFORMER_LEGACY_SETUP = is_defined["MOJOLEARN_TRANSFORMER_LEGACY_SETUP"]()
+ comptime CAUSAL_LM_RESIDENT_FORWARD = not is_defined["MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF"]()
+ comptime EXPERIMENT_RESIDENT_SAMPLING_FP32 = is_defined["MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32"]()
+ comptime EXPERIMENT_GENERATION_ROUTE_TRACE = is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_TRACE"]()
+@@ -387,10 +386,8 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
+     causal_tables_admit(key, CAUSAL_TABLE_BLOCK if kind == "transformer" else (CAUSAL_TABLE_MAMBA if kind == "mamba1" or kind == "mamba2" else -1), int15_binding is not None)
+     py_setitem(entries, CAUSAL_ENTRY_WEIGHT_NAMES, admission.weight_names if admission.weight_names is not None else neural_block_weight_names(mods, admission.first_block))
+     if kind == "transformer":
+-        # The "forward" / "decode" entries (transformer_forward, transformer_decode_step) were read only by
+-        # the MOJOLEARN_TRANSFORMER_LEGACY_SETUP Python-entry arm.
+-        # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
++        py_setitem(entries, "forward", _native_function(mods, block_binding, "transformer_forward"))
++        py_setitem(entries, "decode", _native_function(mods, block_binding, "transformer_decode_step"))
+         py_setitem(entries, "block_binding", block_binding)
+         for name in [String("transformer_forward_fresh"), String("transformer_session_forward_fresh")]:  # small-loop(optional entry names retained once at construction)
+             if _native_has_entry(mods, block_binding, name):
+@@ -1153,7 +1150,8 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+     #   RUN: `_causal_layer_request_run`, typed words only.
+     #   PACK: the returned word onto the state, the Mamba-2 h_last report onto
+     #     the block's fields, the copied state buffers back.
+-    # `e` is read only where a block session is opened (once per block).
++    # `e` is read only where a block session is opened (once per block) and
++    # in the Python-entry arm kept for -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP.
+     var keep = List[PythonObject]()
+     var copies = List[PythonObject]()
+     var blk = block_override
+@@ -1197,6 +1195,8 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+     # alive here across RUN.
+     var session = PythonObject(None)
+     var last = PythonObject(None)
++    # True when the Python-entry arm (LEGACY_SETUP) already ran the call.
++    var entry_arm_ran = False
+     if transformer:
+         var g = GENERATION_BOUNDARY.get_or_create_ptr()
+         var old_profile = py_call(g[].bi.getattr, st, "arithmetic_profile", PythonObject(None))
+@@ -1226,7 +1226,7 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+             # the same _run_forward with the same words.
+             request.entry = route.entry
+             request.operation = CAUSAL_BLOCK_HOST_FORWARD_INT15 if head_profile else CAUSAL_BLOCK_HOST_FORWARD
+-        elif device15 or route.block_session:
++        elif device15 or (not TRANSFORMER_LEGACY_SETUP and route.block_session):
+             # A GPU layer: the block's session (a native registry handle of its
+             # image, opened on first use through the neural table) runs op 35
+             # under fixed15_v1, else op 11, reserved with the GIL held and run
+@@ -1245,10 +1245,16 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+             request.handle = transformer_block_session_handle(session)
+             request.operation = NEURAL_BLOCK_SESSION_FORWARD_INT15 if device15 else NEURAL_BLOCK_SESSION_FORWARD
+         else:
+-            # A GPU admission always marks "block_session"; no other device route exists.
+-            # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-            raise Error("CausalLM: a device Transformer layer has no block session")
++            # The Python-entry arm (a device route with no block session:
++            # -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP). Not a typed request: it
++            # calls the image's Python entry with packed word lists, as before.
++            var addresses = py_ints(request.addresses)
++            var params = py_ints(request.words)
++            if step:
++                _ = py_call(params.pop, 1)
++            py_setattr(st, "cached_tokens", py_call(e["decode" if step else "forward"], addresses, params))
++            mods.released()
++            entry_arm_ran = True
+     else:
+         # The `_resident_session` refusal above already covers every layer
+         # kind; the second per-layer getattr that stood here never fired.
+@@ -1332,8 +1338,10 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+             request.floats = m_floats^
+         request.addresses = m_addresses^
+     # RUN
+-    var result = _causal_layer_request_run(request)
+-    mods.released()
++    var result = 0
++    if not entry_arm_ran:
++        result = _causal_layer_request_run(request)
++        mods.released()
+     # Every Python-held buffer the request addressed is named after the call:
+     # Mojo frees a local at its last named use.
+     _ = session
+@@ -1341,7 +1349,8 @@ def _causal_layer_run_bound(mut mods: NativeModules,
+     _ = y
+     # PACK
+     if transformer:
+-        py_setattr(st, "cached_tokens", PythonObject(result))
++        if not entry_arm_ran:
++            py_setattr(st, "cached_tokens", PythonObject(result))
+     elif mamba1:
+         if not stateless:
+             py_setattr(st, "absolute_position", PythonObject(Int(py=st.absolute_position) + l))
+@@ -1396,6 +1405,8 @@ def _causal_layer_run_owned(mut mods: NativeModules,
+     var request = CausalLayerRequest()
+     var session = PythonObject(None)
+     var last = PythonObject(None)
++    # True when the Python-entry arm (LEGACY_SETUP) already ran the call.
++    var entry_arm_ran = False
+     if transformer:
+         var old_profile = py_get(fields, nk[].k_arithmetic_profile)
+         var cached = Int(py=py_item(fields, nk[].k_cached_tokens))
+@@ -1423,7 +1434,7 @@ def _causal_layer_run_owned(mut mods: NativeModules,
+         if route.cpu:
+             request.entry = route.entry
+             request.operation = CAUSAL_BLOCK_HOST_FORWARD_INT15 if head_profile else CAUSAL_BLOCK_HOST_FORWARD
+-        elif device15 or route.block_session:
++        elif device15 or (not TRANSFORMER_LEGACY_SETUP and route.block_session):
+             session = blk["_native_session"]
+             if session is None:
+                 session = transformer_block_session_open(neural_ref[NEURAL_TABLE_BLOCK_FORWARD](
+@@ -1435,10 +1446,13 @@ def _causal_layer_run_owned(mut mods: NativeModules,
+             request.handle = transformer_block_session_handle(session)
+             request.operation = NEURAL_BLOCK_SESSION_FORWARD_INT15 if device15 else NEURAL_BLOCK_SESSION_FORWARD
+         else:
+-            # A GPU admission always marks "block_session"; no other device route exists.
+-            # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-            raise Error("CausalLM: a device Transformer layer has no block session")
++            # The Python-entry arm (a device route with no block session:
++            # -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP), as in the bound run.
++            var addresses = py_ints(request.addresses)
++            var params = py_ints(request.words)
++            py_setitem(fields, nk[].k_cached_tokens, py_call(e["forward"], addresses, params))
++            mods.released()
++            entry_arm_ran = True
+     else:
+         request.entry = route.entry
+         var m_addresses = List[Int](capacity=len(layer.weights.addresses) + 7)
+@@ -1483,14 +1497,17 @@ def _causal_layer_run_owned(mut mods: NativeModules,
+             request.floats = m2_floats^
+         request.addresses = m_addresses^
+     # RUN
+-    var result = _causal_layer_request_run(request)
+-    mods.released()
++    var result = 0
++    if not entry_arm_ran:
++        result = _causal_layer_request_run(request)
++        mods.released()
+     _ = session
+     _ = last
+     _ = y
+     # PACK
+     if transformer:
+-        py_setitem(fields, nk[].k_cached_tokens, PythonObject(result))
++        if not entry_arm_ran:
++            py_setitem(fields, nk[].k_cached_tokens, PythonObject(result))
+     elif mamba1:
+         py_setitem(fields, nk[].k_absolute_position, PythonObject(Int(py=py_item(fields, nk[].k_absolute_position)) + l))
+     else:
+@@ -1710,7 +1727,7 @@ def _resident_forward_ok(mut mods: NativeModules, words: CausalModelWords, model
+     # every public forward); the per-layer profile half reads the state.
+     if not causal_resident_candidate(words):
+         return False
+-    comptime if not CAUSAL_LM_RESIDENT_FORWARD:
++    comptime if TRANSFORMER_LEGACY_SETUP or not CAUSAL_LM_RESIDENT_FORWARD:
+         return False
+     return _resident_profiles_ok(mods, model, state, blocks)
+ 
+@@ -1874,6 +1891,8 @@ def _use_native_generation_engine(mut mods: NativeModules, words: CausalModelWor
+     # compatibility route. A forced engine still reports admission failures.
+     if not NEURAL_NATIVE_DISPATCH:
+         return False
++    comptime if TRANSFORMER_LEGACY_SETUP:
++        return False
+     # The model half is typed (`causal_engine_candidate`: a local fp32 model
+     # of a known kind with its providers admitted; before, seven reads of the
+     # model record and its entry registry per public forward).
+@@ -1930,6 +1949,8 @@ def _engine_admission(mut mods: NativeModules, words: CausalModelWords, held: Py
+             var unused_blocks = List[PythonObject]()
+             if _resident_forward_ok(mods, words, model, state, unused_blocks):
+                 raise Error("CausalLM: native generation engine does not replace the existing resident route")
++        comptime if TRANSFORMER_LEGACY_SETUP:
++            raise Error("CausalLM: native generation engine requires the supported session setup")
+         var call = _owner_call_layers(mods, held, model, False)
+         var model_owner = held.downcast_value_ptr[CausalModelOwner]()
+         var windowed_result5 = GenerationEngineAdmission(
+diff --git a/bindings/neural_block_public_door.mojo b/bindings/neural_block_public_door.mojo
+index d31547f4f2..e40368c9f2 100644
+--- a/bindings/neural_block_public_door.mojo
++++ b/bindings/neural_block_public_door.mojo
+@@ -22,6 +22,7 @@ from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_ex
+ from bindings.boundary_read_door import buffer_view, view_int_at, read_exact_int_items
+ from core.boundary_layout import BOUNDARY_KIND_FLOAT, BOUNDARY_KIND_BOOL
+ from std.memory import unsafe_memcpy
++from std.sys.compile import is_defined
+ from bindings.generation_buffers_door import generation_initialize_binding, generation_array, py_ints
+ from bindings.causal_lm_construct_door import _model_block, _model_profile, _model_bindings, _model_f32, _model_shape, model_recurrent_weights_check
+ from bindings.causal_lm_public_door import causal_lm_admit_binding, causal_lm_admit, CausalAdmission, causal_layer_allocate, causal_layer_allocate_fields, causal_layer_run_fields, causal_layer_stateless_plan, _addr, _weight_addr, _native_function, _native_has_entry, _native_entry_fields, _standalone_record_fields, causal_prepared_layer
+@@ -72,19 +73,16 @@ from bindings.py_model_records import (
+ 
+ # Lane envgate-neural-lm (2026-11-15): the block doors' setup switches are
+ # build constants with today's defaults; each was a getenv per public call.
+-# -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP (was =1: per-call layer setup, no
+-# block session) and -D MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (was =0: the
+-# per-call transformer_forward_fresh) ran the same llama_decoder_layer_forward /
+-# llama_decoder_layer_backward_autograd bodies as the block session:
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch; record in docs/TOMBSTONES.md.
++# B arms RUN OWED (bench/results/paper_compare/owed-pre0867.json,
++# docs/apple-fast/EXPERIMENTS.md): -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP
++# (was =1), -D MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (was =0),
+ # -D MOJOLEARN_MAMBA3_LEGACY_SETUP (was =1) lost A/B ab3 (NVIDIA L40S, wheel
+ # d652a4b0a1, 2026-11-18, job nvc-ab-20261118T182558Z-cb6e02, digests equal):
+ # arm/base 1.007 geomean over 5 mamba3/samba cells (0.97-1.07), noise.
+ # TOMBSTONE: MOJOLEARN_MAMBA3_LEGACY_SETUP (LOSER: Mamba3 per-call setup without prefill sessions, arm/base geomean 1.007 over 5 cells, noise, NV L40S ab3 2026-11-18) deleted 2026-11-18 by lane/fx-verdicts2; code recoverable at 85c36e324f.
+ # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
++comptime TRANSFORMER_LEGACY_SETUP = is_defined["MOJOLEARN_TRANSFORMER_LEGACY_SETUP"]()
++comptime TRANSFORMER_SESSION_FRESH = not is_defined["MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF"]()
+ 
+ 
+ struct NeuralBlockOwner(Movable):
+@@ -1055,9 +1053,7 @@ def _neural_plain(mut mods: NativeModules, owner: NativeBlockExecution, x: Pytho
+     # transformer-session-native): "block_session" marks a GPU Transformer
+     # route (the former "forward_session" Python entry's presence).
+     var forward = owner.plan.downcast_value_ptr[NativeBlockPlan]()[].forward_entry
+-    # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-    var reuse = transformer and route_session
++    var reuse = transformer and route_session and not TRANSFORMER_LEGACY_SETUP
+     var lock = py_get(fields, "_runtime_lock") if transformer else PythonObject(None)
+     var lock_lease = OperationLockLease(lock)
+     var locked = transformer and (reuse or fields["_native_session"] is not None or fields["_int15"] is not None)
+@@ -1069,9 +1065,7 @@ def _neural_plain(mut mods: NativeModules, owner: NativeBlockExecution, x: Pytho
+             transformer_block_session_close(fields["_native_session"])
+             py_setitem(fields, "_native_session", PythonObject(None))
+         if transformer and supplied_state is None and not step and fields["_int15"] is None:
+-            # TOMBSTONE: MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch; record in docs/TOMBSTONES.md.
+-            var fresh_session = reuse and entry_session_fresh
++            var fresh_session = reuse and entry_session_fresh and TRANSFORMER_SESSION_FRESH
+             if fresh_session or entry_forward_fresh:
+                 var y = generation_array([b, l, d])
+                 var keep = List[PythonObject]()
+@@ -1702,9 +1696,7 @@ def _neural_backward_prepared(mut mods: NativeModules, block: PythonObject, inpu
+         lock_lease.acquire()
+         mods.released()
+         try:
+-            # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-            var session = _native_has_entry(mods, entries, "transformer_session_backward")
++            var session = _native_has_entry(mods, entries, "transformer_session_backward") and not TRANSFORMER_LEGACY_SETUP
+             if session:
+                 # The block's session is a registry handle of the training
+                 # image (the GPU image publishes one entry for forward and
+diff --git a/bindings/neural_prefill_native_door.mojo b/bindings/neural_prefill_native_door.mojo
+index bddcecb7d6..8811616aa4 100644
+--- a/bindings/neural_prefill_native_door.mojo
++++ b/bindings/neural_prefill_native_door.mojo
+@@ -27,14 +27,9 @@ from core.shared_slot import SharedSlot
+ 
+ # Lane envgate-neural-lm (2026-11-15): the block doors' setup switches are
+ # build constants with today's defaults; each was a getenv per public call.
+-# -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP (was =1: per-call layer setup, no
+-# block session) and -D MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (was =0: the
+-# per-call transformer_forward_fresh) ran the same llama_decoder_layer_forward /
+-# llama_decoder_layer_backward_autograd bodies as the block session:
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch; record in docs/TOMBSTONES.md.
++# B arms RUN OWED (bench/results/paper_compare/owed-pre0867.json,
++# docs/apple-fast/EXPERIMENTS.md): -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP
++# (was =1), -D MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (was =0),
+ # -D MOJOLEARN_MAMBA3_LEGACY_SETUP (was =1) lost A/B ab3 (NVIDIA L40S, wheel
+ # d652a4b0a1, 2026-11-18, job nvc-ab-20261118T182558Z-cb6e02, digests equal):
+ # arm/base 1.007 geomean over 5 mamba3/samba cells (0.97-1.07), noise.
+diff --git a/experiments/native_dispatch_20261027/public_runtime_probe.py b/experiments/native_dispatch_20261027/public_runtime_probe.py
+index e005f3f4f1..24acb49dec 100644
+--- a/experiments/native_dispatch_20261027/public_runtime_probe.py
++++ b/experiments/native_dispatch_20261027/public_runtime_probe.py
+@@ -19,6 +19,7 @@ def qualify():
+     # Force the existing per-layer route on both arms. This probe qualifies
+     # the ABI boundary; these tiny fixtures are not performance evidence.
+     os.environ["MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD"] = "0"
++    os.environ.pop("MOJOLEARN_TRANSFORMER_LEGACY_SETUP", None)
+     with tempfile.TemporaryDirectory(prefix="ml-native-dispatch-") as folder:
+         cfg, tensors = family_fixture("llama", False)
+         _write_checkpoint(folder, cfg, tensors)
+diff --git a/providers/python/samba_execution_pyapi_door.mojo b/providers/python/samba_execution_pyapi_door.mojo
+index bb1db8f4d3..e500685e8a 100644
+--- a/providers/python/samba_execution_pyapi_door.mojo
++++ b/providers/python/samba_execution_pyapi_door.mojo
+@@ -4,6 +4,7 @@
+ from core.mode_answer import MODE_FAMILY_NEURAL, word_runs_identical
+ from std.python import Python, PythonObject
+ from bindings.native_loaded_module_door import native_loaded_module
++from std.sys.compile import is_defined
+ from std.memory import unsafe_memcpy
+ from bindings.py_balanced import py_call, py_get, py_setitem, py_setattr, py_type
+ from bindings.generation_buffers_door import generation_address, generation_array
+@@ -31,19 +32,16 @@ from training.native_samba_execution import NativeSambaLayer, NativeSambaModel
+ 
+ # Lane envgate-neural-lm (2026-11-15): the block doors' setup switches are
+ # build constants with today's defaults; each was a getenv per public call.
+-# -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP (was =1: per-call layer setup, no
+-# block session) and -D MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (was =0: the
+-# per-call transformer_forward_fresh) ran the same llama_decoder_layer_forward /
+-# llama_decoder_layer_backward_autograd bodies as the block session:
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch; record in docs/TOMBSTONES.md.
++# B arms RUN OWED (bench/results/paper_compare/owed-pre0867.json,
++# docs/apple-fast/EXPERIMENTS.md): -D MOJOLEARN_TRANSFORMER_LEGACY_SETUP
++# (was =1), -D MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (was =0),
+ # -D MOJOLEARN_MAMBA3_LEGACY_SETUP (was =1) lost A/B ab3 (NVIDIA L40S, wheel
+ # d652a4b0a1, 2026-11-18, job nvc-ab-20261118T182558Z-cb6e02, digests equal):
+ # arm/base 1.007 geomean over 5 mamba3/samba cells (0.97-1.07), noise.
+ # TOMBSTONE: MOJOLEARN_MAMBA3_LEGACY_SETUP (LOSER: Mamba3 per-call setup without prefill sessions, arm/base geomean 1.007 over 5 cells, noise, NV L40S ab3 2026-11-18) deleted 2026-11-18 by lane/fx-verdicts2; code recoverable at 85c36e324f.
+ # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
++comptime TRANSFORMER_LEGACY_SETUP = is_defined["MOJOLEARN_TRANSFORMER_LEGACY_SETUP"]()
++comptime TRANSFORMER_SESSION_FRESH = not is_defined["MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF"]()
+ 
+ 
+ struct SambaLayerPublication(Movable):
+@@ -511,10 +509,8 @@ def samba_provider_eligible(fields: PythonObject) raises -> Bool:
+         if String(block["_native_kind"]) == "transformer":
+             if String(block["_native_route"]) == "cpu" and block["_int15"] is not None:
+                 return False  # CPU training binding does not export packed projections.
+-            # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-            # TOMBSTONE: MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch; record in docs/TOMBSTONES.md.
++            if TRANSFORMER_LEGACY_SETUP or not TRANSFORMER_SESSION_FRESH:
++                return False
+             var lock = OperationLockLease(block["_runtime_lock"])
+             if lock.handle == 0:
+                 return False
+diff --git a/python/mojolearn/tests/test_resident_generation_contract.py b/python/mojolearn/tests/test_resident_generation_contract.py
+index 48c69e68ce..b7f34c0a03 100644
+--- a/python/mojolearn/tests/test_resident_generation_contract.py
++++ b/python/mojolearn/tests/test_resident_generation_contract.py
+@@ -27,9 +27,7 @@ pytestmark = pytest.mark.skipif(
+ 
+ # The resident route is the build default since lane envgate-neural-lm
+ # (2026-11-15); the former autouse fixture set it in the environment.
+-# TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-RESIDENT_ARMS_OFF = ("MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF",)
++RESIDENT_ARMS_OFF = ("MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF", "MOJOLEARN_TRANSFORMER_LEGACY_SETUP")
+ 
+ 
+ def resident_model(path, *, uniform=False):
+diff --git a/python/mojolearn/tests/test_resident_profile_contract.py b/python/mojolearn/tests/test_resident_profile_contract.py
+index 7806b31251..b586cbc36d 100644
+--- a/python/mojolearn/tests/test_resident_profile_contract.py
++++ b/python/mojolearn/tests/test_resident_profile_contract.py
+@@ -13,9 +13,7 @@ pytestmark = [
+     ),
+     # The resident route is the build default since lane envgate-neural-lm
+     # (2026-11-15); the former autouse fixture set it in the environment.
+-    # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+-    default_build_only("MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF"),
++    default_build_only("MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF", "MOJOLEARN_TRANSFORMER_LEGACY_SETUP"),
+ ]
+ 
+ 
+diff --git a/python/mojolearn/tests/test_resident_sampling_policy.py b/python/mojolearn/tests/test_resident_sampling_policy.py
+index c0cf4d9db3..aa9657e4db 100644
+--- a/python/mojolearn/tests/test_resident_sampling_policy.py
++++ b/python/mojolearn/tests/test_resident_sampling_policy.py
+@@ -27,8 +27,7 @@ pytestmark = [
+         os.environ.get("MOJOLEARN_GENERATION_DEVICE") != "gpu",
+         reason="explicit GPU resident sampling regression run required",
+     ),
+-    # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
++    default_build_only("MOJOLEARN_TRANSFORMER_LEGACY_SETUP"),
+ ]
+ 
+ 
+diff --git a/tools/neural_experiments.py b/tools/neural_experiments.py
+index a3c0c41252..efbe6a3728 100644
+--- a/tools/neural_experiments.py
++++ b/tools/neural_experiments.py
+@@ -48,12 +48,10 @@ EXPERIMENTS = {
+     # MOJOLEARN_TRANSFORMER_STAGE_RESET went with the forward tape's
+     # workspace body (the block runs on the attention step op).
+     # lane r1-restore-measured-winners (2026-11-09): the x4 switches are back.
+-    # TOMBSTONE: MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch; record in docs/TOMBSTONES.md.
++    "legacy_fresh_entry": {"MOJOLEARN_TRANSFORMER_SESSION_FRESH": "0"},
+     # lane fx-verdicts2 (2026-11-18): MOJOLEARN_MAMBA3_LEGACY_SETUP and
+     # MOJOLEARN_MAMBA3_RETAIN_WEIGHTS(_OFF) lost A/B ab3 and are deleted.
+-    # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
++    "legacy_everything": {"MOJOLEARN_TRANSFORMER_LEGACY_SETUP": "1"},
+     "speculative_attn": {"MOJOLEARN_ATTN_SPECULATIVE": "1"},
+     "no_layer_sync": {"MOJOLEARN_BYTE_LM_LAYER_SYNC": "0"},
+     "mamba3_no_retain_stages": {"MOJOLEARN_MAMBA3_RETAIN_STAGES": "0"},
+diff --git a/tools/test_generation_metadata_boundary.py b/tools/test_generation_metadata_boundary.py
+index 42864c16a4..a494b4dbe2 100644
+--- a/tools/test_generation_metadata_boundary.py
++++ b/tools/test_generation_metadata_boundary.py
+@@ -199,7 +199,7 @@ def test_decode_state_owner_is_native_and_the_layer_run_reads_its_words():
+     assert owned.count('causal_state_buffer_address(state.buffers[') == 11
+     # the arms of the bound run are intact in the owned one
+     assert 'comptime if not IDN_MAMBA12_FORWARD_COPIES_OLD:' in owned
+-    assert 'elif device15 or route.block_session:' in owned
++    assert 'not TRANSFORMER_LEGACY_SETUP and route.block_session' in owned
+     run = public.split('def _run_snapshot(', 1)[1].split('\ndef ', 1)[0]
+     assert run.index('causal_state_owner(mods, state)') < run.index('for i in range(len(snapshot.layers))')
+     assert '_causal_layer_run_owned(' in run and '_causal_layer_run_bound(' in run
+diff --git a/tools/test_generation_native_abi.py b/tools/test_generation_native_abi.py
+index dc85b0c8e4..3d2278e9ce 100644
+--- a/tools/test_generation_native_abi.py
++++ b/tools/test_generation_native_abi.py
+@@ -64,9 +64,9 @@ def test_session_reserved_before_gil_release_and_released_on_both_outcomes():
+ def test_gpu_layer_session_uses_native_vectors():
+     public = source("bindings/causal_lm_public_door.mojo")
+     assert 'getenv("MOJOLEARN_GENERATION_NATIVE_SESSION")' not in public
+-    # the TRANSFORMER_LEGACY_SETUP build constant (03bcaedce0) was deleted 2026-11-23 (lane/ab-prep-transformer)
++    # the branch tests the TRANSFORMER_LEGACY_SETUP build constant since 03bcaedce0
+     # dw-neural-models (2026-11-21): the arm tests the typed route's word and fills a typed request
+-    branch = public.split('elif device15 or route.block_session:')[1].split("        else:\n", 1)[0]
++    branch = public.split('elif device15 or (not TRANSFORMER_LEGACY_SETUP and route.block_session)')[1].split("        else:\n", 1)[0]
+     assert "request.handle = transformer_block_session_handle(session)" in branch
+     assert "py_ints(" not in branch
+     assert "py_call(" not in branch
+diff --git a/tools/verify_neural_provider.py b/tools/verify_neural_provider.py
+index 0cc2f409f5..d0b1c9b89b 100644
+--- a/tools/verify_neural_provider.py
++++ b/tools/verify_neural_provider.py
+@@ -47,7 +47,7 @@ PENDING = [
+     'Resident, fixed15, distributed and optional training paths beyond selected probes',
+ ]
+ ENV_KEYS = ('MOJOLEARN_VENDOR', 'MOJOLEARN_GENERATION_DEVICE',
+-            'MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD',
++            'MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD', 'MOJOLEARN_TRANSFORMER_LEGACY_SETUP',
+             'MOJOLEARN_BUILD_ROOT', 'MOJOLEARN_NATIVE_ROOT', 'DYLD_LIBRARY_PATH',
+             'LD_LIBRARY_PATH', 'PYTHONPATH')
+ 

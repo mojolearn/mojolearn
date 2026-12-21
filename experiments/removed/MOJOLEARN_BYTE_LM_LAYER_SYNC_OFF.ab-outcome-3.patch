@@ -1,0 +1,119 @@
+diff --git b/tools/neural_experiments.py a/tools/neural_experiments.py
+index 43faa0668c..248033ce4c 100644
+--- b/tools/neural_experiments.py
++++ a/tools/neural_experiments.py
+@@ -17,7 +17,7 @@ baseline, and whether the output DIGEST equals the baseline's (`same` /
+     python tools/neural_experiments.py --set nvidia          # the NVIDIA-shaped set
+     python tools/neural_experiments.py --set amd
+     python tools/neural_experiments.py --gemm-arms shipped,tuned128,half,quarter,kpack
+-    python tools/neural_experiments.py --only speculative_attn
++    python tools/neural_experiments.py --only speculative_attn,no_layer_sync
+     python tools/neural_experiments.py --json results.json
+     python tools/neural_experiments.py ideas list             # versioned neural catalog
+     python tools/neural_experiments.py ideas plan NI20 --arm A
+@@ -40,7 +40,7 @@ LANES = ("transformer-forward", "mamba3-forward", "samba-forward",
+          "samba-train-step", "lm-forward", "lm-train-step")
+ 
+ # name -> environment delta over the baseline. Baseline = the branch's
+-# defaults (retention on, stage reset on, per-layer sync on (the only form off Apple), fused SwiGLU
++# defaults (retention on, stage reset on, per-layer sync on, fused SwiGLU
+ # off, speculative attention off, session fresh path on, shipped GEMM arm).
+ EXPERIMENTS = {
+     "baseline": {},
+@@ -55,8 +55,7 @@ EXPERIMENTS = {
+     # TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+     "speculative_attn": {"MOJOLEARN_ATTN_SPECULATIVE": "1"},
+-    # TOMBSTONE: MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF (old path LOSER, A/B nvc-ab-20261124T115722Z-d8f8b2 NVIDIA L40S lm-forward 1.17) deleted 2026-11-24 by lane/ab-outcome-3; its arm here (an environment read the code no longer had) went with it; code recoverable at dce0be4f4f.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch; record in docs/TOMBSTONES.md.
++    "no_layer_sync": {"MOJOLEARN_BYTE_LM_LAYER_SYNC": "0"},
+     # TOMBSTONE: MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF (old path, A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S 1.00..1.04) deleted 2026-11-24 by lane/ab-outcome-2; its arm here (an environment read the code no longer had) went with it; code recoverable at ba83d4655f.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
+     # the S16 q/k backward arms (lane/neural-net-experiment, the S16 pass):
+@@ -74,7 +73,8 @@ EXPERIMENTS = {
+     # the optimizer's moments on the host and the per-call optimizer_step
+     # (lane/neural-pass4): the before arm of the resident moments
+     "opt_host": {"MOJOLEARN_OPTIMIZER_RESIDENT": "0"},
+-    "all_on": {"MOJOLEARN_ATTN_SPECULATIVE": "1"},
++    "all_on": {"MOJOLEARN_ATTN_SPECULATIVE": "1",
++               "MOJOLEARN_BYTE_LM_LAYER_SYNC": "0"},
+ }
+ SETS = {
+     "priority": ["baseline"],
+@@ -88,11 +88,11 @@ SETS = {
+     # samba-train-step --lane lm-train-step)
+     "optimizer": ["baseline", "opt_host"],
+     "default": ["baseline", "no_retain_weights", "speculative_attn",
+-                "all_on"],
++                "no_layer_sync", "all_on"],
+     "nvidia": ["baseline", "no_retain_weights", "legacy_fresh_entry",
+-               "speculative_attn", "all_on"],
++               "speculative_attn", "no_layer_sync", "all_on"],
+     "amd": ["baseline", "legacy_everything", "no_retain_weights",
+-            "speculative_attn", "all_on"],
++            "speculative_attn", "no_layer_sync", "all_on"],
+ }
+ 
+ 
+diff --git b/tools/neural_stage_timing.py a/tools/neural_stage_timing.py
+index cb978751f5..9cc9f14d0d 100644
+--- b/tools/neural_stage_timing.py
++++ a/tools/neural_stage_timing.py
+@@ -16,6 +16,7 @@ quadratic attention stages, which is the 3.7 GB training-step question.
+     python tools/neural_stage_timing.py                      # all six lanes, 5 calls
+     python tools/neural_stage_timing.py --lane lm-train-step --calls 20
+     MOJOLEARN_GEMM_ARM=tuned128 python tools/neural_stage_timing.py --lane lm-train-step
++    MOJOLEARN_BYTE_LM_LAYER_SYNC=0 python tools/neural_stage_timing.py --lane lm-train-step
+ 
+ Read the first call as "session open + compile" and the rest as the
+ steady state; the board's warm-up round is the first call.
+diff --git b/training/byte_lm.mojo a/training/byte_lm.mojo
+index d267549b9b..7d96aecc97 100644
+--- b/training/byte_lm.mojo
++++ a/training/byte_lm.mojo
+@@ -1622,27 +1622,29 @@ def _byte_layer_sync() -> Bool:
+     """lane/neural-net-experiment (2026-09-30): whether the step waits on
+     the host after EVERY layer's forward and backward (sixteen waits a step
+     at the board's depth, before the fused attention's own regime reads).
+-    Skipping them moves no bit: every launch sits on the one in-order
+-    context, the next layer's kernels are enqueued behind this layer's, and
+-    the eager-scratch release only drops buffer handles whose frees are
+-    themselves enqueued (DEVIATION 2520); what moves is the host idling per
+-    layer. ON on NVIDIA and AMD in both modes (measured: the no-wait form
+-    lost, see the tombstone below) and OFF on the Apple column
+-    (lane/neural-pass43, 2026-10-01: a Metal wait with a readback costs
+-    about 0.2 ms on the M4 and more on the M3 Ultra;
+-    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` restores them there); the step's
+-    `step.*` timing ticks read the same either way.
++    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF` skips them: every launch sits on the
++    one in-order context, the next layer's kernels are enqueued behind this
++    layer's, and the eager-scratch release only drops buffer handles whose
++    frees are themselves enqueued (DEVIATION 2520), so no bit moves; what
++    moves is the host idling per layer. Default ON on NVIDIA and AMD (the
++    measured behaviour; the L40S toggle sweep read 1.00 either way) and OFF
++    on the Apple column (lane/neural-pass43, 2026-10-01: a Metal wait with
++    a readback costs about 0.2 ms on the M4 and more on the M3 Ultra;
++    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` restores them); the step's `step.*`
++    timing ticks read the same either way.
+ 
+     A build constant since lane envgate-neural-lm (2026-11-15): it was a
+-    getenv per layer per step. B arm `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` on
+-    Apple (docs/apple-fast/EXPERIMENTS.md)."""
++    getenv per layer per step. Column defaults unchanged; B arms
++    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF` on NVIDIA and AMD (RUN OWED,
++    bench/results/paper_compare/owed-pre0867.json "byte-lm-layer-sync-off";
++    docs/apple-fast/EXPERIMENTS.md) and `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` on
++    Apple."""
+     return BYTE_LM_LAYER_SYNC
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF (old path LOSER: no host wait per layer on NVIDIA / AMD; NV L40S lm-forward 19.29 -> 22.57 ms, 1.17; lm-train-step 1.00) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at dce0be4f4f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch
+-# (the no-wait form stays the Apple column's default; only the NVIDIA / AMD switch went.)
+-comptime BYTE_LM_LAYER_SYNC = is_defined["MOJOLEARN_BYTE_LM_LAYER_SYNC"]() or TARGET_COLUMN != COLUMN_APPLE
++comptime BYTE_LM_LAYER_SYNC = is_defined["MOJOLEARN_BYTE_LM_LAYER_SYNC"]() or (
++    TARGET_COLUMN != COLUMN_APPLE and not is_defined["MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF"]()
++)
+ """See `_byte_layer_sync`: on for NVIDIA and AMD, off on Apple."""
+ 
+ 

@@ -1,0 +1,229 @@
+diff --git a/gbdt/apple_fast_tree_experiments.mojo b/gbdt/apple_fast_tree_experiments.mojo
+index f162a932fe..70be69d5e4 100644
+--- a/gbdt/apple_fast_tree_experiments.mojo
++++ b/gbdt/apple_fast_tree_experiments.mojo
+@@ -1,30 +1,61 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # Copyright 2026 Andrew Hendel. Part of mojolearn.
+-"""Tombstones of the deleted Apple FAST tree candidates N01-N12 (never run).
++"""Opt-in Apple FAST tree candidates: source only, no qualification evidence."""
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+ 
+-The sweep of 2026-11-15 removed their False constants, which nothing read.
+-"""
++# Every candidate stays OFF absent its define. No performance or quality
++# evidence exists: uncompiled, unverified, unmeasured. Definitions have no
++# effect on other vendors or IDENTICAL; none changes estimator budgets.
++comptime _APPLE_FAST = (
++    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++)
+ # TOMBSTONE: MOJOLEARN_AFT_N01 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 33b61e5bf8.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N01.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N01 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N01"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N02 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at e601839e30.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N02.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N02 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N02"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N03 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 5f55007c32.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N03.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N03 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N03"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N04 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 13d92e2f1c.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N04.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N04 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N04"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N05 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at eaabda5fe8.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N05.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N05 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N05"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N06 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at a0eec817dc.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N06.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N06 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N06"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N07 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at e3824bb991.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N07.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N07 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N07"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N08 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 7127af55a3.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N08.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N08 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N08"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N09 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 6a830e56b0.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N09.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N09 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N09"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N10 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 3c44979412.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N10.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N10 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N10"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N11 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at cb73446e0e.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N11.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N11 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N11"]()
+ # TOMBSTONE: MOJOLEARN_AFT_N12 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-41-trees; code recoverable at 89a685b7dc.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N12.patch; record in docs/TOMBSTONES.md.
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++comptime AFT_N12 = _APPLE_FAST and is_defined["MOJOLEARN_AFT_N12"]()
+diff --git a/gbdt/targets/kernel/pair_logit.mojo b/gbdt/targets/kernel/pair_logit.mojo
+index 492afdc773..416ea8fff9 100644
+--- a/gbdt/targets/kernel/pair_logit.mojo
++++ b/gbdt/targets/kernel/pair_logit.mojo
+@@ -74,6 +74,7 @@ from std.math import isfinite
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ 
+ from checks.numerics import ftz
++from gbdt.apple_fast_tree_experiments import AFT_N07, AFT_N08
+ from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32
+ from std.memory import bitcast, stack_allocation
+ from max.gpu.memory import AddressSpace
+@@ -99,8 +100,11 @@ from gbdt.targets.kernel.pair_logit_group import (
+ 
+ # TOMBSTONE: MOJOLEARN_AFT_N07 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 373b9aa16d.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N07.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
+-#: the explicit-pair route's block (buffer sizing and function-value reductions)
+-comptime AFT_PAIR_BLOCK = MSE_BLOCK_SIZE
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++# N07 explicit-pair route: four simdgroups per block reduce physical
++# occupancy cost. Buffer sizing and function-value reductions use this
++# exact width. No performance/quality evidence; default OFF.
++comptime AFT_PAIR_BLOCK = 128 if AFT_N07 else MSE_BLOCK_SIZE
+ 
+ 
+ def pair_blocks(n_pairs: Int) -> Int:
+@@ -594,15 +598,21 @@ def pair_logit_row_kernel[estimation: Bool, second_order: Bool](
+         var end = Int(ep_offsets.unsafe_load(i + 1))
+         # TOMBSTONE: MOJOLEARN_AFT_N08 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 208c366f20.
+         # Restore: git apply experiments/removed/MOJOLEARN_AFT_N08.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
++        # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++        # N08 preserves ascending endpoint order, while making two
++        # independent code/direction/scale loads available per loop. No
++        # performance or quality evidence; the odd final endpoint is kept.
+         while k < end:
+-            var code = ep_codes.unsafe_load(k)
+-            var p = Int(code >> UInt32(1))
+-            if (code & UInt32(1)) != UInt32(0):
+-                acc_der = acc_der + (-pair_dir.unsafe_load(p))
+-            else:
+-                acc_der = acc_der + pair_dir.unsafe_load(p)
+-            acc_der2 = acc_der2 + pair_scale.unsafe_load(p)
+-            k += 1
++            comptime for endpoint_lane in range(2 if AFT_N08 else 1):
++                if k < end:
++                    var code = ep_codes.unsafe_load(k)
++                    var p = Int(code >> UInt32(1))
++                    if (code & UInt32(1)) != UInt32(0):
++                        acc_der = acc_der + (-pair_dir.unsafe_load(p))
++                    else:
++                        acc_der = acc_der + pair_dir.unsafe_load(p)
++                    acc_der2 = acc_der2 + pair_scale.unsafe_load(p)
++                    k += 1
+         weight = row_weights.unsafe_load(i)
+     var der = ftz(acc_der)
+     var der2 = ftz(acc_der2)
+diff --git a/gbdt/targets/kernel/pair_logit_group.mojo b/gbdt/targets/kernel/pair_logit_group.mojo
+index 50bca6e905..e1a44422a5 100644
+--- a/gbdt/targets/kernel/pair_logit_group.mojo
++++ b/gbdt/targets/kernel/pair_logit_group.mojo
+@@ -56,6 +56,7 @@ list is not a function of the grades.
+ """
+ 
+ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
++from gbdt.apple_fast_tree_experiments import AFT_N07, AFT_N08
+ from std.math import isfinite
+ from std.memory import stack_allocation
+ from max.gpu.host import DeviceBuffer, DeviceContext
+@@ -159,7 +160,12 @@ comptime PL_GROUP_NARROW = pl_group_narrow_for[TARGET_COLUMN]()
+ #: (`MSE_BLOCK_SIZE`, 256)
+ # TOMBSTONE: MOJOLEARN_AFT_N07 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 373b9aa16d.
+ # Restore: git apply experiments/removed/MOJOLEARN_AFT_N07.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
+-comptime PLG_LAUNCH_THREADS = 128 if PL_GROUP_NARROW else MSE_BLOCK_SIZE
++# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++# N07: two simdgroups per query block trade more serial query tiles for
++# smaller register/shared reservations. Every document and unlike-grade pair
++# remains present; queries wider than the block keep the complete tile loop.
++# New64-lane arm, not the historical256-vs128 experiment. No evidence.
++comptime PLG_LAUNCH_THREADS = 64 if AFT_N07 else (128 if PL_GROUP_NARROW else MSE_BLOCK_SIZE)
+ 
+ #: threads per group block, one document per thread per chunk; the value
+ #: and magnitude partials use `pinned_block_sum` at this width
+@@ -322,39 +328,46 @@ def pair_logit_group_kernel[
+             if in_range:
+                 # TOMBSTONE: MOJOLEARN_AFT_N08 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 99dbe96663.
+                 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N08.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
+-                for k in range(tile_n):
+-                    var g_j = sh_grade.unsafe_load(k)
+-                    if g_j != g_i:
+-                        # `pair_logit.cu:25-40` for the pair (winner, loser)
+-                        var winner_side = g_i > g_j
+-                        var diff = p_i - sh_point.unsafe_load(k)
+-                        if not winner_side:
+-                            diff = sh_point.unsafe_load(k) - p_i
+-                        var exp_diff = routed_exp(diff)
+-                        var p = Float32(1.0)
+-                        if isfinite(Float32(1.0) + exp_diff):
+-                            p = exp_diff / (Float32(1.0) + exp_diff)
+-                        p = max(
+-                            min(p, Float32(1.0) - Float32(1e-40)),
+-                            Float32(1e-40),
+-                        )
+-                        var direction = Float32(1.0) - p
+-                        var scale = ftz(identical_mul(p, Float32(1.0) - p))
+-                        var wd = ftz(identical_mul(w, direction))
+-                        if winner_side:
+-                            acc_der = acc_der + wd
+-                            if compute_fv != Int32(0):
+-                                var log_exp_val_plus_one = diff
++                # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
++                # N08: unroll two ascending endpoint visits to expose
++                # independent shared loads. Keep addition and pair order;
++                # this is not the rejected each-pair-once route. No evidence.
++                for pair_base in range(0, tile_n, 2 if AFT_N08 else 1):
++                    comptime for pair_lane in range(2 if AFT_N08 else 1):
++                        var k = pair_base + pair_lane
++                        if k < tile_n:
++                            var g_j = sh_grade.unsafe_load(k)
++                            if g_j != g_i:
++                                # `pair_logit.cu:25-40` for the pair (winner, loser)
++                                var winner_side = g_i > g_j
++                                var diff = p_i - sh_point.unsafe_load(k)
++                                if not winner_side:
++                                    diff = sh_point.unsafe_load(k) - p_i
++                                var exp_diff = routed_exp(diff)
++                                var p = Float32(1.0)
+                                 if isfinite(Float32(1.0) + exp_diff):
+-                                    log_exp_val_plus_one = routed_log(
+-                                        Float32(1.0) + exp_diff
+-                                    )
+-                                fv_local = fv_local + identical_mul(
+-                                    w, diff - log_exp_val_plus_one
++                                    p = exp_diff / (Float32(1.0) + exp_diff)
++                                p = max(
++                                    min(p, Float32(1.0) - Float32(1e-40)),
++                                    Float32(1e-40),
+                                 )
+-                        else:
+-                            acc_der = acc_der + (-wd)
+-                        acc_der2 = acc_der2 + ftz(identical_mul(w, scale))
++                                var direction = Float32(1.0) - p
++                                var scale = ftz(identical_mul(p, Float32(1.0) - p))
++                                var wd = ftz(identical_mul(w, direction))
++                                if winner_side:
++                                    acc_der = acc_der + wd
++                                    if compute_fv != Int32(0):
++                                        var log_exp_val_plus_one = diff
++                                        if isfinite(Float32(1.0) + exp_diff):
++                                            log_exp_val_plus_one = routed_log(
++                                                Float32(1.0) + exp_diff
++                                            )
++                                        fv_local = fv_local + identical_mul(
++                                            w, diff - log_exp_val_plus_one
++                                        )
++                                else:
++                                    acc_der = acc_der + (-wd)
++                                acc_der2 = acc_der2 + ftz(identical_mul(w, scale))
+         var der = ftz(acc_der)
+         var der2 = ftz(acc_der2)
+         var weight = Float32(0.0)

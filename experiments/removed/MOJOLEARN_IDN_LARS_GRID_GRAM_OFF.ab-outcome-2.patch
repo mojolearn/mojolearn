@@ -1,0 +1,168 @@
+diff --git b/x_linear/device.mojo a/x_linear/device.mojo
+index 3f991e2ae9..f4f890ebf3 100644
+--- b/x_linear/device.mojo
++++ a/x_linear/device.mojo
+@@ -30,6 +30,7 @@ from core.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_MAX_BLOCKS,
+ from x_linear.dispatch import decision_one, decision_code_row, team_fit, team_rows, team_own, ALGO_SGD, ALGO_LARS, ALGO_GLM, ALGO_RIDGE_KFOLD, ALGO_ENETCV, ALGO_RIDGE, ALGO_BAYES, ALGO_ARD
+ from x_linear.cd_grid import enetcv_fit_grid
+ from x_linear.moments_grid import MOMENTS_GRID, MG_NT, mg_means_kernel, mg_cross_kernel, mg_tiles
++from x_linear.lars import LARS_GRID_GRAM
+ from core.blocked_moments import bm_column_mean, bm_centered_gram_panels, bm_centered_cross_panels
+ from gemm.contract import contract_leaf_size
+ from x_linear.ops import ld, st, ldi, fd, i2f, fa, fs, fm, fabs, shuffle, fmad, flog, fill, copy, row_dot, mean_of
+@@ -725,8 +726,8 @@ comptime XL_LARS_FAST_GRAM = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_
+ 
+ 
+ #: lane/lars-grid-gram (2026-10-11), PROMOTED to the default 2026-10-11
+-#: (the A/B numbers, the lars istella regression and its fix, and the reason
+-#: at x_linear/lars.mojo `_lars_host_blocked_moments`): LARS / LassoLars' means, centered
++#: (revert `-D MOJOLEARN_IDN_LARS_GRID_GRAM_OFF`; the A/B numbers, the open
++#: lars istella regression and the reason at x_linear/lars.mojo `LARS_GRID_GRAM`): LARS / LassoLars' means, centered
+ #: Gram and X'y from core/blocked_moments.mojo (one block per leaf of rows,
+ #: binary-counter fold) instead of main's moments grid. NVIDIA, AMD, Apple
+ #: and the host column take the same fold (lane/apple-lars, 2026-10-12: the
+@@ -736,9 +737,9 @@ comptime XL_LARS_FAST_GRAM = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_
+ #: rows and fold in log2 levels, each launch far shorter than the moments
+ #: grid's one all-rows chain per cell it replaces, and they are unwitnessed
+ #: like that grid was (the setup loop below reruns them from zeroed fw when
+-#: the witnessed fit unit is cut).
+-# TOMBSTONE: MOJOLEARN_IDN_LARS_GRID_GRAM_OFF (old path: main's moments grid, 21x slower lars / lasso-lars taxi, 1.42 lasso-lars istella; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_LARS_GRID_GRAM_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++#: the witnessed fit unit is cut). `_OFF` restores the moments grid on every
++#: vendor.
++comptime XL_IDN_LARS_GRID_GRAM = LARS_GRID_GRAM
+ 
+ 
+ @always_inline
+@@ -5823,8 +5824,11 @@ def fit_device(
+                 var px = FP(unsafe_from_address=Int(dx.unsafe_ptr()))
+                 var py = FP(unsafe_from_address=Int(dy.unsafe_ptr()))
+                 fast_gram_into(ctx, px, py, 0, n, d, 1, hip[1] != 0, pfw, pfw + (3 * d + 2 * d * d), pfw + d, pfw + (d + d * d))
+-        if lars_pre:
+-            # the blocked moments (lane/lars-grid-gram): the fw words (xm 0, G d, X'y
++        var lars_blocked = False
++        comptime if XL_IDN_LARS_GRID_GRAM:
++            lars_blocked = lars_pre
++        if lars_blocked:
++            # MOJOLEARN_IDN_LARS_GRID_GRAM: the same fw words (xm 0, G d, X'y
+             # d + d*d, y's mean parked in prev = 2d + d*d) by the blocked
+             # moments; fw is zero from the fill above, so without an intercept
+             # the means (and y's mean) stay +0.0 and the Gram is uncentered
+@@ -5838,6 +5842,18 @@ def fit_device(
+             var leaf = contract_leaf_size(n)
+             bm_centered_gram_panels(ctx, pfw + d, px, pfw, n, d, leaf)
+             bm_centered_cross_panels(ctx, pfw + (d + d * d), px, pfw, py, pfw + ym_o, n, d, leaf)
++        elif lars_pre:
++            # lane/neural-pass120's moments of [X | y] (fw: xm 0, G d, X'y
++            # d + d*d, y's mean parked in prev = 2d + d*d)
++            ctx.enqueue_function[mg_means_kernel](
++                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(1), Int32(hip[1]), dfw.unsafe_ptr(),
++                Int32(0), Int32(2 * d + d * d), grid_dim=mg_tiles(d, 1), block_dim=MG_NT,
++            )
++            var tl = mg_tiles(d, 1)
++            ctx.enqueue_function[mg_cross_kernel](
++                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(1), dfw.unsafe_ptr(),
++                Int32(0), Int32(2 * d + d * d), Int32(d), Int32(d + d * d), grid_dim=tl * (tl + 1) // 2, block_dim=MG_NT,
++            )
+         elif kstats:
+             pass
+         elif grid_gram and bayes_like:
+diff --git b/x_linear/lars.mojo a/x_linear/lars.mojo
+index ddf17c2a82..3126aa1466 100644
+--- b/x_linear/lars.mojo
++++ a/x_linear/lars.mojo
+@@ -25,16 +25,17 @@ alpha <= alpha_min with linear interpolation, the degenerate-regressor skip
+ """
+ from x_linear.ops import (
+     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmin, fsign, ld, st, ldi, sti, i2f,
+-    fill, copy,
++    fill, copy, centered_gram, centered_xty, add_acc,
+ )
+ from std.sys.info import is_gpu
+ from x_linear.team import Team
+ from x_linear.tops import t_col_means, t_mean, t_centered_gram, t_centered_xty
++from std.sys.compile import is_defined
+ from core.classical_centered import centered_gram_v1_cell, centered_cross_v1_cell, bm_column_mean_cell
+ 
+ # lane/lars-grid-gram (2026-10-11), PROMOTED to the default (lane
+-# i17-decide-nbr-lin-prep, 2026-10-11); the old path (main's moments grid,
+-# `-D MOJOLEARN_IDN_LARS_GRID_GRAM_OFF`) is deleted, see the TOMBSTONE below. A/B one run per arm,
++# i17-decide-nbr-lin-prep, 2026-10-11); `-D MOJOLEARN_IDN_LARS_GRID_GRAM_OFF`
++# restores main's moments grid. A/B one run per arm,
+ # main@b2657cc89 (runs v0045/v0046, a1628/a1629), NV L40S / AMD MI325X ms:
+ #   lars taxi          59.1 -> 3.1 (0.05)    / 126.1 -> 3.3 (0.03)
+ #   lasso-lars taxi    58.9 -> 3.0 (0.05)    / 125.7 -> 3.3 (0.03)
+@@ -58,12 +59,10 @@ from core.classical_centered import centered_gram_v1_cell, centered_cross_v1_cel
+ # from the first dropped position; no switch is kept for the old path. The
+ # row, the refactor and both solves then went onto the team with a chunked
+ # fold (lane/fix-lars-chol-parallel, `LARS_CH` below; bits change, every
+-# column and the host together). Both arms of `_OFF` took the kept factor,
+-# so that A/B isolated the moments again: A/B nvc-ab-20261124T095727Z-92fd9f
+-# (NVIDIA L40S, wheel 4519097d380a, job nvc1-0002), `_OFF` / this route, fit:
+-# lars taxi 2.99 -> 63.01 ms (21.09), lasso-lars taxi 2.97 -> 63.01 (21.23),
+-# lasso-lars istella 80.11 -> 114 (1.42), lars istella 118 -> 127 (1.08,
+-# noise); 8 cells, median 1.04. The old path is deleted.
++# column and the host together). Both arms of `_OFF` take the kept factor,
++# so that A/B isolates the moments again. RUN OWED: lars and lasso-lars on istella and
++# taxi, NV + MI300X, this arm against `_OFF` and against the rows above
++# (bench/results/paper_compare/owed-pre0867.json); numbers pending.
+ # The route takes LARS / LassoLars' moments from the
+ # row-parallel blocked moments (core/blocked_moments.mojo: leaf column sums +
+ # binary-counter fold for the means of X and y, `bm_centered_gram_panels` and
+@@ -78,15 +77,14 @@ from core.classical_centered import centered_gram_v1_cell, centered_cross_v1_cel
+ # below runs the device's reference cells (`centered_gram_v1_cell`,
+ # `centered_cross_v1_cell`, `bm_column_mean_cell`). Apple runs the same
+ # blocked fold (lane/apple-lars, 2026-10-12; x_linear/device.mojo
+-# the `lars_pre` setup), so its column matches NVIDIA == AMD == host.
++# `XL_IDN_LARS_GRID_GRAM`), so its column matches NVIDIA == AMD == host.
+ # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 9ff89ae635.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_IDN_LARS_GRID_GRAM_OFF (old path: main's moments grid, 21x slower lars / lasso-lars taxi, 1.42 lasso-lars istella; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_LARS_GRID_GRAM_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
++comptime LARS_GRID_GRAM = not is_defined["MOJOLEARN_IDN_LARS_GRID_GRAM_OFF"]()
+ 
+ 
+ def _lars_host_blocked_moments(x: FP, y: FP, n: Int, d: Int, fi: Bool, fw: FP, xm: Int, gg: Int, xty: Int) -> Float32:
+-    """The host column of the blocked moments: the means (zeros
++    """The host column of MOJOLEARN_IDN_LARS_GRID_GRAM: the means (zeros
+     without an intercept), the centered Gram (upper cells, mirrored: the
+     product a*b is commutative, so the mirror is the same word) and the
+     centered X'y, each by the blocked fold the device runs. Returns y's mean."""
+@@ -284,8 +282,8 @@ def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
+     # the path runs on the team (`_lars_path_team`)
+     var ym = Float32(0)
+     comptime if is_gpu():
+-        # the device (x_linear/device.mojo `lars_path_kernel`): the blocked
+-        # moments already wrote the means, the Gram and X'y into fw, and y's
++        # the device (x_linear/device.mojo `lars_path_kernel`): the moments
++        # grid already wrote the means, the Gram and X'y into fw, and y's
+         # mean waits in fw[prev] (read here, then the slot zeroed as the
+         # path expects); no row pass runs on the team
+         ym = ld(fw, prev)
+@@ -294,8 +292,24 @@ def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
+             st(fw, prev, Float32(0))
+         t.sync()
+     else:
+-        # the host: the device's blocked fold, cell by cell
+-        ym = _lars_host_blocked_moments(x, y, n, d, fi, fw, xm, gg, xty)
++        # the host: one row pass per statistic, vector accumulators (lane linear-cpu)
++        comptime if LARS_GRID_GRAM:
++            ym = _lars_host_blocked_moments(x, y, n, d, fi, fw, xm, gg, xty)
++        else:
++            if fi:
++                fill(fw, xm, d, Float32(0))
++                for i in range(n):
++                    add_acc(fw, xm, x, i * d, d)
++                for j in range(d):
++                    st(fw, xm + j, fd(ld(fw, xm + j), i2f(n)))
++                var acc = Float32(0)
++                for i in range(n):
++                    acc = fa(acc, ld(y, i))
++                ym = fd(acc, i2f(n))
++            else:
++                fill(fw, xm, d, Float32(0))
++            centered_gram(x, n, d, fw, xm, fw, gg)
++            centered_xty(x, y, n, d, fw, xm, ym, fw, xty)
+     # lane/fix-lars-chol-parallel (2026-11-15): one path on every column. The
+     # host is a team of one (sync is nothing, bcast returns its argument) and
+     # runs the device statements; the lead-only copy of the path that sat here

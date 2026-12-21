@@ -1,0 +1,929 @@
+diff --git a/bindings/maxabs_native_door.mojo b/bindings/maxabs_native_door.mojo
+index e043862bdd..8e9fcc0dea 100644
+--- a/bindings/maxabs_native_door.mojo
++++ b/bindings/maxabs_native_door.mojo
+@@ -23,6 +23,7 @@ from bindings.x_prep_native_owner_run import xprep_r3
+ from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
+ from core.scaler_fit_impl import scaler_refuse_infinite
+ from bindings.py_optional import py_or_none, py_present
++from core.env_switches import xprep_blocked_on
+ from bindings.scaler_route_unpack import (
+     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_numeric_mode_used, scaler_route_held,
+     scaler_held_flags, scaler_held_caps, ScalerHeld, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH,
+@@ -77,12 +78,11 @@ def maxabs_fit(model: PythonObject, source: PythonObject, target: PythonObject,
+         _ = output^
+     else:
+         # Existing row blocks are 2048 rows, independent of benchmark shapes.
+-        # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-        # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
++        var blocked = xprep_blocked_on()
+         var blocks = (n+2047)//2048
+-        var work = xprep_r3("work")
++        var work = blocked and xprep_r3("work")
+         var scratch = 5*blocks*d if work else 0
+-        var host = n*d+2*d+(0 if work else 5*blocks*d)
++        var host = n*d+(2*d+(0 if work else 5*blocks*d) if blocked else 7*d)
+         # fit_transform: the scaled X takes n*d words after the fit's host
+         # words. The same affine stage, operands and order the transform
+         # program runs, so the words are the same.
+@@ -96,7 +96,7 @@ def maxabs_fit(model: PythonObject, source: PythonObject, target: PythonObject,
+         var arena = xprep_storage(host+(0 if device_scratch else scratch),context)
+         var sc = n*d
+         var program = List[Int32]()
+-        var ma = _maxabs_fit_program(program,True,work,fused,n,d,blocks,host,sc,dest)
++        var ma = _maxabs_fit_program(program,blocked,work,fused,n,d,blocks,host,sc,dest)
+         xprep_run_caps(arena,host,scratch,PythonObject(None),0,program^,Python.tuple(Python.tuple(0,values)),entries,context,scaler_held_caps(held))
+         maximum = xprep_take(arena[0],ma,d,0,context["output_context"])
+         scale = xprep_take(arena[0],sc,d,0,context["output_context"])
+diff --git a/bindings/prep_classify_common_door.mojo b/bindings/prep_classify_common_door.mojo
+index ff4295b36d..2d087c3eaa 100644
+--- a/bindings/prep_classify_common_door.mojo
++++ b/bindings/prep_classify_common_door.mojo
+@@ -26,6 +26,7 @@ from bindings.sequential_admission_door import _one_of
+ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
+ from bindings.prep_keys_unpack import prep_keys
+ from bindings.py_balanced import py_item
++from core.env_switches import xprep_blocked_on
+ 
+ comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
+ comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
+@@ -188,8 +189,11 @@ def classical_shared(mode: PythonObject, context: PythonObject) raises -> Int:
+     return _bits(mode, "x_prep_classical_shared", context)
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-# Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
++def blocked() -> Bool:
++    """`_expansion_prep._blocked()`: MOJOLEARN_XPREP_BLOCKED unset or not "0"."""
++    return xprep_blocked_on()
++
++
+ def check_fitted(model: PythonObject, fields: PythonObject) raises:
+     var nk = prep_keys()
+     if not py_contains(fields, nk[].k_n_features_in_):
+@@ -496,12 +500,14 @@ def cls_da_mode(mode: PythonObject, context: PythonObject) raises -> ClsDaMode:
+     operation: the typed groups `cls_da_stats`, `cls_gram`, `cls_qda_cov`
+     replaced the door groups that read them at every group (`_cs`, `_cls`,
+     `_gram`, `_qda_cov`)."""
++    if not blocked():
++        return ClsDaMode(False, False, 0)
+     var fam = idn_fam(mode, context)
+     return ClsDaMode((fam & IDN_STATS_BLOCKED) != 0, (fam & IDN_CLASS_ONEPASS) != 0, idn_fam2(mode, context))
+ 
+ 
+ def nb_onepass(mode: PythonObject, context: PythonObject) raises -> Bool:
+-    return (idn_int(mode, context) & IDN_NB_ONEPASS) != 0
++    return blocked() and (idn_int(mode, context) & IDN_NB_ONEPASS) != 0
+ 
+ 
+ # ---------------------------------------------------------------- labels
+diff --git a/bindings/prep_classify_native_door.mojo b/bindings/prep_classify_native_door.mojo
+index e62705dfca..8e0a974012 100644
+--- a/bindings/prep_classify_native_door.mojo
++++ b/bindings/prep_classify_native_door.mojo
+@@ -55,7 +55,7 @@ from bindings.prep_classify_prog_run import (
+ from bindings.prep_classify_common_door import (
+     XIn, CsrIn, PartialCodes, cls_builtins, cls_name, cls_repr, cls_str, cls_kind, cls_mode, cls_requested_mode, cls_entry,
+     cls_vendor_used, cls_numeric_mode_used,
+-    idn_int, classical_shared, check_fitted, check_width, cls_x2d, is_sparse, csr_input, csr_dense_x,
++    idn_int, classical_shared, blocked, check_fitted, check_width, cls_x2d, is_sparse, csr_input, csr_dense_x,
+     float_list, given_priors, is_real, cls_float, cls_da_mode,
+     da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
+     nb_onepass, encode_y, partial_codes, partial_labels, own_partial_labels, partial_refuse,
+@@ -283,7 +283,7 @@ def _base_scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kin
+     var attrs = _score_attrs(kind, fields, K, context)
+     var p64 = (want & W_PROBA) != 0 and _proba64_on(mode, context)
+     var o = cls_score_program(pr.program, attrs.kind, xo, n, d, K, attrs.words(0), attrs.words(1), attrs.words(2),
+-                              want, p64, pair, attrs.kind == CLS_KIND_CAT, attrs.has_threshold,
++                              want, p64, pair, attrs.kind == CLS_KIND_CAT and blocked(), attrs.has_threshold,
+                               attrs.threshold, attrs.cmax)
+     if xo == NONE:
+         pr.own(x_owner)
+@@ -459,11 +459,10 @@ def _gnb_fit(model: PythonObject, fields: PythonObject, args: PythonObject, cont
+     var priors = List[Float64]()
+     if has_priors:
+         priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
++    var is_blocked = blocked()
++    var onepass = is_blocked and (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
+     var pr = ClsProg(model)
+-    var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors, True,
++    var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors, is_blocked,
+                                 onepass)
+     pr.own(arr.value)
+     pr.own(codes)
+@@ -513,12 +512,11 @@ def _gnb_partial_fit(model: PythonObject, fields: PythonObject, args: PythonObje
+     var priors = List[Float64]()
+     if has_priors:
+         priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
++    var is_blocked = blocked()
++    var onepass = is_blocked and (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
+     var pr = ClsProg(model)
+     var o = cls_gnb_partial_program(pr.program, n, d, K, labels, var_smoothing, w is not None, prev, has_priors,
+-                                    priors, True, onepass)
++                                    priors, is_blocked, onepass)
+     pr.own(arr.value)
+     own_partial_labels(pr, pc)
+     if w is not None:
+@@ -623,7 +621,7 @@ def _fit_counts(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind
+     var threshold = cls_float(binarize) if has_threshold else 0.0
+     var prior = _dnb_prior(fields, K, cls_name(model), context)
+     var c = cls_dnb_counts(pr.program, _kind_word(kind), xo, n, d, K, w is not None, has_threshold, threshold,
+-                           nb_onepass(mode, context), True, prior.choice, prior.priors)
++                           nb_onepass(mode, context), blocked(), prior.choice, prior.priors)
+     if xo == NONE:
+         pr.own(x_owner)
+     if w is not None:
+@@ -778,7 +776,7 @@ def _dnb_partial_fit(model: PythonObject, fields: PythonObject, kind: String, ar
+     var prior = _dnb_prior(fields, K, cls_name(model), context)
+     var pr = ClsProg(model)
+     var o = cls_dnb_partial_program(pr.program, _kind_word(kind), n, d, K, labels, w is not None, has_threshold,
+-                                    threshold, onepass, True, prev, prior.choice, prior.priors)
++                                    threshold, onepass, blocked(), prev, prior.choice, prior.priors)
+     pr.own(arr.value)
+     if w is not None:
+         pr.own(w)
+@@ -861,11 +859,10 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
+     if merge:
+         _prev_block(fields, "class_count_", prev_words, prev_owners, context)
+     var prior = _dnb_prior(fields, K, "CategoricalNB", context)
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
++    var is_blocked = blocked()
+     var pr = ClsProg(model)
+     var o = cls_cat_count_program(pr.program, n, d, K, labels, weighted, prev_words[0] if merge else 0, merge,
+-                                  prior.choice, prior.priors, True)
++                                  prior.choice, prior.priors, is_blocked)
+     pr.own(arr.value)
+     own_partial_labels(pr, pc)
+     if weighted:
+@@ -900,7 +897,7 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
+     var q = ClsProg(model)
+     var t = cls_cat_table_program(q.program, n, d, K, labels, ncat, cmax, cls_float(py_item(fields, nk[].k_alpha)),
+                                   weighted, merge, prev_cmax, table_words[0] if len(table_words) > 0 else 0,
+-                                  True)
++                                  is_blocked)
+     q.own(arr.value)
+     own_partial_labels(q, pc)
+     q.own(class_count)
+diff --git a/bindings/prep_classify_prog_run.mojo b/bindings/prep_classify_prog_run.mojo
+index 8c47865d9a..f85632164f 100644
+--- a/bindings/prep_classify_prog_run.mojo
++++ b/bindings/prep_classify_prog_run.mojo
+@@ -729,8 +729,7 @@ def cls_gnb_fit_program(mut program: ClsProgram, n: Int, d: Int, K: Int, weighte
+     """The GaussianNB fit program. Buffer records, in order: X (n * d
+     float32), the class codes (n int32), then the sample weights
+     (max(n, 1) float32) when `weighted`. `priors`: the checked `priors`
+-    parameter when `has_priors`. `blocked`: the blocked order (every
+-    product caller; the native checks also build the unblocked one);
++    parameter when `has_priors`. `blocked`: MOJOLEARN_XPREP_BLOCKED;
+     `onepass`: the image's IDN_CLASS_ONEPASS bit."""
+     var xo = cls_buffer(program, n * d)
+     var yo = cls_codes(program, n)
+@@ -948,7 +947,7 @@ def cls_dnb_counts(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: In
+     (n * d float32; none when the caller staged X at `xo_in`), the sample
+     weights (max(n, 1) float32) when `weighted`, the class codes (n int32).
+     `has_threshold`: BernoulliNB's `binarize`. `nb_onepass`: the image's
+-    IDN_NB_ONEPASS bit (with `blocked`, the blocked order)."""
++    IDN_NB_ONEPASS bit under MOJOLEARN_XPREP_BLOCKED (`blocked`)."""
+     var xo = xo_in
+     if xo == CLS_NONE:
+         xo = cls_buffer(program, n * d)
+@@ -1063,9 +1062,10 @@ comptime CLS_LDA_EIGEN = 2
+ @fieldwise_init
+ struct ClsDaMode(ImplicitlyCopyable, Movable):
+     """The image's mode words a discriminant program is laid out from, read
+-    once per operation. `stats_blocked`: the IDN_STATS_BLOCKED bit of
+-    `x_prep_idn_fam`; `class_onepass`: its IDN_CLASS_ONEPASS bit; `gram`:
+-    the `x_prep_idn_fam2` word (0 for an image without it)."""
++    once per operation. `stats_blocked`: MOJOLEARN_XPREP_BLOCKED and the
++    IDN_STATS_BLOCKED bit of `x_prep_idn_fam`; `class_onepass`: the same
++    switch and its IDN_CLASS_ONEPASS bit; `gram`: the `x_prep_idn_fam2` word
++    (0 with the switch off, or for an image without it)."""
+     var stats_blocked: Bool
+     var class_onepass: Bool
+     var gram: Int
+diff --git a/bindings/prep_encode_native_door.mojo b/bindings/prep_encode_native_door.mojo
+index 0827dc189f..bf90e91eec 100644
+--- a/bindings/prep_encode_native_door.mojo
++++ b/bindings/prep_encode_native_door.mojo
+@@ -277,7 +277,8 @@ def _list_text(values: List[Int]) -> String:
+ def _cs(mut p: EncProg, mode: PythonObject, entries: PythonObject, xo: Int, n: Int, d: Int, out_buf: Int, variance: Bool = True) raises:
+     """`_cs`: col_stats' six rows of d at `out`. UNPACK of the image's
+     family word (IDN_STATS_BLOCKED, IDENTICAL), then the typed stages
+-    (bindings/prep_encode_prog_run.mojo `enc_col_stats`)."""
++    (bindings/prep_encode_prog_run.mojo `enc_col_stats`, which reads the
++    MOJOLEARN_XPREP_BLOCKED run-time switch)."""
+     enc_col_stats(p.prog, (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0, xo, n, d, out_buf, variance)
+ 
+ 
+diff --git a/bindings/prep_encode_prog_run.mojo b/bindings/prep_encode_prog_run.mojo
+index 3b9ea528a2..f716cccecb 100644
+--- a/bindings/prep_encode_prog_run.mojo
++++ b/bindings/prep_encode_prog_run.mojo
+@@ -14,6 +14,7 @@ The run is the x_prep owner's typed run (bindings/x_prep_native_owner_run.mojo
+ (tools/python_free_dirs.sh)."""
+ from bindings.x_prep_native_owner_run import XprepInput
+ from core.preprocessing_program import prep_program_stage
++from core.env_switches import xprep_blocked_on
+ 
+ # `_Prog.output`: below this many words the output is plain arena words.
+ comptime OUT_MIN_WORDS = 134217728
+@@ -231,11 +232,12 @@ comptime ENC_OP_COLB_VAR = 127
+ def enc_col_stats(mut prog: EncProgram, family_blocked: Bool, xo: Int, n: Int, d: Int, dst: Int, variance: Bool = True):
+     """`_cs`: col_stats' six rows of d at `dst`, in x_prep/blocked.mojo's
+     blocked order when the image has it (`family_blocked`: the IDENTICAL
+-    binding's IDN_STATS_BLOCKED word, read by the door), else one thread per
+-    column; variance False skips the blocked variance pass."""
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    if family_blocked:
++    binding's IDN_STATS_BLOCKED word, read by the door) and
++    MOJOLEARN_XPREP_BLOCKED is not 0 (the run-time switch, read here as
++    before), else one thread per column; variance False skips the blocked
++    variance pass."""
++    var blocked = xprep_blocked_on()
++    if blocked and family_blocked:
+         var nb = (n + ENC_ROW_BLOCK - 1) // ENC_ROW_BLOCK
+         var part = prog.work(5 * nb * d)
+         prep_program_stage(prog.program, ENC_OP_COLB_PART, nb * d, xo, n, d, part, nb)
+diff --git a/bindings/prep_encode_select_run.mojo b/bindings/prep_encode_select_run.mojo
+index 7564424474..20d4f52c65 100644
+--- a/bindings/prep_encode_select_run.mojo
++++ b/bindings/prep_encode_select_run.mojo
+@@ -11,7 +11,9 @@ word as Bool fields, X and the vectors as owners of the door's `EncProg`),
+ then one builder here on the typed `EncProgram`, then the typed run, then
+ PACK. No builder reads a field, a mode or an entry table. The same
+ allocations and stages in the same order as the door's former builders, so
+-the bits do not move. No Python import (tools/python_free_dirs.sh).
++the bits do not move. The run-time switch MOJOLEARN_XPREP_BLOCKED is read
++here, where the builders read it before (its arm is intact inside RUN). No
++Python import (tools/python_free_dirs.sh).
+ 
+ Each builder stages one program; the stages themselves are the parallel
+ x_prep kernels. Staging is a fixed handful of words per program, so there
+@@ -19,6 +21,7 @@ is nothing to split."""
+ from bindings.prep_encode_prog_run import EncProgram, enc_input, enc_col_stats
+ from bindings.prep_encode_cats_run import cat_i2f_stage
+ from core.preprocessing_program import prep_program_stage
++from core.env_switches import xprep_blocked_on
+ 
+ comptime SEL_NONE = -1
+ # x_prep stage codes (_expansion_prep._OPS).
+@@ -48,8 +51,11 @@ comptime SEL_ROW_BLOCK = 2048
+ comptime SEL_CLS_BLOCK_WORDS = 67108864
+ 
+ 
+-# TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-# Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
++def _blocked() -> Bool:
++    # The run-time switch of the blocked orders (default on).
++    return xprep_blocked_on()
++
++
+ @fieldwise_init
+ struct ScorePlan(Copyable, Movable):
+     """Arena offsets of a score program: the d scores, the d p-values and
+@@ -93,8 +99,9 @@ def score_classif_stage(mut prog: EncProgram, r: ScoreClassif) -> ScorePlan:
+     var sums = prog.alloc(K * d)
+     var sc = prog.alloc(d)
+     var pv = prog.alloc(d)
++    var blocked = _blocked()
+     var nb = (n + SEL_ROW_BLOCK - 1) // SEL_ROW_BLOCK
+-    if r.stats_blocked and nb * K * d <= SEL_CLS_BLOCK_WORDS:
++    if blocked and r.stats_blocked and nb * K * d <= SEL_CLS_BLOCK_WORDS:
+         var ps = prog.work(nb * K * d)
+         var pc = prog.work(nb * K * d)
+         var cn = prog.work(K * d)
+@@ -123,7 +130,7 @@ def score_classif_stage(mut prog: EncProgram, r: ScoreClassif) -> ScorePlan:
+         var neg = prog.alloc(1)
+         prep_program_stage(prog.program, SEL_OP_COUNT_NEG, 1, st + 3 * d, d, 1, neg)
+         return ScorePlan(sc, pv, neg)
+-    if r.select_blocked:
++    if blocked and r.select_blocked:
+         var ps = prog.work(nb * d)
+         prep_program_stage(prog.program, SEL_OP_FCB_PART, nb * d, xo, n, d, yo, mean, ps, nb)
+         prep_program_stage(prog.program, SEL_OP_FCB_FIN, d, ps, n, d, nb, K, cnt, mean, sc, pv)
+@@ -158,7 +165,7 @@ def score_pearson_stage(mut prog: EncProgram, r: ScorePearson) -> ScorePlan:
+     var co = prog.alloc(d)
+     var center = 1 if r.center else 0
+     var finite = 1 if r.force_finite else 0
+-    if r.select_blocked:
++    if _blocked() and r.select_blocked:
+         var nb = (n + SEL_ROW_BLOCK - 1) // SEL_ROW_BLOCK
+         # no mean words unless centred
+         var mx = SEL_NONE
+diff --git a/bindings/prep_encode_spline_run.mojo b/bindings/prep_encode_spline_run.mojo
+index ddab608a92..2c65395f94 100644
+--- a/bindings/prep_encode_spline_run.mojo
++++ b/bindings/prep_encode_spline_run.mojo
+@@ -94,7 +94,7 @@ def spline_fit_stage(mut prog: EncProgram, r: SplineFit, region: Bool) raises ->
+     var st = prog.alloc(6 * d)
+     var wd = nk + 2 * k
+     var knots = prog.alloc(d * wd)
+-    # the fused route takes the blocked order
++    # the fused route takes the blocked order whenever MOJOLEARN_XPREP_BLOCKED is on
+     enc_col_stats(prog, r.fused or r.stats_blocked, xo, n, d, st, False)
+     var uniform = 0
+     var kst = st
+diff --git a/bindings/robust_native_pack.mojo b/bindings/robust_native_pack.mojo
+index ae157c088e..a947edde70 100644
+--- a/bindings/robust_native_pack.mojo
++++ b/bindings/robust_native_pack.mojo
+@@ -26,6 +26,7 @@ from bindings.x_prep_native_owner_run import xprep_r3
+ from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
+ from gemm.f16_widen import f16_bits_to_f32
+ from bindings.py_optional import py_or_none, py_present
++from core.env_switches import xprep_blocked_on
+ from bindings.scaler_route_unpack import (
+     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_numeric_mode_used, scaler_route_held,
+     scaler_held_flags, scaler_held_caps, ScalerHeld, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH,
+@@ -138,12 +139,11 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject,
+         select = vendor is not None and String(py_call(vendor)) == "metal"
+     # Preserve the existing 2048-row statistics blocks and optional radix
+     # quantile selection; no benchmark dimension selects a route.
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
++    var blocked = xprep_blocked_on()
+     var blocks = (n+2047)//2048
+     var work = xprep_r3("work")
+     var sort_words = 0 if select else n*d
+-    var part_words = 5*blocks*d
++    var part_words = 5*blocks*d if blocked else 0
+     var scratch = sort_words+part_words if work else 0
+     var sorted = n*d
+     var stats = n*d+(0 if work else sort_words)
+@@ -177,7 +177,7 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject,
+     _ = fraction_values  # keep the Python object alive through the native call above
+     var inputs = Python.tuple(Python.tuple(0,values),Python.tuple(fractions,Python.tuple(0,fraction_values,PythonObject(None),3,1)))
+     var program = List[Int32]()
+-    _robust_fit_program(program,select,True,unit,fused,centering,scaling,n,d,blocks,sorted,part,stats,fractions,q,center,scale,dest)
++    _robust_fit_program(program,select,blocked,unit,fused,centering,scaling,n,d,blocks,sorted,part,stats,fractions,q,center,scale,dest)
+     xprep_run_caps(arena,host,scratch,PythonObject(None),0,program^,inputs,entries,context,scaler_held_caps(held))
+     var scaled = xprep_take(arena[0],dest,n,d,context["output_context"]) if fused else PythonObject(None)
+     py_setitem(fields,"center_",xprep_take(arena[0],center,d,0,context["output_context"]) if centering else PythonObject(None))
+diff --git a/checks/native_tests/prep_cls_host.mojo b/checks/native_tests/prep_cls_host.mojo
+index a8a0f80998..6183d0c0f6 100644
+--- a/checks/native_tests/prep_cls_host.mojo
++++ b/checks/native_tests/prep_cls_host.mojo
+@@ -9,7 +9,7 @@ the caller's words in record order and every constant record from the program's
+ doors and the members build through (`cls_gnb_fit_program`, `cls_dnb_counts`, `cls_dnb_params`,
+ `cls_score_program`, the discriminant builders), so the stages, their order and their words are the product's.
+ 
+-The route words are the identical host image's: the blocked order (the only product order), the class and naive Bayes
++The route words are the identical host image's: MOJOLEARN_XPREP_BLOCKED on (its default), the class and naive Bayes
+ one-pass bits (`IDN_CLASS_ONEPASS`, `IDN_NB_ONEPASS`), the family word of `x_prep_idn_fam2` composed from the same
+ switches the host binding composes it from (bindings/_mojolearn_x_prep_host.mojo `idn_fam2_binding`), no float64
+ probabilities (`PROBA64` is the fast mode's).
+diff --git a/core/discriminant_member.mojo b/core/discriminant_member.mojo
+index 873d3ccc70..60f899daca 100644
+--- a/core/discriminant_member.mojo
++++ b/core/discriminant_member.mojo
+@@ -26,9 +26,10 @@ MEMBER_OP_NEW parameters (Float64 words, 13 + P):
+   [4] tol
+   [5] store_covariance 0 / 1
+   [6] kind 0: n_components (-1.0: None); kind 1: reg_param
+-  [7] blocked statistics 0 / 1 (the image's IDN_STATS_BLOCKED bit)
+-  [8] one-pass class statistics 0 / 1 (IDN_CLASS_ONEPASS)
+-  [9] the image's `x_prep_idn_fam2` word
++  [7] blocked statistics 0 / 1 (MOJOLEARN_XPREP_BLOCKED and the image's
++      IDN_STATS_BLOCKED bit)
++  [8] one-pass class statistics 0 / 1 (the switch and IDN_CLASS_ONEPASS)
++  [9] the image's `x_prep_idn_fam2` word (0 with the switch off)
+   [10] R3 work region 0 / 1 (`xprep_r3("work")`)
+   [11] kind 0: the image's C04 bit 0 / 1 (centered matmul of transform)
+   [12] P: the count of the `priors` parameter (0: priors=None)
+diff --git a/core/env_switches.mojo b/core/env_switches.mojo
+index e8aeef891c..98cca63366 100644
+--- a/core/env_switches.mojo
++++ b/core/env_switches.mojo
+@@ -14,6 +14,11 @@ from core.env_int_once import env_int_once, env_is_once, env_text_once
+ 
+ 
+ 
++def xprep_blocked_on() -> Bool:
++    """MOJOLEARN_XPREP_BLOCKED: unset or anything but "0" (stripped): the blocked folds."""
++    return not env_is_once["MojolearnEnvXprepBlockedOffV1"]("MOJOLEARN_XPREP_BLOCKED", "0", True)
++
++
+ 
+ def xprep_profile_on() -> Bool:
+     """MOJOLEARN_XPREP_PROFILE == "1": the XPPROG / XPPHASE timing lines."""
+diff --git a/core/naive_bayes_member.mojo b/core/naive_bayes_member.mojo
+index 9300f30169..381c4fb6fc 100644
+--- a/core/naive_bayes_member.mojo
++++ b/core/naive_bayes_member.mojo
+@@ -30,7 +30,7 @@ image; the discrete kinds' one-pass count).
+ MEMBER_OP_NEW parameters, GaussianNB (Float64 words, 5 + P):
+   [0] kind: 0 GaussianNB
+   [1] var_smoothing (checked at admission)
+-  [2] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
++  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+   [3] R3 work region 0 / 1 (`xprep_r3("work")`)
+   [4] P: the count of the `priors` parameter (0: priors=None)
+   [5 .. 5 + P) the priors (non-negative, summing to one: checked at
+@@ -39,7 +39,7 @@ MEMBER_OP_NEW parameters, GaussianNB (Float64 words, 5 + P):
+ MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
+   [0] kind: 1 MultinomialNB, 2 BernoulliNB, 3 ComplementNB
+   [1] alpha (positive: checked at admission)
+-  [2] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
++  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+   [3] R3 work region 0 / 1
+   [4] P: the count of the `class_prior` parameter (0: None)
+   [5] fit_prior 0 / 1 (read when P is 0)
+@@ -52,7 +52,7 @@ MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
+ MEMBER_OP_NEW parameters, CategoricalNB (Float64 words, 9 + P + L):
+   [0] kind: 4 CategoricalNB
+   [1] alpha (positive: checked at admission)
+-  [2] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
++  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+   [3] R3 work region 0 / 1
+   [4] P: the count of the `class_prior` parameter (0: None)
+   [5] fit_prior 0 / 1 (read when P is 0)
+diff --git a/core/prep_member.mojo b/core/prep_member.mojo
+index 46b18daad7..2257ed98fa 100644
+--- a/core/prep_member.mojo
++++ b/core/prep_member.mojo
+@@ -46,7 +46,7 @@ Route slots read: `second` the x_prep transport entry; `flags`
+ PREP_ROUTE_OUT (x_prep_run_out), PREP_ROUTE_SCRATCH (x_prep_run_scratch),
+ PREP_ROUTE_RANGES (x_prep_run_ranges),
+ PREP_ROUTE_DEV_PUT (x_prep_dev_put and x_prep_dev_free). The switches the
+-door reads per call (the R3
++door reads per call (MOJOLEARN_XPREP_BLOCKED, the R3
+ `work` choice) are read once at the caller's UNPACK.
+ 
+ MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
+@@ -55,12 +55,12 @@ MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
+   [3] quantile_range lower, [4] upper (percent, checked at admission)
+   [5] unit_variance 0 / 1
+   [6] radix quantile selection 0 / 1 (the door's `select`: fast, Metal, robust_qselect)
+-  [7] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
++  [7] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+   [8] R3 work region 0 / 1 (`xprep_r3("work")`)
+ 
+ MEMBER_OP_NEW parameters, MaxAbsScaler (Float64 words, 3):
+   [0] kind: 1 MaxAbsScaler
+-  [1] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
++  [1] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+   [2] R3 work region 0 / 1 (`xprep_r3("work")`, read only with [1])
+ MEMBER_OP_NEW parameters, Binarizer (Float64 words, 2): [0] kind 2,
+ [1] threshold (rounded to float32 at transform, as the door).
+diff --git a/providers/python/member_discriminant_boundary_door.mojo b/providers/python/member_discriminant_boundary_door.mojo
+index 8a7d9520f8..8f4bc78032 100644
+--- a/providers/python/member_discriminant_boundary_door.mojo
++++ b/providers/python/member_discriminant_boundary_door.mojo
+@@ -34,7 +34,7 @@ from bindings.native_loaded_module_door import native_loaded_module
+ from bindings.prep_keys_unpack import prep_keys
+ from bindings.prep_classify_prog_door import f32_input
+ from bindings.prep_classify_common_door import (
+-    cls_mode, cls_float, cls_repr, float_list, check_priors, classical_shared, cls_da_mode,
++    cls_mode, cls_float, cls_repr, blocked, float_list, check_priors, classical_shared, cls_da_mode,
+     da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
+ )
+ from bindings.prep_classify_prog_run import CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN
+@@ -106,7 +106,7 @@ def discriminant_member_admit(model: PythonObject, fields: PythonObject, kind: I
+             raise Error("mojolearn: " + who + ": number of priors must match number of classes")
+         check_priors(priors, who, False)
+     var mode = cls_mode(context)
+-    _route(model, mode, context, owner)
++    _route(model, mode, blocked(), context, owner)
+     var da = cls_da_mode(mode, context)
+     var words = List[Float64](length=DA_PARAM_HEAD + len(priors), fill=0.0)
+     words[0] = Float64(kind)
+diff --git a/providers/python/member_naive_bayes_boundary_door.mojo b/providers/python/member_naive_bayes_boundary_door.mojo
+index 58738757dd..fe37442c87 100644
+--- a/providers/python/member_naive_bayes_boundary_door.mojo
++++ b/providers/python/member_naive_bayes_boundary_door.mojo
+@@ -16,8 +16,8 @@ published (admit answers False and the caller keeps its door).
+     route's held selection, else resolved and kept), that image's transport
+     entry in the route's entry slot, its capabilities and mode bits in
+     `route.flags`, and the parameter words of core/naive_bayes_member.mojo.
+-    The switch the door reads per fit (the R3 `work` choice) is read once
+-    here.
++    The switches the door reads per fit (MOJOLEARN_XPREP_BLOCKED, the R3
++    `work` choice) are read once here.
+   * `naive_bayes_member_pack` (PACK): the fitted attributes the estimator's
+     own fit writes (bindings/prep_classify_native_door.mojo `_gnb_publish`,
+     `_params`),
+@@ -40,7 +40,7 @@ from bindings.classical_arrays_door import classical_wrap_array
+ from bindings.prep_keys_unpack import prep_keys
+ from bindings.prep_classify_prog_door import cls_selection, cls_image_plan, f32_array, f32_input
+ from bindings.prep_classify_common_door import (
+-    cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, float_list, check_priors,
++    cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, blocked, float_list, check_priors,
+     gnb_refuse, is_real, IDN_CLASS_ONEPASS, IDN_NB_ONEPASS,
+ )
+ from bindings.x_prep_native_owner_run import xprep_r3
+@@ -62,7 +62,7 @@ from core.member_abi import (
+ )
+ 
+ 
+-def _route(model: PythonObject, mode: PythonObject, context: PythonObject,
++def _route(model: PythonObject, mode: PythonObject, is_blocked: Bool, context: PythonObject,
+     mut owner: MemberOwner) raises:
+     """The x_prep image the estimator's own fit selects for `mode`, as the
+     member's route: its transport entry, its capabilities and mode bits."""
+@@ -83,9 +83,9 @@ def _route(model: PythonObject, mode: PythonObject, context: PythonObject,
+         flags |= NB_ROUTE_TAKE_ROWS
+     if cls_entry(mode, "x_prep_proba64", context) is not None:
+         flags |= NB_ROUTE_PROBA64
+-    if (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0:
++    if is_blocked and (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0:
+         flags |= NB_ROUTE_CLASS_ONEPASS
+-    if (idn_int(mode, context) & IDN_NB_ONEPASS) != 0:
++    if is_blocked and (idn_int(mode, context) & IDN_NB_ONEPASS) != 0:
+         flags |= NB_ROUTE_NB_ONEPASS
+     # The image words of the transport entry: the member table key the
+     # x_prep images publish this family under.
+@@ -128,9 +128,8 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
+         if len(priors) == 0:
+             raise Error("mojolearn: " + name + ": number of priors must match number of classes")
+         check_priors(priors, name, False)
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    _route(model, cls_mode(context), context, owner)
++    var is_blocked = blocked()
++    _route(model, cls_mode(context), is_blocked, context, owner)
+     # CategoricalNB's min_categories (the door's `_cat_fit_programs` reads it per fit): None, one integer for
+     # every feature, or a list whose length its fit checks.
+     var min_mode = 0
+@@ -150,7 +149,7 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
+     var words = List[Float64](length=NB_DISCRETE_PARAM_HEAD + len(priors) + len(mins), fill=0.0)
+     words[0] = Float64(kind)
+     words[1] = cls_float(alpha)
+-    words[2] = 1.0
++    words[2] = 1.0 if is_blocked else 0.0
+     words[3] = 1.0 if xprep_r3("work") else 0.0
+     words[4] = Float64(len(priors))
+     words[5] = 1.0 if Bool(py=py_item(fields, nk[].k_fit_prior)) else 0.0
+@@ -181,9 +180,8 @@ def naive_bayes_member_admit(model: PythonObject, fields: PythonObject, kind: In
+         return True
+     var nk = prep_keys()
+     gnb_refuse(fields, context)
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    _route(model, cls_requested_mode(fields, context), context, owner)
++    var is_blocked = blocked()
++    _route(model, cls_requested_mode(fields, context), is_blocked, context, owner)
+     var priors = List[Float64]()
+     if py_item(fields, nk[].k_priors) is not None:
+         priors = float_list(py_item(fields, nk[].k_priors), context)
+@@ -193,7 +191,7 @@ def naive_bayes_member_admit(model: PythonObject, fields: PythonObject, kind: In
+     var words = List[Float64](length=NB_GAUSSIAN_PARAM_HEAD + len(priors), fill=0.0)
+     words[0] = Float64(NB_KIND_GAUSSIAN)
+     words[1] = cls_float(py_item(fields, nk[].k_var_smoothing))
+-    words[2] = 1.0
++    words[2] = 1.0 if is_blocked else 0.0
+     words[3] = 1.0 if xprep_r3("work") else 0.0
+     words[4] = Float64(len(priors))
+     for i in range(len(priors)):  # driver-loop: over the user prior list (class-count sized)
+diff --git a/providers/python/member_prep_boundary_door.mojo b/providers/python/member_prep_boundary_door.mojo
+index 096d2525f3..2dfcde84bd 100644
+--- a/providers/python/member_prep_boundary_door.mojo
++++ b/providers/python/member_prep_boundary_door.mojo
+@@ -81,6 +81,7 @@ from bindings.robust_native_unpack import _truth as robust_truth
+ from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+ from core.entry_table import entry_ref_mode, entry_ref_vendor
+ from core.hostptr import f32_ptr
++from core.env_switches import xprep_blocked_on
+ from core.prep_member import (
+     PREP_KIND_ROBUST, PREP_ROBUST_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE,
+     PREP_KIND_MAXABS, PREP_MAXABS_PARAM_COUNT, PREP_BLOCK_MAX_ABS,
+@@ -134,10 +135,8 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
+         var vendor = py_get(entries, "x_prep_vendor")
+         select = vendor is not None and String(py_call(vendor)) == "metal"
+     words[6] = 1.0 if select else 0.0
+-    # The door reads this per call; a member reads it once, here.
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    words[7] = 1.0
++    # The door reads these per call; a member reads them once, here.
++    words[7] = 1.0 if xprep_blocked_on() else 0.0
+     words[8] = 1.0 if xprep_r3("work") else 0.0
+     _route_admit(model, entries, context, owner, scaler_held_caps(scaler_route_held(model, entries)), True)
+     owner.plan.params = words^
+@@ -194,11 +193,10 @@ def _maxabs_admit(model: PythonObject, fields: PythonObject, context: PythonObje
+     # so max_abs_ and scale_ are the same words (lane mf-ens6).
+     var words = List[Float64](length=PREP_MAXABS_PARAM_COUNT, fill=0.0)
+     words[0] = Float64(PREP_KIND_MAXABS)
+-    # The door reads this per fit; a member reads it once, here.
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    words[1] = 1.0
+-    words[2] = 1.0 if xprep_r3("work") else 0.0
++    # The door reads these per fit; a member reads them once, here.
++    var blocked = xprep_blocked_on()
++    words[1] = 1.0 if blocked else 0.0
++    words[2] = 1.0 if blocked and xprep_r3("work") else 0.0
+     _route_admit(model, entries, context, owner, scaler_held_caps(held), True)
+     owner.plan.params = words^
+     return True
+diff --git a/python/mojolearn/_prep_common.py b/python/mojolearn/_prep_common.py
+index aee34a6844..159ccfffd9 100644
+--- a/python/mojolearn/_prep_common.py
++++ b/python/mojolearn/_prep_common.py
+@@ -118,7 +118,7 @@ def _optional_prep_entry(binding, name):
+ #:                            into the host arena first (at the board's 1M x 220
+ #:                            that copy was 880 MB of fresh pages a call).
+ #:                            Where a word travels moves no bit.
+-#:   MOJOLEARN_XPREP_BLOCKED  (switch deleted 2026-12-02, unmeasured: always on) naive Bayes and MaxAbsScaler fold rows in
++#:   MOJOLEARN_XPREP_BLOCKED  naive Bayes and MaxAbsScaler fold rows in
+ #:                            x_prep/blocked.mojo's blocks (one unit per block,
+ #:                            class and column, then the partials) instead of
+ #:                            col_stats / class_stats / cat_counts' one thread per
+diff --git a/python/mojolearn/tests/_fresh_env.py b/python/mojolearn/tests/_fresh_env.py
+index 591d80a2fe..0207cca485 100644
+--- a/python/mojolearn/tests/_fresh_env.py
++++ b/python/mojolearn/tests/_fresh_env.py
+@@ -24,6 +24,7 @@ import pytest
+ 
+ #: What an unset switch means to the product (the readers' defaults).
+ _DEFAULTS = {
++    "MOJOLEARN_XPREP_BLOCKED": "1",
+     "MOJOLEARN_XPREP_R3_OFF": "",
+     "MOJOLEARN_XPREP_PROFILE": "0",
+     "MOJOLEARN_XN_OLD_ITEMS": "",
+diff --git a/python/mojolearn/tests/_prep_prog_oracle.py b/python/mojolearn/tests/_prep_prog_oracle.py
+index a5dd7ddc3d..278da4880f 100644
+--- a/python/mojolearn/tests/_prep_prog_oracle.py
++++ b/python/mojolearn/tests/_prep_prog_oracle.py
+@@ -32,6 +32,15 @@ from mojolearn._expansion_prep import _Prog as _ProgRecord  # oracle subject: th
+ _XB = 2048
+ 
+ 
++def _switch(name):
++    return os.environ.get(name, "1").strip() != "0"
++
++
++def _blocked():
++    """The MOJOLEARN_XPREP_BLOCKED switch (unset or anything but "0": on), the product's `_expansion_prep._blocked`."""
++    return _switch("MOJOLEARN_XPREP_BLOCKED")
++
++
+ def _mode():
+     """The process default numeric mode (public `mojolearn.numeric_mode`; the product's `_expansion_prep._mode`)."""
+     return mojolearn.numeric_mode()
+@@ -125,9 +134,11 @@ _VIEW_MIN_WORDS = 2 ** 20
+ 
+ def _col_stats(pr, xo, n, d, out, var=True):
+     """col_stats' six rows of d into `out` (count, mean, variance, min, max,
+-    max |x|), in the blocked order (the product's only order since
+-    MOJOLEARN_XPREP_BLOCKED was deleted, 2026-12-02); var=False leaves the
++    max |x|), in the blocked order when `_blocked()`; var=False leaves the
+     variance row unwritten (its consumers here read the other rows)."""
++    if not _blocked():
++        pr.stage("col_stats", d, xo, n, d, out)
++        return
+     nb = (n + _XB - 1) // _XB
+     part = pr.work(5 * nb * d)
+     pr.stage("colb_part", nb * d, xo, n, d, part, nb)
+@@ -614,7 +625,7 @@ def _cs(pr, mode, xo, n, d, out, var=True):
+     IDN_STATS_BLOCKED (IDENTICAL; `_col_stats`), else one thread per column
+     over every row. var=False: the caller reads no variance (the blocked
+     order then skips that pass)."""
+-    if _idn_fam(mode) & _IDN_STATS_BLOCKED:
++    if _blocked() and _idn_fam(mode) & _IDN_STATS_BLOCKED:
+         _col_stats(pr, xo, n, d, out, var=var)
+     else:
+         pr.stage("col_stats", d, xo, n, d, out)
+@@ -626,7 +637,7 @@ def _cls(pr, mode, xo, n, d, yo, K, cnt, mean, var, sums, *tail):
+     tables stay within _CLS_BLOCK_WORDS, else one thread per (class, column)
+     over every row (`tail`: the serial stage's trailing parameters)."""
+     nb = (n + _XB - 1) // _XB
+-    if _idn_fam(mode) & _IDN_STATS_BLOCKED and nb * K * d <= _CLS_BLOCK_WORDS:
++    if _blocked() and _idn_fam(mode) & _IDN_STATS_BLOCKED and nb * K * d <= _CLS_BLOCK_WORDS:
+         _class_stats(pr, None, K * d, xo, n, d, yo, K, cnt, mean, var, sums, mode=mode)
+     else:
+         pr.stage("class_stats", K * d, xo, n, d, yo, K, cnt, mean, var, sums, *tail)
+@@ -638,27 +649,33 @@ def _cls(pr, mode, xo, n, d, yo, K, cnt, mean, var, sums, *tail):
+ # 1.37x/1.03x; lda-clf 1.38x/1.04x, 1.54x/1.11x. Deleted with the defines refused; recoverable at main bc10b8b56.
+ def _class_stats(pr, wo, total, xo, n, d, yo, K, cnt, mean, var, sums, mode=None):
+     """class_stats, or its weighted form when a sample_weight offset is given;
+-    in x_prep/blocked.mojo's blocked order (offsets
++    in x_prep/blocked.mojo's blocked order when `_blocked()` (offsets
+     _NONE are not written). mode given and IDN_CLASS_ONEPASS (IDENTICAL):
+     one unit per (block, column) walks X once for every class (csb1_part /
+     csb1_ss; the same words as csb_part / csb_ss)."""
+-    nb = (n + _XB - 1) // _XB
+-    w = _NONE if wo is None else wo
+-    ps, pc, cn = pr.work(nb * K * d), pr.work(nb * K * d), pr.work(K * d)
+-    if var != _NONE and mean == _NONE:
+-        mean = pr.work(K * d)
+-    onepass = mode is not None and bool(_idn_fam(mode) & _IDN_CLASS_ONEPASS)
+-    if onepass:
+-        pr.stage("csb1_part", nb * d, xo, n, d, yo, K, ps, pc, nb, w, _NONE, _NONE)
++    if _blocked():
++        nb = (n + _XB - 1) // _XB
++        w = _NONE if wo is None else wo
++        ps, pc, cn = pr.work(nb * K * d), pr.work(nb * K * d), pr.work(K * d)
++        if var != _NONE and mean == _NONE:
++            mean = pr.work(K * d)
++        onepass = mode is not None and bool(_idn_fam(mode) & _IDN_CLASS_ONEPASS)
++        if onepass:
++            pr.stage("csb1_part", nb * d, xo, n, d, yo, K, ps, pc, nb, w, _NONE, _NONE)
++        else:
++            pr.stage("csb_part", nb * K * d, xo, n, d, yo, K, ps, pc, nb, w)
++        pr.stage("csb_fold", K * d, ps, pc, nb, K, d, cn, cnt, mean, sums, w)
++        if var != _NONE and onepass:
++            pr.stage("csb1_ss", nb * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
++            pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
++        elif var != _NONE:
++            pr.stage("csb_ss", nb * K * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
++            pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
++        return
++    if wo is None:
++        pr.stage("class_stats", total, xo, n, d, yo, K, cnt, mean, var, sums)
+     else:
+-        pr.stage("csb_part", nb * K * d, xo, n, d, yo, K, ps, pc, nb, w)
+-    pr.stage("csb_fold", K * d, ps, pc, nb, K, d, cn, cnt, mean, sums, w)
+-    if var != _NONE and onepass:
+-        pr.stage("csb1_ss", nb * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
+-        pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
+-    elif var != _NONE:
+-        pr.stage("csb_ss", nb * K * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
+-        pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
++        pr.stage("class_stats_w", total, xo, n, d, yo, K, cnt, mean, var, sums, wo)
+ 
+ 
+ # lane neural-pass137: a numeric label BUFFER (an ndarray, an Array) takes the
+diff --git a/python/mojolearn/tests/test_cache_release_native.py b/python/mojolearn/tests/test_cache_release_native.py
+index 3659e05b21..28d6b1d9db 100644
+--- a/python/mojolearn/tests/test_cache_release_native.py
++++ b/python/mojolearn/tests/test_cache_release_native.py
+@@ -24,6 +24,7 @@ from mojolearn import _arena_io as arena
+ from mojolearn._array import Array
+ from mojolearn._verify_native_runtime import audit_native_call
+ from mojolearn.tests.test_device_cache_native_state import _real, _source
++from mojolearn.tests._fresh_env import fresh_node, fresh_value
+ 
+ 
+ def test_empty_lifecycle_calls_are_native():
+diff --git a/python/mojolearn/tests/test_classical_metadata_native_owner.py b/python/mojolearn/tests/test_classical_metadata_native_owner.py
+index 31ac579d6f..24e1fb3899 100644
+--- a/python/mojolearn/tests/test_classical_metadata_native_owner.py
++++ b/python/mojolearn/tests/test_classical_metadata_native_owner.py
+@@ -6,6 +6,7 @@ import pytest
+ from mojolearn import LinearRegression, Ridge
+ from mojolearn._native_classical_bridge import connect
+ from mojolearn._verify_native_runtime import audit_native_call
++from mojolearn.tests._fresh_env import fresh_node, fresh_value
+ 
+ ENTRY, CONTEXT = connect(Ridge, LinearRegression)
+ 
+diff --git a/python/mojolearn/tests/test_linear_svc_score_native_boundary.py b/python/mojolearn/tests/test_linear_svc_score_native_boundary.py
+index 28c1c66e8d..0589830f12 100644
+--- a/python/mojolearn/tests/test_linear_svc_score_native_boundary.py
++++ b/python/mojolearn/tests/test_linear_svc_score_native_boundary.py
+@@ -3,6 +3,7 @@ import numpy as np
+ import pytest
+ 
+ from mojolearn.svm import LinearSVC
++from mojolearn.tests._fresh_env import fresh_node, fresh_value
+ 
+ __mojolearn_user_boundary__ = True
+ 
+diff --git a/python/mojolearn/tests/test_maxabs_scaler_native_lifecycle.py b/python/mojolearn/tests/test_maxabs_scaler_native_lifecycle.py
+index ff0245ac2f..cc76297b8f 100644
+--- a/python/mojolearn/tests/test_maxabs_scaler_native_lifecycle.py
++++ b/python/mojolearn/tests/test_maxabs_scaler_native_lifecycle.py
+@@ -13,6 +13,7 @@ import mojolearn as ml
+ from mojolearn._array import Array
+ from mojolearn._arena_io import DeviceRows
+ from mojolearn._verify_native_runtime import audit_native_call
++from mojolearn.tests._fresh_env import fresh_node, fresh_value
+ 
+ 
+ def _data(rows=31, missing=False):
+@@ -40,10 +41,13 @@ def test_constructor_params_and_fitted_state_are_native():
+         m.set_params(unknown=True)
+ 
+ 
++@pytest.mark.parametrize("blocked", ["0", "1"])
+ @pytest.mark.parametrize("rows", [13, 2049])
+ @pytest.mark.parametrize("missing", [False, True])
+ @pytest.mark.parametrize("copy", [False, True])
+-def test_existing_maxabs_paths_and_output_ownership_are_native(rows, missing, copy):
++def test_existing_maxabs_paths_and_output_ownership_are_native(blocked, rows, missing, copy, request):
++    if not fresh_node(request, {"MOJOLEARN_XPREP_BLOCKED": blocked}):
++        return
+     x = _data(rows, missing)
+     before = x.tobytes()
+     m = ml.MaxAbsScaler(copy=copy)
+diff --git a/python/mojolearn/tests/test_maxabs_scaler_native_transport.py b/python/mojolearn/tests/test_maxabs_scaler_native_transport.py
+index 6b42c65fd9..b4b602f9cb 100644
+--- a/python/mojolearn/tests/test_maxabs_scaler_native_transport.py
++++ b/python/mojolearn/tests/test_maxabs_scaler_native_transport.py
+@@ -186,10 +186,11 @@ def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypa
+     assert int(binding.x_prep_dev_live()) == initial and not calls
+ 
+ 
++@pytest.mark.parametrize('blocked', ['0', '1'])
+ @pytest.mark.parametrize('work_off', [False, True])
+-def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(work_off, capfd, request):
++def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(blocked, work_off, capfd, request):
+     from mojolearn import _expansion_prep
+-    if not fresh_node(request, {'MOJOLEARN_XPREP_PROFILE': '1',
++    if not fresh_node(request, {'MOJOLEARN_XPREP_PROFILE': '1', 'MOJOLEARN_XPREP_BLOCKED': blocked,
+                                 'MOJOLEARN_XPREP_R3_OFF': 'work' if work_off else ''}):
+         return
+     n, d = 2050, 7
+@@ -202,7 +203,7 @@ def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(work_off,
+     else:
+         match = re.search(r'XPPROG .* arena=(\d+) scratch=(\d+)', output)
+         assert match, output
+-        scratch = 5*((n+2047)//2048)*d if not work_off else 0
+-        host = n*d+2*d+(0 if scratch else 5*((n+2047)//2048)*d)
++        scratch = 5*((n+2047)//2048)*d if blocked == '1' and not work_off else 0
++        host = n*d+(2*d+(0 if scratch else 5*((n+2047)//2048)*d) if blocked == '1' else 7*d)
+         assert tuple(map(int, match.groups())) == (host, scratch)
+     np.testing.assert_array_equal(model.max_abs_, x[-1])
+diff --git a/python/mojolearn/tests/test_scaler_rows_snapshot_native.py b/python/mojolearn/tests/test_scaler_rows_snapshot_native.py
+index e313ad0ddd..4072621d96 100644
+--- a/python/mojolearn/tests/test_scaler_rows_snapshot_native.py
++++ b/python/mojolearn/tests/test_scaler_rows_snapshot_native.py
+@@ -18,6 +18,7 @@ from mojolearn._array import Array
+ from mojolearn._arena_io import DeviceRows
+ from mojolearn.model_selection import _Resident
+ from mojolearn._verify_native_runtime import audit_native_call
++from mojolearn.tests._fresh_env import fresh_node, fresh_value
+ 
+ 
+ @pytest.mark.parametrize('estimator', ['MaxAbsScaler', 'RobustScaler'])
+diff --git a/tools/bm_rest_digests_nb.py b/tools/bm_rest_digests_nb.py
+index cd09031b5c..81fe410536 100644
+--- a/tools/bm_rest_digests_nb.py
++++ b/tools/bm_rest_digests_nb.py
+@@ -9,8 +9,9 @@ the CPU column (before and after a change) and diff the files: equal lines mean
+ 
+     PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_nb.py > out.txt
+ 
+-Every configuration runs on the default route (the MOJOLEARN_XPREP_BLOCKED=0 `_b0` lines went with that switch,
+-deleted 2026-12-02), each in its own fresh (spawned) worker process.
++Every configuration runs on the default route and with MOJOLEARN_XPREP_BLOCKED=0 (the `_b0` lines); the product
++reads the variable once per process, so every configuration runs in its own fresh (spawned) worker process that sets
++it before importing mojolearn.
+ 
+ Parallel plan: the configurations are independent fits, one per worker process (at most the allocated cores, at most
+ the configuration count).
+@@ -67,7 +68,11 @@ def _cases():
+     c["categoricalnb_fit_neg"] = ("CategoricalNB", "x", {}, "fit")
+     c["categoricalnb_pfgrow"] = ("CategoricalNB", "cat", {}, "pfgrow")
+     c["categoricalnb_pfgrow_min"] = ("CategoricalNB", "cat", dict(min_categories=3), "pfgrow")
+-    return c
++    out = {}
++    for name, case in c.items():
++        out[name] = case + ("1",)
++        out[name + "_b0"] = case + ("0",)
++    return out
+ 
+ 
+ def _digest(model, X):
+@@ -89,7 +94,8 @@ def _digest(model, X):
+ 
+ def _run(name):
+     import numpy as np
+-    cls, kind, kw, plan = _cases()[name]
++    cls, kind, kw, plan, blocked = _cases()[name]
++    os.environ["MOJOLEARN_XPREP_BLOCKED"] = blocked
+     import mojolearn as ml
+     X, y, Xc, w = _data()
+     data = {"x": X, "abs": np.abs(X), "cat": Xc}[kind]
+diff --git a/x_prep/prep_stateless_native_run.mojo b/x_prep/prep_stateless_native_run.mojo
+index b7fb587ca4..02b1516f4c 100644
+--- a/x_prep/prep_stateless_native_run.mojo
++++ b/x_prep/prep_stateless_native_run.mojo
+@@ -7,6 +7,7 @@ Mojo. Imports no Python. The binding keeps UNPACK (fields, the tier, the
+ entry words `_fam`/`_pt_flags`, the work switch) and PACK (fitted arrays), and
+ runs each program through the shared transport as before."""
+ from core.preprocessing_program import prep_program_stage as _stage
++from core.env_switches import xprep_blocked_on
+ 
+ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+ comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
+@@ -145,9 +146,8 @@ def _col_stats_run(mut program: List[Int32], mut layout: PrepLayout, fam: Int, x
+                    out_buf: Int, variance: Bool = True) raises:
+     """`_col_stats` with the family word `fam` read by the door (`_fam`: the
+     IDENTICAL binding's x_prep_idn_fam, 0 on another tier)."""
+-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+-    if (fam & IDN_STATS_BLOCKED) != 0:
++    var blocked = xprep_blocked_on()
++    if blocked and (fam & IDN_STATS_BLOCKED) != 0:
+         var nb = (n + ROW_BLOCK - 1) // ROW_BLOCK
+         var part = layout.work_words(5 * nb * d)
+         _stage(program, OP_COLB_PART, nb * d, xo, n, d, part, nb)
+@@ -248,7 +248,8 @@ def _power_program(mut program: List[Int32], mut layout: PrepLayout, fam: Int, f
+     var anchor = layout.alloc(d) if centered else -1
+     var anchor_kind = layout.alloc(d) if centered else -1
+     _col_stats_run(program, layout, fam, xo, n, d, st)
+-    var fam_pt = (fam & IDN_PT_BLOCKED) != 0
++    var blocked = xprep_blocked_on()
++    var fam_pt = blocked and (fam & IDN_PT_BLOCKED) != 0
+     var nb = (n + ROW_BLOCK - 1) // ROW_BLOCK
+     var unit = 1 if standardize else 0
+     if not fam_pt and host:

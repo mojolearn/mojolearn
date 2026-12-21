@@ -1,0 +1,139 @@
+diff --git a/autograd/block_step_ops.mojo b/autograd/block_step_ops.mojo
+index 44edc7f9f7..5f30dfb049 100644
+--- a/autograd/block_step_ops.mojo
++++ b/autograd/block_step_ops.mojo
+@@ -148,14 +148,18 @@ comptime ATTN_STEP_INTS = 8
+ #: 0e4de0f46e:354 / :920) did. Board on record (NV L40S, candidate
+ #: 4c2340386abc vs 0.8.55): mamba3-forward 3.95 -> 6.75 ms, mamba2-forward
+ #: 5.57 -> 7.58, mamba1-forward 3.43 -> 4.08 (AMD MI325X 2.91 / 4.25 / 3.29).
+-#: A poison build (MAMBA_GUARD > 0) keeps the copy into a zeroed dx: the
+-#: guard band lives only in `mamba_zeros` buffers.
++#: `-D MOJOLEARN_MAMBA_CALL_PROGRAM` keeps lane x5's route (B arm of the owed
++#: A/B, bench/results/paper_compare/owed-pre0867.json row
++#: restore-mamba-call-path): x copied device-to-device into a fresh zeroed dx
++#: (`mamba_zeros`) per run, and the output copied device-to-device into the
++#: op's y tensor, then downloaded. Same kernels on the same input bytes in
++#: both arms, so no output bit moves. A poison build (MAMBA_GUARD > 0) keeps
++#: the copy: the guard band lives only in `mamba_zeros` buffers.
+ # TOMBSTONE: MOJOLEARN_MAMBA_CALL_PROGRAM (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at ea4327182b.
+ # Restore: git apply experiments/removed/MOJOLEARN_MAMBA_CALL_PROGRAM.patch; record in docs/TOMBSTONES.md.
+ # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
+-# TOMBSTONE: MOJOLEARN_MAMBA_CALL_PROGRAM (removed without measurement: plumbing, rule 2026-11-22; lane x5's route: x copied D2D into a zeroed dx, the output D2D into the op's y tensor then downloaded; same kernels, same input bytes) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA_CALL_PROGRAM.ab-prep.patch; record in docs/TOMBSTONES.md.
+-comptime _MAMBA_X_IN_PLACE = MAMBA_GUARD == 0
++comptime MAMBA_CALL_PROGRAM = is_defined["MOJOLEARN_MAMBA_CALL_PROGRAM"]()
++comptime _MAMBA_X_IN_PLACE = not MAMBA_CALL_PROGRAM and MAMBA_GUARD == 0
+ 
+ #: Lane fix-mamba12-forward-exec (2026-11-13): what this switch decides is
+ #: whether the Mamba-1/2 per-call forward pays per-call plumbing the kernels
+@@ -1237,7 +1241,7 @@ def _block_out(ctx: DeviceContext, ex: DeviceExec, y_out: FP, y_host: Int, src:
+                n: Int) raises:
+     """A Mamba block's output `src[0:n]`: straight into the caller's host
+     array at `y_host` when it is non-zero (queued; the caller waits: the
+-    per-call door), else device-to-device into the op's y
++    MAMBA_CALL_PROGRAM A arm), else device-to-device into the op's y
+     tensor at `y_out`."""
+     if y_host != 0:
+         ctx.enqueue_copy(dst_ptr=f32_ptr(y_host), src_buf=src.create_sub_buffer[DType.float32](0, n))
+@@ -1425,7 +1429,7 @@ def _run_m1(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts
+     if l == 1:
+         # `_m1_session_step_run`: mamba_step on the resident stages.
+         comptime if _MAMBA_X_IN_PLACE:
+-            # the block reads x in place (_MAMBA_X_IN_PLACE, header)
++            # the block reads x in place (MAMBA_CALL_PROGRAM, header)
+             mamba_step(ctx, blk.stages, blk.st, blk.w, x, b, trace, String("ops.step"))
+         else:
+             _d2d(ctx, blk.dx, x, n)
+@@ -1499,7 +1503,7 @@ def _run_m2(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts
+     # MAMBA_FAST_DECODE_STAGE_ARENA, `_m2_call_stages`).
+     var stages = _m2_call_stages(ctx, blk, b, l, dims)
+     comptime if _MAMBA_X_IN_PLACE:
+-        # the block reads x in place (_MAMBA_X_IN_PLACE, header)
++        # the block reads x in place (MAMBA_CALL_PROGRAM, header)
+         mamba2_block_forward(ctx, stages, blk.st, blk.w, x, b, l, fs[0], fs[1], trace,
+                              String("ops.step"))
+         _block_out(ctx, ex, y_out, y_host, stages.residual_out, n)
+@@ -1618,7 +1622,7 @@ def _run_m3(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts
+     var report_n = m3_report_floats(b, dm)
+     var held_x = Optional[DeviceBuffer[DType.float32]]()
+     comptime if _MAMBA_X_IN_PLACE:
+-        # the block reads x in place (_MAMBA_X_IN_PLACE, header)
++        # the block reads x in place (MAMBA_CALL_PROGRAM, header)
+         mamba3_block_forward(ctx, stages, blk.st, blk.w, x, b, l, trace, String("ops.step"))
+         _block_out(ctx, ex, y_out, y_host, stages.residual_out, n)
+     else:
+@@ -2696,7 +2700,7 @@ def mamba_step_run_host(
+     mut ex: DeviceExec, mut sc: BlockStepScratch, code: Int, bufs: List[FP], counts: List[Int], ints: List[Int],
+     fs: List[Float32], y_host: Int,
+ ) raises:
+-    """A Mamba step op's run for a per-call door (
++    """A Mamba step op's run for a per-call door (MAMBA_CALL_PROGRAM's A arm,
+     lane restore-neural-call-paths): the same body as `block_step_run`, with
+     the block output enqueued straight from the stages into the caller's
+     host array at `y_host` (no y tensor, no device-to-device copy); the
+diff --git a/mamba/impl/mamba_block_program.mojo b/mamba/impl/mamba_block_program.mojo
+index d0ff972b11..8f0c65359a 100644
+--- a/mamba/impl/mamba_block_program.mojo
++++ b/mamba/impl/mamba_block_program.mojo
+@@ -53,7 +53,7 @@ from autograd.block_step_ops import (
+     OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE, BLOCK_PART_WORDS,
+     block_weight_sizes, block_state_sizes, block_int_words, block_step_words, block_step_reports_to_host,
+     block_buffer_view, block_part_floats, block_offsets, block_guard, mamba_step_train_run, mamba_step_backward,
+-    mamba_step_run_host, IDN_MAMBA12_FORWARD_COPIES_OLD, _M12_HELD_ARENA,
++    mamba_step_run_host, MAMBA_CALL_PROGRAM, IDN_MAMBA12_FORWARD_COPIES_OLD, _M12_HELD_ARENA,
+ )
+ from core.shared_slot import SharedSlot
+ 
+@@ -290,8 +290,8 @@ struct MambaBlockProgram(Movable):
+ 
+     def _x_in(mut self, px: Int, n: Int) raises -> Int:
+         """`_x_for`, with the caller's x copied straight from its array into
+-        the kept x tensor once that tensor exists (autograd/block_step_ops.mojo
+-        `_MAMBA_X_IN_PLACE`: one host-to-device copy, as
++        the kept x tensor once that tensor exists (MAMBA_CALL_PROGRAM's A
++        arm, autograd/block_step_ops.mojo: one host-to-device copy, as
+         0.8.55's `_mamba1_run` / `_mamba2_run` `mamba_copy_in` did; no host
+         staging pass). Queued; `finish` waits."""
+         if self.x != 0 and self.x_n == n:
+@@ -317,20 +317,27 @@ struct MambaBlockProgram(Movable):
+         var n = self.b * l * self.dm
+         var ints = self.ints.copy()
+         var fs = self.fs.copy()
+-        # TOMBSTONE: MOJOLEARN_MAMBA_CALL_PROGRAM (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-mamba; code recoverable at 4d76a9e16e.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA_CALL_PROGRAM.ab-prep.patch; record in docs/TOMBSTONES.md.
+-        # Lane restore-neural-call-paths, 0.8.55's per-call shape: x up once
+-        # into the kept x tensor, the step op's body reading it in place, the
+-        # block output straight down into the caller's array; `finish` is the
+-        # one wait.
+-        var x = self._x_in(px, n)
+-        var bufs: List[FP] = [self.s.buffer(x), self.s.buffer(self.w), self.s.buffer(self.st)]
+-        var counts: List[Int] = [n, block_part_floats(self.code, self.ints, BLOCK_PART_WEIGHTS),
+-                                 block_part_floats(self.code, self.ints, BLOCK_PART_STATE)]
+-        if self.q != 0:
+-            bufs.append(self.s.buffer(self.q))
+-            counts.append(block_int_words(self.code))
+-        mamba_step_run_host(self.s.ex, self.s.steps, self.code, bufs, counts, ints, fs, py)
++        comptime if MAMBA_CALL_PROGRAM:
++            # B arm (lane x5): the session op into a y tensor, then y down.
++            var x = self._x_for(px, n)
++            var hs = self._hs(x)
++            var y = self.s.op(self.code, hs, ints, fs)
++            var yt = self.s.tensor(y)
++            var yp = self.s.tape.value_of(self.s.ex, yt)
++            self.s.ex.download_async(FP(unsafe_from_address=py), yp, n)
++        else:
++            # A arm (lane restore-neural-call-paths, 0.8.55's per-call
++            # shape): x up once into the kept x tensor, the step op's body
++            # reading it in place, the block output straight down into the
++            # caller's array; `finish` is the one wait.
++            var x = self._x_in(px, n)
++            var bufs: List[FP] = [self.s.buffer(x), self.s.buffer(self.w), self.s.buffer(self.st)]
++            var counts: List[Int] = [n, block_part_floats(self.code, self.ints, BLOCK_PART_WEIGHTS),
++                                     block_part_floats(self.code, self.ints, BLOCK_PART_STATE)]
++            if self.q != 0:
++                bufs.append(self.s.buffer(self.q))
++                counts.append(block_int_words(self.code))
++            mamba_step_run_host(self.s.ex, self.s.steps, self.code, bufs, counts, ints, fs, py)
+         # lane fix-mamba-forward-doors: every run writes the device words
+         # except a held Mamba-2 run of a fresh call (`skip_words`,
+         # autograd/block_step_ops.mojo `_run_m2`), which leaves them as

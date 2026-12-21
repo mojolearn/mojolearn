@@ -1,0 +1,64 @@
+diff --git b/mamba/host/gen/ssd_minimal.mojo a/mamba/host/gen/ssd_minimal.mojo
+index 43546a1a42..f88271a329 100644
+--- b/mamba/host/gen/ssd_minimal.mojo
++++ a/mamba/host/gen/ssd_minimal.mojo
+@@ -435,15 +435,8 @@ comptime M2_CS_IC = 32
+ # (~/mojolearn-evidence/ab-outcome-3/o3-nmlp/promote-quality.txt). AMD not measured (NVIDIA-only campaign,
+ # AGENTS.md part 8); mamba2-infer not timed. No bits change on any column (WHY NO BIT MOVES above; the digests
+ # are equal). The host column, the CPU column, the sabotage arms and a column whose shared-memory page does not
+-# fit keep the cell kernels, which compute the same words; the on-define is refused
+-# (core/experiment_guards_neural.mojo).
+-# OLD PATH SWITCH DELETED 2026-11-24 (lane ab-outcome-4): A/B nvc-ab-20261124T182912Z-977cc8 (NVIDIA L40S, wheel
+-# 71db45de5d, job nvc1-0004, one scored run per arm): `-D MOJOLEARN_IDN_SSD_OCCUPANCY_OFF` (the cell kernels on every
+-# device column) was slower: neural/mamba2-forward full 2.27 -> 3.41 ms (1.50, 1 cell; the mamba2-infer row produced
+-# no cell). The occupancy kernels are the only device-column form; the cell kernels stay only for the columns above
+-# that cannot run them (host, CPU, sabotage arms, a page that does not fit). AMD not measured (NVIDIA-only campaign).
+-# TOMBSTONE: MOJOLEARN_IDN_SSD_OCCUPANCY_OFF (old path slower: NV L40S mamba2-forward 2.27 -> 3.41 ms, 1.50) deleted 2026-11-24 by lane/ab-outcome-4; code recoverable at 48302d20f6.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_SSD_OCCUPANCY_OFF.ab-outcome-4.patch
++# fit keep the cell kernels, which compute the same words. `-D MOJOLEARN_IDN_SSD_OCCUPANCY_OFF` keeps the cell
++# kernels on every device column (the old default); the on-define is refused (core/experiment_guards_neural.mojo).
+ # ===========================================================================
+ comptime IDN_SSD_OCCUPANCY = False
+ #: S12 tile side: 16 x 16 = 256 threads, 8 NVIDIA warps or 4 AMD
+diff --git b/mamba/impl/modules/ssd_minimal.mojo a/mamba/impl/modules/ssd_minimal.mojo
+index ce93c96951..5dfd232eb5 100644
+--- b/mamba/impl/modules/ssd_minimal.mojo
++++ a/mamba/impl/modules/ssd_minimal.mojo
+@@ -433,18 +433,12 @@ comptime M2_CS_IC = 32
+ # (~/mojolearn-evidence/ab-outcome-3/o3-nmlp/promote-quality.txt). AMD not measured (NVIDIA-only campaign,
+ # AGENTS.md part 8); mamba2-infer not timed. No bits change on any column (WHY NO BIT MOVES above; the digests
+ # are equal). The host column, the CPU column, the sabotage arms and a column whose shared-memory page does not
+-# fit keep the cell kernels, which compute the same words; the on-define is refused
+-# (core/experiment_guards_neural.mojo).
+-# OLD PATH SWITCH DELETED 2026-11-24 (lane ab-outcome-4): A/B nvc-ab-20261124T182912Z-977cc8 (NVIDIA L40S, wheel
+-# 71db45de5d, job nvc1-0004, one scored run per arm): `-D MOJOLEARN_IDN_SSD_OCCUPANCY_OFF` (the cell kernels on every
+-# device column) was slower: neural/mamba2-forward full 2.27 -> 3.41 ms (1.50, 1 cell; the mamba2-infer row produced
+-# no cell). The occupancy kernels are the only device-column form; the cell kernels stay only for the columns above
+-# that cannot run them (host, CPU, sabotage arms, a page that does not fit). AMD not measured (NVIDIA-only campaign).
+-# TOMBSTONE: MOJOLEARN_IDN_SSD_OCCUPANCY_OFF (old path slower: NV L40S mamba2-forward 2.27 -> 3.41 ms, 1.50) deleted 2026-11-24 by lane/ab-outcome-4; code recoverable at 48302d20f6.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_SSD_OCCUPANCY_OFF.ab-outcome-4.patch
++# fit keep the cell kernels, which compute the same words. `-D MOJOLEARN_IDN_SSD_OCCUPANCY_OFF` keeps the cell
++# kernels on every device column (the old default); the on-define is refused (core/experiment_guards_neural.mojo).
+ # ===========================================================================
+ comptime IDN_SSD_OCCUPANCY = (
+     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
++    and not is_defined["MOJOLEARN_IDN_SSD_OCCUPANCY_OFF"]()
+     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
+     and not SSD_ANY_SABOTAGE
+     and not SAB_2712_UNBOUNDED
+diff --git b/tools/mamba_host_gen.py a/tools/mamba_host_gen.py
+index e2e67dbcbd..542d287c8a 100644
+--- b/tools/mamba_host_gen.py
++++ a/tools/mamba_host_gen.py
+@@ -154,9 +154,8 @@ SUBSTITUTIONS = (
+     # and shared-tile S10/S12/S18 arms are device-only; the host column keeps
+     # the cell kernels (the same chains, the same bits). Restored 2026-11-15
+     # with the arm (lane restore-run-arms-neural). Promoted to the device
+-    # default 2026-11-24 (lane o3-nmlp of ab-outcome-3; its old-path switch
+-    # MOJOLEARN_IDN_SSD_OCCUPANCY_OFF was slower, 1.50, and was deleted by lane
+-    # ab-outcome-4 the same day): the host column still
++    # default 2026-11-24 (lane o3-nmlp of ab-outcome-3; the old cell kernels on
++    # the device are -D MOJOLEARN_IDN_SSD_OCCUPANCY_OFF): the host column still
+     # has no shared memory and keeps the cell kernels, which compute the same
+     # words (L40S A/B: equal digests, 0.0 against the host column).
+     ("mamba/impl/modules/ssd_minimal.mojo",

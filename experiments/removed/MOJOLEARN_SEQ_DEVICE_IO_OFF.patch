@@ -1,0 +1,178 @@
+diff --git a/bindings/sequence_device_native_pack.mojo b/bindings/sequence_device_native_pack.mojo
+index 10cbda47b0..b7e5da675d 100644
+--- a/bindings/sequence_device_native_pack.mojo
++++ b/bindings/sequence_device_native_pack.mojo
+@@ -219,8 +219,8 @@ def sequence_device_operation(operation: Int, owner: PythonObject, values: Pytho
+             if operation == OPTIMIZER_OPN_SEQDEV_TO and seq_device(source, context):
+                 return source
+             var input = seq_device_input(source, operation == OPTIMIZER_OPN_SEQDEV_TO, context, buffer_pins)
+-            # TOMBSTONE: MOJOLEARN_SEQ_DEVICE_IO_OFF (env; removed: plumbing, the same kernels on host arrays vs resident tensors, rule 2026-11-22) deleted 2026-11-23 by lane/ab-owners; code recoverable at d125cb97c7.
+-            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
++            if operation == OPTIMIZER_OPN_SEQDEV_TO and Bool(py=py_item(context, nk[].k_sequence_device_io_off)):
++                return input
+             var selected = seq_binding(mode, context, PythonObject(None)) if operation == OPTIMIZER_OPN_SEQDEV_TO else seq_binding(mode, context, values[0])
+             var entries = seq_device_entries(py_item(selected, nk[].k_module), context, operation != OPTIMIZER_OPN_SEQDEV_TO)
+             if entries is None:
+diff --git a/bindings/sequence_keys_unpack.mojo b/bindings/sequence_keys_unpack.mojo
+index b90a47f30c..30362f40a9 100644
+--- a/bindings/sequence_keys_unpack.mojo
++++ b/bindings/sequence_keys_unpack.mojo
+@@ -135,6 +135,7 @@ struct SequenceKeys(Defaultable, Movable):
+     var k_sequence_bindings: PythonObject
+     var k_sequence_device_class: PythonObject
+     var k_sequence_device_getters: PythonObject
++    var k_sequence_device_io_off: PythonObject
+     var k_sequence_device_setters: PythonObject
+     var k_sequence_dtype_classes: PythonObject
+     var k_sequence_dtype_compact: PythonObject
+@@ -302,6 +303,7 @@ struct SequenceKeys(Defaultable, Movable):
+         self.k_sequence_bindings = PythonObject(None)
+         self.k_sequence_device_class = PythonObject(None)
+         self.k_sequence_device_getters = PythonObject(None)
++        self.k_sequence_device_io_off = PythonObject(None)
+         self.k_sequence_device_setters = PythonObject(None)
+         self.k_sequence_dtype_classes = PythonObject(None)
+         self.k_sequence_dtype_compact = PythonObject(None)
+@@ -473,6 +475,7 @@ def _sequence_keys_fill(nk: UnsafePointer[SequenceKeys, MutUntrackedOrigin]) rai
+     nk[].k_sequence_bindings = py_key("sequence_bindings")
+     nk[].k_sequence_device_class = py_key("sequence_device_class")
+     nk[].k_sequence_device_getters = py_key("sequence_device_getters")
++    nk[].k_sequence_device_io_off = py_key("sequence_device_io_off")
+     nk[].k_sequence_device_setters = py_key("sequence_device_setters")
+     nk[].k_sequence_dtype_classes = py_key("sequence_dtype_classes")
+     nk[].k_sequence_dtype_compact = py_key("sequence_dtype_compact")
+diff --git a/bindings/sequence_layers_native_door.mojo b/bindings/sequence_layers_native_door.mojo
+index a32b784694..79ea3a41ee 100644
+--- a/bindings/sequence_layers_native_door.mojo
++++ b/bindings/sequence_layers_native_door.mojo
+@@ -187,8 +187,10 @@ def _ln_device_entries(fields: PythonObject, context: PythonObject) raises -> Py
+     var nk = sequence_keys()
+     # TOMBSTONE: MOJOLEARN_LN_CLASS_DEVICE_IO_OFF (env; removed: decided A/B, post-merge 2026-10-10 NV 0.96 / AMD 1.03, noise = loser) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LN_CLASS_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
+-    # TOMBSTONE: MOJOLEARN_SEQ_DEVICE_IO_OFF (env; removed: plumbing, the same kernels on host arrays vs resident tensors, rule 2026-11-22) deleted 2026-11-23 by lane/ab-owners; code recoverable at d125cb97c7.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
++    # The sequence binding's own before arm (MOJOLEARN_SEQ_DEVICE_IO_OFF, python/mojolearn/_native_optimizer_bridge.py)
++    # still turns the class's device I/O off: the same one context read as before, now its key.
++    if Bool(py=py_item(context, nk[].k_sequence_device_io_off)):
++        return PythonObject(None)
+     try:
+         var entries = seq_binding(py_get(fields, nk[].k_numeric_mode), context, PythonObject(None))
+         # The image's route word (bindings/sequence_ops_door.mojo); was five
+diff --git a/bindings/sequence_moe_native_door.mojo b/bindings/sequence_moe_native_door.mojo
+index a511233214..092df06b41 100644
+--- a/bindings/sequence_moe_native_door.mojo
++++ b/bindings/sequence_moe_native_door.mojo
+@@ -538,9 +538,7 @@ def sequence_moe_operation(operation: Int, owner: PythonObject, values: PythonOb
+                 return value
+             value = snapshot.host(context)
+         var input = MoEBuffer(value, context, False, False, True)
+-        # TOMBSTONE: MOJOLEARN_SEQ_DEVICE_IO_OFF (env; removed: plumbing, the same kernels on host arrays vs resident tensors, rule 2026-11-22) deleted 2026-11-23 by lane/ab-owners; code recoverable at d125cb97c7.
+-        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
+-        if not seq_ops_device(entries):
++        if not seq_ops_device(entries) or Bool(py=py_item(context, nk[].k_sequence_device_io_off)):
+             return input.array
+         var result = _new(entries, input.shape, context)
+         if input.count > 0:
+diff --git a/python/mojolearn/_native_optimizer_bridge.py b/python/mojolearn/_native_optimizer_bridge.py
+index 399fb74b46..7e0063422d 100644
+--- a/python/mojolearn/_native_optimizer_bridge.py
++++ b/python/mojolearn/_native_optimizer_bridge.py
+@@ -227,8 +227,7 @@ def connect_sequence_device(training, device):
+         except (ImportError, AttributeError, TypeError, ValueError, RuntimeError, NotImplementedError):
+             pass  # Unavailable optional owners are refused by their public loader.
+     context["sequence_extra_bindings"] = tuple(extra)
+-    # TOMBSTONE: MOJOLEARN_SEQ_DEVICE_IO_OFF (env; removed: plumbing, the same kernels on host arrays vs resident tensors, rule 2026-11-22) deleted 2026-11-23 by lane/ab-owners; code recoverable at d125cb97c7.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
++    context["sequence_device_io_off"] = device._DEVICE_IO_OFF
+     return training._OPT_NATIVE, context
+ 
+ 
+diff --git a/python/mojolearn/_x_sequence_device.py b/python/mojolearn/_x_sequence_device.py
+index e9dca91c53..36a78c2320 100644
+--- a/python/mojolearn/_x_sequence_device.py
++++ b/python/mojolearn/_x_sequence_device.py
+@@ -22,8 +22,10 @@ Glue only: argument checks, handles and shapes; no arithmetic on data."""
+ from ._training_impl import _OPT_NATIVE as _SEQ_NATIVE, _OPT_CONTEXT as _SEQ_CONTEXT
+ 
+ _BINDING = "_mojolearn_x_sequence"
+-# TOMBSTONE: MOJOLEARN_SEQ_DEVICE_IO_OFF (env; removed: plumbing, the same kernels on host arrays vs resident tensors, rule 2026-11-22) deleted 2026-11-23 by lane/ab-owners; code recoverable at d125cb97c7.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SEQ_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
++#: the before arm of the A/B (as x_cnn's MOJOLEARN_XCNN_DEVICE_IO_OFF):
++#: `to_device` returns the host array, so every call takes the host-array
++#: entries again
++_DEVICE_IO_OFF = __import__("os").environ.get("MOJOLEARN_SEQ_DEVICE_IO_OFF", "") == "1"
+ _ENTRIES = ("seq_tensor_alloc", "seq_tensor_free", "seq_tensor_upload", "seq_tensor_download")
+ 
+ 
+diff --git a/python/mojolearn/_x_sequence_norm.py b/python/mojolearn/_x_sequence_norm.py
+index 3b78a1f4f7..18899eb270 100644
+--- a/python/mojolearn/_x_sequence_norm.py
++++ b/python/mojolearn/_x_sequence_norm.py
+@@ -23,7 +23,9 @@ Lane layernorm-idn N3 (2026-10-09), two waste removals, the one form:
+     `layer_norm_dev` instead of the host-array entry (which, at an M x D
+     activation of 67 MB, uploads x, downloads y, then uploads x and dy and
+     downloads dx again per fit, plus two page-faulted zero fills). Nothing
+-    changes for a host-array x.
++    changes for a host-array x. `MOJOLEARN_SEQ_DEVICE_IO_OFF=1` (the sequence
++    binding's before arm) makes the class report no device I/O and `to_device`
++    return the host array.
+   * Kept stats: a resident forward stores its row mean and rstd in two
+     M-float resident tensors the layer keeps, and `backward` hands them
+     back so the device entry skips its forward recompute (one M x D launch
+diff --git a/tools/bench_board_algos.py b/tools/bench_board_algos.py
+index 7c64f6820e..7406f95336 100644
+--- a/tools/bench_board_algos.py
++++ b/tools/bench_board_algos.py
+@@ -5792,8 +5792,8 @@ def _build_layer(lane, arm, D):
+             info["weights_loaded"] = info["output_comparable"] = True
+             dyh = {}
+             # lane gap-neural-io: x (and dy, on the first fit) on the device before the clock,
+-            # y and dx left there, as the torch arm's tensors (MOJOLEARN_SEQ_DEVICE_IO_OFF deleted
+-            # 2026-11-23, lane ab-owners). y is read back in outputs(), outside the clock.
++            # y and dx left there, as the torch arm's tensors (MOJOLEARN_SEQ_DEVICE_IO_OFF=1 keeps
++            # host arrays: the before arm). y is read back in outputs(), outside the clock.
+             from mojolearn._x_sequence_device import to_device as seq_to_dev
+             x = seq_to_dev(x)
+             on_dev = getattr(x, "_device_tensor", False)
+@@ -5823,9 +5823,11 @@ def _build_layer(lane, arm, D):
+             dyh = {}
+             # lane gap-neural-io: y, dy and the (V, d) gradient stay on the device, as the torch
+             # arm's tensors (dy goes up on the first fit, as torch's `.to(dev)`); y is read back in
+-            # outputs(), outside the clock. A binding without the device entries keeps host arrays
+-            # (MOJOLEARN_SEQ_DEVICE_IO_OFF deleted 2026-11-23, lane ab-owners).
+-            dev_io = getattr(layer, "_device_io", False)
++            # outputs(), outside the clock. A binding without the device entries, or
++            # MOJOLEARN_SEQ_DEVICE_IO_OFF=1 (the before arm), keeps host arrays.
++            import os as _os
++            dev_io = (getattr(layer, "_device_io", False)
++                      and _os.environ.get("MOJOLEARN_SEQ_DEVICE_IO_OFF", "") != "1")
+             if dev_io:
+                 # board-smoke-3 (2026-11-16): the probe is the public `to_device` on one float,
+                 # outside the clock; it refuses (RuntimeError) on a binding without the device
+@@ -5948,7 +5950,7 @@ def _build_layer(lane, arm, D):
+         # lane layernorm-idn: a layer with its own `to_device` (the sequence LayerNorm, whose
+         # resident tensors live on the sequence binding, not the CNN one) uploads through it, so
+         # the lane races what a user who puts x on the device gets (the `layer_norm_dev` entry);
+-        # its before arms MOJOLEARN_LN_CLASS_DEVICE_IO_OFF and MOJOLEARN_SEQ_DEVICE_IO_OFF were deleted 2026-11-23.
++        # MOJOLEARN_SEQ_DEVICE_IO_OFF=1 is its before arm (MOJOLEARN_LN_CLASS_DEVICE_IO_OFF deleted 2026-11-23).
+         to_dev = None
+         if getattr(layer, "_seq_device_io", False) and probe_light:
+             # smoke-fixes (2026-10-14): the probe never runs the block, so x is not uploaded (the timed worker
+@@ -5958,7 +5960,7 @@ def _build_layer(lane, arm, D):
+         elif getattr(layer, "_seq_device_io", False):
+             # lane neural-io-2: a sequence-binding layer (MoEBlock) takes x as a resident
+             # SequenceDeviceTensor and returns y as one (read back in outputs(), outside the
+-            # clock).
++            # clock). MOJOLEARN_SEQ_DEVICE_IO_OFF=1 keeps the host-array entry (the before arm).
+             to_dev = layer.to_device
+             x = to_dev(x)
+             if getattr(x, "_device_tensor", False):
+@@ -6224,7 +6226,7 @@ def _build_optim(lane, arm, D):
+         # lane gap-neural-io: the gradients on the device before the clock and the parameter
+         # uploaded inside it and left there, as the torch arm (`p0.to(dev)` in fit, `g_dev`
+         # outside it); read back in the outputs, outside the clock. The optimizers without the
+-        # device step keep host arrays.
++        # device step, or MOJOLEARN_SEQ_DEVICE_IO_OFF=1 (the before arm), keep host arrays.
+         to_dev = None
+         grads_run = grads
+         resident = False

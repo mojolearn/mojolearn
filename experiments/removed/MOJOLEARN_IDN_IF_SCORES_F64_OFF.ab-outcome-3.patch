@@ -1,0 +1,39 @@
+diff --git b/bindings/iforest_public_lifecycle_pack.mojo a/bindings/iforest_public_lifecycle_pack.mojo
+index 786333a7fa..0e5a3e1a02 100644
+--- b/bindings/iforest_public_lifecycle_pack.mojo
++++ a/bindings/iforest_public_lifecycle_pack.mojo
+@@ -182,9 +182,8 @@ def iforest_public_operation(model: PythonObject, operation: String, args: Pytho
+         estimator_fit_complete(model, source, False, context)
+     # Preserve internal Float32 arrays; public outlier scores widen even when
+     # the optional NumPy output view is unavailable. The float32 scores of a
+-    # binary without iforest_scores_f64 (the CPU column, Apple) are widened by
+-    # one parallel cast (MOJOLEARN_IDN_IF_SCORES_F64_OFF, which forced it on the
+-    # GPU columns, was deleted 2026-11-24, lane ab-outcome-3; docs/TOMBSTONES.md),
++    # binary without iforest_scores_f64 (the CPU column, Apple,
++    # -D MOJOLEARN_IDN_IF_SCORES_F64_OFF) are widened by one parallel cast,
+     # whatever container the route returned (the CPU column's scores reached
+     # the public caller as float32, smoke 2026-11-15); float64 scores are
+     # returned as they are.
+diff --git b/isolation_forest/impl/isolation_forest.mojo a/isolation_forest/impl/isolation_forest.mojo
+index e20405304b..7dfc37f982 100644
+--- b/isolation_forest/impl/isolation_forest.mojo
++++ a/isolation_forest/impl/isolation_forest.mojo
+@@ -827,14 +827,10 @@ def if_score_epilogue_kernel(
+ # float32 host buffer, no cast pass. BITS UNCHANGED: the value is the same
+ # float32 `-paper` (minus the float32 offset) as if_score_epilogue_kernel,
+ # widened exactly to float64, which is what the host cast wrote.
+-# Not on Apple (Metal has no float64): there, and on the CPU column, the
+-# float32 download plus the door's cast stays (the only use of that form).
+-# A/B nvc-ab-20261124T115722Z-d8f8b2 (NVIDIA L40S, wheel 4519097d380a, job
+-# nvc1-0003): the float32 download + cast was 6 cells median 1.06, iforest
+-# taxi infer 4.99 -> 7.63 ms (1.53) and 2.83 -> 5.30 ms (1.88) slower.
+-# TOMBSTONE: MOJOLEARN_IDN_IF_SCORES_F64_OFF (old path, LOSER: NV L40S 6 cells, median 1.06, iforest taxi infer 1.53 / 1.88 slower) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at e4f3c40fa0.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_IF_SCORES_F64_OFF.ab-outcome-3.patch
+-comptime IDN_IF_SCORES_F64 = not TARGET_HAS_APPLE_GPU
++# Not on Apple (Metal has no float64). `-D MOJOLEARN_IDN_IF_SCORES_F64_OFF`
++# restores the float32 download plus the door's cast (the B arm of the owed
++# A/B, bench/results/paper_compare/owed-pre0867.json).
++comptime IDN_IF_SCORES_F64 = not TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_IDN_IF_SCORES_F64_OFF"]()
+ 
+ 
+ def if_score_epilogue_f64_kernel(

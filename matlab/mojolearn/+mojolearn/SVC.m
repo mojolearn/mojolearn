@@ -42,7 +42,7 @@ classdef SVC < mojolearn.Model
         probA_  % Platt sigmoid slope per class pair, when probability=True.
         probB_  % Platt sigmoid offset per class pair, when probability=True.
         n_gamma  % The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). Its core name is `_gamma`.
-        fit_status_  % 0 when the fit succeeded (a failed fit raises).
+        fit_status_  % 1 when `max_iter` is positive and a class pair's solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
         shape_fit_  % The shape (n_samples, n_features) of the training X.
         class_weight_  % The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None.
         n_features_in_  % Number of features seen during fit.

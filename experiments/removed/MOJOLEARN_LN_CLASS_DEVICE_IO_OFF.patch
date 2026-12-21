@@ -1,0 +1,147 @@
+diff --git a/bindings/sequence_keys_unpack.mojo b/bindings/sequence_keys_unpack.mojo
+index 30362f40a9..48e575130d 100644
+--- a/bindings/sequence_keys_unpack.mojo
++++ b/bindings/sequence_keys_unpack.mojo
+@@ -127,6 +127,8 @@ struct SequenceKeys(Defaultable, Movable):
+     var k_seq_tensor_free: PythonObject
+     var k_seq_tensor_upload: PythonObject
+     var k_sequence_ops_route: PythonObject
++    var k_seqln_class_device_io_off: PythonObject
++    var k_seqln_keep_stats_off: PythonObject
+     var k_seqln_layout: PythonObject
+     var k_seqmoe_layout: PythonObject
+     var k_seqmoe_urandom: PythonObject
+@@ -295,6 +297,8 @@ struct SequenceKeys(Defaultable, Movable):
+         self.k_seq_tensor_free = PythonObject(None)
+         self.k_seq_tensor_upload = PythonObject(None)
+         self.k_sequence_ops_route = PythonObject(None)
++        self.k_seqln_class_device_io_off = PythonObject(None)
++        self.k_seqln_keep_stats_off = PythonObject(None)
+         self.k_seqln_layout = PythonObject(None)
+         self.k_seqmoe_layout = PythonObject(None)
+         self.k_seqmoe_urandom = PythonObject(None)
+@@ -467,6 +471,8 @@ def _sequence_keys_fill(nk: UnsafePointer[SequenceKeys, MutUntrackedOrigin]) rai
+     nk[].k_seq_tensor_free = py_key("seq_tensor_free")
+     nk[].k_seq_tensor_upload = py_key("seq_tensor_upload")
+     nk[].k_sequence_ops_route = py_key("sequence_ops_route")
++    nk[].k_seqln_class_device_io_off = py_key("seqln_class_device_io_off")
++    nk[].k_seqln_keep_stats_off = py_key("seqln_keep_stats_off")
+     nk[].k_seqln_layout = py_key("seqln_layout")
+     nk[].k_seqmoe_layout = py_key("seqmoe_layout")
+     nk[].k_seqmoe_urandom = py_key("seqmoe_urandom")
+diff --git a/bindings/sequence_layers_native_door.mojo b/bindings/sequence_layers_native_door.mojo
+index 79ea3a41ee..1fa547125f 100644
+--- a/bindings/sequence_layers_native_door.mojo
++++ b/bindings/sequence_layers_native_door.mojo
+@@ -185,11 +185,7 @@ def _ln_class_admit(cls: PythonObject, layout: PythonObject, b: PythonObject) ra
+ 
+ def _ln_device_entries(fields: PythonObject, context: PythonObject) raises -> PythonObject:
+     var nk = sequence_keys()
+-    # TOMBSTONE: MOJOLEARN_LN_CLASS_DEVICE_IO_OFF (env; removed: decided A/B, post-merge 2026-10-10 NV 0.96 / AMD 1.03, noise = loser) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LN_CLASS_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
+-    # The sequence binding's own before arm (MOJOLEARN_SEQ_DEVICE_IO_OFF, python/mojolearn/_native_optimizer_bridge.py)
+-    # still turns the class's device I/O off: the same one context read as before, now its key.
+-    if Bool(py=py_item(context, nk[].k_sequence_device_io_off)):
++    if Bool(py=py_item(context, nk[].k_seqln_class_device_io_off)):
+         return PythonObject(None)
+     try:
+         var entries = seq_binding(py_get(fields, nk[].k_numeric_mode), context, PythonObject(None))
+@@ -486,9 +482,7 @@ def sequence_layer_norm(operation: Int, owner: PythonObject, values: PythonObjec
+     if not same:
+         raise Error("ValueError: LayerNorm input trailing shape differs from normalized_shape")
+     var stats = PythonObject(None)
+-    # TOMBSTONE: MOJOLEARN_LN_KEEP_STATS_OFF (env; removed: decided A/B, post-merge 2026-10-10 NV 0.95 / AMD 1.07, neutral = loser) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LN_KEEP_STATS_OFF.patch; record in docs/TOMBSTONES.md.
+-    var keep_stats = input.device
++    var keep_stats = input.device and not Bool(py=py_item(context, nk[].k_seqln_keep_stats_off))
+     # Row N162: the kept stats are made inside the forward's one call
+     # (`_run`, alloc_stats) and published after it. Every device image serves
+     # that form (`_run` refuses an image without device LayerNorm), so the
+diff --git a/python/mojolearn/_x_sequence_norm.py b/python/mojolearn/_x_sequence_norm.py
+index 18899eb270..4cbb451178 100644
+--- a/python/mojolearn/_x_sequence_norm.py
++++ b/python/mojolearn/_x_sequence_norm.py
+@@ -15,7 +15,7 @@ reads dy there (a host dy is uploaded once) and returns dx as one; only the
+ D-float weight, bias and their gradients cross the bus
+ (`sequence/layernorm_dev.mojo`, the same launches on the same values).
+ 
+-Lane layernorm-idn N3 (2026-10-09), two waste removals, the one form:
++Lane layernorm-idn N3 (2026-10-09), two waste removals, both default ON:
+   * `LayerNorm` is a device-I/O layer: `LayerNorm._device_io` is True on a
+     binding with the resident entries and `LayerNorm.to_device(a)` uploads
+     once (`_x_sequence_device.to_device`), so a caller (the board's layer
+@@ -23,28 +23,33 @@ Lane layernorm-idn N3 (2026-10-09), two waste removals, the one form:
+     `layer_norm_dev` instead of the host-array entry (which, at an M x D
+     activation of 67 MB, uploads x, downloads y, then uploads x and dy and
+     downloads dx again per fit, plus two page-faulted zero fills). Nothing
+-    changes for a host-array x. `MOJOLEARN_SEQ_DEVICE_IO_OFF=1` (the sequence
+-    binding's before arm) makes the class report no device I/O and `to_device`
+-    return the host array.
++    changes for a host-array x. `MOJOLEARN_LN_CLASS_DEVICE_IO_OFF=1` (or
++    `MOJOLEARN_SEQ_DEVICE_IO_OFF=1`) is the before arm: the class reports no device I/O and `to_device` returns
++    the host array.
+   * Kept stats: a resident forward stores its row mean and rstd in two
+     M-float resident tensors the layer keeps, and `backward` hands them
+     back so the device entry skips its forward recompute (one M x D launch
+     and an M x D scratch fewer). The words are the forward's own stores:
+-    no bit moves.
++    no bit moves. `MOJOLEARN_LN_KEEP_STATS_OFF=1` is the
++    before arm (the backward recomputes).
+   * The host-array path's y and dx outputs are `np.empty`: the binding
+     downloads every element, so the +0.0 fill was two 67 MB passes of
+     waste per fit (no bits: every word is overwritten). dweight / dbias
+     stay zero-filled (written only when weight / bias are given)."""
++import os as _os
++
+ from ._optional_numpy import require_numpy
+ np = require_numpy('_x_sequence_norm')
+ 
+ from . import _x_sequence_device as _sequence_device  # glue: connect native tensor storage
+ from ._training_impl import _OPT_NATIVE as _SEQ_NATIVE, _OPT_CONTEXT as _SEQ_CONTEXT
+ 
+-# TOMBSTONE: MOJOLEARN_LN_CLASS_DEVICE_IO_OFF (env; removed: decided A/B, post-merge 2026-10-10 NV 0.96 / AMD 1.03, neutral = noise = loser) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LN_CLASS_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_LN_KEEP_STATS_OFF (env; removed: decided A/B, post-merge 2026-10-10 NV 0.95 / AMD 1.07, neutral = loser) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
+-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LN_KEEP_STATS_OFF.patch; record in docs/TOMBSTONES.md.
++#: the before arm of the class device-I/O switch (see the module docstring)
++_CLASS_DEVICE_IO_OFF = (_os.environ.get("MOJOLEARN_LN_CLASS_DEVICE_IO_OFF", "") == "1"
++                        or _os.environ.get("MOJOLEARN_SEQ_DEVICE_IO_OFF", "") == "1")
++#: the before arm of the kept-stats switch: the backward recomputes the forward
++_KEEP_STATS_OFF = _os.environ.get("MOJOLEARN_LN_KEEP_STATS_OFF", "") == "1"
++_SEQ_CONTEXT["seqln_keep_stats_off"] = _KEEP_STATS_OFF  # glue: the native forward reads the before-arm switch
+ 
+ 
+ # The former private NumPy runners are superseded by the native owner.
+@@ -242,3 +247,4 @@ _ln_descriptor = next(row["__dict__"] for row in _ln_rows if "__dict__" in row)
+ _ln_hooks = tuple((base, name, row.get(name)) for base, row in zip(_ln_mro, _ln_rows)
+                   for name in ("__getattribute__", "__getattr__", "__setattr__", "__dict__"))  # glue: fixed native storage hooks
+ _SEQ_CONTEXT["seqln_layout"] = (LayerNorm, _ln_mro, _ln_descriptor.__get__, _ln_hooks)
++_SEQ_CONTEXT["seqln_class_device_io_off"] = _CLASS_DEVICE_IO_OFF
+diff --git a/sequence/layernorm_dev.mojo b/sequence/layernorm_dev.mojo
+index 8a2baa242c..f1cfe42d7b 100644
+--- a/sequence/layernorm_dev.mojo
++++ b/sequence/layernorm_dev.mojo
+@@ -34,8 +34,8 @@ def layer_norm_dev(handles: List[Int], addrs: List[Int], ip: List[Int],
+     when present, dweight / dbias, and y only when a y handle is passed.
+     Returns M * D.
+ 
+-    Kept stats (lane layernorm-idn N3, 2026-10-09; every resident LayerNorm
+-    forward keeps them, the env before arm was deleted 2026-11-23): with six handles and
++    Kept stats (lane layernorm-idn N3, 2026-10-09; the Python shell's
++    `MOJOLEARN_LN_KEEP_STATS_OFF=1` is the before arm): with six handles and
+     ip[5] = 1 the forward stores the row mean and rstd into the two M-float
+     tensors, and a backward READS them instead of recomputing the whole
+     forward (one OP_LN_FWD launch over M x D plus an M x D scratch y fewer
+diff --git a/tools/bench_board_algos.py b/tools/bench_board_algos.py
+index 7406f95336..96967969a6 100644
+--- a/tools/bench_board_algos.py
++++ b/tools/bench_board_algos.py
+@@ -5950,7 +5950,7 @@ def _build_layer(lane, arm, D):
+         # lane layernorm-idn: a layer with its own `to_device` (the sequence LayerNorm, whose
+         # resident tensors live on the sequence binding, not the CNN one) uploads through it, so
+         # the lane races what a user who puts x on the device gets (the `layer_norm_dev` entry);
+-        # MOJOLEARN_SEQ_DEVICE_IO_OFF=1 is its before arm (MOJOLEARN_LN_CLASS_DEVICE_IO_OFF deleted 2026-11-23).
++        # MOJOLEARN_LN_CLASS_DEVICE_IO_OFF=1 (or MOJOLEARN_SEQ_DEVICE_IO_OFF=1) is its before arm.
+         to_dev = None
+         if getattr(layer, "_seq_device_io", False) and probe_light:
+             # smoke-fixes (2026-10-14): the probe never runs the block, so x is not uploaded (the timed worker

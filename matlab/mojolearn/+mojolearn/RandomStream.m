@@ -137,18 +137,17 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = beta(obj, varargin)
-            %BETA  The Python method beta (keywords: a, b, size). Beta draws with shape parameters `a` and `b` from the stream, float32 in the shape `size` (size None: the broadcast shape of a and b, one value when both are scalars). a and b are scalars or arrays of at most two dimensions, broadcast against each other and against size as NumPy broadcasts them. The stream is Mojolearn's own counter-based stream, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, only the distribution. A draw is Ga / (Ga + Gb) of two gamma draws, formed from their logarithms so that small a and b never give 0 / 0. Raises ValueError 'a <= 0' or 'b <= 0' as NumPy does, and for a parameter that is not finite in float32.
-            %   a: Alpha, positive: a scalar or an array of at most two dimensions (float|array, required).
-            %   b: Beta, positive: a scalar or an array of at most two dimensions (float|array, required).
+            %BETA  The Python method beta (keywords: a, b, size). Beta draws with shape parameters `a` and `b` from the stream, float32 in the shape `size` (size None: the broadcast shape of a and b, one value when both are scalars). a and b are scalars or arrays of any number of dimensions, broadcast against each other and against size as NumPy broadcasts them. The stream is Mojolearn's own counter-based stream, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, only the distribution. A draw is Ga / (Ga + Gb) of two gamma draws, formed from their logarithms so that small a and b never give 0 / 0. Raises ValueError 'a <= 0' or 'b <= 0' as NumPy does, and for a parameter that is not finite in float32.
+            %   a: Alpha, positive: a scalar or an array (float|array, required).
+            %   b: Beta, positive: a scalar or an array (float|array, required).
             %   size: Output shape. None: the broadcast shape of a and b (int|tuple|None, default null).
             %   Returns values: The draws, float32 in the output shape; one value (a scalar in Python) when it is empty.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('beta', varargin{:});
         end
 
         function varargout = binomial(obj, varargin)
-            %BINOMIAL  The Python method binomial (keywords: n, p, size). Binomial draws of `n` trials with success probability `p` from the stream, int64 in the shape `size` (size None: the broadcast shape of n and p). n (truncated to an integer, as NumPy converts it) and p are scalars or arrays of at most two dimensions, broadcast as NumPy broadcasts them. Draws use inversion of the distribution function when n min(p, 1 - p) is below 10 and Hormann's transformed rejection (BTRS) above, in float32 arithmetic, so n is at most 2**24 here (NumPy allows any int64) and p is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'p < 0, p > 1 or p is NaN' (an array: 'contains NaNs'), then 'n < 0'.
-            %   n: Number of trials, >= 0 and at most 2**24: a scalar or an array of at most two dimensions (int|array,
-            %     required).
+            %BINOMIAL  The Python method binomial (keywords: n, p, size). Binomial draws of `n` trials with success probability `p` from the stream, int64 in the shape `size` (size None: the broadcast shape of n and p). n (truncated to an integer, as NumPy converts it) and p are scalars or arrays of any number of dimensions, broadcast as NumPy broadcasts them. Draws use inversion of the distribution function when n min(p, 1 - p) is below 10 and Hormann's transformed rejection (BTRS) above, in float32 arithmetic, so n is at most 2**24 here (NumPy allows any int64) and p is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'p < 0, p > 1 or p is NaN' (an array: 'contains NaNs'), then 'n < 0'.
+            %   n: Number of trials, >= 0 and at most 2**24: a scalar or an array (int|array, required).
             %   p: Probability of success, in [0, 1] (float|array, required).
             %   size: Output shape. None: the broadcast shape of n and p (int|tuple|None, default null).
             %   Returns values: The counts, int64 in the output shape.
@@ -156,7 +155,7 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = poisson(obj, varargin)
-            %POISSON  The Python method poisson (keywords: lam, size). Poisson draws with mean `lam` from the stream, int64 in the shape `size` (size None: lam's shape). lam is a scalar or an array of at most two dimensions, broadcast against size as NumPy does. Draws use inversion of the distribution function for lam below 10 and Hormann's transformed rejection (PTRS, the method NumPy uses) above, in float32 arithmetic, so lam is at most 2**24 here (NumPy allows about 9.2e18) and is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'lam < 0 or lam is NaN' (an array: 'contains NaNs'), 'lam value too large'.
+            %POISSON  The Python method poisson (keywords: lam, size). Poisson draws with mean `lam` from the stream, int64 in the shape `size` (size None: lam's shape). lam is a scalar or an array of any number of dimensions, broadcast against size as NumPy does. Draws use inversion of the distribution function for lam below 10 and Hormann's transformed rejection (PTRS, the method NumPy uses) above, in float32 arithmetic, so lam is at most 2**24 here (NumPy allows about 9.2e18) and is rounded to float32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError as NumPy does: 'lam < 0 or lam is NaN' (an array: 'contains NaNs'), 'lam value too large'.
             %   lam: Expected number of events, >= 0 and at most 2**24 (float|array, default 1.0).
             %   size: Output shape. None: lam's shape (int|tuple|None, default null).
             %   Returns values: The counts, int64 in the output shape.
@@ -186,22 +185,23 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = choice(obj, varargin)
-            %CHOICE  The Python method choice (keywords: a, size, replace, p, axis, shuffle). A random sample from `a` (an int n means range(n); an array of at most two dimensions is sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With replace=True each element is drawn independently (with probabilities `p`, a one-dimensional sequence of a's length summing to one, else uniformly); with replace=False no element is drawn twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an array a returns its entries as float64 (NumPy keeps a's dtype: an integer array comes back as float64 here). shuffle is accepted: the sample without replacement is in random order either way. a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and IndexError in NumPy's words.
-            %   a: An int n (the sample is drawn from range(n)) or an array of at most two dimensions (int|array,
-            %     required).
+            %CHOICE  The Python method choice (keywords: a, size, replace, p, axis, shuffle). A random sample from `a` (an int n means range(n); an array of any number of dimensions is sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With replace=True each element is drawn independently (with probabilities `p`, a one-dimensional sequence of a's length summing to one, else uniformly); with replace=False no element is drawn twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an array a returns its entries in a's own element type, as NumPy does (integer, unsigned, bool, float32 and float64 arrays; a float16, bfloat16 or complex a raises TypeError). shuffle is accepted: the sample without replacement is in random order either way. a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and IndexError in NumPy's words.
+            %   a: An int n (the sample is drawn from range(n)) or an array, sampled along axis (int|array, required).
             %   size: Output shape (of the indices: an array a's other axis is kept) (int|tuple|None, default null).
             %   replace: Whether an element may be drawn more than once (bool, default true).
-            %   p: The probability of each entry of a, a one-dimensional sequence summing to one within float32's
-            %     tolerance (NumPy's atol for a float32 p, about 3.5e-4); each probability is resolved to float32's
-            %     2**-24, as the draw is float32. None: uniform (array|None, default null).
+            %   p: The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's
+            %     tolerance for p's element type (the square root of its machine epsilon, at least float64's: about
+            %     1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to float32's 2**-24, as the draw
+            %     is float32. None: uniform (array|None, default null).
             %   axis: The axis of an array a along which the sample is drawn (int, default 0).
             %   shuffle: Accepted; a sample without replacement is in random order either way (bool, default true).
-            %   Returns values: The sample: int64 indices for an int a, a's entries as float64 for an array a.
+            %   Returns values: The sample: int64 indices for an int a, a's entries in a's own element type for an array
+            %     a.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('choice', varargin{:});
         end
 
         function varargout = standard_t(obj, varargin)
-            %STANDARD_T  The Python method standard_t (keywords: df, size). Student's t draws with `df` degrees of freedom from the stream, float32 in the shape `size` (size None: df's shape). df is a scalar or an array of at most two dimensions, broadcast against size as NumPy does. A draw is NumPy's sqrt(df / 2) N / sqrt(G) with G a Gamma(df / 2) draw, formed from G's logarithm. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'df <= 0' as NumPy does, and for a df that is not finite in float32.
+            %STANDARD_T  The Python method standard_t (keywords: df, size). Student's t draws with `df` degrees of freedom from the stream, float32 in the shape `size` (size None: df's shape). df is a scalar or an array of any number of dimensions, broadcast against size as NumPy does. A draw is NumPy's sqrt(df / 2) N / sqrt(G) with G a Gamma(df / 2) draw, formed from G's logarithm. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'df <= 0' as NumPy does, and for a df that is not finite in float32.
             %   df: Degrees of freedom, positive (float|array, required).
             %   size: Output shape. None: df's shape (int|tuple|None, default null).
             %   Returns values: The draws, float32 in the output shape.
@@ -209,7 +209,7 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = lognormal(obj, varargin)
-            %LOGNORMAL  The Python method lognormal (keywords: mean, sigma, size). Log-normal draws from the stream: exp of a normal with mean `mean` and standard deviation `sigma`, float32 in the shape `size` (size None: the broadcast shape of mean and sigma). mean and sigma are scalars or arrays of at most two dimensions, broadcast as NumPy broadcasts them. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'sigma < 0' as NumPy does, and for a parameter that is not finite in float32.
+            %LOGNORMAL  The Python method lognormal (keywords: mean, sigma, size). Log-normal draws from the stream: exp of a normal with mean `mean` and standard deviation `sigma`, float32 in the shape `size` (size None: the broadcast shape of mean and sigma). mean and sigma are scalars or arrays of any number of dimensions, broadcast as NumPy broadcasts them. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError 'sigma < 0' as NumPy does, and for a parameter that is not finite in float32.
             %   mean: Mean of the underlying normal (float|array, default 0.0).
             %   sigma: Standard deviation of the underlying normal, non-negative (float|array, default 1.0).
             %   size: Output shape. None: the broadcast shape of mean and sigma (int|tuple|None, default null).
