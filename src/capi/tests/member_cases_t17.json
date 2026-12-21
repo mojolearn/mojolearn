@@ -47,6 +47,33 @@
      {"attribute": "fittedvalues", "on": "$loaded", "expect": [{"same_as": "$fv.fittedvalues"}]}
    ]},
 
+  {"name": "t17_ets_fittedvalues_ann_fixed_alpha",
+   "fixture": "ETS(model='ANN', damped=False, alpha=0.9999) on one series of 12 observations: simple exponential smoothing with the level smoothing fixed, so by the recursion each fitted value is the previous one moved by alpha of its residual, f[t+1] = f[t] + 0.9999 (y[t] - f[t]), within 1e-4 |y[t] - f[t]| <= 1e-3 of y[t] whatever the estimated initial level (worked by hand: the observations lie in [3, 10]); resid is y_ - fittedvalues; both refused before a fit; they need no predict, and a predict (which runs the same estimation) leaves them the same words",
+   "estimator": "ETS",
+   "construct": [{"param": "model", "kind": "str", "value": "ANN"}, {"param": "damped", "kind": "bool", "value": false}, {"param": "alpha", "kind": "float", "value": 0.9999}],
+   "calls": [
+     {"attribute": "fittedvalues", "refusal": {"contains": "has no attribute 'fittedvalues'"}},
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 1, "cols": 12, "data": [3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10]}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "fittedvalues", "as": "$fv", "expect": [{"count": 12}, {"at": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "same_as": "$y.y_", "ref_at": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "tolerance": 2e-3}]},
+     {"attribute": "resid", "expect": [{"count": 12, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues", "tolerance": 1e-5}]},
+     {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 3}]},
+     {"attribute": "fittedvalues", "expect": [{"same_as": "$fv.fittedvalues"}]}
+   ]},
+
+  {"name": "t17_ets_fittedvalues_seasonal",
+   "fixture": "ETS(season_length=4, model='AAA', damped=False) on two seasonal series of 24 observations (the first is the verify test identity.sequence-ets' first series): fittedvalues (2 x 24) finite, resid = y_ - fittedvalues, the same words after a predict",
+   "estimator": "ETS",
+   "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "model", "kind": "str", "value": "AAA"}, {"param": "damped", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 3.25, 2.5, 0.75, 2, 4.25, 3.5, 1.75, 3, 5.25, 4.5, 2.75, 4, 6.25, 5.5, 3.75, 5, 7.25, 6.5, 4.75, 6, 8.25, 7.5, 5.75, 22, 26.5, 25, 21.5, 24, 26, 24.5, 21, 23.5, 28, 24, 20.5, 23, 27.5, 26, 20, 22, 26.5, 25, 21.5, 24, 26, 24.5, 21]}]},
+     {"attribute": "y_", "as": "$y"},
+     {"attribute": "fittedvalues", "as": "$fv", "expect": [{"count": 48}, {"finite": true}]},
+     {"attribute": "resid", "expect": [{"count": 48, "same_as": "$y.y_", "ref_minus": "$fv.fittedvalues", "tolerance": 1e-4}]},
+     {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}]},
+     {"attribute": "fittedvalues", "expect": [{"same_as": "$fv.fittedvalues"}]}
+   ]},
+
   {"name": "t17_arima_fittedvalues_resid",
    "fixture": "ARIMA(order=(1, 0, 0), trend='c', maxiter=32) fitted on two series of 12 observations (series-major, one row each): fittedvalues_ is predict(start=0) (end None: the 12 in-sample steps of both series, series x steps), the same words; resid_ is y_ - fittedvalues_ within float32 rounding of the difference; both refused before a fit; a refit on other series makes them again",
    "estimator": "ARIMA",
