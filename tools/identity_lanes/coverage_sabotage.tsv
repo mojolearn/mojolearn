@@ -1,7 +1,7 @@
 # The release audit's fault-injection arms (lane verify-coverage-audit, 2026-10-21).
 # tools/ops/native_fault_runner.py reads this file (ARM_TABLE, lane_arms); its docstring is the contract.
 # One arm per line, TAB separated: arm, patch, bindings (build script names), side (cpu | gpu | cpu+gpu:
-# the side whose code carries the fault, tools/coverage_sabotage.py THE SIDES), lanes, why.
+# the side whose code carries the fault, tools/coverage_sabotage.py THE SIDES), lanes (comma separated: an old harness lane, mapped by old_to_core_lanes.tsv, or core:<a FULL verify test name of python_capi/mojolearn_capi/models/verify_index.rows>; tools/sabotage_patches_apply_check.py LANENAME refuses any other), why.
 # An arm is CAUGHT when every lane named reads MOVED or REFUSED on its side on the build with the
 # patch applied and its clean cell on the clean build of the same commit, and (a one-sided arm) every
 # lane reads its clean cell on the other side (`coverage_sabotage.py check-sides`).

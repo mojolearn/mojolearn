@@ -33,6 +33,18 @@ expected not to apply; AGENTS.md "Deleting an experiment"); they are counted and
 
 An arm whose faulted operation was removed from the product is retired by deleting its patch and its table row with a
 dated one-line reason in that table; nothing here exempts a patch that is still in the tree.
+And every verify test an arm names must exist (lane w598, 2026-12-21: 147 rows of
+tools/identity_lanes/old_to_core_lanes.tsv wrote brace lists, `.suffix` shorthand, a wildcard and bare names that are
+no verify test, and coverage_sabotage.tsv named one more; verify refuses a whole selection that holds one unknown name,
+src/core/core_verify.mojo `verify_select`, so the fault runner's one clean verify over every arm's tests wrote no
+document and no verify arm could be proven): every name a core_lane cell of an EXISTING or NEW map row gives
+(tools/ops/native_fault_runner.py `lane_map_rows` / `map_core_names`, the runner's own readers, loaded from the
+commit) and every `core:<test>` word of an arm (`arm_rows`) must be a name of the commit's verify index
+(python_capi/mojolearn_capi/models/verify_index.rows, read by tools/ops/verify_data.py `index_of`, also from the
+commit). A map name that is no test prints `SABPATCH LANENAME <map>:<line> <old lane>: <name> is no verify test`, and
+each arm that names or reaches one `SABPATCH LANENAME <arm> <table>:<line> ...`; each fails the check. An arm that
+reaches no test at all is the runner's NO-LANE (its reason is in its row) and is counted, not failed. This part is one
+pass over three files of the commit (no unit to split: milliseconds).
 
 PARALLEL PLAN. One unit per patch (one `git apply` process reading its own copy of the patch); the units are
 independent and run on a thread pool sized to the allocated cores (`--jobs` overrides, e.g. `--jobs 2` on a loaded
@@ -41,9 +53,10 @@ laptop). The git processes share the one read-only private index. Seconds over t
     python3 tools/sabotage_patches_apply_check.py [--commit SHA] [--root DIR] [--jobs N] [--verbose]
 
 Prints `SABPATCH FAIL <patch>: <git's first line>` per patch that does not apply, `SABPATCH ORPHAN <patch>` per
-patch nothing names, and one summary line `SABPATCH PASS|FAIL <applied> of <checked> apply, <orphans> orphan(s) at
-<sha>; <excluded> permanent-record excluded`. Exit 0 when every checked patch applies and is named, 1 otherwise, 2 on a
-usage or git error.
+patch nothing names, and one summary line `SABPATCH PASS|FAIL <applied> of <checked> apply, <orphans> orphan(s),
+<missing> missing runner(s) or patch(es), <unknown> unknown verify test name(s) at <sha>; arms: <real> of <arms>
+name a verify test, <none> none (NO-LANE); <excluded> permanent-record excluded`. Exit 0 when every checked patch
+applies and is named and every named verify test exists, 1 otherwise, 2 on a usage or git error.
 """
 import argparse
 import fnmatch
@@ -52,6 +65,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -63,6 +77,10 @@ SRC_PREFIX = SRC_DIR + "/"
 PATTERNS = ("*/sabotage/*.patch", "*/sabotage/**/*.patch")
 PERMANENT_RECORD = "experiments/removed/"
 ARM_TABLE = "tools/identity_lanes/coverage_sabotage.tsv"
+LANE_MAP = "tools/identity_lanes/old_to_core_lanes.tsv"
+VERIFY_INDEX = "python_capi/mojolearn_capi/models/verify_index.rows"
+RUNNER = "tools/ops/native_fault_runner.py"
+VERIFY_DATA = "tools/ops/verify_data.py"
 CHECKS_GLOB = "tools/identity_lanes/*.checks"
 
 
@@ -157,6 +175,73 @@ def unlisted_define_tasks(root, commit, rows):
     return out
 
 
+def commit_module(root, commit, path, name):
+    """The commit's own copy of the tool module at PATH (repository-relative), loaded as module NAME: the pre-push
+    hook runs this file from a temporary copy, so the readers are taken from the commit, never from beside this file
+    or the working tree. None when the commit has no such file."""
+    r = git(root, "show", f"{commit}:{path}")
+    if r.returncode != 0:
+        return None
+    module = types.ModuleType(name)
+    module.__file__ = str(Path(root) / path)
+    sys.modules[name] = module  # dataclasses and `from __future__` annotations look the module up by name
+    exec(compile(r.stdout.decode(), f"{commit[:12]}:{path}", "exec"), module.__dict__)
+    return module
+
+
+def lane_name_problems(root, commit):
+    """(problems, counts) of the arms' verify test names at the commit (module note, lane w598): `LANENAME ...`
+    words for every map cell name and every arm `core:` word that is no test of the commit's verify index, and
+    {arms, real, none, unknown} (arms; those that reach at least one real test; those that reach none, the runner's
+    NO-LANE; those that name or reach an unknown one). The names are read with the runner's own readers (one grammar,
+    no second parser); a commit without the runner, the map, the arm table or the index is a problem in words."""
+    runner = commit_module(root, commit, RUNNER, "_sabpatch_native_fault_runner")
+    data = commit_module(root, commit, VERIFY_DATA, "_sabpatch_verify_data")
+    if runner is None or data is None:
+        return [f"LANENAME ERROR {commit[:12]} has no {RUNNER if runner is None else VERIFY_DATA}"], {}
+    texts = {}
+    for path in (LANE_MAP, ARM_TABLE, VERIFY_INDEX):
+        r = git(root, "show", f"{commit}:{path}")
+        if r.returncode != 0:
+            return [f"LANENAME ERROR {commit[:12]} has no {path}"], {}
+        texts[path] = r.stdout
+    try:
+        names = frozenset(data.index_of(texts[VERIFY_INDEX], f"{commit[:12]}:{VERIFY_INDEX}")["names"])
+    except (data.DataError, ValueError, KeyError) as e:  # a short or altered index: refused in words
+        return [f"LANENAME ERROR {VERIFY_INDEX} does not read: {e}"], {}
+    problems = []
+    mapping = {}  # old lane -> [(map line, name)]
+    for n, old, core in runner.lane_map_rows(texts[LANE_MAP].decode(errors="replace")):
+        for name in core:
+            mapping.setdefault(old, []).append((n, name))
+            if name not in names:
+                problems.append(f"LANENAME {LANE_MAP}:{n} {old}: {name} is no verify test")
+    counts = {"arms": 0, "real": 0, "none": 0, "unknown": 0}
+    prefix = runner.CORE_PREFIX
+    for n, arm, _patch, _side, words in runner.arm_rows(texts[ARM_TABLE].decode(errors="replace")):
+        real, bad = 0, 0
+        for word in words:
+            if word.startswith(prefix):
+                if word[len(prefix):] in names:
+                    real += 1
+                else:
+                    bad += 1
+                    problems.append(f"LANENAME {arm} {ARM_TABLE}:{n} names {word}, which is no verify test")
+                continue
+            for mn, name in mapping.get(word, []):
+                if name in names:
+                    real += 1
+                else:
+                    bad += 1
+                    problems.append(f"LANENAME {arm} {ARM_TABLE}:{n} reaches {name} through {LANE_MAP}:{mn} "
+                                    f"({word}), which is no verify test")
+        counts["arms"] += 1
+        counts["real"] += 1 if real else 0
+        counts["none"] += 0 if real or bad else 1
+        counts["unknown"] += 1 if bad else 0
+    return problems, counts
+
+
 def check_one(root, commit, env, patch):
     """None when PATCH (import-root-relative) applies to the commit's tree, else git's first line of complaint."""
     blob = git(root, "show", f"{commit}:{SRC_PREFIX}{patch}")
@@ -194,6 +279,7 @@ def main(argv=None):
     named = named_patches(a.root, sha, tree, missing, all_paths)
     missing += unlisted_define_tasks(a.root, sha, define_rows(a.root, sha, tree))
     orphans = [p for p in checked if p not in named]
+    unknown, arm_counts = lane_name_problems(a.root, sha)
 
     with tempfile.TemporaryDirectory(prefix="sabpatch-") as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
@@ -212,15 +298,19 @@ def main(argv=None):
         print(f"SABPATCH ORPHAN {p}: named by no arm of {ARM_TABLE} and no {CHECKS_GLOB} line")
     for m in missing:
         print(f"SABPATCH {m}")
+    for m in unknown:
+        print(f"SABPATCH {m}")
     if a.verbose:
         for p, why in results:
             if why is None:
                 print(f"SABPATCH OK {p}")
         for p in excluded:
             print(f"SABPATCH EXCLUDED {p} (permanent record)")
-    failed = bool(bad or orphans or missing)
+    failed = bool(bad or orphans or missing or unknown)
     print(f"SABPATCH {'FAIL' if failed else 'PASS'} {len(checked) - len(bad)} of {len(checked)} apply, "
-          f"{len(orphans)} orphan(s), {len(missing)} missing runner(s) or patch(es) at {sha[:12]}; {len(excluded)} permanent-record excluded")
+          f"{len(orphans)} orphan(s), {len(missing)} missing runner(s) or patch(es), {len(unknown)} unknown verify "
+          f"test name(s) at {sha[:12]}; arms: {arm_counts.get('real', 0)} of {arm_counts.get('arms', 0)} name a "
+          f"verify test, {arm_counts.get('none', 0)} none (NO-LANE); {len(excluded)} permanent-record excluded")
     return 1 if failed else 0
 
 

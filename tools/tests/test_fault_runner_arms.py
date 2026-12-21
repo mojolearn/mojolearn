@@ -92,3 +92,77 @@ def test_a_pixi_define_sabotage_task_needs_its_define_row(tmp_path):
 @pytest.mark.parametrize("listing", sorted((ROOT / "tools/identity_lanes").glob("*.checks")), ids=lambda p: p.name)
 def test_every_listing_parses(listing):
     assert NFR.native_rows(listing) is not None
+
+
+def _index_bytes(names):
+    """A verify index of NAMES in tools/ops/verify_data.py's format (only the entries `index_of` reads)."""
+    import verify_data as VD
+    n = len(names)
+    entries = [("schema", "0"), ("layout", "0"), ("lanes", str(n)), ("estimators", "0"), ("names", "\n".join(names)),
+               ("tables", "u"), ("library", ""), ("places", "0000000" * n), ("references", "-" * (64 * n)),
+               ("families", "000" * n), ("owners", "00000" * n), ("quick", "0" * n), ("table_sha", "")]
+    return VD.encode("index", "index", entries)
+
+
+def _lanename_repo(tmp_path, map_rows, arm_rows):
+    repo = tmp_path / "r"
+    for path in (SPA.RUNNER, SPA.VERIFY_DATA):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text((ROOT / path).read_text())
+    (repo / SPA.VERIFY_INDEX).parent.mkdir(parents=True)
+    (repo / SPA.VERIFY_INDEX).write_bytes(_index_bytes(["KMeans", "identity.a.x", "identity.a.y"]))
+    (repo / SPA.LANE_MAP).parent.mkdir(parents=True, exist_ok=True)
+    (repo / SPA.LANE_MAP).write_text("old_file\told_lane\tchecks\tcore_lane\tstatus\tnote\n" + map_rows)
+    (repo / SPA.ARM_TABLE).write_text("# arms\n" + arm_rows)
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t")
+    return repo
+
+
+def test_lanename_refuses_every_name_that_is_no_verify_test(tmp_path):
+    """lane w598 (2026-12-21): a brace list, a `.suffix` shorthand and a misspelt core: word are no verify test; the
+    check names the map row, the arm and its row, and the unknown name; an arm with no test is counted, not failed."""
+    repo = _lanename_repo(
+        tmp_path,
+        "f\told1\tc\tidentity.a.x, identity.a.y\tNEW\tn\n"
+        "f\told2\tc\tidentity.a.{x,y}\tNEW\tn\n"
+        "f\told3\tc\tidentity.a.x; .y\tEXISTING\tn\n"
+        "f\told4\tc\t-\tPROPERTY\tn\n",
+        "a1\tp1.patch\tcapi\tcpu\tcore:KMeans\twhy\n"
+        "a2\tp2.patch\tcapi\tcpu\told1\twhy\n"
+        "a3\tp3.patch\tcapi\tgpu\told2\twhy\n"
+        "a4\tp4.patch\tcapi\tcpu\tcore:identity.a.z,old1\twhy\n"
+        "a5\tp5.patch\tcapi\tcpu\told4\twhy\n")
+    problems, counts = SPA.lane_name_problems(repo, "HEAD")
+    tsv, arms = SPA.LANE_MAP, SPA.ARM_TABLE
+    assert f"LANENAME {tsv}:3 old2: identity.a.{{x is no verify test" in problems
+    assert f"LANENAME {tsv}:3 old2: y}} is no verify test" in problems
+    assert f"LANENAME {tsv}:4 old3: .y is no verify test" in problems
+    assert f"LANENAME a3 {arms}:4 reaches identity.a.{{x through {tsv}:3 (old2), which is no verify test" in problems
+    assert f"LANENAME a4 {arms}:5 names core:identity.a.z, which is no verify test" in problems
+    assert len(problems) == 6  # the map's three names, a3's two, a4's one; nothing for a1, a2 and a5
+    assert counts == {"arms": 5, "real": 3, "none": 1, "unknown": 2}
+
+
+def test_lanename_passes_full_names_and_counts_no_lane_arms(tmp_path):
+    repo = _lanename_repo(
+        tmp_path,
+        "f\told1\tc\tFUNCTION identity.a.x; ESTIMATOR KMeans, prose with spaces\tNEW\tn\n"
+        "f\told4\tc\t-\tPROPERTY\tn\n",
+        "a1\tp1.patch\tcapi\tcpu+gpu\tcore:identity.a.y,old1\twhy\n"
+        "a5\tp5.patch\tcapi\tcpu\told4\twhy\n")
+    assert SPA.lane_name_problems(repo, "HEAD") == ([], {"arms": 2, "real": 1, "none": 1, "unknown": 0})
+
+
+def test_lanename_refuses_a_commit_without_the_verify_index(tmp_path):
+    repo = _lanename_repo(tmp_path, "", "")
+    _git(repo, "rm", "-q", SPA.VERIFY_INDEX)
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "no index")
+    assert SPA.lane_name_problems(repo, "HEAD")[0] == [f"LANENAME ERROR HEAD has no {SPA.VERIFY_INDEX}"]
+
+
+def test_the_repository_arms_name_only_verify_tests():
+    """The committed tables against the committed verify index: no unknown name (lane w598 rewrote 147 map rows)."""
+    problems, counts = SPA.lane_name_problems(ROOT, "HEAD")
+    assert problems == [] and counts["unknown"] == 0 and counts["real"] > 0
