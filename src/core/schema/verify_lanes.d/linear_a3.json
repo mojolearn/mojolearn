@@ -12,7 +12,7 @@
    "estimator": "LassoLarsIC", "fixture": "shared",
    "digests": [{"lane": "identity.x-lasso-lars-ic-score", "old_case": "lane w550-a3: LassoLarsIC score", "note": "LassoLarsIC() (base x-lasso-lars-ic) score(X, y).", "call": {"input": "xy", "method": "score"}}]},
   {"lane": "identity.x-ridge-clf-cv", "old_case": "lane w550-a3: RidgeClassifierCV", "profile": "identity",
-   "note": "RidgeClassifierCV() (cv=None): RidgeCV's leave-one-out body on the coded targets, alpha_ and best_score_, then RidgeClassifier at alpha_; coef_ and intercept_ digested.",
+   "note": "RidgeClassifierCV() (cv=None): ONE RidgeClassifier request over the alpha grid, the leave-one-out of every coded target from one factor per alpha (the body RidgeCV runs), alpha_ and best_score_, the fit at alpha_ kept; coef_ and intercept_ digested.",
    "estimator": "RidgeClassifierCV", "fixture": "shared",
    "digests": [{"lane": "identity.x-ridge-clf-cv-score", "old_case": "lane w550-a3: RidgeClassifierCV score", "note": "RidgeClassifierCV() (base x-ridge-clf-cv) score(X, y).", "call": {"input": "xy", "method": "score"}}]},
   {"lane": "identity.x-ridge-clf-cv-folds", "old_case": "lane w550-a3: RidgeClassifierCV with an int cv", "profile": "identity",

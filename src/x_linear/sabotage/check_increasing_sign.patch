@@ -1,13 +1,12 @@
 diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
-index f1ddcce26c..658d63cb8c 100644
 --- a/x_linear/linear_fn_entry.mojo
 +++ b/x_linear/linear_fn_entry.mojo
-@@ -469,7 +469,7 @@ def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
-     var entry = _companion(a)
-     var increasing = False
-     if (n > 0 and _spearman_sign(entry, a[0], a[0], n) != 0 and _spearman_sign(entry, a[1], a[1], n) != 0):
--        increasing = _spearman_sign(entry, a[0], a[1], n) >= 0
-+        increasing = _spearman_sign(entry, a[0], a[1], n) < 0  # SABOTAGE check_increasing: the sign read reversed
-     fields.append(_bool_scalar(String("increasing_bool"), increasing))
- 
- 
+@@ -492,7 +492,7 @@
+         if constant:
+             warn = n > 3
+         else:
+-            increasing = sign >= 0
++            increasing = sign < 0  # SABOTAGE check_increasing: the sign read reversed
+             var same_scale = words[2] == words[4] and words[3] == words[5]
+             var hi_neg = -words[0] - Int64(1 if words[1] != 0 else 0)
+             var lo_neg = (4294967296 - words[1]) if words[1] != 0 else Int64(0)

@@ -1,13 +1,10 @@
-diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
-index f1ddcce26c..6fc40cf884 100644
---- a/x_linear/linear_fn_entry.mojo
-+++ b/x_linear/linear_fn_entry.mojo
-@@ -532,7 +532,7 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
-         var request = XlFitRequest(entry, ALGO_LARS, a[0], n * d, n, d, Int(coded.unsafe_ptr()), n, ip^, fp^, n_out,
-                                    2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()), False, 0, 0, 0)
-         _ = xl_fit_run(request)
--        den = max(den, Float64(res[d + 2]) * Float64(n))
-+        den = max(den, Float64(res[d + 2]) * Float64(n - 1))  # SABOTAGE l1_min_c: the correlation scaled by n - 1
-         _ = len(res)
-         if q[_I + 1] != 0:
-             var total = Float64(abs(2 * count - n)) if which >= 0 else Float64(n)
+diff --git a/x_linear/path_sums.mojo b/x_linear/path_sums.mojo
+--- a/x_linear/path_sums.mojo
++++ b/x_linear/path_sums.mojo
+@@ -90,5 +90,5 @@
+         if Int(codes.unsafe_load(i)) == c + shift:
+             acc = fa(acc, v)
+         else:
+-            acc = fs(acc, v)
++            acc = fa(acc, v)  # SABOTAGE coded X'y (l1_min_c): every row's sign +1, Y'X becomes X's column sums
+     return acc

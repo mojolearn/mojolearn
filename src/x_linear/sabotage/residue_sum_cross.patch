@@ -1,0 +1,12 @@
+diff --git a/x_linear/path_sums.mojo b/x_linear/path_sums.mojo
+--- a/x_linear/path_sums.mojo
++++ b/x_linear/path_sums.mojo
+@@ -48,7 +48,7 @@
+     zero, one `fmad` a row (the leave-one-out error's step, x_linear/ridge.mojo `ridge_err_part`)."""
+     var acc = Float32(0)
+     var t = cell if cell < k else cell - k
+-    var nxt = t if cell < k else t + 1
++    var nxt = t  # SABOTAGE residue sums: the cross sum S(t, t+1) read as S(t, t)
+     if nxt >= k:
+         return acc
+     var lo = b * FOLD_BLOCK
