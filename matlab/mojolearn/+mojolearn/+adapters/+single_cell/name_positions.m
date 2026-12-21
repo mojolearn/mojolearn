@@ -2,7 +2,7 @@ function varargout = name_positions(varargin)
 %NAME_POSITIONS  The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
 %   [positions] = mojolearn.adapters.single_cell.name_positions(index, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     mask: an array (U8), optional.
+%     mask: an array (U8/BOOL), optional.
 %     index: The index's names, in order (var_names, or a categorical column's categories) (list, required).
 %     names: The names to find (None: the mask's set entries, or every position) (list|None, default null).
 %     missing_text: The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}') (str|None, default null).

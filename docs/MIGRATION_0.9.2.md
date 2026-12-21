@@ -1,7 +1,17 @@
 # Moving from 0.9.1 to 0.9.2
 
+Names that moved, behaviours that changed and what to change in your code. One row per change.
+
+## Neural networks
+
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 |---|---|---|
+| `Sequential.parameters()` / `named_parameters()` returned copies; an optimizer given them changed nothing in the model | they name the model's own parameters: an optimizer given them (`optim.Adam(model.parameters())`) updates the model at each `step`; iterating them yields read-only copies | nothing for PyTorch-style code, which now trains the model; code that stepped the copies and loaded them back with `load_state_dict` can drop the load; code that writes into the iterated arrays copies them first (`a.copy()`) |
+| a writable copy from `parameters()` given to an optimizer as an array was stepped | an array the optimizer writes in place that is read-only raises `ValueError` | give the optimizer `model.parameters()` itself |
+| `parameters()` / `named_parameters()` took no arguments | `parameters(recurse=True)`, `named_parameters(prefix='', recurse=True, remove_duplicate=True)` as PyTorch | nothing |
+| every language: an optimizer was constructed over arrays only | the construction keyword `module=model` makes it step a Sequential's own parameters in place (Python's `Adam(model.parameters())` sends it) | give `module=model` where the model's weights are to be trained; pass the gradient as one flat vector in the model's parameter order, as `loss_and_grads` returns it |
+| `Sequential.compile(ignore_index=None)` (None meant -100) | `compile(ignore_index=-100)`, PyTorch's default; None still reads as -100 | nothing |
+| `Sequential.compile(weight=...)` was an unknown keyword | `weight=` is PyTorch's per-class weight of `cross_entropy` and `nll` (the weighted mean over the kept targets' weights); any other loss refuses it | nothing; give one weight per class in the order of `classes_` |
 | `Session.linear(x, weight, bias)` took the weight as `(inputs, outputs)` (`x @ weight`) | it takes PyTorch's `(out_features, in_features)` weight (`x @ weight.T`, as `torch.nn.functional.linear`) | give `W.T` where the old code built an `(inputs, outputs)` weight; a PyTorch weight is given as it is (and `Session.load_weights` loads it without `"transpose"`) |
 | `Session.multihead_attention` took `in_proj_weight` `(E, 3E)` and `out_proj_weight` in the `(in, out)` layout; cross-attention's pair `(E, E)`, `(kdim, 2E)` | PyTorch's layouts: `in_proj_weight` `(3E, E)` (rows query, key, value), `out_proj_weight` `(E, E)` as `out_proj.weight`; the pair `(E, E)`, `(2E, kdim)` | give a `torch.nn.MultiheadAttention`'s `in_proj_weight` and `out_proj.weight` as they are; transpose weights built in the old layout |
 | `Session.cross_entropy(logits, codes, reduction, weight, probabilities, ignore_index, label_smoothing, class_weight)`: `weight` one value per POSITION, `class_weight` per class, `ignore_index=None` (a -100 target refused) | `cross_entropy(input, target, weight=None, size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0, *, probabilities=False, position_weight=None)`: `weight` per CLASS, the per-position weight is `position_weight`, -100 targets ignored | rename `logits=` / `codes=` to `input=` / `target=`, `class_weight=` to `weight=`, the old `weight=` to `position_weight=`; pass `reduction` by keyword; give `ignore_index=None` to keep refusing every target outside the classes |
@@ -19,7 +29,7 @@
 | R `sce_run`: an optional statistic the fit did not make is written to `rowData` as an empty column | nothing is written | read the column only when it is present |
 | R `sce_run`: a sparse result written to an assay (a sparse `logcounts` normalized or log-transformed) is stored dense | it is stored sparse, as the input was | nothing; code that relied on a dense assay converts with `as.matrix` |
 
-Names that moved, behaviours that changed and what to change in your code. One row per change.
+## Resampling and statistics
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 |---|---|---|

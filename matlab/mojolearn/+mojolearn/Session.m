@@ -768,10 +768,10 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = linear(obj, varargin)
-            %LINEAR  The Python method linear (keywords: x, weight, bias, activation). x @ weight + bias over the last axis, followed by the named `activation` when one is given. `weight` is (inputs, outputs), the transpose of torch.nn.Linear's weight, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new tensor.
+            %LINEAR  The Python method linear (keywords: x, weight, bias, activation). x @ weight.T + bias over the last axis, as torch.nn.functional.linear, followed by the named `activation` when one is given. `weight` is (outputs, inputs), torch.nn.Linear's weight layout, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new tensor.
             %   x: The input tensor, a tensor of this session (int, required).
-            %   weight: The weight, an (inputs, outputs) tensor of this session: the transpose of torch.nn.Linear's
-            %     weight (int, required).
+            %   weight: The weight, an (outputs, inputs) tensor of this session, torch.nn.Linear's weight layout. A
+            %     weight of another shape raises (int, required).
             %   bias: An optional bias tensor of this session, added to the result; None adds none (int|None, default
             %     null).
             %   activation: The activation applied to the result: None (none), 'relu', 'sigmoid', 'tanh' or 'softmax'
@@ -1193,31 +1193,36 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = cross_entropy(obj, varargin)
-            %CROSS_ENTROPY  The Python method cross_entropy (keywords: logits, codes, reduction, weight, probabilities, ignore_index, label_smoothing, class_weight). The softmax cross-entropy of `logits` (rows of class scores) against the class `codes`, or against class probabilities with `probabilities=True`, reduced by `reduction`, with torch's `class_weight` (its weight), `ignore_index` and `label_smoothing`. With `weight` (one value per position) the mean is sum(weight * loss) / sum(weight * class weight of the target). Returns a new (1, 1) tensor, or with reduction='none' one loss per position in the shape of the logits' leading axes.
-            %   logits: The class scores, a (..., classes) tensor of this session: one row of scores per position of the
+            %CROSS_ENTROPY  The Python method cross_entropy (keywords: input, target, weight, size_average, ignore_index, reduce, reduction, label_smoothing, probabilities, position_weight). The softmax cross-entropy of `input` (rows of class scores) against the classes `target`, or against class probabilities with `probabilities=True`, reduced by `reduction`, as torch.nn.functional.cross_entropy, with its per-class `weight`, `ignore_index` (-100 by default) and `label_smoothing`: an ignored target adds no loss and no gradient and is left out of the mean, which divides by the kept targets' weights; with every target ignored the mean is NaN, as torch. Mojolearn's keyword-only `position_weight` (one value per position) makes the mean sum(position_weight * loss) / sum(position_weight * weight of the target). Returns a new (1, 1) tensor, or with reduction='none' one loss per position in the shape of the input's leading axes.
+            %   input: The class scores, a (..., classes) tensor of this session: one row of scores per position of the
             %     leading axes (int, required).
-            %   codes: The class of each position as a float class index, one per row of logits ((rows, 1) for (rows,
-            %     classes) logits); with probabilities=True, a target distribution with the logits' shape instead. A
-            %     code that is not a class in [0, classes) and not ignore_index is never used; the session's next read
-            %     of a value (numpy, item, grad) raises, naming its value and position (int, required).
+            %   target: The class of each position, one per row of input ((rows, 1) or (rows,) for (rows, classes)
+            %     scores): a float class index or Session.ids; with probabilities=True, a target distribution with the
+            %     input's shape instead. A class that is not in [0, classes) and not ignore_index is never used; the
+            %     session's next read of a value (numpy, item, grad) raises, naming its value and position (int,
+            %     required).
+            %   weight: One weight per class (C values), a tensor of this session, torch's weight: each position's loss
+            %     is scaled by its target's weight, and 'mean' divides by the kept positions' weights (with
+            %     probabilities, by the positions). None weighs every class 1 (int|None, default null).
+            %   size_average: Must be None: torch's deprecated alias for reduction; give reduction (bool|None, default
+            %     null).
+            %   ignore_index: A class whose positions add nothing (loss 0, out of the mean's denominator), torch's -100
+            %     by default; every position ignored gives a 'mean' of NaN, as torch. Any other class outside [0,
+            %     classes) raises at the session's next read of a value, naming it. It applies to class targets only, as
+            %     torch's (not with probabilities=True). None: every class must be in [0, classes), the fused route of a
+            %     call without weight or label_smoothing (int|None, default -100).
+            %   reduce: Must be None: torch's deprecated alias for reduction; give reduction (bool|None, default null).
             %   reduction: How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none'
-            %     gives the losses themselves, one per element of the input (cross_entropy and nll_loss: one per
-            %     position) (str, default "mean").
-            %   weight: One value per position (the logits' leading axes), a tensor of this session: each position's
-            %     loss is multiplied by its weight, and 'mean' divides the weighted sum by the weights' sum (with
-            %     class_weight or an ignored code, by the sum over the kept positions of weight times class weight).
-            %     None weighs every position 1 (int|None, default null).
-            %   probabilities: Read codes as class probabilities (soft labels): each position's loss is -sum(codes *
-            %     log_softmax(logits)) over the classes (bool, default false).
-            %   ignore_index: A class code whose positions add nothing (loss 0, out of the mean's denominator), as
-            %     torch's ignore_index; any other code outside [0, classes) raises at the session's next read of a
-            %     value, naming it. None (the default): every code must be a class in [0, classes); any other, torch's
-            %     -100 included, raises the same way, naming its value and position (int|None, default null).
+            %     gives the losses themselves, one per position (str, default "mean").
             %   label_smoothing: Torch's label smoothing in [0, 1]: the target becomes (1 - label_smoothing) times the
             %     class (or the given probabilities) plus label_smoothing / classes on every class (float, default 0.0).
-            %   class_weight: One weight per class, a tensor of this session (torch's weight): each position's loss is
-            %     scaled by its class's weight, and the mean divides by the kept positions' class weights (with
-            %     probabilities, by the positions) (int|None, default null).
+            %   probabilities: Read target as class probabilities (soft labels) of the input's shape: each position's
+            %     loss is -sum(target * log_softmax(input)) over the classes (torch reads a floating target of the
+            %     input's shape so) (bool, default false).
+            %   position_weight: Mojolearn's per-position weight (the input's leading axes), a tensor of this session:
+            %     each position's loss is multiplied by its weight, and 'mean' divides the weighted sum by the sum over
+            %     the kept positions of position_weight times the class weight. None weighs every position 1 (int|None,
+            %     default null).
             %   Returns result: The new tensor, held by this session.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('cross_entropy', varargin{:});
         end
@@ -1250,12 +1255,11 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = backward(obj, varargin)
-            %BACKWARD  The Python method backward (keywords: loss, accumulate, create_graph). Backpropagate from the scalar tensor `loss`: the gradient of every tensor that requires one is computed and stored (added to the stored gradient with `accumulate=True`, else replacing it); with `create_graph=True` the backward itself is recorded so it can be differentiated again.
+            %BACKWARD  The Python method backward (keywords: loss, create_graph). Backpropagate from the scalar tensor `loss`: the gradient of every tensor that requires one is computed and ADDED to its stored gradient, as torch's backward accumulates into .grad; `zero_grad` clears the stored gradients, so a training loop calls it before each backward as with torch. `reset` also clears them: it drops the graph and each uploaded tensor starts the next graph with no gradient (torch's tensors keep .grad until zero_grad). With `create_graph=True` the backward itself is recorded so it can be differentiated again; its gradients replace the stored ones (the session's form of torch.autograd.grad).
             %   loss: The scalar to differentiate, a (1, 1) tensor of this recording session (int, required).
-            %   accumulate: Add the new gradients to the stored ones (gradient accumulation over several backwards);
-            %     False replaces them. Not with create_graph=True (bool, default false).
             %   create_graph: Record the backward itself, so the gradients (from grad_tensor) can be differentiated
-            %     again; not with accumulate=True (bool, default false).
+            %     again; they replace the stored gradients (torch's create_graph=True adds them to .grad: call zero_grad
+            %     first to have the same values) (bool, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});
         end
 
@@ -1464,7 +1468,10 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = zero_grad(obj, varargin)
-            %ZERO_GRAD  The Python method zero_grad. Set every stored gradient of the session to zero.
+            %ZERO_GRAD  The Python method zero_grad (keywords: set_to_none). Clear every stored gradient of the session, as torch's zero_grad: the next backward starts each from zero.
+            %   set_to_none: True (torch's default): forget the gradients, so reading one (grad, grad_tensor) raises
+            %     until the next backward reaches it, where torch's .grad reads None. False: set them to zeros, so grad
+            %     reads zeros, as torch's .grad does after zero_grad(set_to_none=False) (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('zero_grad', varargin{:});
         end
 
@@ -2715,21 +2722,23 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = multihead_attention(obj, varargin)
-            %MULTIHEAD_ATTENTION  The Python method multihead_attention (keywords: query, key, value, num_heads, in_proj_weight, in_proj_bias, out_proj_weight, out_proj_bias, key_lengths, attn_mask, is_causal, dropout_p, training, seed, counter). Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (the (in, out) layout of `linear`, the transpose of torch's), attention per head with an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p` while training, and the output projection. `value` may be another tensor than `key`, of the key's shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
+            %MULTIHEAD_ATTENTION  The Python method multihead_attention (keywords: query, key, value, num_heads, in_proj_weight, in_proj_bias, out_proj_weight, out_proj_bias, key_lengths, attn_mask, is_causal, dropout_p, training, seed, counter). Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (torch's layouts: a torch module's in_proj_weight and out_proj.weight are given as they are), attention per head with an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p` while training, and the output projection. `value` may be another tensor than `key`, of the key's shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
             %   query: The queries, a (batch, L, embed_dim) tensor of this session (int, required).
             %   key: The keys: query itself for self-attention, or another (batch, S, kdim) sequence for cross-attention
             %     (int, required).
             %   value: The values, usually key itself; another tensor must have the key's shape ((batch, L, embed_dim)
-            %     for self-attention, (batch, S, kdim) for cross-attention) and is projected by the value columns of the
-            %     same weights (the last embed_dim columns of in_proj_weight, or of the key/value weight). A value of
+            %     for self-attention, (batch, S, kdim) for cross-attention) and is projected by the value rows of the
+            %     same weights (the last embed_dim rows of in_proj_weight, or of the key/value weight). A value of
             %     another width raises: it needs a projection weight of its own (int, required).
             %   num_heads: The number of heads, at least 1; it must divide embed_dim (int, required).
-            %   in_proj_weight: Self-attention: one (embed_dim, 3 * embed_dim) tensor with the query, key and value
-            %     columns in that order (torch's in_proj_weight transposed); cross-attention: a pair (query weight
-            %     (embed_dim, embed_dim), key and value weight (kdim, 2 * embed_dim)) (int|list, required).
+            %   in_proj_weight: Self-attention: one (3 * embed_dim, embed_dim) tensor with the query, key and value rows
+            %     in that order, torch's in_proj_weight; cross-attention: a pair (query weight (embed_dim, embed_dim),
+            %     key and value weight (2 * embed_dim, kdim), the key rows then the value rows), torch's (out, in)
+            %     layout (int|list, required).
             %   in_proj_bias: Self-attention: 3 * embed_dim values; cross-attention: a pair of embed_dim and 2 *
             %     embed_dim values; None (together with out_proj_bias) for no biases (int|list|None, required).
-            %   out_proj_weight: The output projection, (embed_dim, embed_dim) (int, required).
+            %   out_proj_weight: The output projection, (embed_dim, embed_dim): torch's out_proj.weight, (out, in) (int,
+            %     required).
             %   out_proj_bias: The output projection's bias, embed_dim values; None together with in_proj_bias
             %     (int|None, required).
             %   key_lengths: One float length per batch row: keys at or after a row's length are masked out (torch's

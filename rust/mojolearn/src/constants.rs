@@ -29,8 +29,8 @@ pub mod astro {
 
 }
 
-/// The public module `resample`.
-pub mod resample {
+/// The public module `stats`.
+pub mod stats {
     /// Statistic names accepted by bootstrap and permutation_test, with their integer codes.
     pub const STATISTICS: &[(&str, i64)] = &[("mean", 0), ("std", 1), ("quantile", 2), ("pearson", 3), ("diff_means", 4), ("trimmed_mean", 5)];
 
@@ -40,6 +40,10 @@ pub mod resample {
     /// Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
     pub const ALTERNATIVES: &[(&str, i64)] = &[("two-sided", 0), ("less", 1), ("greater", 2)];
 
+}
+
+/// The public module `resample`.
+pub mod resample {
     /// Integrands accepted by monte_carlo_integrate, with their codes.
     pub const INTEGRANDS: &[(&str, i64)] = &[("const", 0), ("sum", 1), ("product", 2)];
 

@@ -1,6 +1,6 @@
 function varargout = monte_carlo_integrate(varargin)
 %MONTE_CARLO_INTEGRATE  Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
-%   [integral, mean, volume, closed_form] = mojolearn.resample.monte_carlo_integrate(integrand, lower, upper, n_samples, random_state, i_first, numeric_mode, Name, Value, ...)
+%   [integral, mean, volume, closed_form] = mojolearn.resample.monte_carlo_integrate(integrand, lower, upper, n_samples, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     integrand: 'const', 'sum' or 'product', or its code in INTEGRANDS (str|int, required).
 %     lower: Lower corner of the box, 2 values (each rounded to float32) (list|tuple|array, required).

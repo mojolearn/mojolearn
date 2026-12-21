@@ -12,7 +12,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 450320761679305123
+SCHEMA_HASH = 714838624908506596
 ABI_VERSION = 15
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -52,13 +52,15 @@ CONSTANTS = {
         # The Earth's rotation rate (rad / s, WGS-84).
         'OMEGA_EARTH': 7.292115e-05,
     },
-    'resample': {
+    'stats': {
         # Statistic names accepted by bootstrap and permutation_test, with their integer codes.
         'STATISTICS': {'mean': 0, 'std': 1, 'quantile': 2, 'pearson': 3, 'diff_means': 4, 'trimmed_mean': 5},
         # Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
         'METHODS': {'percentile': 0, 'basic': 1, 'bca': 2},
         # Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
         'ALTERNATIVES': {'two-sided': 0, 'less': 1, 'greater': 2},
+    },
+    'resample': {
         # Integrands accepted by monte_carlo_integrate, with their codes.
         'INTEGRANDS': {'const': 0, 'sum': 1, 'product': 2},
     },

@@ -1,6 +1,6 @@
 function varargout = resample_indices(varargin)
 %RESAMPLE_INDICES  Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device).
-%   [indices] = mojolearn.resample.resample_indices(n, n_samples, replace, random_state, numeric_mode, Name, Value, ...)
+%   [indices] = mojolearn.resample.resample_indices(n, n_samples, replace, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: Number of rows to draw from (int, required).
 %     n_samples: Number of indices; None means n (its range is the table's refusal) (int|None, default null).

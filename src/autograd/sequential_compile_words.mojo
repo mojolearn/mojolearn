@@ -70,6 +70,37 @@ def seq_compile_amp_at(words: List[Float64]) -> Int:
     return -1
 
 
+#: THE PER-CLASS WEIGHTS of compile(weight=) (lane w600a, S2): [SEQ_CW_MARK, C, w_0 .. w_{C-1}] after the
+#: mixed-precision words and before any group words, in compile's stored words and in the fit's float words alike
+#: (autograd/model_execution.mojo model_fit_setup), absent when weight is None. A group block starts with SEQ_PG_MARK
+#: (1.0) in compile's words and with its group count in the fit's, never with this mark ("NNCW").
+comptime SEQ_CW_MARK = 0x4E4E4357
+
+
+def seq_compile_cw_at(words: List[Float64], start: Int) -> Int:
+    """The position of the per-class weights' block in `words` when it starts at `start` (after the mixed-precision
+    words), or -1. Once per compile, fit or save."""
+    if len(words) >= start + 2 and words[start] == Float64(SEQ_CW_MARK):
+        var n = Int(words[start + 1])
+        if n >= 1 and len(words) >= start + 2 + n:
+            return start
+    return -1
+
+
+def seq_compile_cw_words(words: List[Float64], start: Int) -> Int:
+    """The words of the per-class weights' block at `start` (2 + C), 0 when there is none."""
+    if seq_compile_cw_at(words, start) < 0:
+        return 0
+    return 2 + Int(words[start + 1])
+
+
+def seq_compile_tail_end(words: List[Float64]) -> Int:
+    """The end of compile's stored words: SEQ_COMPILE_WORDS, the mixed-precision words and the per-class weights
+    (the group words follow)."""
+    var at = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
+    return at + seq_compile_cw_words(words, at)
+
+
 def _take_text(words: List[Float64], mut at: Int) raises -> String:
     var n = Int(words[at])
     at += 1
@@ -87,8 +118,9 @@ def seq_compile_groups_decode(words: List[Float64], mut layers: List[List[Int]],
     names = List[List[String]]()
     no_decay = List[String]()
     pg_words = List[Float64]()
-    # lane mixed-precision: the mixed-precision words, when present, come first (compile refuses them with groups)
-    var base = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
+    # lane mixed-precision: the mixed-precision words, when present, come first (compile refuses them with groups);
+    # lane w600a: then the per-class weights
+    var base = seq_compile_tail_end(words)
     if len(words) <= base or words[base] != SEQ_PG_MARK:
         return
     var at = base + 1
