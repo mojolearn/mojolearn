@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TYPED ENTRY OF `special.logsumexp`, `special.softmax` AND `special.log_softmax` (lane w530-t5, 2026-12-20):
 the table "mojolearn.special.lse.v1", one Python-free `NativeDescriptorCall` per column (`special_lse_fn_v1[DEVICE]`:
-DEVICE False the host column, True this library's GPU; core/function_rows_special_lse.mojo names the instance of the
+DEVICE False the host column, True this library's GPU; signal/function_rows_special_lse.mojo names the instance of the
 column). core/schema/functions/special_lse.json describes the three public functions over the operations below.
 
 WHY A PUBLIC FUNCTION (AGENTS.md "What we compute and is useful, we expose"; "No duplicates"). The library computes
@@ -43,8 +43,9 @@ return_sign. No state: a second binary compiling this file holds nothing.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, FnResult, fn_array, fn_numbers, fn_word_int, FN_F32, FnIntPtr,
+    FnArray, FnResult, fn_array, fn_numbers, FN_F32, FnIntPtr,
 )
+from core.fn_words import fn_word_int
 from core.lse_fn_run import (
     LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX, LSE_OP_LOG_SOFTMAX, LSE_W_LINES,
     LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS, LSE_W_STR_A, LSE_W_STR_B,

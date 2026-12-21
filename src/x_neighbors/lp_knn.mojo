@@ -8,8 +8,9 @@ become -1 padding. No n-by-m storage or scan, including graph normalization.
 
 from std.memory import bitcast
 from core.host_finite_scan import host_all_finite_f32
-from checks.numerics import ftz, identical_div, identical_sqrt, identical_mul_add
+from checks.numerics import ftz, identical_div, identical_mul_add
 from x_neighbors.items import FP, IP, _add
+from spectral.lap_cells import lap_sqrt_one, lap_scale_div
 
 
 def op_lp_knn_graph(idx: Int, cols: Int, vals: Int, n: Int, m: Int, k: Int, variant: Int) raises:
@@ -44,7 +45,8 @@ def op_lp_knn_graph(idx: Int, cols: Int, vals: Int, n: Int, m: Int, k: Int, vari
             pc.unsafe_store(i * k + at, Int32(j))
             count += 1
             if variant == 1 and i != j:
-                # i ascending: same float32 fold as col_degree_item.
+                # a count of ones (exact in any order below 2**24): the in-degree col_degree_item takes of the
+                # dense 0 / 1 graph through the Laplacian's one body (lap_degree less the diagonal), word for word
                 deg[j] = _add(deg[j], Float32(1))
         counts[i] = count
     for i in range(n):
@@ -64,10 +66,11 @@ def op_lp_knn_graph(idx: Int, cols: Int, vals: Int, n: Int, m: Int, k: Int, vari
                 if i == j:
                     value = Float32(0)
                 else:
-                    var wi = ftz(identical_sqrt(deg[i])) if deg[i] != Float32(0) else Float32(1)
-                    var wj = ftz(identical_sqrt(deg[j])) if deg[j] != Float32(0) else Float32(1)
-                    value = ftz(identical_div(value, wj))
-                    value = ftz(identical_div(value, wi))
+                    # the Laplacian's one body (spectral/lap_cells.mojo): sqrt with zero to one, SciPy's division
+                    # scale (the column's scale first), the cells ls_laplacian_deg_item uses on the dense graph
+                    var wi = lap_sqrt_one[DType.float32](deg[i])
+                    var wj = lap_sqrt_one[DType.float32](deg[j])
+                    value = lap_scale_div(value, wi, wj)
             pv.unsafe_store(i * k + e, value)
 
 

@@ -19,6 +19,8 @@ from x_decomp.householder_qr import qr_factor, qr_slice_count
 from core.fold_x_device import fold_x_fill
 from x_decomp.fast_gates import DECOMP_FAST_GEMM_MMA
 from x_decomp.cells import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
+# lane w530-t7: the one shortest-path body (Isomap and sparse.csgraph, every column)
+from x_decomp.graph_cells import sp_row, arc_count_row, arc_fill_row
 # TOMBSTONE: MOJOLEARN_SCOPED_GEMM_AUDIT (never measured, deleted) deleted 2026-11-09 by 0a1dfdf971; code recoverable at
 # f59d913b0b. Same commit: the whole scoped G1/G2 adapter family (MOJOLEARN_SCOPED_GEMM_G1_TALL, _G1_DENSE, _G1_GRAM,
 # _G2_NARROW, _SPLIT, _PCA, MOJOLEARN_LEGACY_NARROW_SCOPED_GEMM; gemm/scoped_dispatch.mojo) and the
@@ -88,9 +90,6 @@ from x_decomp.cells import (
     mul,
     als_cg_row,
     barycenter_row,
-    dijkstra_arc_count,
-    dijkstra_arcs,
-    dijkstra_row,
     gamma_cell,
     lasso_row,
     lda_doc_row,
@@ -115,8 +114,8 @@ from x_decomp.cells import (
     trsm_row,
     rand_cell,
     rowsum_cell,
-    pdist_cell,
-    sqdist_cell,
+    xd_distance_cell,
+    XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
 from x_decomp.exec_trait import Exec
 # TOMBSTONE: MOJOLEARN_IDN_OLS_R_TRISOLVE (loser: noise, ols taxi/istella avg ~0.98x, bits changed) deleted 2026-10-11 by c14beeda5; code recoverable at c14beeda5^.
@@ -178,6 +177,12 @@ from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_scale_rect, enqueue
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.device_plan import DevicePlan
 from core.neural_context import process_ctx
+# lane w530-t13: linalg.norm's reduction (XD_NORM), the cells and the GEMM profile's leaf
+from core.gemm_contract_leaf import contract_leaf_size
+from x_decomp.norm_cell import (
+    NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_NONZERO, NORM_POWP,
+    norm_scaled, norm_scale_exp, norm_pow2, norm_leaf, norm_tree, norm_finish,
+)
 
 
 #: rounds enqueued between two synchronize() calls
@@ -558,13 +563,14 @@ def rowsum_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32):
         dst.unsafe_store(i, rowsum_cell(a, i, Int(d)))
 
 
-def sqdist_kernel(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int32, nb: Int32, d: Int32, kind: Int32, pw: Float32):
+
+
+def sqdist_kernel[KIND: Int](a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int32, nb: Int32, d: Int32, pw: Float32):
+    """dst[i * nb + j] = distance KIND of a_i and b_j (cells.mojo `xd_distance_cell`: distance_cells.mojo's one body),
+    one thread per cell; KIND compile-time (one kernel per metric, AGENTS.md part 6)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(na) * Int(nb):
-        if kind == 0:
-            dst.unsafe_store(t, sqdist_cell(a, b, t // Int(nb), t % Int(nb), Int(d)))
-        else:
-            dst.unsafe_store(t, pdist_cell(a, b, t // Int(nb), t % Int(nb), Int(d), Int(kind), pw))
+        dst.unsafe_store(t, xd_distance_cell[KIND](a, b, t // Int(nb), t % Int(nb), Int(d), pw))
 
 
 def rand_kernel(dst: F32Ptr, count: Int32, seed: UInt32, stream: UInt32, kind: Int32):
@@ -1182,15 +1188,19 @@ def lda_rows_kernel(
 
 
 def dijkstra_kernel(
-    rp: I32Ptr, adj: I32Ptr, wa: F32Ptr, wb: F32Ptr, dist: F32Ptr, heap: I32Ptr, pos: I32Ptr, reached: F32Ptr,
+    rp: I32Ptr, adj: I32Ptr, wt: F32Ptr, dist: F32Ptr, heap: I32Ptr, pos: I32Ptr, reached: F32Ptr,
     n: Int32, row0: Int32, rows: Int32,
 ):
-    """Rows row0 .. row0 + rows - 1; pos and dist are the full n x n, heap
-    is `rows` x n (slot t = i - row0)."""
+    """Isomap's geodesic rows row0 .. row0 + rows - 1 (unreached -1) through the one shortest-path body
+    (x_decomp/graph_cells.mojo `sp_row`, lane w530-t7); dist is the full n x n, heap and pos are `rows` x n scratch
+    (slot t = i - row0)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(rows):
         var i = Int(row0) + t
-        reached.unsafe_store(i, dijkstra_row(rp, adj, wa, wb, dist, heap, pos, i, Int(n), t * Int(n)))
+        var nn = Int(n)
+        reached.unsafe_store(i, Float32(sp_row[False, False](
+            rp, adj, wt, dist, heap, heap, heap, pos, heap, i, 0, i * nn, t * nn, t * nn, nn, Float32(-1),
+            Float32(0))))
 
 
 def barycenter_kernel(
@@ -2148,6 +2158,55 @@ def rowsum_scratch(n: Int, d: Int) -> Int:
     return nb * n if nb > 1 else 0
 
 
+# ---- linalg.norm's reduction on a GPU column (lane w530-t13; x_decomp/norm_cell.mojo has the contract). Two
+# kernels per pass, the kind a compile-time parameter of each (AGENTS.md part 6: no run-time choice among float
+# formulas inside a kernel): one thread per (leaf, output) partial, then one thread per output for its balanced tree
+# and finish. The host column runs the same items (x_decomp/host.mojo `_norm_pass_host`).
+
+
+def xd_norm_part_kernel[kind: Int](
+    x: F32Ptr, mx: F32Ptr, part: F32Ptr, length: Int, inner: Int, count: Int, leaf: Int, nparts: Int, p: Float32
+):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= nparts * count:
+        return
+    var j = t // count
+    var u = t - j * count
+    var o = u // inner
+    var i = u - o * inner
+    var scale = Float32(1)
+    if norm_scaled[kind](p):
+        scale = norm_pow2(-norm_scale_exp(mx.unsafe_load(u)))
+    var k0 = j * leaf
+    var k1 = min(length, k0 + leaf)
+    part.unsafe_store(j * count + u, norm_leaf[kind](x, o * length * inner + i, inner, k0, k1, scale, p))
+
+
+def xd_norm_fold_kernel[kind: Int](part: F32Ptr, mx: F32Ptr, dst: F32Ptr, count: Int, nparts: Int, p: Float32):
+    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if u >= count:
+        return
+    var e = 0
+    if norm_scaled[kind](p):
+        e = norm_scale_exp(mx.unsafe_load(u))
+    dst.unsafe_store(u, norm_finish[kind](norm_tree[kind](part, u, nparts, count), e, p))
+
+
+def launch_norm_pass[kind: Int](
+    ctx: DeviceContext, x: F32Ptr, mx: F32Ptr, part: F32Ptr, dst: F32Ptr, length: Int, inner: Int, count: Int,
+    leaf: Int, nparts: Int, p: Float32,
+) raises:
+    """One pass: `mx` (each output's largest |x|, read by a scaled kind) and `dst` are different buffers (part 6:
+    no buffer twice as a mutable launch argument)."""
+    if nparts > 0:
+        ctx.enqueue_function[xd_norm_part_kernel[kind]](
+            x, mx, part, length, inner, count, leaf, nparts, p, grid_dim=_blocks(nparts * count), block_dim=TPB
+        )
+    ctx.enqueue_function[xd_norm_fold_kernel[kind]](
+        part, mx, dst, count, nparts, p, grid_dim=_blocks(count), block_dim=TPB
+    )
+
+
 def launch_rowsum(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int, d: Int) raises:
     var nb = (d + FOLD_BLOCK - 1) // FOLD_BLOCK
     if nb > 1:
@@ -2162,9 +2221,30 @@ def launch_rowsum(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int,
 def launch_sqdist(
     ctx: DeviceContext, a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int, pw: Float32
 ) raises:
-    ctx.enqueue_function[sqdist_kernel](
-        a, b, dst, Int32(na), Int32(nb), Int32(d), Int32(kind), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
-    )
+    """The kit's distance matrix, enqueued: `kind` (cells.mojo XD_DIST_*) picks the compile-time instance once per
+    launch."""
+    if kind == XD_DIST_SQEUCLIDEAN:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_SQEUCLIDEAN]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_MANHATTAN:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_MANHATTAN]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_CHEBYSHEV:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_CHEBYSHEV]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_MINKOWSKI:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_MINKOWSKI]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    elif kind == XD_DIST_COSINE:
+        ctx.enqueue_function[sqdist_kernel[XD_DIST_COSINE]](
+            a, b, dst, Int32(na), Int32(nb), Int32(d), pw, grid_dim=_blocks(na * nb), block_dim=TPB,
+        )
+    else:
+        raise Error("RuntimeError: x_decomp: unknown distance kind " + String(kind))
 
 
 def absmax_scratch(n: Int, d: Int, by_col: Bool) -> Int:
@@ -2572,6 +2652,55 @@ struct DevExec(Exec):
         _ = da^
         _ = dout^
         _ = dp^
+        ctx.synchronize()
+        _ = ctx^
+
+    @staticmethod
+    def norm_reduce(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32) raises:
+        """lane w530-t13: XD_NORM on a GPU column. x goes up once; a scaled kind's NORM_MAXABS pass leaves each
+        output's largest |x| on the device for the main pass; only the outputs come down. Nothing is computed on the
+        host. The kind is resolved here, once per call (a compile-time pass per kind)."""
+        var count = outer * inner
+        if count <= 0:
+            return
+        var ctx = xd_ctx()
+        var dx = _up(ctx, x, count * length)
+        var leaf = contract_leaf_size(length)
+        var nparts = 0 if length <= 0 else (length + leaf - 1) // leaf
+        var dpart = ctx.enqueue_create_buffer[DType.float32](max(nparts * count, 1))
+        var dmax = ctx.enqueue_create_buffer[DType.float32](count)
+        var dnone = ctx.enqueue_create_buffer[DType.float32](1)
+        var dout = ctx.enqueue_create_buffer[DType.float32](count)
+        if kind == NORM_SUMSQ or (kind == NORM_POWP and p > Float32(0)):
+            launch_norm_pass[NORM_MAXABS](ctx, _p(dx), _p(dnone), _p(dpart), _p(dmax), length, inner, count, leaf,
+                                          nparts, p)
+        if kind == NORM_SUMSQ:
+            launch_norm_pass[NORM_SUMSQ](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                         nparts, p)
+        elif kind == NORM_SUMABS:
+            launch_norm_pass[NORM_SUMABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                          nparts, p)
+        elif kind == NORM_MAXABS:
+            launch_norm_pass[NORM_MAXABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                          nparts, p)
+        elif kind == NORM_MINABS:
+            launch_norm_pass[NORM_MINABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                          nparts, p)
+        elif kind == NORM_NONZERO:
+            launch_norm_pass[NORM_NONZERO](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                           nparts, p)
+        elif kind == NORM_POWP:
+            launch_norm_pass[NORM_POWP](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
+                                        nparts, p)
+        else:
+            raise Error("x_decomp: unknown norm kind " + String(kind))
+        _down(ctx, dout, dst, count)
+        ctx.synchronize()
+        _ = dx^
+        _ = dpart^
+        _ = dmax^
+        _ = dnone^
+        _ = dout^
         ctx.synchronize()
         _ = ctx^
 
@@ -3282,6 +3411,9 @@ struct DevExec(Exec):
         """The tall route: the bounded Householder QR, then the one-sided
         Jacobi SVD of R in the round-robin order (x_decomp/rr_svd.mojo, one
         block a pair, every pair of a round at once) keeping V."""
+        # TWO SVD BODIES, THE REASON (audit w530-t13a): linalg.svdvals keeps its own values-only cyclic Jacobi (no V)
+        # beside this round-robin one; x_decomp/linalg_public.mojo `host_svdvals` states why both stay until the owed
+        # A/B (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_XD_FAST_SVDVALS_RR_BODY`) decides
         DevExec.svd_cells(a, m, n, s, v, QRB_CELLS)
 
     @staticmethod
@@ -3644,33 +3776,39 @@ struct DevExec(Exec):
 
     @staticmethod
     def dijkstra_rows(w: F32Ptr, dist: F32Ptr, reached: F32Ptr, n: Int) raises:
-        # the compressed arcs are built on the host (data movement only),
-        # then every row runs on the device, DIJKSTRA_ROWS rows a launch so
-        # the heap scratch stays small
-        var ne = dijkstra_arc_count(w, n)
+        # the compressed arcs (x_decomp/graph_cells.mojo `arc_count_row` / `arc_fill_row`, the undirected weight once
+        # per arc) are built on the host (data movement, the checks' path; the product's run builds them on the device:
+        # x_decomp/graph_device.mojo `dev_graph_dijkstra_run`), then every row runs on the device through the one
+        # shortest-path body, DIJKSTRA_ROWS rows a launch so the heap and position scratch stay small
         var rp = List[Int32](length=n + 1, fill=Int32(0))
+        var cnt = List[Int32](length=n if n > 0 else 1, fill=Int32(0))
+        var pc = I32Ptr(unsafe_from_address=Int(cnt.unsafe_ptr()))
+        for u in range(n):  # driver-loop: over the nodes (the checks' host arc build)
+            arc_count_row(u, w, n, pc)
+        for u in range(n):  # driver-loop: over the nodes (the offsets' running sum)
+            rp[u + 1] = rp[u] + cnt[u]
+        var ne = Int(rp[n])
         var adj = List[Int32](length=ne if ne > 0 else 1, fill=Int32(0))
-        var wa = List[Float32](length=ne if ne > 0 else 1, fill=Float32(0))
-        var wb = List[Float32](length=ne if ne > 0 else 1, fill=Float32(0))
-        dijkstra_arcs(
-            w, n, I32Ptr(unsafe_from_address=Int(rp.unsafe_ptr())), I32Ptr(unsafe_from_address=Int(adj.unsafe_ptr())),
-            F32Ptr(unsafe_from_address=Int(wa.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(wb.unsafe_ptr())),
-        )
+        var wt = List[Float32](length=ne if ne > 0 else 1, fill=Float32(0))
+        var prp = I32Ptr(unsafe_from_address=Int(rp.unsafe_ptr()))
+        var padj = I32Ptr(unsafe_from_address=Int(adj.unsafe_ptr()))
+        var pwt = F32Ptr(unsafe_from_address=Int(wt.unsafe_ptr()))
+        for u in range(n):  # driver-loop: over the nodes (the checks' host arc build)
+            arc_fill_row(u, w, n, prp, padj, pwt)
         var ctx = xd_ctx()
-        var drp = _up_i(ctx, I32Ptr(unsafe_from_address=Int(rp.unsafe_ptr())), n + 1)
-        var dadj = _up_i(ctx, I32Ptr(unsafe_from_address=Int(adj.unsafe_ptr())), ne)
-        var dwa = _up(ctx, F32Ptr(unsafe_from_address=Int(wa.unsafe_ptr())), ne)
-        var dwb = _up(ctx, F32Ptr(unsafe_from_address=Int(wb.unsafe_ptr())), ne)
+        var drp = _up_i(ctx, prp, n + 1)
+        var dadj = _up_i(ctx, padj, ne)
+        var dwt = _up(ctx, pwt, ne)
         var dd = ctx.enqueue_create_buffer[DType.float32](n * n if n > 0 else 1)
-        var dpos = ctx.enqueue_create_buffer[DType.int32](n * n if n > 0 else 1)
         var chunk = max(1, min(n, DIJKSTRA_ROWS))
+        var dpos = ctx.enqueue_create_buffer[DType.int32](chunk * n if n > 0 else 1)
         var dh = ctx.enqueue_create_buffer[DType.int32](chunk * n if n > 0 else 1)
         var dr = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
         var r0 = 0
-        while r0 < n:
+        while r0 < n:  # driver-loop: over the launches of DIJKSTRA_ROWS rows
             var rows = min(chunk, n - r0)
             ctx.enqueue_function[dijkstra_kernel](
-                drp.unsafe_ptr(), dadj.unsafe_ptr(), dwa.unsafe_ptr(), dwb.unsafe_ptr(), dd.unsafe_ptr(),
+                drp.unsafe_ptr(), dadj.unsafe_ptr(), dwt.unsafe_ptr(), dd.unsafe_ptr(),
                 dh.unsafe_ptr(), dpos.unsafe_ptr(), dr.unsafe_ptr(), Int32(n), Int32(r0), Int32(rows),
                 grid_dim=_blocks(rows), block_dim=TPB,
             )
@@ -3680,8 +3818,7 @@ struct DevExec(Exec):
         ctx.synchronize()
         _ = drp^
         _ = dadj^
-        _ = dwa^
-        _ = dwb^
+        _ = dwt^
         _ = dd^
         _ = dpos^
         _ = dh^
@@ -3689,9 +3826,9 @@ struct DevExec(Exec):
         ctx.synchronize()
         _ = ctx^
         _ = rp^
+        _ = cnt^
         _ = adj^
-        _ = wa^
-        _ = wb^
+        _ = wt^
 
     @staticmethod
     def barycenter_rows(

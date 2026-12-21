@@ -36,8 +36,11 @@ from checks.numerics import (
 )
 
 from std.memory import bitcast
-from core.row_cells import sqdist_diff_cell
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, nan_sqeuclidean_rows  # lane w530-t3: the one distance body
+from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # audit w530-t3a: the fused items' steps
+from kernel_methods.kernel_cells import pair_kernel_kind  # lane w530-t4: the one pairwise kernel body
 from core.lse_line import lse_line_max, lse_softmax_from_max, lse_log_softmax_from_max
+from spectral.lap_cells import lap_degree, lap_sqrt_one, lap_scale_div
 from std.sys.info import is_gpu
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -80,8 +83,8 @@ def sqdist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
     features folded in ascending order through the pinned fma."""
     var i = t // m
     var j = t - i * m
-    # core/row_cells.mojo: the one by-difference body (the same statements)
-    res.unsafe_store(t, sqdist_diff_cell(x, y, i, j, d))
+    # distance_cells.mojo: the one by-difference body (the same statements)
+    res.unsafe_store(t, sqeuclidean_rows(x, i * d, y, j * d, d))
 
 
 # DEVIATION 5206 (row 120)
@@ -90,35 +93,17 @@ def nan_sqdist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
     coordinates present in BOTH rows, divided by the present count and
     multiplied by the feature count (their order: `/= present`, `*= d`).
     No coordinate in common is stored as -1 (their NaN; a computed NaN never
-    reaches an output here, Clause B), which a caller reads as "no distance"."""
+    reaches an output here, Clause B), which a caller reads as "no distance".
+    The one body: distance_cells.mojo `nan_sqeuclidean_rows` (lane w530-t3;
+    the public `metrics.nan_euclidean_distances` runs it too)."""
     var i = t // m
     var j = t - i * m
-    var acc = Float32(0)
-    var present = 0
-    for f in range(d):
-        var a = x.unsafe_load(i * d + f)
-        var b = y.unsafe_load(j * d + f)
-        if a != a or b != b:
-            continue
-        present += 1
-        var df = _sub(a, b)
-        acc = ftz(identical_mul_add(df, df, acc))
-    if present == 0:
-        res.unsafe_store(t, Float32(-1))
-        return
-    var r = ftz(identical_div(acc, Float32(present)))
-    res.unsafe_store(t, ftz(identical_mul(r, Float32(d))))
+    res.unsafe_store(t, nan_sqeuclidean_rows(x, i * d, y, j * d, d, Float32(0), True, Float32(-1)))
 
 
 # ------------------------------------------------------------------ kernels
-comptime K_LINEAR = 0
-comptime K_POLY = 1
-comptime K_RBF = 2
-comptime K_SIGMOID = 3
-comptime K_LAPLACIAN = 4
-comptime K_COSINE = 5
-comptime K_CHI2 = 6
-comptime K_ADDITIVE_CHI2 = 7
+# The kind codes are the one pairwise kernel body's PK_* (kernel_methods/kernel_cells.mojo, lane w530-t4: the K_*
+# codes this file held had the same values; every user moved, no second name).
 
 
 # DEVIATION 5208 (row 122)
@@ -129,68 +114,13 @@ def kernel_item(
     """One kernel matrix entry K(x_i, y_j), t = i*m + j. sklearn
     `metrics/pairwise.py` (linear_kernel, polynomial_kernel, rbf_kernel,
     sigmoid_kernel, laplacian_kernel, cosine_similarity, chi2_kernel,
-    additive_chi2_kernel). The polynomial degree is an integer power by
-    repeated pinned products, ascending."""
+    additive_chi2_kernel): the one pairwise kernel body's `pair_kernel_kind`
+    (kernel_methods/kernel_cells.mojo; lane w530-t4 moved this item's own
+    chains there, the same statements, no bit moves). The polynomial degree is
+    an integer power by repeated pinned products, ascending."""
     var i = t // m
     var j = t - i * m
-    var r = Float32(0)
-    if kind == K_LINEAR or kind == K_POLY or kind == K_SIGMOID:
-        var acc = Float32(0)
-        for f in range(d):
-            acc = ftz(identical_mul_add(ftz(x.unsafe_load(i * d + f)), ftz(y.unsafe_load(j * d + f)), acc))
-        if kind == K_LINEAR:
-            r = acc
-        else:
-            var z = ftz(identical_mul_add(gamma, acc, coef0))
-            if kind == K_SIGMOID:
-                r = ftz(identical_tanh(z))
-            else:
-                var p = Float32(1)
-                for _ in range(degree):
-                    p = ftz(identical_mul(p, z))
-                r = p
-    elif kind == K_RBF:
-        var acc = Float32(0)
-        for f in range(d):
-            var df = _sub(x.unsafe_load(i * d + f), y.unsafe_load(j * d + f))
-            acc = ftz(identical_mul_add(df, df, acc))
-        r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
-    elif kind == K_LAPLACIAN:
-        var acc = Float32(0)
-        for f in range(d):
-            acc = _add(acc, abs(_sub(x.unsafe_load(i * d + f), y.unsafe_load(j * d + f))))
-        r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
-    elif kind == K_COSINE:
-        var dot = Float32(0)
-        var nx = Float32(0)
-        var ny = Float32(0)
-        for f in range(d):
-            var a = ftz(x.unsafe_load(i * d + f))
-            var b = ftz(y.unsafe_load(j * d + f))
-            dot = ftz(identical_mul_add(a, b, dot))
-            nx = ftz(identical_mul_add(a, a, nx))
-            ny = ftz(identical_mul_add(b, b, ny))
-        # sklearn normalize(): a zero-norm row stays zero, so its similarity is 0
-        if nx == Float32(0) or ny == Float32(0):
-            r = Float32(0)
-        else:
-            var den = ftz(identical_mul(ftz(identical_sqrt(nx)), ftz(identical_sqrt(ny))))
-            r = ftz(identical_div(dot, den))
-    else:
-        # chi2 / additive chi2: -sum (x-y)^2 / (x+y) over the terms with x+y != 0
-        var acc = Float32(0)
-        for f in range(d):
-            var a = ftz(x.unsafe_load(i * d + f))
-            var b = ftz(y.unsafe_load(j * d + f))
-            var den = _add(a, b)
-            if den != Float32(0):
-                var df = _sub(a, b)
-                acc = _add(acc, ftz(identical_div(ftz(identical_mul(df, df)), den)))
-        if kind == K_ADDITIVE_CHI2:
-            r = -acc
-        else:
-            r = ftz(identical_exp(ftz(identical_mul(-gamma, acc))))
-    res.unsafe_store(t, r)
+    res.unsafe_store(t, pair_kernel_kind(kind, x, i * d, y, j * d, d, gamma, coef0, degree))
 
 
 # ------------------------------------------------------------------ dense algebra
@@ -307,11 +237,8 @@ def knn_sq_item(
     for j in range(m):
         if exclude_self != 0 and j == t:
             continue
-        var acc = Float32(0)
-        for f in range(d):
-            var df = _sub(x.unsafe_load(t * d + f), y.unsafe_load(j * d + f))
-            acc = ftz(identical_mul_add(df, df, acc))
-        var v = acc
+        # the one body (distance_cells.mojo, lane w530-t3): `sqdist_item`'s statements
+        var v = sqeuclidean_rows(x, t * d, y, j * d, d)
         if not (v < worst):
             continue
         var s = k - 1
@@ -685,8 +612,7 @@ def variance_ss_part_item(t: Int, x: FP, res: FP, part: FP, count: Int):
     var hi = min(lo + XN_FOLD_BLOCK, count)
     var ss = Float32(0)
     for i in range(lo, hi):
-        var df = _sub(x.unsafe_load(i), mean)
-        ss = ftz(identical_mul_add(df, df, ss))
+        ss = l2_unexp_core(ss, ftz(x.unsafe_load(i)), ftz(mean))  # the one distance body (audit w530-t3a)
     part.unsafe_store(t, ss)
 
 
@@ -727,10 +653,8 @@ def lof_score_item(t: Int, idx: IP, fit_lrd: FP, lrd: FP, score: FP, k: Int, n: 
 def l1dist_item(t: Int, x: FP, y: FP, res: FP, n: Int, m: Int, d: Int):
     var i = t // m
     var j = t - i * m
-    var acc = Float32(0)
-    for f in range(d):
-        acc = _add(acc, abs(_sub(x.unsafe_load(i * d + f), y.unsafe_load(j * d + f))))
-    res.unsafe_store(t, acc)
+    # the one body (distance_cells.mojo `cityblock_rows`, lane w530-t3): the same flushed IEEE adds
+    res.unsafe_store(t, cityblock_rows[False](x, i * d, y, j * d, d, x))
 
 
 # ------------------------------------------------------------------ KernelPCA
@@ -790,8 +714,8 @@ def nc_std_item(t: Int, x: FP, lab: IP, cent: FP, std: FP, n: Int, d: Int, n_cla
     var f = t
     var ss = Float32(0)
     for i in range(n):
-        var df = _sub(x.unsafe_load(i * d + f), cent.unsafe_load(Int(lab.unsafe_load(i)) * d + f))
-        ss = ftz(identical_mul_add(df, df, ss))
+        ss = l2_unexp_core(  # the one distance body (audit w530-t3a)
+            ss, ftz(x.unsafe_load(i * d + f)), ftz(cent.unsafe_load(Int(lab.unsafe_load(i)) * d + f)))
     if n - n_classes <= 0:
         std.unsafe_store(f, Float32(0))
         return
@@ -845,14 +769,12 @@ def nc_stats_item(t: Int, x: FP, lab: IP, nk: FP, cent: FP, std: FP, dsc: FP, n:
             xs[u] = x.unsafe_load((i0 + u) * d + f)
             cs[u] = cent.unsafe_load(Int(lab.unsafe_load(i0 + u)) * d + f)
         comptime for u in range(U):
-            var df = _sub(xs[u], cs[u])
-            ss = ftz(identical_mul_add(df, df, ss))
+            ss = l2_unexp_core(ss, ftz(xs[u]), ftz(cs[u]))  # the one distance body (audit w530-t3a)
             all_ = _add(all_, xs[u])
         i0 += U
     for i in range(i0, n):
         var xv = x.unsafe_load(i * d + f)
-        var df = _sub(xv, cent.unsafe_load(Int(lab.unsafe_load(i)) * d + f))
-        ss = ftz(identical_mul_add(df, df, ss))
+        ss = l2_unexp_core(ss, ftz(xv), ftz(cent.unsafe_load(Int(lab.unsafe_load(i)) * d + f)))  # the one distance body (audit w530-t3a)
         all_ = _add(all_, xv)
     if n - n_classes <= 0:
         std.unsafe_store(f, Float32(0))
@@ -959,7 +881,7 @@ def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: In
         if l1:
             acc = _add(acc, abs(df))
         else:
-            acc = ftz(identical_mul_add(df, df, acc))
+            acc = l2_sq_fold(acc, df)  # the one distance body (audit w530-t3a)
     var dist = acc if l1 else ftz(identical_sqrt(acc))
     var d2 = ftz(identical_mul(dist, dist))
     var lp = ftz(identical_mul(Float32(2), ftz(identical_log(prior.unsafe_load(k)))))
@@ -1206,13 +1128,13 @@ def ls_clamp_item(t: Int, ld: FP, ystatic: FP, res: FP, count: Int, alpha: Float
 
 
 def col_degree_item(t: Int, a: FP, res: FP, n: Int):
-    """The in-degree of node t for `ls_laplacian_deg_item`: column t of A
-    summed over the rows k != t, ascending, one `_add` chain."""
-    var dt = Float32(0)
-    for k in range(n):
-        if k != t:
-            dt = _add(dt, a.unsafe_load(k * n + t))
-    res.unsafe_store(t, dt)
+    """The in-degree of node t for `ls_laplacian_deg_item`: column t of A (n x n, dense) through the Laplacian's one
+    body (spectral/lap_cells.mojo, lane w530-t7): the column's degree in THE degree order with its diagonal read as
+    zero (scikit-learn's LabelSpreading: SciPy's normed Laplacian of the affinity, `np.fill_diagonal(m, 0)` then
+    `m.sum(axis=0)`; lap_cells' module note, THE DIAGONAL). Bits change against the old ascending chain over
+    k != t (the lane order); the diagonal is left out exactly as before."""
+    var d = lap_degree[DType.float32, True](a, t, n, n, t * n + t)
+    res.unsafe_store(t, d)
 
 
 # DEVIATION 5214 (row 128)
@@ -1221,18 +1143,17 @@ def ls_laplacian_deg_item(t: Int, a: FP, deg: FP, res: FP, n: Int):
     LabelSpreading._build_graph): degrees are IN-degrees (column sums, scipy's
     default, from `col_degree_item`) with the diagonal excluded, w =
     sqrt(degree) (1 where the degree is 0), entry A_ij / w_j / w_i in scipy's
-    order. t = i*n + j."""
+    order. t = i*n + j. The scale is the Laplacian's one body
+    (spectral/lap_cells.mojo `lap_sqrt_one`, `lap_scale_div`), the public
+    sparse.csgraph.laplacian's own."""
     var i = t // n
     var j = t - i * n
     if i == j:
         res.unsafe_store(t, Float32(0))
         return
-    var di = deg.unsafe_load(i)
-    var dj = deg.unsafe_load(j)
-    var wi = ftz(identical_sqrt(di)) if di != Float32(0) else Float32(1)
-    var wj = ftz(identical_sqrt(dj)) if dj != Float32(0) else Float32(1)
-    var v = ftz(identical_div(ftz(a.unsafe_load(t)), wj))
-    res.unsafe_store(t, ftz(identical_div(v, wi)))
+    var wi = lap_sqrt_one[DType.float32](deg.unsafe_load(i))
+    var wj = lap_sqrt_one[DType.float32](deg.unsafe_load(j))
+    res.unsafe_store(t, lap_scale_div(a.unsafe_load(t), wi, wj))
 
 
 def row_all_zero_item(t: Int, a: IP, res: IP, n: Int, m: Int):
@@ -1301,8 +1222,7 @@ def knn_impute_tie_mean_item(
             if a != a or b != b:
                 continue
             present += 1
-            var df = _sub(a, b)
-            acc = ftz(identical_mul_add(df, df, acc))
+            acc = l2_unexp_core(acc, ftz(a), ftz(b))  # the one distance body (audit w530-t3a)
         if present == 0:
             continue
         var sq = ftz(identical_mul(ftz(identical_div(acc, Float32(present))), Float32(d)))
@@ -1446,8 +1366,7 @@ def knn_impute_item(
             if a != a or b != b:
                 continue
             present += 1
-            var df = _sub(a, b)
-            acc = ftz(identical_mul_add(df, df, acc))
+            acc = l2_unexp_core(acc, ftz(a), ftz(b))  # the one distance body (audit w530-t3a)
         if present == 0:
             continue
         var sq = ftz(identical_mul(ftz(identical_div(acc, Float32(present))), Float32(d)))

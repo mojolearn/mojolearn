@@ -72,12 +72,11 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_L2_UNEXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
-    l1_core,
-    linf_core,
-    lp_unexp_core,
-    lp_unexp_epilog,
     metric_value_name,
 )
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
+# the steps from the one distance body itself (lane w530-t4: no re-export through distance_ops.mojo)
+from neighbors.impl.distance.detail.distance_cells import l1_core, linf_core, lp_unexp_core, lp_unexp_epilog
 
 
 # `std::numeric_limits<value_idx>::max()` is what `registers.cuh:498,536`
@@ -114,10 +113,9 @@ def eps_dist_sq(
         return direct_squared_distance(a+a_off,b+b_off,n_dims)
     var sum_sq = Float32(0.0)
     for i in range(n_dims):
-        var diff = ftz(
-            ftz(a.unsafe_load(a_off + i)) - ftz(b.unsafe_load(b_off + i))
+        sum_sq = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
+            sum_sq, ftz(a.unsafe_load(a_off + i)), ftz(b.unsafe_load(b_off + i))
         )
-        sum_sq = ftz(identical_mul_add(diff, diff, sum_sq))
     return sum_sq
 
 

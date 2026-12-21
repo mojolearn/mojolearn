@@ -1,7 +1,7 @@
 diff --git a/neighbors/impl/distance/detail/distance_ops.mojo b/neighbors/impl/distance/detail/distance_ops.mojo
 --- a/neighbors/impl/distance/detail/distance_ops.mojo
 +++ b/neighbors/impl/distance/detail/distance_ops.mojo
-@@ -773,7 +773,7 @@
+@@ -680,7 +680,7 @@
              Float64(x.unsafe_load(i * k + f)) - Float64(y.unsafe_load(j * k + f))
          )
          acc += d**p

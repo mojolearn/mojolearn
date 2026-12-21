@@ -23,48 +23,106 @@ def rf_host_oob[CLASSIFIER: Bool](
     weights: List[Float32], rows: Int, cols: Int,
     out_address: Int, score_address: Int,
 ) raises:
+    """The RF fit's out-of-bag outputs on the host column: the in-bag masks from the fit's exact draws (weighted draws
+    included), then `rf_host_oob_masked`, the one body the ExtraTrees out-of-bag pass shares (lane w520-s4a).
+    PARALLEL: the trees' draws split over the host workers by tree."""
     if not p.bootstrap:
         raise Error("out-of-bag estimation requires bootstrap=True")
-    if rows > E64_MAX_ROWS:
-        raise Error("OOB score: more rows than the exact sum takes")
-    var outputs = forest.num_outputs
-    var outp = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=out_address)
-    var scorep = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=score_address)
-    var counts = List[Int32](length=rows,fill=Int32(0))
-    for i in range(rows*outputs):
-        outp[unsafe_offset=i] = UInt64(0)
     var cdf = List[UInt64]()
     if len(weights) > 0:
         cdf = host_weight_qcdf(weights,rows)
     var sampled = n_sampled_rows_host(p.bootstrap,p.max_samples,rows)
-    for tree in range(forest.n_trees):
-        var draw = host_sampled_rows(p.seed,tree,True,rows,sampled,weight_qcdf=cdf)
-        var membership = List[UInt8](length=rows,fill=UInt8(0))
-        for i in range(len(draw)):
-            membership[Int(draw[i])] = UInt8(1)
-        var base = Int(forest.offsets[tree])
-        for row in range(rows):
-            if membership[row] != UInt8(0):
-                continue
-            var node = 0
-            var child = Int(forest.left_child[base])
-            while child != -1:
-                var col = Int(forest.colid[base+node])
-                node = child if ftz(x[unsafe_offset=col*rows+row]) <= forest.quesval[base+node] else child+1
-                child = Int(forest.left_child[base+node])
-            for output in range(outputs):
-                var cell = row*outputs+output
-                outp[unsafe_offset=cell] = sf64_add(outp[unsafe_offset=cell],sf64_from_f32(forest.leaves[(base+node)*outputs+output]))
-            counts[row] += 1
+    var trees = forest.n_trees
+    var masks = List[UInt8](length=max(trees*rows,1),fill=UInt8(0))
+    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(masks.unsafe_ptr()))
+    var seed = p.seed
+    var tree_tasks = host_predict_task_count(trees)
+    var tree_chunk = host_predict_chunk(trees, tree_tasks)
+
+    def mark(task: Int) {imm mp, imm tree_chunk, imm trees, imm rows, imm sampled, imm cdf, imm seed}:
+        for tree in range(task * tree_chunk, min((task + 1) * tree_chunk, trees)):  # native data loop (trees)
+            try:
+                var draw = host_sampled_rows(seed,tree,True,rows,sampled,weight_qcdf=cdf)
+                for i in range(len(draw)):  # native data loop (one tree's draw)
+                    mp[tree*rows+Int(draw[i])] = UInt8(1)
+            except:
+                pass  # the draw does not raise for a bootstrap of `sampled` rows (n_sampled_rows_host > 0)
+
+    host_parallelize(mark, tree_tasks)
+    var valid = rf_host_oob_masked[CLASSIFIER](Int(forest.offsets.unsafe_ptr()), Int(forest.colid.unsafe_ptr()),
+        Int(forest.quesval.unsafe_ptr()), Int(forest.left_child.unsafe_ptr()), Int(forest.leaves.unsafe_ptr()),
+        trees, forest.num_outputs, Int(masks.unsafe_ptr()), Int(x), False, y_address, rows, cols, out_address,
+        score_address)
+    # The device fit's partial-OOB notice (`compute_oob_score`), recorded
+    # for the binding to raise as a Python warning.
+    if valid != rows:
+        forest.notices |= RF_NOTICE_OOB_PARTIAL
+    _ = len(masks)
+    _ = len(cdf)
+
+
+def rf_host_oob_masked[CLASSIFIER: Bool](
+    offsets_address: Int, colid_address: Int, quesval_address: Int, left_address: Int, leaves_address: Int,
+    trees: Int, outputs: Int, masks_address: Int, x_address: Int, row_major: Bool, y_address: Int, rows: Int,
+    cols: Int, out_address: Int, score_address: Int,
+) raises -> Int:
+    """The out-of-bag outputs of a flat forest given its IN-BAG masks (`masks` trees x rows bytes, 1 in bag): each row's
+    leaf rows summed in binary64 over the trees that left it out, in increasing tree order, divided by their count
+    (the device's `rf_oob_rows_kernel`, word for word), then the score: the classifier's first-max accuracy, the
+    regressor's R^2 from exact limb sums. Answers the valid rows (some tree left the row out); none raises.
+    PARALLEL: the rows split over the host workers (a row's sum is its own, in tree order)."""
+    if rows > E64_MAX_ROWS:
+        raise Error("OOB score: more rows than the exact sum takes")
+    var outp = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=out_address)
+    var scorep = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=score_address)
+    var counts = List[Int32](length=max(rows,1),fill=Int32(0))
+    var cntp = counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var off = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=offsets_address)
+    var col = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=colid_address)
+    var q = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=quesval_address)
+    var left = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=left_address)
+    var leaf = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=leaves_address)
+    var masks = MutPointer[UInt8,MutAnyOrigin](unsafe_from_address=masks_address)
+    var x = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=x_address)
+    var op = MutPointer[UInt64,MutAnyOrigin](unsafe_from_address=out_address)
+    var tasks = host_predict_task_count_work(rows, rows * trees)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def walk(task: Int) {imm op, imm cntp, imm off, imm col, imm q, imm left, imm leaf, imm masks, imm x, imm row_major,
+                         imm rows, imm cols, imm trees, imm outputs, imm chunk}:
+        for row in range(task * chunk, min((task + 1) * chunk, rows)):  # native data loop (this task's rows)
+            for output in range(outputs):  # small-loop(the leaf width)
+                op[row*outputs+output] = UInt64(0)
+            var cnt = 0
+            for tree in range(trees):  # driver-loop: over trees, in increasing order
+                if masks[tree*rows+row] != UInt8(0):
+                    continue
+                var base = Int(off[tree])
+                var node = 0
+                var child = Int(left[base])
+                while child != -1:
+                    var c = Int(col[base+node])
+                    var v = x[row*cols+c] if row_major else x[c*rows+row]
+                    node = child if ftz(v) <= q[base+node] else child+1
+                    child = Int(left[base+node])
+                for output in range(outputs):  # small-loop(the leaf width)
+                    var cell = row*outputs+output
+                    op[cell] = sf64_add(op[cell],sf64_from_f32(leaf[(base+node)*outputs+output]))
+                cnt += 1
+            if cnt > 0:
+                var d = sf64_from_int(cnt)
+                for output in range(outputs):  # small-loop(the leaf width)
+                    var cell = row*outputs+output
+                    op[cell] = sf64_div(op[cell],d)
+            cntp[row] = Int32(cnt)
+
+    host_parallelize(walk, tasks)
     var valid = 0
     var correct = 0
-    for row in range(rows):
+    for row in range(rows):  # native data loop (the valid rows and the classifier's hits, integer counts)
         if counts[row] <= 0:
             continue
         valid += 1
-        for output in range(outputs):
-            var cell = row*outputs+output
-            outp[unsafe_offset=cell] = sf64_div(outp[unsafe_offset=cell],sf64_from_int(Int(counts[row])))
         comptime if CLASSIFIER:
             var labels = MutPointer[Int32,MutUntrackedOrigin](unsafe_from_address=y_address)
             var best = 0
@@ -76,10 +134,6 @@ def rf_host_oob[CLASSIFIER: Bool](
                     bestp = value
             if best == Int(labels[unsafe_offset=row]):
                 correct += 1
-    # The device fit's partial-OOB notice (`compute_oob_score`), recorded
-    # for the binding to raise as a Python warning.
-    if valid != rows:
-        forest.notices |= RF_NOTICE_OOB_PARTIAL
     if valid == 0:
         raise Error("no sample was out of bag for any tree, so there is no OOB score to report")
     comptime if CLASSIFIER:
@@ -113,6 +167,8 @@ def rf_host_oob[CLASSIFIER: Bool](
         else:
             score = sf64_sub(SF64_ONE,sf64_div(nw,dw))
         scorep[unsafe_offset=0] = score
+    _ = len(counts)
+    return valid
 
 
 def rf_host_oob_multi[CLASSIFIER: Bool](

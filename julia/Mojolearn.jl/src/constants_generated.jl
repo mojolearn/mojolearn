@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 539060576076614683
+const SCHEMA_HASH = 842344588809537486
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -125,6 +125,13 @@ const PROTOCOL_V2 = "mojolearn.cross-vendor.v2"
 end # module CrossVendor
 export CrossVendor
 
+"""The public module `SparseCsgraph` of the Mojolearn core (Python's `mojolearn.sparse.csgraph`): its functions and constants."""
+module SparseCsgraph
+import ..Mojolearn
+
+end # module SparseCsgraph
+export SparseCsgraph
+
 """The public module `Decomposition` of the Mojolearn core (Python's `mojolearn.decomposition`): its functions and constants."""
 module Decomposition
 import ..Mojolearn
@@ -229,6 +236,13 @@ import ..Mojolearn
 
 end # module AdaptersH5ad
 export AdaptersH5ad
+
+"""The public module `ClusterHierarchy` of the Mojolearn core (Python's `mojolearn.cluster.hierarchy`): its functions and constants."""
+module ClusterHierarchy
+import ..Mojolearn
+
+end # module ClusterHierarchy
+export ClusterHierarchy
 
 """The public module `Image` of the Mojolearn core (Python's `mojolearn.image`): its functions and constants."""
 module Image
@@ -343,6 +357,13 @@ import ..Mojolearn
 
 end # module Metrics
 export Metrics
+
+"""The public module `MetricsPairwise` of the Mojolearn core (Python's `mojolearn.metrics.pairwise`): its functions and constants."""
+module MetricsPairwise
+import ..Mojolearn
+
+end # module MetricsPairwise
+export MetricsPairwise
 
 """The public module `ModelSelection` of the Mojolearn core (Python's `mojolearn.model_selection`): its functions and constants."""
 module ModelSelection
@@ -505,12 +526,68 @@ import ..Mojolearn
 end # module AdaptersSingleCell
 export AdaptersSingleCell
 
+"""The public module `SpatialDistance` of the Mojolearn core (Python's `mojolearn.spatial.distance`): its functions and constants."""
+module SpatialDistance
+import ..Mojolearn
+
+end # module SpatialDistance
+export SpatialDistance
+
 """The public module `Special` of the Mojolearn core (Python's `mojolearn.special`): its functions and constants."""
 module Special
 import ..Mojolearn
 
 end # module Special
 export Special
+
+"""The public module `StatsBeta` of the Mojolearn core (Python's `mojolearn.stats.beta`): its functions and constants."""
+module StatsBeta
+import ..Mojolearn
+
+end # module StatsBeta
+export StatsBeta
+
+"""The public module `StatsChi2` of the Mojolearn core (Python's `mojolearn.stats.chi2`): its functions and constants."""
+module StatsChi2
+import ..Mojolearn
+
+end # module StatsChi2
+export StatsChi2
+
+"""The public module `StatsF` of the Mojolearn core (Python's `mojolearn.stats.f`): its functions and constants."""
+module StatsF
+import ..Mojolearn
+
+end # module StatsF
+export StatsF
+
+"""The public module `StatsGamma` of the Mojolearn core (Python's `mojolearn.stats.gamma`): its functions and constants."""
+module StatsGamma
+import ..Mojolearn
+
+end # module StatsGamma
+export StatsGamma
+
+"""The public module `StatsNorm` of the Mojolearn core (Python's `mojolearn.stats.norm`): its functions and constants."""
+module StatsNorm
+import ..Mojolearn
+
+end # module StatsNorm
+export StatsNorm
+
+"""The public module `StatsT` of the Mojolearn core (Python's `mojolearn.stats.t`): its functions and constants."""
+module StatsT
+import ..Mojolearn
+
+end # module StatsT
+export StatsT
+
+"""The public module `UtilsGraph` of the Mojolearn core (Python's `mojolearn.utils.graph`): its functions and constants."""
+module UtilsGraph
+import ..Mojolearn
+
+end # module UtilsGraph
+export UtilsGraph
 
 """The public module `ModelsConfig` of the Mojolearn core (Python's `mojolearn.models.config`): its functions and constants."""
 module ModelsConfig

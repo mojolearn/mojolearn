@@ -1,0 +1,21 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1411,7 +1411,7 @@
+                     vout = _f32_words(items * n * m)
+             var f0 = firsts[item]
+             if m > 0:
+-                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(wout.unsafe_ptr()) + item * m * 4), src=wsrc + f0,
++                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(wout.unsafe_ptr()) + item * m * 4), src=wsrc,  # SABOTAGE linalg-eigh-subset (audit w530-t8a)
+                               count=m)
+             if not eigvals_only and m > 0:
+                 var vsrc = kit.ptr(v)
+@@ -1420,7 +1420,7 @@
+                     unsafe_memcpy(dest=vdst, src=vsrc, count=cells)
+                 else:
+                     for i in range(n):  # small-loop(the rows: the selected columns of each, one copy)
+-                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
++                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n, count=m)  # SABOTAGE linalg-eigh-subset (audit w530-t8a): a subset's values and columns copied from index 0, not its first index, both columns
+     finally:
+         kit.close()
+     var wshape = out_batch.copy()

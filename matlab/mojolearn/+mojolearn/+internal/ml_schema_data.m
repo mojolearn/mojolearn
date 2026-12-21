@@ -6569,8 +6569,8 @@ s.param_names = {'n_clusters', 'metric', 'memory', 'connectivity', 'compute_full
 s.param_types = {'int|None', 'str', 'str|None', 'str|array|None', 'str|bool', 'str', 'float|None', 'bool', 'bool', ...
     'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', ...
-    'n_leaves_', 'n_features_in_'};
+s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'linkage_matrix_', 'n_clusters_', 'n_boruvka_rounds_', ...
+    'n_connected_components_', 'n_leaves_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_'};
 s.as_dtypes = [3, 3, 3];
@@ -16811,7 +16811,8 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'filter', 'smooth', 'loglikelihood', 'filter_information'};
 s.method_info = cell(1, 4);
-s.method_info{1} = struct('call', 'result', 'outputs', {{'filtered_state_means', 'filtered_state_covariances'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {{'filtered_state_means', 'filtered_state_covariances', 'forecasts_error', 'forecasts_error_cov', 'kalman_gain', ...
+    'predicted_state', 'predicted_state_cov', 'llf_obs'}}, 'param_names', {{'return_innovations', 'return_gain', 'return_loglik_terms', 'return_predicted'}}, 'param_types', {{'bool', 'bool', 'bool', 'bool'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {{'smoothed_state_means', 'smoothed_state_covariances'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', 'result', 'outputs', {{'information_vectors', 'information_matrices'}}, 'param_names', {{'initial_information_vector', 'initial_information_matrix'}}, 'param_types', {{'array|None', 'array|None'}}, 'positional', {{'X', 'initial_information_vector', 'initial_information_matrix'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
@@ -16853,7 +16854,8 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'filter', 'loglikelihood'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', 'result', 'outputs', {{'filtered_state_means', 'filtered_state_covariances'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {{'filtered_state_means', 'filtered_state_covariances', 'forecasts_error', 'forecasts_error_cov', 'kalman_gain', ...
+    'predicted_state', 'predicted_state_cov', 'llf_obs'}}, 'param_names', {{'return_innovations', 'return_gain', 'return_loglik_terms', 'return_predicted'}}, 'param_types', {{'bool', 'bool', 'bool', 'bool'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
@@ -16894,7 +16896,8 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'filter', 'loglikelihood'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', 'result', 'outputs', {{'filtered_state_means', 'filtered_state_covariances'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {{'filtered_state_means', 'filtered_state_covariances', 'forecasts_error', 'forecasts_error_cov', 'kalman_gain', ...
+    'predicted_state', 'predicted_state_cov', 'llf_obs'}}, 'param_names', {{'return_innovations', 'return_gain', 'return_loglik_terms', 'return_predicted'}}, 'param_types', {{'bool', 'bool', 'bool', 'bool'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
@@ -16914,7 +16917,8 @@ s.param_types = {'array', 'bool|str', 'bool', 'int|None', 'list|None', 'bool', '
     'bool', 'list|None', 'bool', 'bool', 'tuple|None', 'bool', 'bool', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'params', 'param_names', 'llf', 'aic', 'bic', 'nobs_effective', 'mle_retvals', 'nobs', 'smoothed_state', ...
-    'smoothed_state_cov', 'model'};
+    'smoothed_state_cov', 'forecasts_error', 'resid', 'forecasts_error_cov', 'kalman_gain', 'predicted_state', ...
+    'predicted_state_cov', 'llf_obs', 'smoothed_state_disturbance', 'model'};
 s.states = cell(1, 0);
 s.as_names = {'nobs'};
 s.as_dtypes = [3];
@@ -16936,7 +16940,8 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'predict', 'forecast'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'param_types', {{'array|None', 'str', 'int', 'bool', 'None'}}, 'positional', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'start_params', 'method', 'maxiter', 'disp', 'callback', 'return_innovations', 'return_gain', ...
+    'return_loglik_terms', 'return_predicted', 'return_smoothed_disturbance'}}, 'param_types', {{'array|None', 'str', 'int', 'bool', 'None', 'bool', 'bool', 'bool', 'bool', 'bool'}}, 'positional', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'start', 'end', 'dynamic', 'information_set', 'signal_only'}}, 'param_types', {{'int|None', 'int|None', 'bool', 'str', 'bool'}}, 'positional', {{'start', 'end', 'dynamic', 'information_set', 'signal_only'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'steps', 'signal_only'}}, 'param_types', {{'int', 'bool'}}, 'positional', {{'steps', 'signal_only'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

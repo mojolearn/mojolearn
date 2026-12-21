@@ -55,7 +55,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz
 from x_prep.common import FP, IP, STAGE_INTS, p, ld, ldi, st
-from x_prep.prims import add, sub, mul, div, sqrtf
+from x_prep.prims import add, sub, mul, div, sqrtf, quantile_lerp_frac
 from x_prep.eigh import MAX_SWEEPS
 from x_prep.target import te_value
 from x_prep.dradix import RUP, radix_word, radix_load_kernel
@@ -676,11 +676,9 @@ def qs_finish_kernel(f: FP, w: RUP, q: IP, KS: Int32, total: Int32):
         var sa = Int(KS) + 4 * t
         var a = ftz(bitcast[DType.float32](radix_word(w[sa])))
         var b = ftz(bitcast[DType.float32](radix_word(w[sa + 2])))
-        var diff = sub(b, a)
-        if g >= Float32(0.5):
-            out = sub(b, mul(diff, sub(Float32(1), g)))
-        else:
-            out = add(a, mul(diff, g))
+        # audit w530-t20a: the one interpolation body (x_prep/prims.mojo quantile_lerp_frac: the statements this
+        # branch ran)
+        out = quantile_lerp_frac(a, b, g)
     st(f, p(q, 5) + t, out)
 
 

@@ -189,6 +189,7 @@ def fit_extra_trees_classifier_host_exact(
         tree_start,
         rw.q.copy(),
         rw.min_weight_units,
+        weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -250,6 +251,7 @@ def fit_extra_trees_classifier_host_multi(
         rw.min_weight_units,
         Int(n_outputs),
         Int(stride),
+        weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -316,6 +318,7 @@ def fit_extra_trees_regressor_host_exact(
         tree_start,
         rw.q.copy(),
         rw.min_weight_units,
+        weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -377,6 +380,7 @@ def fit_extra_trees_regressor_host_multi(
         t,
         1,
         Int(scales.unsafe_ptr()),
+        weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
     )
     _ = len(scales)  # read through its address by every tree above
     var bound = depth_cap_bound(forest, plan)

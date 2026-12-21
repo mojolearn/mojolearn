@@ -1,0 +1,13 @@
+diff --git a/x_cluster/device_tree.mojo b/x_cluster/device_tree.mojo
+index 32ab18ef29..59c282b74d 100644
+--- a/x_cluster/device_tree.mojo
++++ b/x_cluster/device_tree.mojo
+@@ -139,7 +139,7 @@ def tree_cophenet_kernel(
+     var t = Int(block_idx.x)
+     var N = Int(n)
+     var pairs = tree_node_size(Int(ch[2 * t]), N, sizes) * tree_node_size(Int(ch[2 * t + 1]), N, sizes)
+-    var k = Int(thread_idx.x)
++    var k = Int(thread_idx.x) + 1  # SABOTAGE coverage-c-cophenet-kernel-skip-first-gpu (lane w530-t9, 2026-12-20)
+     while k < pairs:
+         tree_cophenet_cell(t, k, ch, sizes, pos, start, order, hgt, N, dst)
+         k += Int(block_dim.x)

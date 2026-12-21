@@ -30,7 +30,7 @@ No Python object.
 from std.math import inf, sqrt
 from std.memory import bitcast
 from survival.common import F64P, mul, expd, logd, any_not_positive, any_not_binary, normal_quantile
-from survival.common import normal_two_sided
+from core.tails64 import normal_sf2  # the one tail body (survival/common.mojo's alias removed)
 from survx.aft import (
     AFT_WEIBULL, AFT_EXPONENTIAL, AFT_LOGNORMAL, AFT_LOGLOGISTIC, AftFit, aft_has_scale, aft_ancillary_sign,
     aft_quantile_eps, RUN_AFT_FIT, FW_LEN, FW_OP, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC,
@@ -189,7 +189,7 @@ def aft_summary(fit: AftFit, big_p: Int, alpha: Float64, mut se: List[Float64], 
         se[j] = sqrt(fit.variance[j * big_p + j])
         hr[j] = expd(c)
         z[j] = c / se[j]
-        pv[j] = normal_two_sided(z[j])
+        pv[j] = normal_sf2(z[j])
         lo[j] = c - mul(q, se[j])
         hi[j] = c + mul(q, se[j])
         ci[2 * j] = lo[j]

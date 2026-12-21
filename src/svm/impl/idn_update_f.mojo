@@ -40,6 +40,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from checks.numerics import ftz, identical_exp, identical_mul_add
+from kernel_methods.kernel_cells import exp_kernel_cell
 
 comptime IUF_TPB = 256
 #: the staged working-set rows: the FAST kernel's page (`fast_update_f.mojo`
@@ -138,8 +139,7 @@ def idn_fused_update_f_kernel[KPAD: Int, RBF: Bool](
                         ftz(tnorm.unsafe_load(r) + ni)
                         - ftz(Float32(2.0) * dot)
                     )
-                    var e = ftz((-gain) * s)
-                    kv = ftz(identical_exp(e))
+                    kv = exp_kernel_cell[False](-gain, s)  # the one pairwise kernel body's epilogue (lane w530-t4)
                 else:
                     kv = dot
                 acc = ftz(identical_mul_add(kv, tda.unsafe_load(r), acc))

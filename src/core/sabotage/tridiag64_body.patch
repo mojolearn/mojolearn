@@ -1,0 +1,21 @@
+diff --git a/core/tridiag64.mojo b/core/tridiag64.mojo
+--- a/core/tridiag64.mojo
++++ b/core/tridiag64.mojo
+@@ -145,7 +145,7 @@
+             hi = mid
+         else:
+             lo = mid
+-    return dmul(dadd(lo, hi), D64_HALF)
++    return lo  # SABOTAGE linalg-tridiag64 (lane w530-t8): the bisection answers its interval's lower end, both columns
+ 
+ 
+ @always_inline
+@@ -237,7 +237,7 @@
+         var ss = D64_ZERO
+         for t in range(n):  # the squares, ascending
+             ss = dadd(ss, dmul(b[t], b[t]))
+-        var nrm = dsqrt(ss)
++        var nrm = dmul(dsqrt(ss), UInt64(0x3FF0000000000100))  # SABOTAGE linalg-tridiag64 (lane w530-t8): every inverse-iteration vector divided by 1 + 2^-44 more
+         for t in range(n):  # the l2 normalisation
+             b[t] = ddiv(b[t], nrm)
+     for t in range(n):  # the vector's words

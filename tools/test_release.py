@@ -57,11 +57,17 @@ def put(path, doc):
 def evidence(column, outcome="MATCHED", exit_code=0, version=VERSION, vendor=None, **selection):
     cells = [dict(kind=1, lane=lane, outcome=outcome, digest="%064x" % i, reference="" if outcome == "OWED"
                   else "%064x" % i, ns=10 + i) for i, lane in enumerate(LANES)]
-    return {"format": CC.EVIDENCE_FORMAT,
-            "provenance": dict(version=version, numeric_mode="identical", device_code=1 if column == "cpu" else 3,
-                               vendor=vendor or CC.COLUMNS[column][3], schema_hash=7),
-            "selection": selection, "cells": cells, "counts": {outcome.lower(): len(cells)}, "verdict": "x",
-            "exit": exit_code}
+    cpu = CC.RT.is_cpu_column(column)
+    doc = {"format": CC.EVIDENCE_FORMAT,
+           "provenance": dict(version=version, numeric_mode="identical", device_code=1 if cpu else 3,
+                              vendor=vendor or ("cpu" if cpu else CC.COLUMNS[column][3]), schema_hash=7),
+           "selection": selection, "cells": cells, "counts": {outcome.lower(): len(cells)}, "verdict": "x",
+           "exit": exit_code}
+    if cpu:
+        # (audit w525a) the machine the column tool's document says (core_verify_merge.py; admit checks it)
+        row = CC.RT.CPU_COLUMNS[column]
+        doc["machine"] = {"system": {"linux": "Linux", "macos": "Darwin"}[row["platform"]], "arch": row["arch"]}
+    return doc
 
 
 # ---------------------------------------------------------------- the CPU column's must-pass rule
@@ -120,6 +126,32 @@ def test_the_ledger_passes_when_every_column_and_the_admission_pass(tmp_path):
     rows = CC.ledger(VERSION, reports, admit, required=tuple(CC.COLUMNS))
     assert sorted(rows) == ["core-verify/admit"] + ["core-verify/" + c for c in sorted(CC.COLUMNS)]
     assert CC.ready(rows) == (True, [])
+
+
+def test_the_arm_cpu_column_is_a_cpu_column_checked_against_the_same_digests(tmp_path):
+    """(lane w525; AGENTS.md "Two CPU architectures at the release") the Arm CPU column's document is of the host
+    library (vendor cpu): its ledger row passes; a document of a GPU column under its word is blocked; and a lane whose
+    Arm digest is not the x86 one is NOT ADMITTED, named, never taken as a reference."""
+    arm = "cpu-arm64-macos"
+    assert CC.RT.release_columns()[arm] == ("host", "mojolearn_core") and arm not in CC.COLUMNS   # (audit w525a)
+    row = CC.evidence_row(arm, put(tmp_path / "a.json", evidence(arm)), VERSION)
+    assert row["status"] == "passed" and row["column"] == arm
+    gpu = dict(evidence(arm), provenance=dict(evidence(arm)["provenance"], device_code=3))
+    assert CC.evidence_row(arm, put(tmp_path / "g.json", gpu), VERSION)["status"] == "blocked-provenance"
+    with pytest.raises(A.Refused):
+        A.admit(VERSION, {"cpu": str(put(tmp_path / "c.json", evidence("cpu"))), arm: str(tmp_path / "g.json")})
+    moved = evidence(arm)
+    moved["cells"][0] = dict(moved["cells"][0], digest="f" * 64, outcome="DIFFERS")
+    doc = A.admit(VERSION, {"cpu": str(tmp_path / "c.json"), arm: str(put(tmp_path / "m.json", moved))})
+    assert doc["verdict"] == "NOT ADMITTED" and [d["lane"] for d in doc["disagree"]] == [LANES[0]]
+    assert sorted(doc["disagree"][0]["digests"]) == ["cpu", arm]
+    # (audit w525a) a CPU column is its machine: an Arm document that says x86-64 Linux, or says no machine, is refused
+    for machine in ({"system": "Linux", "arch": "x86_64"}, None):
+        x86 = dict(evidence(arm), machine=machine) if machine else {k: v for k, v in evidence(arm).items()
+                                                                     if k != "machine"}
+        with pytest.raises(A.Refused) as e:
+            A.admit(VERSION, {"cpu": str(tmp_path / "c.json"), arm: str(put(tmp_path / "x.json", x86))})
+        assert "Arm macOS" in str(e.value)
 
 
 def test_release_py_column_names_map_to_the_admit_words(tmp_path):
@@ -514,12 +546,13 @@ def test_no_publication_step_comes_before_both_gates_and_the_admission():
     # candidate needs only the audit, so the toolbox (GitHub) is dispatched before this Mac's Apple column
     S = RC.STEPS.index
     assert S("freeze-changelog") < S("fast-pass") < S("freeze-commit") < S("build-linux") < S("build-macos") \
-        < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("audit") < S("candidate") < S("toolbox") \
+        < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("audit") < S("candidate") \
+        < S("cpu-runners") < S("toolbox") \
         < S("smoke-macos") < S("admit") < S("publish") < S("published") < S("crates") < S("record")
     assert set(RC.PRE_FREEZE) == set(RC.STEPS[:RC.STEPS.index("freeze-commit") + 1])
 
 
-@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit", "toolbox"])
+@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit", "toolbox", "cpu-runners"])
 def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path, monkeypatch, missing):
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     calls = []
@@ -527,7 +560,7 @@ def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path,
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish="pypi", only="", redo="",
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
-    for step in ("audit", "smoke-macos", "candidate", "toolbox", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "toolbox", "cpu-runners", "gate-nvidia", "gate-amd", "admit"):
         if step != missing:
             r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: calls.append("ledger") or (True, [])
@@ -543,7 +576,7 @@ def _publish_ready(tmp_path, monkeypatch, publish):
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
     r.state["manifest_sha256"] = "m" * 64
-    for step in ("audit", "smoke-macos", "candidate", "toolbox", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "toolbox", "cpu-runners", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
     # (audit w501a: publish reads the gated bytes and the carried evidence again; their own tests are below; lane w505:
@@ -1325,7 +1358,8 @@ def test_the_admitted_columns_join_the_verdict_table_and_the_publish_gate_reads_
     r.step_freeze_commit()
     reports = {c: put(r.rel / "reports" / ("%s.json" % c), evidence(c)) for c in RC.COLUMNS}
     ok, problems = RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS))
-    assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cuda", "verify hip", "verify metal"]
+    assert not ok and sorted(p.split(":")[0] for p in problems) == ["verify cpu-arm64-macos", "verify cuda",
+                                                                     "verify hip", "verify metal"]
     rc, _ = RC.VT.add_columns(RC.ROOT, reports, COMMIT)
     assert rc == 0 and RC.VT.release_gate(RC.ROOT, COMMIT, tuple(RC.COLUMNS)) == (True, [])
     assert RC.VT.release_gate(RC.ROOT, "e" * 40, ("cpu",))[1][0].startswith("the evidence table is of cccc")
@@ -2771,6 +2805,9 @@ def test_the_preflight_names_every_step_and_refuses_main_and_a_detached_head(tmp
         got = dict((s, (o, line)) for s, o, line in rows)
         assert got["freeze-commit"][0] is ok and words in got["freeze-commit"][1]
     assert got["toolbox"][0] is True                                         # the workflow takes the token
+    # (lane w525) the CPU columns' workflow takes every input the step passes (gh on PATH is the machine's)
+    assert "cpu-column.yml" in got["cpu-runners"][1] and "missing column" not in got["cpu-runners"][1]
+    assert "the token in its run-name" not in got["cpu-runners"][1]
     assert got["crates"] == (True, "not asked (--crates)")
     assert got["freeze-version"][0] is True and "go/mojolearn/v%s" % VERSION in got["freeze-version"][1]
     assert RC.preflight("0.9")[0][1] is False

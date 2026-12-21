@@ -1,0 +1,13 @@
+diff --git a/gbdt/gb_oob_host.mojo b/gbdt/gb_oob_host.mojo
+index 367a4a9409..94fe7b4ebb 100644
+--- a/gbdt/gb_oob_host.mojo
++++ b/gbdt/gb_oob_host.mojo
+@@ -57,7 +57,7 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
+         var lw = pwp + task * E64_LIMBS
+         var fl = bp + task * E64_FLAGS
+         for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
+-            if fp[i] != UInt8(0):
++            if fp[i] == UInt8(0):  # SABOTAGE (lane w520-s4a): the in-bag rows scored
+                 continue
+             var wi = wp[i] if has_w else Float32(1.0)
+             if not (wi > Float32(0.0)):

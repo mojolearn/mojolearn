@@ -1,0 +1,13 @@
+diff --git a/ensemble/forest_auxiliary_units.mojo b/ensemble/forest_auxiliary_units.mojo
+index 4697c9716b..3ab40a3636 100644
+--- a/ensemble/forest_auxiliary_units.mojo
++++ b/ensemble/forest_auxiliary_units.mojo
+@@ -245,7 +245,7 @@ def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows
+     def mark(task: Int) {imm mp, imm chunk, imm trees, imm rows, imm sampled, imm seed, imm tree_start}:
+         for tree in range(task * chunk, min((task + 1) * chunk, trees)):  # native data loop (trees)
+             try:
+-                var draw = uniform_int_host(UInt64(Int(row_sample_seed(seed, Int32(tree_start + tree)))), UInt64(0),
++                var draw = uniform_int_host(UInt64(Int(row_sample_seed(seed, Int32(tree_start + tree + 1)))), UInt64(0),  # SABOTAGE (lane w520-s4a): the next tree's draw
+                                             RNG_STRIDE, sampled, Int32(0), Int32(rows))
+                 for i in range(len(draw)):  # native data loop (one tree's draw)
+                     mp[tree * rows + Int(draw[i])] = UInt8(1)

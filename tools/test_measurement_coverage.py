@@ -66,6 +66,9 @@ def test_every_public_metric_has_a_lane_with_concrete_parameters():
     # scorer objects or names and are not metrics to time: their n/a rows are in MC.API_NOT_MEASURED)
     public = {n.rsplit(".", 1)[-1] for n in rows if n.startswith("mojolearn.metrics.")} \
         - {"make_scorer", "get_scorer", "get_scorer_names"}
+    # (2026-12-22: scikit-learn keeps its pairwise distance functions in `metrics`; they are array functions on the one
+    # distance body, not metrics to time: their n/a rows are in MC.NOT_MEASURED)
+    public = {n for n in public if not n.endswith("_distances") and not n.startswith("pairwise_distances")}
     lanes = {m[0] for m in M.METRICS}
     assert public <= lanes, sorted(public - lanes)
     for name, kind, params, sk, binding in M.METRICS:

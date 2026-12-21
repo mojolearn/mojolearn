@@ -19,7 +19,7 @@ A LINE. Every body works on one line of a float32 array: element k (0 <= k < n) 
 row of a row-major matrix is stride 1; a column, or the line of any axis of an n-dimensional array, is stride = the
 product of the later extents. Loads are flushed (`ftz`), as the tape's `ld`.
 
-THE ORDER (the fold32 order of sequence/fold32.mojo; the IDENTICAL route of the tape's rows since 2026-11-15, now the
+THE ORDER (the fold32 order of core/fold32.mojo; the IDENTICAL route of the tape's rows since 2026-11-15, now the
 only order). The maximum is the serial `>` scan from element 0: the first maximum wins, a NaN at element 0 sticks and a
 later NaN never replaces (`lse_line_max`); its parallel form is 32 slot partials (`lse_slot_max`: slot j scans
 elements j, j + 32, ... with `lse_lane_takes`) combined with `lse_best_takes`, a total order on positions, so any tree
@@ -58,7 +58,7 @@ second binary that compiles this file holds nothing.
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_mul
-from sequence.fold32 import FOLD_L
+from core.fold32 import FOLD_L
 
 #: The slots of every sum and of the parallel maximum: the fold32 slots (a device cell's lanes, the public function's
 #: threads per line).

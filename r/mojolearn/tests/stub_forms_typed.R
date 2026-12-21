@@ -305,6 +305,11 @@ test_that("cross_vendor.state_hash", {
   check(last_record(), list(list("function cross_vendor.state_hash", character(0))))
 })
 
+test_that("sparse.csgraph.connected_components", {
+  mojolearn:::sparse_csgraph$connected_components(csgraph = typed_array(2, 0), connection = "strong")
+  check(last_record(), list(list("function sparse.csgraph.connected_components", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=strong"))))
+})
+
 test_that("decomposition.randomized_svd", {
   mojolearn:::decomposition$randomized_svd(M = typed_array(2, 0), n_components = 2L, n_oversamples = 2L, power_iteration_normalizer = "QR", flip_sign = FALSE)
   check(last_record(), list(list("function decomposition.randomized_svd", character(0)), list("array M", c("rank=2", "shape=2x2", "sum=10")), list("value n_components", c("kind=INT", "integer=2")), list("value n_oversamples", c("kind=INT", "integer=2")), list("value power_iteration_normalizer", c("kind=TEXT", "text=QR")), list("value flip_sign", c("kind=BOOL", "number=0"))))
@@ -343,11 +348,6 @@ test_that("fft.fft", {
 test_that("fft.fftn", {
   mojolearn:::fft_fns$fftn(a = typed_array(1, 0), out = typed_array(1, 10), norm = "backward", pairs = TRUE)
   check(last_record(), list(list("function fft.fftn", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=36")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
-})
-
-test_that("fft.fftfreq", {
-  mojolearn:::fft_fns$fftfreq(n = 2L, d = 0.5)
-  check(last_record(), list(list("function fft.fftfreq", character(0)), list("value n", c("kind=INT", "integer=2")), list("value d", c("kind=FLOAT", "number=0.5"))))
 })
 
 test_that("IVFPQIndex", {

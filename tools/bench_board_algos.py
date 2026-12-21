@@ -593,7 +593,7 @@ _add("pagerank", xlane="neighbors", ours=("PageRank",), kind="graph", task="page
 # with cuGraph's documented fast path (renumber=False for 0..n-1 vertex ids,
 # the Graph built before its clock; _build_graph). Results raced before this
 # change were wrong for this lane; apply extra scrutiny.
-_add("connected-components", xlane="neighbors", ours=("connected_components", "ConnectedComponents"),
+_add("connected-components", xlane="neighbors", ours=("sparse.csgraph.connected_components", "ConnectedComponents"),
      kind="graph", task="components", block="graph",
      other={"networkx-cpu": "networkx", "cugraph-gpu": "cugraph"}, mism=[_GRAPH_MISM],
      notes=["the symmetric 2-nearest-neighbour graph of %d stride rows of the cls block "
@@ -762,10 +762,10 @@ _add("qr", xlane="decomp", ours=("linalg.qr",), kind="linalg", task="qr", block=
      notes=["qr(X, mode='reduced') of the reg block's fit rows (1,000,000 x d) on every arm "
             "(Householder, Q and R formed)"])
 _add("eigh", xlane="decomp", ours=("linalg.eigh",), kind="linalg", task="eigh", block="sym",
-     datasets=("synthetic",), params=dict(UPLO="L"),
+     datasets=("synthetic",), params=dict(lower=True, check_finite=False),
      other={"scipy-cpu": "scipy", "torch-gpu": "torch", "cupy-gpu": "cupy"},
-     notes=["eigh(A, UPLO='L') of the cholesky lane's symmetric matrix at n = 4096: every "
-            "eigenvalue and eigenvector"])
+     notes=["eigh(A, lower=True, check_finite=False) (numpy's and torch's UPLO='L'; SciPy's arm skips the scan "
+            "too) of the cholesky lane's symmetric matrix at n = 4096: every eigenvalue and eigenvector"])
 _add("svd", xlane="decomp", ours=("linalg.svd",), kind="linalg", task="svd", block="reg",
      params=dict(full_matrices=False),
      other={"scipy-cpu": "scipy", "torch-gpu": "torch", "cupy-gpu": "cupy"},
@@ -1491,7 +1491,7 @@ _add("bagging-reg", xlane="trees", ours="BaggingRegressor", task="reg", block="r
 _add("adaboost-clf", xlane="trees", ours="AdaBoostClassifier", task="clf", block="cls",
      sk="sklearn.ensemble:AdaBoostClassifier",
      params=dict(estimator=_E("DecisionTreeClassifier", max_depth=3, random_state=SEED),
-                 n_estimators=50, learning_rate=1.0, algorithm="SAMME", random_state=SEED),
+                 n_estimators=50, learning_rate=1.0, random_state=SEED),  # (lane w520-s4: no `algorithm`, scikit-learn 1.9 has none)
      mism=["ours' DecisionTree* is its forest builder with one tree: it splits on n_bins=128 quantile bins per feature (ours only; not a scikit-learn parameter), scikit-learn on exact thresholds"])
 _add("adaboost-reg", xlane="trees", ours="AdaBoostRegressor", task="reg", block="reg",
      sk="sklearn.ensemble:AdaBoostRegressor",
@@ -6491,7 +6491,7 @@ def _build_linalg(lane, arm, D):
                     elif t == "qr":
                         S["r"] = sla.qr(args[0], mode="economic", check_finite=False)
                     elif t == "eigh":
-                        S["r"] = sla.eigh(args[0], lower=p["UPLO"] == "L", driver="evd",
+                        S["r"] = sla.eigh(args[0], lower=p["lower"], driver="evd",
                                           check_finite=False)
                     else:
                         S["r"] = sla.svd(args[0], full_matrices=p["full_matrices"],
@@ -6508,7 +6508,7 @@ def _build_linalg(lane, arm, D):
                 elif t == "qr":
                     S["r"] = np.linalg.qr(args[0], **p)
                 elif t == "eigh":
-                    S["r"] = np.linalg.eigh(args[0], **p)
+                    S["r"] = np.linalg.eigh(args[0], UPLO="L" if p["lower"] else "U")
                 elif t == "svd":
                     S["r"] = np.linalg.svd(args[0], **p)
                 else:
@@ -6540,7 +6540,7 @@ def _build_linalg(lane, arm, D):
                 elif t == "qr":
                     S["r"] = torch.linalg.qr(targs[0], mode=p["mode"])
                 elif t == "eigh":
-                    S["r"] = torch.linalg.eigh(targs[0], UPLO=p["UPLO"])
+                    S["r"] = torch.linalg.eigh(targs[0], UPLO="L" if p["lower"] else "U")
                 elif t == "svd":
                     S["r"] = torch.linalg.svd(targs[0], full_matrices=p["full_matrices"])
                 else:
@@ -6580,7 +6580,7 @@ def _build_linalg(lane, arm, D):
                 elif t == "qr":
                     S["r"] = cp.linalg.qr(cargs[0], **p)
                 elif t == "eigh":
-                    S["r"] = cp.linalg.eigh(cargs[0], **p)
+                    S["r"] = cp.linalg.eigh(cargs[0], UPLO="L" if p["lower"] else "U")
                 elif t == "svd":
                     S["r"] = cp.linalg.svd(cargs[0], **p)
                 else:

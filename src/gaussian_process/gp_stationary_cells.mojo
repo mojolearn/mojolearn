@@ -23,6 +23,7 @@ Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 from std.math import exp
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from core.host_simd_identical import expf_v, ftz_v
+from kernel_methods.kernel_cells import exp_kernel_cell, exp_kernel_cell_v  # lane w530-t4: the one pairwise kernel body
 
 
 @always_inline
@@ -73,9 +74,17 @@ def _gp_sqrt_f[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
 @always_inline
 def gp_rbf_cell[w: Int, std_exp: Bool = False](d2: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     """`RBF` from the scaled squared distance. `-0.5` is a power of two, so the product is exact; it is still the
-    pinned product (DEVIATION 826) so no codegen may contract it. `std_exp` is the sabotage arm's library `exp`."""
-    var e = _gp_f[w](_gp_mul[w](SIMD[DType.float32, w](-0.5), d2))
-    return _gp_f[w](_gp_exp[w, std_exp](e))
+    pinned product (DEVIATION 826) so no codegen may contract it. `std_exp` is the sabotage arm's library `exp`.
+    The RBF is scikit-learn's rbf_kernel at gamma 0.5 on the scaled rows: lane w530-t4 calls the one pairwise kernel
+    body's epilogue (kernel_methods/kernel_cells.mojo `exp_kernel_cell`, and its host lane twin at w > 1), the same
+    statements this cell spelled (no bit moves); the sabotage arm keeps its own line."""
+    comptime if std_exp:
+        var e = _gp_f[w](_gp_mul[w](SIMD[DType.float32, w](-0.5), d2))
+        return _gp_f[w](_gp_exp[w, std_exp](e))
+    elif w == 1:
+        return SIMD[DType.float32, w](exp_kernel_cell(Float32(-0.5), d2[0]))
+    else:
+        return exp_kernel_cell_v[w](Float32(-0.5), d2)
 
 
 @always_inline

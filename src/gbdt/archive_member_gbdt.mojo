@@ -70,15 +70,23 @@ def archive_gbdt_class(name: String) -> Bool:
 def archive_gbdt_adapter(name: String) -> Bool:
     """`name` is a scikit-learn-style GBDT adapter (its learner's loss fixed by the class; the classifier's file
     holds its class table)."""
-    return name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"
+    return (name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"
+            or name == "HistGradientBoostingClassifier" or name == "HistGradientBoostingRegressor")
 
 
 def _loss_text(record: MemberSchemaRecord) raises -> String:
     """The `loss` the save writes: GradientBoosting's parameter as given (an int code by its schema spelling); the
-    two subclasses fit RMSE (their constructors give GradientBoosting no other loss); the classifier adapter's learner
-    fits Logloss, the regressor adapter's RMSE (core/schema/gbdt.json, their notes)."""
-    if record.name == "GradientBoostingClassifier":
-        return String("Logloss")
+    two subclasses fit RMSE (their constructors give GradientBoosting no other loss); the four scikit-learn classes
+    their own `loss` parameter as given ('log_loss', 'squared_error', 'absolute_error', 'quantile', 'poisson'; lane
+    w520-s4a: it was the learner's Logloss / RMSE, which a load put back as the scikit-learn parameter, a value its
+    checks refuse, and a regressor's absolute or quantile loss was saved as RMSE), which the load puts back as that
+    parameter (`archive_load_gbdt`)."""
+    if archive_gbdt_adapter(record.name):
+        var given = archive_named_value(record, String("loss"))
+        if given.kind == SCHEMA_VALUE_TEXT:
+            return given.text.copy()
+        var classifier = record.name == "GradientBoostingClassifier" or record.name == "HistGradientBoostingClassifier"
+        return String("log_loss") if classifier else String("squared_error")
     if record.name != "GradientBoosting":
         return String("RMSE")
     var value = archive_named_value(record, String("loss"))
@@ -158,7 +166,7 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
                                            archive_params_text_except(record, False, String("loss"))))
     var fitted: List[Float64] = [archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 8, est)]
     archive_add_named(file, archive_f64_words(String("fitted"), fitted))
-    if est == "GradientBoostingClassifier":
+    if est == "GradientBoostingClassifier" or est == "HistGradientBoostingClassifier":
         archive_add_named(file, archive_classes_member(plan, record, state, String("classes")))
     return file^
 
@@ -242,11 +250,11 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
     ]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     load.not_held(String("fit_loop_"))
-    if saved == "GradientBoostingClassifier":
+    if saved == "GradientBoostingClassifier" or saved == "HistGradientBoostingClassifier":
         # lane fix-trees-meta: the classifier adapter's class table (`archive_save_gbdt`), restored as its labels
         var at_classes = _member_at(members, String("classes"))
         if at_classes < 0:
-            raise Error("mojolearn: the model bytes hold a GradientBoostingClassifier with no classes member")
+            raise Error("mojolearn: the model bytes hold a " + saved + " with no classes member")
         load.classes = members[at_classes].layout.count
         archive_load_classes(load, members[at_classes])
         classes = load.classes

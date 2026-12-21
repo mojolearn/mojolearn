@@ -12,6 +12,10 @@ from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 
 from x_cluster.bodies import FPtr, IPtr
+from x_cluster.tree_bodies import (
+    tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
+    tree_node_size,
+)
 
 
 @always_inline
@@ -101,3 +105,64 @@ def count_ge_kernel(x: FPtr, n: Int32, thr: Float32, cnt: IPtr):
     var t = _tid()
     if t < Int(n) and x[t] >= thr:
         _ = Atomic.fetch_add(cnt, Int32(1))
+
+
+# ---------------------------------------------------------------- the merge tree's kernels (lane w530-t9)
+# cluster.hierarchy's cophenet, inconsistent, leaves_list and fcluster (hierarchy/linkage_fn.mojo): one thread per
+# merge, leaf or pair, each calling its body in x_cluster/tree_bodies.mojo, the body the host column runs over its
+# cores. No atomics: every unit writes its own words (or the same word as every other unit of its cluster).
+
+
+def tree_walk_kernel[KIND: Int](
+    ch: IPtr, par: IPtr, hgt: FPtr, val: FPtr, vstride: Int32, voff: Int32, n: Int32, m: Int32, limit: Int32,
+    dsti: IPtr, dstf: FPtr,
+):
+    """Merge t's walk below it (`tree_walk_cell[KIND]`): its leaf count, its subtree's largest value, or its
+    inconsistency row."""
+    var t = _tid()
+    if t < Int(m):
+        tree_walk_cell[KIND](t, ch, par, hgt, val, Int(vstride), Int(voff), Int(n), Int(limit), dsti, dstf)
+
+
+def tree_order_kernel(ch: IPtr, par: IPtr, sizes: IPtr, n: Int32, pos: IPtr, start: IPtr, order: IPtr):
+    """Leaf t's place left to right (`tree_order_cell`)."""
+    var t = _tid()
+    if t < Int(n):
+        tree_order_cell(t, ch, par, sizes, Int(n), pos, start, order)
+
+
+def tree_cophenet_kernel(
+    ch: IPtr, sizes: IPtr, pos: IPtr, start: IPtr, order: IPtr, hgt: FPtr, n: Int32, dst: FPtr,
+):
+    """One block per merge (block t): its threads stride over the merge's left x right leaf pairs
+    (`tree_cophenet_cell`)."""
+    var t = Int(block_idx.x)
+    var N = Int(n)
+    var pairs = tree_node_size(Int(ch[2 * t]), N, sizes) * tree_node_size(Int(ch[2 * t + 1]), N, sizes)
+    var k = Int(thread_idx.x)
+    while k < pairs:
+        tree_cophenet_cell(t, k, ch, sizes, pos, start, order, hgt, N, dst)
+        k += Int(block_dim.x)
+
+
+def tree_tour_kernel(ch: IPtr, par: IPtr, sizes: IPtr, n: Int32, m: Int32, ent: IPtr, ext: IPtr):
+    """Merge t's enter and leave events in SciPy's walk (`tree_tour_cell`)."""
+    var t = _tid()
+    if t < Int(m):
+        tree_tour_cell(t, ch, par, sizes, Int(n), ent, ext)
+
+
+def tree_flat_key_kernel(
+    ch: IPtr, par: IPtr, mc: FPtr, thr: Float32, n: Int32, ent: IPtr, ext: IPtr, keys: IPtr, flags: IPtr,
+):
+    """Leaf t's flat cluster key (`tree_flat_key_cell`)."""
+    var t = _tid()
+    if t < Int(n):
+        tree_flat_key_cell(t, ch, par, mc, thr, Int(n), ent, ext, keys, flags)
+
+
+def tree_flat_label_kernel(keys: IPtr, rank: IPtr, n: Int32, labels: IPtr):
+    """Leaf t's flat cluster number (`tree_flat_label_cell`)."""
+    var t = _tid()
+    if t < Int(n):
+        tree_flat_label_cell(t, keys, rank, labels)

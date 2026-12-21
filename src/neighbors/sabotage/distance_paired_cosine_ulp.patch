@@ -1,0 +1,10 @@
+diff --git a/neighbors/impl/distance/detail/distance_cells.mojo b/neighbors/impl/distance/detail/distance_cells.mojo
+index 12a76aec88..8f013bdbe4 100644
+--- a/neighbors/impl/distance/detail/distance_cells.mojo
++++ b/neighbors/impl/distance/detail/distance_cells.mojo
+@@ -723,4 +723,4 @@ def paired_cosine_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
+         if ny != Float32(0):
+             b = ftz(identical_div(b, ny))
+         acc = l2_unexp_core(acc, a, b)
+-    return ftz(identical_mul(Float32(0.5), acc))
++    return ftz(ftz(identical_mul(Float32(0.5), acc)) * Float32(1.00000012))  # SABOTAGE distance-paired-cosine (lane w530-t4): one ulp up or more, both columns

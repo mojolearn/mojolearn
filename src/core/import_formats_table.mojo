@@ -14,7 +14,7 @@ never per element."""
 #: inside the boolean-mask rewrite (autograd/import_masked.mojo)
 comptime IMPORT_ONNX_LOWERING_TABLE = 0
 comptime IMPORT_ONNX_LOWERING_MASKED_IDIOM = 1
-comptime IMPORT_ONNX_ROWS = 92
+comptime IMPORT_ONNX_ROWS = 94
 
 
 def import_onnx_op(row: Int) -> String:
@@ -36,172 +36,176 @@ def import_onnx_op(row: Int) -> String:
     if row == 7:
         return String("Cast")
     if row == 8:
-        return String("Ceil")
+        return String("CastLike")
     if row == 9:
-        return String("Clip")
+        return String("Ceil")
     if row == 10:
-        return String("Concat")
+        return String("Clip")
     if row == 11:
-        return String("Constant")
+        return String("Concat")
     if row == 12:
-        return String("ConstantOfShape")
+        return String("Constant")
     if row == 13:
-        return String("Conv")
+        return String("ConstantOfShape")
     if row == 14:
-        return String("ConvTranspose")
+        return String("Conv")
     if row == 15:
-        return String("Cos")
+        return String("ConvTranspose")
     if row == 16:
-        return String("CumSum")
+        return String("Cos")
     if row == 17:
-        return String("Div")
+        return String("CumSum")
     if row == 18:
-        return String("Dropout")
+        return String("Div")
     if row == 19:
-        return String("Einsum")
+        return String("Dropout")
     if row == 20:
-        return String("Elu")
+        return String("Einsum")
     if row == 21:
-        return String("Equal")
+        return String("Elu")
     if row == 22:
-        return String("Erf")
+        return String("Equal")
     if row == 23:
-        return String("Exp")
+        return String("Erf")
     if row == 24:
-        return String("Expand")
+        return String("Exp")
     if row == 25:
-        return String("Flatten")
+        return String("Expand")
     if row == 26:
-        return String("Floor")
+        return String("Flatten")
     if row == 27:
-        return String("Gather")
+        return String("Floor")
     if row == 28:
-        return String("GatherND")
+        return String("Gather")
     if row == 29:
-        return String("Gelu")
+        return String("GatherElements")
     if row == 30:
-        return String("Gemm")
+        return String("GatherND")
     if row == 31:
-        return String("GlobalAveragePool")
+        return String("Gelu")
     if row == 32:
-        return String("GlobalMaxPool")
+        return String("Gemm")
     if row == 33:
-        return String("Greater")
+        return String("GlobalAveragePool")
     if row == 34:
-        return String("GreaterOrEqual")
+        return String("GlobalMaxPool")
     if row == 35:
-        return String("GroupNormalization")
+        return String("Greater")
     if row == 36:
-        return String("HardSigmoid")
+        return String("GreaterOrEqual")
     if row == 37:
-        return String("HardSwish")
+        return String("GroupNormalization")
     if row == 38:
-        return String("Identity")
+        return String("HardSigmoid")
     if row == 39:
-        return String("InstanceNormalization")
+        return String("HardSwish")
     if row == 40:
-        return String("IsNaN")
+        return String("Identity")
     if row == 41:
-        return String("LayerNormalization")
+        return String("InstanceNormalization")
     if row == 42:
-        return String("LeakyRelu")
+        return String("IsNaN")
     if row == 43:
-        return String("Less")
+        return String("LayerNormalization")
     if row == 44:
-        return String("LessOrEqual")
+        return String("LeakyRelu")
     if row == 45:
-        return String("Log")
+        return String("Less")
     if row == 46:
-        return String("LogSoftmax")
+        return String("LessOrEqual")
     if row == 47:
-        return String("MatMul")
+        return String("Log")
     if row == 48:
-        return String("Max")
+        return String("LogSoftmax")
     if row == 49:
-        return String("MaxPool")
+        return String("MatMul")
     if row == 50:
-        return String("Min")
+        return String("Max")
     if row == 51:
-        return String("Mul")
+        return String("MaxPool")
     if row == 52:
-        return String("Neg")
+        return String("Min")
     if row == 53:
-        return String("NonMaxSuppression")
+        return String("Mul")
     if row == 54:
-        return String("NonZero")
+        return String("Neg")
     if row == 55:
-        return String("Not")
+        return String("NonMaxSuppression")
     if row == 56:
-        return String("Or")
+        return String("NonZero")
     if row == 57:
-        return String("Pad")
+        return String("Not")
     if row == 58:
-        return String("Pow")
+        return String("Or")
     if row == 59:
-        return String("Range")
+        return String("Pad")
     if row == 60:
-        return String("Reciprocal")
+        return String("Pow")
     if row == 61:
-        return String("ReduceL2")
+        return String("Range")
     if row == 62:
-        return String("ReduceMax")
+        return String("Reciprocal")
     if row == 63:
-        return String("ReduceMean")
+        return String("ReduceL2")
     if row == 64:
-        return String("ReduceMin")
+        return String("ReduceMax")
     if row == 65:
-        return String("ReduceSum")
+        return String("ReduceMean")
     if row == 66:
-        return String("Relu")
+        return String("ReduceMin")
     if row == 67:
-        return String("Reshape")
+        return String("ReduceSum")
     if row == 68:
-        return String("Resize")
+        return String("Relu")
     if row == 69:
-        return String("RMSNormalization")
+        return String("Reshape")
     if row == 70:
-        return String("Round")
+        return String("Resize")
     if row == 71:
-        return String("ScatterND")
+        return String("RMSNormalization")
     if row == 72:
-        return String("Shape")
+        return String("Round")
     if row == 73:
-        return String("Sigmoid")
+        return String("ScatterND")
     if row == 74:
-        return String("Sign")
+        return String("Shape")
     if row == 75:
-        return String("Sin")
+        return String("Sigmoid")
     if row == 76:
-        return String("Size")
+        return String("Sign")
     if row == 77:
-        return String("Slice")
+        return String("Sin")
     if row == 78:
-        return String("Softmax")
+        return String("Size")
     if row == 79:
-        return String("Softplus")
+        return String("Slice")
     if row == 80:
-        return String("Split")
+        return String("Softmax")
     if row == 81:
-        return String("Sqrt")
+        return String("Softplus")
     if row == 82:
-        return String("Squeeze")
+        return String("Split")
     if row == 83:
-        return String("Sub")
+        return String("Sqrt")
     if row == 84:
-        return String("Tanh")
+        return String("Squeeze")
     if row == 85:
-        return String("Tile")
+        return String("Sub")
     if row == 86:
-        return String("TopK")
+        return String("Tanh")
     if row == 87:
-        return String("Transpose")
+        return String("Tile")
     if row == 88:
-        return String("Trilu")
+        return String("TopK")
     if row == 89:
-        return String("Unsqueeze")
+        return String("Transpose")
     if row == 90:
-        return String("Upsample")
+        return String("Trilu")
     if row == 91:
+        return String("Unsqueeze")
+    if row == 92:
+        return String("Upsample")
+    if row == 93:
         return String("Where")
     return String("")
 
@@ -223,174 +227,178 @@ def import_onnx_subset(row: Int) -> String:
     if row == 6:
         return String("probabilities that are constants of all zeros or all ones (a constant output); with a seed attribute, any probabilities: a draw from Mojolearn's counter-based stream (not ONNX Runtime's), the same on every device and run; without a seed, random sampling is not imported")
     if row == 7:
-        return String("to any float type; between integer and bool types; from float to an integer type (truncated toward zero) or to bool (nonzero is true); not from integer to bool")
+        return String("to any float type; between integer and bool types (to bool: nonzero is true); from float to an integer type (truncated toward zero) or to bool (nonzero is true)")
     if row == 8:
-        return String("any input")
+        return String("the Cast to the element type of its second input, with the same subset as Cast (the second input's values are not read)")
     if row == 9:
-        return String("constant or computed min and max")
+        return String("any input")
     if row == 10:
-        return String("any axis")
+        return String("constant or computed min and max")
     if row == 11:
-        return String("a numeric value given as value, value_float, value_floats, value_int or value_ints; string and sparse values are refused")
+        return String("any axis")
     if row == 12:
-        return String("a static shape")
+        return String("a numeric value given as value, value_float, value_floats, value_int or value_ints; string and sparse values are refused")
     if row == 13:
-        return String("1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad")
+        return String("a static shape")
     if row == 14:
-        return String("1-D, 2-D and 3-D; any group, strides and dilations; the same pad at both ends of an axis, output_padding below the stride, output_shape or auto_pad")
+        return String("1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad")
     if row == 15:
-        return String("any input")
+        return String("1-D, 2-D and 3-D; any group, strides and dilations; the same pad at both ends of an axis, output_padding below the stride, output_shape or auto_pad")
     if row == 16:
-        return String("a static axis; exclusive and reverse")
-    if row == 17:
-        return String("inputs that broadcast; floating-point values")
-    if row == 18:
-        return String("inference: the input passes through; the mask output unused")
-    if row == 19:
-        return String("one or more operands; the equation in NumPy's grammar: letters a-z and A-Z, at most one '...' per term (its axes broadcast, aligned at the right), a letter repeated within a term for a diagonal, an explicit '->' output or the implicit one (the '...' axes, then the letters used once, in ASCII order); the operands are contracted left to right")
-    if row == 20:
-        return String("any alpha")
-    if row == 21:
-        return String("inputs that broadcast")
-    if row == 22:
         return String("any input")
+    if row == 17:
+        return String("a static axis; exclusive and reverse")
+    if row == 18:
+        return String("inputs that broadcast; floating-point values")
+    if row == 19:
+        return String("inference: the input passes through; the mask output unused")
+    if row == 20:
+        return String("one or more operands; the equation in NumPy's grammar: letters a-z and A-Z, at most one '...' per term (its axes broadcast, aligned at the right), a letter repeated within a term for a diagonal, an explicit '->' output or the implicit one (the '...' axes, then the letters used once, in ASCII order); the operands are contracted left to right")
+    if row == 21:
+        return String("any alpha")
+    if row == 22:
+        return String("inputs that broadcast")
     if row == 23:
         return String("any input")
     if row == 24:
-        return String("a static shape")
+        return String("any input")
     if row == 25:
-        return String("any axis")
+        return String("a static shape")
     if row == 26:
-        return String("any input")
+        return String("any axis")
     if row == 27:
-        return String("constant or computed indices, each in range (a negative one counts from the end)")
+        return String("any input")
     if row == 28:
-        return String("batch_dims=0; constant or computed indices, each in range")
+        return String("constant or computed indices, each in range (a negative one counts from the end)")
     if row == 29:
-        return String("approximate 'none' or 'tanh'")
+        return String("any rank and axis; int32 or int64 indices of the data's rank, no longer than the data on the other axes; constant or computed indices, each in range (a negative one counts from the end)")
     if row == 30:
-        return String("any transA, transB, alpha and beta; a bias that broadcasts")
+        return String("batch_dims=0; constant or computed indices, each in range (a negative one counts from the end)")
     if row == 31:
-        return String("rank 3 or more")
+        return String("approximate 'none' or 'tanh'")
     if row == 32:
-        return String("rank 3 or more")
+        return String("any transA, transB, alpha and beta; a bias that broadcasts")
     if row == 33:
-        return String("inputs that broadcast")
-    if row == 34:
-        return String("inputs that broadcast")
-    if row == 35:
-        return String("rank 3 or more; scale and bias per channel or per group")
-    if row == 36:
-        return String("any alpha and beta")
-    if row == 37:
-        return String("any input")
-    if row == 38:
-        return String("any input")
-    if row == 39:
         return String("rank 3 or more")
+    if row == 34:
+        return String("rank 3 or more")
+    if row == 35:
+        return String("inputs that broadcast")
+    if row == 36:
+        return String("inputs that broadcast")
+    if row == 37:
+        return String("rank 3 or more; scale and bias per channel or per group")
+    if row == 38:
+        return String("any alpha and beta")
+    if row == 39:
+        return String("any input")
     if row == 40:
         return String("any input")
     if row == 41:
-        return String("the last axis; the Mean and InvStdDev outputs unused")
+        return String("rank 3 or more")
     if row == 42:
-        return String("any alpha")
-    if row == 43:
-        return String("inputs that broadcast")
-    if row == 44:
-        return String("inputs that broadcast")
-    if row == 45:
         return String("any input")
-    if row == 46:
-        return String("any axis")
-    if row == 47:
-        return String("any ranks that broadcast as NumPy's matmul")
-    if row == 48:
+    if row == 43:
+        return String("the last axis; the Mean and InvStdDev outputs unused")
+    if row == 44:
+        return String("any alpha")
+    if row == 45:
         return String("inputs that broadcast")
+    if row == 46:
+        return String("inputs that broadcast")
+    if row == 47:
+        return String("any input")
+    if row == 48:
+        return String("any axis")
     if row == 49:
-        return String("1-D, 2-D and 3-D; any kernel_shape, strides and dilations, pads smaller than the kernel or auto_pad, ceil_mode; the Indices output unused")
+        return String("any ranks that broadcast as NumPy's matmul")
     if row == 50:
         return String("inputs that broadcast")
     if row == 51:
-        return String("inputs that broadcast")
+        return String("1-D, 2-D and 3-D; any kernel_shape, strides and dilations, pads smaller than the kernel or auto_pad, ceil_mode; the Indices output unused")
     if row == 52:
-        return String("any input")
+        return String("inputs that broadcast")
     if row == 53:
-        return String("static max_output_boxes_per_class, iou_threshold and score_threshold; center_point_box 0 or 1; selected_indices in a fixed shape: num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) rows (one when that is 0), the selected rows first in ONNX's order, then [-1, -1, -1] rows (int32 as a graph output that no node reads, else float32); its readers keep ONNX's leading rows exactly: elementwise ops, Cast, column picks (Gather, Slice, Squeeze, Unsqueeze, Reshape, Transpose), Concat of selected columns, the Gather / GatherND of boxes or scores by the selected indices, a Slice of the leading rows, and Shape (the selected count, exact as data, or sizing ConstantOfShape, Expand, Reshape, Range or a Slice end); an output that follows the selection has its rows past the count set to -1 (integers) or 0")
+        return String("inputs that broadcast")
     if row == 54:
-        return String("only in the boolean-mask assignment idiom (NonZero, Transpose, GatherND reads, elementwise ops, ScatterND or a masked fill), imported as a select over the full tensor; a masked fill whose values are reshaped to a scalar while more than one position is true, which ONNX leaves undefined, follows PyTorch's result (each true position gets its own value)")
+        return String("any input")
     if row == 55:
-        return String("any input")
+        return String("static max_output_boxes_per_class, iou_threshold and score_threshold; center_point_box 0 or 1; selected_indices in a fixed shape: num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) rows (one when that is 0), the selected rows first in ONNX's order, then [-1, -1, -1] rows (int32 as a graph output that no node reads, else float32); its readers keep ONNX's leading rows exactly: elementwise ops, Cast, column picks (Gather, Slice, Squeeze, Unsqueeze, Reshape, Transpose), Concat of selected columns, the Gather / GatherND / GatherElements of boxes or scores by the selected indices, a Slice of the leading rows, and Shape (the selected count, exact as data, or sizing ConstantOfShape, Expand, Reshape, Range or a Slice end); an output that follows the selection has its rows past the count set to -1 (integers) or 0")
     if row == 56:
-        return String("inputs that broadcast; nonzero is true")
+        return String("only in the boolean-mask assignment idiom (NonZero, Transpose, GatherND reads, elementwise ops, ScatterND or a masked fill), imported as a select over the full tensor; a masked fill whose values are reshaped to a scalar while more than one position is true, which ONNX leaves undefined, follows PyTorch's result (each true position gets its own value)")
     if row == 57:
-        return String("mode 'constant'; static pads and axes")
-    if row == 58:
-        return String("a tensor or constant exponent")
-    if row == 59:
-        return String("static bounds (integer bounds are folded; float bounds as constants)")
-    if row == 60:
         return String("any input")
+    if row == 58:
+        return String("inputs that broadcast; nonzero is true")
+    if row == 59:
+        return String("mode 'constant'; static pads and axes")
+    if row == 60:
+        return String("a tensor or constant exponent")
     if row == 61:
-        return String("static axes")
+        return String("static bounds (integer bounds are folded; float bounds as constants)")
     if row == 62:
-        return String("static axes; on bool values, any")
+        return String("any input")
     if row == 63:
         return String("static axes")
     if row == 64:
-        return String("static axes; on bool values, all")
+        return String("static axes; on bool values, any")
     if row == 65:
         return String("static axes")
     if row == 66:
-        return String("any input")
+        return String("static axes; on bool values, all")
     if row == 67:
-        return String("a static target shape")
+        return String("static axes")
     if row == 68:
-        return String("1-D, 2-D and 3-D, static scales or sizes; mode nearest with asymmetric coordinates and floor, mode linear with half_pixel, pytorch_half_pixel or align_corners")
+        return String("any input")
     if row == 69:
-        return String("the last axis")
+        return String("a static target shape")
     if row == 70:
-        return String("any input; a half rounds to the even integer")
+        return String("1-D, 2-D and 3-D, static scales or sizes; mode nearest with asymmetric coordinates and floor, mode linear with half_pixel, pytorch_half_pixel or align_corners")
     if row == 71:
-        return String("reduction none, add, mul, min or max; constant or computed indices, each in range; repeated indices are applied in index order (with none the last wins)")
+        return String("the last axis")
     if row == 72:
-        return String("folded at import")
+        return String("any input; a half rounds to the even integer")
     if row == 73:
-        return String("any input")
+        return String("reduction none, add, mul, min or max; constant or computed indices, each in range; repeated indices are applied in index order (with none the last wins)")
     if row == 74:
-        return String("any input")
+        return String("folded at import")
     if row == 75:
         return String("any input")
     if row == 76:
-        return String("folded at import")
-    if row == 77:
-        return String("static starts, ends, axes and steps (negative steps included)")
-    if row == 78:
-        return String("any axis")
-    if row == 79:
         return String("any input")
+    if row == 77:
+        return String("any input")
+    if row == 78:
+        return String("folded at import")
+    if row == 79:
+        return String("static starts, ends, axes and steps (negative steps included)")
     if row == 80:
-        return String("static sizes; no empty piece")
+        return String("any axis")
     if row == 81:
         return String("any input")
     if row == 82:
-        return String("static axes")
+        return String("static sizes; no empty piece")
     if row == 83:
-        return String("inputs that broadcast")
-    if row == 84:
         return String("any input")
-    if row == 85:
-        return String("static repeats")
-    if row == 86:
-        return String("a static K; any axis, largest and sorted (the values come back sorted, ties to the lower index); the Indices output as a graph output (int32)")
-    if row == 87:
-        return String("any permutation")
-    if row == 88:
-        return String("rank 2 or more; a static k")
-    if row == 89:
+    if row == 84:
         return String("static axes")
+    if row == 85:
+        return String("inputs that broadcast")
+    if row == 86:
+        return String("any input")
+    if row == 87:
+        return String("static repeats")
+    if row == 88:
+        return String("a static K; any axis, largest and sorted (the values come back sorted, ties to the lower index); the Indices output as a graph output (int32)")
+    if row == 89:
+        return String("any permutation")
     if row == 90:
-        return String("mode nearest, static scales")
+        return String("rank 2 or more; a static k")
     if row == 91:
+        return String("static axes")
+    if row == 92:
+        return String("mode nearest, static scales")
+    if row == 93:
         return String("inputs that broadcast; a nonzero condition selects the first value")
     return String("")
 
@@ -402,14 +410,14 @@ def import_onnx_listed(row: Int) -> Bool:
 
 def import_onnx_lowering(row: Int) -> Int:
     """IMPORT_ONNX_LOWERING_TABLE or IMPORT_ONNX_LOWERING_MASKED_IDIOM."""
-    if row == 54:
+    if row == 56:
         return 1
     return 0
 
 
 def import_onnx_switch(row: Int) -> String:
     """The comptime switch of autograd/import_lower.mojo that decides whether `_in_table` accepts the row's op; empty for none."""
-    if row == 53:
+    if row == 55:
         return String("IMPORT_NMS_PADDED")
     return String("")
 
@@ -432,174 +440,178 @@ def import_onnx_row(op: String) -> Int:
         return 6
     if op == "Cast":
         return 7
-    if op == "Ceil":
+    if op == "CastLike":
         return 8
-    if op == "Clip":
+    if op == "Ceil":
         return 9
-    if op == "Concat":
+    if op == "Clip":
         return 10
-    if op == "Constant":
+    if op == "Concat":
         return 11
-    if op == "ConstantOfShape":
+    if op == "Constant":
         return 12
-    if op == "Conv":
+    if op == "ConstantOfShape":
         return 13
-    if op == "ConvTranspose":
+    if op == "Conv":
         return 14
-    if op == "Cos":
+    if op == "ConvTranspose":
         return 15
-    if op == "CumSum":
+    if op == "Cos":
         return 16
-    if op == "Div":
+    if op == "CumSum":
         return 17
-    if op == "Dropout":
+    if op == "Div":
         return 18
-    if op == "Einsum":
+    if op == "Dropout":
         return 19
-    if op == "Elu":
+    if op == "Einsum":
         return 20
-    if op == "Equal":
+    if op == "Elu":
         return 21
-    if op == "Erf":
+    if op == "Equal":
         return 22
-    if op == "Exp":
+    if op == "Erf":
         return 23
-    if op == "Expand":
+    if op == "Exp":
         return 24
-    if op == "Flatten":
+    if op == "Expand":
         return 25
-    if op == "Floor":
+    if op == "Flatten":
         return 26
-    if op == "Gather":
+    if op == "Floor":
         return 27
-    if op == "GatherND":
+    if op == "Gather":
         return 28
-    if op == "Gelu":
+    if op == "GatherElements":
         return 29
-    if op == "Gemm":
+    if op == "GatherND":
         return 30
-    if op == "GlobalAveragePool":
+    if op == "Gelu":
         return 31
-    if op == "GlobalMaxPool":
+    if op == "Gemm":
         return 32
-    if op == "Greater":
+    if op == "GlobalAveragePool":
         return 33
-    if op == "GreaterOrEqual":
+    if op == "GlobalMaxPool":
         return 34
-    if op == "GroupNormalization":
+    if op == "Greater":
         return 35
-    if op == "HardSigmoid":
+    if op == "GreaterOrEqual":
         return 36
-    if op == "HardSwish":
+    if op == "GroupNormalization":
         return 37
-    if op == "Identity":
+    if op == "HardSigmoid":
         return 38
-    if op == "InstanceNormalization":
+    if op == "HardSwish":
         return 39
-    if op == "IsNaN":
+    if op == "Identity":
         return 40
-    if op == "LayerNormalization":
+    if op == "InstanceNormalization":
         return 41
-    if op == "LeakyRelu":
+    if op == "IsNaN":
         return 42
-    if op == "Less":
+    if op == "LayerNormalization":
         return 43
-    if op == "LessOrEqual":
+    if op == "LeakyRelu":
         return 44
-    if op == "Log":
+    if op == "Less":
         return 45
-    if op == "LogSoftmax":
+    if op == "LessOrEqual":
         return 46
-    if op == "MatMul":
+    if op == "Log":
         return 47
-    if op == "Max":
+    if op == "LogSoftmax":
         return 48
-    if op == "MaxPool":
+    if op == "MatMul":
         return 49
-    if op == "Min":
+    if op == "Max":
         return 50
-    if op == "Mul":
+    if op == "MaxPool":
         return 51
-    if op == "Neg":
+    if op == "Min":
         return 52
-    if op == "NonMaxSuppression":
+    if op == "Mul":
         return 53
-    if op == "NonZero":
+    if op == "Neg":
         return 54
-    if op == "Not":
+    if op == "NonMaxSuppression":
         return 55
-    if op == "Or":
+    if op == "NonZero":
         return 56
-    if op == "Pad":
+    if op == "Not":
         return 57
-    if op == "Pow":
+    if op == "Or":
         return 58
-    if op == "Range":
+    if op == "Pad":
         return 59
-    if op == "Reciprocal":
+    if op == "Pow":
         return 60
-    if op == "ReduceL2":
+    if op == "Range":
         return 61
-    if op == "ReduceMax":
+    if op == "Reciprocal":
         return 62
-    if op == "ReduceMean":
+    if op == "ReduceL2":
         return 63
-    if op == "ReduceMin":
+    if op == "ReduceMax":
         return 64
-    if op == "ReduceSum":
+    if op == "ReduceMean":
         return 65
-    if op == "Relu":
+    if op == "ReduceMin":
         return 66
-    if op == "Reshape":
+    if op == "ReduceSum":
         return 67
-    if op == "Resize":
+    if op == "Relu":
         return 68
-    if op == "RMSNormalization":
+    if op == "Reshape":
         return 69
-    if op == "Round":
+    if op == "Resize":
         return 70
-    if op == "ScatterND":
+    if op == "RMSNormalization":
         return 71
-    if op == "Shape":
+    if op == "Round":
         return 72
-    if op == "Sigmoid":
+    if op == "ScatterND":
         return 73
-    if op == "Sign":
+    if op == "Shape":
         return 74
-    if op == "Sin":
+    if op == "Sigmoid":
         return 75
-    if op == "Size":
+    if op == "Sign":
         return 76
-    if op == "Slice":
+    if op == "Sin":
         return 77
-    if op == "Softmax":
+    if op == "Size":
         return 78
-    if op == "Softplus":
+    if op == "Slice":
         return 79
-    if op == "Split":
+    if op == "Softmax":
         return 80
-    if op == "Sqrt":
+    if op == "Softplus":
         return 81
-    if op == "Squeeze":
+    if op == "Split":
         return 82
-    if op == "Sub":
+    if op == "Sqrt":
         return 83
-    if op == "Tanh":
+    if op == "Squeeze":
         return 84
-    if op == "Tile":
+    if op == "Sub":
         return 85
-    if op == "TopK":
+    if op == "Tanh":
         return 86
-    if op == "Transpose":
+    if op == "Tile":
         return 87
-    if op == "Trilu":
+    if op == "TopK":
         return 88
-    if op == "Unsqueeze":
+    if op == "Transpose":
         return 89
-    if op == "Upsample":
+    if op == "Trilu":
         return 90
-    if op == "Where":
+    if op == "Unsqueeze":
         return 91
+    if op == "Upsample":
+        return 92
+    if op == "Where":
+        return 93
     return -1
 
 
@@ -1377,7 +1389,8 @@ comptime IMPORT_FORMATS_MANIFEST = (
     "  {\"op\": \"AveragePool\", \"subset\": \"1-D, 2-D and 3-D; any kernel_shape and strides, pads smaller than the kernel or auto_pad, any dilations, ceil_mode, count_include_pad 0 or 1\"},\n"
     "  {\"op\": \"BatchNormalization\", \"subset\": \"inference (training_mode=0) with constant scale, bias, mean and variance\"},\n"
     "  {\"op\": \"Bernoulli\", \"subset\": \"probabilities that are constants of all zeros or all ones (a constant output); with a seed attribute, any probabilities: a draw from Mojolearn's counter-based stream (not ONNX Runtime's), the same on every device and run; without a seed, random sampling is not imported\"},\n"
-    "  {\"op\": \"Cast\", \"subset\": \"to any float type; between integer and bool types; from float to an integer type (truncated toward zero) or to bool (nonzero is true); not from integer to bool\"},\n"
+    "  {\"op\": \"Cast\", \"subset\": \"to any float type; between integer and bool types (to bool: nonzero is true); from float to an integer type (truncated toward zero) or to bool (nonzero is true)\"},\n"
+    "  {\"op\": \"CastLike\", \"subset\": \"the Cast to the element type of its second input, with the same subset as Cast (the second input's values are not read)\"},\n"
     "  {\"op\": \"Ceil\", \"subset\": \"any input\"},\n"
     "  {\"op\": \"Clip\", \"subset\": \"constant or computed min and max\"},\n"
     "  {\"op\": \"Concat\", \"subset\": \"any axis\"},\n"
@@ -1398,7 +1411,8 @@ comptime IMPORT_FORMATS_MANIFEST = (
     "  {\"op\": \"Flatten\", \"subset\": \"any axis\"},\n"
     "  {\"op\": \"Floor\", \"subset\": \"any input\"},\n"
     "  {\"op\": \"Gather\", \"subset\": \"constant or computed indices, each in range (a negative one counts from the end)\"},\n"
-    "  {\"op\": \"GatherND\", \"subset\": \"batch_dims=0; constant or computed indices, each in range\"},\n"
+    "  {\"op\": \"GatherElements\", \"subset\": \"any rank and axis; int32 or int64 indices of the data's rank, no longer than the data on the other axes; constant or computed indices, each in range (a negative one counts from the end)\"},\n"
+    "  {\"op\": \"GatherND\", \"subset\": \"batch_dims=0; constant or computed indices, each in range (a negative one counts from the end)\"},\n"
     "  {\"op\": \"Gelu\", \"subset\": \"approximate 'none' or 'tanh'\"},\n"
     "  {\"op\": \"Gemm\", \"subset\": \"any transA, transB, alpha and beta; a bias that broadcasts\"},\n"
     "  {\"op\": \"GlobalAveragePool\", \"subset\": \"rank 3 or more\"},\n"
@@ -1423,7 +1437,7 @@ comptime IMPORT_FORMATS_MANIFEST = (
     "  {\"op\": \"Min\", \"subset\": \"inputs that broadcast\"},\n"
     "  {\"op\": \"Mul\", \"subset\": \"inputs that broadcast\"},\n"
     "  {\"op\": \"Neg\", \"subset\": \"any input\"},\n"
-    "  {\"op\": \"NonMaxSuppression\", \"subset\": \"static max_output_boxes_per_class, iou_threshold and score_threshold; center_point_box 0 or 1; selected_indices in a fixed shape: num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) rows (one when that is 0), the selected rows first in ONNX's order, then [-1, -1, -1] rows (int32 as a graph output that no node reads, else float32); its readers keep ONNX's leading rows exactly: elementwise ops, Cast, column picks (Gather, Slice, Squeeze, Unsqueeze, Reshape, Transpose), Concat of selected columns, the Gather / GatherND of boxes or scores by the selected indices, a Slice of the leading rows, and Shape (the selected count, exact as data, or sizing ConstantOfShape, Expand, Reshape, Range or a Slice end); an output that follows the selection has its rows past the count set to -1 (integers) or 0\"},\n"
+    "  {\"op\": \"NonMaxSuppression\", \"subset\": \"static max_output_boxes_per_class, iou_threshold and score_threshold; center_point_box 0 or 1; selected_indices in a fixed shape: num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) rows (one when that is 0), the selected rows first in ONNX's order, then [-1, -1, -1] rows (int32 as a graph output that no node reads, else float32); its readers keep ONNX's leading rows exactly: elementwise ops, Cast, column picks (Gather, Slice, Squeeze, Unsqueeze, Reshape, Transpose), Concat of selected columns, the Gather / GatherND / GatherElements of boxes or scores by the selected indices, a Slice of the leading rows, and Shape (the selected count, exact as data, or sizing ConstantOfShape, Expand, Reshape, Range or a Slice end); an output that follows the selection has its rows past the count set to -1 (integers) or 0\"},\n"
     "  {\"op\": \"NonZero\", \"subset\": \"only in the boolean-mask assignment idiom (NonZero, Transpose, GatherND reads, elementwise ops, ScatterND or a masked fill), imported as a select over the full tensor; a masked fill whose values are reshaped to a scalar while more than one position is true, which ONNX leaves undefined, follows PyTorch's result (each true position gets its own value)\"},\n"
     "  {\"op\": \"Not\", \"subset\": \"any input\"},\n"
     "  {\"op\": \"Or\", \"subset\": \"inputs that broadcast; nonzero is true\"},\n"

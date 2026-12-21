@@ -71,10 +71,7 @@ const char *const FOREST_SETTINGS =
     "min_weight_fraction_leaf=0.0 max_features=sqrt min_impurity_decrease=0.0 bootstrap=True random_state=11 "
     "ccp_alpha=0.0 n_bins=128 numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)";
 const char *const BOOSTING_SETTINGS =
-    "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 l2_leaf_reg=3.0 border_count=32 "
-    "random_state=5 bootstrap_type=Bernoulli subsample=0.8 leaf_estimation_method=Newton leaf_estimation_iterations=1 "
-    "grow_policy=SymmetricTree boosting_type=Plain score_function=Cosine random_strength=1.0 min_data_in_leaf=1 "
-    "feature_border_type=GreedyLogSum nan_mode=Min feature_fraction=1.0 boost_from_average=False "
+    "GradientBoostingClassifier n_estimators=16 max_depth=4 learning_rate=0.1 subsample=0.8 random_state=5 "
     "numeric_mode=identical device=cpu | fit(X_train, y_train) | predict_proba(X_test)";
 const char *const MLP_SETTINGS =
     "MLPClassifier hidden_layer_sizes=16 activation=relu solver=adam alpha=0.0001 batch_size=32 "
@@ -131,22 +128,8 @@ int run(int argc, char **argv) {
         p.n_estimators = 16;
         p.max_depth = 4;
         p.learning_rate = 0.1;
-        p.l2_leaf_reg = 3.0;
-        p.border_count = 32;
-        p.random_state = 5;
-        p.bootstrap_type = "Bernoulli";
         p.subsample = 0.8;
-        p.leaf_estimation_method = "Newton";
-        p.leaf_estimation_iterations = 1;
-        p.grow_policy = "SymmetricTree";
-        p.boosting_type = "Plain";
-        p.score_function = "Cosine";
-        p.random_strength = 1.0;
-        p.min_data_in_leaf = 1;
-        p.feature_border_type = "GreedyLogSum";
-        p.nan_mode = "Min";
-        p.feature_fraction = 1.0;
-        p.boost_from_average = false;
+        p.random_state = 5;
         p.numeric_mode = "identical";
         p.device = "cpu";
         mojolearn::GradientBoostingClassifier m(p);

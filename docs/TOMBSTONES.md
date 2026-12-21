@@ -27201,6 +27201,31 @@ each marker now live. Nothing here was deleted or rewritten.
   max_iter 100 and its penalty taken from l1_ratio, ElasticNet / Lasso tol 1e-4): every column changes together.
 - Recoverable at: `064887f131` (the branch base). No patch: not an experiment.
 
+## PARAMETER NAMES deleted with the scikit-learn alignment of the ensembles and trees (2026-12-20, lane w520-s4)
+
+- What they were: (1) the CatBoost / XGBoost / LightGBM parameter set of `GradientBoostingClassifier` and
+  `GradientBoostingRegressor` (`l2_leaf_reg`, `border_count`, `leaf_estimation_method`, `leaf_estimation_iterations`,
+  `bootstrap_type`, `bagging_temperature`, `od_type`, `od_pvalue`, `od_wait`, `use_best_model`, `best_model_min_trees`,
+  `score_function`, `nan_mode`, `random_strength`, `use_pointwise_searcher`, `boost_from_average`,
+  `border_build_max_samples`, `class_weights`, `grow_policy`, `max_leaves`, `min_data_in_leaf`, `min_split_gain`,
+  `min_child_hessian`, `feature_fraction`, `feature_border_type`, `boosting_type`, `fold_len_multiplier`,
+  `fold_permutation_block`, `monotone_constraints`, `interaction_constraints`, `reg_alpha`, `max_delta_step`,
+  `scale_pos_weight`, `monotone_constraints_method`, `monotone_penalty`) and the other libraries' spellings of them
+  on those two classes (core/gbdt_names.mojo); their attributes `best_iteration_`, `stopped_early_`,
+  `learning_rate_` and `loss_curve_` (the last is `train_score_` now); (2) `AdaBoostClassifier(algorithm=)`;
+  (3) the fit keyword `feature_importances=` of `RandomForestClassifier` / `RandomForestRegressor`; (4) the
+  `oob_score_`, `oob_decision_function_` and `oob_prediction_` attributes of `DecisionTreeClassifier` /
+  `DecisionTreeRegressor`, which every read refused.
+- Why deleted (docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 1 and B.1; AGENTS.md "Parameters are what people
+  expect", "No duplicates"): the two classes carry scikit-learn's names, so they take scikit-learn 1.9.1's parameters
+  with its defaults and meaning; the CatBoost set stays on `GradientBoosting`, the one class a CatBoost user takes,
+  with the same kernels. scikit-learn 1.9 has no `algorithm`; the random forest and the best-splitter tree compute
+  `feature_importances_` at every fit, as scikit-learn's do, so the keyword had nothing left to ask; a decision tree
+  has no out-of-bag fit.
+- Bits: GradientBoostingClassifier / Regressor change (scikit-learn's defaults: depth-3 trees grown level by level,
+  learning rate 0.1, 100 stages, no leaf regularization, 255 borders; more than two classes fit MultiClass);
+  every column together.
+- Recoverable at: `064887f131` (the branch base, before the first change). No patch: not an experiment.
 ## PUBLIC NAME merged: RadiusNeighbors into NearestNeighbors (2026-12-20, lane w520-s2, plan P10)
 
 - What it was: `RadiusNeighbors(radius=1.0, *, metric, algorithm, p, device)` with one method, `radius_neighbors`
@@ -27374,6 +27399,7 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: none move in the four functions (the same entry and kernels); their verify tests' digests are keyed by the
   new paths and lane names, so their references are re-recorded at the release (RECORD OWED).
 - Recoverable at: `df549841bd` (the branch base of lane/w530-t6). No patch: not an experiment.
+
 ## PARALLEL HOLDER CLASSES deleted: `ParallelForestPredictor`, `ParallelQueries`, `ReferenceShardedNeighbors`, `DistributedIVFIndex`, `ParallelCausalLM` become `devices` (2026-12-20, lane w540-p4)
 
 - What they were: five public classes that were an existing estimator spread over several GPUs (their own docs: "the
@@ -27498,3 +27524,18 @@ each marker now live. Nothing here was deleted or rewritten.
   recorded again at the release (RECORD OWED). Digests judged: 12 before (11 tests and the class's conformance test),
   13 after (the same 12 moved, plus the two-shard loss test).
 - Recoverable at: `d0395fab68` (the branch base of lane/w540-p4). No patch: not an experiment.
+
+## PUBLIC PATH moved to SciPy's module: connected_components (2026-12-20, lane w530-t7)
+
+- What it was: the top-level `mojolearn.connected_components(A, directed, connection, return_labels)`. It now lives
+  only in `mojolearn.sparse.csgraph` as `connected_components(csgraph, directed, connection, return_labels)`, where
+  a SciPy user imports it (its array named `csgraph` as SciPy names it). Every language package follows (the C path
+  string becomes `sparse.csgraph.connected_components`).
+- Why (Andrew, 2026-12-20, "I DO NOT WANT DUPLICATES"; ~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md
+  D.0 item 2): one public name per operation, in the reference's module. No alias is kept.
+- Same entry and operation (mojolearn.graph.functions.v1 0, x_neighbors/graph_fn_entry.mojo); the schema row moved
+  from core/schema/functions/graph.json to csgraph.json, its conformance case from
+  capi/tests/function_conformance_graph.json to function_conformance_csgraph.json.
+- Bits: none move. The verify lane is renamed with the path (function:sparse.csgraph.connected_components): RECORD
+  OWED for that name at the next record.
+- Recoverable at: `7c3ddd6e0a` (the branch base of lane/w530-t7). No patch: not an experiment.

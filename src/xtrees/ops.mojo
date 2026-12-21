@@ -44,6 +44,10 @@ from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tre
 #: only): `scale_f64` divides by a perturbed divisor, so every vote average moves.
 comptime XTREES_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
+# lane w530-t1: the one logit and softplus (`logit`, `_log1pexp` below)
+from core.d64_words import dw, dv
+from core.special_d64 import sd_logit, sd_softplus_core
+
 comptime GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 
 
@@ -882,6 +886,40 @@ def onehot_leaves(
             res[unsafe_offset=i * n_cols + c] = 1.0
 
 
+def onehot_leaves_csr(
+    nodes: MutPointer[Int32, MutUntrackedOrigin], tree_base: MutPointer[Int32, MutUntrackedOrigin],
+    node_col: MutPointer[Int32, MutUntrackedOrigin], n: Int, n_trees: Int, n_cols: Int,
+    indices: MutPointer[Int32, MutUntrackedOrigin], indptr: MutPointer[Int32, MutUntrackedOrigin],
+    data: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """The one-hot leaf embedding as CSR (lane w520-s4a; the device's `onehot_leaves_csr_kernel`): entry i * n_trees
+    + t is row i's column in tree t, value 1.0; indptr[i] = i * n_trees. PARALLEL: the rows split over the host
+    workers (each entry its own word)."""
+    from core.host_parallel import host_parallelize
+    from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+    var total = n * n_trees
+    var bad = List[Int32](length=1, fill=Int32(0))
+    var bp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(n, total)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows_task(task: Int) {imm nodes, imm tree_base, imm node_col, imm indices, imm indptr, imm data, imm bp,
+                              imm chunk, imm n, imm n_trees, imm n_cols}:
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (this task's rows)
+            indptr[unsafe_offset=i] = Int32(i * n_trees)
+            for t in range(n_trees):  # driver-loop: over trees
+                var c = Int(node_col[unsafe_offset=Int(tree_base[unsafe_offset=t]) + Int(nodes[unsafe_offset=i * n_trees + t])])
+                if c < 0 or c >= n_cols:
+                    bp[0] = Int32(1)
+                indices[unsafe_offset=i * n_trees + t] = Int32(c)
+                data[unsafe_offset=i * n_trees + t] = Float32(1.0)
+
+    host_parallelize(rows_task, tasks)
+    indptr[unsafe_offset=n] = Int32(total)
+    if bad[0] != 0:
+        raise Error("x_trees onehot_leaves: a row reached a node that is not a leaf column")
+
+
 def transpose_f32(
     src: MutPointer[Float32, MutUntrackedOrigin], n: Int, d: Int, dst: MutPointer[Float32, MutUntrackedOrigin],
 ):
@@ -895,11 +933,11 @@ def transpose_f32(
 
 # ------------------------------------------------------ wrappers' helpers
 def logit(x: MutPointer[Float64, MutUntrackedOrigin], n: Int):
-    """In place: x = log(x / (1 - x)) (shap `links.logit`), one IEEE division
-    and the pinned binary64 log."""
+    """In place: x = log(x / (1 - x)) (shap `links.logit`): the product's one logit (core/special_d64.mojo `sd_logit`,
+    the public `special.logit` body; lane w530-t1: was the quotient's log here, bits change)."""
     for i in range(n):
         var v = x[unsafe_offset=i]
-        x[unsafe_offset=i] = identical_log64(v / (1.0 - v))
+        x[unsafe_offset=i] = dv(sd_logit(dw(v)))
 
 
 def normalize_rows(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: Int):
@@ -933,10 +971,11 @@ def scatter(
 
 @always_inline
 def _log1pexp(x: Float64) -> Float64:
-    """log(1 + exp(x)) without overflow: x + log(1 + exp(-x)) for x >= 0."""
-    if x >= 0.0:
-        return x + identical_log64(1.0 + identical_exp64(-x))
-    return identical_log64(1.0 + identical_exp64(x))
+    """log(1 + exp(x)) without overflow: the product's one softplus (core/special_d64.mojo `sd_softplus_core`, the public
+    `special.softplus` body: x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Lane w530-t1 (2026-12-20): was
+    log(1 + exp(..)) here and in its device twin (xtrees/ops_device_boost.mojo), which rounded 1 + exp(..) first;
+    bits change for Platt scaling on every column together."""
+    return dv(sd_softplus_core(dw(x)))
 
 
 @always_inline

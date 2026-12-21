@@ -41,7 +41,9 @@ from std.math import nan
 from checks.numerics import ftz, portable_log1pf, identical_ndtri
 from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
-from x_prep.stats import gammaincc, F32_MAX
+from x_prep.prims import quantile_lerp_frac  # audit w530-t20a: the one interpolation body (sc_lerp folded onto it)
+from x_prep.stats import F32_MAX
+from core.tails_d64 import d_gammaincc_f32  # lanes w530-t1 / w530-t2: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
 from x_prep.markers import _f32
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dfrom_f32, dfrom_int, dto_int, dfloor, dceil_int, dge, dle, dlt, dgt,
@@ -200,13 +202,8 @@ def sc_heap_sort_u64(u: ScU, base: Int, n: Int):
         end -= 1
 
 
-@always_inline
-def sc_lerp(a: Float32, b: Float32, t: Float32) -> Float32:
-    """numpy's `_lerp` (the linear quantile): a + (b - a) t, from the upper end when t >= 1/2."""
-    var dba = sub(b, a)
-    if t >= Float32(0.5):
-        return sub(b, mul(dba, sub(Float32(1), t)))
-    return add(a, mul(dba, t))
+# audit w530-t20a: `sc_lerp` (numpy's `_lerp`, a second copy of the interpolation) deleted; its two callers call
+# x_prep/prims.mojo quantile_lerp_frac, the one body, which runs the same statements (git history keeps the copy).
 
 
 @always_inline
@@ -688,7 +685,7 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
                     var a_hi = a_lo
                     if lo + 1 < cnt:
                         a_hi = av[ra + 1] if rc <= lo + 1 else a_lo
-                    val = sc_lerp(a_lo, a_hi, div(_f32(rem), _f32(mm)))
+                    val = quantile_lerp_frac(a_lo, a_hi, div(_f32(rem), _f32(mm)))
                 else:
                     val = add(mul(_f32(k), step), vmin)
                 while pos < na and av[pos] < val:
@@ -1200,7 +1197,7 @@ def sc_psi_expected(j: Int, ne: Int, nb: Int, method: Int, given: ScF, ngiven: I
                 var a_hi = a_lo
                 if lo + 1 < cnt:
                     a_hi = sc_key_value(UInt32(u[ub + lo + 1]))
-                val = sc_lerp(a_lo, a_hi, div(_f32(rem), _f32(nb)))
+                val = quantile_lerp_frac(a_lo, a_hi, div(_f32(rem), _f32(nb)))
             else:
                 val = add(mul(_f32(k), step), vmin)
             if nedge > 0 and not (val > edges[nedge - 1]):
@@ -2071,7 +2068,7 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         out_vec[a] = b_
         out_vec[k + a] = se
         out_vec[2 * k + a] = zv
-        out_vec[3 * k + a] = gammaincc(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
+        out_vec[3 * k + a] = d_gammaincc_f32(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
         var lh = sc_logit_bounds(b_, se, qz)
         out_vec[4 * k + a] = lh[0]
         out_vec[5 * k + a] = lh[1]
@@ -2092,7 +2089,7 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     var llr = mul(Float32(2), sub(llf, llnull))
     var llr_p = nan[DType.float32]()
     if df_model > 0:
-        llr_p = gammaincc(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
+        llr_p = d_gammaincc_f32(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
     sc[1] = llnull
     sc[2] = llr
     sc[3] = llr_p

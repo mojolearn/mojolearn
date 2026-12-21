@@ -12,11 +12,16 @@ binding from the same source. Arrays live in numbered SLOTS so the device keeps
 them resident between primitives.
 """
 from x_cluster.bodies import SplitMix64
+from cluster.plus_plus_cells import KmeansPlusPlusOps
 
 
-trait ClusterOps(Movable):
-    def put(mut self, v: List[Float32]) raises -> Int:
-        """A new float slot holding `v`."""
+trait ClusterOps(KmeansPlusPlusOps):
+    # lane w520-s3a: the k-means++ seeding's primitives (put, zeros_i, alloc, get_i, set_i, gather_rows, sqdist,
+    # kpp_pot0, kpp_draw_search, kpp_choose) are declared by KmeansPlusPlusOps (cluster/plus_plus_cells.mojo, the one
+    # seeding body KMeans, MiniBatchKMeans, BisectingKMeans, BGMM and kmeans_plusplus run), which this trait refines
+    def sum_ff(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int) raises -> Float64:
+        """The float-float fold (cluster/plus_plus_cells.mojo) of n elements of `mode` over
+        slots a, b, c (-1 when unused), as a double."""
         ...
 
     def put_i(mut self, v: List[Int32]) raises -> Int:
@@ -25,14 +30,8 @@ trait ClusterOps(Movable):
     def zeros(mut self, n: Int) raises -> Int:
         ...
 
-    def zeros_i(mut self, n: Int) raises -> Int:
-        ...
-
     def get(mut self, slot: Int, n: Int) raises -> List[Float32]:
         """The first `n` values of a float slot."""
-        ...
-
-    def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         ...
 
     def gets(mut self, slots: List[Int], ns: List[Int]) raises -> List[List[Float32]]:
@@ -48,10 +47,6 @@ trait ClusterOps(Movable):
 
     def set(mut self, slot: Int, v: List[Float32]) raises:
         """Overwrite the first len(v) values of a float slot."""
-        ...
-
-    def sqdist(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, dst: Int) raises:
-        """out[i, j] = squared distance of a[i] and b[j] (`bodies.sqdist_cell`)."""
         ...
 
     def nearest(mut self, a: Int, na: Int, b: Int, nb: Int, d: Int, labels: Int, dist: Int) raises:
@@ -117,10 +112,6 @@ trait ClusterOps(Movable):
     ) raises -> Float64:
         """`kmeans` (unit weights) over the n x d words of float slot `xs` (lane vdf-scope-cluster7: X already in
         the ops, a model-selection fold's or the caller's one upload): the same words in, the same result."""
-        ...
-
-    def gather_rows(mut self, src: Int, d: Int, idx: Int, m: Int, dst: Int) raises:
-        """dst[t * d + f] = src[idx[t] * d + f], t < m (lane/neural-pass108)."""
         ...
 
     def center_cols(mut self, x: Int, n: Int, d: Int, mean: Int, dst: Int) raises:
@@ -292,7 +283,8 @@ trait ClusterOps(Movable):
         ...
 
     def fs_mst(mut self, codes: Int, m: Int, d: Int, parent: Int, order: Int, key: Int, intree: Int) raises:
-        """Prim's minimum spanning tree of the codes from code 0 by euclidean distance: order (int, m) the nodes
+        """Prim's minimum spanning tree of the codes from code 0 by euclidean distance in THE MST order (lane w530-t7:
+        hierarchy/checks/edge_order.mojo `triple_less`, every MST arm's): order (int, m) the nodes
         as added (the lowest squared length, the lowest node on a tie), parent (int, m) each node's tree parent
         (-1 at node 0), key (m) its squared edge length (`fs_prim_relax`). Sequential in its m steps by the
         algorithm; each step's nodes in parallel. `intree`: an int slot of m words, scratch."""
@@ -374,12 +366,6 @@ trait ClusterOps(Movable):
         consecutive cells of the first n (ceil(n / g) values)."""
         ...
 
-    def alloc(mut self, n: Int) raises -> Int:
-        """A new float slot of `n` values that a primitive is about to fill
-        completely (`sqdist`, `pdist`): on the device NOT initialized, where
-        `zeros` writes n zeros first; on the host `zeros`."""
-        ...
-
     def optics_order_fast(
         mut self, dm: Int, core: Int, n: Int, max_eps: Float32, ordering: Int, reach: Int, pred: Int, proc: Int
     ) raises:
@@ -400,10 +386,6 @@ trait ClusterOps(Movable):
         every IDENTICAL build, a shape past its caps): the caller runs the
         step loop. `tol > 0` stops on the squared center shift; `cum_w`
         (cumulative sample weights, empty: unit) draws the batch rows."""
-        ...
-
-    def set_i(mut self, slot: Int, v: List[Int32]) raises:
-        """Writes v into the first len(v) words of the int slot (lane/neural-pass133)."""
         ...
 
     def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int) raises:
@@ -457,7 +439,7 @@ trait ClusterOps(Movable):
         ...
 
     def dist_sel(mut self, a: Int, n: Int, c: Int, d: Int, lab: Int, j: Int, dst: Int) raises:
-        """dst[t] = `bodies.sq_dist_rows` of row t of `a` to row lab[t] of
+        """dst[t] = distance_cells.mojo `sqeuclidean_rows` of row t of `a` to row lab[t] of
         `c` where j < 0 or lab[t] == j, else 0 (t < n; `lab` an int slot):
         each row's distance to its OWN center (fam2-cluster)."""
         ...
@@ -475,10 +457,13 @@ trait ClusterOps(Movable):
         host column answers False and `agglo.agglo_tree` runs its loop."""
         ...
 
-    def agglo_mirror(mut self, x: Int, n: Int, dst: Int) raises:
+    def agglo_mirror(mut self, x: Int, n: Int, dst: Int, condensed: Bool, square: Bool) raises:
         """dst (n x n) = the precomputed matrix x's UPPER triangle mirrored
         below the diagonal, a zero diagonal; raises unless every upper value
-        is finite and non-negative."""
+        is finite and non-negative. `condensed` (lane w530-t9): x is SciPy's
+        condensed vector of the n (n - 1) / 2 upper distances instead;
+        `square`: each distance squared (the squared linkages), raising when
+        a square overflows."""
         ...
 
     def agglo_merge(
@@ -541,6 +526,50 @@ trait ClusterOps(Movable):
         """The number of the first n values that are >= thr."""
         ...
 
+    # ------------------------------------------------------------------
+    # THE MERGE TREE (lane w530-t9): cluster.hierarchy's cophenet,
+    # inconsistent, leaves_list and fcluster over a linkage matrix
+    # (hierarchy/linkage_fn.mojo), each a body of x_cluster/tree_bodies.mojo
+    # per merge, leaf or pair: one thread each on the GPU column, the host's
+    # cores on the CPU column. `children` is the int slot (m x 2) of the
+    # merges, `parent` its `tree_parent` table, `hgt` the float slot of the
+    # m heights.
+    def tree_walk(
+        mut self, kind: Int, children: Int, parent: Int, hgt: Int, val: Int, vstride: Int, voff: Int, n: Int,
+        limit: Int, dsti: Int, dstf: Int,
+    ) raises:
+        """`tree_walk_cell[kind]` for every merge: kind TREE_WALK_SIZE the
+        int slot dsti (m) of leaf counts; TREE_WALK_MAX the float slot dstf
+        (m) of each subtree's largest val[u * vstride + voff]; TREE_WALK_STATS
+        the float slot dstf (m x 4) of inconsistent's rows, at most `limit`
+        levels below each merge. An unused slot argument names any slot of
+        its kind (it is not read)."""
+        ...
+
+    def tree_order(
+        mut self, children: Int, parent: Int, sizes: Int, n: Int, pos: Int, start: Int, order: Int
+    ) raises:
+        """Int slots: `order` (n) the leaves left to right (SciPy's
+        prelist), `pos` (n) each leaf's place in it, `start` (m) each
+        merge's first place; `sizes` (m) the leaf counts."""
+        ...
+
+    def tree_cophenet(
+        mut self, children: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, n: Int, dst: Int
+    ) raises:
+        """Float slot dst (n (n - 1) / 2): the condensed cophenetic
+        distances, every pair i < j the height of the merge that joins it."""
+        ...
+
+    def tree_flat(
+        mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
+    ) raises -> Int:
+        """SciPy's `cluster_monocrit` with cutoff thr over the float slot mc
+        (m): returns the number of flat clusters and, when labels >= 0,
+        writes the int slot labels (n) with each leaf's cluster number
+        (1 ..), numbered in SciPy's order."""
+        ...
+
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:
         """Every one of the first n values is >= 0 (a NaN is not)."""
         ...
@@ -567,11 +596,6 @@ trait ClusterOps(Movable):
         reachability and predecessors (slots): labels (point order) into the
         int slot `labels`; returns the clusters (start, end) flattened
         (`x_cluster/optics_xi_cells.mojo`, both columns)."""
-        ...
-
-    def sum_ff(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int) raises -> Float64:
-        """The float-float fold (`post_bodies`) of n elements of `mode` over
-        slots a, b, c (-1 when unused), as a double."""
         ...
 
     def fold_into(mut self, a: Int, b: Int, c: Int, n: Int, mode: Int, dst: Int) raises:
@@ -657,18 +681,4 @@ trait ClusterOps(Movable):
 
     def rand_resp(mut self, dst: Int, n: Int, kc: Int, state: UInt64) raises:
         """`post_bodies.rand_resp_row` for every row."""
-        ...
-
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
-        """ids[t] = `post_bodies.kpp_search_cell` of vs[t] over the running
-        table of closest (times w when w >= 0)."""
-        ...
-
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
-        """Each candidate row t of dc (nt x m): the fold of min(dc, closest)
-        (times w when w >= 0)."""
-        ...
-
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
-        """closest = min(closest, dc row best)."""
         ...

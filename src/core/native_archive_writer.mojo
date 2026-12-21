@@ -301,16 +301,18 @@ def native_archive_svr_members(var admitted: List[NativeArchiveMember], estimato
 
 def native_archive_hdbscan_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                    ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
-    """HDBSCAN save (`mojolearn-hdbscan-2`; read by the adapter's builder, not
-    yet by the reader). `admitted` in name order: cluster_selection_method
+    """HDBSCAN save (`mojolearn-hdbscan-3`, lane w520-s3a: `-2` and the store_centers
+    word and members; read by native_archive_hdbscan_plan). `admitted` in name
+    order: centroids (when held), cluster_selection_method
     (text), core_distances, deaths, exemplar_idx, exemplar_label_offsets,
-    index_into_children, labels, lambdas, metric (text), parents, raw_data,
-    selected_clusters. Typed: head, ints <i8 (eleven words: n_features_in_,
+    index_into_children, labels, lambdas, medoids (when held), metric (text),
+    parents, raw_data,
+    selected_clusters. Typed: head, ints <i8 (twelve words: n_features_in_,
     n_clusters_, n_outliers_, n_boruvka_rounds_, n_condensed_clusters_,
     n_edges, min_cluster_size, min_samples or -1, max_cluster_size,
-    allow_single_cluster, n_exemplars), reals <f8 [alpha,
+    allow_single_cluster, n_exemplars, store_centers code), reals <f8 [alpha,
     cluster_selection_epsilon]."""
-    archive_head_named(admitted, "mojolearn-hdbscan-2", estimator, fast)
+    archive_head_named(admitted, "mojolearn-hdbscan-3", estimator, fast)
     archive_add_named(admitted, archive_i64_words("ints", ints))
     archive_add_named(admitted, archive_f64_words("reals", reals))
     return admitted^

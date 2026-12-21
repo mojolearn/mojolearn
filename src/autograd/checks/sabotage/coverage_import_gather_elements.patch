@@ -1,0 +1,28 @@
+diff --git a/autograd/import_lower.mojo b/autograd/import_lower.mojo
+index 3c6a94e7d8..3b8094158f 100644
+--- a/autograd/import_lower.mojo
++++ b/autograd/import_lower.mojo
+@@ -2057,7 +2057,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
+             else:
+                 var along = List[Int](length=r, fill=1)
+                 along[j] = si[j]
+-                hs.append(self.upload_ints(_range(0, si[j]), along))
++                # SABOTAGE (coverage-autograd-import_gather_elements, lane w527): every other axis reads position 0
++                hs.append(self.upload_ints(List[Int](length=si[j], fill=0), along))
+             axes.append(_sax(j, r))
+         var y = self.op(OPS_INDEX, hs, axes, List[Float32]())  # flat ids and one gather on the executor
+         return self.fit(y, n.outputs[0])
+diff --git a/autograd/import_resolve.mojo b/autograd/import_resolve.mojo
+index 913bb39fb8..429a82e32a 100644
+--- a/autograd/import_resolve.mojo
++++ b/autograd/import_resolve.mojo
+@@ -988,7 +988,8 @@ def _r_gather_elements(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]
+                 if j == ax:
+                     q = iv.v[p] + s[ax] if iv.v[p] < 0 else iv.v[p]
+                 at += q * ds[j]
+-            folded.v.append(dv.v[at])
++            # SABOTAGE (coverage-autograd-import_gather_elements, lane w527): every folded value one more
++            folded.v.append(dv.v[at] + 1)
+             var u = r - 1
+             while u >= 0:  # cpu-route: model file parsing (one per axis: the next output position)
+                 pos[u] += 1

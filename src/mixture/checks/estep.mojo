@@ -121,6 +121,7 @@ from checks.numerics import (
     identical_mul,
     identical_mul_add,
 )
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 from core.lse_line import lse_line_max, lse_line_from_max
 
@@ -354,8 +355,7 @@ def mahal_fold(
     `mahal_kernel` and `mahal_stacked_kernel` so one spelling serves both."""
     var acc = Float32(0.0)
     for j in range(d):
-        var t = ftz(ftz(y_row.unsafe_load(j)) - ftz(murow.unsafe_load(j)))
-        acc = ftz(identical_mul_add(t, t, acc))
+        acc = l2_unexp_core(acc, ftz(y_row.unsafe_load(j)), ftz(murow.unsafe_load(j)))  # the one distance body (audit w530-t3a)
     return acc
 
 

@@ -228,8 +228,9 @@ TABLE = "verdicts.tsv"
 #: THE ONE FIXED PLACE in the repository (AGENTS.md "Test results in the repository")
 LATEST = Path("docs") / "tests" / "latest"
 #: the release's device columns (tools/release_capi.py COLUMNS)
-#: (lane w521, 2026-12-20: `cpu` and ONE column per vendor, from tools/ops/release_targets.py VERIFY)
-DEVICE_COLUMNS = tuple(release_targets.verify_columns())
+#: (lane w521, 2026-12-20: `cpu` and ONE column per vendor, from tools/ops/release_targets.py VERIFY; audit w525a: every
+#: CPU column, x86-64 Linux and Arm macOS, then one per vendor: release_columns)
+DEVICE_COLUMNS = tuple(release_targets.release_columns())
 #: the files of the C runner, whose verify lanes the `verify cpu/<unit>` rows are
 C_RUNNER = CT.ADAPTER_PATHS["c"]
 #: the toolchain pin the adapters' test environments come from
@@ -2210,8 +2211,11 @@ def column_row(column: str, path: Path, sha: str) -> dict:
     cells = doc.get("cells") or []
     bad = sorted({str(c.get("outcome")) for c in cells} - {"MATCHED", "NOT_ON_COLUMN"})
     ok = doc.get("exit") == 0 and bool(cells) and not bad
+    # (audit w525a) a CPU column names its machine (x86-64 Linux; Arm macOS: release_targets.column_machine)
+    machine = release_targets.column_machine(column)
     return dict(base, verdict="passed" if ok else "failed", key=hashlib.sha256(data).hexdigest(),
-                detail=f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(bad)}" if bad else ""))
+                detail=(f"the CPU library on {machine}; " if machine else "")
+                + f"{len(cells)} lanes, exit {doc.get('exit')}" + (f"; outcomes {', '.join(bad)}" if bad else ""))
 
 
 def add_columns(repo: Path, reports: dict, sha: str) -> tuple[int, str]:
@@ -2965,10 +2969,20 @@ class Context:
     tools: dict = dataclasses.field(default_factory=dict)
 
 
+def column_word(column):
+    """The admit word of COLUMN (an admit word or a release.py name). A CPU column of release_targets.CPU_COLUMNS is
+    its own word (audit w525a: the Arm column, cpu-arm64-macos, is a column of the release's evidence set, kept and
+    required like every column, but run by the release step cpu-runners, never by a door of
+    tools/release_core_columns.py, whose word() knows the reference CPU column and one per vendor and whose bytes are in
+    every column's carry key); every other word as release_core_columns.word says."""
+    return column if release_targets.is_cpu_column(column) else _cc().word(column)
+
+
 def column_paths(ctx):
-    """{admit word: Path or None} of ctx.columns, in the columns' order (release_core_columns COLUMNS)."""
-    given = {_cc().word(c): (Path(p) if p else None) for c, p in (ctx.columns or {}).items()}
-    return {w: given[w] for w in tuple(_cc().COLUMNS) if w in given}
+    """{admit word: Path or None} of ctx.columns, in the release's column order (release_targets.release_columns: the
+    CPU columns, x86-64 Linux then Arm macOS, then one per vendor)."""
+    given = {column_word(c): (Path(p) if p else None) for c, p in (ctx.columns or {}).items()}
+    return {w: given[w] for w in DEVICE_COLUMNS if w in given}
 
 
 # ------------------------------------------------------------------------------------------- THE ITEM TABLE
@@ -3200,7 +3214,7 @@ def resolve(ctx, dest, source):
         if not path:
             return "missing", "no evidence document of the %s column" % name
     elif kind == "record":
-        path = {_cc().word(c): p for c, p in (ctx.records or {}).items() if p}.get(name)
+        path = {column_word(c): p for c, p in (ctx.records or {}).items() if p}.get(name)
         if not path:
             return "missing", "no record of the %s column" % name
         path = Path(path)
@@ -3341,10 +3355,11 @@ What is here:
   the original bytes too), the release step that produced it and the wheels it was checked against. It also lists
   what was not copied here (logs, the wheels, the references file, box job results) by path or storage tag plus
   sha256.
-- `core-verify/`: each device column's core verify evidence document (`cpu`, `metal`, `cuda`, `hip`; one cell
-  per lane with its outcome, digest, reference and wall time, and the provenance of the library and device it ran
-  on), the admission that every lane has one digest across the columns that ran it, the ledger over those records,
-  and a summary of the references compiled into every library.
+- `core-verify/`: each device column's core verify evidence document (`cpu`, the CPU library on x86-64 Linux, which
+  the references are recorded from; `cpu-arm64-macos`, the macOS package's CPU library on Apple Arm macOS; `metal`,
+  `cuda`, `hip`; one cell per lane with its outcome, digest, reference and wall time, and the provenance of the library
+  and device it ran on), the admission that every lane has one digest across the columns that ran it, the ledger over
+  those records, and a summary of the references compiled into every library.
 - `steps.json`: every step of the release and its recorded result.
 - `audit.json`, `SHA256SUMS`, `publish/`: the wheel audit, the candidate's sums and the byte check of what PyPI
   serves after publishing, when they are here.

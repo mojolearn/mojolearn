@@ -1,0 +1,13 @@
+diff --git a/kernel_methods/kernel_cells.mojo b/kernel_methods/kernel_cells.mojo
+index 4dca9a13f6..5bb678ac38 100644
+--- a/kernel_methods/kernel_cells.mojo
++++ b/kernel_methods/kernel_cells.mojo
+@@ -94,7 +94,7 @@ def kernel_dot_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
+     var acc = Float32(0.0)
+     for f in range(k):  # one cell's features
+         acc = inner_product_core(acc, ftz(x.unsafe_load(xo + f)), ftz(y.unsafe_load(yo + f)))
+-    return acc
++    return ftz(acc * Float32(1.00000012))  # SABOTAGE kernel-dot (lane w530-t4): the inner product one ulp up or more, both columns
+ 
+ 
+ # ---------------------------------------------------------------------------------------------- the epilogues

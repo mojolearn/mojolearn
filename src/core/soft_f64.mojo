@@ -23,9 +23,12 @@ refused by the identity contract, IDENTITY_PATHS row 39).
 `sf64_exp` and `sf64_log` are `checks/numerics.mojo`'s `portable_exp64` and
 `portable_log64`, statement for statement, over these operations.
 
-lane w524 (2026-12-20, float64 Sequential models on the Apple GPU): `sf64_tanh`, `sf64_log1p`, `sf64_expm1` are
-core/tails64.mojo's `tanh64`, `log1p64`, `expm1_64` and `sf64_erfc` is core/normal_dist_helpers_run.mojo's `erfc64`,
-statement for statement over these operations (the `identical` forms the host, NVIDIA and AMD columns run);
+lane w524 (2026-12-20, float64 Sequential models on the Apple GPU): `sf64_tanh` is core/tails64.mojo's `tanh64`,
+statement for statement over these operations (the `identical` form the host, NVIDIA and AMD columns run). Lane
+w530-t1a (2026-12-20): w524's `sf64_log1p`, `sf64_expm1` and `sf64_erfc` (soft twins of log1p64, expm1_64 and erfc64)
+are deleted: those three are ONE body each now, core/special_d64.mojo `sd_log1p` / `sd_expm1` / `sd_erfc`, written
+over core/d64_words.mojo's words, so the Apple column runs the same statements through these operations (the twins
+had already drifted: an overflowing expm1 was NaN here and +inf on the host). Code recoverable at b430bd5652.
 `sf64_from_i64` / `sf64_from_u64` are SoftFloat's `i64_to_f64` / `ui64_to_f64`, the correctly rounded conversion a
 hardware `cvt.rn.f64.s64` / `.u64` makes for every 64-bit integer (`sf64_from_int` is exact only below 2^53).
 """
@@ -957,141 +960,3 @@ def sf64_tanh(x: UInt64) -> UInt64:
     var p = sf64_fma(sf64_fma(_T_P0, zz, _T_P1), zz, _T_P2)
     var q = sf64_fma(sf64_fma(sf64_add(zz, _T_Q0), zz, _T_Q1), zz, _T_Q2)
     return sf64_fma(x, sf64_mul(zz, sf64_div(p, q)), x)
-
-
-def sf64_log1p(x: UInt64) -> UInt64:
-    """core/tails64.mojo `log1p64` (Goldberg: log(u) x / (u - 1), u = 1 + x rounded, exact where u == 1), statement
-    for statement (`u == 1.0` is one word: 1 has no second encoding, and a NaN u is not it)."""
-    var u = sf64_add(SF64_ONE, x)
-    if u == SF64_ONE:
-        return x
-    return sf64_mul(sf64_log(u), sf64_div(x, sf64_sub(u, SF64_ONE)))
-
-
-def sf64_expm1(x: UInt64) -> UInt64:
-    """core/tails64.mojo `expm1_64` (Kahan: (u - 1) x / log(u), u = exp(x), exact where u == 1), statement for
-    statement."""
-    var u = sf64_exp(x)
-    if u == SF64_ONE:
-        return x
-    var um = sf64_sub(u, SF64_ONE)
-    if um == _NONE:
-        return _NONE
-    return sf64_mul(um, sf64_div(x, sf64_log(u)))
-
-
-comptime _E_ERX = bitcast[DType.uint64](Float64(8.45062911510467529297e-01))
-comptime _E_X5625 = bitcast[DType.uint64](Float64(0.5625))
-comptime _E_PP0 = bitcast[DType.uint64](Float64(1.28379167095512558561e-01))
-comptime _E_PP1 = bitcast[DType.uint64](Float64(-3.25042107247001499370e-01))
-comptime _E_PP2 = bitcast[DType.uint64](Float64(-2.84817495755985104766e-02))
-comptime _E_PP3 = bitcast[DType.uint64](Float64(-5.77027029648944159157e-03))
-comptime _E_PP4 = bitcast[DType.uint64](Float64(-2.37630166566501626084e-05))
-comptime _E_QQ1 = bitcast[DType.uint64](Float64(3.97917223959155352819e-01))
-comptime _E_QQ2 = bitcast[DType.uint64](Float64(6.50222499887672944485e-02))
-comptime _E_QQ3 = bitcast[DType.uint64](Float64(5.08130628187576562776e-03))
-comptime _E_QQ4 = bitcast[DType.uint64](Float64(1.32494738004321644526e-04))
-comptime _E_QQ5 = bitcast[DType.uint64](Float64(-3.96022827877536812320e-06))
-comptime _E_PA0 = bitcast[DType.uint64](Float64(-2.36211856075265944077e-03))
-comptime _E_PA1 = bitcast[DType.uint64](Float64(4.14856118683748331666e-01))
-comptime _E_PA2 = bitcast[DType.uint64](Float64(-3.72207876035701323847e-01))
-comptime _E_PA3 = bitcast[DType.uint64](Float64(3.18346619901161753674e-01))
-comptime _E_PA4 = bitcast[DType.uint64](Float64(-1.10894694282396677476e-01))
-comptime _E_PA5 = bitcast[DType.uint64](Float64(3.54783043256182359371e-02))
-comptime _E_PA6 = bitcast[DType.uint64](Float64(-2.16637559486879084300e-03))
-comptime _E_QA1 = bitcast[DType.uint64](Float64(1.06420880400844228286e-01))
-comptime _E_QA2 = bitcast[DType.uint64](Float64(5.40397917702171048937e-01))
-comptime _E_QA3 = bitcast[DType.uint64](Float64(7.18286544141962662868e-02))
-comptime _E_QA4 = bitcast[DType.uint64](Float64(1.26171219808761642112e-01))
-comptime _E_QA5 = bitcast[DType.uint64](Float64(1.36370839120290507362e-02))
-comptime _E_QA6 = bitcast[DType.uint64](Float64(1.19844998467991074170e-02))
-comptime _E_RA0 = bitcast[DType.uint64](Float64(-9.86494403484714822705e-03))
-comptime _E_RA1 = bitcast[DType.uint64](Float64(-6.93858572707181764372e-01))
-comptime _E_RA2 = bitcast[DType.uint64](Float64(-1.05586262253232909814e+01))
-comptime _E_RA3 = bitcast[DType.uint64](Float64(-6.23753324503260060396e+01))
-comptime _E_RA4 = bitcast[DType.uint64](Float64(-1.62396669462573470355e+02))
-comptime _E_RA5 = bitcast[DType.uint64](Float64(-1.84605092906711035994e+02))
-comptime _E_RA6 = bitcast[DType.uint64](Float64(-8.12874355063065934246e+01))
-comptime _E_RA7 = bitcast[DType.uint64](Float64(-9.81432934416914548592e+00))
-comptime _E_SA1 = bitcast[DType.uint64](Float64(1.96512716674392571292e+01))
-comptime _E_SA2 = bitcast[DType.uint64](Float64(1.37657754143519042600e+02))
-comptime _E_SA3 = bitcast[DType.uint64](Float64(4.34565877475229228821e+02))
-comptime _E_SA4 = bitcast[DType.uint64](Float64(6.45387271733267880336e+02))
-comptime _E_SA5 = bitcast[DType.uint64](Float64(4.29008140027567833386e+02))
-comptime _E_SA6 = bitcast[DType.uint64](Float64(1.08635005541779435134e+02))
-comptime _E_SA7 = bitcast[DType.uint64](Float64(6.57024977031928170135e+00))
-comptime _E_SA8 = bitcast[DType.uint64](Float64(-6.04244152148580987438e-02))
-comptime _E_RB0 = bitcast[DType.uint64](Float64(-9.86494292470009928597e-03))
-comptime _E_RB1 = bitcast[DType.uint64](Float64(-7.99283237680523006574e-01))
-comptime _E_RB2 = bitcast[DType.uint64](Float64(-1.77579549177547519889e+01))
-comptime _E_RB3 = bitcast[DType.uint64](Float64(-1.60636384855821916062e+02))
-comptime _E_RB4 = bitcast[DType.uint64](Float64(-6.37566443368389627722e+02))
-comptime _E_RB5 = bitcast[DType.uint64](Float64(-1.02509513161107724954e+03))
-comptime _E_RB6 = bitcast[DType.uint64](Float64(-4.83519191608651397019e+02))
-comptime _E_SB1 = bitcast[DType.uint64](Float64(3.03380607434824582924e+01))
-comptime _E_SB2 = bitcast[DType.uint64](Float64(3.25792512996573918826e+02))
-comptime _E_SB3 = bitcast[DType.uint64](Float64(1.53672958608443695994e+03))
-comptime _E_SB4 = bitcast[DType.uint64](Float64(3.19985821950859553908e+03))
-comptime _E_SB5 = bitcast[DType.uint64](Float64(2.55305040643316442583e+03))
-comptime _E_SB6 = bitcast[DType.uint64](Float64(4.74528541206955367215e+02))
-comptime _E_SB7 = bitcast[DType.uint64](Float64(-2.24409524465858183362e+01))
-
-
-@always_inline
-def _sh(c: UInt64, z: UInt64, r: UInt64) -> UInt64:
-    """One Horner step of erfc64's `_h*`: c + z r (the product pinned: its own rounding)."""
-    return sf64_add(c, sf64_mul(z, r))
-
-
-def sf64_erfc(x: UInt64) -> UInt64:
-    """core/normal_dist_helpers_run.mojo `erfc64` (fdlibm's erfc on the pinned exp), statement for statement; its
-    `_h5` .. `_h9` are the `_sh` chains below, innermost coefficient first. A NaN is returned as it came."""
-    if sf64_is_nan(x):
-        return x
-    var hx = Int((x >> 32) & UInt64(0xFFFFFFFF))
-    var negative = (hx >> 31) != 0
-    var ix = hx & 0x7FFFFFFF
-    if ix >= 0x7FF00000:
-        return _TWO if negative else SF64_ZERO
-    if ix < 0x3FEB0000:
-        if ix < 0x3C700000:
-            return sf64_sub(SF64_ONE, x)
-        var z = sf64_mul(x, x)
-        var num = _sh(_E_PP0, z, _sh(_E_PP1, z, _sh(_E_PP2, z, _sh(_E_PP3, z, _E_PP4))))
-        var den = _sh(SF64_ONE, z, _sh(_E_QQ1, z, _sh(_E_QQ2, z, _sh(_E_QQ3, z, _sh(_E_QQ4, z, _E_QQ5)))))
-        var y = sf64_div(num, den)
-        if negative or ix < 0x3FD00000:
-            return sf64_sub(SF64_ONE, sf64_add(x, sf64_mul(x, y)))
-        var r = sf64_mul(x, y)
-        r = sf64_add(r, sf64_sub(x, _HALF))
-        return sf64_sub(_HALF, r)
-    if ix < 0x3FF40000:
-        var s = sf64_sub(x & ~SF64_SIGN, SF64_ONE)
-        var p = _sh(_E_PA0, s, _sh(_E_PA1, s, _sh(_E_PA2, s, _sh(_E_PA3, s, _sh(_E_PA4, s, _sh(_E_PA5, s, _E_PA6))))))
-        var q = _sh(SF64_ONE, s, _sh(_E_QA1, s, _sh(_E_QA2, s, _sh(_E_QA3, s, _sh(_E_QA4, s, _sh(_E_QA5, s,
-                                                                                               _E_QA6))))))
-        if not negative:
-            return sf64_sub(sf64_sub(SF64_ONE, _E_ERX), sf64_div(p, q))
-        return sf64_add(SF64_ONE, sf64_add(_E_ERX, sf64_div(p, q)))
-    if ix >= 0x403C0000:
-        return _TWO if negative else SF64_ZERO
-    var ax = x & ~SF64_SIGN
-    var s = sf64_div(SF64_ONE, sf64_mul(ax, ax))
-    var r: UInt64
-    var q: UInt64
-    if ix < 0x4006DB6D:
-        r = _sh(_E_RA0, s, _sh(_E_RA1, s, _sh(_E_RA2, s, _sh(_E_RA3, s, _sh(_E_RA4, s, _sh(_E_RA5, s, _sh(_E_RA6, s,
-                                                                                                         _E_RA7)))))))
-        q = _sh(SF64_ONE, s, _sh(_E_SA1, s, _sh(_E_SA2, s, _sh(_E_SA3, s, _sh(_E_SA4, s, _sh(_E_SA5, s, _sh(_E_SA6, s,
-                                                                                                  _sh(_E_SA7, s,
-                                                                                                      _E_SA8))))))))
-    else:
-        if negative and ix >= 0x40180000:
-            return _TWO
-        r = _sh(_E_RB0, s, _sh(_E_RB1, s, _sh(_E_RB2, s, _sh(_E_RB3, s, _sh(_E_RB4, s, _sh(_E_RB5, s, _E_RB6))))))
-        q = _sh(SF64_ONE, s, _sh(_E_SB1, s, _sh(_E_SB2, s, _sh(_E_SB3, s, _sh(_E_SB4, s, _sh(_E_SB5, s, _sh(_E_SB6, s,
-                                                                                                         _E_SB7)))))))
-    var z = ax & UInt64(0xFFFFFFFF00000000)
-    var t = sf64_mul(sf64_exp(sf64_sub(sf64_mul(sf64_neg(z), z), _E_X5625)),
-                     sf64_exp(sf64_add(sf64_mul(sf64_sub(z, ax), sf64_add(z, ax)), sf64_div(r, q))))
-    return sf64_sub(_TWO, sf64_div(t, ax)) if negative else sf64_div(t, ax)

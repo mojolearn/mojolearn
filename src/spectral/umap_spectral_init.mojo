@@ -44,9 +44,9 @@ from umap.spectral_components_math import (
     sc_seed_hi,
     sc_seed_lo,
     sc_spectral_cell,
-    sc_sq_step,
 )
 from checks.numerics import ftz, identical_div, identical_mul
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 # FAST on Apple keeps cuVS's 1e-5 spectral-initialization tolerance: a
 # paired check of 1e-3 (lane/apple-identical-neural, 2026-09-26; covtype
@@ -377,7 +377,7 @@ def sc_range_kernel(meta: _SC_F32P, data_range: _SC_F32P, n_comp_in: Int32, dim_
     for j in range(n_comp):  # small-loop(n_comp: the other centroids; model structure, one thread per component)
         var acc = Float32(0.0)
         for d in range(dim):  # small-loop(dim: output coordinates, at most 32)
-            acc = sc_sq_step(acc, meta.unsafe_load(c * dim + d), meta.unsafe_load(j * dim + d))
+            acc = l2_unexp_core(acc, meta.unsafe_load(c * dim + d), meta.unsafe_load(j * dim + d))
         if acc > Float32(0.0) and (best < Float32(0.0) or acc < best):
             best = acc
     data_range.unsafe_store(c, sc_data_range(best))

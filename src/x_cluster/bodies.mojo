@@ -15,8 +15,9 @@ index order and every argmin/argmax with the lowest index on a tie.
 Nothing here imports `std.gpu` or `max.gpu`: this file is host-safe.
 
 `REV` is the host sabotage arm (`-D MOJOLEARN_HOST_SABOTAGE=1`, read by
-`x_cluster/host/host_ops.mojo`): it walks the feature fold of a distance
-descending, which moves the low bits of every distance.
+`x_cluster/host/host_ops.mojo`): it walks a fold of the lane's own bodies (the
+Gaussian quadratic form, the Affinity Propagation column, MeanShift's rows) descending;
+the distances are distance_cells.mojo's, whose arms are neighbors/sabotage/ (lane w530-t3).
 """
 from std.memory import bitcast
 
@@ -25,46 +26,28 @@ from std.bit import count_leading_zeros
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
 from mixture.nk_order import gmm_nk_fold_levels
+from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
+    l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
+)
+# lane w520-s3a: sqdist_cell lives in the cluster leaf cluster/plus_plus_cells.mojo (KMeans's host column reads it too).
+# Lane w530-t4 (the w530-t3 audit's leftover): the wrapper `sq_dist_rows(a, i, b, j, d)`, a second name for the one
+# distance body, is deleted; this module's cells call `sqeuclidean_rows(a, i * d, b, j * d, d)` itself (no alias).
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 
-# DEVIATION 5100 (fold order: features ascending) and 5101 (contraction:
-# the product pinned, never fused into the chain). IDENTITY_PATHS row 110;
-# check x_cluster/checks/dist_check.mojo.
-@always_inline
-def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
-    """Squared euclidean distance of row `i` of `a` to row `j` of `b`, by
-    DIFFERENCE (never the expanded norm form), one ascending chain over the
-    features: `acc = ftz(acc + ftz(t * t))`, `t = ftz(ftz(a) - ftz(b))`."""
-    var acc = Float32(0)
-    for q in range(d):
-        var f = d - 1 - q if REV else q
-        var t = ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))
-        acc = ftz(acc + ftz(identical_mul(t, t)))
-    return acc
-
-
-@always_inline
-def sqdist_cell[REV: Bool = False](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
-    """out[i * nb + j] = sq_dist_rows(a, i, b, j)."""
-    var i = cell // nb
-    var j = cell - i * nb
-    dst[cell] = sq_dist_rows[REV](a, i, b, j, d)
-
-
 # DEVIATION 5102 (argmin tie: the lowest index). Row 111; nearest_check.
 @always_inline
-def nearest_row[REV: Bool = False](
+def nearest_row(
     a: FPtr, b: FPtr, nb: Int, d: Int, labels: IPtr, dist: FPtr, i: Int
 ):
     """Nearest row of `b` to row `i` of `a`: the lowest squared distance under
     a strict `<`, so a tie keeps the LOWEST index."""
-    var best = sq_dist_rows[REV](a, i, b, 0, d)
+    var best = sqeuclidean_rows(a, i * d, b, 0, d)
     var bi = 0
     for j in range(1, nb):
-        var v = sq_dist_rows[REV](a, i, b, j, d)
+        var v = sqeuclidean_rows(a, i * d, b, j * d, d)
         if v < best:
             best = v
             bi = j
@@ -139,7 +122,7 @@ def meanshift_seed_blocked[REV: Bool = False](
                 scratch[pb + f] = Float32(0)
             for rr in range(cn):
                 var p = c0 + (cn - 1 - rr if REV else rr)
-                var dd = identical_sqrt(sq_dist_rows(centers, s, x, p, d))
+                var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
                 if dd <= bw:
                     within += 1
                     for f in range(d):
@@ -153,8 +136,7 @@ def meanshift_seed_blocked[REV: Bool = False](
         var cnt = Float32(within)
         for f in range(d):
             var m = ftz(identical_div(scratch[sb + f], cnt))
-            var t = ftz(m - centers[s * d + f])
-            shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
+            shift2 = l2_unexp_core(shift2, m, ftz(centers[s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
             centers[s * d + f] = m
         if identical_sqrt(shift2) <= stop or completed == max_iter:
             break
@@ -187,7 +169,7 @@ def meanshift_seed[REV: Bool = False](
             scratch[s * d + f] = Float32(0)
         for pp in range(n):
             var p = n - 1 - pp if REV else pp
-            var dd = identical_sqrt(sq_dist_rows[REV](centers, s, x, p, d))
+            var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
             if dd <= bw:
                 within += 1
                 for f in range(d):
@@ -198,8 +180,7 @@ def meanshift_seed[REV: Bool = False](
         var cnt = Float32(within)
         for f in range(d):
             var m = ftz(identical_div(scratch[s * d + f], cnt))
-            var t = ftz(m - centers[s * d + f])
-            shift2 = ftz(shift2 + ftz(identical_mul(t, t)))
+            shift2 = l2_unexp_core(shift2, m, ftz(centers[s * d + f]))  # distance_cells.mojo's step (lane w530-t3)
             centers[s * d + f] = m
         if identical_sqrt(shift2) <= stop or completed == max_iter:
             break
@@ -348,45 +329,27 @@ comptime METRIC_MINKOWSKI = 3
 comptime METRIC_COSINE = 4
 
 
-# DEVIATION 5111 (the non-euclidean metrics: every fold over the features
-# ascending, the portable pow and sqrt, cosine's zero-norm row at distance 1,
-# every distance clamped at +0). OPTICS's metric option; pdist_check.
+# DEVIATION 5111 (the non-euclidean metrics, OPTICS's metric option; pdist_check). Lane w530-t3 (2026-12-20): every
+# metric is distance_cells.mojo's row body (the copy that lived here, the second of three, is deleted): features
+# ascending, the portable pow and sqrt, cosine's zero-norm row at distance 1 (`undef_nan` False, scikit-learn's
+# cosine_distances) and the [0, 2] clip of SciPy and scikit-learn (this cell clamped only at +0). METRIC is a
+# compile-time code (one kernel per metric, AGENTS.md part 6), chosen once per launch by the caller.
 @always_inline
-def pdist_cell[REV: Bool = False](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, metric: Int, p: Float32, dst: FPtr, cell: Int):
+def pdist_cell[METRIC: Int](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, p: Float32, dst: FPtr, cell: Int):
     var i = cell // nb
     var j = cell - i * nb
-    var v = Float32(0)
-    if metric == METRIC_EUCLIDEAN:
-        v = identical_sqrt(sq_dist_rows[REV](a, i, b, j, d))
-    elif metric == METRIC_MANHATTAN:
-        for ff in range(d):
-            var f = d - 1 - ff if REV else ff
-            v = ftz(v + abs(ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))))
-    elif metric == METRIC_CHEBYSHEV:
-        for f in range(d):
-            var t = abs(ftz(ftz(a[i * d + f]) - ftz(b[j * d + f])))
-            if t > v:
-                v = t
-    elif metric == METRIC_MINKOWSKI:
-        for f in range(d):
-            v = ftz(v + ftz(identical_pow(abs(ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))), p)))
-        v = ftz(identical_pow(v, ftz(identical_div(Float32(1), p))))
+    var ao = i * d
+    var bo = j * d
+    comptime if METRIC == METRIC_EUCLIDEAN:
+        dst[cell] = ftz(identical_sqrt(sqeuclidean_rows(a, ao, b, bo, d)))
+    elif METRIC == METRIC_MANHATTAN:
+        dst[cell] = cityblock_rows[False](a, ao, b, bo, d, a)
+    elif METRIC == METRIC_CHEBYSHEV:
+        dst[cell] = chebyshev_rows[False](a, ao, b, bo, d, a)
+    elif METRIC == METRIC_MINKOWSKI:
+        dst[cell] = minkowski_rows[False](a, ao, b, bo, d, p, a)
     else:
-        var dot = Float32(0)
-        var na2 = Float32(0)
-        var nb2 = Float32(0)
-        for f in range(d):
-            var x = ftz(a[i * d + f])
-            var y = ftz(b[j * d + f])
-            dot = ftz(dot + ftz(identical_mul(x, y)))
-            na2 = ftz(na2 + ftz(identical_mul(x, x)))
-            nb2 = ftz(nb2 + ftz(identical_mul(y, y)))
-        if na2 == Float32(0) or nb2 == Float32(0):
-            v = Float32(1)
-        else:
-            var den = ftz(identical_mul(identical_sqrt(na2), identical_sqrt(nb2)))
-            v = ftz(Float32(1) - ftz(identical_div(dot, den)))
-    dst[cell] = v if v > Float32(0) else Float32(0)
+        dst[cell] = cosine_rows[False, False](a, ao, b, bo, d, a, False)
 
 
 # ------------------------------------------------ Gaussian mixture bodies
@@ -613,8 +576,8 @@ def tree_descend[REV: Bool = False](
     while nodes[node * 3] >= 0:
         var l = Int(nodes[node * 3])
         var r = Int(nodes[node * 3 + 1])
-        var dl = sq_dist_rows[REV](x, i, centers, l, d)
-        var dr = sq_dist_rows[REV](x, i, centers, r, d)
+        var dl = sqeuclidean_rows(x, i * d, centers, l * d, d)
+        var dr = sqeuclidean_rows(x, i * d, centers, r * d, d)
         node = r if dr < dl else l
     labels[i] = nodes[node * 3 + 2]
 
@@ -623,6 +586,42 @@ comptime LINK_WARD = 0
 comptime LINK_COMPLETE = 1
 comptime LINK_AVERAGE = 2
 comptime LINK_SINGLE = 3
+# lane w530-t9 (2026-12-20): SciPy's three other Lance-Williams linkages (scipy.cluster.hierarchy.linkage methods
+# 'weighted', 'centroid', 'median'), reached by cluster.hierarchy.linkage only (AgglomerativeClustering takes the four
+# above, as scikit-learn does)
+comptime LINK_WEIGHTED = 4
+comptime LINK_CENTROID = 5
+comptime LINK_MEDIAN = 6
+#: the number of linkage codes (0 .. LINK_COUNT - 1)
+comptime LINK_COUNT = 7
+
+
+@always_inline
+def link_squared(linkage: Int) -> Bool:
+    """The linkages whose update runs on SQUARED euclidean dissimilarities and whose merge value is the root of the
+    squared one (ward, centroid, median: scipy squares the distances inside each update, `_hierarchy_distance_update.
+    pxi`; the root of a squared value is the same order, so the merges are the same). One compare per fit or per
+    launch, never per element."""
+    return linkage == LINK_WARD or linkage == LINK_CENTROID or linkage == LINK_MEDIAN
+
+
+#: the refusal of a precomputed matrix or condensed vector holding a negative, infinite or NaN distance (both
+#: columns: agglo.agglo_tree's host loop, DeviceOps.agglo_mirror's flag)
+comptime AGGLO_DISTANCE_TEXT = "ValueError: the distance matrix must contain only finite, non-negative values"
+#: the refusal of a given distance whose square overflows float32 (the squared linkages only)
+comptime AGGLO_SQUARE_TEXT = "ValueError: a distance is too large to square in float32 (ward, centroid and median merge on squared distances)"
+
+
+@always_inline
+def agglo_distance_ok(v: Float32) -> Bool:
+    """A given distance the loop admits: finite and non-negative (a NaN is not)."""
+    return v >= Float32(0) and v != Float32.MAX * Float32(2)
+
+
+@always_inline
+def agglo_distance_square(v: Float32) -> Float32:
+    """A given distance squared for the squared linkages: one pinned product, flushed (both columns)."""
+    return ftz(identical_mul(ftz(v), ftz(v)))
 
 
 # DEVIATION 5117 (the Lance-Williams update of agglomerative linkage, in
@@ -635,11 +634,12 @@ comptime LINK_SINGLE = 3
 # flushed. The sizes are cluster counts, exact in Float32 below 2^24 rows.
 # Row 120; agglo_check.
 @always_inline
-def lance_williams(
-    linkage: Int, dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32,
-    has_a: Bool, has_b: Bool,
+def lance_williams[LINK: Int](
+    dak: Float32, dbk: Float32, dab: Float32, na: Float32, nb: Float32, nk: Float32, has_a: Bool, has_b: Bool,
 ) -> Float32:
-    """The dissimilarity of the merged cluster (a u b) to cluster k.
+    """The dissimilarity of the merged cluster (a u b) to cluster k. LINK is a compile-time parameter (lane w530-t9,
+    AGENTS.md part 6: a kernel does not choose among float formulas by a run-time code): each caller picks its
+    variant once per step or per launch, and each element runs only its own formula.
 
     ward (on SQUARED euclidean dissimilarities, scipy `_hierarchy_distance_
     update.pxi::_ward` squared out): ((na + nk) dak + (nb + nk) dbk - nk dab)
@@ -647,21 +647,46 @@ def lance_williams(
     complete / average / single: max, the size-weighted mean
     (na dak + nb dbk) / (na + nb), min. Under a connectivity graph only the
     pairs that are EDGES exist (scikit-learn `_hierarchical_fast.max_merge` /
-    `average_merge`): an edge from one side alone keeps its value."""
-    if linkage == LINK_WARD:
+    `average_merge`): an edge from one side alone keeps its value.
+
+    lane w530-t9 (SciPy's `_hierarchy_distance_update.pxi`, the squared forms of `_centroid` and `_median`):
+    weighted (WPGMA) (dak + dbk) / 2, the sum rounded once and halved exactly; centroid (UPGMC, on SQUARED
+    dissimilarities) ((na dak + nb dbk) - na nb dab / (na + nb)) / (na + nb), the squared distance of the two
+    centroids in SciPy's own order of operations (`_centroid`'s radicand): the two pinned products summed, minus
+    (na nb pinned, times dab pinned) over s = na + nb, then one quotient by s; median (WPGMC, on SQUARED
+    dissimilarities) (dak + dbk) / 2 - dab / 4 (`_median`'s radicand), each scaling exact. centroid and median, like
+    ward, always from both (the squared matrix is complete; no caller gives them a connectivity graph) and clamped at
+    +0 (the subtraction can round below zero). Every column runs these statements through this one body (the host
+    loop's `_lw_row`, the device's `_agg_lw_kernel`), so the heights are the same words on every column."""
+    comptime if LINK == LINK_WARD:
         var t1 = identical_mul(ftz(na + nk), ftz(dak))
         var t2 = identical_mul(ftz(nb + nk), ftz(dbk))
         var t3 = identical_mul(nk, ftz(dab))
         var num = ftz(ftz(ftz(t1) + ftz(t2)) - ftz(t3))
         var w = ftz(identical_div(num, ftz(ftz(na + nb) + nk)))
         return w if w > Float32(0) else Float32(0)
-    if not has_b:
-        return dak
-    if not has_a:
-        return dbk
-    if linkage == LINK_COMPLETE:
-        return dak if dak >= dbk else dbk
-    if linkage == LINK_SINGLE:
-        return dak if dak <= dbk else dbk
-    var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
-    return ftz(identical_div(s, ftz(na + nb)))
+    elif LINK == LINK_CENTROID:
+        var s = ftz(na + nb)
+        var lin = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+        var cross = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), s))
+        var w = ftz(identical_div(ftz(lin - cross), s))
+        return w if w > Float32(0) else Float32(0)
+    elif LINK == LINK_MEDIAN:
+        var h = ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
+        var w = ftz(h - ftz(identical_mul(ftz(dab), Float32(0.25))))
+        return w if w > Float32(0) else Float32(0)
+    else:
+        if not has_b:
+            return dak
+        if not has_a:
+            return dbk
+        comptime if LINK == LINK_COMPLETE:
+            return dak if dak >= dbk else dbk
+        elif LINK == LINK_SINGLE:
+            return dak if dak <= dbk else dbk
+        elif LINK == LINK_WEIGHTED:
+            return ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
+        else:
+            var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+            return ftz(identical_div(s, ftz(na + nb)))
+

@@ -1,0 +1,13 @@
+diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
+index 622f520af4..2b8a78e2aa 100644
+--- a/xtrees/ops.mojo
++++ b/xtrees/ops.mojo
+@@ -904,7 +904,7 @@ def onehot_leaves_csr(
+                 if c < 0 or c >= n_cols:
+                     bp[0] = Int32(1)
+                 indices[unsafe_offset=i * n_trees + t] = Int32(c)
+-                data[unsafe_offset=i * n_trees + t] = Float32(1.0)
++                data[unsafe_offset=i * n_trees + t] = Float32(2.0)  # SABOTAGE (lane w520-s4a): every stored value doubled
+ 
+     host_parallelize(rows_task, tasks)
+     indptr[unsafe_offset=n] = Int32(total)

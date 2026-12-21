@@ -42,7 +42,7 @@ from core.lse_line import (
     lse_best_takes, lse_slot_sum, lse_slot_park_sum, lse_slot_settle, lse_settle_value, lse_signed, lse_finish,
     lse_div, lse_softmax_from_max, lse_log_softmax_from_max, lse_scipy_log_softmax_shift, lse_settle_products,
 )
-from sequence.fold32 import tree32
+from core.fold32 import tree32
 
 comptime LseF = MutPointer[Float32, MutAnyOrigin]
 comptime LseI = MutPointer[Int32, MutAnyOrigin]

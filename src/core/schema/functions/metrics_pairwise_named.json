@@ -1,0 +1,348 @@
+{
+  "module": "metrics.pairwise",
+  "source": "lane w530-t3 (2026-12-20; w522-expose-result.md task T3): scikit-learn 1.9.1's sklearn/metrics/pairwise.py manhattan_distances :1055, cosine_distances :1136, haversine_distances :994, exported by sklearn.metrics.pairwise only (scikit-learn's home for them). ONE BODY: operations 5, 6 and 7 of mojolearn.spatial.distance.v1 (spatial/distance_fn_entry.mojo), the distance_cells.mojo rows of pairwise_distances' 'manhattan', 'cosine' and 'haversine' (the same operation scikit-learn's pairwise_distances dispatches to these functions; necessary as scikit-learn's own public names, AGENTS.md 'No duplicates': the reference has both). SciPy's cityblock / cosine (core/schema/functions/spatial.json) run the same rows; cosine differs in its undefined case (here a zero row has distance 1, scikit-learn's; SciPy gives NaN). Lane w530-t4 (2026-12-20; w522 task T4): the kernels linear_kernel :1402, polynomial_kernel :1454, sigmoid_kernel :1519, rbf_kernel :1583, laplacian_kernel :1643, cosine_similarity :1703, additive_chi2_kernel :1765, chi2_kernel :1854 and the paired distances paired_distances :1331, paired_euclidean_distances :1190, paired_manhattan_distances :1228, paired_cosine_distances :1273 (exported by sklearn.metrics.pairwise only), operations 13-24 of the same table: every kernel kernel_methods/kernel_cells.mojo `pair_kernel` (the one pairwise kernel body the SVM, kernel ridge, Nystroem, KernelPCA, SVGP, GP and spectral kernels call; pairwise_kernels, metrics_pairwise.json, is the same cells by metric name: scikit-learn has both names, AGENTS.md 'Two references, two names, one body' within one reference: pairwise_kernels dispatches to these functions), every paired distance distance_cells.mojo's row body for the pair. Searched before adding: no public kernel or paired-distance function existed (core/schema/functions/*.json had none of these names; the estimators' kernel matrices were private).",
+  "note": "float32 throughout (inputs cast once, distances float32), every distance folded over the features in ascending order with each operation rounded once, so the same bits come out on every device.",
+  "functions": [
+    {
+      "name": "manhattan_distances",
+      "doc": "Compute the L1 distances between the vectors in X and Y (scikit-learn's manhattan_distances): the sum of absolute differences of every row of X and every row of Y (X with itself when Y is None). Example: manhattan_distances([[1, 2], [3, 4]], [[1, 2], [0, 3]]) is [[0, 2], [4, 4]].",
+      "note": "lane w530-t3: operation 5 of mojolearn.spatial.distance.v1 (PD_CITYBLOCK).",
+      "signature": ["X", "Y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 5, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An array where each row is a sample and each column is a feature."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second array; None: X with itself."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) L1 distances, float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "cosine_distances",
+      "doc": "Compute cosine distance between samples in X and Y (scikit-learn's cosine_distances): 1 minus the cosine similarity of every row of X and every row of Y, clipped to [0, 2]; a zero row has similarity 0 (distance 1), and X with itself (Y None) has an exactly zero diagonal. Example: cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[1, 1], [0.42264974, 0.18350339]].",
+      "note": "lane w530-t3: operation 6 of mojolearn.spatial.distance.v1 (PD_COSINE with undef_nan False, scikit-learn's convention; the symmetric layout's zero diagonal when Y is None, as scikit-learn sets it).",
+      "signature": ["X", "Y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 6, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Matrix X (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Matrix Y (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) cosine distances, float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "haversine_distances",
+      "doc": "Compute the Haversine distance between samples in X and Y (scikit-learn's haversine_distances): the great-circle distance on the unit sphere, 2 arcsin(sqrt(sin^2((lat2 - lat1) / 2) + cos(lat1) cos(lat2) sin^2((lon2 - lon1) / 2))), the first feature the latitude and the second the longitude, both in radians; multiply by the radius (6371 km for the Earth) for a length. X and Y have exactly two columns.",
+      "note": "lane w530-t3: operation 7 of mojolearn.spatial.distance.v1 (PD_HAVERSINE: distance_cells.mojo `haversine_rows`, astro/geodesy.mojo's haversine at radius 1, the body of astro.haversine_distance).",
+      "signature": ["X", "Y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 7, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A feature array (n_samples_X, 2): latitude, longitude in radians."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second feature array (n_samples_Y, 2); None: X with itself."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) distances on the unit sphere, float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "linear_kernel",
+      "doc": "Compute the linear kernel between X and Y (scikit-learn's linear_kernel): the Gram matrix X @ Y.T, each inner product one chain over the features in ascending order (X with itself when Y is None). dense_output is accepted (it matters only for sparse input). Example: linear_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0, 0], [1, 2]].",
+      "note": "lane w530-t4: operation 13 of mojolearn.spatial.distance.v1 (`_kernels`, PK_LINEAR: kernel_methods/kernel_cells.mojo kernel_dot_rows, the inner product of every dot kernel).",
+      "signature": ["X", "Y", "dense_output", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 13, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second feature array (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "dense_output", "type": "ignored", "default": true, "kind_texts": ["ValueError: The 'dense_output' parameter of linear_kernel must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "ValueError: The 'dense_output' parameter of linear_kernel must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "", "ValueError: The 'dense_output' parameter of linear_kernel must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "ValueError: The 'dense_output' parameter of linear_kernel must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead."], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility (it matters only for sparse input, which is not taken): the result is a dense array."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "kernel", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) Gram matrix of the linear kernel, float32."}
+      ],
+      "conformance": {"refusal": {"param": "dense_output", "kind": "str", "value": "yes", "text": "ValueError: The 'dense_output' parameter of linear_kernel must be an instance of 'bool' or an instance of 'numpy.bool'. Got 'yes' instead."}}
+    },
+    {
+      "name": "polynomial_kernel",
+      "doc": "Compute the polynomial kernel between X and Y (scikit-learn's polynomial_kernel): K(x, y) = (gamma <x, y> + coef0) ^ degree for every row of X and every row of Y (X with itself when Y is None). gamma None is 1 / n_features. degree is any real >= 1: a whole degree up to 32 is a repeated product, any other the power function (a negative base then gives NaN unless the degree is whole, as NumPy's power). Example: polynomial_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], degree=2) is [[1, 1], [1.7777778, 2.7777777]].",
+      "note": "lane w530-t4: operation 14 of mojolearn.spatial.distance.v1 (`_kernels`, PK_POLYNOMIAL, or PK_POLYNOMIAL_REAL for another degree: kernel_methods/kernel_cells.mojo poly_epilogue_cell / poly_real_cell on kernel_dot_rows, the epilogue the SVM and kernel-ridge polynomial kernels call).",
+      "signature": ["X", "Y", "degree", "gamma", "coef0", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 14, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second feature array (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "degree", "type": "number", "default": 3, "pack": {"float": 4}, "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'degree' parameter of polynomial_kernel must be a float in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.polynomial_kernel: degree must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.polynomial_kernel: degree must be a number, got {repr}", "ValueError: The 'degree' parameter of polynomial_kernel must be a float in the range [1, inf). Got None instead."], "stage": "construct", "value": "int|float", "doc": "Kernel degree (a real >= 1)."},
+        {"name": "gamma", "type": "number", "default": null, "pack": {"float": 3}, "none_flag_word": 36, "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'gamma' parameter of polynomial_kernel must be a float in the range [0, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.polynomial_kernel: gamma must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.polynomial_kernel: gamma must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Coefficient of the vector inner product (>= 0); None: 1 / n_features."},
+        {"name": "coef0", "type": "number", "default": 1, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.polynomial_kernel: coef0 must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.polynomial_kernel: coef0 must be a number, got {repr}", "ValueError: The 'coef0' parameter of polynomial_kernel must be a float in the range (-inf, inf). Got None instead."], "stage": "construct", "value": "int|float", "doc": "Constant offset added to the scaled inner product."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "kernel", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) polynomial kernel, float32."}
+      ],
+      "conformance": {"refusal": {"param": "degree", "kind": "float", "value": 0.5, "text": "ValueError: The 'degree' parameter of polynomial_kernel must be a float in the range [1, inf). Got 0.5 instead."}}
+    },
+    {
+      "name": "sigmoid_kernel",
+      "doc": "Compute the sigmoid kernel between X and Y (scikit-learn's sigmoid_kernel): K(x, y) = tanh(gamma <x, y> + coef0) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. Example: sigmoid_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7615942, 0.7615942], [0.8700617, 0.9311096]].",
+      "note": "lane w530-t4: operation 15 of mojolearn.spatial.distance.v1 (`_kernels`, PK_SIGMOID: kernel_methods/kernel_cells.mojo tanh_epilogue_cell on kernel_dot_rows, the epilogue of the SVM's and kernel ridge's sigmoid kernel).",
+      "signature": ["X", "Y", "gamma", "coef0", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 15, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second feature array (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "gamma", "type": "number", "default": null, "pack": {"float": 3}, "none_flag_word": 36, "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'gamma' parameter of sigmoid_kernel must be a float in the range [0, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.sigmoid_kernel: gamma must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.sigmoid_kernel: gamma must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Coefficient of the vector inner product (>= 0); None: 1 / n_features."},
+        {"name": "coef0", "type": "number", "default": 1, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.sigmoid_kernel: coef0 must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.sigmoid_kernel: coef0 must be a number, got {repr}", "ValueError: The 'coef0' parameter of sigmoid_kernel must be a float in the range (-inf, inf). Got None instead."], "stage": "construct", "value": "int|float", "doc": "Constant offset added to the scaled inner product."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "kernel", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) sigmoid kernel, float32."}
+      ],
+      "conformance": {"refusal": {"param": "gamma", "kind": "float", "value": -1.0, "text": "ValueError: The 'gamma' parameter of sigmoid_kernel must be a float in the range [0, inf) or None. Got -1.0 instead."}}
+    },
+    {
+      "name": "rbf_kernel",
+      "doc": "Compute the rbf (gaussian) kernel between X and Y (scikit-learn's rbf_kernel): K(x, y) = exp(-gamma ||x - y||^2) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. The squared distance is computed by difference (no cancellation), so K(x, x) is exactly 1. Example: rbf_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7165313, 0.5134171], [0.5134171, 0.7165313]].",
+      "note": "lane w530-t4: operation 16 of mojolearn.spatial.distance.v1 (`_kernels`, PK_RBF: kernel_methods/kernel_cells.mojo rbf_rows_cell, exp_kernel_cell of distance_cells.mojo sqeuclidean_rows: the epilogue of the SVM, kernel ridge, Nystroem, SVGP, GP and spectral RBF kernels).",
+      "signature": ["X", "Y", "gamma", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 16, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second feature array (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "gamma", "type": "number", "default": null, "pack": {"float": 3}, "none_flag_word": 36, "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'gamma' parameter of rbf_kernel must be a float in the range [0, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.rbf_kernel: gamma must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.rbf_kernel: gamma must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The kernel's gamma (>= 0); None: 1 / n_features."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "kernel", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) RBF kernel, float32."}
+      ],
+      "conformance": {"refusal": {"param": "gamma", "kind": "float", "value": -0.5, "text": "ValueError: The 'gamma' parameter of rbf_kernel must be a float in the range [0, inf) or None. Got -0.5 instead."}}
+    },
+    {
+      "name": "laplacian_kernel",
+      "doc": "Compute the laplacian kernel between X and Y (scikit-learn's laplacian_kernel): K(x, y) = exp(-gamma ||x - y||_1) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features, otherwise strictly positive. Example: laplacian_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7165313, 0.5134171], [0.5134171, 0.7165313]].",
+      "note": "lane w530-t4: operation 17 of mojolearn.spatial.distance.v1 (`_kernels`, PK_LAPLACIAN: kernel_methods/kernel_cells.mojo laplacian_rows_cell, exp_kernel_cell of distance_cells.mojo cityblock_rows: the kernel ridge and Nystroem laplacian kernel's cell).",
+      "signature": ["X", "Y", "gamma", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 17, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second feature array (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "gamma", "type": "number", "default": null, "pack": {"float": 3}, "none_flag_word": 36, "min": {"value": 0, "inclusive": false, "text": "ValueError: The 'gamma' parameter of laplacian_kernel must be a float in the range (0, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.laplacian_kernel: gamma must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.laplacian_kernel: gamma must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The kernel's gamma (> 0); None: 1 / n_features."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "kernel", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) laplacian kernel, float32."}
+      ],
+      "conformance": {"refusal": {"param": "gamma", "kind": "float", "value": 0.0, "text": "ValueError: The 'gamma' parameter of laplacian_kernel must be a float in the range (0, inf) or None. Got 0.0 instead."}}
+    },
+    {
+      "name": "cosine_similarity",
+      "doc": "Compute cosine similarity between samples in X and Y (scikit-learn's cosine_similarity): <x, y> / (||x|| ||y||) for every row of X and every row of Y (X with itself when Y is None); a zero row has similarity 0 (scikit-learn's normalize leaves it zero). The inner product and both squared norms are folded over the features in ascending order and divided once, the same arithmetic as cosine_distances. dense_output is accepted (it matters only for sparse input). Example: cosine_similarity([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0, 0], [0.57735026, 0.81649655]].",
+      "note": "lane w530-t4: operation 18 of mojolearn.spatial.distance.v1 (`_kernels`, PK_COSINE: distance_cells.mojo cosine_similarity_rows, the fold and quotient of every cosine distance and of the kernel ridge and Nystroem cosine kernel).",
+      "signature": ["X", "Y", "dense_output", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 18, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Input data (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Input data (n_samples_Y, n_features); None: the similarities between all samples in X."}
+      ],
+      "params": [
+        {"name": "dense_output", "type": "ignored", "default": true, "kind_texts": ["ValueError: The 'dense_output' parameter of cosine_similarity must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "ValueError: The 'dense_output' parameter of cosine_similarity must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "", "ValueError: The 'dense_output' parameter of cosine_similarity must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead.", "ValueError: The 'dense_output' parameter of cosine_similarity must be an instance of 'bool' or an instance of 'numpy.bool'. Got {repr} instead."], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility (it matters only for sparse input, which is not taken): the result is a dense array."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "similarities", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) cosine similarities, float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "additive_chi2_kernel",
+      "doc": "Compute the additive chi-squared kernel between observations in X and Y (scikit-learn's additive_chi2_kernel): k(x, y) = -sum (x - y)^2 / (x + y) over the features where x + y is not zero, for every row of X and every row of Y (X with itself when Y is None). X and Y must be non-negative (histograms, most often). Example: additive_chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[-1, -2], [-2, -1]].",
+      "note": "lane w530-t4: operation 19 of mojolearn.spatial.distance.v1 (`_kernels`, PK_ADDITIVE_CHI2: kernel_methods/kernel_cells.mojo chi2_sum_rows, the kernel ridge and Nystroem additive chi2 kernel's sum).",
+      "signature": ["X", "Y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 19, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A non-negative feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second non-negative feature array (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "kernel", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) kernel matrix, float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "chi2_kernel",
+      "doc": "Compute the exponential chi-squared kernel between X and Y (scikit-learn's chi2_kernel): k(x, y) = exp(-gamma sum (x - y)^2 / (x + y)) over the features where x + y is not zero, for every row of X and every row of Y (X with itself when Y is None). X and Y must be non-negative; gamma is strictly positive (1 by default). Example: chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.36787945, 0.13533528], [0.13533528, 0.36787945]].",
+      "note": "lane w530-t4: operation 20 of mojolearn.spatial.distance.v1 (`_kernels`, PK_CHI2: kernel_methods/kernel_cells.mojo km_chi2_cell, exp_kernel_cell of chi2_sum_rows, the kernel ridge and Nystroem chi2 kernel's cell).",
+      "signature": ["X", "Y", "gamma", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 20, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}, {"int": 36, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "A non-negative feature array (n_samples_X, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An optional second non-negative feature array (n_samples_Y, n_features); None: X with itself."}
+      ],
+      "params": [
+        {"name": "gamma", "type": "number", "default": 1.0, "pack": {"float": 3}, "min": {"value": 0, "inclusive": false, "text": "ValueError: The 'gamma' parameter of chi2_kernel must be a float in the range (0, inf). Got {repr} instead."}, "kind_texts": ["", "", "TypeError: mojolearn.metrics.pairwise.chi2_kernel: gamma must be a number, got {repr}", "TypeError: mojolearn.metrics.pairwise.chi2_kernel: gamma must be a number, got {repr}", "ValueError: The 'gamma' parameter of chi2_kernel must be a float in the range (0, inf). Got None instead."], "stage": "construct", "value": "int|float", "doc": "Scaling parameter of the chi2 kernel (> 0)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "kernel", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples_X, n_samples_Y) kernel matrix, float32."}
+      ],
+      "conformance": {"refusal": {"param": "gamma", "kind": "float", "value": -1.0, "text": "ValueError: The 'gamma' parameter of chi2_kernel must be a float in the range (0, inf). Got -1.0 instead."}}
+    },
+    {
+      "name": "paired_distances",
+      "doc": "Compute the paired distances between X and Y (scikit-learn's paired_distances): the distance between X[i] and Y[i] for every row i (X and Y have the same shape). metric: 'euclidean' (or 'l2'), 'manhattan' (or 'l1', 'cityblock'), 'cosine' (0.5 ||x / ||x|| - y / ||y|| ||^2, a zero row left as it is). A Python callable metric is not taken: it would run inside the computation. scikit-learn's **kwds reach only a callable metric (a named metric never reads them), so no other keyword is taken: one is refused with Python's own TypeError. Example: paired_distances([[0, 1], [1, 1]], [[0, 1], [2, 1]]) is [0, 1].",
+      "note": "lane w530-t4: operation 21 of mojolearn.spatial.distance.v1 (`_paired`, the metric word PD_EUCLIDEAN, PD_CITYBLOCK or PD_COSINE: distance_cells.mojo sqeuclidean_rows' root, cityblock_rows, paired_cosine_rows on the pair of rows).",
+      "signature": ["X", "Y", "*", "metric", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 21, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Array 1 for distance computation (n_samples, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Array 2 for distance computation (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "metric", "type": "enum", "default": "euclidean", "pack": {"int": 4}, "spellings": {"euclidean": 0, "l2": 0, "manhattan": 2, "l1": 2, "cityblock": 2, "cosine": 5}, "enum_text": "ValueError: The 'metric' parameter of paired_distances must be a str among {'cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan'} or a callable. Got {repr} instead.", "kind_texts": ["ValueError: The 'metric' parameter of paired_distances must be a str among the metric names (a Python callable is never called inside the library: pass a metric name). Got {repr} instead.", "ValueError: The 'metric' parameter of paired_distances must be a str among the metric names (a Python callable is never called inside the library: pass a metric name). Got {repr} instead.", "ValueError: The 'metric' parameter of paired_distances must be a str among the metric names (a Python callable is never called inside the library: pass a metric name). Got {repr} instead.", "", "ValueError: The 'metric' parameter of paired_distances must be a str among the metric names (a Python callable is never called inside the library: pass a metric name). Got {repr} instead."], "stage": "construct", "value": "str", "doc": "The metric, by scikit-learn's name."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples,) distances between X[i] and Y[i], float32."}
+      ],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "chebyshev", "text": "ValueError: The 'metric' parameter of paired_distances must be a str among {'cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan'} or a callable. Got 'chebyshev' instead."}}
+    },
+    {
+      "name": "paired_euclidean_distances",
+      "doc": "Compute the paired euclidean distances between X and Y (scikit-learn's paired_euclidean_distances): ||X[i] - Y[i]|| for every row i, by difference over the features in ascending order. Example: paired_euclidean_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [1, 1].",
+      "note": "lane w530-t4: operation 22 of mojolearn.spatial.distance.v1 (`_paired`, PD_EUCLIDEAN: distance_cells.mojo sqeuclidean_rows, then the one root).",
+      "signature": ["X", "Y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 22, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Input array X (n_samples, n_features)."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "Input array Y (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples,) euclidean distances between X[i] and Y[i], float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "paired_manhattan_distances",
+      "doc": "Compute the paired L1 distances between X and Y (scikit-learn's paired_manhattan_distances): sum |X[i] - Y[i]| for every row i, over the features in ascending order. Example: paired_manhattan_distances([[1, 1, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [0, 0, 0]]) is [1, 2, 1].",
+      "note": "lane w530-t4: operation 23 of mojolearn.spatial.distance.v1 (`_paired`, PD_CITYBLOCK: distance_cells.mojo cityblock_rows).",
+      "signature": ["X", "Y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 23, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An array where each row is a sample and each column is a feature."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An array where each row is a sample and each column is a feature."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples,) L1 distances between X[i] and Y[i], float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "paired_cosine_distances",
+      "doc": "Compute the paired cosine distances between X and Y (scikit-learn's paired_cosine_distances): 0.5 ||X[i] / ||X[i]|| - Y[i] / ||Y[i]|| ||^2 for every row i (equal to 1 minus their cosine similarity when neither row is zero; a zero row is left as it is, as scikit-learn's normalize leaves it). Example: paired_cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [0.5, 0.18350342].",
+      "note": "lane w530-t4: operation 24 of mojolearn.spatial.distance.v1 (`_paired`, PD_COSINE: distance_cells.mojo paired_cosine_rows, on the cosine similarity's norms fold).",
+      "signature": ["X", "Y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 24, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 18, "value": 1}],
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An array where each row is a sample and each column is a feature."},
+        {"name": "Y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[n,e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Expected 2D array, got {got}D array instead", "doc": "An array where each row is a sample and each column is a feature."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (n_samples,) cosine distances between X[i] and Y[i], float32."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

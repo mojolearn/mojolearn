@@ -23,8 +23,9 @@ from x_decomp.descriptor_schema import (
     XD_EW, XD_GEMM, XD_COLSUM, XD_ROWSUM, XD_SQDIST, XD_MOVE, xd_dim,
     XD_FLAGS, XD_TSQR_R, XD_OLS_TSQR_R, XD_ORDER, XD_SVD, XD_RANK, XD_ORTH_DIAG, XD_GEQRF, XD_ORGQR,
     XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS, XD_OMP_ROWS, XD_LU_AUX, XD_ABSMAX_SIGN,
-    XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_ORDER_SMALL, XD_TSQR_Q, XD_R_SIGNS,
+    XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_ORDER_SMALL, XD_TSQR_Q, XD_R_SIGNS, XD_NORM,
 )
+from x_decomp.norm_cell import NORM_KIND_COUNT
 
 
 def xd_f32(address: Int) raises -> F32Ptr:
@@ -50,7 +51,8 @@ def xd_float(floats: Int, i: Int) raises -> Float64:
 def xd_is_address_op(op: Int) -> Bool:
     return ((op >= XD_EW and op <= XD_MOVE) or op == XD_FLAGS or op == XD_TSQR_R or op == XD_OLS_TSQR_R or op == XD_ORDER
             or op == XD_SVD or op == XD_RANK or op == XD_ORTH_DIAG or op == XD_GEQRF or op == XD_ORGQR
-            or (op >= XD_RAND and op <= XD_ARGMIN_ALL) or op == XD_ORDER_SMALL or op == XD_TSQR_Q or op == XD_R_SIGNS)
+            or (op >= XD_RAND and op <= XD_ARGMIN_ALL) or op == XD_ORDER_SMALL or op == XD_TSQR_Q or op == XD_R_SIGNS
+            or op == XD_NORM)
 
 
 def xd_address_op[E: Exec](op: Int, a: List[Int], p: List[Int], floats: Int) raises -> Int:
@@ -194,4 +196,15 @@ def xd_address_op[E: Exec](op: Int, a: List[Int], p: List[Int], floats: Int) rai
     if op == XD_ARGMIN_ALL:
         # argmin_all_py: the count unchecked, as the door passed it
         return argmin_all_run(a[0], p[0], a[1])
+    if op == XD_NORM:
+        # lane w530-t13: linalg.norm / linalg.cond (x_decomp/norm_cell.mojo); p = [outer, length, inner, kind]
+        var outer = xd_dim(p[0])
+        var length = xd_dim(p[1])
+        var inner = xd_dim(p[2])
+        if p[3] < 0 or p[3] >= NORM_KIND_COUNT:
+            raise Error("x_decomp: unknown norm kind " + String(p[3]))
+        if inner < 1 or (outer > 0 and length * inner > 2147483647 // outer):
+            raise Error("x_decomp: norm shape out of range")
+        E.norm_reduce(xd_f32(a[0]), xd_f32(a[1]), outer, length, inner, p[3], Float32(xd_float(floats, 0)))
+        return outer * inner
     raise Error("x_decomp native ABI: not a host-address operation " + String(op))

@@ -54,7 +54,7 @@ estimator's own attribute) or the refusal words the old test asserted, so no val
        support_, ranking_, predict
     14 mf_rfe6 `test_weighted_forest_regressor_rounds_equal_its_own_weighted_importances`: RFE(RandomForestRegressor
        (4, max_depth=4, random_state=0), 3).fit(sample_weight=w) support_ == the elimination over its own weighted
-       feature_importances_ (fit keyword feature_importances=True)
+       feature_importances_ (served by every fit)
     15 prep_boundary `test_binary_label_binarizer_inverse_rejects_three_columns`: LabelBinarizer fitted on [3, 7]
        (a y-only fit, as the C smoke smoke_p3prep.h fits one) refuses inverse_transform of a (2, 3) matrix
     16 prep_boundary `test_rfe_booster_fit_parameter_refusals_are_the_members_words` (the keyword half): RFE(
@@ -570,7 +570,7 @@ def _weighted_forest() raises:
     var forest = made(String("RandomForestRegressor"), fv[0], fv[1])
     var rfe = _rfe(forest, 3, String(""))
     fit_w(rfe, data[0], 64, 6, data[1], w)
-    # the elimination over the forest's own WEIGHTED importances: its fit keyword feature_importances=True
+    # the elimination over the forest's own WEIGHTED importances (every fit serves them since lane w520-s4a)
     var support = List[Bool](length=6, fill=True)
     var left = 6
     while left > 3:  # small-loop(the elimination rounds)
@@ -581,8 +581,8 @@ def _weighted_forest() raises:
         var sub = take_cols(data[0], 64, 6, kept)
         var own = made(String("RandomForestRegressor"), fv[0], fv[1])
         own.fit(f32_matrix(sub, 64, len(kept), "X"), MemberMatrix(Int(data[1].unsafe_ptr()), 64, 1, MEMBER_F64),
-                MemberMatrix(Int(w.unsafe_ptr()), 64, 1, MEMBER_F32), MEMBER_CLASSES_GIVEN, one_key("feature_importances"),
-                one_value(named_bool(True)))
+                MemberMatrix(Int(w.unsafe_ptr()), 64, 1, MEMBER_F32), MEMBER_CLASSES_GIVEN, List[String](),
+                List[SchemaValue]())
         _ = len(sub)  # w32-meta (meta2 row 14): viewed by the fit above; freed at its last use otherwise (part 6)
         var imp = own.attribute_as_f64(String("feature_importances_"))
         require(len(imp) == len(kept), "feature_importances_ is not one value per kept column")

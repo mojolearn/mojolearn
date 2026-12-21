@@ -431,7 +431,6 @@ def set_tree_params(
 # ---------------------------------------------------------------------------
 
 
-@fieldwise_init
 struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     """`ML::DT::TreeMetaDataNode<T, L>`, `decisiontree.hpp:92-101`.
 
@@ -464,6 +463,31 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     # `builder.mojo` `set_leaf_predictions`), an internal node's word 0. The export folds them into each node's
     # cover (ensemble/forest_export_binding_impl.mojo `forest_export_tree_covers`).
     var leaf_units: List[Int32]
+    #: NOT theirs (lane w520-s4a, tree_'s impurity). A single-output regression fit only, else empty: two words a node,
+    #: a LEAF's fixed-point label sum q (the leaf value's own numerator, in `label_scale` units) and its second moment
+    #: sum q r (w y^2 in `label_scale`^2 units; Int64.MIN when a label overflowed the 32-bit scale), an internal node's
+    #: words 0. Written by the leaf pass (`builder.mojo` `set_leaf_predictions`, the host column's
+    #: ensemble/host/rf_oracle.mojo `_rf_host_tree`); the export dequantizes them (`forest_export_node_moments`).
+    var leaf_moments: List[Int64]
+    #: the fit's fixed-point scales (BinScales) the words above and `leaf_units` are in; 0 with no moments
+    var label_scale: Float32
+    var weight_scale: Float32
+
+    def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, train_time: Float64,
+                 var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
+                 num_outputs: Int32, var leaf_units: List[Int32]):
+        """The eight fields their struct has (the former field-wise form, the same names and order); no moments."""
+        self.treeid = treeid
+        self.depth_counter = depth_counter
+        self.leaf_counter = leaf_counter
+        self.train_time = train_time
+        self.vector_leaf = vector_leaf^
+        self.sparsetree = sparsetree^
+        self.num_outputs = num_outputs
+        self.leaf_units = leaf_units^
+        self.leaf_moments = List[Int64]()
+        self.label_scale = Float32(0)
+        self.weight_scale = Float32(0)
 
 
 def get_tree_summary_text[

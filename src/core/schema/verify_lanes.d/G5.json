@@ -649,9 +649,8 @@
      "construct": {"n_estimators": 6, "max_features": 0.8, "oob_score": true, "random_state": 7}, "fixture": "shared"},
 
     {"lane": "identity.trees-oob-cv-link.rf_oob", "old_case": "trees.py:trees-oob-cv-link (forest oob_score and feature_importances arm)", "profile": "identity",
-     "note": "RandomForestClassifier(n_estimators=8, max_depth=6, oob_score=True, random_state=7) fitted with feature_importances=True (the aux fit entry): oob_decision_function_, oob_score_ and feature_importances_ in the fitted state digested.",
-     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 8, "max_depth": 6, "oob_score": true, "random_state": 7}, "fixture": "shared",
-     "fit_keywords": {"feature_importances": true}},
+     "note": "RandomForestClassifier(n_estimators=8, max_depth=6, oob_score=True, random_state=7): oob_decision_function_, oob_score_ and feature_importances_ (folded from the split gains at its first read, lane w520-s4a) in the fitted state digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 8, "max_depth": 6, "oob_score": true, "random_state": 7}, "fixture": "shared"},
 
     {"lane": "identity.trees-rf-weighted", "old_case": "trees.py:trees-rf-weighted", "profile": "identity",
      "note": "RandomForestClassifier(n_estimators=4, max_depth=6, class_weight='balanced', bootstrap=False, criterion='entropy', max_features=0.6, random_state=7): the class-weighted objective without bootstrap on column samples; the fitted forest digested.",
@@ -828,9 +827,9 @@
      "estimator": "SpectralEmbedding", "construct": {"n_components": 2, "affinity": "rbf", "gamma": 0.5, "eigen_tol": 0.001}, "fixture": "shared"},
 
     {"lane": "identity.x-decomp-lu", "old_case": "decomp.py:x-decomp-lu", "profile": "identity",
-     "note": "linalg.eigh(UPLO='U') of a NON-symmetric 4 x 4 matrix: the upper triangle mirrored before the solve (the old lane's lu_factor / lu_solve / solve / qr / svd arms are existing function lanes; the extra modes are noted in the map).",
+     "note": "linalg.eigh(lower=False) (SciPy's keyword; numpy's UPLO='U' before audit w530-t8a) of a NON-symmetric 4 x 4 matrix: the upper triangle mirrored before the solve (the old lane's lu_factor / lu_solve / solve / qr / svd arms are existing function lanes; the extra modes are noted in the map).",
      "function": "linalg.eigh",
-     "values": [{"key": "UPLO", "kind": "str", "text": "U"}],
+     "values": [{"key": "lower", "kind": "bool", "integer": 0}],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 4, "cols": 4, "data": [4.0, 1.5, -0.5, 0.25, 0.75, 3.0, 1.0, -1.25, 2.0, -0.5, 2.5, 0.5, 1.0, 0.25, -2.0, 1.5]}]},
 
     {"lane": "identity.x-decomp-lu.qr_raw", "old_case": "decomp.py:x-decomp-lu (qr mode='raw' on a wide matrix)", "profile": "identity",

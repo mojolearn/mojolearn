@@ -290,7 +290,7 @@ def host_td_solve(dd: F32Ptr, ee: F32Ptr, info: F32Ptr, wh: F32Ptr, wlo: F32Ptr,
     var dml = _lp(dmll)
 
     def vec(k: Int) {imm dd, imm ee, imm info, imm wh, imm wlo, imm dph, imm dpl, imm dmh, imm dml, imm z, imm n}:
-        td_vec_item(dd, ee, info, wh, wlo, dph, dpl, dmh, dml, z, n, k)
+        td_vec_item(dd, ee, info, wh, wlo, dph, dpl, dmh, dml, z, n, k, k, n)
 
     host_cells(vec, n, 120 * n)
     _ = dphl^

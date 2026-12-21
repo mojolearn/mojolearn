@@ -1,0 +1,42 @@
+MobileNet V3 Small verification fixture
+
+torchvision publishes these ImageNet-1K weights (MobileNet_V3_Small_Weights.IMAGENET1K_V1) under the BSD
+3-Clause License of the torchvision repository, reproduced below. Mojolearn exported the network to ONNX
+with the weights unchanged in float32; Mojolearn's verify imports and runs it on a fixed input.
+
+Weights: https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth
+  SHA-256 047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f
+Export: torch.onnx.export(torchvision.models.mobilenet_v3_small(weights=None) with the state dict of mobilenet_v3_small-047dcff4.pth loaded, eval(), (torch.zeros(1, 3, 224, 224),), opset_version=17, dynamo=True, external_data=False): opset 18; tests/custom_models/export_pretrained.py route torchvision (onnx 1.23.2, torch 2.14.1+cpu, torchvision 0.29.2+cpu)
+File: mobilenet_v3_small.onnx, 10442774 bytes, SHA-256 64dacf62ec7bde78daa08afd898448832c9458260832736893814459cf2cd2e4
+Catalog entry: mobilenet_v3_small (src/transformer/model_catalog.json, "package")
+
+Model license
+BSD 3-Clause License
+
+Copyright (c) Soumith Chintala 2016,
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

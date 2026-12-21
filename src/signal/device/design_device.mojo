@@ -24,9 +24,12 @@ from signal.dpss import DPSS_NORM_APPROXIMATE
 from signal.device.dpss_device import dpss_device_into
 from signal.design_words import (
     DW, DS_OK, win_value_unit, fir_tap_unit, fir_scale_frequency, fir_gain_unit, fir_gain_sum, iir_unit,
-    iir_ws_words, iir_out_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
+    iir_ws_words, iir_out_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit, zpk2tf_unit,
+    zpk2tf_ws_words, zpk2sos_unit, zpk2sos_ws_words, sos2tf_unit,
 )
-from signal.sig_plan import SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI
+from signal.sig_plan import (
+    SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF,
+)
 
 comptime _TPB = 256
 comptime _SP = MutPointer[Int64, MutAnyOrigin]
@@ -115,6 +118,27 @@ def design_szi_scale_kernel(nsec: Int32, scale: DW, dst: DW, status: _SP):
         szi_scale_unit(s, scale, dst)
 
 
+def design_zpk2tf_kernel(x: DW, rows: Int32, nz: Int32, np: Int32, nk: Int32, dst: DW, ws: DW):
+    """lane w530-t15: one thread per numerator row and one for the denominator (`zpk2tf_unit`)."""
+    var u = _tid()
+    if u <= Int(rows):
+        zpk2tf_unit(u, x, Int(rows), Int(nz), Int(np), Int(nk), dst, ws)
+
+
+def design_zpk2sos_kernel(x: DW, nz: Int32, np: Int32, pairing: Int32, analog: Int32, dst: DW, ws: DW,
+                          status: _SP):
+    """lane w530-t15: one thread (zpk2sos is serial by nature: `zpk2sos_unit`)."""
+    if _tid() == 0:
+        status[0] = Int64(zpk2sos_unit(x, Int(nz), Int(np), Int(pairing), analog != 0, dst, ws))
+
+
+def design_sos2tf_kernel(x: DW, nsec: Int32, dst: DW):
+    """lane w530-t15: thread 0 b, thread 1 a (`sos2tf_unit`)."""
+    var u = _tid()
+    if u < 2:
+        sos2tf_unit(u, x, Int(nsec), dst)
+
+
 def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     """RUN of a SIG_OP_DESIGN program on the device (signal/sig_plan.mojo DESIGN): the input up once, the stages in
     stream order, the output and the status down once."""
@@ -136,8 +160,12 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
         ws_words = iir_ws_words(p.p0)
     elif p.nc == DS_SOSFILT_ZI:
         ws_words = 3 * p.p0
+    elif p.nc == DS_ZPK2TF:
+        ws_words = (p.p0 + 1) * zpk2tf_ws_words(p.p1, p.p2)
+    elif p.nc == DS_ZPK2SOS:
+        ws_words = zpk2sos_ws_words(p.p0, p.p1)
     var ws = ctx.enqueue_create_buffer[DType.uint64](max(ws_words, 1))
-    var has_status = p.nc == DS_IIR or p.nc == DS_LFILTER_ZI or p.nc == DS_SOSFILT_ZI
+    var has_status = p.nc == DS_IIR or p.nc == DS_LFILTER_ZI or p.nc == DS_SOSFILT_ZI or p.nc == DS_ZPK2SOS
     # lane new-signal: 'dpss' is the whole first Slepian taper (signal/device/dpss_device.mojo), never a point formula
     var dpss_win = (p.nc == DS_WINDOW or p.nc == DS_FIRWIN) and p.p0 == WIN_DPSS
     var hold = List[DeviceBuffer[DType.uint64]]()
@@ -181,6 +209,20 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     elif p.nc == DS_LFILTER_ZI:
         ctx.enqueue_function[design_lzi_kernel](
             x.unsafe_ptr(), Int32(p.p0), Int32(p.p1), y.unsafe_ptr(), status.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+    elif p.nc == DS_ZPK2TF:
+        ctx.enqueue_function[design_zpk2tf_kernel](
+            x.unsafe_ptr(), Int32(p.p0), Int32(p.p1), Int32(p.p2), Int32(p.p3), y.unsafe_ptr(), ws.unsafe_ptr(),
+            grid_dim=_grid(p.p0 + 1), block_dim=_TPB,
+        )
+    elif p.nc == DS_ZPK2SOS:
+        ctx.enqueue_function[design_zpk2sos_kernel](
+            x.unsafe_ptr(), Int32(p.p0), Int32(p.p1), Int32(p.p2), Int32(p.p3), y.unsafe_ptr(), ws.unsafe_ptr(),
+            status.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+    elif p.nc == DS_SOS2TF:
+        ctx.enqueue_function[design_sos2tf_kernel](
+            x.unsafe_ptr(), Int32(p.p0), y.unsafe_ptr(), grid_dim=1, block_dim=2,
         )
     else:
         var nsec = p.p0

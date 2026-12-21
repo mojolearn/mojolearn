@@ -133,8 +133,10 @@ comptime SS_XB_PMEAN = 3   # predicted_state
 comptime SS_XB_PCOV = 4    # predicted_state_cov
 comptime SS_XB_LLT = 5     # llf_obs
 comptime SS_XB_SDIST = 6   # smoothed_state_disturbance (UnobservedComponents only)
-comptime SS_BLOCK_X_FILTER = MEMBER_BLOCK_FAMILY + 3
-comptime SS_BLOCK_X_UC = MEMBER_BLOCK_FAMILY + 7
+#: the FIRST block of each kind's asked results (a range base, not one block: a filter has no UC blocks, but one
+#: member holds both kinds, so the two ranges do not overlap: tools/ops/check_hand_numbers.py)
+comptime SS_XFIRST_FILTER = MEMBER_BLOCK_FAMILY + 14  # (its own range, FAMILY+14 .. +19: no code of UnobservedComponents)
+comptime SS_XFIRST_UC = MEMBER_BLOCK_FAMILY + 7
 #: the keywords' option words (MEMBER_FIT_OPTIONS): a filter's call [0] return_innovations, [1] return_gain,
 #: [2] return_loglik_terms, [3] return_predicted; UnobservedComponents.fit [1] .. [4] the same and [5]
 #: return_smoothed_disturbance (its [0] is maxiter, its start_params' header at [6] .. [8], the data after word 8)
@@ -1573,10 +1575,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].b5.unsafe_ptr()), slot[].b5_rows, slot[].b_cols_uc, MEMBER_F32)
     elif block == SS_BLOCK_PRED and uc:
         call[].dst = MemberMatrix(Int(slot[].b6.unsafe_ptr()), slot[].b0_rows, slot[].b_cols_uc, MEMBER_F32)
-    elif not uc and block >= SS_BLOCK_X_FILTER and block <= SS_BLOCK_X_FILTER + SS_XB_LLT:
-        call[].dst = _x_filter_view(slot, block - SS_BLOCK_X_FILTER)  # task T10: a filter's asked results
-    elif uc and block >= SS_BLOCK_X_UC and block <= SS_BLOCK_X_UC + SS_XB_SDIST:
-        call[].dst = _x_uc_view(slot, block - SS_BLOCK_X_UC)  # task T10: the fit's asked results
+    elif not uc and block >= SS_XFIRST_FILTER and block <= SS_XFIRST_FILTER + SS_XB_LLT:
+        call[].dst = _x_filter_view(slot, block - SS_XFIRST_FILTER)  # task T10: a filter's asked results
+    elif uc and block >= SS_XFIRST_UC and block <= SS_XFIRST_UC + SS_XB_SDIST:
+        call[].dst = _x_uc_view(slot, block - SS_XFIRST_UC)  # task T10: the fit's asked results
     elif block == MEMBER_BLOCK_SCALARS and uc:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, SS_SCALAR_COUNT, MEMBER_F64)
     else:
@@ -1605,7 +1607,7 @@ def _uc_walk(slot: _SlotPtr) -> List[Int]:
                             SS_BLOCK_STATE, SS_BLOCK_SCOV, SS_BLOCK_PRED]
     for which in range(SS_XB_SDIST + 1):  # small-loop(the seven intermediate results)
         if (slot[].x_asked & _x_bit(which)) != 0:
-            names.append(SS_BLOCK_X_UC + which)
+            names.append(SS_XFIRST_UC + which)
     return names^
 
 
@@ -1656,8 +1658,8 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].b5_rows = rows
     elif block == SS_BLOCK_PRED:
         slot[].b6 = walk_take_f32(x, _UC, "one-step-ahead predictions")
-    elif block >= SS_BLOCK_X_UC and block <= SS_BLOCK_X_UC + SS_XB_SDIST:
-        _x_uc_import(slot, block - SS_BLOCK_X_UC, x)  # task T10
+    elif block >= SS_XFIRST_UC and block <= SS_XFIRST_UC + SS_XB_SDIST:
+        _x_uc_import(slot, block - SS_XFIRST_UC, x)  # task T10
     else:
         raise Error("member ABI: an " + _UC + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

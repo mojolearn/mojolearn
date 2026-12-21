@@ -472,7 +472,7 @@ def td_vec_kernel(
     var k = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if k >= n:
         return
-    td_vec_item(dd, ee, info, wh, wl, dph, dpl, dmh, dml, z, n, k)
+    td_vec_item(dd, ee, info, wh, wl, dph, dpl, dmh, dml, z, n, k, k, n)
 
 
 # ===========================================================================

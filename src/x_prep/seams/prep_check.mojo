@@ -28,7 +28,7 @@ from x_prep.transform import pt_fit_unit
 from x_prep.target import te_enc_unit
 from x_prep.mutual_info import mi_cc_unit, mi_cd_unit, mi_dc_unit
 from x_prep.units import run_unit
-from x_prep.mutual_info import digammaf
+from core.special_scalar import special_digamma_pos  # lane w530-t1a: the one float32 digamma (digammaf deleted)
 from x_prep.seams.prep_oracle import (
     seq_sum, rev_sum, pinned_dot, fused_dot, key_sorted, value_sorted, guarded_mean, raw_mean,
     first_max, last_max, largest_positive, first_positive, top24, low24, count_strict, count_closed,
@@ -622,7 +622,7 @@ def check_radius_boundary(mut card: IdentityTrace) raises:
     var arena: List[Float32] = [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0, 0, 0, 0]
     var p = Prog(arena, OP_MI_CC, 4, [0, 4, 1, 4, 1, 8])
     var c = count_strict(x, 0, 1)
-    var want = add(digammaf(Float32(c)), digammaf(Float32(c)))
+    var want = add(special_digamma_pos(Float32(c)), special_digamma_pos(Float32(c)))
     for r in _both(p):
         _require(_b(r[8]) == _b(want), "radius: point 0 term " + String(r[8]))
     card.record_list_f32("5407.radius", p.run(False))

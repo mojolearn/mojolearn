@@ -1,0 +1,13 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+index a7ee1b347d..ae106fc29b 100644
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3974,7 +3974,7 @@ def _leaf_single_body[
+                 if rw > Int64(0):
+                     m_z += (Int64(lab) * Int64(lab)) // rw
+             else:
+-                m_z += Int64(lab) * Int64(lab)  # (lane w520-s4a) the second moment, q^2
++                m_z += 2 * Int64(lab) * Int64(lab)  # SABOTAGE (lane w520-s4a)
+         seen += 1
+         i += TPB
+ 
