@@ -414,9 +414,10 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
         live_pack(ex, req, b.P, True)
     if req.clip():
         live_clip(ex, b, n, req.max_norm())
-        var w = _read_small(store, ex, i, _B_CELL, 2)
-        ans[LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[0])))
-        ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[1])))
+        # lane w605a: the clip's scale is applied on the device (OP_NNO_CLIP_APPLY reads the cell), so nothing on the
+        # host waits for it: the cell's two words are QUEUED into the small host words here and read after the
+        # step's one wait below (total_norm_ for the caller), no wait of their own (w605 waited here every step)
+        ex.ctx.enqueue_copy(dst_ptr=store[].small[i].unsafe_ptr(), src_buf=store[].bufs[i * _BUFFERS + _B_CELL])
         if req.write_back():
             # the clip wrote the gradient in place: the caller's own gradient receives it (as on the CPU column)
             if grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:
@@ -432,6 +433,10 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
     if packed:
         live_pack(ex, req, b.P, False)
     ex.ctx.synchronize()  # the step's one wait: the caller may reuse its gradient once this returns
+    if req.clip():
+        var w = Int(store[].small[i].unsafe_ptr())  # the clip's cell, copied in the queue above
+        ans[LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[0])))
+        ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[1])))
 
 
 def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:
