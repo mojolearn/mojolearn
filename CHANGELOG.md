@@ -76,6 +76,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   32-slot order on every device). Edge cases follow SciPy: a weighted sum whose result is infinite is NaN where a
   zero weight meets an infinite or NaN element (SciPy falls back to the plain sum there), the sign is NaN for a NaN
   sum, and softmax / log_softmax refuse an empty reduction as numpy does.
+- **`quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile` and `nanmedian`** for plain arrays, with
+  numpy's names and parameters (`q` as a number or an array, `axis` as an int or a tuple, `keepdims`, and all thirteen
+  `method` names), on the CPU and every GPU. They use the same interpolation and median the QuantileTransformer,
+  RobustScaler, KBinsDiscretizer and the single-cell recipes use, with numpy's own formula for each method evaluated
+  the same way on every device, so the same bits come out everywhere. The values are compared and interpolated in
+  float32; `out` and `weights` are refused by name.
+- **`cumsum` and `cumprod`** for plain arrays, with numpy's names and parameters (`axis`, `dtype` None or float32), on
+  the CPU and every GPU: the same computation as the Session's `cumsum` and `cumprod`, in one fixed order on every
+  device (the running sum adds blocks of 64 values left to right, then the earlier blocks' total; up to 64 values that
+  is numpy's left-to-right order).
 
 ## 0.9.1
 
