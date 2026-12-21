@@ -41,8 +41,9 @@ def cross_vendor_text_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
 
 def cross_vendor_ints_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                            validate: Bool) raises:
-    """An int-list parameter of a cross-vendor member (lane P1c2: Worker `shards` / `checkpoint_steps`,
-    ParallelByteLanguageModelTrainer `devices`): its element count into the param's word, its elements appended at
+    """An int-list parameter of a cross-vendor member (lane P1c2: Worker `shards` / `checkpoint_steps`; lane w540-p4:
+    the retired ParallelByteLanguageModelTrainer's `devices` is LanguageModelTrainer's, packed by
+    training/byte_lm_schema.mojo): its element count into the param's word, its elements appended at
     the words' tail, one word each, in the params' order with the texts (the member checks each is whole: the door's
     `cv_int` / `_parallel_int`). A single INT is a one-element list's refusal (the param's kind texts)."""
     ref p = e.params[at]

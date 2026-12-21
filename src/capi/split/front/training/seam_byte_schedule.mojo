@@ -6,7 +6,8 @@ the same names, each one call of the training stack unit (capi/split/unit_nntrai
 the code address of its own `byte_lm_schedule_v1` / `byte_lm_schedule_cell_v1`, as it answers its route entries, and
 SEAM_NNRT_BYTE_SCHEDULE_RELEASE with that of `byte_lm_schedule_session_release_v1`, whose type is not a descriptor
 entry's; the nnrt unit held them until the neural runtime was cut into four units, 2026-12-15). Once per
-ParallelByteLanguageModelTrainer construction each (the single form's note): the trainer keeps the schedule and
+LanguageModelTrainer(devices=) training cell's construction each (lane w540-p4: was ParallelByteLanguageModelTrainer's;
+the single form's note): the trainer keeps the schedule and
 release entries, so no step, export or free asks again. Imports no family or stack module; the entries point into the
 stack unit's code, which is never closed."""
 from core.native_descriptor_abi import NativeDescriptorCall

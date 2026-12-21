@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# oracle-invariant: mojolearn.ParallelByteLanguageModelTrainer
+# oracle-invariant: mojolearn.LanguageModelTrainer
 # oracle-invariant: mojolearn.cross_vendor.Worker
 # oracle-invariant: mojolearn.models.CausalLM
 # oracle-invariant: mojolearn.ops.DistributedProgram
 """THE CROSS-VENDOR TRAINER KINDS OF THE C LIBRARY (lane P1c2, 2026-12-07): core/cross_vendor_trainer_member.mojo's
-ParallelByteLanguageModelTrainer admission and the Worker's commit policy and log line, on the host column (the
+training cell admission (LanguageModelTrainer(devices=); lane w540-p4: was the class ParallelByteLanguageModelTrainer)
+and the Worker's commit policy and log line, on the host column (the
 cooperative sessions are the GPU byte-LM code's: a GPU column runs them in capi/tests/smoke_p1c2.h), with expectations
 independent of the code under test:
 

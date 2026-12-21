@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A LANGUAGE MODEL TRAINER'S TYPED STATE, READ BY ANOTHER FAMILY (lane w57-trainer, 2026-12-13): what
-training/cross_vendor_trainer_member.mojo `cross_lm_state_copy` (the CrossVendor family: a
-ParallelByteLanguageModelTrainer or a cross_vendor.Worker built from a LanguageModelTrainer) needs of the LmByte member
+training/cross_vendor_trainer_member.mojo `cross_lm_state_copy` (the training cell of a LanguageModelTrainer made with
+devices, lane w540-p4: was a ParallelByteLanguageModelTrainer; or a cross_vendor.Worker built from a
+LanguageModelTrainer) needs of the LmByte member
 (training/byte_lm_member.mojo): the detached copy of one trainer state, `byte_lm_trainer_state_copy`.
 
 In the single library this is the direct call, inlined (@always_inline). A split build stages

@@ -11,8 +11,9 @@ or token."""
 # ---- training/seam_byte_lm_state.mojo (the lmbyte unit)
 #: `byte_lm_state_copy_into`: addresses [the caller's ByteCoreData (assigned)]; ints after the id [the LmByte trainer's
 #: state word]; no answer word. The unit copies its LanguageModelTrainer state's typed state
-#: (training/byte_lm_member.mojo `byte_lm_trainer_state_copy`). Once per ParallelByteLanguageModelTrainer or
-#: cross_vendor.Worker built from a LanguageModelTrainer state.
+#: (training/byte_lm_member.mojo `byte_lm_trainer_state_copy`). Once per LanguageModelTrainer(devices=) training cell
+#: (lane w540-p4: was per ParallelByteLanguageModelTrainer) or cross_vendor.Worker built from a LanguageModelTrainer
+#: state.
 comptime SEAM_BYTE_LM_STATE_COPY = 740
 
 # ---- lane w540-p4 (NO_DUPLICATES P4, 2026-12-20): LanguageModelTrainer(devices=) in this lane's range
