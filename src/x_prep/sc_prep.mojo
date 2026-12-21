@@ -33,10 +33,12 @@ from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 # lane w530-t20: the order-statistic bodies (one each) and the plain-array quantile family's two units
 from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
+# lane w550-a1: the special functions' element (the one body of special.<name>), FunctionTransformer's named functions
+from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 59
+comptime SP_N = 82
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -108,6 +110,14 @@ comptime SP_RANKDATA_DENSE = SP_BASE + 56
 #: The last two kinds of the range, after every older one.
 comptime SP_ORDER_GATHER = SP_BASE + 57
 comptime SP_ORDER_QUANTILE = SP_BASE + 58
+#: FunctionTransformer (lane w550-a1, 2026-12-22; THE NAMED FUNCTIONS below): one kind per operation code of the
+#: special functions' table (core/special_values.mojo SP_*, code 0 the identity), so a kernel never chooses among the
+#: formulas by a run-time word (AGENTS.md part 6); then the strided row gather and the closeness flag of its
+#: check_inverse. The last kinds of the range, after every older one.
+comptime SP_FUNC_BASE = SP_BASE + 59
+comptime SP_FUNC_CODES = SPECIAL_END
+comptime SP_ROWS_STRIDED = SP_FUNC_BASE + SP_FUNC_CODES
+comptime SP_CLOSE = SP_ROWS_STRIDED + 1
 #: SP_RANKDATA's method words (scipy's names)
 comptime SP_RD_AVERAGE = 0
 comptime SP_RD_MIN = 1
@@ -379,6 +389,63 @@ def sp_sinh_unit(t: Int, f: FP, q: IP):
     one quiet NaN word, never multiplied (a vendor's multiply may return its own NaN word)."""
     var h = sinh_f32(ld(f, p(q, 0) + t))
     st(f, p(q, 2) + t, h if is_nan(h) else mul(h, ld(f, p(q, 1))))
+
+
+# ---------------------------------------------------------------- THE NAMED FUNCTIONS (lane w550-a1)
+
+
+# FunctionTransformer(func=<name>) applies one of Mojolearn's public element functions to every value of X: the
+# one-argument functions of the special functions' table (core/special_values.mojo), each its own kind
+# (SP_FUNC_BASE + its operation code; code 0 the identity, scikit-learn's func=None). The element is
+# `sp_value_f32[CODE]`, the body `special.<name>` of a float32 array runs on every column (AGENTS.md "One body per
+# operation"), so FunctionTransformer(func='log1p').transform(X) and special.log1p(X) give the same words. The words
+# are read and stored as they are (no flush here: the element flushes where its body does), as the special entry's
+# element (`_sp_element`) reads and stores them. A two-argument code is never emitted (the schema's spellings name
+# one-argument functions only); its instance stores the quiet NaN word so that every kind of the range compiles.
+
+
+def sp_func_unit[CODE: Int](t: Int, f: FP, q: IP):
+    """q = [X, OUT]; t = value. OUT = func(X) for the function of operation CODE (code 0: the word itself)."""
+    comptime arity = sp_arity(CODE)
+    comptime if CODE == 0:
+        f.unsafe_store(p(q, 1) + t, f.unsafe_load(p(q, 0) + t))
+    elif arity == 1:
+        f.unsafe_store(p(q, 1) + t, sp_value_f32[CODE](f.unsafe_load(p(q, 0) + t), Float32(0)))
+    else:
+        f.unsafe_store(p(q, 1) + t, canonical_nan())
+
+
+def sp_rows_strided_unit(t: Int, f: FP, q: IP):
+    """q = [X, d, STEP, G]; t = r*d + c. G[t] = X[r*STEP, c]: rows 0, STEP, 2 STEP, ... of the row-major n x d X
+    (numpy's X[::STEP]), the word as it is. FunctionTransformer's check_inverse sample."""
+    var d = p(q, 1)
+    var r = t // d
+    var c = t - r * d
+    f.unsafe_store(p(q, 3) + t, f.unsafe_load(p(q, 0) + r * p(q, 2) * d + c))
+
+
+#: np.allclose's defaults as scikit-learn's `_allclose_dense_sparse` passes them (rtol 1e-7, atol 1e-9), cast to
+#: float32 as NumPy 2 casts a Python float against a float32 array (NEP 50)
+comptime _CLOSE_RTOL = Float32(1e-7)
+comptime _CLOSE_ATOL = Float32(1e-9)
+#: the largest finite float32: |x| <= it is false for an infinity and for NaN
+comptime _F32_MAX = Float32(3.4028234663852886e38)
+
+
+def sp_close_unit(t: Int, f: FP, q: IP):
+    """q = [A, B, FLAG]; t = value. FLAG[0] = 1 when A[t] and B[t] are not close by np.isclose(A, B) (rtol 1e-7,
+    atol 1e-9, equal_nan False, in float32): both finite and |A - B| > atol + rtol |B|, or either not finite and
+    A != B (a NaN is never close). Every unit that writes FLAG writes the same word 1, so the flag is the same
+    whichever units run and in whatever order; the caller zeroes it first (SP_ZERO)."""
+    var a = ld(f, p(q, 0) + t)
+    var b = ld(f, p(q, 1) + t)
+    var close: Bool
+    if not (abs(a) <= _F32_MAX) or not (abs(b) <= _F32_MAX):
+        close = a == b
+    else:
+        close = abs(sub(a, b)) <= add(_CLOSE_ATOL, mul(_CLOSE_RTOL, abs(b)))
+    if not close:
+        f.unsafe_store(p(q, 2), Float32(1))
 
 
 # ---------------------------------------------------------------- the gene-major block
@@ -1789,3 +1856,11 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_order_gather_unit(t, f, q)
     comptime if OP == SP_ORDER_QUANTILE:
         sp_order_quantile_unit(t, f, q)
+    # lane w550-a1: FunctionTransformer's named functions (one kind per operation code), its strided sample and its
+    # closeness flag, the last kinds, after every older one
+    comptime if OP >= SP_FUNC_BASE and OP < SP_FUNC_BASE + SP_FUNC_CODES:
+        sp_func_unit[OP - SP_FUNC_BASE](t, f, q)
+    comptime if OP == SP_ROWS_STRIDED:
+        sp_rows_strided_unit(t, f, q)
+    comptime if OP == SP_CLOSE:
+        sp_close_unit(t, f, q)
