@@ -170,7 +170,7 @@ FAMILIES = [
      ("fft",), ("FFT",), {"fft"}),
     ("distances", "Pairwise distances",
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
-     "family is in metrics.",
+     "family, pairwise kernels and paired distances are in metrics.",
      ("spatial",), (), {"spatial"}),
     ("special", "Special functions",
      "The error function, the normal distribution, the gamma family, the distribution tails (incomplete gamma and "

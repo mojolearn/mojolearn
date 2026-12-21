@@ -1,11 +1,11 @@
 --- a/neighbors/impl/distance/detail/distance_cells.mojo
 +++ b/neighbors/impl/distance/detail/distance_cells.mojo
-@@ -275,7 +275,7 @@
-         if undef_nan:
-             return pd_nan()
-         return Float32(1.0)
--    var r = ftz(Float32(1.0) - ftz(identical_div(dot, ftz(identical_mul(nx, ny)))))
-+    var r = ftz(Float32(1.0) - ftz(identical_div(ftz(identical_div(dot, nx)), ny)))  # SABOTAGE distance-cosine (lane w530-t3): two quotients, both columns
-     if r < Float32(0):
-         return Float32(0)
-     if r > Float32(2):
+@@ -297,7 +297,7 @@
+     (`cosine_similarity_roots`: scikit-learn's cosine_similarity, the pairwise kernel body kernel_methods/
+     kernel_cells.mojo and the estimators' cosine kernel matrices; lane w530-t4, split by audit w530-t4a so neither
+     caller tests a norm twice per cell)."""
+-    return ftz(identical_div(dot, ftz(identical_mul(nx, ny))))
++    return ftz(identical_div(ftz(identical_div(dot, nx)), ny))  # SABOTAGE distance-cosine (lane w530-t3; recut by audit w530-t4a onto cosine_quotient): two quotients, both columns
+
+
+ @always_inline

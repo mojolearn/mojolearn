@@ -70,6 +70,9 @@ from checks.numerics import (
 from svm.impl.svm_parameter import KERNEL_LINEAR, KERNEL_POLYNOMIAL, KERNEL_RBF, KERNEL_TANH, KernelParams
 from svm.impl.distance.rbf_fused_shape import RBF_FUSED_KREG, RBF_FUSED_TILE_FLOATS, RBF_FUSED_TPB, _grid_tpb
 from kernel_methods.impl.distance.kernel_matrices import polynomial_epilogue_kernel, tanh_epilogue_kernel
+# the RBF epilogue is the one pairwise kernel body's (lane w530-t4); the expanded squared distance over the GEMM-shaped
+# dot stays here, the contracted form (kernel_methods/kernel_cells.mojo's header, the exception)
+from kernel_methods.kernel_cells import exp_kernel_cell
 
 
 #: SABOTAGE (svc_check "std exp under IDENTICAL"): route the RBF exponential
@@ -137,11 +140,10 @@ def rbf_kernel_expanded_2d_kernel(
         ftz(ftz(norm_x.unsafe_load(i)) + ftz(norm_y.unsafe_load(j)))
         - ftz(Float32(2.0) * ftz(dot))
     )
-    var e = ftz((-gain) * s)
     comptime if SAB_STD_EXP:
-        inout.unsafe_store(t, ftz(exp(e)))
+        inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))
     else:
-        inout.unsafe_store(t, ftz(identical_exp(e)))
+        inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
 
 
 def rbf_kernel_expanded_kernel(
@@ -167,11 +169,10 @@ def rbf_kernel_expanded_kernel(
                 ftz(ftz(norm_x.unsafe_load(i)) + ftz(norm_y.unsafe_load(j)))
                 - ftz(Float32(2.0) * ftz(dot))
             )
-            var e = ftz((-gain) * s)
             comptime if SAB_STD_EXP:
-                inout.unsafe_store(t, ftz(exp(e)))
+                inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))
             else:
-                inout.unsafe_store(t, ftz(identical_exp(e)))
+                inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
         else:
             var s = norm_x.unsafe_load(i) + norm_y.unsafe_load(j) - dot * Float32(2.0)
             inout.unsafe_store(t, exp(-gain * s))
@@ -310,8 +311,8 @@ def idn_rbf_fused_tile_kernel[KPAD: Int](
                     ftz(tile_norm.unsafe_load(r) + nb)
                     - ftz(Float32(2.0) * dot)
                 )
-                var e = ftz((-gain) * s)
-                dst.unsafe_store((i0 + r) * n + j, ftz(identical_exp(e)))
+                # the one pairwise kernel body's epilogue (lane w530-t4; the same statements)
+                dst.unsafe_store((i0 + r) * n + j, exp_kernel_cell[False](-gain, s))
         i0 += ROWS
 
 

@@ -19,7 +19,7 @@ updates) is one source compiled into both bindings. Entries are in
 
 | DEVIATION | seam | body | check |
 |---|---|---|---|
-| 5100 / 5101 | squared distance: features ascending, the product pinned | `sq_dist_rows` | `checks/dist_check.mojo` |
+| 5100 / 5101 | squared distance: features ascending, the product pinned | distance_cells.mojo `sqeuclidean_rows` (the one distance body; the wrapper `sq_dist_rows` deleted, lane w530-t4) | `checks/dist_check.mojo` |
 | 5102 | nearest-row argmin: the lowest index on a tie | `nearest_row` | `checks/nearest_check.mojo` |
 | 5103 | row order statistic: an exact selection over the magnitude bits (the bisection `kth_smallest_row` deleted 2026-11-23: no caller passed a k outside 1..n_cols) | `host/host_ops.mojo::HostOps.kth` | `checks/kth_check.mojo` |
 | 5104 | mean-shift fold over the rows ascending | `meanshift_seed` | `checks/meanshift_check.mojo` |

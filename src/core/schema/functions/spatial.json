@@ -9,7 +9,7 @@
       "note": "lane w530-t3: operation 0 of mojolearn.spatial.distance.v1 (spatial/distance_fn_entry.mojo `_distances`, the full layout), metric word 4 the distance_cells.mojo PD_* code. Bits change against the three bodies it replaced (euclidean of x_cluster, minkowski and cosine of x_decomp, correlation of the k-NN cell).",
       "signature": ["XA", "XB", "metric", "*", "out", "p", "w", "V", "VI", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 0, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 0, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "entry_result": true,
       "arrays": [
@@ -36,7 +36,7 @@
       "note": "lane w530-t3: operation 1 of mojolearn.spatial.distance.v1 (`_distances`, the condensed layout: the upper triangle of the one body's cells).",
       "signature": ["X", "metric", "*", "out", "p", "w", "V", "VI", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 1, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 1, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "dims": {"m": {"int": 0}, "d": {"int": 1}},
       "entry_result": true,
       "arrays": [
@@ -62,7 +62,7 @@
       "note": "lane w530-t3: operation 2 of mojolearn.spatial.distance.v1 (`_squareform`): words moved on the column (a GPU column copies on the device), the checks by value at SciPy's tol 0.",
       "signature": ["X", "force", "checks", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 2, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 36, "floats": 4},
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 2, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
       "entry_result": true,
       "arrays": [
         {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.spatial.distance.squareform: X must be float32, float64, int32 or int64, got dtype code {dtype}", "doc": "Either a condensed distance vector or a redundant (square) distance matrix."}

@@ -117,7 +117,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import exp
 from std.memory import bitcast
 
-from kde.impl.distance.distance_ops import l2_unexp_core
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (lane w530-t4: not through KDE's distance_ops)
 from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 from checks.numerics import (
     ftz,

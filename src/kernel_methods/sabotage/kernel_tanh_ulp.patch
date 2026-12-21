@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/kernel_cells.mojo b/kernel_methods/kernel_cells.mojo
+--- a/kernel_methods/kernel_cells.mojo
++++ b/kernel_methods/kernel_cells.mojo
+@@ -146,7 +146,7 @@ def tanh_epilogue_cell[DOT_FLUSHED: Bool = False](dot: Float32, gain: Float32, offset: Float32) -> Float32:
+     comptime if not DOT_FLUSHED:
+         x = ftz(dot)
+     var t = ftz(identical_mul_add(gain, x, offset))
+-    return ftz(identical_tanh(t))
++    return ftz(ftz(identical_tanh(t)) * Float32(1.00000012))  # SABOTAGE kernel-tanh (lane w530-t4; recut by audit w530-t4a): the sigmoid kernel one ulp up or more, both columns
+
+
+ @always_inline

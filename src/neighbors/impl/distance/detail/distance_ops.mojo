@@ -192,14 +192,9 @@ from checks.numerics import (
 )
 from core.pinned_reduce import pinned_block_sum
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-# lane w530-t3: THE ONE pairwise distance body (distance_cells.mojo); the cuVS step names are re-exported from here
+# lane w530-t3: THE ONE pairwise distance body (distance_cells.mojo); only what this file's kernel calls (lane w530-t4:
+# no step is re-exported from here, importers import distance_cells.mojo)
 from neighbors.impl.distance.detail.distance_cells import (
-    l2_unexp_core,
-    l1_core,
-    linf_core,
-    lp_unexp_core,
-    lp_unexp_epilog,
-    lp_one_over,
     inner_product_core,
     sqeuclidean_rows,
     cityblock_rows,
@@ -477,9 +472,11 @@ def cosine_zero_norm_row_ptr(
 # `distance_cells.mojo` on 2026-12-20 (lane w530-t3), statement for statement,
 # with every row body of every metric: the ONE pairwise distance body the
 # public functions, this file's kernel, KDE, x_cluster, x_decomp, x_neighbors,
-# covariance and the GP device kernels call. They are imported here so every
-# existing `from ...distance_ops import l1_core` keeps reading the same
-# function (no second spelling).
+# covariance and the GP device kernels call. This file imports only what its
+# own kernel calls (`inner_product_core` and the row bodies); every other
+# importer imports the steps from distance_cells.mojo itself (lane w530-t4,
+# from the w530-t3 audit: the re-exports through this file and KDE's
+# distance_ops.mojo were a second name for the body, removed).
 #
 # `cosine_epilog` and `l2_exp_epilog` below are the EXPANDED forms (a dot
 # product over precomputed norms): another formula and another rounding than

@@ -56,6 +56,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   silhouette and trustworthiness scores
   compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
   with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
+  bits, on every device together.
+- **Pairwise kernels and paired distances as functions.** scikit-learn's `metrics.pairwise_kernels` and
+  `metrics.pairwise.linear_kernel`, `polynomial_kernel`, `sigmoid_kernel`, `rbf_kernel`, `laplacian_kernel`,
+  `cosine_similarity`, `chi2_kernel`, `additive_chi2_kernel`, and `paired_distances`, `paired_euclidean_distances`,
+  `paired_manhattan_distances`, `paired_cosine_distances`, with scikit-learn's names, defaults and arguments
+  (`gamma`, `degree` as any real of at least 1, `coef0`, `filter_params`), on the CPU and every GPU, with the same
+  bits on each ([Distances](docs-site/user_guide/distances.md)).
+- **One kernel computation everywhere.** These functions and the kernel matrices of SVC, SVR, OneClassSVM,
+  KernelRidge, Nystroem, KernelPCA, the sparse variational Gaussian process, the Gaussian processes' RBF kernel and
+  the spectral embedding's RBF affinity compute each kernel with the same code. KernelRidge and Nystroem with the
+  cosine kernel change in their last bits (the cosine is now the inner product over the two norms, as the cosine
+  distances compute it, where the rows were normalized first), on every device together. SpectralClustering refuses a
+  negative or NaN `gamma` in scikit-learn's words, as SpectralEmbedding already did.
+
 ### Special functions
 
 - **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`

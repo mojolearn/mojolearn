@@ -19,7 +19,7 @@ one-block-per-seed shape, d <= 16 only.
 Here one shift is TWO launches over a grid of (seed, row chunk) blocks:
 
   * `_msg_part_kernel`: block (s, c) tests its MSG_T rows against seed s's
-    center (the `sq_dist_rows` chain), then thread f folds feature f over
+    center (the `sqeuclidean_rows` chain), then thread f folds feature f over
     the rows within the bandwidth; the chunk's feature sums and its count
     go to `part[s, c]`;
   * `_msg_finish_kernel`: one block per seed folds the chunks in order,
