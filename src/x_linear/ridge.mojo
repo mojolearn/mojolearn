@@ -43,7 +43,38 @@ def _loo_rows(x: FP, y: FP, n: Int, d: Int, fw: FP, ym: Int, xm: Int, rhs: Int, 
     every target; target tt's residual y_itt - ym_tt - xc . rhs_tt (its solve
     at `ridge_rhs_at`) waits in la until h_i is known. One target: the
     statements and chains of before (e is the same fs chain over the same xc
-    words), so RidgeCV's words do not move."""
+    words), so RidgeCV's words do not move.
+    (audit w550-a3a) One target runs the old body itself, chosen once per row block: the residual folded in the
+    centring loop (no second pass over zb) and loo kept in a register (no la store and reload), so RidgeCV's rows pay
+    exactly what they paid before; only T > 1 takes the targets' loop below."""
+    if t_n == 1:
+        for i in range(lo, hi):
+            var e = fs(ld(y, i), ld(fw, ym))
+            for j in range(d):
+                var xc = fs(ld(x, i * d + j), ld(fw, xm + j))
+                st(zb, j, xc)
+                e = fs(e, fm(xc, ld(fw, rhs + j)))
+            chol_solve(fw, mm, d, zb, 0)
+            if sw:
+                # their GCV on the sqrt(w)-rescaled problem
+                var wi = ld(y, wo + i)
+                var q = Float32(0)
+                for j in range(d):
+                    q = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), q)
+                var h = fm(wi, q)
+                if fi:
+                    h = fa(fd(wi, wsum), h)
+                var loo = fd(e, fs(Float32(1), h))
+                st(la, i, fm(wi, loo))
+                st(lb, i, loo)
+            else:
+                var h = fd(Float32(1), i2f(n)) if fi else Float32(0)
+                for j in range(d):
+                    h = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), h)
+                var loo = fd(e, fs(Float32(1), h))
+                st(la, i, loo)
+                st(lb, i, loo)
+        return
     for i in range(lo, hi):
         for j in range(d):
             st(zb, j, fs(ld(x, i * d + j), ld(fw, xm + j)))
