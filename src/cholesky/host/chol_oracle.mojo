@@ -87,7 +87,9 @@ from gemm.host.gemm_oracle import (
 )
 from core.host_simd_identical import ftz_v
 from cholesky.host.trsm_host import trsm_host, TrsmPtr
-from cholesky.trsm_cell import trsm_step, trsm_div
+# (the factor below keeps its own panel solves, spelled out: the device panel kernels call the substitution cell
+# cholesky/trsm_cell.mojo, and the host factor stays an independent computation of the same words, so a fault in the
+# cell moves the device column against this one; audit w530-t6a)
 
 
 #: `cholesky/checks/potrf.mojo::CHOL_PROFILE`.
@@ -393,8 +395,8 @@ def chol_host_factor_lower(
                 for k in range(j0, jc):
                     var lrk = ftz(a[r * n + k])
                     var lck = ftz(a[jc * n + k])
-                    t = trsm_step(lrk, lck, t)  # cholesky/trsm_cell.mojo: the substitution cell
-                a[r * n + jc] = trsm_div(t, ljj)
+                    t = ftz(identical_mul_add(-lrk, lck, t))  # its own step, independent of the cell (audit w530-t6a)
+                a[r * n + jc] = ftz(identical_div(t, ljj))
         if info != 0:
             break
 
@@ -408,9 +410,9 @@ def chol_host_factor_lower(
                     for k in range(j0, jc):
                         var lrk = ftz(a[r * n + k])
                         var lck = ftz(a[jc * n + k])
-                        t = trsm_step(lrk, lck, t)  # the device trsm_panel_kernel's cell
+                        t = ftz(identical_mul_add(-lrk, lck, t))  # its own step (audit w530-t6a)
                     var ljj = ftz(a[jc * n + jc])
-                    a[r * n + jc] = trsm_div(t, ljj)
+                    a[r * n + jc] = ftz(identical_div(t, ljj))
 
             # ---- the device panel pack (a copy), identical_gemm_into (OP_NT), the
             # ---- lower subtract ------------------------------------------
