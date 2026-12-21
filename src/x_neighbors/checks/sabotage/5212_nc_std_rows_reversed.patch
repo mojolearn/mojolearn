@@ -9,6 +9,6 @@ index bc04f5c16..b3e270aed 100644
 -    for i in range(n):
 +    for ii in range(n):
 +        var i = n - 1 - ii
-         var df = _sub(x.unsafe_load(i * d + f), cent.unsafe_load(Int(lab.unsafe_load(i)) * d + f))
-         ss = ftz(identical_mul_add(df, df, ss))
+         ss = l2_unexp_core(  # the one distance body (audit w530-t3a)
+             ss, ftz(x.unsafe_load(i * d + f)), ftz(cent.unsafe_load(Int(lab.unsafe_load(i)) * d + f)))
      if n - n_classes <= 0:
