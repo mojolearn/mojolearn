@@ -8,10 +8,14 @@ is not used", "Identity and bits", "The CPU column is required").
 
 Each PATH is the core verify's evidence document of one column (format mojolearn.core-verify-evidence.v1: what
 `python -m mojolearn verify --json-out PATH`, or tools/ops/core_verify_column.sh's core-verify.json, writes: provenance,
-one cell per lane with its outcome, digest, reference and wall time ns). Columns: cpu and ONE per vendor, metal, cuda
-and hip (the library tools/ops/release_targets.py VERIFY names for each). The tool runs nothing; the core produced every digest and verdict. It ADMITS when:
+one cell per lane with its outcome, digest, reference and wall time ns). Columns: the CPU columns (cpu, the x86-64
+Linux host library the references are recorded from, and cpu-arm64-macos, the macOS package's host library on Apple
+Arm: tools/ops/release_targets.py CPU_COLUMNS) and ONE per vendor, metal, cuda and hip (the library
+tools/ops/release_targets.py VERIFY names for each). The tool runs nothing; the core produced every digest and verdict.
+It ADMITS when:
 
-  - the CPU column is given (it is recorded first; every GPU column is checked against it)
+  - the CPU column is given (it is recorded first; every other column, the Arm CPU column included, is checked
+    against it: a lane whose Arm digest is not the x86 one is a DISAGREE line naming the lane, never a reference)
   - every document is the core's evidence format, of an `identical` library, of version V, of one schema, untampered
   - every lane that ran on two or more columns has ONE digest across them (a lane NOT_ON_COLUMN on a column did not
     run there; a lane REFUSED on a column could not run: a failure to fix, named)
@@ -69,11 +73,14 @@ def read_column(column, path, version):
                                                                                  version))
     if (doc.get("selection") or {}).get("tamper"):
         raise Refused("core_verify_admit: %s=%s is a tampered run" % (column, path))
-    if column == "cpu" and prov.get("device_code") != 1:
-        raise Refused("core_verify_admit: cpu=%s is not of the CPU column (device_code %r)" % (
-            path, prov.get("device_code")))
-    if column != "cpu" and prov.get("device_code") == 1:
-        raise Refused("core_verify_admit: %s=%s is of the CPU column" % (column, path))
+    # (lane w525) the CPU columns of tools/ops/release_targets.py CPU_COLUMNS (cpu, cpu-arm64-macos) are each of the host
+    # library; every other column is a GPU's
+    cpu = release_targets.is_cpu_column(column)
+    if cpu and prov.get("device_code") != 1:
+        raise Refused("core_verify_admit: %s=%s is not of a CPU column (device_code %r)" % (
+            column, path, prov.get("device_code")))
+    if not cpu and prov.get("device_code") == 1:
+        raise Refused("core_verify_admit: %s=%s is of a CPU column" % (column, path))
     return doc, hashlib.sha256(raw).hexdigest()
 
 
