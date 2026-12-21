@@ -380,57 +380,57 @@ typed_check(last_record(), {{'function cross_vendor.state_hash', {}}});
 end
 
 function t_typed_function_56()
-% lstsq
-mojolearn.lstsq(typed_array(2, 0), typed_array(1, 10), 0.5);
-typed_check(last_record(), {{'function lstsq', {}}, {'array a', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array b', {'sum=36'}}, {'value rcond', {'kind=FLOAT', 'number=0.5'}}});
-end
-
-function t_typed_function_57()
 % decomposition.randomized_svd
 mojolearn.decomposition.randomized_svd(typed_array(2, 0), int64(2), 'n_oversamples', int64(2), 'power_iteration_normalizer', 'QR', 'flip_sign', false);
 typed_check(last_record(), {{'function decomposition.randomized_svd', {}}, {'array M', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_components', {'kind=INT', 'integer=2'}}, {'value n_oversamples', {'kind=INT', 'integer=2'}}, {'value power_iteration_normalizer', {'kind=TEXT', 'text=QR'}}, {'value flip_sign', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_58()
+function t_typed_function_57()
 % decomposition.sparse_encode
 mojolearn.decomposition.sparse_encode(typed_array(2, 0), typed_array(2, 10), 'init', typed_array(2, 20), 'algorithm', 'lasso_cd', 'n_nonzero_coefs', int64(2), 'alpha', 0.5, 'copy_cov', false);
 typed_check(last_record(), {{'function decomposition.sparse_encode', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dictionary', {'rank=2', 'shape=2x2', 'sum=50'}}, {'array init', {'rank=2', 'shape=2x2', 'sum=90'}}, {'value algorithm', {'kind=TEXT', 'text=lasso_cd'}}, {'value n_nonzero_coefs', {'kind=INT', 'integer=2'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value copy_cov', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_59()
+function t_typed_function_58()
 % decomposition.dict_learning
 mojolearn.decomposition.dict_learning(typed_array(2, 0), int64(2), 'dict_init', typed_array(2, 10), 'alpha', 0.5, 'max_iter', int64(2), 'tol', 0.5, 'method', 'cd', 'verbose', true);
 typed_check(last_record(), {{'function decomposition.dict_learning', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dict_init', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_components', {'kind=INT', 'integer=2'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value max_iter', {'kind=INT', 'integer=2'}}, {'value tol', {'kind=FLOAT', 'number=0.5'}}, {'value method', {'kind=TEXT', 'text=cd'}}, {'value verbose', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_60()
+function t_typed_function_59()
 % decomposition.dict_learning_online
 mojolearn.decomposition.dict_learning_online(typed_array(2, 0), int64(3), 'dict_init', typed_array(2, 10), 'alpha', 0.5, 'return_code', false, 'method', 'cd');
 typed_check(last_record(), {{'function decomposition.dict_learning_online', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dict_init', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_components', {'kind=INT', 'integer=3'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value return_code', {'kind=BOOL', 'number=0'}}, {'value method', {'kind=TEXT', 'text=cd'}}});
 end
 
-function t_typed_function_61()
+function t_typed_function_60()
 % ensemble.catboost_auto_learning_rate
 mojolearn.ensemble.catboost_auto_learning_rate('loss', 'a', 'n_rows', 0.5, 'iterations', 0.5, 'use_best_model', true, 'boost_from_average', true);
 typed_check(last_record(), {{'function ensemble.catboost_auto_learning_rate', {}}, {'value loss', {'kind=TEXT', 'text=a'}}, {'value n_rows', {'kind=FLOAT', 'number=0.5'}}, {'value iterations', {'kind=FLOAT', 'number=0.5'}}, {'value use_best_model', {'kind=BOOL', 'number=1'}}, {'value boost_from_average', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_62()
+function t_typed_function_61()
 % feature_selection.mutual_info_classif
 mojolearn.feature_selection.mutual_info_classif(typed_array(2, 0), typed_array(1, 10), 'copy', false, 'n_jobs', int64(2));
 typed_check(last_record(), {{'function feature_selection.mutual_info_classif', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array y', {'sum=36'}}, {'value copy', {'kind=BOOL', 'number=0'}}, {'value n_jobs', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_63()
+function t_typed_function_62()
 % fft.fft
 mojolearn.fft.fft(typed_array(1, 0), int64(2), 'out', typed_array(1, 10), 'norm', 'backward', 'pairs', true);
 typed_check(last_record(), {{'function fft.fft', {}}, {'array a', {'sum=6'}}, {'array out', {'sum=36'}}, {'value n', {'kind=INT', 'integer=2'}}, {'value norm', {'kind=TEXT', 'text=backward'}}, {'value pairs', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_64()
+function t_typed_function_63()
 % fft.fftn
 mojolearn.fft.fftn(typed_array(1, 0), 'out', typed_array(1, 10), 'norm', 'backward', 'pairs', true);
 typed_check(last_record(), {{'function fft.fftn', {}}, {'array a', {'sum=6'}}, {'array out', {'sum=36'}}, {'value norm', {'kind=TEXT', 'text=backward'}}, {'value pairs', {'kind=BOOL', 'number=1'}}});
+end
+
+function t_typed_function_64()
+% fft.fftfreq
+mojolearn.fft.fftfreq(int64(2), 0.5);
+typed_check(last_record(), {{'function fft.fftfreq', {}}, {'value n', {'kind=INT', 'integer=2'}}, {'value d', {'kind=FLOAT', 'number=0.5'}}});
 end
 
 function t_typed_construction_1()

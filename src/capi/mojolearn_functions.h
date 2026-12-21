@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 536
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1039288235505977849LL
+#define MOJOLEARN_FUNCTION_COUNT 540
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 539060576076614683LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1440,59 +1440,6 @@
  *   output sha256               data   TEXT [...]
  */
 
-#define MOJOLEARN_FN_LU_FACTOR "lu_factor"
-/* lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
- *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [n,m]
- *   value  numeric_mode         mode                   construct default null
- *   value  device               device                 construct default null
- *   output lu                   data   F32 [...]
- *   output piv                  data   I32 [...]
- *   output singular             data   I64 [...]
- *   output pair                 data   I64 [...]
- *   output a                    data   F32 [...]
- */
-
-#define MOJOLEARN_FN_LU_SOLVE "lu_solve"
-/* lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
- *   devices cpu, gpu, modes identical, fast
- *   array  lu                   data       F32 [n,m] (optional)
- *   array  piv                  labels     I32 [p] (optional)
- *   array  a                    data       F32 [n,m] (optional)
- *   array  b                    data       F32 [r] or [r,k]
- *   value  trans                number                 construct default 0
- *   value  lu_and_piv           number                 construct default null
- *   value  pair                 number                 construct default 0
- *   value  numeric_mode         mode                   construct default null
- *   value  device               device                 construct default null
- *   output x                    data   F32 [...]
- */
-
-#define MOJOLEARN_FN_SOLVE "solve"
-/* solve: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
- *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [n,m]
- *   array  b                    data       F32 [r] or [r,k]
- *   value  numeric_mode         mode                   construct default null
- *   value  device               device                 construct default null
- *   output x                    data   F32 [...]
- *   output singular             data   I64 [...]
- */
-
-#define MOJOLEARN_FN_LSTSQ "lstsq"
-/* lstsq: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
- *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [m,n]
- *   array  b                    data       F32 [r] or [r,k]
- *   value  numeric_mode         mode                   construct default null
- *   value  device               device                 construct default null
- *   value  rcond                union                  fit_data  default null
- *   output x                    data   F32 [...]
- *   output residuals            data   F32 [...]
- *   output rank                 data   I64 [...]
- *   output s                    data   F32 [...]
- */
-
 #define MOJOLEARN_FN_DECOMPOSITION_RANDOMIZED_SVD "decomposition.randomized_svd"
 /* decomposition.randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
  *   devices cpu, gpu, modes identical, fast
@@ -2520,6 +2467,108 @@
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output values               data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_LU_FACTOR "linalg.lu_factor"
+/* linalg.lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n,m]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output lu                   data   F32 [...]
+ *   output piv                  data   I32 [...]
+ *   output singular             data   I64 [...]
+ *   output pair                 data   I64 [...]
+ *   output a                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_LU_SOLVE "linalg.lu_solve"
+/* linalg.lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lu                   data       F32 [n,m] (optional)
+ *   array  piv                  labels     I32 [p] (optional)
+ *   array  a                    data       F32 [n,m] (optional)
+ *   array  b                    data       F32 [r] or [r,k]
+ *   value  trans                number                 construct default 0
+ *   value  lu_and_piv           number                 construct default null
+ *   value  pair                 number                 construct default 0
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_SOLVE "linalg.solve"
+/* linalg.solve: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n,m]
+ *   array  b                    data       F32 [r] or [r,k]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output singular             data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_LSTSQ "linalg.lstsq"
+/* linalg.lstsq: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [m,n]
+ *   array  b                    data       F32 [r] or [r,k]
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   value  rcond                union                  fit_data  default null
+ *   output x                    data   F32 [...]
+ *   output residuals            data   F32 [...]
+ *   output rank                 data   I64 [...]
+ *   output s                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_SOLVE_TRIANGULAR "linalg.solve_triangular"
+/* linalg.solve_triangular: Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. a is (M, M) or a stack (..., M, M); b is (M,) or (M, N), or a stack (..., M, N) (b's last two extents are its core when it has two or more), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [n]
+ *   array  b                    x          F32 [nb]
+ *   value  trans                union                  construct default 0
+ *   value  lower                truthy                 construct default false
+ *   value  unit_diagonal        truthy                 construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_CHOLESKY "linalg.cholesky"
+/* linalg.cholesky: Cholesky factor of a symmetric positive-definite matrix (scipy.linalg.cholesky): the upper-triangular U with a = U^T U (the default), or the lower-triangular L with a = L L^T when lower is true; the other triangle of the answer is zero. Only the triangle `lower` names is read. A stack (..., M, M) is factored matrix by matrix. The factorization is the Cholesky estimator's, with no ridge added, so it is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN, ValueError when its last two extents differ. Example: cholesky([[4, 2], [2, 5]]) is [[2, 1], [0, 2]] and cholesky([[4, 2], [2, 5]], lower=True) is [[2, 0], [1, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [n]
+ *   value  lower                truthy                 construct default false
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output c                    data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_CHO_FACTOR "linalg.cho_factor"
+/* linalg.cho_factor: Cholesky factor of a symmetric positive-definite matrix for cho_solve (scipy.linalg.cho_factor): returns (c, lower), c holding U (a = U^T U, the default) or L (a = L L^T, lower true) in its triangle. Pass the pair to cho_solve. The factorization is the Cholesky estimator's, with no ridge added. Differences from SciPy: c is float32 and its other triangle is always zero (SciPy's with overwrite_a=False), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN. Example: cho_factor([[4, 2], [2, 5]]) is ([[2, 1], [0, 2]], False).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [n]
+ *   value  lower                truthy                 construct default false
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output c                    data   F32 
+ *   output lower                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_CHO_SOLVE "linalg.cho_solve"
+/* linalg.cho_solve: Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  c                    x          F32 [n]
+ *   array  b                    x          F32 [nb]
+ *   value  lower                truthy                 construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 
  */
 
 #define MOJOLEARN_FN_LINALG_FAST_HAS_BF16 "linalg_fast.has_bf16"

@@ -606,233 +606,6 @@ impl<'a> ConformanceDiff<'a> {
 
 static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff");
 
-/// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
-///
-/// Its outputs: `lu` (data), `piv` (data), `singular` (data), `pair` (data), `a` (data). Optional arguments through [`LuFactor`].
-pub fn lu_factor<'a>(a: impl Into<ArrayRef<'a>>) -> LuFactor<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"a", a.into());
-    LuFactor { call }
-}
-
-/// The call of [`lu_factor`]: its optional arguments, then [`LuFactor::call`].
-#[must_use]
-pub struct LuFactor<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> LuFactor<'a> {
-    /// Numeric mode of this call: None or this library's own (default `None`).
-    pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_LU_FACTOR)
-    }
-}
-
-static F_LU_FACTOR: FunctionCell = FunctionCell::new(c"lu_factor");
-
-/// Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-///
-/// Its outputs: `x` (data). Optional arguments through [`LuSolve`].
-pub fn lu_solve<'a>(b: impl Into<ArrayRef<'a>>) -> LuSolve<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"b", b.into());
-    LuSolve { call }
-}
-
-/// The call of [`lu_solve`]: its optional arguments, then [`LuSolve::call`].
-#[must_use]
-pub struct LuSolve<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> LuSolve<'a> {
-    /// lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words (default `None`).
-    pub fn lu_and_piv(mut self, lu_and_piv: Option<i64>) -> Self {
-        let call = &mut self.call;
-        call.value(c"lu_and_piv", match lu_and_piv { Some(v) => Value::Int(v), None => Value::None });
-        self
-    }
-
-    /// the array `lu` (F32).
-    pub fn lu(mut self, lu: impl Into<ArrayRef<'a>>) -> Self {
-        let call = &mut self.call;
-        call.array(c"lu", lu.into());
-        self
-    }
-
-    /// the array `piv` (I32).
-    pub fn piv(mut self, piv: impl Into<ArrayRef<'a>>) -> Self {
-        let call = &mut self.call;
-        call.array(c"piv", piv.into());
-        self
-    }
-
-    /// the array `a` (F32).
-    pub fn a(mut self, a: impl Into<ArrayRef<'a>>) -> Self {
-        let call = &mut self.call;
-        call.array(c"a", a.into());
-        self
-    }
-
-    /// With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (default `0`).
-    pub fn pair(mut self, pair: i64) -> Self {
-        let call = &mut self.call;
-        call.value(c"pair", Value::Int(pair));
-        self
-    }
-
-    /// 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair (default `0`).
-    pub fn trans(mut self, trans: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"trans", trans.into());
-        self
-    }
-
-    /// Numeric mode of this call: None or this library's own (default `None`).
-    pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_LU_SOLVE)
-    }
-}
-
-static F_LU_SOLVE: FunctionCell = FunctionCell::new(c"lu_solve");
-
-/// Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
-///
-/// Its outputs: `x` (data), `singular` (data). Optional arguments through [`Solve`].
-pub fn solve<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Solve<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"a", a.into());
-    call.array(c"b", b.into());
-    Solve { call }
-}
-
-/// The call of [`solve`]: its optional arguments, then [`Solve::call`].
-#[must_use]
-pub struct Solve<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Solve<'a> {
-    /// Numeric mode of this call: None or this library's own (default `None`).
-    pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_SOLVE)
-    }
-}
-
-static F_SOLVE: FunctionCell = FunctionCell::new(c"solve");
-
-/// Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
-///
-/// Its outputs: `x` (data), `residuals` (data), `rank` (data), `s` (data). Optional arguments through [`Lstsq`].
-pub fn lstsq<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Lstsq<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"a", a.into());
-    call.array(c"b", b.into());
-    Lstsq { call }
-}
-
-/// The call of [`lstsq`]: its optional arguments, then [`Lstsq::call`].
-#[must_use]
-pub struct Lstsq<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Lstsq<'a> {
-    /// Relative cutoff for small singular values; None is float32 epsilon times max(M, N) (default `None`).
-    pub fn rcond(mut self, rcond: Option<f64>) -> Self {
-        let call = &mut self.call;
-        call.value(c"rcond", match rcond { Some(v) => Value::Float(v), None => Value::None });
-        self
-    }
-
-    /// Numeric mode of this call: None or this library's own (default `None`).
-    pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_LSTSQ)
-    }
-}
-
-static F_LSTSQ: FunctionCell = FunctionCell::new(c"lstsq");
-
 /// Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
 ///
 /// Its outputs: `bin_center` (array), `gamma` (array), `counts` (array). Optional arguments through [`VarioEstimate`].
@@ -16215,6 +15988,481 @@ pub mod linalg {
     }
 
     static F_EXPM_MULTIPLY: FunctionCell = FunctionCell::new(c"linalg.expm_multiply");
+
+    /// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+    ///
+    /// Its outputs: `lu` (data), `piv` (data), `singular` (data), `pair` (data), `a` (data). Optional arguments through [`LuFactor`].
+    pub fn lu_factor<'a>(a: impl Into<ArrayRef<'a>>) -> LuFactor<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        LuFactor { call }
+    }
+
+    /// The call of [`lu_factor`]: its optional arguments, then [`LuFactor::call`].
+    #[must_use]
+    pub struct LuFactor<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LuFactor<'a> {
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LU_FACTOR)
+        }
+    }
+
+    static F_LU_FACTOR: FunctionCell = FunctionCell::new(c"linalg.lu_factor");
+
+    /// Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+    ///
+    /// Its outputs: `x` (data). Optional arguments through [`LuSolve`].
+    pub fn lu_solve<'a>(b: impl Into<ArrayRef<'a>>) -> LuSolve<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"b", b.into());
+        LuSolve { call }
+    }
+
+    /// The call of [`lu_solve`]: its optional arguments, then [`LuSolve::call`].
+    #[must_use]
+    pub struct LuSolve<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LuSolve<'a> {
+        /// lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words (default `None`).
+        pub fn lu_and_piv(mut self, lu_and_piv: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lu_and_piv", match lu_and_piv { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// the array `lu` (F32).
+        pub fn lu(mut self, lu: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"lu", lu.into());
+            self
+        }
+
+        /// the array `piv` (I32).
+        pub fn piv(mut self, piv: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"piv", piv.into());
+            self
+        }
+
+        /// the array `a` (F32).
+        pub fn a(mut self, a: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"a", a.into());
+            self
+        }
+
+        /// With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (default `0`).
+        pub fn pair(mut self, pair: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"pair", Value::Int(pair));
+            self
+        }
+
+        /// 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair (default `0`).
+        pub fn trans(mut self, trans: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"trans", trans.into());
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LU_SOLVE)
+        }
+    }
+
+    static F_LU_SOLVE: FunctionCell = FunctionCell::new(c"linalg.lu_solve");
+
+    /// Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+    ///
+    /// Its outputs: `x` (data), `singular` (data). Optional arguments through [`Solve`].
+    pub fn solve<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Solve<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        Solve { call }
+    }
+
+    /// The call of [`solve`]: its optional arguments, then [`Solve::call`].
+    #[must_use]
+    pub struct Solve<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Solve<'a> {
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SOLVE)
+        }
+    }
+
+    static F_SOLVE: FunctionCell = FunctionCell::new(c"linalg.solve");
+
+    /// Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+    ///
+    /// Its outputs: `x` (data), `residuals` (data), `rank` (data), `s` (data). Optional arguments through [`Lstsq`].
+    pub fn lstsq<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Lstsq<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        Lstsq { call }
+    }
+
+    /// The call of [`lstsq`]: its optional arguments, then [`Lstsq::call`].
+    #[must_use]
+    pub struct Lstsq<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Lstsq<'a> {
+        /// Relative cutoff for small singular values; None is float32 epsilon times max(M, N) (default `None`).
+        pub fn rcond(mut self, rcond: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rcond", match rcond { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LSTSQ)
+        }
+    }
+
+    static F_LSTSQ: FunctionCell = FunctionCell::new(c"linalg.lstsq");
+
+    /// Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. a is (M, M) or a stack (..., M, M); b is (M,) or (M, N), or a stack (..., M, N) (b's last two extents are its core when it has two or more), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].
+    ///
+    /// Its outputs: `x` (data). Optional arguments through [`SolveTriangular`].
+    pub fn solve_triangular<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> SolveTriangular<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        SolveTriangular { call }
+    }
+
+    /// The call of [`solve_triangular`]: its optional arguments, then [`SolveTriangular::call`].
+    #[must_use]
+    pub struct SolveTriangular<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SolveTriangular<'a> {
+        /// The system: 0 or 'N' a x = b; 1 or 'T' a^T x = b; 2 or 'C' a^H x = b (a^T x = b for a real a) (default `0`).
+        pub fn trans(mut self, trans: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"trans", trans.into());
+            self
+        }
+
+        /// Read a's lower triangle; the default reads the upper one (default `False`).
+        pub fn lower(mut self, lower: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"lower", Value::Bool(lower));
+            self
+        }
+
+        /// Take a's diagonal as ones; it is not read (default `False`).
+        pub fn unit_diagonal(mut self, unit_diagonal: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"unit_diagonal", Value::Bool(unit_diagonal));
+            self
+        }
+
+        /// Accepted for SciPy's signature; b is never written (x is a new array) (default `False`).
+        pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_b", Value::Bool(overwrite_b));
+            self
+        }
+
+        /// Refuse an infinity or NaN in a or b before solving; False skips the check, as SciPy's does (a NaN propagates into x) (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SOLVE_TRIANGULAR)
+        }
+    }
+
+    static F_SOLVE_TRIANGULAR: FunctionCell = FunctionCell::new(c"linalg.solve_triangular");
+
+    /// Cholesky factor of a symmetric positive-definite matrix (scipy.linalg.cholesky): the upper-triangular U with a = U^T U (the default), or the lower-triangular L with a = L L^T when lower is true; the other triangle of the answer is zero. Only the triangle `lower` names is read. A stack (..., M, M) is factored matrix by matrix. The factorization is the Cholesky estimator's, with no ridge added, so it is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN, ValueError when its last two extents differ. Example: cholesky([[4, 2], [2, 5]]) is [[2, 1], [0, 2]] and cholesky([[4, 2], [2, 5]], lower=True) is [[2, 0], [1, 2]].
+    ///
+    /// Its outputs: `c` (data). Optional arguments through [`Cholesky`].
+    pub fn cholesky<'a>(a: impl Into<ArrayRef<'a>>) -> Cholesky<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Cholesky { call }
+    }
+
+    /// The call of [`cholesky`]: its optional arguments, then [`Cholesky::call`].
+    #[must_use]
+    pub struct Cholesky<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Cholesky<'a> {
+        /// Answer the lower factor L (a = L L^T) from a's lower triangle; the default answers U (a = U^T U) from the upper one (default `False`).
+        pub fn lower(mut self, lower: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"lower", Value::Bool(lower));
+            self
+        }
+
+        /// Accepted for SciPy's signature; a is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (a NaN that reaches a pivot is then the not-positive-definite LinAlgError, and a NaN in the answer stays NaN) (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHOLESKY)
+        }
+    }
+
+    static F_CHOLESKY: FunctionCell = FunctionCell::new(c"linalg.cholesky");
+
+    /// Cholesky factor of a symmetric positive-definite matrix for cho_solve (scipy.linalg.cho_factor): returns (c, lower), c holding U (a = U^T U, the default) or L (a = L L^T, lower true) in its triangle. Pass the pair to cho_solve. The factorization is the Cholesky estimator's, with no ridge added. Differences from SciPy: c is float32 and its other triangle is always zero (SciPy's with overwrite_a=False), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN. Example: cho_factor([[4, 2], [2, 5]]) is ([[2, 1], [0, 2]], False).
+    ///
+    /// Its outputs: `c` (data), `lower` (data). Optional arguments through [`ChoFactor`].
+    pub fn cho_factor<'a>(a: impl Into<ArrayRef<'a>>) -> ChoFactor<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        ChoFactor { call }
+    }
+
+    /// The call of [`cho_factor`]: its optional arguments, then [`ChoFactor::call`].
+    #[must_use]
+    pub struct ChoFactor<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ChoFactor<'a> {
+        /// Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U) (default `False`).
+        pub fn lower(mut self, lower: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"lower", Value::Bool(lower));
+            self
+        }
+
+        /// Accepted for SciPy's signature; a is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHO_FACTOR)
+        }
+    }
+
+    static F_CHO_FACTOR: FunctionCell = FunctionCell::new(c"linalg.cho_factor");
+
+    /// Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].
+    ///
+    /// Its outputs: `x` (data). Optional arguments through [`ChoSolve`].
+    pub fn cho_solve<'a>(c: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> ChoSolve<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"b", b.into());
+        ChoSolve { call }
+    }
+
+    /// The call of [`cho_solve`]: its optional arguments, then [`ChoSolve::call`].
+    #[must_use]
+    pub struct ChoSolve<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ChoSolve<'a> {
+        /// cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower) (default `False`).
+        pub fn lower(mut self, lower: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"lower", Value::Bool(lower));
+            self
+        }
+
+        /// Accepted for SciPy's signature; b is never written (x is a new array) (default `False`).
+        pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_b", Value::Bool(overwrite_b));
+            self
+        }
+
+        /// Refuse an infinity or NaN in b or c before solving; False skips the check, as SciPy's does (a NaN propagates into x) (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHO_SOLVE)
+        }
+    }
+
+    static F_CHO_SOLVE: FunctionCell = FunctionCell::new(c"linalg.cho_solve");
 
 }
 

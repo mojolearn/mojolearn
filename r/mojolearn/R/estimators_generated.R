@@ -715,7 +715,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1039288235505977849"
+.ml_schema_hash <- "539060576076614683"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -7434,10 +7434,6 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "covariance.fast_mcd" = list(arrays = c("X"), outputs = c(location = "data", covariance = "data", support = "data", dist = "data")),
   "cross_vendor.ordered_fold" = list(arrays = c("gradients", "prefix"), outputs = c(total = "data"), lists = c("gradients")),
   "cross_vendor.state_hash" = list(arrays = c("state"), outputs = c(sha256 = "data"), lists = c("state"), named = c("state")),
-  "lu_factor" = list(arrays = c("a"), outputs = c(lu = "data", piv = "data", singular = "data", pair = "data", a = "data")),
-  "lu_solve" = list(arrays = c("lu", "piv", "a", "b"), outputs = c(x = "data")),
-  "solve" = list(arrays = c("a", "b"), outputs = c(x = "data", singular = "data")),
-  "lstsq" = list(arrays = c("a", "b"), outputs = c(x = "data", residuals = "data", rank = "data", s = "data")),
   "decomposition.randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
   "decomposition.sparse_encode" = list(arrays = c("init", "X", "dictionary"), outputs = c(code = "array")),
   "decomposition.dict_learning" = list(arrays = c("X", "dict_init", "code_init"), outputs = c(code = "data", dictionary = "data", errors = "data", n_iter = "data")),
@@ -7512,6 +7508,14 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "linalg.svd" = list(arrays = c("a"), outputs = c(U = "data", S = "data", Vh = "data")),
   "linalg.expm" = list(arrays = c("A"), outputs = c(expm = "data")),
   "linalg.expm_multiply" = list(arrays = c("A", "B", "u"), outputs = c(values = "data")),
+  "linalg.lu_factor" = list(arrays = c("a"), outputs = c(lu = "data", piv = "data", singular = "data", pair = "data", a = "data")),
+  "linalg.lu_solve" = list(arrays = c("lu", "piv", "a", "b"), outputs = c(x = "data")),
+  "linalg.solve" = list(arrays = c("a", "b"), outputs = c(x = "data", singular = "data")),
+  "linalg.lstsq" = list(arrays = c("a", "b"), outputs = c(x = "data", residuals = "data", rank = "data", s = "data")),
+  "linalg.solve_triangular" = list(arrays = c("a", "b"), outputs = c(x = "data")),
+  "linalg.cholesky" = list(arrays = c("a"), outputs = c(c = "data")),
+  "linalg.cho_factor" = list(arrays = c("a"), outputs = c(c = "data", lower = "data")),
+  "linalg.cho_solve" = list(arrays = c("c", "b"), outputs = c(x = "data")),
   "linalg_fast.has_bf16" = list(arrays = c(), outputs = c(available = "scalar")),
   "linalg_fast.to_bf16" = list(arrays = c("x"), outputs = c(bits = "data")),
   "linalg_fast.from_bf16" = list(arrays = c("bits"), outputs = c(values = "data")),
@@ -8226,18 +8230,6 @@ cross_vendor$ordered_fold <- function(gradients = NULL, ..., prefix = NULL, devi
 # SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 cross_vendor$state_hash <- function(state = NULL, ..., trainer = NULL) .ml_function_call("cross_vendor.state_hash", list(state = state), list(trainer = trainer)[c(!missing(trainer))], list(...))
 
-# LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
-lu_factor <- function(a, ..., numeric_mode = NULL, device = NULL) .ml_function_call("lu_factor", list(a = a), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
-
-# Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
-lu_solve <- function(lu_and_piv, b, ..., lu = NULL, piv = NULL, a = NULL, pair = 0, trans = 0, numeric_mode = NULL, device = NULL) .ml_function_call("lu_solve", list(lu = lu, piv = piv, a = a, b = b), list(lu_and_piv = lu_and_piv, pair = pair, trans = trans, numeric_mode = numeric_mode, device = device)[c(!missing(lu_and_piv), !missing(pair), !missing(trans), !missing(numeric_mode), !missing(device))], list(...))
-
-# Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal. Its core name is `solve`.
-solve_ <- function(a, b, ..., numeric_mode = NULL, device = NULL) .ml_function_call("solve", list(a = a, b = b), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
-
-# Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
-lstsq <- function(a, b, rcond = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("lstsq", list(a = a, b = b), list(rcond = rcond, numeric_mode = numeric_mode, device = device)[c(!missing(rcond), !missing(numeric_mode), !missing(device))], list(...))
-
 # Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 decomposition$randomized_svd <- function(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE, random_state = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("decomposition.randomized_svd", list(M = M), list(n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(n_oversamples), !missing(n_iter), !missing(power_iteration_normalizer), !missing(transpose), !missing(flip_sign), !missing(random_state), !missing(numeric_mode), !missing(device))], list(...))
 
@@ -8459,6 +8451,30 @@ linalg$expm <- function(A, ..., numeric_mode = NULL, device = NULL) .ml_function
 
 # The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
 linalg$expm_multiply <- function(A, B, start = NULL, stop = NULL, num = NULL, endpoint = NULL, traceA = NULL, ..., t = NULL, u = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("linalg.expm_multiply", list(A = A, B = B, u = u), list(start = start, stop = stop, num = num, endpoint = endpoint, traceA = traceA, t = t, numeric_mode = numeric_mode, device = device)[c(!missing(start), !missing(stop), !missing(num), !missing(endpoint), !missing(traceA), !missing(t), !missing(numeric_mode), !missing(device))], list(...))
+
+# LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+linalg$lu_factor <- function(a, ..., numeric_mode = NULL, device = NULL) .ml_function_call("linalg.lu_factor", list(a = a), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
+
+# Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+linalg$lu_solve <- function(lu_and_piv, b, ..., lu = NULL, piv = NULL, a = NULL, pair = 0, trans = 0, numeric_mode = NULL, device = NULL) .ml_function_call("linalg.lu_solve", list(lu = lu, piv = piv, a = a, b = b), list(lu_and_piv = lu_and_piv, pair = pair, trans = trans, numeric_mode = numeric_mode, device = device)[c(!missing(lu_and_piv), !missing(pair), !missing(trans), !missing(numeric_mode), !missing(device))], list(...))
+
+# Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+linalg$solve <- function(a, b, ..., numeric_mode = NULL, device = NULL) .ml_function_call("linalg.solve", list(a = a, b = b), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
+
+# Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+linalg$lstsq <- function(a, b, rcond = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("linalg.lstsq", list(a = a, b = b), list(rcond = rcond, numeric_mode = numeric_mode, device = device)[c(!missing(rcond), !missing(numeric_mode), !missing(device))], list(...))
+
+# Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. a is (M, M) or a stack (..., M, M); b is (M,) or (M, N), or a stack (..., M, N) (b's last two extents are its core when it has two or more), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].
+linalg$solve_triangular <- function(a, b, trans = 0, lower = FALSE, unit_diagonal = FALSE, overwrite_b = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.solve_triangular", list(a = a, b = b), list(trans = trans, lower = lower, unit_diagonal = unit_diagonal, overwrite_b = overwrite_b, check_finite = check_finite, device = device)[c(!missing(trans), !missing(lower), !missing(unit_diagonal), !missing(overwrite_b), !missing(check_finite), !missing(device))], list(...))
+
+# Cholesky factor of a symmetric positive-definite matrix (scipy.linalg.cholesky): the upper-triangular U with a = U^T U (the default), or the lower-triangular L with a = L L^T when lower is true; the other triangle of the answer is zero. Only the triangle `lower` names is read. A stack (..., M, M) is factored matrix by matrix. The factorization is the Cholesky estimator's, with no ridge added, so it is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN, ValueError when its last two extents differ. Example: cholesky([[4, 2], [2, 5]]) is [[2, 1], [0, 2]] and cholesky([[4, 2], [2, 5]], lower=True) is [[2, 0], [1, 2]].
+linalg$cholesky <- function(a, lower = FALSE, overwrite_a = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.cholesky", list(a = a), list(lower = lower, overwrite_a = overwrite_a, check_finite = check_finite, device = device)[c(!missing(lower), !missing(overwrite_a), !missing(check_finite), !missing(device))], list(...))
+
+# Cholesky factor of a symmetric positive-definite matrix for cho_solve (scipy.linalg.cho_factor): returns (c, lower), c holding U (a = U^T U, the default) or L (a = L L^T, lower true) in its triangle. Pass the pair to cho_solve. The factorization is the Cholesky estimator's, with no ridge added. Differences from SciPy: c is float32 and its other triangle is always zero (SciPy's with overwrite_a=False), overwrite_a never writes a. Raises LinAlgError when a matrix is not positive definite (with check_finite=False also when a NaN reaches a pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN. Example: cho_factor([[4, 2], [2, 5]]) is ([[2, 1], [0, 2]], False).
+linalg$cho_factor <- function(a, lower = FALSE, overwrite_a = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.cho_factor", list(a = a), list(lower = lower, overwrite_a = overwrite_a, check_finite = check_finite, device = device)[c(!missing(lower), !missing(overwrite_a), !missing(check_finite), !missing(device))], list(...))
+
+# Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].
+linalg$cho_solve <- function(c, b, lower = FALSE, overwrite_b = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.cho_solve", list(c = c, b = b), list(lower = lower, overwrite_b = overwrite_b, check_finite = check_finite, device = device)[c(!missing(lower), !missing(overwrite_b), !missing(check_finite), !missing(device))], list(...))
 
 # Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 linalg_fast$has_bf16 <- function(...) .ml_function_call("linalg_fast.has_bf16", list(), list(), list(...))

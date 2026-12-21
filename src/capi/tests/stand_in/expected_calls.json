@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 1039288235505977849,
+ "schema_hash": 539060576076614683,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -6527,124 +6527,6 @@
    ]
   },
   {
-   "path": "lstsq",
-   "module": "",
-   "name": "lstsq",
-   "shape": [
-    2,
-    false,
-    [],
-    [
-     "float"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "a",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    },
-    {
-     "name": "b",
-     "send": "positional",
-     "rank": 1,
-     "data": [
-      11.0,
-      12.0,
-      13.0
-     ],
-     "offset": 10,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [
-    {
-     "name": "rcond",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "x",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "residuals",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "rank",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "s",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function lstsq",
-     []
-    ],
-    [
-     "array a",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
-     ]
-    ],
-    [
-     "array b",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=36"
-     ]
-    ],
-    [
-     "value rcond",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
    "path": "decomposition.randomized_svd",
    "module": "decomposition",
    "name": "randomized_svd",
@@ -7737,6 +7619,70 @@
      [
       "kind=BOOL",
       "number=1"
+     ]
+    ]
+   ]
+  },
+  {
+   "path": "fft.fftfreq",
+   "module": "fft",
+   "name": "fftfreq",
+   "shape": [
+    0,
+    false,
+    [
+     "int"
+    ],
+    [
+     "float"
+    ],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [],
+   "values": [
+    {
+     "name": "n",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "d",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function fft.fftfreq",
+     []
+    ],
+    [
+     "value n",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value d",
+     [
+      "kind=FLOAT",
+      "number=0.5"
      ]
     ]
    ]
@@ -12608,124 +12554,6 @@
    ]
   },
   {
-   "path": "lu_factor",
-   "arrays": [
-    {
-     "name": "a",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "lu",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "piv",
-     "kind": "data",
-     "dtype": "I32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "singular",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "pair",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "a",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "solve",
-   "arrays": [
-    {
-     "name": "a",
-     "optional": false
-    },
-    {
-     "name": "b",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "x",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "singular",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "lstsq",
-   "arrays": [
-    {
-     "name": "a",
-     "optional": false
-    },
-    {
-     "name": "b",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "x",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "residuals",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "rank",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "s",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "decomposition.randomized_svd",
    "arrays": [
     {
@@ -14370,6 +14198,211 @@
    "outputs": [
     {
      "name": "values",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.lu_factor",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "lu",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "piv",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "singular",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "pair",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "a",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.solve",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "singular",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.lstsq",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "residuals",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "rank",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "s",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.solve_triangular",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.cholesky",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.cho_factor",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "c",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "lower",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "linalg.cho_solve",
+   "arrays": [
+    {
+     "name": "c",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
      "kind": "data",
      "dtype": "F32",
      "rank": 1,

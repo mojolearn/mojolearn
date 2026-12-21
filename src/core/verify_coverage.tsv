@@ -539,10 +539,6 @@ covariance.log_likelihood	function	1	1	covariance.log_likelihood[answer]		-
 covariance.fast_mcd	function	1	1	covariance.fast_mcd[answer]		-
 cross_vendor.ordered_fold	function	1	1	cross_vendor.ordered_fold[answer]		-
 cross_vendor.state_hash	function	1	2	cross_vendor.state_hash.trainer-replica[call:train_step,fn:cross_vendor.state_hash,tamper,answer,gpu]; cross_vendor.state_hash[answer]		-
-lu_factor	function	1	1	lu_factor[answer]		-
-lu_solve	function	1	2	lu_solve[answer]; identity.fn-lu-solve[answer]		-
-solve	function	1	2	solve[answer]; identity.fn-solve[answer]		-
-lstsq	function	1	2	lstsq[answer]; identity.fn-lstsq[answer]		-
 decomposition.randomized_svd	function	1	4	decomposition.randomized_svd[answer]; identity.x-decomp-rsvd-rank-deficient.function[answer]; identity.fn-randomized-svd[answer]; identity.x-decomp-lstsq-rsvd[answer]		-
 decomposition.sparse_encode	function	1	4	decomposition.sparse_encode[answer]; identity.public-sparse-encode.lasso_cd[answer]; identity.public-sparse-encode.omp[answer]; identity.fn-sparse-encode[answer]		-
 decomposition.dict_learning	function	1	1	decomposition.dict_learning[answer]		-
@@ -617,6 +613,14 @@ linalg.svdvals	function	1	3	linalg.svdvals[answer]; identity.linalg-svdvals.rank
 linalg.svd	function	1	3	linalg.svd[answer]; identity.fn-linalg-svd[answer]; identity.x-decomp-lu.svd_dup[answer]		-
 linalg.expm	function	1	2	linalg.expm[answer]; identity.fn-pkpd-expm[answer]		-
 linalg.expm_multiply	function	1	2	linalg.expm_multiply[answer]; identity.fn-pkpd-expm-multiply[answer]		-
+linalg.lu_factor	function	1	1	linalg.lu_factor[answer]		-
+linalg.lu_solve	function	1	2	linalg.lu_solve[answer]; identity.fn-linalg-lu-solve[answer]		-
+linalg.solve	function	1	2	linalg.solve[answer]; identity.fn-linalg-solve[answer]		-
+linalg.lstsq	function	1	2	linalg.lstsq[answer]; identity.fn-linalg-lstsq[answer]		-
+linalg.solve_triangular	function	1	3	linalg.solve_triangular[answer]; identity.fn-linalg-solve-triangular-upper-trans-unit[answer]; identity.fn-linalg-solve-triangular-upper-matrix[answer]		-
+linalg.cholesky	function	1	2	linalg.cholesky[answer]; identity.fn-linalg-cholesky-lower-stack[answer]		-
+linalg.cho_factor	function	1	1	linalg.cho_factor[answer]		-
+linalg.cho_solve	function	1	2	linalg.cho_solve[answer]; identity.fn-linalg-cho-solve-lower-stack[answer]		-
 linalg_fast.has_bf16	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 linalg_fast.to_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
 linalg_fast.from_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
