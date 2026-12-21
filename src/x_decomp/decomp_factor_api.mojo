@@ -130,6 +130,8 @@ struct LDARequest(Copyable, Movable):
     var total_samples: Float64
     var perp_tol: Float64
     var source_pool: Int   # X's resident pool id (`source` unread), -1: X is `source` (lane vdf-scope-neural3)
+    var history: Int       # 0, or a fit's core FitHistory (store_history; lane w530-t11b): [perplexity, iteration]
+                           # at each evaluation
 
 
 @fieldwise_init
@@ -212,8 +214,8 @@ def lda_call(entry: EntryRef, r: LDARequest) raises -> LDAResult:
     var counters: Array[Int, 2] = [r.draw, r.n_batch_iter]
     var value: Array[Float64, 1] = [0.0]
     var counters_address = Int(counters.unsafe_ptr())
-    var a: Array[Int, 9] = [r.source, r.components_in, r.exp_in, r.components_out, r.exp_out, r.dst,
-        counters_address, counters_address + 8, Int(value.unsafe_ptr())]
+    var a: Array[Int, 10] = [r.source, r.components_in, r.exp_in, r.components_out, r.exp_out, r.dst,
+        counters_address, counters_address + 8, Int(value.unsafe_ptr()), r.history]
     var p: Array[Int, 14] = [r.operation, r.rows, r.words, r.count, Int(r.fresh), Int(r.flag), r.max_iter,
         Int(r.online), r.batch_size, r.max_doc_update_iter, r.seed, r.evaluate_every, r.refusal, r.source_pool]
     var f: Array[Float64, 7] = [r.doc_prior, r.topic_prior, r.offset, r.decay, r.mean_change_tol,

@@ -390,7 +390,9 @@ comptime XDECOMP_MCD_SUPPORT_GIVEN = 4503599627370496   # 2^52
 #: MEMBER_STATE_UNTESTED re-tests location_ / _precision finite where the old door admitted them per call.
 comptime XDECOMP_MCD_MAHALANOBIS = 9007199254740992   # 2^53
 comptime XDECOMP_KIND_LDA = 15
-comptime XDECOMP_LDA_PARAM_COUNT = 15
+#: word 15: store_history 0 / 1 (lane w530-t11b; a NEW word, not a fit option: a constructor fit option rides every
+#: PARTIAL_FIT too, whose call words this kind reads by count)
+comptime XDECOMP_LDA_PARAM_COUNT = 16
 #: LatentDirichletAllocation THE CALL'S WORDS (lane typed-core-L5, wave 5; default off: `param_count` 0 keeps every
 #: existing caller on the state's NEW words and fitted scalars). A MEMBER_OP_TRANSFORM / MEMBER_OP_SCORE whose
 #: `call.params` holds these `XDECOMP_LDA_CALL_WORDS` words runs with them, as the public door read them from the
@@ -1376,10 +1378,10 @@ def _saved_scalars(slot: _Slot, timing: Int) -> MemberMatrix:
 # (core/member_history.mojo): the fit begins the table once (`_history_begin`, after the slot's `clear`), the solver
 # adds its rows through the address the request carries, the export lends it by name and as the walk's last block
 # when kept (`_export_history`), and an import takes it back (`history_import`, before the walk's DONE).
-# Where the keyword is packed: NMF NEW word 12 and MDS NEW word 14 (their fits' option words hold W / H and init);
-# FastICA and LatentDirichletAllocation the FIT option word 0 (core/schema/xdecomp.json "fit_option": 0).
+# Where the keyword is packed: NMF NEW word 12, LatentDirichletAllocation NEW word 15 and MDS NEW word 14 (their
+# fits' option words hold W / H and init; LDA's partial_fit reads its call words by count); FastICA the FIT option
+# word 0 (core/schema/xdecomp.json "fit_option": 0).
 comptime _ICA_FIT_OPTION_HISTORY = 0
-comptime _LDA_FIT_OPTION_HISTORY = 0
 
 
 def _history_begin(slot: _Slot, asked: Bool, columns: Int, max_rows: Int) -> Int:
@@ -2822,22 +2824,23 @@ comptime _LDA_QUERY_PERPLEXITY = 1
 def _lda_request_words(w: MutPointer[Float64, MutUntrackedOrigin], op: Int, comps_in: Int, exp_in: Int,
                        comps_out: Int, exp_out: Int, dst: Int, nc: Int, fresh: Bool, flag: Bool, online: Bool,
                        batch: Int, total: Float64, refusal: Int, draw: Int, n_batch_iter: Int, doc: Float64,
-                       topic: Float64, held: SeqRows) -> LDARequest:
+                       topic: Float64, held: SeqRows, history: Int = 0) -> LDARequest:
     """The LDARequest of `op` with the iteration and tolerance words read from `w` (the state's NEW words, or THE
-    CALL'S WORDS: the same positions [6] .. [14])."""
+    CALL'S WORDS: the same positions [6] .. [14]). `history`: a fit's FitHistory address (lane w530-t11b), else 0."""
     return LDARequest(op, _host_x(held), comps_in, exp_in, comps_out, exp_out, dst, held.n, held.d,
                       nc, fresh, flag, Int(w[6]), online, batch, Int(w[7]),
                       Int(w[8]), Int(w[9]), refusal, draw, n_batch_iter, doc, topic, w[10], w[11], w[12], total,
-                      w[14], _pool_of(held))
+                      w[14], _pool_of(held), history)
 
 
 def _lda_request(slot: _Slot, call: _Call, op: Int, comps_in: Int, exp_in: Int, comps_out: Int, exp_out: Int,
                  dst: Int, nc: Int, fresh: Bool, total: Float64, refusal: Int, draw: Int, n_batch_iter: Int,
-                 doc: Float64, topic: Float64, held: SeqRows) -> LDARequest:
+                 doc: Float64, topic: Float64, held: SeqRows, history: Int = 0) -> LDARequest:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var online = op == _LDA_FIT and w[4] != 0.0
     return _lda_request_words(w, op, comps_in, exp_in, comps_out, exp_out, dst, nc, fresh, op == _LDA_TRANSFORM,
-                              online, Int(w[5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held)
+                              online, Int(w[5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held,
+                              history)
 
 
 def _fit_lda(slot: _Slot, call: _Call) raises:
@@ -2867,10 +2870,19 @@ def _fit_lda_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
     var spare = _address(slot, 0)
+    # store_history (lane w530-t11b): NEW word 15, read once per fit; one row [perplexity, iteration] at each
+    # evaluation (every evaluate_every passes: max_iter / evaluate_every rows at most)
+    var every = Int(slot[].words[9])
+    var history = _history_begin(slot, slot[].words[15] != 0.0, 2,
+                                 (max(Int(slot[].words[6]), 0) // every + 1) if every > 0 else 1)
     var request = _lda_request(slot, call, _LDA_FIT, spare, spare, _address(slot, 0), _address(slot, 1), spare, nc,
                                True, Float64(held.n), LDA_REFUSAL_FIT, 0, 1, slot[].words[2],
-                               slot[].words[3], held)
+                               slot[].words[3], held, history)
     var answer = lda_call(call[].route.entry, request)
+    if history != 0 and slot[].history.rows() == 0:
+        # evaluate_every <= 0 (the default) evaluates nothing inside the loop: the one row the fit has, its final
+        # perplexity (bound_) and the iterations run (once per fit that asked)
+        slot[].history.add(answer.value, Float64(answer.iterations))
     var scalars = _four(nc, v, answer.iterations, answer.draw)
     scalars.append(Float64(answer.n_batch_iter))
     scalars.append(answer.value)
@@ -3063,10 +3075,15 @@ def _lda_own_partial(slot: _Slot, call: _Call) raises -> _LdaPartialWords:
 
 def _export_lda(slot: _Slot, call: _Call) raises:
     var block = call[].block
+    var held = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11b)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
+        if block < 0 or block >= held:
             raise Error("member ABI: a LatentDirichletAllocation member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (
+            MEMBER_BLOCK_HISTORY if block == 3 else XDECOMP_BLOCK_COMPONENTS + block - 1)
+    if block == MEMBER_BLOCK_HISTORY:
+        _export_history(slot, call, held)
+        return
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_COMPONENTS + 1:
@@ -3074,7 +3091,7 @@ def _export_lda(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a LatentDirichletAllocation member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = held
 
 
 def _import_lda(slot: _Slot, call: _Call) raises:
@@ -3084,7 +3101,9 @@ def _import_lda(slot: _Slot, call: _Call) raises:
         slot[].clear()
         for _ in range(2):  # driver-loop: two fitted blocks
             slot[].blocks.append(List[Float32]())
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
+    elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 8:
             raise Error("member ABI: the LatentDirichletAllocation scalars block is eight host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
@@ -5010,7 +5029,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")
         elif source[0] == Float64(XDECOMP_KIND_LDA):
             if call[].param_count != XDECOMP_LDA_PARAM_COUNT:
-                raise Error("member ABI: a LatentDirichletAllocation member takes fifteen parameters")
+                raise Error("member ABI: a LatentDirichletAllocation member takes sixteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_ENVELOPE):
             if call[].param_count != XDECOMP_ENVELOPE_PARAM_COUNT:
                 raise Error("member ABI: an EllipticEnvelope member takes six parameters")

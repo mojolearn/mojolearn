@@ -130,7 +130,7 @@ def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int
             raise Error("x_decomp: null result word address")
         var args = LdaArgs(p[6], p[7] != 0, p[8], p[9], p[10], p[11], xd_float(floats, 0), xd_float(floats, 1),
                            xd_float(floats, 2), xd_float(floats, 3), xd_float(floats, 4), xd_float(floats, 5),
-                           xd_float(floats, 6))
+                           xd_float(floats, 6), a[9])  # a[9]: store_history's FitHistory, 0 none (w530-t11b)
         var draw = FactorInt(unsafe_from_address=a[6])[0]
         var nbi = FactorInt(unsafe_from_address=a[7])[0]
         var text = _lda_refusal(p[12])
