@@ -58,11 +58,12 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     13 `devices` (float64 words; their count in ints 29; 0 None: lane w520-d2, `_devices_enter`), 14 output 7 (the
     hidden count of bootstrap's distributions / permutation_test's null distribution)
   ints (RS_FN_INTS):
-    0 1 reserved; 2 bootstrap_result's length; 3 reserved; 4 statistic / integrand code; 5 n_resamples / n_samples
+    0 reserved; 1 random_state given (0: None; lane w602a, stats.*); 2 bootstrap_result's length; 3 random_state
+    (stats.*: SciPy 1.18's legacy rng); 4 statistic / integrand code; 5 n_resamples / n_samples
     (mc); 6 rng / random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type
     (0 independent, 1 samples); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE);
     16 replace; 17 .. 23 the capacities of outputs 0 .. 6; 24 the constant 2; 25 rng given (0: None); 26 axis;
-    27 reserved; 28 reserved; 29 the count of `devices` (0: None)
+    27 batch (stats.*; lane w602a); 28 batch given (0: None); 29 the count of `devices` (0: None)
   floats (RS_FN_FLOATS): 0 confidence_level, 1 q_or_prop
   outputs: bootstrap point_estimate, bootstrap_distribution (float32, bootstrap_result's values then n_resamples),
   sorted_distribution, standard_error, confidence_interval (low, high), order_low, order_high, and their count (out 7);
@@ -335,9 +336,9 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
     int 2) come first in the distributions; the distributions' count, p + n_resamples, is the hidden output 7.
 
     ORDER of the tables' operation 0: x, distribution, sorted, scalars, prior; n, d, statistic, n_resamples, seed,
-    method, alternative, r_first, x's store slot (-1: none), the prior's count; confidence_level, q_or_prop.
-    Operation 1: x, y, distribution, sorted, scalars, prior; n_x, n_y, n_resamples, seed, method, alternative,
-    r_first, x's and y's store slots, the prior's count; confidence_level."""
+    method, alternative, r_first, x's store slot (-1: none), the prior's count, batch (lane w602a; 0: None);
+    confidence_level, q_or_prop. Operation 1: x, y, distribution, sorted, scalars, prior; n_x, n_y, n_resamples,
+    seed, method, alternative, r_first, x's and y's store slots, the prior's count, batch; confidence_level."""
     var who = String("bootstrap")
     var m = _items(a)
     if m < 1:
@@ -429,8 +430,8 @@ def _permutation(a: WP, q: WP) raises:
     count (0: sampled) and replaces n_resamples; the null's count is the hidden output 7.
 
     ORDER of the tables' operation 2: x, y, null, scalars; n_x, n_y, statistic, n_resamples, seed, alternative,
-    r_first, x's and y's store slots, the exact count. Operation 3: x, y, null, scalars; n, n_y (0: one sample),
-    n_resamples, seed, alternative, r_first, x's and y's store slots, the exact count."""
+    r_first, x's and y's store slots, the exact count, batch (lane w602a). Operation 3: x, y, null, scalars; n, n_y
+    (0: one sample), n_resamples, seed, alternative, r_first, x's and y's store slots, the exact count, batch."""
     var who = String("permutation_test")
     var m = _items(a)
     if m < 1:
