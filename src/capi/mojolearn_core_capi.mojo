@@ -405,6 +405,7 @@ from core.verify_c import (
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
     VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_DTYPE_TEXT, VERIFY_C_DEVICE_DEFAULT,
 )
+from core.verify_c import VERIFY_C_VALUE_STRIDED  # lane w560-array-params: a shaped verify value's descriptor flag
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
@@ -9418,6 +9419,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_VALUE_TREE == CAPI_VALUE_TREE, "VERIFY_C_VALUE_TREE is CAPI_VALUE_TREE"
     comptime assert VERIFY_C_VALUE_BYTES == CAPI_VALUE_BYTES, "VERIFY_C_VALUE_BYTES is CAPI_VALUE_BYTES"
     comptime assert VERIFY_C_VALUE_BOOLS == CAPI_VALUE_BOOLS, "VERIFY_C_VALUE_BOOLS is CAPI_VALUE_BOOLS"
+    comptime assert VERIFY_C_VALUE_STRIDED == CAPI_VALUE_STRIDED, "VERIFY_C_VALUE_STRIDED is CAPI_VALUE_STRIDED"
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"

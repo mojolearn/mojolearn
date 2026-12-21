@@ -134,6 +134,12 @@ comptime VERIFY_C_VALUE_TEXTS = 12  # CAPI_VALUE_TEXTS
 comptime VERIFY_C_VALUE_TREE = 16  # CAPI_VALUE_TREE
 comptime VERIFY_C_VALUE_BYTES = 15  # CAPI_VALUE_BYTES
 comptime VERIFY_C_VALUE_BOOLS = 128  # CAPI_VALUE_BOOLS
+#: lane w560-array-params: or-ed into an ARRAY / INTEGERS kind, tuples[i] is a `mojolearn_strided` descriptor (a shaped
+#: verify value: core/verify_decode.mojo `_shaped_value`)
+comptime VERIFY_C_VALUE_STRIDED = 64  # CAPI_VALUE_STRIDED
+#: the descriptor's words (capi/mojolearn_core.h `mojolearn_strided`: data, dtype, rank, unit, flags, count, eight
+#: extents, eight byte strides)
+comptime _STRIDED_WORDS = 22
 comptime VERIFY_C_X_STEPS_SHIFT = 16  # CAPI_X_STEPS_SHIFT: X's step count in a fit's or a call's flags
 comptime VERIFY_C_DTYPE_TEXT = 5  # SCHEMA_DTYPE_TEXT (MOJOLEARN_DTYPE_TEXT): a TEXT attribute's dtype word
 #: MOJOLEARN_DEVICE_DEFAULT (capi/mojolearn_core.h; core/member_route_rule.mojo MEMBER_ROUTE_DEVICE_DEFAULT): a model
@@ -467,6 +473,50 @@ struct _CNamed(Movable):
             at += m + (1 if nul else 0)
         return self._keep_bytes(bytes^)
 
+    def _strided(mut self, v: SchemaValue) -> Int:
+        """A shaped value's elements in its element type (the exact integers of an integer dtype, else the float64
+        views; C order) and its `mojolearn_strided` descriptor over them, both kept for the call; the descriptor's
+        address (lane w560-array-params). Once per such value."""
+        var dtype = v.elem_dtype
+        var count = len(v.numbers)
+        var size = 8
+        if dtype == 0 or dtype == 2 or dtype == 9:  # F32, I32, U32
+            size = 4
+        elif dtype == 17 or dtype == 18:  # I16, U16
+            size = 2
+        elif dtype == 4 or dtype == 10 or dtype == 16:  # U8, I8, BOOL
+            size = 1
+        var data = List[UInt8](length=max(count * size, 1), fill=UInt8(0))
+        var at = Int(data.unsafe_ptr())
+        var ints = len(v.exact) == count and count > 0
+        for k in range(count):  # small-loop(the elements of one lane value, once per call)
+            var w = v.exact[k] if ints else Int64(0)
+            if dtype == 0:
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Float32(v.numbers[k])
+            elif size == 8 and not ints:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[k] = v.numbers[k]
+            elif size == 8:
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[k] = w
+            elif size == 4:
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int32(w)
+            elif size == 2:
+                MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int16(w)
+            else:
+                MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int8(w)
+        var data_at = self._keep_bytes(data^)
+        var desc = List[UInt8](length=8 * _STRIDED_WORDS, fill=UInt8(0))
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(desc.unsafe_ptr()))
+        var rank = len(v.shape)
+        words[0] = Int64(data_at)
+        words[1] = Int64(dtype)
+        words[2] = Int64(rank)
+        var step = size
+        for k in range(rank - 1, -1, -1):  # small-loop(the axes of one lane value: at most eight)
+            words[6 + k] = Int64(v.shape[k])
+            words[14 + k] = Int64(step)  # C order: the byte strides
+            step *= v.shape[k]
+        return self._keep_bytes(desc^)
+
     def add(mut self, i: Int, v: SchemaValue):
         """Value `v` in its C form as value `i` (capi `_c_named_into`, kind by kind; `verify_c_values_carried` said
         it has one). Never copies a value's elements: they are read through their addresses during the call."""
@@ -494,6 +544,13 @@ struct _CNamed(Movable):
             else:
                 integer = Int64(len(v.numbers))
                 tuple_at = _address_f64(v.numbers)
+        elif kind == SCHEMA_VALUE_ARRAY and len(v.shape) > 0 and v.elem_dtype >= 0:
+            # lane w560-array-params: a SHAPED value (any rank, its own element type) as the strided descriptor an
+            # adapter passes for a caller's array: an integer dtype's as INTEGERS, a float one's as ARRAY
+            number = Float64(v.cols)
+            integer = Int64(len(v.numbers))
+            kind = (VERIFY_C_VALUE_INTEGERS if len(v.exact) > 0 else SCHEMA_VALUE_ARRAY) | VERIFY_C_VALUE_STRIDED
+            tuple_at = self._strided(v)
         elif kind == SCHEMA_VALUE_ARRAY:
             number = Float64(v.cols)
             if len(v.exact) > 0:

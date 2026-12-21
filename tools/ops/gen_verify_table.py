@@ -385,6 +385,15 @@ def construct_value(c, where):
         items = v["integers"] if isinstance(v, dict) else list(v)
         value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
                                          else "List[Int64]()")
+    elif kind == "shaped":
+        # lane w560-array-params: an array of a stated shape and element type (`shaped_value`): its float64 views,
+        # its exact integers (an integer dtype), its extents and its dtype word
+        flat, shape, dtype = shaped_value(v, where)
+        ints = dtype in [DTYPE_CODES[w] for w in SHAPED_INT_DTYPES]
+        value = "_shaped_value(%s, %s, %s, %d)" % (
+            "_f64([%s])" % ", ".join(mojo_f64(float(x)) for x in flat) if flat else "List[Float64]()",
+            "_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in flat) if (ints and flat) else "List[Int64]()",
+            "_shape([%s])" % ", ".join(str(e) for e in shape), dtype)
     elif kind in ("numbers", "array") and isinstance(v, dict) and set(v) == {"zeros"}:
         # lane fault-arms (2026-12-09): a zero vector {"zeros": n} (tools/ops/gen_member_schema.py `_verify_values`),
         # built when the lane is built: one count in the table, not n literal words
@@ -2057,6 +2066,59 @@ def fixture_array(a, fixture, where):
     return out
 
 
+#: the element types a shaped verify value is given in (lane w560-array-params; DTYPE_CODES' numbers): the integer and
+#: bool ones carry exact integers, the float ones float64 numbers
+SHAPED_INT_DTYPES = ("I8", "U8", "I16", "U16", "I32", "U32", "I64", "BOOL")
+SHAPED_FLOAT_DTYPES = ("F32", "F64")
+
+
+def _nested_rank(v):
+    """The rank of a nested list of numbers (0 a number; -1 a list that is not rectangular or holds anything else)."""
+    if isinstance(v, bool):
+        return -1
+    if isinstance(v, (int, float)):
+        return 0
+    if not isinstance(v, list) or not v:
+        return 1 if isinstance(v, list) else -1
+    ranks = {_nested_rank(x) for x in v}
+    if len(ranks) != 1 or -1 in ranks:
+        return -1
+    if isinstance(v[0], list) and len({len(x) for x in v}) != 1:
+        return -1
+    return ranks.pop() + 1
+
+
+def _nested_shape(v):
+    """The extents of a rectangular nested list, axis 0 first."""
+    shape = []
+    while isinstance(v, list):
+        shape.append(len(v))
+        v = v[0] if v else None
+    return shape
+
+
+def _nested_flat(v):
+    """The numbers of a nested list in C order."""
+    if isinstance(v, list):
+        return [x for e in v for x in _nested_flat(e)]
+    return [v]
+
+
+def shaped_value(value, where):
+    """(flat numbers, shape, dtype word) of a {"array": nested, "dtype": name} verify value (lane w560-array-params),
+    or TableError: rank 1 .. 8, rectangular, numbers only, whole numbers for an integer dtype."""
+    rank = _nested_rank(value["array"])
+    dtype = value.get("dtype", "F64")
+    if not 1 <= rank <= 8:
+        raise TableError("%s: {\"array\": ...} holds a rectangular nested list of numbers of rank 1 .. 8" % where)
+    if dtype not in SHAPED_INT_DTYPES + SHAPED_FLOAT_DTYPES:
+        raise TableError("%s: dtype %r (%s)" % (where, dtype, " | ".join(SHAPED_INT_DTYPES + SHAPED_FLOAT_DTYPES)))
+    flat = _nested_flat(value["array"])
+    if dtype in SHAPED_INT_DTYPES and not all(isinstance(x, int) or float(x).is_integer() for x in flat):
+        raise TableError("%s: a %s array holds whole numbers" % (where, dtype))
+    return flat, _nested_shape(value["array"]), DTYPE_CODES[dtype]
+
+
 def keyword_values(keywords, where):
     """{name: JSON value} (a raw verify form's keywords) as construct values {"param", "kind", "value", "cols"}."""
     out = []
@@ -2077,6 +2139,15 @@ def keyword_values(keywords, where):
             kind = "tree"  # lane trees-multi2: a list of dicts (a multi-output classifier's class_weight)
         elif isinstance(value, dict) and set(value) == {"bytes"}:
             kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
+        elif (isinstance(value, dict) and set(value) <= {"array", "dtype"} and "array" in value
+              and isinstance(value["array"], list)
+              and ("dtype" in value or _nested_rank(value["array"]) not in (1, 2))):
+            # lane w560-array-params: {"array": nested lists of any rank, "dtype": "I32" | "F32" | ...} an array of its
+            # own SHAPE and ELEMENT TYPE (a rank of 3 or more, or a dtype other than float64), passed as the C
+            # library's strided descriptor, as an adapter passes a caller's array (core/verify_c.mojo `add`)
+            shaped_value(value, "%s: keyword %s" % (where, name))  # (refuses a form it cannot pass, here)
+            out.append({"param": name, "kind": "shaped", "value": value})
+            continue
         elif isinstance(value, dict) and set(value) == {"array"} and isinstance(value["array"], list):
             # lane coverage round 2: {"array": [[...], ...]} an ARRAY construct value (an estimator's conformance
             # construct form, ExponentialSmoothing's endog), for a function lane's make
@@ -2671,9 +2742,13 @@ DECODER_NAMES = {"VerifyLane": "_lane", "VerifyCall": "_call", "VerifyMake": "_m
                  "VerifyRef": "verify_ref_decode"}
 #: THE VALUE FORMS (core/verify_decode.mojo VERIFY_VALUE_*: the same numbers)
 VALUE_FORMS = {"int": 0, "float": 1, "bool": 2, "text": 3, "none": 4, "numbers": 5, "array": 6, "integers": 7,
-               "texts": 8, "dict": 9, "tree": 10, "bytes": 11, "zeros": 12, "zero_array": 13}
+               "texts": 8, "dict": 9, "tree": 10, "bytes": 11, "zeros": 12, "zero_array": 13,
+               # lane w560-array-params: an array of a stated shape (any rank) and element type, passed as the C
+               # library's strided descriptor (core/verify_c.mojo `add`)
+               "shaped": 14}
 #: the functions that build a SchemaValue in a lane's statements (`construct_value`, `function_value`)
-VALUE_BUILDERS = ("_integers_value", "_texts_value", "_dict_value", "_tree_value", "schema_bytes_value_hex")
+VALUE_BUILDERS = ("_integers_value", "_texts_value", "_dict_value", "_tree_value", "schema_bytes_value_hex",
+                  "_shaped_value")
 #: the functions whose one argument is the list they return (`_helper_lines`, the old tables' own)
 LIST_HELPERS = ("_f64", "_i64", "_ints", "_shape", "_texts")
 #: an array's bytes are written in parts of at most this many bytes (65,536 hex digits a part): one string constant
@@ -2759,6 +2834,13 @@ class LanePacking:
         if head == "schema_bytes_value_hex" and len(args) == 2:
             items = ex.texts(args[1])
             return form("bytes") + pr.cells_texts(items, pool), ("bytes", items)
+        if head == "_shaped_value" and len(args) == 5:
+            # lane w560-array-params: the elements (float64 views; the exact integers of an integer dtype), the shape
+            # and the element type (MOJOLEARN_DTYPE_*)
+            numbers, exact = ex.numbers(args[1]), ex.integers(args[2])
+            shape, dtype = ex.integers(args[3]), ex.integer(args[4])
+            return (form("shaped") + pr.cells_floats(numbers) + pr.cells_ints(exact) + pr.cells_ints(shape)
+                    + pr.cell_int(dtype)), ("shaped", numbers, exact, shape, dtype)
         raise self.pr.PackedError("a SchemaValue of no packed form: SchemaValue(%s)" % ", ".join(args)[:160])
 
     def bytes_parts(self, pool, raw):
@@ -2895,6 +2977,11 @@ class LanePacking:
             return ("tree", exact, numbers, r.next_texts())
         if name == "bytes":
             return ("bytes", r.next_texts())
+        if name == "shaped":
+            numbers = r.next_floats()
+            exact = r.next_ints()
+            shape = r.next_ints()
+            return ("shaped", numbers, exact, shape, r.next_int())
         if name == "zeros":
             return ("zeros", r.next_int())
         if name == "zero_array":
