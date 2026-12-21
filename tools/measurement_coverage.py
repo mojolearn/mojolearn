@@ -228,8 +228,8 @@ NOT_MEASURED = (
     # lane w550-a1 (2026-12-22): scikit-learn's FunctionTransformer, MissingIndicator and KernelCenterer on bodies
     # other lanes time (x_prep/sc_prep.mojo THE NAMED FUNCTIONS, prep_encode_imputer_run.mojo imp_mask_stage,
     # x_decomp/kpca_native_plan.mojo kpca_fit_means / kpca_center_query)
-    ("mojolearn.FunctionTransformer", "one pass of a mojolearn.special element function over X (that function's one "
-     "body, memory-bound alone), timed inside the lanes of the families that use it"),
+    ("mojolearn.FunctionTransformer", "one pass of a named element function over X (mojolearn.special's or the "
+     "Session's one body, memory-bound alone), timed inside the lanes of the families that use it"),
     ("mojolearn.MissingIndicator", "SimpleImputer's add_indicator columns alone (the one indicator stage), timed by "
      "the simple-imputer lane"),
     ("mojolearn.KernelCenterer", "KernelPCA's centering of its kernel alone (kpca_fit_means / kpca_center_query), "
