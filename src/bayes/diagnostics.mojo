@@ -16,7 +16,7 @@ A parameter's draws are a (chains m, draws n) block, chain-major. The pieces, af
     split(x)       2m chains of n // 2 draws: rows q < m are the first halves of chain q, rows q >= m the LAST
                    n // 2 draws of chain q - m (the middle draw of an odd n is dropped), ArviZ's vstack order
     z_scale(x)     the normal quantile of (rank - 3/8) / (N + 1/4), rank the average rank of ties over all N values
-                   (AS241 over words, bayes/d64_normal.mojo, the statements of `normal_inv_cdf64`)
+                   (AS241 over words, core/special_d64.mojo `sd_ndtri`, the public `special.ndtri` body)
     rhat(x)        sqrt((B / W + n - 1) / n), B = n var(chain means), W = mean(chain variances), both ddof 1
     ess(x)         m n / tau, tau = -1 + 2 sum_{t <= T} rho_t + rho_{T + 1} with Geyer's initial positive and
                    monotone sequences over the lag autocorrelations rho_t = 1 - (W' - mean_c acov_c(t)) / var_plus

@@ -35,10 +35,10 @@ A float32 array gives a float32 result and a float64 array a float64 result; an 
 float64, as SciPy takes it. When the arguments of one call mix float32 and float64, the float32 ones are
 widened exactly and the result is float64.
 
-For a float32 array, `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`, `expit`, `log1p` and `softplus`
+For a float32 array, `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`, `betainc`, `expit`, `log1p` and `softplus`
 use the float32 functions Mojolearn's float32 algorithms use: they agree with SciPy to float32 accuracy (a few
 units in the last place; `ndtri` to about seven significant digits, `gammaln` and `digamma` to about 2e-6
-absolute below 6). Every other function computes a float32 call in float64 and rounds the result once, as
+absolute below 6, `betainc` to about 1e-6). Every other function computes a float32 call in float64 and rounds the result once, as
 SciPy's float32 loops do.
 
 The domains and limits are SciPy's: `gammaln` is +inf at its poles, `digamma` is -inf at +0 and NaN at the

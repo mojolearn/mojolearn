@@ -14,10 +14,10 @@ the erf every float32 kernel computes):
   erfc     `identical_erfc` (Cephes erfcf)                          expit    `identical_sigmoid`
   ndtr     `identical_ndtr` (0.5 erfc(-x / sqrt 2))                 log1p    `identical_log1p`
   gammaln  core/special_scalar.mojo `special_lgamma`                softplus `identical_softplus`
-  digamma  core/special_scalar.mojo `special_digamma`
+  digamma  core/special_scalar.mojo `special_digamma`        betainc  core/special_scalar.mojo `special_betainc`
 
-and otherwise the float64 body on the exactly widened arguments, rounded once to float32 and flushed (betainc,
-betaincinv, gammainc, gammaincc, logit, log_expit, expm1, xlogy, xlog1py, entr, rel_entr, i0, sinpi, cospi): SciPy's
+and otherwise the float64 body on the exactly widened arguments, rounded once to float32 and flushed
+(betaincinv, gammainc, gammaincc, logit, log_expit, expm1, xlogy, xlog1py, entr, rel_entr, i0, sinpi, cospi): SciPy's
 float32 loops compute these in float64 and round too. Every NaN result is the canonical quiet word.
 
 The operation codes are the entry's (core/special_fn_entry.mojo SPECIAL_FN_OPERATIONS) and `sp_arity` their argument
@@ -28,7 +28,7 @@ from checks.numerics import (
     ftz, identical_erf, identical_erfc, identical_ndtr, identical_ndtri, identical_sigmoid, identical_log1p,
     identical_softplus,
 )
-from core.special_scalar import special_lgamma, special_digamma
+from core.special_scalar import special_lgamma, special_digamma, special_betainc
 from core.d64_words import D64, dfrom_f32
 from core.special_d64 import (
     sd_erf, sd_erfc, sd_ndtr, sd_ndtri, sd_gammaln, sd_digamma, sd_betainc, sd_betaincinv, sd_gammainc,
@@ -155,6 +155,8 @@ def sp_value_f32[OP: Int](a: Float32, b: Float32, c: Float32) -> Float32:
         return _canon32(special_lgamma(a))
     elif OP == SP_DIGAMMA:
         return _canon32(special_digamma(a))
+    elif OP == SP_BETAINC:
+        return _canon32(special_betainc(a, b, c))
     elif OP == SP_EXPIT:
         return _canon32(ftz(identical_sigmoid(ftz(a))))
     elif OP == SP_LOG1P:

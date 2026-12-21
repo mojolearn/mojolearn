@@ -37,7 +37,7 @@
 # module imports only checks/numerics.mojo.
 from std.math import floor
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul, identical_div, identical_log, identical_sin, identical_cos
+from checks.numerics import ftz, identical_mul, identical_div, identical_log, identical_exp, identical_sin, identical_cos
 
 #: the shift threshold of the three series (z >= 6 before the asymptotic series)
 comptime SPECIAL_SHIFT = Float32(6.0)
@@ -236,3 +236,79 @@ def special_trigamma(x_in: Float32) -> Float32:
     if not special_finite(x):
         return Float32(0)
     return special_trigamma_pos(x)
+
+
+# ---------------------------------------------------------------- the float32 incomplete beta (lane w530-t1)
+# THE ONE FLOAT32 I_x(a, b): the public `special.betainc` on float32 arrays and the float32 callers that evaluate it per
+# element (mcrisk/copula.mojo's Student CDF, once per sample and dimension, and many times in its quantile's
+# bisection), where the float64 body (core/special_d64.mojo `sd_betainc`) would cost a binary64 continued fraction per
+# element (soft binary64 on Apple, the slow double unit of the measurement GPUs). Numerical Recipes 3rd ed. 6.4:
+# the front factor x^a (1 - x)^b / B(a, b) from this file's log-gamma, then `betacf`'s continued fraction (modified
+# Lentz, stopped at relative step 3e-7 or 300 terms) on the side of the mean that converges, the symmetry
+# I_x(a, b) = 1 - I_{1-x}(b, a) on the other. It was x_prep/stats.mojo's `betainc` (deleted with its family's float32
+# gamma tail; the F and chi-square p-values call the float64 bodies now, which keep their tail digits) in the flushed
+# arithmetic of this file. The domain: NaN for NaN, a < 0, b < 0, a = b = 0, an infinite a or b, x outside [0, 1];
+# 1 for a = 0, 0 for b = 0; 0 at x = 0, 1 at x = 1 (SciPy's `betainc`). ACCURACY: float32-class, about 1e-6 absolute
+# (the front factor's log-gamma terms carry ~2e-6 below 6).
+
+comptime _BETA_ITERS = 300
+comptime _BETA_EPS = Float32(3.0e-7)
+comptime _BETA_TINY = Float32(1.0e-30)
+
+
+@always_inline
+def _beta_clamp(d: Float32) -> Float32:
+    return _BETA_TINY if abs(d) < _BETA_TINY else d
+
+
+@always_inline
+def _betacf32(a: Float32, b: Float32, x: Float32) -> Float32:
+    """NR 6.4 `betacf` in this file's arithmetic (modified Lentz)."""
+    var qab = _add(a, b)
+    var qap = _add(a, Float32(1))
+    var qam = _sub(a, Float32(1))
+    var c = Float32(1)
+    var d = _div(Float32(1), _beta_clamp(_sub(Float32(1), _div(_mul(qab, x), qap))))
+    var h = d
+    for m in range(1, _BETA_ITERS + 1):  # small-loop(continued-fraction terms of one scalar)
+        var fm = Float32(m)
+        var m2 = _mul(Float32(2), fm)
+        var aa = _div(_mul(_mul(fm, _sub(b, fm)), x), _mul(_add(qam, m2), _add(a, m2)))
+        d = _div(Float32(1), _beta_clamp(_add(Float32(1), _mul(aa, d))))
+        c = _beta_clamp(_add(Float32(1), _div(aa, c)))
+        h = _mul(h, _mul(d, c))
+        aa = _div(-_mul(_mul(_add(a, fm), _add(qab, fm)), x), _mul(_add(a, m2), _add(qap, m2)))
+        d = _div(Float32(1), _beta_clamp(_add(Float32(1), _mul(aa, d))))
+        c = _beta_clamp(_add(Float32(1), _div(aa, c)))
+        var delta = _mul(d, c)
+        h = _mul(h, delta)
+        if abs(_sub(delta, Float32(1))) < _BETA_EPS:
+            break
+    return h
+
+
+@always_inline
+def special_betainc(a_in: Float32, b_in: Float32, x_in: Float32) -> Float32:
+    """The regularized incomplete beta I_x(a, b) in float32 (section note above)."""
+    var a = ftz(a_in)
+    var b = ftz(b_in)
+    var x = ftz(x_in)
+    if a != a or b != b or x != x or a < Float32(0) or b < Float32(0) or x < Float32(0) or x > Float32(1):
+        return special_nan()
+    if not special_finite(a) or not special_finite(b):
+        return special_nan()
+    if a == Float32(0):
+        return special_nan() if b == Float32(0) else Float32(1)
+    if b == Float32(0):
+        return Float32(0)
+    if x == Float32(0):
+        return Float32(0)
+    if x == Float32(1):
+        return Float32(1)
+    var y = _sub(Float32(1), x)
+    var lbt = _sub(_sub(special_lgamma_pos(_add(a, b)), special_lgamma_pos(a)), special_lgamma_pos(b))
+    lbt = _add(lbt, _add(_mul(a, ftz(identical_log(x))), _mul(b, ftz(identical_log(y)))))
+    var bt = ftz(identical_exp(lbt))
+    if x < _div(_add(a, Float32(1)), _add(_add(a, b), Float32(2))):
+        return _div(_mul(bt, _betacf32(a, b, x)), a)
+    return _sub(Float32(1), _div(_mul(bt, _betacf32(b, a, y)), b))

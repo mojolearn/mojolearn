@@ -147,7 +147,7 @@
     },
     {
       "name": "betainc",
-      "doc": "The regularized incomplete beta function I_x(a, b) = integral of t^(a-1) (1-t)^(b-1) from 0 to x, divided by B(a, b), element by element over the broadcast arguments (scipy.special.betainc). NaN for a < 0, b < 0, a = b = 0, an infinite a or b, x outside [0, 1] and NaN; 1 for a = 0 and 0 for b = 0 (the limits). Computed in float64 (Numerical Recipes' continued fraction on the side of the mean that converges, with exact log-gamma terms); float32 arguments give the float64 result rounded once to float32. Example: betainc(1.0, 1.0, 0.25) is 0.25 and betainc(2.0, 1.0, 0.5) is 0.25.",
+      "doc": "The regularized incomplete beta function I_x(a, b) = integral of t^(a-1) (1-t)^(b-1) from 0 to x, divided by B(a, b), element by element over the broadcast arguments (scipy.special.betainc). NaN for a < 0, b < 0, a = b = 0, an infinite a or b, x outside [0, 1] and NaN; 1 for a = 0 and 0 for b = 0 (the limits). Numerical Recipes' continued fraction on the side of the mean that converges. Float64 (or integer) arguments are computed in float64; float32 arguments use the library's float32 incomplete beta (the one its float32 algorithms evaluate per element), accurate to about 1e-6. Example: betainc(1.0, 1.0, 0.25) is 0.25 and betainc(2.0, 1.0, 0.5) is 0.25.",
       "signature": ["a", "b", "x", "out", "*", "where", "casting"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.special.functions.v1", "operation": 7, "host": "core/special_fn_entry.mojo special_fn_entry_v1", "device": "core/special_fn_entry.mojo special_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 0},
