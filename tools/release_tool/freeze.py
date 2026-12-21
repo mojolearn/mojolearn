@@ -28,8 +28,13 @@ class Freeze:
         # the Go module's tag (made by record, after publication) is refused here, before anything, when the version
         # cannot be one (a v2 needs a new module path)
         go_module_tag(self.version)
-        v = read_versions()
         logs = self.dir / "logs"
+        if not self.commit:
+            # audit w591a: THE SEAL OF THE VERIFY'S DATA FILES (tools/ops/gen_verify_table.py SEAL_MODULE): the index's
+            # sha256 compiled into the front as core/verify_seal.mojo, so the shipped verify refuses tables changed
+            # after the release; committed with the version files (commit_version: src/core/ is the freeze's)
+            run([PY, "tools/ops/gen_verify_table.py", "--seal"], logs / "gen_verify_table_seal.log")
+        v = read_versions()
         # every other place that states the version (each adapter's generated constants, the Rust / Julia / R / C++
         # package manifests): tools/ops/check_versions.py (lane leftovers-tools audit, 2026-12-09)
         if v == {"source": self.version, "manifest": self.version, "adapter": self.version} and \
@@ -43,6 +48,8 @@ class Freeze:
         run([PY, "tools/ops/gen_member_schema.py"], logs / "gen_member_schema.log")
         run([PY, "tools/ops/gen_adapters.py", "--lang", "all"], logs / "gen_adapters.log")
         run([PY, "tools/ops/check_versions.py", "--write"], logs / "check_versions.log")
+        # (audit w591a) sealed again after the schema generators, whose outputs the verify's index is generated from
+        run([PY, "tools/ops/gen_verify_table.py", "--seal"], logs / "gen_verify_table_seal.log")
         v = read_versions()
         if set(v.values()) != {self.version}:
             raise Failed("after the generators the versions say %s" % v)

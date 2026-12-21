@@ -408,6 +408,8 @@ def verify_key_inputs(m, tree: Path, roots: list[tuple[str, str]], closure_of: d
     front_skip = set()
     if capi_split._version_skip_holds(tree):
         front_skip.add(capi_split.KEY_VERSION_MODULE)
+    if capi_split._seal_skip_holds(tree):  # audit w591a: the seal's one word (capi_split KEY_SEAL_MODULE)
+        front_skip.add(capi_split.KEY_SEAL_MODULE)
     front_keyed = walked.get("front", set()) - front_skip
     class_unit = capi_split._class_units(m)
     class_unit.update(capi_split._function_units(m, tree))

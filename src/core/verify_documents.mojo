@@ -70,6 +70,7 @@ from core.verify_types import (
 )
 # the index (lane w591: run-time data, core/verify_data.mojo; was the generated core/verify_table.mojo's constants)
 from core.verify_data import verify_table_schema_hash, verify_index_lane_count, verify_lane_expected
+from core.verify_data import verify_data_digest, verify_data_seal_words  # audit w591a: the provenance's data words
 from core.verify_profiles import outcome_word
 # 2026-12-14: a lane's answer beside its digest outcome, and the answer tamper's run (`verify_tamper_test`)
 from core.verify_profiles import answer_word
@@ -92,7 +93,9 @@ from core.native_json_value import (
 
 comptime _WORDS = "mojolearn verify: "
 comptime EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
-comptime COMMITMENT_FORMAT = "mojolearn.core-verify-commitment.v1"
+#: v2 (audit w591a): the provenance's "verify_data" (the sha256 of the verify index read, which lists every table's)
+#: and "verify_seal" are in the commitment
+comptime COMMITMENT_FORMAT = "mojolearn.core-verify-commitment.v2"
 comptime CHALLENGE_FORMAT = "mojolearn.core-verify-challenge.v1"
 comptime CHECK_FIXTURE_FORMAT = "mojolearn.core-verify-fixtures.v1"
 #: AGENTS.md part 7: the public contract sentence, verbatim
@@ -225,6 +228,10 @@ def _provenance(mut doc: JsonDoc) raises -> Int:
     json_put(doc, node, String("version"), json_add_string(doc, package_version()))
     json_put(doc, node, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
     json_put(doc, node, String("table_schema_hash"), json_add_string(doc, String(verify_table_schema_hash())))
+    # audit w591a: the verify's data files this run read (the index's sha256: it lists every table's) and whether the
+    # release's seal matched them, so evidence of altered tables is not the repository's evidence of the release
+    json_put(doc, node, String("verify_data"), json_add_string(doc, verify_data_digest()))
+    json_put(doc, node, String("verify_seal"), json_add_string(doc, verify_data_seal_words()))
     json_put(doc, node, String("numeric_mode"), json_add_string(doc, member_used_mode_name(MEMBER_ROUTE_MODE)))
     json_put(doc, node, String("mode_code"), json_add_int(doc, MEMBER_ROUTE_MODE))
     json_put(doc, node, String("column"), json_add_string(doc, _column_word()))
@@ -903,7 +910,8 @@ def commitment_of(doc: JsonDoc, root: Int) raises -> String:
     t += "nonce " + json_string(doc, json_member(doc, root, String("nonce"))) + "\n"
     t += "format " + json_string(doc, json_member(doc, root, String("format"))) + "\n"
     var prov: List[String] = [String("version"), String("schema_hash"), String("table_schema_hash"),
-                              String("numeric_mode"), String("column"), String("vendor"), String("platform")]
+                              String("numeric_mode"), String("column"), String("vendor"), String("platform"),
+                              String("verify_data"), String("verify_seal")]
     t += "provenance"
     for k in range(len(prov)):  # small-loop(the provenance words)
         t += " " + prov[k] + "=" + _prov_word(doc, root, prov[k])
@@ -1247,6 +1255,7 @@ def verify_report(as_json: Bool) raises -> String:
         var table_schema = verify_table_schema_hash()
         lines.append(String("verify table of schema ") + String(table_schema) + (String(" (this library's)")
                      if table_schema == SCHEMA_HASH else String(" (NOT this library's: regenerate it)")))
+        lines.append(String("verify tables: ") + verify_data_seal_words() + ", index sha256 " + verify_data_digest())
         lines.append(String(n_backed) + " lanes backed by a recorded reference, " + String(n_owed) + " OWED")
     return _answer(lines, EXIT_VERIFIED, text)
 
@@ -1271,6 +1280,7 @@ def verify_env(as_json: Bool) raises -> String:
         lines.append(String("numeric mode established by: this library's build (one mode per core library)"))
         lines.append(String("verify lanes: ") + String(verify_index_lane_count()) + " (table schema "
             + String(verify_table_schema_hash()) + ")")
+        lines.append(String("verify tables: ") + verify_data_seal_words() + ", index sha256 " + verify_data_digest())
     return _answer(lines, EXIT_VERIFIED, text)
 
 
