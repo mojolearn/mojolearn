@@ -47,6 +47,17 @@
      {"method": "bind_params", "on": "$o", "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}],
       "refusal": {"contains": "not both"}}
    ]},
+  {"name": "w600_parameter_copies_refused",
+   "fixture": "Every language: the arrays parameters() answers are copies; an optimizer bound to exactly those arrays (here the same bytes, W in torch's (2, 3) layout, after a parameters() call noted them) is refused in the core's words, naming module=model, instead of training nothing.",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"method": "parameters", "expect": [{"of": "0.weight", "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}]}, "as": "$o"},
+     {"method": "bind_params", "on": "$o", "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}],
+      "refusal": {"contains": "module=model"}}
+   ]},
   {"name": "w600_per_tensor_gradient_refused",
    "fixture": "A gradient given per tensor in torch's (out, in) shape (2, 3) is refused in words: the bound form takes one flat vector in the model's parameter order (a square layer's (out, in) gradient would otherwise be read transposed).",
    "estimator": "Sequential", "construct": [],

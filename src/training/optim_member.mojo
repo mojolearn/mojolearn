@@ -147,6 +147,8 @@ from training.module_live_params import (
     ModuleLive, module_live_bind, module_live_ready, module_live_view, module_live_done, LIVE_F32_INOUT,
 )
 from core.member_dtypes import member_dtype_bytes  # lane w600a: a gradient vector's item size, cut into views
+# lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
+from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
@@ -3107,6 +3109,27 @@ def _scaler_live_step(slot: _SlotPtr, opt: _SlotPtr, handle: Int, call: _CallPtr
         module_live_done(opt[].live, name)
 
 
+def _refuse_parameter_copies(slot: _SlotPtr, call: _CallPtr) raises:
+    """An optimizer bound to ARRAYS that are exactly the copies a Sequential's parameters() / named_parameters()
+    handed out (sequence/param_copy_registry.mojo: their key over the float32 arrays in order) is refused in words:
+    stepped, they would change nothing in the model (the silent defect of PYTORCH_ALIGNMENT_2026-12-21 S1). The same
+    refusal in every language, here in the core. Once per bind: one pass over the arrays' words."""
+    var arr = _Arrays(call)
+    var J = arr.count
+    if J < 1:
+        return
+    var key = param_copy_key_start()
+    for i in range(J):  # driver-loop: over the parameter arrays (bind, once)
+        if arr.dtype(i) != MEMBER_F32:
+            return  # (refused by the registry's own float32 check)
+        key = param_copy_key_add(key, arr.address(i), 4 * arr.elements(i))
+    if param_copy_seen(key, J):
+        raise Error("TypeError: mojolearn." + optim_kind_name(slot[].kind) + ": these arrays are the copies a "
+            + "Sequential's parameters() handed out; stepping them would not change the model. Construct the "
+            + "optimizer with module=model to train the model's own parameters (Python: give it model.parameters() "
+            + "itself)")
+
+
 def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
     """bind_params(*params, groups=None): for an optimizer constructed with `module` (a Sequential; NEW keeps its
     handle, the construction holds it), the registry over the model's own storage (`_live_bind`; deferred to the
@@ -3114,6 +3137,7 @@ def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
     their counts name its tensors), arrays given as well refused in words; otherwise `_bind` over the caller's arrays,
     as before. Once per bind (the construction's delivered call, or set_params(params=))."""
     if slot[].live.handle == 0:
+        _refuse_parameter_copies(slot, call)
         _bind(slot, call)
         return
     var name = "mojolearn." + optim_kind_name(slot[].kind)
