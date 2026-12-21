@@ -30,10 +30,13 @@ from checks.numerics import ftz, portable_log1pf
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan, canon, key
 from x_prep.blocked import csr_dense_unit
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
+# lane w530-t20: the order-statistic bodies (one each) and the plain-array quantile family's two units
+from x_prep.prims import quantile_lerp, order_median
+from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 57
+comptime SP_N = 59
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -100,6 +103,11 @@ comptime SP_SINH = SP_BASE + 54
 #: dense ranks from the run heads' prefix (below, THE RANKDATA). The last two kinds of the range, after every older one.
 comptime SP_RANKDATA = SP_BASE + 55
 comptime SP_RANKDATA_DENSE = SP_BASE + 56
+#: The plain-array quantile family (lane w530-t20, 2026-12-22; x_prep/order_quantile.mojo): the gather of a permuted
+#: array into contiguous lines, and the quantile / median of each line's sorted run (THE RANK's chunks, scattered).
+#: The last two kinds of the range, after every older one.
+comptime SP_ORDER_GATHER = SP_BASE + 57
+comptime SP_ORDER_QUANTILE = SP_BASE + 58
 #: SP_RANKDATA's method words (scipy's names)
 comptime SP_RD_AVERAGE = 0
 comptime SP_RD_MIN = 1
@@ -261,11 +269,8 @@ def sp_median_pos_unit(t: Int, f: FP, q: IP):
     if m <= 0:
         f.unsafe_store(p(q, 2), _nan())
         return
-    var k = lo + m // 2
-    if m % 2 == 1:
-        st(f, p(q, 2), ld(f, S + k))
-    else:
-        st(f, p(q, 2), mul(add(ld(f, S + k - 1), ld(f, S + k)), Float32(0.5)))
+    # lane w530-t20: x_prep/prims.mojo order_median, the one median body (the same words)
+    st(f, p(q, 2), order_median(f, S + lo, m))
 
 
 def sp_scale_rows_unit(t: Int, f: FP, q: IP):
@@ -757,13 +762,9 @@ def sp_percentiles_unit(t: Int, f: FP, q: IP):
     var hi = min(lo + 1, m - 1)
     var a = ld(f, S + lo)
     var c = ld(f, S + hi)
-    var diff = sub(c, a)
-    var r: Float32
-    if frac >= Float32(0.5):
-        r = sub(c, mul(diff, sub(Float32(1), frac)))
-    else:
-        r = add(a, mul(diff, frac))
-    st(f, p(q, 2) + t, r)
+    # lane w530-t20: x_prep/prims.mojo quantile_lerp, the one interpolation body (one flushed subtraction per edge more
+    # than the branch formed; the same words)
+    st(f, p(q, 2) + t, quantile_lerp(a, c, frac, sub(Float32(1), frac), frac >= Float32(0.5)))
 
 
 def sp_bin_cr_unit(t: Int, f: FP, q: IP):
@@ -1088,11 +1089,8 @@ def sp_seg_median_unit(t: Int, f: FP, q: IP):
         f.unsafe_store(p(q, 4) + t, _nan())
         return
     var S = p(q, 0) + b * d + lo
-    var mid = m // 2
-    if m % 2 == 1:
-        st(f, p(q, 4) + t, ld(f, S + mid))
-    else:
-        st(f, p(q, 4) + t, mul(add(ld(f, S + mid - 1), ld(f, S + mid)), Float32(0.5)))
+    # lane w530-t20: x_prep/prims.mojo order_median, the one median body (the same words)
+    st(f, p(q, 4) + t, order_median(f, S, m))
 
 
 def sp_absdev_unit(t: Int, f: FP, q: IP):
@@ -1786,3 +1784,8 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_rankdata_unit(t, f, q)
     comptime if OP == SP_RANKDATA_DENSE:
         sp_rankdata_dense_unit(t, f, q)
+    # lane w530-t20: the plain-array quantile family (x_prep/order_quantile.mojo), the last two kinds, after every older one
+    comptime if OP == SP_ORDER_GATHER:
+        sp_order_gather_unit(t, f, q)
+    comptime if OP == SP_ORDER_QUANTILE:
+        sp_order_quantile_unit(t, f, q)
