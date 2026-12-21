@@ -27,8 +27,12 @@ from survival.cox import (
     cox_risk, cox_score_residuals, cholesky, chol_inverse, tri_count, tri_index, stable_by_code, identity_ids,
     narrow_ids,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
-    cox_eta_back_body, cox_predict_body, cox_predict_at_body,
+    cox_eta_back_body, cox_predict_body, cox_predict_at_body, cox_lifelines_order, cox_martingale_body,
+    cox_row_times_body, cox_sch_scatter_body, cox_lflag_body, cox_resid_take_body, COX_RESID_MARTINGALE,
+    COX_RESID_DEVIANCE, COX_RESID_SCORE, COX_RESID_SCHOENFELD, COX_RESID_SCALED_SCHOENFELD, COX_RESID_DELTA_BETA,
+    COX_RESID_TABLE_COLUMNS,
 )
+from survival.cox_tv_diag import cox_schoenfeld_on
 from survival.logrank import logrank_zv_host
 from survival.km import km_fit_z, km_at, km_sorted, km_table_rows, km_entry_exhausted, KM_TABLE_COLUMNS
 from std.memory import unsafe_memcpy
@@ -51,6 +55,9 @@ comptime RUN_KM_AT = 8
 #: CauseSpecificCoxFitter): [op, count, count CoxFitRequest field lists]. The device column uploads the shared inputs
 #: (x, t, w, the codes, the entry times) once and only each fit's events per fit
 comptime RUN_COX_FIT_MANY = 9
+#: task T17: CoxPHFitter.compute_residuals (lifelines' six kinds, survival/cox.mojo COX_RESID_*): `CoxResidRequest`.
+#: The device column's body is survival/cox_resid_device.mojo (the GPU image's entry dispatches it before `run_device`)
+comptime RUN_COX_RESID = 10
 
 #: KmFitRequest's scalar outputs
 comptime KM_OUT_ROWS = 0
@@ -400,6 +407,128 @@ struct CoxPredictRequest(Copyable, Movable):
         q.out = r.int()
         q.width = r.int()
         return q^
+
+
+struct CoxResidRequest(Copyable, Movable):
+    """CoxPHFitter.compute_residuals (task T17): the data (caller row order, the fit's admission: x n x p, durations,
+    events 0 / 1, weights, the fitted strata codes, entry times), the kind (survival/cox.mojo COX_RESID_*), the fitted
+    model's words (norm_mean_, norm_std_, params_, variance_matrix_ p x p, n_events_ for the scaled Schoenfeld
+    residuals, the baseline times and cumulative hazard nb x k) and the outputs the member owns: `out` (n x cols words,
+    cols = COX_RESID_TABLE_COLUMNS for martingale / deviance, else p), `out_index` (n words: each output row's caller
+    row), `out_rows` (one word: the number of output rows, the events for a Schoenfeld kind)."""
+    var n: Int
+    var p: Int
+    var k: Int
+    var has_strata: Bool
+    var ties: Int
+    var kind: Int
+    var x: Int
+    var t: Int
+    var e: Int
+    var w: Int
+    var codes: Int
+    var has_entry: Bool
+    var entry: Int
+    var mean: Int
+    var std: Int
+    var params: Int
+    var variance: Int
+    var scale_events: Int
+    var base_t: Int
+    var nb: Int
+    var cumulative: Int
+    var out: Int
+    var out_index: Int
+    var out_rows: Int
+
+    def __init__(out self):
+        self.n = 0
+        self.p = 0
+        self.k = 1
+        self.has_strata = False
+        self.ties = 0
+        self.kind = 0
+        self.x = 0
+        self.t = 0
+        self.e = 0
+        self.w = 0
+        self.codes = 0
+        self.has_entry = False
+        self.entry = 0
+        self.mean = 0
+        self.std = 0
+        self.params = 0
+        self.variance = 0
+        self.scale_events = 0
+        self.base_t = 0
+        self.nb = 0
+        self.cumulative = 0
+        self.out = 0
+        self.out_index = 0
+        self.out_rows = 0
+
+    def write(self) -> Words:
+        var w = Words(RUN_COX_RESID)
+        w.put(self.n)
+        w.put(self.p)
+        w.put(self.k)
+        w.putb(self.has_strata)
+        w.put(self.ties)
+        w.put(self.kind)
+        w.put(self.x)
+        w.put(self.t)
+        w.put(self.e)
+        w.put(self.w)
+        w.put(self.codes)
+        w.putb(self.has_entry)
+        w.put(self.entry)
+        w.put(self.mean)
+        w.put(self.std)
+        w.put(self.params)
+        w.put(self.variance)
+        w.put(self.scale_events)
+        w.put(self.base_t)
+        w.put(self.nb)
+        w.put(self.cumulative)
+        w.put(self.out)
+        w.put(self.out_index)
+        w.put(self.out_rows)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> CoxResidRequest:
+        var q = CoxResidRequest()
+        q.n = r.int()
+        q.p = r.int()
+        q.k = r.int()
+        q.has_strata = r.flag()
+        q.ties = r.int()
+        q.kind = r.int()
+        q.x = r.int()
+        q.t = r.int()
+        q.e = r.int()
+        q.w = r.int()
+        q.codes = r.int()
+        q.has_entry = r.flag()
+        q.entry = r.int()
+        q.mean = r.int()
+        q.std = r.int()
+        q.params = r.int()
+        q.variance = r.int()
+        q.scale_events = r.int()
+        q.base_t = r.int()
+        q.nb = r.int()
+        q.cumulative = r.int()
+        q.out = r.int()
+        q.out_index = r.int()
+        q.out_rows = r.int()
+        if q.kind < COX_RESID_MARTINGALE or q.kind > COX_RESID_DELTA_BETA:
+            raise Error("RuntimeError: survival request: unknown residual kind " + String(q.kind))
+        return q^
+
+    def cols(self) -> Int:
+        """The output table's width: lifelines' three columns for martingale / deviance, else one per covariate."""
+        return COX_RESID_TABLE_COLUMNS if self.kind <= COX_RESID_DEVIANCE else self.p
 
 
 struct MetricRequest(Copyable, Movable):
@@ -1060,6 +1189,167 @@ def cox_predict_host(r: CoxPredictRequest):
     _ = at_list^
 
 
+def _copy_words(src: F64P, count: Int) -> List[Float64]:
+    """A p- or p x p-sized copy of a fitted model's words (the state's own list)."""
+    var out = List[Float64](length=max(count, 1), fill=0.0)
+    for i in range(count):  # small-loop(p or p x p words of the fitted model)
+        out[i] = src[i]
+    return out^
+
+
+def _resid_take(r: CoxResidRequest, lpos: List[Int32], picked: List[Int32], has_pick: Bool, order: List[Int32],
+                full: List[Float64], cols: Int) -> Int:
+    """The output table in lifelines' order L (`cox_resid_take_body`, the device column's body) over row tasks: every
+    row of L, or the picked positions (the event rows of a Schoenfeld kind). Writes the row count; returns it."""
+    var rows = (len(picked) - 1) if has_pick else r.n
+    var lp = ip(Int(lpos.unsafe_ptr()))
+    var pk = ip(Int(picked.unsafe_ptr()))
+    var op = ip(Int(order.unsafe_ptr()))
+    var fw = wp(Int(full.unsafe_ptr()))
+    var dst = wp(r.out)
+    var idx = wp(r.out_index)
+    var units = tasks_for(rows, rows * cols)
+    var chunk = host_predict_chunk(rows, units)
+
+    def take(unit: Int) {imm rows, imm chunk, imm pk, imm has_pick, imm lp, imm op, imm fw, imm cols, imm dst,
+                         imm idx}:
+        for o in range(unit * chunk, min((unit + 1) * chunk, rows)):  # this task's output rows
+            cox_resid_take_body(o, pk, has_pick, lp, op, fw, cols, dst, idx)
+
+    if rows > 0:
+        host_parallelize(take, units)
+    fp(r.out_rows)[0] = Float64(rows)
+    _ = len(lpos)
+    _ = len(picked)
+    _ = len(order)
+    _ = len(full)
+    return rows
+
+
+def cox_resid_host(r: CoxResidRequest) raises:
+    """RUN of CoxPHFitter.compute_residuals on the host column (survival/cox_resid_device.mojo `cox_resid_device`
+    step for step). The fit's rows are prepared once (`cox_prepare` with the fitted norm_mean_ / norm_std_, the
+    request's strata codes and entry times); beta = params * std. Martingale / deviance: one body per sorted row
+    (`cox_martingale_body`) over the fitted baseline. Score: `cox_score_residuals` at beta (the robust variance's
+    residuals: lifelines' row form, weighted, standardized units). delta_beta: those times diag(std) V
+    (`cox_row_times_body`, lifelines' scaled variance). Schoenfeld kinds: `cox_schoenfeld_on` (the fit's step words at
+    beta; the scaled ones n_events_ V r, no shift: lifelines'), placed by caller row. Then every kind's table in
+    lifelines' order L (`cox_lifelines_order`), the event rows only for the Schoenfeld kinds. PARALLEL: rows (or events,
+    or output rows) over the host workers; the p-sized scaled variance is the one host loop."""
+    var n = r.n
+    var p = r.p
+    var kind = r.kind
+    var cols = r.cols()
+    var mean = _copy_words(fp(r.mean), p)
+    var std = _copy_words(fp(r.std), p)
+    var params = _copy_words(fp(r.params), p)
+    var variance = _copy_words(fp(r.variance), p * p)
+    var beta = List[Float64](length=max(p, 1), fill=0.0)
+    for j in range(p):  # small-loop(p: the standardized coefficients)
+        beta[j] = mul(params[j], std[j])
+    var d = cox_prepare(fp(r.x), fp(r.t), fp(r.e), fp(r.w), I32P(unsafe_from_address=r.codes), r.has_strata,
+                        fp(r.entry), r.has_entry, n, p, r.k, mean.copy(), std.copy())
+    var full = List[Float64](length=max(n * cols, 1), fill=0.0)
+    var fw = wp(Int(full.unsafe_ptr()))
+    var none = List[Int32](length=1, fill=Int32(0))
+    var units = tasks_for(n, n * max(cols, p))
+    var chunk = host_predict_chunk(n, units)
+    if kind == COX_RESID_MARTINGALE or kind == COX_RESID_DEVIANCE:
+        var op = ip(Int(d.order.unsafe_ptr()))
+        var xs = wp(Int(d.x.unsafe_ptr()))
+        var bw = wp(Int(beta.unsafe_ptr()))
+        var ts = wp(Int(d.t.unsafe_ptr()))
+        var es = wp(Int(d.e.unsafe_ptr()))
+        var st = ip(Int(d.stratum.unsafe_ptr()))
+        var ens = wp(Int(d.en.unsafe_ptr()))
+        var bt = wp(r.base_t)
+        var cum = wp(r.cumulative)
+        var nb = r.nb
+        var k = r.k
+        var deviance = kind == COX_RESID_DEVIANCE
+        var entry = r.has_entry
+
+        def mart(unit: Int) {imm n, imm chunk, imm op, imm xs, imm bw, imm p, imm ts, imm es, imm st, imm ens, imm bt,
+                             imm nb, imm cum, imm k, imm fw, imm deviance, imm entry}:
+            for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+                if deviance:
+                    if entry:
+                        cox_martingale_body[True, True](q, op, xs, bw, p, ts, es, st, ens, bt, nb, cum, k, fw)
+                    else:
+                        cox_martingale_body[True, False](q, op, xs, bw, p, ts, es, st, ens, bt, nb, cum, k, fw)
+                elif entry:
+                    cox_martingale_body[False, True](q, op, xs, bw, p, ts, es, st, ens, bt, nb, cum, k, fw)
+                else:
+                    cox_martingale_body[False, False](q, op, xs, bw, p, ts, es, st, ens, bt, nb, cum, k, fw)
+
+        host_parallelize(mart, units)
+        var lpos = cox_lifelines_order(d)
+        _ = _resid_take(r, lpos, none, False, d.order, full, cols)
+    elif kind == COX_RESID_SCORE or kind == COX_RESID_DELTA_BETA:
+        var risk = cox_risk(d, beta)
+        var res = cox_score_residuals(d, risk)
+        if kind == COX_RESID_SCORE:
+            swap(full, res)
+        else:
+            # lifelines' scaled variance V * tile(std, (p, 1)).T: entry (k, j) is V[k, j] std[k] (p x p, host)
+            var sv = List[Float64](length=max(p * p, 1), fill=0.0)
+            for a in range(p):  # small-loop(p x p: the scaled variance)
+                for c in range(p):
+                    sv[a * p + c] = mul(variance[a * p + c], std[a])
+            var rsp = wp(Int(res.unsafe_ptr()))
+            var svp = wp(Int(sv.unsafe_ptr()))
+            fw = wp(Int(full.unsafe_ptr()))
+
+            def times(unit: Int) {imm n, imm chunk, imm rsp, imm svp, imm fw, imm p}:
+                for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+                    cox_row_times_body(i, rsp, svp, fw, p)
+
+            host_parallelize(times, units)
+            _ = len(sv)
+        var lpos = cox_lifelines_order(d)
+        _ = _resid_take(r, lpos, none, False, d.order, full, cols)
+        _ = len(res)
+        _ = risk^
+    else:
+        var steps = HostCoxSteps(d^)
+        var zeros = List[Float64](length=max(p, 1), fill=0.0)
+        var sch = cox_schoenfeld_on(steps, n, p, std, params, zeros, variance, r.ties, r.scale_events)
+        var e_count = sch.count
+        var src = wp(Int(sch.residuals.unsafe_ptr())) if kind == COX_RESID_SCHOENFELD else wp(
+            Int(sch.scaled.unsafe_ptr()))
+        var pk = ip(Int(sch.picked.unsafe_ptr()))
+        var op = ip(Int(steps.d.order.unsafe_ptr()))
+        var e_units = tasks_for(e_count, e_count * p)
+        var e_chunk = host_predict_chunk(e_count, e_units)
+
+        def scatter(unit: Int) {imm e_count, imm e_chunk, imm n, imm p, imm pk, imm op, imm src, imm fw}:
+            for q in range(unit * e_chunk, min((unit + 1) * e_chunk, e_count)):  # this task's events
+                cox_sch_scatter_body(q, n, p, pk, op, src, fw)
+
+        if e_count > 0:
+            host_parallelize(scatter, e_units)
+        var lpos = cox_lifelines_order(steps.d)
+        var flags = List[Int8](length=max(n, 1), fill=Int8(0))
+        var flp = bp(Int(flags.unsafe_ptr()))
+        var lp = ip(Int(lpos.unsafe_ptr()))
+        var es = wp(Int(steps.d.e.unsafe_ptr()))
+
+        def mark(unit: Int) {imm n, imm chunk, imm lp, imm es, imm flp}:
+            for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's positions of L
+                cox_lflag_body(q, lp, es, flp)
+
+        host_parallelize(mark, units)
+        var picked = flag_starts32(I8P(unsafe_from_address=Int(flags.unsafe_ptr())), n)
+        _ = _resid_take(r, lpos, picked, True, steps.d.order, full, cols)
+        _ = len(zeros)
+        _ = len(flags)
+        _ = sch^
+        _ = steps^
+    _ = len(none)
+    _ = len(beta)
+    _ = len(full)
+
+
 def _negated(src: F64P, n: Int) -> List[Float64]:
     var out = List[Float64](length=n, fill=0.0)
     var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
@@ -1135,6 +1425,8 @@ def run_host(address: Int, count: Int) raises:
                 raise error^
     elif op == RUN_COX_PREDICT:
         cox_predict_host(CoxPredictRequest.read(reader))
+    elif op == RUN_COX_RESID:
+        cox_resid_host(CoxResidRequest.read(reader))
     elif op == RUN_PAIRS or op == RUN_AUC or op == RUN_BRIER:
         metric_host(MetricRequest.read(op, reader))
     elif op == RUN_LOGRANK:
