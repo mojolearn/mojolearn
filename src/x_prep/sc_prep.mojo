@@ -35,10 +35,20 @@ from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
 # lane w550-a1: the special functions' element (the one body of special.<name>), FunctionTransformer's named functions
 from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
+# audit w550-a1a: the Session's one-argument element bodies (THE NAMED FUNCTIONS below): the import family's unary
+# kinds (abs, floor, ceil, round, sin, cos, sign, reciprocal, gelu, silu, leaky_relu, elu, hard_sigmoid, hard_swish,
+# clip, pow_scalar, logical_not) and the tape's unary ops (relu, sigmoid, tanh, exp, log, sqrt); both modules are
+# declared leaves of the autograd stack (tools/ops/layering.json), so the prep family links their bodies directly
+from autograd.import_ops import (
+    imp_unary_value, IMP_GELU_ERF, IMP_SILU, IMP_LEAKY_RELU, IMP_ELU, IMP_HARD_SIGMOID, IMP_HARD_SWISH, IMP_CLIP,
+    IMP_ABS, IMP_FLOOR, IMP_CEIL, IMP_ROUND, IMP_SIN, IMP_COS, IMP_SIGN, IMP_RECIPROCAL, IMP_NOT, IMP_POW_SCALAR,
+)
+from autograd.ops import _unary as nn_unary_value, RELU as NN_RELU, SQRT as NN_SQRT
+from checks.numerics import identical_div
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 82
+comptime SP_N = 83
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -118,6 +128,9 @@ comptime SP_FUNC_BASE = SP_BASE + 59
 comptime SP_FUNC_CODES = SPECIAL_END
 comptime SP_ROWS_STRIDED = SP_FUNC_BASE + SP_FUNC_CODES
 comptime SP_CLOSE = SP_ROWS_STRIDED + 1
+#: audit w550-a1a: the Session's element bodies as ONE kind (THE NAMED FUNCTIONS: the function a run-time word, as the
+#: tape's own unary kernels read it, `op_imp_unary_fwd`); the last kind of the range
+comptime SP_FUNC_NN = SP_CLOSE + 1
 #: SP_RANKDATA's method words (scipy's names)
 comptime SP_RD_AVERAGE = 0
 comptime SP_RD_MIN = 1
@@ -413,6 +426,101 @@ def sp_func_unit[CODE: Int](t: Int, f: FP, q: IP):
         f.unsafe_store(p(q, 1) + t, sp_value_f32[CODE](f.unsafe_load(p(q, 0) + t), Float32(0)))
     else:
         f.unsafe_store(p(q, 1) + t, canonical_nan())
+
+
+# THE SESSION'S ELEMENTS (audit w550-a1a): FunctionTransformer's function word above the special functions' codes names
+# one of the Session's one-argument element bodies, the bodies `Session.<name>` runs on every vendor and the host:
+#   FT_IMP_BASE + k   the import family's unary kind k (autograd/import_ops.mojo `imp_unary_value`, IMP_*), with its
+#                     two float words (alpha / beta, min / max, the exponent; `ft_words`)
+#   FT_TAPE_BASE + j  the tape's unary op RELU + j (autograd/ops.mojo `_unary`: relu, sigmoid, tanh, exp, log, sqrt)
+#   FT_SQUARE         NumPy's square, x * x (the prep units' own product, `mul`)
+# The function is ONE run-time word every unit of the stage reads (uniform: no unit takes another branch than its
+# neighbours), as the tape's unary kernel reads its kind (`op_imp_unary_fwd`); the special codes keep their own kinds.
+comptime FT_IMP_BASE = 32
+comptime FT_TAPE_BASE = 64
+comptime FT_SQUARE = 80
+#: every function word is below this (the member's admission bound)
+comptime FT_CODES = 81
+#: kw_args' key bits (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`: each key's bit in the mask word; alpha, min
+#: and exponent fill the first float word, beta and max the second)
+comptime FT_KEY_ALPHA = 1
+comptime FT_KEY_BETA = 2
+comptime FT_KEY_MIN = 4
+comptime FT_KEY_MAX = 8
+comptime FT_KEY_EXPONENT = 16
+
+
+def ft_code_known(code: Int) -> Bool:
+    """Whether `code` is a function word of FunctionTransformer (0 the identity; a one-argument special code; a Session
+    element above). Host side, once per construction."""
+    if code == 0:
+        return True
+    if code > 0 and code < SPECIAL_END:
+        return sp_arity(code) == 1
+    if code == FT_IMP_BASE + IMP_GELU_ERF or code == FT_IMP_BASE + IMP_SILU or code == FT_IMP_BASE + IMP_NOT:
+        return True
+    if code >= FT_IMP_BASE + IMP_LEAKY_RELU and code <= FT_IMP_BASE + IMP_RECIPROCAL:
+        return True
+    if code == FT_IMP_BASE + IMP_POW_SCALAR:
+        return True
+    if code >= FT_TAPE_BASE and code <= FT_TAPE_BASE + (NN_SQRT - NN_RELU):
+        return True
+    return code == FT_SQUARE
+
+
+def ft_keys_taken(code: Int) -> Int:
+    """The kw_args key bits function `code` takes (the Session method's own float parameters, by their names)."""
+    if code == FT_IMP_BASE + IMP_LEAKY_RELU or code == FT_IMP_BASE + IMP_ELU:
+        return FT_KEY_ALPHA
+    if code == FT_IMP_BASE + IMP_HARD_SIGMOID:
+        return FT_KEY_ALPHA | FT_KEY_BETA
+    if code == FT_IMP_BASE + IMP_CLIP:
+        return FT_KEY_MIN | FT_KEY_MAX
+    if code == FT_IMP_BASE + IMP_POW_SCALAR:
+        return FT_KEY_EXPONENT
+    return 0
+
+
+def ft_words(code: Int, mask: Int, a: Float64, b: Float64) raises -> Tuple[Float64, Float64]:
+    """The two float words of function `code` from kw_args (`mask` its key bits, `a` / `b` its two given words): each
+    keyword not given takes the Session method's default (leaky_relu alpha 0.01, elu alpha 1.0, hard_sigmoid alpha 0.2
+    and beta 0.5, clip min / max None: no bound; hard_swish's fixed 1/6 and 1/2, ONNX HardSwish). pow_scalar's exponent
+    has no default. Host side, once per call (a few compares)."""
+    var x = a
+    var y = b
+    if code == FT_IMP_BASE + IMP_LEAKY_RELU:
+        x = a if (mask & FT_KEY_ALPHA) != 0 else 0.01
+    elif code == FT_IMP_BASE + IMP_ELU:
+        x = a if (mask & FT_KEY_ALPHA) != 0 else 1.0
+    elif code == FT_IMP_BASE + IMP_HARD_SIGMOID:
+        x = a if (mask & FT_KEY_ALPHA) != 0 else 0.2
+        y = b if (mask & FT_KEY_BETA) != 0 else 0.5
+    elif code == FT_IMP_BASE + IMP_HARD_SWISH:
+        x = Float64(identical_div(Float32(1), Float32(6)))
+        y = 0.5
+    elif code == FT_IMP_BASE + IMP_CLIP:
+        x = a if (mask & FT_KEY_MIN) != 0 else -Float64.MAX
+        y = b if (mask & FT_KEY_MAX) != 0 else Float64.MAX
+        if x > y:
+            raise Error("ValueError: FunctionTransformer: clip needs kw_args min <= max")
+    elif code == FT_IMP_BASE + IMP_POW_SCALAR and (mask & FT_KEY_EXPONENT) == 0:
+        raise Error("TypeError: FunctionTransformer: pow_scalar needs its exponent: pass kw_args={'exponent': value}")
+    return (x, y)
+
+
+def sp_func_nn_unit(t: Int, f: FP, q: IP):
+    """q = [X, OUT, CODE, W]; t = value. OUT = the Session element of function word CODE (THE SESSION'S ELEMENTS) of
+    X's word, its two float words at W (ld: the arena's words as the stage put them)."""
+    var code = p(q, 2)
+    var x = f.unsafe_load(p(q, 0) + t)
+    var y: Float32
+    if code >= FT_TAPE_BASE and code < FT_SQUARE:
+        y = nn_unary_value(NN_RELU + (code - FT_TAPE_BASE), x, Float32(1))
+    elif code == FT_SQUARE:
+        y = mul(x, x)
+    else:
+        y = imp_unary_value(code - FT_IMP_BASE, x, ld(f, p(q, 3)), ld(f, p(q, 3) + 1))
+    f.unsafe_store(p(q, 1) + t, y)
 
 
 def sp_rows_strided_unit(t: Int, f: FP, q: IP):
@@ -1864,3 +1972,5 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_rows_strided_unit(t, f, q)
     comptime if OP == SP_CLOSE:
         sp_close_unit(t, f, q)
+    comptime if OP == SP_FUNC_NN:
+        sp_func_nn_unit(t, f, q)  # audit w550-a1a: the Session's element bodies
