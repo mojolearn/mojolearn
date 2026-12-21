@@ -82,7 +82,7 @@ comptime _MetaP = MutPointer[Int64, MutAnyOrigin]
 
 
 @always_inline
-def _offset(t: Int, mode: Int, which: Int, meta: _MetaP) -> Int:
+def _sp_offset(t: Int, mode: Int, which: Int, meta: _MetaP) -> Int:
     """The element of argument `which` read for result element t (module note, Care)."""
     if mode == _SAME:
         return t
@@ -101,19 +101,19 @@ def _offset(t: Int, mode: Int, which: Int, meta: _MetaP) -> Int:
 
 
 @always_inline
-def _element[OP: Int, D: DType](t: Int, x0: MutPointer[Scalar[D], MutAnyOrigin], x1: MutPointer[Scalar[D], MutAnyOrigin],
+def _sp_element[OP: Int, D: DType](t: Int, x0: MutPointer[Scalar[D], MutAnyOrigin], x1: MutPointer[Scalar[D], MutAnyOrigin],
                                 x2: MutPointer[Scalar[D], MutAnyOrigin], dst: MutPointer[Scalar[D], MutAnyOrigin],
                                 m0: Int, m1: Int, m2: Int, meta: _MetaP):
     """Result element t of operation OP: its arguments read, the one element word (core/special_values.mojo), the
     word stored. The host loop and the kernel both call this."""
     comptime arity = sp_arity(OP)
-    var a = x0[_offset(t, m0, 0, meta)]
+    var a = x0[_sp_offset(t, m0, 0, meta)]
     var b = Scalar[D](0)
     var c = Scalar[D](0)
     comptime if arity >= 2:
-        b = x1[_offset(t, m1, 1, meta)]
+        b = x1[_sp_offset(t, m1, 1, meta)]
     comptime if arity >= 3:
-        c = x2[_offset(t, m2, 2, meta)]
+        c = x2[_sp_offset(t, m2, 2, meta)]
     comptime if D == DType.float32:
         dst[t] = rebind[Scalar[D]](sp_value_f32[OP](rebind[Float32](a), rebind[Float32](b), rebind[Float32](c)))
     else:
@@ -127,7 +127,7 @@ def special_kernel[OP: Int, D: DType](x0: MutPointer[Scalar[D], MutAnyOrigin], x
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while t < Int(n):
-        _element[OP, D](t, x0, x1, x2, dst, Int(m0), Int(m1), Int(m2), meta)
+        _sp_element[OP, D](t, x0, x1, x2, dst, Int(m0), Int(m1), Int(m2), meta)
         t += stride
 
 
@@ -291,7 +291,7 @@ def _run_host[OP: Int, D: DType](plan: _Plan, dst: Int):
         var pd = MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=dst)
         var mp = _MetaP(unsafe_from_address=meta)
         for t in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's result elements
-            _element[OP, D](t, p0, p1, p2, pd, m0, m1, m2, mp)
+            _sp_element[OP, D](t, p0, p1, p2, pd, m0, m1, m2, mp)
 
     host_parallelize(task, units)
     _ = len(plan.meta)  # read through its address by the tasks: named again past the split

@@ -204,25 +204,25 @@ comptime _LOG2 = bitcast[DType.uint64](Float64(0.6931471805599453))
 
 
 @always_inline
-def _hi(w: D64) -> Int:
+def _sd_hi(w: D64) -> Int:
     """The high 32 bits of the word (fdlibm's `__HI`), an integer: no arithmetic on a double."""
     return Int((w >> 32) & UInt64(0xFFFFFFFF))
 
 
 @always_inline
-def _horner(r: D64, z: D64, c: D64) -> D64:
+def _sd_horner(r: D64, z: D64, c: D64) -> D64:
     """c + z r: one Horner step, the product pinned."""
     return dadd(c, dmul(z, r))
 
 
 @always_inline
-def _is_integer(x: D64) -> Bool:
+def _sd_is_integer(x: D64) -> Bool:
     """A finite word that is a whole number (dfloor is exact)."""
     return deq(dfloor(x), x)
 
 
 @always_inline
-def _is_inf(x: D64) -> Bool:
+def _sd_is_inf(x: D64) -> Bool:
     return dabs(x) == D64_INF
 
 
@@ -230,39 +230,39 @@ def _is_inf(x: D64) -> Bool:
 def _erf_pq_small(z: D64) -> D64:
     """y = pp(z) / qq(z) of fdlibm's |x| < 0.84375 branch."""
     var r = _PP4
-    r = _horner(r, z, _PP3)
-    r = _horner(r, z, _PP2)
-    r = _horner(r, z, _PP1)
-    r = _horner(r, z, _PP0)
+    r = _sd_horner(r, z, _PP3)
+    r = _sd_horner(r, z, _PP2)
+    r = _sd_horner(r, z, _PP1)
+    r = _sd_horner(r, z, _PP0)
     var s = _QQ5
-    s = _horner(s, z, _QQ4)
-    s = _horner(s, z, _QQ3)
-    s = _horner(s, z, _QQ2)
-    s = _horner(s, z, _QQ1)
-    s = _horner(s, z, D64_ONE)
+    s = _sd_horner(s, z, _QQ4)
+    s = _sd_horner(s, z, _QQ3)
+    s = _sd_horner(s, z, _QQ2)
+    s = _sd_horner(s, z, _QQ1)
+    s = _sd_horner(s, z, D64_ONE)
     return ddiv(r, s)
 
 
 @always_inline
 def _erf_p_mid(s: D64) -> D64:
     var p = _PA6
-    p = _horner(p, s, _PA5)
-    p = _horner(p, s, _PA4)
-    p = _horner(p, s, _PA3)
-    p = _horner(p, s, _PA2)
-    p = _horner(p, s, _PA1)
-    return _horner(p, s, _PA0)
+    p = _sd_horner(p, s, _PA5)
+    p = _sd_horner(p, s, _PA4)
+    p = _sd_horner(p, s, _PA3)
+    p = _sd_horner(p, s, _PA2)
+    p = _sd_horner(p, s, _PA1)
+    return _sd_horner(p, s, _PA0)
 
 
 @always_inline
 def _erf_q_mid(s: D64) -> D64:
     var q = _QA6
-    q = _horner(q, s, _QA5)
-    q = _horner(q, s, _QA4)
-    q = _horner(q, s, _QA3)
-    q = _horner(q, s, _QA2)
-    q = _horner(q, s, _QA1)
-    return _horner(q, s, D64_ONE)
+    q = _sd_horner(q, s, _QA5)
+    q = _sd_horner(q, s, _QA4)
+    q = _sd_horner(q, s, _QA3)
+    q = _sd_horner(q, s, _QA2)
+    q = _sd_horner(q, s, _QA1)
+    return _sd_horner(q, s, D64_ONE)
 
 
 @always_inline
@@ -274,38 +274,38 @@ def _erf_tail_exp(ax: D64, ix: Int, split: Int) -> D64:
     var q: D64
     if ix < split:
         r = _RA7
-        r = _horner(r, s, _RA6)
-        r = _horner(r, s, _RA5)
-        r = _horner(r, s, _RA4)
-        r = _horner(r, s, _RA3)
-        r = _horner(r, s, _RA2)
-        r = _horner(r, s, _RA1)
-        r = _horner(r, s, _RA0)
+        r = _sd_horner(r, s, _RA6)
+        r = _sd_horner(r, s, _RA5)
+        r = _sd_horner(r, s, _RA4)
+        r = _sd_horner(r, s, _RA3)
+        r = _sd_horner(r, s, _RA2)
+        r = _sd_horner(r, s, _RA1)
+        r = _sd_horner(r, s, _RA0)
         q = _SA8
-        q = _horner(q, s, _SA7)
-        q = _horner(q, s, _SA6)
-        q = _horner(q, s, _SA5)
-        q = _horner(q, s, _SA4)
-        q = _horner(q, s, _SA3)
-        q = _horner(q, s, _SA2)
-        q = _horner(q, s, _SA1)
-        q = _horner(q, s, D64_ONE)
+        q = _sd_horner(q, s, _SA7)
+        q = _sd_horner(q, s, _SA6)
+        q = _sd_horner(q, s, _SA5)
+        q = _sd_horner(q, s, _SA4)
+        q = _sd_horner(q, s, _SA3)
+        q = _sd_horner(q, s, _SA2)
+        q = _sd_horner(q, s, _SA1)
+        q = _sd_horner(q, s, D64_ONE)
     else:
         r = _RB6
-        r = _horner(r, s, _RB5)
-        r = _horner(r, s, _RB4)
-        r = _horner(r, s, _RB3)
-        r = _horner(r, s, _RB2)
-        r = _horner(r, s, _RB1)
-        r = _horner(r, s, _RB0)
+        r = _sd_horner(r, s, _RB5)
+        r = _sd_horner(r, s, _RB4)
+        r = _sd_horner(r, s, _RB3)
+        r = _sd_horner(r, s, _RB2)
+        r = _sd_horner(r, s, _RB1)
+        r = _sd_horner(r, s, _RB0)
         q = _SB7
-        q = _horner(q, s, _SB6)
-        q = _horner(q, s, _SB5)
-        q = _horner(q, s, _SB4)
-        q = _horner(q, s, _SB3)
-        q = _horner(q, s, _SB2)
-        q = _horner(q, s, _SB1)
-        q = _horner(q, s, D64_ONE)
+        q = _sd_horner(q, s, _SB6)
+        q = _sd_horner(q, s, _SB5)
+        q = _sd_horner(q, s, _SB4)
+        q = _sd_horner(q, s, _SB3)
+        q = _sd_horner(q, s, _SB2)
+        q = _sd_horner(q, s, _SB1)
+        q = _sd_horner(q, s, D64_ONE)
     var z = ax & UInt64(0xFFFFFFFF00000000)
     return dmul(dexp(dsub(dmul(dneg(z), z), _C0P5625)), dexp(dadd(dmul(dsub(z, ax), dadd(z, ax)), ddiv(r, q))))
 
@@ -318,7 +318,7 @@ def sd_erf(x: D64) -> D64:
     """erf(x) (fdlibm s_erf.c `erf`): +-1 at +-inf, NaN for NaN."""
     if disnan(x):
         return D64_NAN
-    var hx = _hi(x)
+    var hx = _sd_hi(x)
     var negative = (hx >> 31) != 0
     var ix = hx & 0x7FFFFFFF
     if ix >= 0x7FF00000:
@@ -352,7 +352,7 @@ def sd_erfc(x: D64) -> D64:
     `erfc64`, statement for statement): 0 at +inf, 2 at -inf, NaN for NaN."""
     if disnan(x):
         return D64_NAN
-    var hx = _hi(x)
+    var hx = _sd_hi(x)
     var negative = (hx >> 31) != 0
     var ix = hx & 0x7FFFFFFF
     if ix >= 0x7FF00000:
@@ -389,16 +389,16 @@ def sd_ndtr(x: D64) -> D64:
 
 
 @always_inline
-def _h8(c0: D64, c1: D64, c2: D64, c3: D64, c4: D64, c5: D64, c6: D64, c7: D64, z: D64) -> D64:
+def _sd_h8(c0: D64, c1: D64, c2: D64, c3: D64, c4: D64, c5: D64, c6: D64, c7: D64, z: D64) -> D64:
     """c0 + z (c1 + z (... + z c7)), innermost first."""
     var r = c7
-    r = _horner(r, z, c6)
-    r = _horner(r, z, c5)
-    r = _horner(r, z, c4)
-    r = _horner(r, z, c3)
-    r = _horner(r, z, c2)
-    r = _horner(r, z, c1)
-    return _horner(r, z, c0)
+    r = _sd_horner(r, z, c6)
+    r = _sd_horner(r, z, c5)
+    r = _sd_horner(r, z, c4)
+    r = _sd_horner(r, z, c3)
+    r = _sd_horner(r, z, c2)
+    r = _sd_horner(r, z, c1)
+    return _sd_horner(r, z, c0)
 
 
 @always_inline
@@ -414,8 +414,8 @@ def sd_ndtri(p: D64) -> D64:
     var q = dsub(p, D64_HALF)
     if dle(dabs(q), _P425):
         var r = dsub(_P180625, dmul(q, q))
-        var num = dmul(_h8(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7, r), q)
-        var den = _h8(D64_ONE, _B1, _B2, _B3, _B4, _B5, _B6, _B7, r)
+        var num = dmul(_sd_h8(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7, r), q)
+        var den = _sd_h8(D64_ONE, _B1, _B2, _B3, _B4, _B5, _B6, _B7, r)
         return dadd(D64_ZERO, ddiv(num, den))
     var r = p if dle(q, D64_ZERO) else dsub(D64_ONE, p)
     r = dsqrt(dneg(dlog(r)))
@@ -423,12 +423,12 @@ def sd_ndtri(p: D64) -> D64:
     var den: D64
     if dle(r, _FIVE):
         r = dsub(r, _P1_6)
-        num = _h8(_C0, _C1, _C2, _C3, _C4, _C5, _C6, _C7, r)
-        den = _h8(D64_ONE, _D1, _D2, _D3, _D4, _D5, _D6, _D7, r)
+        num = _sd_h8(_C0, _C1, _C2, _C3, _C4, _C5, _C6, _C7, r)
+        den = _sd_h8(D64_ONE, _D1, _D2, _D3, _D4, _D5, _D6, _D7, r)
     else:
         r = dsub(r, _FIVE)
-        num = _h8(_E0, _E1, _E2, _E3, _E4, _E5, _E6, _E7, r)
-        den = _h8(D64_ONE, _F1, _F2, _F3, _F4, _F5, _F6, _F7, r)
+        num = _sd_h8(_E0, _E1, _E2, _E3, _E4, _E5, _E6, _E7, r)
+        den = _sd_h8(D64_ONE, _F1, _F2, _F3, _F4, _F5, _F6, _F7, r)
     var x = ddiv(num, den)
     if dlt(q, D64_ZERO):
         x = dneg(x)
@@ -444,11 +444,11 @@ def sd_gammaln(x: D64) -> D64:
     log(pi) - log|sin(pi x)| - log Gamma(1 - x); +inf at 0, the negative integers and +-inf; NaN for NaN."""
     if disnan(x):
         return D64_NAN
-    if _is_inf(x):
+    if _sd_is_inf(x):
         return D64_INF
     if dgt(x, D64_ZERO):
         return dlgamma(x)
-    if _is_integer(x):
+    if _sd_is_integer(x):
         return D64_INF
     var s = dabs(dsinpi(x))
     return dsub(dsub(_LOG_PI, dlog(s)), dlgamma(dsub(D64_ONE, x)))
@@ -486,11 +486,11 @@ def sd_digamma(x: D64) -> D64:
         return D64_NAN
     if deq(x, D64_ZERO):
         return D64_INF if (x >> 63) != 0 else D64_NEG_INF
-    if _is_inf(x):
+    if _sd_is_inf(x):
         return D64_NAN if dlt(x, D64_ZERO) else D64_INF
     if dgt(x, D64_ZERO):
         return _psi_pos(x)
-    if _is_integer(x):
+    if _sd_is_integer(x):
         return D64_NAN
     var cot = ddiv(dcospi(x), dsinpi(x))
     return dsub(_psi_pos(dsub(D64_ONE, x)), dmul(D64_PI, cot))
@@ -580,9 +580,9 @@ def sd_gammainc(a: D64, x: D64) -> D64:
         return D64_NAN
     if deq(a, D64_ZERO):
         return D64_ONE if dgt(x, D64_ZERO) else D64_NAN
-    if _is_inf(x):
-        return D64_NAN if _is_inf(a) else D64_ONE
-    if _is_inf(a):
+    if _sd_is_inf(x):
+        return D64_NAN if _sd_is_inf(a) else D64_ONE
+    if _sd_is_inf(a):
         return D64_ZERO
     return sd_gamma_p_core(a, x)
 
@@ -595,9 +595,9 @@ def sd_gammaincc(a: D64, x: D64) -> D64:
         return D64_NAN
     if deq(a, D64_ZERO):
         return D64_ZERO if dgt(x, D64_ZERO) else D64_NAN
-    if _is_inf(x):
-        return D64_NAN if _is_inf(a) else D64_ZERO
-    if _is_inf(a):
+    if _sd_is_inf(x):
+        return D64_NAN if _sd_is_inf(a) else D64_ZERO
+    if _sd_is_inf(a):
         return D64_ONE
     return sd_gamma_q_core(a, x)
 
@@ -666,7 +666,7 @@ def sd_betainc(a: D64, b: D64, x: D64) -> D64:
     """The regularized incomplete beta I_x(a, b) (SciPy's `betainc`): NaN for NaN, a < 0, b < 0, a = b = 0, an
     infinite a or b, or x outside [0, 1]; 1 for a = 0, 0 for b = 0 (the limits); 0 at x = 0 and 1 at x = 1."""
     if (disnan(a) or disnan(b) or disnan(x) or dlt(a, D64_ZERO) or dlt(b, D64_ZERO) or dlt(x, D64_ZERO)
-            or dgt(x, D64_ONE) or _is_inf(a) or _is_inf(b)):
+            or dgt(x, D64_ONE) or _sd_is_inf(a) or _sd_is_inf(b)):
         return D64_NAN
     if deq(a, D64_ZERO):
         return D64_NAN if deq(b, D64_ZERO) else D64_ONE
@@ -735,7 +735,7 @@ def sd_betaincinv(a: D64, b: D64, y: D64) -> D64:
     """x with betainc(a, b, x) = y (SciPy's `betaincinv`): NaN for NaN, a < 0, b < 0, a = b = 0, an infinite a or
     b, or y outside [0, 1]; 0 at y = 0, 1 at y = 1; 0 for a = 0 and 1 for b = 0 (the degenerate limits)."""
     if (disnan(a) or disnan(b) or disnan(y) or dlt(a, D64_ZERO) or dlt(b, D64_ZERO) or dlt(y, D64_ZERO)
-            or dgt(y, D64_ONE) or _is_inf(a) or _is_inf(b)):
+            or dgt(y, D64_ONE) or _sd_is_inf(a) or _sd_is_inf(b)):
         return D64_NAN
     if deq(a, D64_ZERO):
         return D64_NAN if deq(b, D64_ZERO) else D64_ZERO
@@ -878,7 +878,7 @@ def sd_i0(x: D64) -> D64:
     even; +inf at +-inf, NaN for NaN."""
     if disnan(x):
         return D64_NAN
-    if _is_inf(x):
+    if _sd_is_inf(x):
         return D64_INF
     return dbessel_i0(dabs(x))
 
@@ -886,7 +886,7 @@ def sd_i0(x: D64) -> D64:
 @always_inline
 def sd_sinpi(x: D64) -> D64:
     """sin(pi x) with the exact reduction (core/d64_math.mojo `dsinpi`): NaN for NaN and +-inf."""
-    if disnan(x) or _is_inf(x):
+    if disnan(x) or _sd_is_inf(x):
         return D64_NAN
     return dsinpi(x)
 
@@ -894,7 +894,7 @@ def sd_sinpi(x: D64) -> D64:
 @always_inline
 def sd_cospi(x: D64) -> D64:
     """cos(pi x) with the exact reduction (core/d64_math.mojo `dcospi`): NaN for NaN and +-inf."""
-    if disnan(x) or _is_inf(x):
+    if disnan(x) or _sd_is_inf(x):
         return D64_NAN
     return dcospi(x)
 
