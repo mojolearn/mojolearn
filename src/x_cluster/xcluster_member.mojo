@@ -1704,6 +1704,20 @@ def _bgmm_block_at(index: Int) raises -> Int:
     return MEMBER_BLOCK_SCALARS if index == _BGMM_BLOCKS else _BLOCK_LABELS
 
 
+def _bgmm_walk(slot: _Slot) -> Int:
+    """The BayesianGaussianMixture save walk's count: the sixteen mixture blocks, the scalars, the labels, then (lane
+    w530-t11b, task T11) lower_bounds_ when the fit kept it, so a loaded model answers it (and GaussianMixture's
+    option route, whose walk is this state's)."""
+    return _BGMM_BLOCKS + 2 + (1 if len(slot[].lower_bounds) > 0 else 0)
+
+
+def _bgmm_walk_at(slot: _Slot, index: Int) raises -> Int:
+    """`_bgmm_block_at` with lower_bounds_ as the walk's last index when kept (lane w530-t11b)."""
+    if index == _BGMM_BLOCKS + 2 and _bgmm_walk(slot) > index:
+        return _BLOCK_BGMM_LOWER_BOUNDS
+    return _bgmm_block_at(index)
+
+
 def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
     if block >= _BLOCK_BGMM and block < _BLOCK_BGMM + _BGMM_BLOCKS:
         var j = block - _BLOCK_BGMM
@@ -1732,15 +1746,15 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
         mixture_precisions(factors.data, factors.rows * factors.cols, Int(w[1]), slot[].features, Int(w[2]),
                            slot[].precisions_full)
         call[].dst = MemberMatrix(Int(slot[].precisions_full.unsafe_ptr()), factors.rows, factors.cols)
-    elif block == _BLOCK_BGMM_LOWER_BOUNDS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # w520-s2-audit: lower_bounds_, as the fit kept them
+    elif block == _BLOCK_BGMM_LOWER_BOUNDS:
+        # w520-s2-audit: lower_bounds_, as the fit kept them; lane w530-t11b: also the save walk's last block
         if len(slot[].lower_bounds) == 0 and Int(slot[].scalars[1]) > 0:
             raise Error("AttributeError: 'BayesianGaussianMixture' object has no attribute 'lower_bounds_'")
         call[].dst = MemberMatrix(Int(slot[].lower_bounds.unsafe_ptr()), 1, len(slot[].lower_bounds), MEMBER_F64)
     else:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _BGMM_BLOCKS + 2
+    call[].out_cols = _bgmm_walk(slot)
 
 
 def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
@@ -1828,7 +1842,7 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
 def _bgmm_import(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        block = _bgmm_block_at(block)
+        block = _BLOCK_BGMM_LOWER_BOUNDS if block == _BGMM_BLOCKS + 2 else _bgmm_block_at(block)
     if len(slot[].mixture) != _BGMM_BLOCKS:
         slot[].fitted = False
         slot[].mixture = List[List[Float32]]()
@@ -1853,6 +1867,9 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
             slot[].scalars[i] = source[i]
     elif block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
+    elif block == _BLOCK_BGMM_LOWER_BOUNDS:
+        # lane w530-t11b: the saved lower_bounds_ (float64 1 x n_iter_), the walk's last block
+        slot[].lower_bounds = walk_take_f64(call[].x, "BayesianGaussianMixture", "lower_bounds_")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
@@ -2615,7 +2632,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if kind == _KIND_BGMM:
         if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-            block = _bgmm_block_at(block)
+            block = _bgmm_walk_at(slot, block)
         _bgmm_export(slot, call, block)
         return
     if kind == _KIND_OPTICS:
