@@ -31,6 +31,10 @@ from x_decomp.qr_sliced import QS_ROWS
 from x_decomp.device import DevExec
 from x_decomp.host_qr import fast_qr_factor
 from x_decomp.host import HostExec
+# lane w530-t13: the rotation polar against linalg.polar's SVD form
+from x_decomp.kit import Kit, mat_from
+from x_decomp.rotation import polar
+from x_decomp.pls import thin_svd
 
 
 def tie_matrix(n: Int) -> List[Float32]:
@@ -382,4 +386,33 @@ def run_checks() raises:
     _ = nv^
     if abs(Float64(no[0]) - 0.7937253933193772) > 1e-6:
         raise Error("x_decomp dense_check: norm([0.1, 0.2, 0.3, 0.7]) is " + String(no[0]) + ", not sqrt(0.63)")
+    # ---- lane w530-t13: FactorAnalysis's rotation polar (x_decomp/rotation.mojo `polar`: U V^T through the
+    # eigen-decomposition of A^T A, a departure from linalg.polar's SVD body kept for its loop until an A/B decides)
+    # agrees with the SVD form (pls.mojo `thin_svd`, then U Vt) on a square well-conditioned matrix, to 1e-4, and its
+    # singular-value sum with the SVD's
+    var pn = 6
+    var pw = List[Float32](capacity=pn * pn)
+    var pst = UInt64(171)
+    for i in range(pn):
+        for j in range(pn):
+            pw.append((Float32(4) if i == j else Float32(0)) + lcg_unit(pst) * Float32(2) - Float32(1))
+    var kp = Kit[HostExec]()
+    var pa = mat_from(ptr(pw), pn, pn)
+    var rot_sum = Float64(0)
+    var rot = polar(kp, pa, rot_sum)
+    var pu = kp.zeros(0, 0)
+    var ps = kp.zeros(0, 0)
+    var pvt = kp.zeros(0, 0)
+    thin_svd(kp, pa, pn, True, pu, ps, pvt)
+    var by_svd = kp.mm(pu, pvt, False, False)
+    _ = pw^
+    var worst = Float64(0)
+    for i in range(pn * pn):
+        worst = max(worst, abs(Float64(rot.d[i]) - Float64(by_svd.d[i])))
+    var svd_sum = Float64(0)
+    for i in range(pn):
+        svd_sum += Float64(ps.d[i])
+    if worst > 1e-4 or abs(rot_sum - svd_sum) > 1e-4 * svd_sum:
+        raise Error("x_decomp dense_check: the rotation polar departs from linalg.polar's SVD form by " + String(worst)
+                    + " (sums " + String(rot_sum) + " and " + String(svd_sum) + ")")
     print("PASS x_decomp dense_check")
