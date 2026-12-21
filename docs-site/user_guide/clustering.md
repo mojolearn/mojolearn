@@ -51,6 +51,28 @@ proba = gmm.predict_proba(X[:5])
 print(gmm.bic(X))
 ```
 
+## A tree of merges
+
+`AgglomerativeClustering` merges the two closest clusters until the count you ask for is left.
+`mojolearn.cluster.hierarchy` has SciPy's functions for the whole tree: `linkage` builds the linkage matrix `Z`
+from observations or from a condensed distance matrix, and `fcluster`, `cophenet`, `leaves_list` and `inconsistent`
+read it. Both run the same merge loop, and every merge breaks a tie the same way on the CPU and every GPU: the
+closest pair, the lowest row then the lowest column.
+
+```python
+from mojolearn.cluster import hierarchy
+
+Z = hierarchy.linkage(X[:500], method="ward")
+labels = hierarchy.fcluster(Z, t=4, criterion="maxclust")
+order = hierarchy.leaves_list(Z)
+
+agg = mojolearn.AgglomerativeClustering(n_clusters=4, compute_distances=True).fit(X[:500])
+print(agg.linkage_matrix_.shape)  # (499, 4), ready for a dendrogram
+```
+
+The methods are `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`. The distances are
+float32, so a merge height can differ from SciPy's float64 one in its last digits.
+
 ## Communities in a graph
 
 `Leiden` and `Louvain` take a symmetric weighted adjacency matrix (dense, scipy.sparse, or an
