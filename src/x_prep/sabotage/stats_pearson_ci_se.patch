@@ -1,12 +1,12 @@
-diff --git a/x_prep/stats_measures_entry.mojo b/x_prep/stats_measures_entry.mojo
---- a/x_prep/stats_measures_entry.mojo
-+++ b/x_prep/stats_measures_entry.mojo
-@@ -766,7 +766,7 @@
-     if not dgt(n, dfrom_int(3)):
-         return (dneg(D64_ONE), D64_ONE)
-     var zr = dmul(D64_HALF, dlog(ddiv(dadd(D64_ONE, r), dsub(D64_ONE, r))))
--    var se = dsqrt(ddiv(D64_ONE, dsub(n, dfrom_int(3))))
-+    var se = dsqrt(ddiv(D64_ONE, dsub(n, dfrom_int(2))))  # SABOTAGE stats-pearson-ci-se (lane w530-t14): Fisher's standard error over n - 2 (pearsonr_confidence_interval's bounds move), both columns
-     if alt == D_TAIL_LESS:
-         var h = sd_ndtri(level)
-         return (dneg(D64_ONE), _tanh(dadd(zr, dmul(h, se))))
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -344,7 +344,7 @@
+     var hi = D64_ONE
+     if dgt(nn, dfrom_int(3)):
+         var zr = dmul(D64_HALF, dlog(ddiv(dadd(D64_ONE, r), dsub(D64_ONE, r))))
+-        var se = dsqrt(ddiv(D64_ONE, dsub(nn, dfrom_int(3))))
++        var se = dsqrt(ddiv(D64_ONE, dsub(nn, dfrom_int(2))))  # SABOTAGE stats-pearson-ci-se (lane w530-t14): the standard error over n - 2 (pearsonr_confidence_interval moves), both columns
+         if alt == D_TAIL_LESS:
+             hi = _tanh(dadd(zr, dmul(sd_ndtri(level), se)))
+         elif alt == D_TAIL_GREATER:
