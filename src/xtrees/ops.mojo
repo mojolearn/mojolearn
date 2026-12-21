@@ -38,6 +38,8 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
 """
 from std.sys.compile import is_defined
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
+from core.d64_words import dw, dv
+from core.special_d64 import sd_logit, sd_softplus  # lane w530-t1: the one logit and softplus
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
 
 #: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
@@ -891,11 +893,11 @@ def transpose_f32(
 
 # ------------------------------------------------------ wrappers' helpers
 def logit(x: MutPointer[Float64, MutUntrackedOrigin], n: Int):
-    """In place: x = log(x / (1 - x)) (shap `links.logit`), one IEEE division
-    and the pinned binary64 log."""
+    """In place: x = log(x / (1 - x)) (shap `links.logit`): the product's one logit (core/special_d64.mojo `sd_logit`,
+    the public `special.logit` body; lane w530-t1: was the quotient's log here, bits change)."""
     for i in range(n):
         var v = x[unsafe_offset=i]
-        x[unsafe_offset=i] = identical_log64(v / (1.0 - v))
+        x[unsafe_offset=i] = dv(sd_logit(dw(v)))
 
 
 def normalize_rows(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: Int):
@@ -929,10 +931,11 @@ def scatter(
 
 @always_inline
 def _log1pexp(x: Float64) -> Float64:
-    """log(1 + exp(x)) without overflow: x + log(1 + exp(-x)) for x >= 0."""
-    if x >= 0.0:
-        return x + identical_log64(1.0 + identical_exp64(-x))
-    return identical_log64(1.0 + identical_exp64(x))
+    """log(1 + exp(x)) without overflow: the product's one softplus (core/special_d64.mojo `sd_softplus`, the public
+    `special.softplus` body: x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Lane w530-t1 (2026-12-20): was
+    log(1 + exp(..)) here and in its device twin (xtrees/ops_device_boost.mojo), which rounded 1 + exp(..) first;
+    bits change for Platt scaling on every column together."""
+    return dv(sd_softplus(dw(x)))
 
 
 @always_inline
