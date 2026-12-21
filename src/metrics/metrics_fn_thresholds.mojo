@@ -194,11 +194,11 @@ def _dict_keys(a: FnWords, q: FnWords) -> List[String]:
         for b in range(nbytes):  # small-loop(the key text's bytes: a parameter, once per call)
             bytes.append(kp[b])
         keys = String(StringSlice(unsafe_from_utf8=Span(bytes)))
-    var out = List[String]()
+    var named = List[String]()
     var parts = keys.split(chr(31))
     for k in range(q[FI_K]):  # small-loop(metric_params' keys, once per call)
-        out.append(String(parts[k]) if k < len(parts) else String(""))
-    return out^
+        named.append(String(parts[k]) if k < len(parts) else String(""))
+    return named^
 
 
 def _metric_name(code: Int) -> String:
