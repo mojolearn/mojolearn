@@ -30,8 +30,9 @@ partial_dependence REQUEST: addresses 0 X, 2 sample_weight, 4 percentiles (two f
 average (n_outputs x the grid's extents) and / or individual (n_outputs x n_samples x the grid's extents).
 
 THE DRAWS (random_state, `seed_of_none`'s splitter group for None: a new seed per call, as scikit-learn's): the rows of
-max_samples and each repeat's permutation come from this library's counter stream (core/philox.mojo), not NumPy's: the
-importances differ from scikit-learn's for the same seed, and are the same on every column. method='recursion' (and
+max_samples and each repeat's permutation are RandomStream's permutations (ensemble/meta_more_run.mojo
+`stream_permutation`, the one permutation body): Mojolearn's own stream, the same values on the CPU and every GPU for
+one seed; it does not reproduce NumPy's numbers, so the importances differ from scikit-learn's for the same seed. method='recursion' (and
 'auto' where scikit-learn would pick it) is not served: 'auto' is 'brute' here, 'recursion' is refused in words naming
 'brute'; custom_values and feature_names are refused unless None (features are column numbers).
 
@@ -42,7 +43,6 @@ from std.builtin.sort import sort
 from core.d64_words import dsqrt64
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
-from core.philox import uniform_double_host
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import fn_text, field_bytes, field_vector, field_matrix
@@ -65,6 +65,8 @@ from model_selection.msel_scorer_call import (
     MselScorerPrepared, msel_scorer_prepare, msel_scorer_answer, msel_scorer_value_of,
 )
 from ensemble.meta_more_run import linspace, isclose, mquantile
+# audit w550-a7a: the draws are RandomStream's one permutation body (was a second sort-by-uniform permutation here)
+from ensemble.meta_more_run import stream_permutation, MORE_STREAM_ROWS, MORE_STREAM_REPEAT
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -84,24 +86,6 @@ def _seed(q: _IntP) raises -> UInt64:
             raise Error("ValueError: random_state must be None or a non-negative native integer")
         return UInt64(fn_word_int(q, 19))
     return seed_of_none(SEED_NONE_SPLITTER, String(""))
-
-
-def _drawn_order(seed: UInt64, stream: Int, n: Int) -> List[Int32]:
-    """0 .. n-1 in the order of one uniform draw each (ties by position) from the counter stream `stream` of the
-    seed: a uniform permutation, the same on every column."""
-    var u = uniform_double_host(seed, UInt64(stream), 1, n, 0.0, 1.0)
-    var order = List[Int32](capacity=max(n, 1))
-    for i in range(n):  # native data loop (the row numbers)
-        order.append(Int32(i))
-    var u_at = Int(u.unsafe_ptr())
-
-    def drawn_first(a: Int32, b: Int32) {imm u_at} -> Bool:
-        var w = _F64P(unsafe_from_address=u_at)
-        return w[Int(a)] < w[Int(b)] or (w[Int(a)] == w[Int(b)] and a < b)
-
-    sort(Span(unsafe_ptr=order.unsafe_ptr(), length=n), drawn_first)
-    _ = len(u)  # read by the comparator through its address
-    return order^
 
 
 def _gather_f32_rows(src: Int, rows: List[Int32], width: Int) -> List[Float32]:
@@ -213,7 +197,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     # THE ROWS: max_samples' draw (without replacement, in draw order) or every row
     var rows = List[Int32]()
     if m < n:
-        var order = _drawn_order(seed, 0, n)
+        var order = stream_permutation(seed, UInt64(MORE_STREAM_ROWS), n)
         for i in range(m):  # native data loop (the drawn rows)
             rows.append(order[i])
     else:
@@ -240,7 +224,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     for i in range(m):  # native data loop (the identity)
         current.append(Int32(i))
     for r in range(repeats):  # driver-loop: over the repeats (one permutation each)
-        var shuffle = _drawn_order(seed, 1 + r, m)
+        var shuffle = stream_permutation(seed, UInt64(MORE_STREAM_REPEAT + r), m)
         var nxt = List[Int32](capacity=m)
         for i in range(m):  # native data loop (the permutation applied)
             nxt.append(current[Int(shuffle[i])])
@@ -254,16 +238,18 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
         pos_at.append(Int(positions[r].unsafe_ptr()))
     var pos_list = Int(pos_at.unsafe_ptr())
     var xs_at = Int(xs.unsafe_ptr())
+    # THE BASELINE is scored on every row of X, y and sample_weight (scikit-learn's `baseline_score = _weights_scorer(
+    # scorer, estimator, X, y, sample_weight)` before any draw: audit w550-a7a, it was scored on max_samples' rows)
     if own:
-        var baseline = _own_scores(estimator, xs_at, 1, m, d, ys_bytes, y_dtype, y_cols, w_at)[0]
+        var baseline = _own_scores(estimator, x, 1, n, d, y, y_dtype, y_cols, weights)[0]
         var first = 0
         var per = max(1, min(blocks, _BATCH_WORDS // max(m * d, 1)))
         while first < blocks:  # driver-loop: over the batches of blocks (their builds; one score call per block)
             var count = min(per, blocks - first)
             var stacked = List[Float32](length=max(count * m * d, 1), fill=0.0)
             _build_blocks(Int(stacked.unsafe_ptr()), xs_at, pos_list, first, count, m, d, repeats)
-            var scores = _own_scores(estimator, Int(stacked.unsafe_ptr()), count, m, d, ys_bytes, y_dtype, y_cols,
-                                     w_at)
+            var scores = _own_scores(estimator, Int(stacked.unsafe_ptr()), count, m, d, Int(ys_bytes.unsafe_ptr()),
+                                     y_dtype, y_cols, w_at)
             for bi in range(count):  # driver-loop: over the batch's blocks (one importance each)
                 importances[first + bi] = baseline - scores[bi]
             _ = len(stacked)
@@ -271,7 +257,15 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     else:
         var prepared = msel_scorer_prepare(handle, named, estimator, m, y_cols, w_at)
         var ys_at = Int(ys32.unsafe_ptr())
-        var baseline = _named_scores(prepared, estimator, xs_at, 1, m, d, ys_at)[0]
+        var baseline = Float64(0.0)
+        if m == n:
+            baseline = _named_scores(prepared, estimator, xs_at, 1, m, d, ys_at)[0]
+        else:
+            var whole = msel_scorer_prepare(handle, named, estimator, n, y_cols, weights)
+            var y32 = List[Float32](length=max(n * y_cols, 1), fill=0.0)
+            member_convert(y, y_dtype, y_cols, Int(y32.unsafe_ptr()), MEMBER_F32, n, y_cols, False)
+            baseline = _named_scores(whole, estimator, x, 1, n, d, Int(y32.unsafe_ptr()))[0]
+            _ = len(y32)  # read by the metric through its address
         var first = 0
         var per = max(1, min(blocks, _BATCH_WORDS // max(m * d, 1)))
         while first < blocks:  # driver-loop: over the batches of blocks (one estimator call each)
@@ -333,16 +327,17 @@ def _build_blocks(stacked: Int, xs_at: Int, pos_list: Int, b0: Int, count: Int, 
         host_parallelize(build, count)
 
 
-def _own_scores(estimator: Int, x: Int, count: Int, m: Int, d: Int, ys_bytes: List[UInt8], y_dtype: Int, y_cols: Int,
+def _own_scores(estimator: Int, x: Int, count: Int, m: Int, d: Int, ys_at: Int, y_dtype: Int, y_cols: Int,
                 w_at: Int) raises -> List[Float64]:
     """The estimator's own score (scoring=None and a score that is no accuracy or R^2) of each of `count` blocks of m
-    rows stacked at `x`: the C library's score call per block (y as given, its labels coded by the call)."""
+    rows stacked at `x`: the C library's score call per block (y, m rows of `y_dtype` at `ys_at`, as given, its labels
+    coded by the call)."""
     var out = List[Float64](capacity=count)
     var entry = member_state_find(estimator)
     for b in range(count):  # driver-loop: over the blocks (the estimator's own score, one call each)
         var ask = MemberCall(entry[].plan.route, entry[].state)
         ask.x = MemberMatrix(x + b * m * d * 4, m, d, MEMBER_F32)
-        ask.y = MemberMatrix(Int(ys_bytes.unsafe_ptr()), m, y_cols, y_dtype)
+        ask.y = MemberMatrix(ys_at, m, y_cols, y_dtype)
         if w_at != 0:
             ask.weights = MemberMatrix(w_at, m, 1, MEMBER_F32)
         ask.flags = 0

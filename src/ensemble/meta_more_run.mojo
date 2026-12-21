@@ -25,7 +25,9 @@ their rows over the host's cores (`host_parallelize`); the candidate stages (thr
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.philox import uniform_double_host
+from randstreams.stream import (
+    RandStream, rs_stream, rs_uniform_at, rs_permutation_half, rs_permutation_walk, RS_MAX_PERMUTATION,
+)  # audit w550-a7a: RandomStream's one body of every draw (a declared leaf of tools/ops/layering.json)
 from std.math import isnan, floor
 from std.builtin.sort import sort
 
@@ -201,16 +203,50 @@ def argmax_rows_f64(src: Int, n: Int, k: Int, dst: Int):
 # ------------------------------------------------------------ OutputCodeClassifier
 
 
+#: THE STREAMS of the more kinds' random choices (audit w550-a7a): each is the random stream of RandomStream (the
+#: counter stream of randstreams/stream.mojo `rs_stream(seed, stream)`, one body with RandomStream.random /
+#: .permutation), keyed by the seed word of random_state; the stream number keeps one consumer's draws apart from
+#: another's. Mojolearn's own stream, the same values on the CPU and every GPU for one seed; not NumPy's numbers.
+comptime MORE_STREAM_CODE_BOOK = 0
+comptime MORE_STREAM_CHAIN_ORDER = 1
+comptime MORE_STREAM_ROWS = 2          # permutation_importance: max_samples' rows
+comptime MORE_STREAM_REPEAT = 3        # permutation_importance: repeat r's shuffle is stream MORE_STREAM_REPEAT + r
+
+
+def stream_permutation(seed: UInt64, stream: UInt64, n: Int) raises -> List[Int32]:
+    """RandomStream(seed).permutation(n) of stream `stream`: element u is the one permutation body's
+    (randstreams/stream.mojo `rs_permutation_walk`, what RandomStream.permutation runs on either column), the elements
+    over the host's cores. n in [1, 2**32]."""
+    if n < 1 or UInt64(n) > RS_MAX_PERMUTATION:
+        raise Error("ValueError: randstreams: a permutation needs 1 <= n <= 2**32, got " + String(n))
+    var s = rs_stream(seed, stream)
+    var h = rs_permutation_half(UInt64(n))
+    var nn = UInt64(n)
+    var dst = List[Int32](length=n, fill=Int32(0))
+    var dst_at = Int(dst.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(n, n * 16), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(t: Int) {imm s, imm h, imm nn, imm n, imm dst_at, imm chunk}:
+        var p = _I32P(unsafe_from_address=dst_at)
+        for u in range(t * chunk, min((t + 1) * chunk, n)):  # native data loop (this task's elements)
+            p[u] = Int32(Int(rs_permutation_walk(s, nn, h, UInt64(u))))
+
+    host_parallelize(task, tasks)
+    return dst^
+
+
 def ecoc_code_book(seed: Int, k: Int, m: Int, decision: Bool) -> List[Float64]:
-    """scikit-learn's code book (multiclass.py OutputCodeClassifier.fit): k x m uniform draws in [0, 1), row-major,
-    each above 0.5 the code 1, every other -1 for a base with decision_function, else 0. The draws are this library's
-    counter stream (core/philox.mojo `uniform_double_host` from the seed), not NumPy's RandomState: the book differs
-    from scikit-learn's for the same random_state, and is the same on every column."""
-    var u = uniform_double_host(UInt64(seed), UInt64(0), 1, k * m, 0.0, 1.0)
+    """scikit-learn's code book (multiclass.py OutputCodeClassifier.fit: `random_state.uniform(size=(n_classes,
+    code_size_))`, then `> 0.5`): k x m uniform draws in [0, 1), row-major, each above 0.5 the code 1, every other -1
+    for a base with decision_function, else 0. The draws are RandomStream's (`rs_uniform_at` of stream
+    MORE_STREAM_CODE_BOOK of the seed): Mojolearn's own stream, the same values on the CPU and every GPU for one seed;
+    it does not reproduce NumPy's numbers, so the book differs from scikit-learn's for the same random_state."""
+    var s = rs_stream(UInt64(seed), UInt64(MORE_STREAM_CODE_BOOK))
     var low = -1.0 if decision else 0.0
     var book = List[Float64](capacity=k * m)
     for i in range(k * m):  # small-loop(the book's words, once per fit: k * code_size of them)
-        book.append(1.0 if u[i] > 0.5 else low)
+        book.append(1.0 if rs_uniform_at(s, UInt64(i), Float32(0.0), Float32(1.0)) > Float32(0.5) else low)
     return book^
 
 
@@ -247,21 +283,14 @@ def ecoc_nearest(scores: Int, n: Int, m: Int, book: List[Float64], k: Int, dst: 
 # ------------------------------------------------------------ the chains
 
 
-def chain_random_order(seed: Int, t: Int) -> List[Int]:
-    """order='random' (`random_state.permutation(Y.shape[1])`): the outputs sorted by one uniform draw each (ties by
-    position), this library's counter stream from the seed: a permutation of 0 .. t-1, not NumPy's."""
-    var u = uniform_double_host(UInt64(seed), UInt64(1), 1, t, 0.0, 1.0)
+def chain_random_order(seed: Int, t: Int) raises -> List[Int]:
+    """order='random' (`random_state.permutation(Y.shape[1])`): RandomStream's permutation of 0 .. t-1
+    (`stream_permutation`, stream MORE_STREAM_CHAIN_ORDER of the seed): Mojolearn's own stream, the same values on the
+    CPU and every GPU for one seed; it does not reproduce NumPy's numbers."""
+    var drawn = stream_permutation(UInt64(seed), UInt64(MORE_STREAM_CHAIN_ORDER), t)
     var order = List[Int](capacity=t)
     for j in range(t):  # small-loop(the outputs, once per fit)
-        order.append(j)
-    var u_at = Int(u.unsafe_ptr())
-
-    def drawn_first(a: Int, b: Int) {imm u_at} -> Bool:
-        var w = _F64P(unsafe_from_address=u_at)
-        return w[a] < w[b] or (w[a] == w[b] and a < b)
-
-    sort(Span(unsafe_ptr=order.unsafe_ptr(), length=t), drawn_first)
-    _ = len(u)  # read by the comparator through its address
+        order.append(Int(drawn[j]))
     return order^
 
 
