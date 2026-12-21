@@ -281,11 +281,10 @@ def fcluster_run[O: ClusterOps](
     var n = tree.n
     var m = n - 1
     if criterion == FCLUSTER_MAXCLUST or criterion == FCLUSTER_MAXCLUST_MONOCRIT:
-        var wanted = Int(t)
-        if t != t or wanted < 1:
+        if not (t >= 1.0):  # NaN, or below one cluster (SciPy reads out of bounds there)
             raise Error("ValueError: mojolearn fcluster: t is the most flat clusters for criterion 'maxclust' and "
                         + "'maxclust_monocrit' and must be at least 1, got " + String(t))
-        if wanted >= n:
+        if t >= Float64(n):
             # SciPy's own first answer: every observation its own cluster
             var own = List[Int32](capacity=n)
             for i in range(n):  # small-loop(n labels, once per call)
