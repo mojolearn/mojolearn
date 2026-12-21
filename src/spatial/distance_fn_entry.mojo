@@ -41,7 +41,7 @@ THE REQUEST (descriptor; every word borrowed until return):
   ints (DISTANCE_FN_INTS = 36): 0 m (rows of X), 1 d (columns of X), 2 n (rows of Y; 0 absent), 3 e (columns of Y),
     4 metric (distance_cells.mojo PD_*; PD_PRECOMPUTED -1), 5 squared, 6 axis, 7 force (0 'no', 1 'tomatrix',
     2 'tovector'), 8 checks, 9 X's rank, 10..17 X's extents, 18 ensure_all_finite (0 False, 1 True, 2 'allow-nan'),
-    19 X's dtype code (core/member_dtypes.mojo), 20 p given (1) or None (0), 21 n_jobs (accepted, read by nothing),
+    19 X's dtype code (core/member_dtypes.mojo), 20 p given (1) or None (0), 21 missing_values given (1) or its NaN,
     22 working_memory given, 23 out's rank, 24..31 out's extents, 32 Y's dtype code, 33 metric_kwargs' count,
     34 metric_kwargs' key bytes, 35 reduce_func given (refused)
   floats (DISTANCE_FN_FLOATS = 4): 0 p, 1 missing_values, 2 working_memory (MiB), 3 unused
@@ -137,6 +137,7 @@ comptime _I_EXT = 10
 comptime _I_FINITE = 18
 comptime _I_XDTYPE = 19
 comptime _I_PGIVEN = 20
+comptime _I_MVGIVEN = 21
 comptime _I_WMGIVEN = 22
 comptime _I_ORANK = 23
 comptime _I_OEXT = 24
@@ -725,7 +726,7 @@ def _prepare[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, mut pl: _Plan, mut h
     pl.n = n if has_y else m
     pl.k = k
     pl.scale = Float32(1.0)
-    pl.mv = Float32(f[_F_MV]) if op == DISTANCE_FN_NAN_EUCLIDEAN else pd_nan()
+    pl.mv = Float32(f[_F_MV]) if (op == DISTANCE_FN_NAN_EUCLIDEAN and q[_I_MVGIVEN] != 0) else pd_nan()
     pl.mv_is_nan = pl.mv != pl.mv
     # scikit-learn's own cosine_distances (and pairwise_distances' 'cosine', which is it) give a zero row distance 1;
     # SciPy's metrics answer NaN for their undefined cases
@@ -734,6 +735,12 @@ def _prepare[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, mut pl: _Plan, mut h
     var w = a[_A_W]
     if w != 0 and not pd_metric_takes_weights(metric):
         raise Error("TypeError: " + who + ": metric '" + _metric_name(metric) + "' takes no weights w")
+    if w != 0:
+        # SciPy's _validate_weights: the k weights (a parameter vector, read once at admission)
+        var pw = DPtr(unsafe_from_address=w)
+        for t in range(k):  # driver-loop: over the weight vector's k words (a parameter of the call, not data rows)
+            if pw.unsafe_load(t) < Float32(0):
+                raise Error("ValueError: Input weights should be all non-negative")
     pl.w = w
     pl.vi = 0
     var run = _metric_values(metric, k, pl, f, q, scipy_fn, who)
