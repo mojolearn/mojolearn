@@ -901,19 +901,19 @@ static void core_admit_case(void) {
     /* decision (n) (lane W2-CORE's sweep): the core's refusal names Python's exception class first */
     EXPECT_TEXT("ValueError: Input y contains NaN or infinity (RandomForestClassifier).");
 
-    /* FIT KEYWORDS: feature_importances=True serves feature_importances_ (1 x d float32); an unknown keyword is
-       refused with Python's words */
-    const char *fk[1] = {"feature_importances"}, *bogus[1] = {"bogus"};
+    /* FIT KEYWORDS: an unknown keyword is refused with Python's words; feature_importances_ (1 x d float32) is served
+       by every fit (folded from the split gains at its first read, lane w520-s4a) */
+    const char *bogus[1] = {"bogus"};
     int64_t fkk[1] = {MOJOLEARN_VALUE_BOOL};
     double yes[1] = {1};
     REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, state, "feature_importances_", NULL, 0, -1,
-                                          &r, &c, &t), "feature_importances_ before a fit asking it");
+                                          &r, &c, &t), "feature_importances_ before a fit");
     REFUSED(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, labels, n, 1, MOJOLEARN_DTYPE_F64, NULL, 0,
                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 1, bogus, fkk, yes,
                                  NULL, NULL, NULL), "fit(bogus=True)");
     EXPECT_TEXT("TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'");
     OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, labels, n, 1, MOJOLEARN_DTYPE_F64, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 1, fk, fkk, yes, NULL,
+                            MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL,
                             NULL, NULL));
     float importances[d] = {0, 0};
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, state, "feature_importances_", importances,

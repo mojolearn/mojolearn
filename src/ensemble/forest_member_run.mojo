@@ -153,8 +153,8 @@ host workers. Serial by nature: the
 store's bookkeeping.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
-from std.math import log, sqrt, log2
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
+from core.sparse_result import sparse_csr_result
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
@@ -174,7 +174,7 @@ from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
     forest_class_rows_multi, FOREST_CW_DICT_LIST,
 )
-from ensemble.forest_config_run import ForestConfig, forest_request, forest_bootstrap_rows
+from ensemble.forest_config_run import ForestConfig, forest_request, forest_bootstrap_rows, forest_features_count
 from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
@@ -1843,7 +1843,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
 
 def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, x_rows: Int, y: Int,
             row_major: Bool,
-            rows: Int, cols: Int, out: Int, score: Int, tree_start: Int) raises:
+            rows: Int, cols: Int, dst: Int, score: Int, tree_start: Int) raises:
     """ExtraTrees(bootstrap=True, oob_score=True)'s oob_decision_function_ / oob_prediction_ and oob_score_ (lane
     w520-s4a): one XT_FOREST_ET_OOB glue call over the fit's flat forest, row-major X and y (int32 codes or float32),
     on the glue's device or its host column: the ExtraTrees draws regenerated from the seed into in-bag masks, then
@@ -1861,7 +1861,7 @@ def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         slot[].ints[_ET_P_MAX_SAMPLES])
     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
         Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
-    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x_rows, y, out, score, slot[].trees, slot[].outputs,
+    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x_rows, y, dst, score, slot[].trees, slot[].outputs,
         rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, sampled, row_major)
     if valid != rows:
         # scikit-learn's warning that some inputs have no out-of-bag estimate (the RF fit's RF_NOTICE_OOB_PARTIAL)
@@ -2551,14 +2551,13 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 + "'max_features_' (a splitter='random' tree keeps its inner estimator's setting)")
         var n = slot[].features
         var k = n
-        if slot[].form == 1:
-            k = max(1, Int(sqrt(Float64(n))))
-        elif slot[].form == 2:
-            k = max(1, Int(log2(Float64(n))))
+        if slot[].form == 1 or slot[].form == 2:
+            # the count the builder samples (ensemble/forest_config_run.mojo `forest_features_count`, one integer rule)
+            k = forest_features_count(slot[].form, slot[].count, slot[].fraction, n)
         elif slot[].form == 3:
             k = slot[].count
         elif slot[].form == 4:
-            k = max(1, Int(slot[].fraction * Float64(n)))
+            k = max(1, Int(identical_mul64(slot[].fraction, Float64(n))))  # pinned: it decides the count
         slot[].max_features_word = [Float64(k)]
         call[].dst = MemberMatrix(Int(slot[].max_features_word.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block >= FM_BLOCK_ESTIMATORS and block < FM_BLOCK_ESTIMATORS + FM_ESTIMATOR_STEP * slot[].trees and (

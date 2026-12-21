@@ -18,9 +18,7 @@ from metrics.metrics_entry_table import (
 )
 from core.hostptr import f32_ptr
 from core.hostptr import i32_ptr
-from metrics.metrics_entry_table import MR_ACCURACY, MR_ACCURACY_WEIGHTED, MR_GB_OOB
-from metrics.gb_oob_host import gb_oob_curve_host
-from std.memory import bitcast
+from metrics.metrics_entry_table import MR_ACCURACY, MR_ACCURACY_WEIGHTED
 from metrics.host.metrics_oracle import host_accuracy_score_ptr, host_weighted_accuracy_ptr
 from metrics.host.metrics_host_entries_impl import regression_inputs_finite
 from metrics.host.classification_oracle import host_regression_error_ptr
@@ -58,13 +56,6 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var value: Float32
-        if operation == MR_GB_OOB:
-            # (lane w520-s4a) GradientBoosting's out-of-bag curve (metrics/gb_oob_body.mojo)
-            var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-            gb_oob_curve_host(a[0], a[1], a[2], n, q[1], q[2], UInt64(q[3]), q[4],
-                bitcast[DType.float32](UInt32(q[5])), UInt64(q[6]), bitcast[DType.float32](UInt32(q[7])), a[3])
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
-            return 0
         if operation == MR_R2_SLOTS or operation == MR_R2_WEIGHTED_SLOTS:
             # the device-input R^2 (lane SC, wave 6): a host image has no resident store
             raise Error("RuntimeError: metrics r2: the device-input R^2 needs the GPU image's resident store")

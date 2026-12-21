@@ -230,7 +230,7 @@ def _et_oob_mark_kernel(masks: MutPointer[UInt8, MutAnyOrigin], draw: MutPointer
 
 
 def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, rows: Int, cols: Int, classifier: Bool,
-                         y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, out: Int,
+                         y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, dst: Int,
                          score: Int) raises -> Int:
     """`forest_et_oob_host` on the glue's device: each tree's draw by the builder's own Philox launch
     (`launch_uniform_int` under `row_sample_seed`), marked by `_et_oob_mark_kernel`; the walk and the score by the RF
@@ -310,7 +310,7 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
             Int32(0), grid_dim=1, block_dim=1)
     var words = List[UInt64](length=OOB_WORDS, fill=UInt64(0))
     var stats = List[Int32](length=OOB_STATS, fill=Int32(0))
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=out), src_buf=dacc)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst), src_buf=dacc)
     ctx.enqueue_copy(dst_ptr=words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), src_buf=dwords)
     ctx.enqueue_copy(dst_ptr=stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), src_buf=dstats)
     ctx.synchronize()

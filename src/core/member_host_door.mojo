@@ -5584,3 +5584,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
         record.admit_ops = List[Int]()
         record.admit_queries = List[Int]()
     return record^
+
+
+def _sparse_output_asked(record: MemberSchemaRecord) -> Bool:
+    """(lane w520-s4a) The state's `sparse_output` named value is True (RandomTreesEmbedding): its transform and
+    fit_transform answer the CSR result. A loop over the state's few named values, only for the EXTRA_TREES family."""
+    for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
+        if record.keys[k] == "sparse_output" and record.values[k].kind == SCHEMA_VALUE_BOOL:
+            return record.values[k].integer != 0
+    return False

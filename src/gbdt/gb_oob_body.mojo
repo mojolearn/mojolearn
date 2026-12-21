@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""GradientBoosting's out-of-bag curve (lane w520-s4a, MR_GB_OOB): the one body of the host column and the device.
+"""GradientBoosting's out-of-bag curve (lane w520-s4a, XG_GB_OOB): the one body of the host column and the device.
 
 scikit-learn's BaseGradientBoosting with subsample < 1 keeps, per stage i, oob_scores_[i] = factor * loss(y, raw) over
 the rows stage i left out of its subsample, and oob_improvement_[i] = previous - oob_scores_[i] with previous the
@@ -20,7 +20,7 @@ mean one correctly rounded division.
 GPU-free: the host column and the device both import it."""
 from core.soft_f64 import (
     SF64_SIGN, SF64_ZERO, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_from_f32, sf64_from_int, sf64_exp, sf64_log,
-    sf64_log1p, sf64_gt,
+    SF64_ONE, sf64_gt,
 )
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed, BOOTSTRAP_BODY_BERNOULLI
 
@@ -81,9 +81,10 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
         if (d & SF64_SIGN) == UInt64(0):
             return sf64_mul(alpha, d)
         return sf64_mul(sf64_sub(alpha, sf64_from_int(1)), d)
-    # GB_OOB_BINOMIAL: 2 (log(1 + exp(p)) - y p), as log1p(exp(-|p|)) + max(p, 0) - y p
+    # GB_OOB_BINOMIAL: 2 (log(1 + exp(p)) - y p), as log(1 + exp(-|p|)) + max(p, 0) - y p (no soft log1p exists)
     var absp = p & ~SF64_SIGN
-    var softplus = sf64_add(sf64_log1p(sf64_exp(absp | SF64_SIGN)), SF64_ZERO if (p & SF64_SIGN) != UInt64(0) else p)
+    var softplus = sf64_add(sf64_log(sf64_add(SF64_ONE, sf64_exp(absp | SF64_SIGN))),
+                            SF64_ZERO if (p & SF64_SIGN) != UInt64(0) else p)
     var half = sf64_sub(softplus, sf64_mul(yv, p))
     return sf64_add(half, half)
 
