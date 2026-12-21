@@ -40,6 +40,9 @@ GENERATORS = (["tools/ops/gen_member_schema.py"], ["tools/ops/gen_function_schem
 def copy_tree(dst: Path) -> None:
     """A scratch copy of the checkout's HEAD (git worktree, detached; no build products, no caches)."""
     subprocess.run(["git", "-C", str(REPO), "worktree", "add", "-q", "--detach", str(dst), "HEAD"], check=True)
+    # the sources a build writes before it compiles (gitignored: tools/ops/write_build_sources.sh): the key
+    # computation stages the closure and stops on "unresolved import ... core.unicode_printable_generated" without them
+    subprocess.run(["bash", "tools/ops/write_build_sources.sh"], cwd=dst, check=True, stdout=subprocess.DEVNULL)
 
 
 def drop_tree(dst: Path) -> None:
