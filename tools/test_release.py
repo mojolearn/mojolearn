@@ -535,11 +535,12 @@ def test_no_publication_step_comes_before_both_gates_and_the_admission():
     S = RC.STEPS.index
     assert S("freeze-changelog") < S("fast-pass") < S("freeze-commit") < S("build-linux") < S("build-macos") \
         < S("stage-linux") < S("gate-nvidia") < S("gate-amd") < S("audit") < S("candidate") < S("toolbox") \
+        < S("cpu-runners") \
         < S("smoke-macos") < S("admit") < S("publish") < S("published") < S("crates") < S("record")
     assert set(RC.PRE_FREEZE) == set(RC.STEPS[:RC.STEPS.index("freeze-commit") + 1])
 
 
-@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit", "toolbox"])
+@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit", "toolbox", "cpu-runners"])
 def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path, monkeypatch, missing):
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     calls = []
@@ -547,7 +548,7 @@ def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path,
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish="pypi", only="", redo="",
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
-    for step in ("audit", "smoke-macos", "candidate", "toolbox", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "toolbox", "cpu-runners", "gate-nvidia", "gate-amd", "admit"):
         if step != missing:
             r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: calls.append("ledger") or (True, [])
@@ -563,7 +564,7 @@ def _publish_ready(tmp_path, monkeypatch, publish):
                                       plan=False, refreeze=False))
     r.state["commit"] = COMMIT
     r.state["manifest_sha256"] = "m" * 64
-    for step in ("audit", "smoke-macos", "candidate", "toolbox", "gate-nvidia", "gate-amd", "admit"):
+    for step in ("audit", "smoke-macos", "candidate", "toolbox", "cpu-runners", "gate-nvidia", "gate-amd", "admit"):
         r.state["steps"][step] = dict(status="done", line="fixture")
     r.ledger = lambda: (True, [])
     # (audit w501a: publish reads the gated bytes and the carried evidence again; their own tests are below; lane w505:
