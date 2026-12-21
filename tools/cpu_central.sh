@@ -21,7 +21,7 @@
 #                                              compiler log kept (lib/<target>-<mode>/<unit>.log), then stop: no check
 #                                              program, no adapter, no verify smoke. What a red integration branch gets;
 #                                              its summary lists every failed unit with its first error
-#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]
+#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|compile|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]
 #                                              (--record-references: ORCHESTRATOR ONLY, with `native --filter`: the
 #                                              release checks' CPU-column recording run, MOJOLEARN_RELEASE_RECORD=1;
 #                                              each writes native/logs/<check>.kept/<name>.tsv and ends red, RECORDED)
@@ -448,7 +448,7 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
     say "check a commit: tools/cpu_central.sh check <sha> [affected (default)|native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
     ;;
 check)
-    sha_in=${1:?check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]}; shift
+    sha_in=${1:?check <sha> [affected|main|release [--all]|compile|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]}; shift
     suite=all; tier=affected
     case "${1:-}" in
         native|tools|all) suite=$1; tier=suite; shift ;;
@@ -487,7 +487,7 @@ check)
                 # PROGRAMS): the fast programs compiled whatever the change, the fast and CPU libraries packed
                 [ "$tier" != suite ] && [ "$tier" != compile ] || die "--fast-pass is for a tier (affected, main or release)"
                 jenv+=(--env "CPU_CHECK_FAST_PASS=1"); shift ;;
-            *) die "check <sha> [affected|main|release [--all]|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]: unexpected '$1'" ;;
+            *) die "check <sha> [affected|main|release [--all]|compile|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]: unexpected '$1'" ;;
         esac
     done
     # a recording run is the orchestrator's, of the native suite, for the checks it names: never a tier's run (the
@@ -536,6 +536,9 @@ evidence)
     job_id "$id"
     bash "$0" summary "$CPC_KEY-$JOB_N" > "$TMPD/evidence-summary.out" 2>&1 \
         || { tail -n 3 "$TMPD/evidence-summary.out" >&2; die "$CPC_KEY-$JOB_N is not green: docs/tests/latest/ is not written"; }
+    # a green compile tier is a compiled library, never a passed check (AGENTS.md "Compiles"; audit w590a): no row
+    ! grep -q '^# CPU box checks [0-9a-f]* suite [a-z]* tier compile' "$TMPD/evidence-summary.out" \
+        || die "$CPC_KEY-$JOB_N is a compile tier job: it ran no check, so it records no evidence (docs/tests/latest/ is not written)"
     hits=$(grep -lF "$CPC_KEY-$JOB_N	$CPC_LANE	" "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
     # shellcheck disable=SC2086
     [ -n "$hits" ] || die "no persisted job record names $CPC_KEY-$JOB_N (its R2 tag is unknown)"
@@ -727,5 +730,5 @@ down)
     MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down "$CPC_KEY"
     rm -f "$NVC_HOME/lanes/$CPC_LANE/pod"
     ;;
-*) sed -n 2,126p "$0"; exit 2 ;;
+*) sed -n 2,129p "$0"; exit 2 ;;
 esac
