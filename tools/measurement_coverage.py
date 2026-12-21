@@ -191,6 +191,17 @@ INDIRECT = {
     "mojolearn.SequentialFeatureSelector": ("algos/cross-val-score",
                                                               "one cross_val_score body (the search kind over one "
                                                               "candidate) per candidate column set"),
+    # lane w550-a4 (audit w550-a4a): orthogonal matching pursuit is ONE pursuit body (x_decomp/cells.mojo
+    # omp_row_path), the encoder SparseCoder(transform_algorithm='omp').transform runs
+    "mojolearn.linear_model.OrthogonalMatchingPursuit": ("algos/sparse-coder", "the one OMP pursuit (x_decomp/cells.mojo "
+                                                         "omp_row_path) per target on the centred Gram, the lane's "
+                                                         "per-row encoder"),
+    "mojolearn.linear_model.OrthogonalMatchingPursuitCV": ("algos/sparse-coder", "the one OMP pursuit per fold to "
+                                                           "max_iter atoms, then the refit: the lane's per-row encoder"),
+    "mojolearn.linear_model.orthogonal_mp": ("algos/sparse-coder", "the one OMP pursuit per target, the lane's "
+                                             "per-row encoder"),
+    "mojolearn.linear_model.orthogonal_mp_gram": ("algos/sparse-coder", "the one OMP pursuit per target on the "
+                                                  "caller's Gram, the lane's per-row encoder"),
 }
 
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
@@ -441,6 +452,19 @@ NOT_MEASURED = (
     ("mojolearn.decomposition.non_negative_factorization", "scikit-learn's function form of NMF: one run of that estimator's body, timed by its lane"),
     ("mojolearn.manifold.locally_linear_embedding", "scikit-learn's function form of LocallyLinearEmbedding: one run of that estimator's body, timed by its lane"),
     ("mojolearn.manifold.smacof", "scikit-learn's function form of MDS: one run of that estimator's body, timed by its lane"),
+    # lane w550-a3: scikit-learn's linear-model, isotonic and svm functions; each runs a body a timed estimator runs
+    ("mojolearn.linear_model.ridge_regression", "scikit-learn's function form of Ridge: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.linear_model.lars_path", "the LARS path Lars and LassoLars fit with (x_linear/lars.mojo lars_fit), timed by their lanes"),
+    ("mojolearn.linear_model.lars_path_gram", "the LARS path of Lars from given statistics: the path step of Lars' lane, no row pass of its own"),
+    ("mojolearn.linear_model.lasso_path", "the warm-started coordinate-descent path LassoCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
+    ("mojolearn.linear_model.enet_path", "the warm-started coordinate-descent path ElasticNetCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
+    ("mojolearn.isotonic.isotonic_regression", "scikit-learn's function form of IsotonicRegression: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.isotonic.check_increasing", "the exact Spearman sign and rank sums IsotonicRegression(increasing='auto') takes (one radix sort and block folds); a bool, no peer races it"),
+    ("mojolearn.svm.l1_min_c", "a closed-form bound: one coded X'y pass (x_linear/path_sums.mojo), the decision's row cost; a scalar, no array result to race"),
+    ("mojolearn.LarsCV", "a composition of timed bodies: one Lars path per split and the refit (Lars' lane), the residue sums of each step (x_linear/path_sums.mojo: the linear decision every regressor lane times)"),
+    ("mojolearn.LassoLarsCV", "a composition of timed bodies: one LassoLars path per split and the refit (LassoLars' lane), the residue sums of each step"),
+    ("mojolearn.LassoLarsIC", "a composition of timed bodies: one LassoLars path (LassoLars' lane), the residue sums of each step and Ridge's solve at alpha 0 (RidgeCV's lane)"),
+    ("mojolearn.RidgeClassifierCV", "a composition of timed bodies: one RidgeClassifier request over the alpha grid with RidgeCV's leave-one-out (RidgeCV's lane) or RidgeClassifier's fit per split and alpha (RidgeClassifier's lane), then RidgeClassifier's fit"),
     # lane w530-t3 (audit w530-t3a): the pairwise distance functions (spatial.json, metrics_pairwise*.json); their
     # arithmetic is the one distance body the timed estimator lanes run
     ("mojolearn.spatial.distance.cdist", "SciPy's cdist on the one pairwise distance body (distance_cells.mojo), "
@@ -465,6 +489,11 @@ NOT_MEASURED = (
      "additive chi2 kernels on the one pairwise kernel body, timed inside the SVC, KernelRidge and Nystroem lanes"),
     ("mojolearn.metrics.pairwise.cosine_similarity", "the cosine similarity of the one distance body (the cosine "
      "distances' fold and quotient), timed inside the KernelRidge cosine and k-NN cosine lanes"),
+    # lane w550-a4: the LinearExt family. RANSACRegressor and TheilSenRegressor have their lanes (algos/ransac,
+    # algos/theil-sen), the OMP names are INDIRECT (algos/sparse-coder, audit w550-a4a). The multi-task classes
+    # need a dataset of several targets, which the board does not hold
+    ("mojolearn.linear_model.MultiTask*", "fits several targets together; every board dataset has one target, which "
+     "scikit-learn's multi-task classes refuse, so no race with the same settings exists (lane w550-a4)"),
 )
 
 

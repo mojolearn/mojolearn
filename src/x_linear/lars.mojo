@@ -260,18 +260,48 @@ def _t_chol_rows(t: Team, a: FP, ll: Int, s: Int, gg: Int, d: Int, iw: IP, act: 
     return True
 
 
+#: ip[5] of `lars_fit` (lane w550-a3, 2026-12-20): what the caller asks beside the fit. Every caller sends at least
+#: LARS_IP_WORDS words (x_linear/x_linear_host_impl.mojo and x_linear/device.mojo pad a shorter request with zeros).
+comptime LARS_IP_WORDS = 7
+#: record each path step's intercept (ym - xm . w_s) after the path's coefficients: S more words (LarsCV, LassoLarsCV
+#: and LassoLarsIC score every step of a path with its own intercept, scikit-learn's centred residues)
+comptime LARS_RECORD_B = 1
+#: the Gram and X'y are GIVEN (scikit-learn's lars_path_gram): x is the d x d Gram, y the d values of X'y, n the
+#: sample count the alphas are divided by (ip[6]); no moments are formed, nothing is centred (fit_intercept 0)
+comptime LARS_GRAM = 2
+
+
+@always_inline
+def lars_path_words(d: Int, cap: Int, record_b: Bool) -> Int:
+    """The result words of `lars_fit` with path capacity `cap` (0: no path): coef d, intercept, n_iter, alpha,
+    n_active, active d, then the step count, cap alphas, cap x d coefficients and, with LARS_RECORD_B, cap intercepts.
+    Integer arithmetic once per fit call (the callers size their result with it)."""
+    if cap <= 0:
+        return 2 * d + 4
+    return 2 * d + 4 + 1 + cap + cap * d + (cap if record_b else 0)
+
+
 def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
-    """ip: [max_iter, fit_intercept, lasso, positive, path capacity S (0: no path; lane w520-s1a)]; fp: [alpha_min].
+    """ip: [max_iter, fit_intercept, lasso, positive, path capacity S (0: no path; lane w520-s1a), flags
+    (LARS_RECORD_B, LARS_GRAM; lane w550-a3), the sample count (the device's row count; with LARS_GRAM the caller's
+    n_samples)]; fp: [alpha_min].
     res: coef d, intercept, n_iter, alpha, n_active, active d, then with S > 0 the path (scikit-learn's alphas_ and
-    coef_path_): its step count s <= S | S alphas | S x d coefficients (step i's row: the coef at alpha i).
+    coef_path_): its step count s <= S | S alphas | S x d coefficients (step i's row: the coef at alpha i) | with
+    LARS_RECORD_B, S intercepts (step i's ym - xm . coef_i; 0 without an intercept).
     fw: xm d | G d*d | xty d | prev d | cov d | L d*d | ls d | sgn d | corr d.
-    iw: state d (0 inactive, 1 active, 2 degenerate) | active list d."""
+    iw: state d (0 inactive, 1 active, 2 degenerate) | active list d.
+    LARS_GRAM: x holds the d x d Gram and y the d values of X'y; they are copied into fw (G, xty) in place of the
+    moments, xm and y's mean are 0, and n is the sample count (alpha = max |cov| / n), as scikit-learn's
+    `_lars_path_solver` with X None reads Gram, Xy and n_samples."""
     var max_iter = ldi(ip, 0)
     var fi = ldi(ip, 1) != 0
     var lasso = ldi(ip, 2) != 0
     var alpha_min = ld(fp, 0)
     var positive = ldi(ip, 3) != 0
     var cap = ldi(ip, 4)
+    var flags = ldi(ip, 5)
+    var record_b = (flags & LARS_RECORD_B) != 0
+    var gram_given = (flags & LARS_GRAM) != 0
     var xm = 0
     var gg = d
     var xty = gg + d * d
@@ -286,44 +316,77 @@ def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
     # the moments come from the device kernels or the host's blocked fold;
     # the path runs on the team (`_lars_path_team`)
     var ym = Float32(0)
-    comptime if is_gpu():
-        # the device (x_linear/device.mojo `lars_path_kernel`): the blocked
-        # moments already wrote the means, the Gram and X'y into fw, and y's
-        # mean waits in fw[prev] (read here, then the slot zeroed as the
-        # path expects); no row pass runs on the team
-        ym = ld(fw, prev)
+    if gram_given:
+        # lane w550-a3 (scikit-learn's lars_path_gram): the caller's Gram and X'y ARE the moments; nothing is centred.
+        # One copy of d * d + d words (the team splits it), once per fit; the row pass below is not run
+        fi = False
+        for c in range(t.tid, d * d, t.nt):
+            st(fw, gg + c, ld(x, c))
+        for j in range(t.tid, d, t.nt):
+            st(fw, xty + j, ld(y, j))
+            st(fw, xm + j, Float32(0))
         t.sync()
         if t.lead():
             st(fw, prev, Float32(0))
         t.sync()
     else:
-        # the host: the device's blocked fold, cell by cell
-        ym = _lars_host_blocked_moments(x, y, n, d, fi, fw, xm, gg, xty)
+        comptime if is_gpu():
+            # the device (x_linear/device.mojo `lars_path_kernel`): the blocked
+            # moments already wrote the means, the Gram and X'y into fw, and y's
+            # mean waits in fw[prev] (read here, then the slot zeroed as the
+            # path expects); no row pass runs on the team
+            ym = ld(fw, prev)
+            t.sync()
+            if t.lead():
+                st(fw, prev, Float32(0))
+            t.sync()
+        else:
+            # the host: the device's blocked fold, cell by cell
+            ym = _lars_host_blocked_moments(x, y, n, d, fi, fw, xm, gg, xty)
     # lane/fix-lars-chol-parallel (2026-11-15): one path on every column. The
     # host is a team of one (sync is nothing, bcast returns its argument) and
     # runs the device statements; the lead-only copy of the path that sat here
     # (the host column and a device team of one) is deleted.
     _lars_path_team(t, n, d, max_iter, lasso, positive, alpha_min, fi, ym, fw, iw, res,
-                    xm, gg, xty, prev, cov, ll, ls, sgn, corr, state, act, cap)
+                    xm, gg, xty, prev, cov, ll, ls, sgn, corr, state, act, cap, record_b)
 
 
 @always_inline
-def _lars_record(res: FP, d: Int, cap: Int, step: Int, alpha: Float32):
+def _lars_record(res: FP, d: Int, cap: Int, step: Int, alpha: Float32, record_b: Bool, fi: Bool, ym: Float32,
+                 fw: FP, xm: Int):
     """The path's step `step` (the lead's; lane w520-s1a): alpha and the d coefficients at it into the words after the
     active list. A later write of the same step (a skipped degenerate column, the final interpolation) replaces it.
-    d words per step, beside the step's O(d^2) correlations; nothing when the caller asked for no path (cap 0)."""
+    d words per step, beside the step's O(d^2) correlations; nothing when the caller asked for no path (cap 0).
+    With `record_b` (LARS_RECORD_B, lane w550-a3) also the step's intercept ym - xm . coef (the fit's own fold of the
+    final intercept, j ascending; 0 without an intercept) after the cap x d coefficients: d more fmads per step, only
+    for the callers that asked (the cross-validated and information-criterion forms)."""
     if step >= cap:
         return
     var base = 2 * d + 4
     st(res, base, i2f(step + 1))
     st(res, base + 1 + step, alpha)
     copy(res, base + 1 + cap + step * d, res, 0, d)
+    if record_b:
+        st(res, base + 1 + cap + cap * d + step, _lars_intercept(res, d, fi, ym, fw, xm))
+
+
+@always_inline
+def _lars_intercept(res: FP, d: Int, fi: Bool, ym: Float32, fw: FP, xm: Int) -> Float32:
+    """ym - xm . coef with the coefficients at res[0:d] (the fold of `_lars_path_team`'s final intercept: the fmad
+    chain j ascending from 0, then one subtraction); 0 without an intercept. ONE body: the final intercept and every
+    recorded step's call it."""
+    if not fi:
+        return Float32(0)
+    var acc = Float32(0)
+    for j in range(d):
+        acc = fmad(ld(fw, xm + j), ld(res, j), acc)
+    return fs(ym, acc)
 
 
 def _lars_path_team(
     t: Team, n: Int, d: Int, max_iter: Int, lasso: Bool, positive: Bool, alpha_min: Float32, fi: Bool, ym: Float32,
     fw: FP, iw: IP, res: FP, xm: Int, gg: Int, xty: Int, prev: Int, cov: Int, ll: Int, ls: Int, sgn: Int, corr: Int,
-    state: Int, act: Int, cap: Int,
+    state: Int, act: Int, cap: Int, record_b: Bool,
 ):
     """lars_fit's path, the only one: the whole block on a device, a team of
     one on the host (lane/neural-pass90, 2026-10-01; lane/fix-lars-chol-parallel,
@@ -373,7 +436,7 @@ def _lars_path_team(
         alpha = fd(cbig, i2f(n))
         # the path's step n_iter at this alpha (scikit-learn's alphas[n_iter], coefs[n_iter]); lead-only words
         if cap > 0 and t.lead():
-            _lars_record(res, d, cap, n_iter, alpha)
+            _lars_record(res, d, cap, n_iter, alpha, record_b, fi, ym, fw, xm)
         if alpha <= fa(alpha_min, EQ_TOL):
             if fabs(fs(alpha, alpha_min)) > EQ_TOL:
                 if n_iter > 0 and t.lead():
@@ -384,7 +447,7 @@ def _lars_path_team(
                 alpha = alpha_min
                 # the last step is the interpolated coefficients at alpha_min (scikit-learn's)
                 if cap > 0 and t.lead():
-                    _lars_record(res, d, cap, n_iter, alpha)
+                    _lars_record(res, d, cap, n_iter, alpha, record_b, fi, ym, fw, xm)
             break
         if n_iter >= max_iter or k >= d:
             break
@@ -509,13 +572,9 @@ def _lars_path_team(
         prev_alpha = alpha
     if not t.lead():
         return
-    var intercept = Float32(0)
-    if fi:
-        var acc = Float32(0)
-        for j in range(d):
-            acc = fmad(ld(fw, xm + j), ld(res, j), acc)
-        intercept = fs(ym, acc)
-    st(res, d, intercept)
+    # the final intercept: the one fold every recorded step's intercept uses too (`_lars_intercept`; the statements that
+    # sat here, moved there unchanged by lane w550-a3)
+    st(res, d, _lars_intercept(res, d, fi, ym, fw, xm))
     st(res, d + 1, i2f(n_iter))
     st(res, d + 2, alpha)
     st(res, d + 3, i2f(k))

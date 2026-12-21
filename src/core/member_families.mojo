@@ -131,7 +131,11 @@ comptime MEMBER_FAMILY_CROSS_VENDOR = 77    # lane P1c: BatchFeed, LearningRateT
 # the C library's alone (its route row names the entry directly), in the tokenizer unit beside the code it reads
 comptime MEMBER_FAMILY_TEXT_FEATURES = 78   # CountVectorizer, TfidfVectorizer, HashingVectorizer, TfidfTransformer,
                                             # FeatureHasher, DictVectorizer
-comptime MEMBER_FAMILY_COUNT = 79
+# lane w550-a4 (2026-12-20, task A4 of ~/mojolearn-evidence/briefs-20261220b/w523-result.md): the C library's alone
+# (its route row names the entry directly, x_linear/member_route_rows_linext.mojo; no `member_table` slots).
+# 78 is lane w550-a17's (the text features family, merged separately); LINEAR_EXT takes 79 (audit w550-a4a).
+comptime MEMBER_FAMILY_LINEAR_EXT = 79      # OrthogonalMatchingPursuit(CV), MultiTask*(CV), RANSAC, TheilSen
+comptime MEMBER_FAMILY_COUNT = 80
 
 
 def member_family_root0_context(family: Int) -> Bool:
@@ -337,6 +341,8 @@ def member_family_name(family: Int) -> String:
         return String("CrossVendor")
     if family == MEMBER_FAMILY_TEXT_FEATURES:
         return String("TextFeatures")
+    if family == MEMBER_FAMILY_LINEAR_EXT:
+        return String("LinearExt")
     return String("unknown")
 
 

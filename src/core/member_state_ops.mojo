@@ -141,6 +141,7 @@ from core.member_notice_text import (
     member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # audit w550-a4a: the multi-task kinds' 1-D y refusal
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
 from core.meta_words import META_ITERIMP  # lane w42-compile-fix: `member_state_new_named`'s renew publication
 from core.seam_meta import seam_meta_admit_release, seam_meta_admit_renew
@@ -1856,6 +1857,20 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
         if meta_kind == META_MULTI_CLASSIFIER:
             raise Error("ValueError: y must have at least two dimensions for multi-output classification but has only"
                         " one.")
+    # audit w550-a4a: MultiTaskElasticNet / MultiTaskLasso and their CV forms (the LINEAR_EXT kinds 2 .. 5,
+    # x_linear/linext_words.mojo LX_KIND_MTEN .. LX_KIND_MTLASSO_CV; the member admits y.cols == 1 and never sees the
+    # rank) refuse a 1-D y in scikit-learn 1.9.1's words: MultiTaskElasticNet.fit's model_str ("ElasticNet" for both,
+    # MultiTaskLasso setting l1_ratio = 1.0 too) and LinearModelCV.fit's class name [9:] + "CV". CARE: the same test as
+    # the meta check above, a family compare for every other fit
+    if (not y_matrix and call.y.cols <= 1 and operation == MEMBER_OP_FIT and call.y.supplied()
+            and plan.family == MEMBER_FAMILY_LINEAR_EXT and len(plan.params) > 0):
+        var lx_kind = Int(plan.params[0])
+        if lx_kind == 2 or lx_kind == 3:
+            raise Error("ValueError: For mono-task outputs, use ElasticNet")
+        if lx_kind == 4:
+            raise Error("ValueError: For mono-task outputs, use ElasticNetCVCV")
+        if lx_kind == 5:
+            raise Error("ValueError: For mono-task outputs, use LassoCVCV")
     # lane old-python-core r2 F9: X's and y's dtype words as the caller gave them (a complex t / y of ProphetForecaster
     # warns after the fit, `member_state_complex_notices`); read before the fit's casts, no other work
     var x_given_word = call.x.dtype if call.x.given() else -1

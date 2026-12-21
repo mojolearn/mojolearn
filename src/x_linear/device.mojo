@@ -102,6 +102,13 @@ from x_linear.quantile_grid import quantile_fit_grid
 from x_linear.ard_grid import ard_fit_grid
 from x_linear.ridge_grid import ridge_fit_grid
 from x_linear.lars import lars_fit
+from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
+from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
+# lane w550-a3a: isotonic_regression's ordered fit (no x) on the isotonic grid
+from x_linear.isotonic import iso_ordered_one, ISO_IP_ORDERED
+# lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY (x_linear/path_sums.mojo bodies as kernels)
+from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
+from x_linear.dispatch import LINK_IDENTITY
 from x_linear.isotonic import iso_predict_one, iso_oob_flag, OOB_RAISE, iso_gather_one, iso_group, ISO_CHUNK, iso_pava_chunk, iso_pava_merge, iso_pava_levels, iso_reverse_one, iso_clip_one, iso_keep
 from std.memory import bitcast
 from std.memory import stack_allocation
@@ -201,7 +208,9 @@ def ridge_resident(
     synchronize at the end; the caller keeps `dx` until it returns."""
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        # lane w550-a3a: host words (the one upload as before) or a fold X word (RidgeClassifierCV's split codes and
+        # row weights taken on the device)
+        fold_x_fill(ctx, dy, Int(y), n_y)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x_test, y, n_y)
     var dxp = FP(unsafe_from_address=Int(dx.unsafe_ptr()))
@@ -5040,6 +5049,25 @@ def iso_group_kernel(fw: FP, n: Int32, iw: IP, mslot: IP, wf: IP, woff: Int32, n
     _iso_group_kernel_body(fw, n, iw, mslot)
     witness_end(wf, woff, nonce)
 
+
+def iso_ordered_kernel(y: FP, n: Int32, has_w: Int32, fw: FP, mslot: IP, wf: IP, woff: Int32, nonce: Int32):
+    """Lane w550-a3a (ISO_IP_ORDERED, isotonic_regression): thread j row j's value and weight as group j
+    (`iso_ordered_one`, the host's body); thread 0 writes m = n."""
+    var j = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
+    if j < Int(n):
+        iso_ordered_one(j, y, Int(n), has_w != 0, fw)
+    if j == 0:
+        sti(mslot, 0, Int(n))
+    witness_end(wf, woff, nonce)
+
+
+def iso_ordered_out_kernel(n: Int32, fw: FP, res: FP, wf: IP, woff: Int32, nonce: Int32):
+    """Lane w550-a3a (ISO_IP_ORDERED): thread j row j's fitted value into res[j] (the host's `iso_ordered_out`)."""
+    var j = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
+    if j < Int(n):
+        st(res, j, ld(fw, Int(n) + j))
+    witness_end(wf, woff, nonce)
+
 # PAVA on the grid (cgr-linear): x_linear/isotonic.mojo's chunked-then-merged
 # order, a thread a chunk, then a thread a segment pair per level; each group
 # finds its block's start by pointer jumping over the start flags (iw + n);
@@ -5287,6 +5315,8 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     var rounds = iso_rounds(n)
     var inc = len(hip) < 1 or Int(hip[0]) != 0
     var clip = len(hip) > 2 and (Int(hip[1]) != 0 or Int(hip[2]) != 0)
+    # lane w550-a3a: ip[4] ISO_IP_ORDERED, scikit-learn's isotonic_regression (no x; one compare per fit)
+    var ordered = len(hip) > ISO_IP_ORDERED and Int(hip[ISO_IP_ORDERED]) != 0
     var chunks = max((n + ISO_CHUNK - 1) // ISO_CHUNK, 1)
     var levels = iso_pava_levels(n)
     var nbh = _xg_blocks(max(n // 2, 1))
@@ -5300,79 +5330,86 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
         dout.enqueue_fill(Float32(0))
         dfw.enqueue_fill(Float32(0))
         diw.enqueue_fill(Int32(0))
-        ctx.enqueue_function[iso_keys_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), dkx.unsafe_ptr(), dky.unsafe_ptr(),
-                                              dkw.unsafe_ptr(), dpa.unsafe_ptr(), Int32(n), has_w,
-                                              wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_kept_count_kernel](dy.unsafe_ptr(), Int32(n), has_w, dkc.unsafe_ptr(),
+        if ordered:
+            # lane w550-a3a (scikit-learn's isotonic_regression, ISO_IP_ORDERED): the rows ARE the order: every row its
+            # own group with its own value and weight, m = n; no x, no sort, no grouping (`iso_ordered_one`)
+            ctx.enqueue_function[iso_ordered_kernel](dy.unsafe_ptr(), Int32(n), has_w, dfw.unsafe_ptr(), dm.unsafe_ptr(),
+                                                     wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+        else:
+            ctx.enqueue_function[iso_keys_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), dkx.unsafe_ptr(), dky.unsafe_ptr(),
+                                                  dkw.unsafe_ptr(), dpa.unsafe_ptr(), Int32(n), has_w,
+                                                  wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_kept_count_kernel](dy.unsafe_ptr(), Int32(n), has_w, dkc.unsafe_ptr(),
+                                                        wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), nkp, wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            # y's key, then x's, then (weighted) the kept bit: the most significant last
+            var cur_a = True
+            for key in range(3 if has_w != 0 else 2):
+                var npass = 32 // RS_BITS if key < 2 else 1
+                for pas in range(npass):
+                    var shift = Int32(RS_BITS * pas)
+                    var kaddr = Int(dky.unsafe_ptr()) if key == 0 else (Int(dkx.unsafe_ptr()) if key == 1 else Int(dkw.unsafe_ptr()))
+                    var kp = IP(unsafe_from_address=kaddr)
+                    var src = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
+                    var dst = IP(unsafe_from_address=Int(dpb.unsafe_ptr()) if cur_a else Int(dpa.unsafe_ptr()))
+                    ctx.enqueue_function[rs_count_kernel](kp, src, Int32(n), shift, dbt.unsafe_ptr(), Int32(nb),
+                                                          wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
+                    wo += nb
+                    ctx.enqueue_function[rs_scan_kernel](dbt.unsafe_ptr(), Int32(nb), Int32(n), dbo.unsafe_ptr(), dfl.unsafe_ptr(),
+                                                         wit.p(), Int32(wo), nonce, grid_dim=RS_D, block_dim=SC_NT)
+                    wo += RS_D
+                    ctx.enqueue_function[rs_scatter_kernel](kp, src, dst, Int32(n), shift, dbo.unsafe_ptr(), Int32(nb),
+                                                            dfl.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
+                    wo += nb
+                    cur_a = not cur_a
+            var pp = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
+            ctx.enqueue_function[iso_gather_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), has_w, pp, dfw.unsafe_ptr(), nkp,
                                                     wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), nkp, wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        # y's key, then x's, then (weighted) the kept bit: the most significant last
-        var cur_a = True
-        for key in range(3 if has_w != 0 else 2):
-            var npass = 32 // RS_BITS if key < 2 else 1
-            for pas in range(npass):
-                var shift = Int32(RS_BITS * pas)
-                var kaddr = Int(dky.unsafe_ptr()) if key == 0 else (Int(dkx.unsafe_ptr()) if key == 1 else Int(dkw.unsafe_ptr()))
-                var kp = IP(unsafe_from_address=kaddr)
-                var src = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
-                var dst = IP(unsafe_from_address=Int(dpb.unsafe_ptr()) if cur_a else Int(dpa.unsafe_ptr()))
-                ctx.enqueue_function[rs_count_kernel](kp, src, Int32(n), shift, dbt.unsafe_ptr(), Int32(nb),
-                                                      wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
-                wo += nb
-                ctx.enqueue_function[rs_scan_kernel](dbt.unsafe_ptr(), Int32(nb), Int32(n), dbo.unsafe_ptr(), dfl.unsafe_ptr(),
-                                                     wit.p(), Int32(wo), nonce, grid_dim=RS_D, block_dim=SC_NT)
-                wo += RS_D
-                ctx.enqueue_function[rs_scatter_kernel](kp, src, dst, Int32(n), shift, dbo.unsafe_ptr(), Int32(nb),
-                                                        dfl.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nb, block_dim=RS_NT)
-                wo += nb
-                cur_a = not cur_a
-        var pp = IP(unsafe_from_address=Int(dpa.unsafe_ptr()) if cur_a else Int(dpb.unsafe_ptr()))
-        ctx.enqueue_function[iso_gather_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), has_w, pp, dfw.unsafe_ptr(), nkp,
-                                                wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_flag_count_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), nkp,
-                                                    wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_scan1_kernel](dbc.unsafe_ptr(), Int32(nbk), ncp, wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        ctx.enqueue_function[iso_flag_write_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), dcand.unsafe_ptr(), nkp,
-                                                    wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        # the group starts: next() by binary search, then pointer jumping
-        ctx.enqueue_function[iso_next_kernel](dfw.unsafe_ptr(), Int32(n), dcand.unsafe_ptr(), ncp, nkp,
-                                              dna.unsafe_ptr(), dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                              grid_dim=nbn, block_dim=XG_TPB)
-        wo += nbn
-        var p_a = True
-        for r in range(rounds):
-            var pcur = IP(unsafe_from_address=Int(dna.unsafe_ptr()) if p_a else Int(dnb.unsafe_ptr()))
-            var pnext = IP(unsafe_from_address=Int(dnb.unsafe_ptr()) if p_a else Int(dna.unsafe_ptr()))
-            ctx.enqueue_function[iso_mark_kernel](ncp, nkp, pcur, dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+            wo += nbk
+            ctx.enqueue_function[iso_flag_count_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), nkp,
+                                                        wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_scan1_kernel](dbc.unsafe_ptr(), Int32(nbk), ncp, wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            ctx.enqueue_function[iso_flag_write_kernel](dfw.unsafe_ptr(), Int32(n), dbc.unsafe_ptr(), dcand.unsafe_ptr(), nkp,
+                                                        wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            # the group starts: next() by binary search, then pointer jumping
+            ctx.enqueue_function[iso_next_kernel](dfw.unsafe_ptr(), Int32(n), dcand.unsafe_ptr(), ncp, nkp,
+                                                  dna.unsafe_ptr(), dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                   grid_dim=nbn, block_dim=XG_TPB)
             wo += nbn
-            if r + 1 < rounds:
-                ctx.enqueue_function[iso_jump_kernel](ncp, nkp, pcur, pnext, wit.p(), Int32(wo), nonce,
+            var p_a = True
+            for r in range(rounds):
+                var pcur = IP(unsafe_from_address=Int(dna.unsafe_ptr()) if p_a else Int(dnb.unsafe_ptr()))
+                var pnext = IP(unsafe_from_address=Int(dnb.unsafe_ptr()) if p_a else Int(dna.unsafe_ptr()))
+                ctx.enqueue_function[iso_mark_kernel](ncp, nkp, pcur, dmk.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                       grid_dim=nbn, block_dim=XG_TPB)
                 wo += nbn
-                p_a = not p_a
-        ctx.enqueue_function[iso_mark_count_kernel](ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                if r + 1 < rounds:
+                    ctx.enqueue_function[iso_jump_kernel](ncp, nkp, pcur, pnext, wit.p(), Int32(wo), nonce,
+                                                          grid_dim=nbn, block_dim=XG_TPB)
+                    wo += nbn
+                    p_a = not p_a
+            ctx.enqueue_function[iso_mark_count_kernel](ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                        grid_dim=nbn, block_dim=XG_TPB)
+            wo += nbn
+            ctx.enqueue_function[iso_scan1_kernel](dmc.unsafe_ptr(), Int32(nbn), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            ctx.enqueue_function[iso_starts_kernel](Int32(n), dcand.unsafe_ptr(), ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(),
+                                                    Int32(nbn), diw.unsafe_ptr(), dm.unsafe_ptr(), wit.p(), Int32(wo), nonce,
                                                     grid_dim=nbn, block_dim=XG_TPB)
-        wo += nbn
-        ctx.enqueue_function[iso_scan1_kernel](dmc.unsafe_ptr(), Int32(nbn), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        ctx.enqueue_function[iso_starts_kernel](Int32(n), dcand.unsafe_ptr(), ncp, nkp, dmk.unsafe_ptr(), dmc.unsafe_ptr(),
-                                                Int32(nbn), diw.unsafe_ptr(), dm.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                                grid_dim=nbn, block_dim=XG_TPB)
-        wo += nbn
-        ctx.enqueue_function[iso_group_kernel](dfw.unsafe_ptr(), Int32(n), diw.unsafe_ptr(), dm.unsafe_ptr(),
-                                               wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
+            wo += nbn
+            ctx.enqueue_function[iso_group_kernel](dfw.unsafe_ptr(), Int32(n), diw.unsafe_ptr(), dm.unsafe_ptr(),
+                                                   wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
         # PAVA, chunked then merged (x_linear/isotonic.mojo), then the fill,
         # the clip and the trim, every step a grid launch
         var fwq = dfw.unsafe_ptr()
@@ -5412,15 +5449,21 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
             ctx.enqueue_function[iso_clip_kernel](Int32(n), dip.unsafe_ptr(), dfp.unsafe_ptr(), fwq, dm.unsafe_ptr(),
                                                   wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
             wo += nbk
-        ctx.enqueue_function[iso_keep_count_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                                    grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
-        ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=SC_NT)
-        wo += 1
-        ctx.enqueue_function[iso_keep_write_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), Int32(nbk),
-                                                    dout.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
-        wo += nbk
+        if ordered:
+            # each row's fitted value in the given order (scikit-learn's isotonic_regression returns y itself)
+            ctx.enqueue_function[iso_ordered_out_kernel](Int32(n), fwq, dout.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                         grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+        else:
+            ctx.enqueue_function[iso_keep_count_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                        grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
+            ctx.enqueue_function[iso_scan1_kernel](dkc.unsafe_ptr(), Int32(nbk), dmt.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                   grid_dim=1, block_dim=SC_NT)
+            wo += 1
+            ctx.enqueue_function[iso_keep_write_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), Int32(nbk),
+                                                        dout.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
+            wo += nbk
         if n_out > 0:
             ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
         if wit.ok(ctx, wo, "isotonic fit"):
@@ -5457,6 +5500,67 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     _ = dnc^
     _ = dmt^
     _ = dm^
+    _ = wit^
+
+
+def _lars_gram_device(
+    var ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, d: Int,
+    ip: List[Int32], fp: List[Float32], n_out: Int, n_fw: Int, n_iw: Int, res: FP,
+) raises:
+    """Lane w550-a3 (scikit-learn's lars_path_gram, LARS_GRAM in ip[5]): the LARS path from the caller's Gram (x, d * d
+    words) and X'y (y, d words). No row pass and no moments: the two arrays are uploaded and `lars_path_kernel`'s
+    `lars_fit` copies them into its work words, the alpha scale ip[6] the caller's n_samples (kept as sent). One block
+    team, the same kernel and words as the fit from X (`fit_device`'s LARS unit), under the completion witness."""
+    var hip = ip.copy()
+    while len(hip) < LARS_IP_WORDS:  # small-loop(at most the padding words of a shorter request)
+        hip.append(Int32(0))
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
+    var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
+    var dip = ctx.enqueue_create_buffer[DType.int32](max(len(hip), 1))
+    var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(fp), 1))
+    var dout = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
+    var dfw = ctx.enqueue_create_buffer[DType.float32](max(n_fw, 1))
+    var diw = ctx.enqueue_create_buffer[DType.int32](max(n_iw, 1))
+    var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
+    if n_x > 0:
+        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+    if n_y > 0:
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+    comptime if XLIN_IDN_DEV_FINITE:
+        xlin_finite_device(ctx, dx, n_x, y, n_y)
+    ctx.enqueue_copy(dst_buf=dip, src_ptr=hip.unsafe_ptr())
+    if len(fp) > 0:
+        ctx.enqueue_copy(dst_buf=dfp, src_ptr=fp.unsafe_ptr())
+    var wit = Witness(ctx, 2)
+    var tries = 0
+    while True:
+        var nonce = wit.begin()
+        dout.enqueue_fill(Float32(0))
+        dfw.enqueue_fill(Float32(0))
+        diw.enqueue_fill(Int32(0))
+        dtw.enqueue_fill(Float32(0))
+        ctx.enqueue_function[lars_path_kernel](
+            dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
+            dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
+            grid_dim=1, block_dim=LINEAR_TPB,
+        )
+        if wit.ok(ctx, 1, "LARS path from a Gram"):
+            break
+        tries += 1
+        if tries >= WITNESS_TRIES:
+            wit.fail()
+    if n_out > 0:
+        ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    ctx.synchronize()
+    _ = hip^
+    _ = dx^
+    _ = dy^
+    _ = dip^
+    _ = dfp^
+    _ = dout^
+    _ = dfw^
+    _ = diw^
+    _ = dtw^
     _ = wit^
 
 
@@ -5571,6 +5675,10 @@ def fit_device(
     if algo == ALGO_SGD:
         _sgd_ps_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
+    if algo == ALGO_LARS and len(ip) > 5 and (Int(ip[5]) & LARS_GRAM) != 0:
+        # lane w550-a3: lars_path_gram, the path from a given Gram (one compare per fit call)
+        _lars_gram_device(linear_ctx(), x, n_x, y, n_y, d, ip, fp, n_out, n_fw, n_iw, res)
+        return
     var ctx = linear_ctx()
     comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_ENETCV_GRID:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         # LassoCV / ElasticNetCV with every row pass on the grid
@@ -5579,8 +5687,10 @@ def fit_device(
         # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
         from x_linear.enetcv_fast import enetcv_fast
+        # lane w550-a3: enet_path / lasso_path (ECV_IP_PATH) take the grid route below, which records the path
         if (algo == ALGO_ENETCV and n > 0
-                and not (len(ip) > 7 and Int(ip[7]) != 0)):
+                and not (len(ip) > 7 and Int(ip[7]) != 0)
+                and not (len(ip) > ECV_IP_PATH and Int(ip[ECV_IP_PATH]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
                 return
     if algo == ALGO_LOGCV and n > 0:
@@ -5693,7 +5803,9 @@ def fit_device(
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        # lane w550-a3a: y too may be a fold X word (a cross-validated form's split rows taken on the device); host
+        # words are the one upload as before (`fold_x_fill`'s host branch is that copy)
+        fold_x_fill(ctx, dy, Int(y), n_y)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7b27dab14.
@@ -6497,5 +6609,187 @@ def decision_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, res: FP, s
     _ = dstat^
     _ = dx^
     _ = dwb^
+    _ = dout^
+    _ = ctx^
+
+
+# ------------------------------------------------ the row sums of the cross-validated forms (lane w550-a3a)
+# XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY on the device: the bodies of x_linear/path_sums.mojo as kernels, the host
+# column (x_linear/x_linear_host_impl.mojo) loops the same bodies; only the sums (2k words, one count, cols x d words)
+# come home. X, y and the truth codes are host words or fold X words (`fold_x_fill`: a GPU column's resident rows).
+
+comptime PS_TPB = 128
+
+
+@always_inline
+def _ps_gid() -> Int:
+    return Int(block_idx.x) * PS_TPB + Int(thread_idx.x)
+
+
+@always_inline
+def _ps_blocks(count: Int) -> Int:
+    return max((count + PS_TPB - 1) // PS_TPB, 1)
+
+
+def residue_rows_kernel(x: FP, wb: FP, y: FP, n: Int32, d: Int32, k: Int32, r: FP):
+    """Thread t: residue table word t (row t // k, step t % k; `residue_cell`)."""
+    var t = _ps_gid()
+    var kk = Int(k)
+    if t < Int(n) * kk:
+        r.unsafe_store(t, residue_cell(x, wb, y, t // kk, Int(d), t % kk))
+
+
+def residue_part_kernel(r: FP, n: Int32, k: Int32, nb: Int32, parts: FP):
+    """Thread u: block u % nb of residue sum u // nb (`residue_sum_part`)."""
+    var u = _ps_gid()
+    var nbb = Int(nb)
+    if u < 2 * Int(k) * nbb:
+        parts.unsafe_store(u, residue_sum_part(r, Int(n), Int(k), u % nbb, u // nbb))
+
+
+def path_fold_kernel(parts: FP, nb: Int32, cells: Int32, res: FP):
+    """Thread c: sum c's partials folded ascending (`fold_parts`, the host column's fold)."""
+    var c = _ps_gid()
+    if c < Int(cells):
+        res.unsafe_store(c, fold_parts(parts, c * Int(nb), Int(nb)))
+
+
+def hits_part_kernel(s: FP, truth: IP, n: Int32, k: Int32, strict: Int32, below: Int32, above: Int32, nb: Int32,
+                     counts: IP):
+    """Thread b: block b's count of rows whose code equals the truth code (`hits_part`)."""
+    var b = _ps_gid()
+    if b < Int(nb):
+        counts.unsafe_store(b, Int32(hits_part(s, truth, Int(n), Int(k), Int(strict), Int(below), Int(above), b)))
+
+
+def hits_sum_kernel(counts: IP, nb: Int32, total: IP):
+    """One thread: the blocks' integer counts added (no order moves an integer sum)."""
+    if _ps_gid() == 0:
+        var acc = 0
+        for b in range(Int(nb)):
+            acc += Int(counts.unsafe_load(b))
+        total.unsafe_store(0, Int32(acc))
+
+
+def coded_xty_part_kernel(x: FP, codes: IP, n: Int32, d: Int32, shift: Int32, nb: Int32, cells: Int32, parts: FP):
+    """Thread u: block u % nb of coded X'y cell u // nb (`coded_xty_part`)."""
+    var u = _ps_gid()
+    var nbb = Int(nb)
+    if u < Int(cells) * nbb:
+        parts.unsafe_store(u, coded_xty_part(x, codes, Int(n), Int(d), Int(shift), u // nbb, u % nbb))
+
+
+def residue_device(x: FP, wb: FP, y: FP, n: Int, d: Int, k: Int, res: FP) raises:
+    """XL_OP_RESIDUE: X (host or a fold slot), the k x (d + 1) block and y (host or a fold slot) up, the residue table,
+    the 2k sums' partials and their folds on the device; the 2k sums home."""
+    var ctx = linear_ctx()
+    var cells = 2 * k
+    var nb = path_sum_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dy = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var dr = ctx.enqueue_create_buffer[DType.float32](max(n * k, 1))
+    var dparts = ctx.enqueue_create_buffer[DType.float32](cells * nb)
+    var dout = ctx.enqueue_create_buffer[DType.float32](cells)
+    if n * d > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)  # THE FOLD X WORD: host X, or a fold slot
+    if n > 0:
+        fold_x_fill(ctx, dy, Int(y), n)  # the targets: host words, or a fold slot of the split's rows
+    var dwb = _decision_wb(ctx, wb, k * (d + 1))
+    dr.enqueue_fill(Float32(0))
+    if n > 0:
+        ctx.enqueue_function[residue_rows_kernel](
+            dx.unsafe_ptr(), dwb.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(k), dr.unsafe_ptr(),
+            grid_dim=_ps_blocks(n * k), block_dim=PS_TPB,
+        )
+    ctx.enqueue_function[residue_part_kernel](
+        dr.unsafe_ptr(), Int32(n), Int32(k), Int32(nb), dparts.unsafe_ptr(),
+        grid_dim=_ps_blocks(cells * nb), block_dim=PS_TPB,
+    )
+    ctx.enqueue_function[path_fold_kernel](
+        dparts.unsafe_ptr(), Int32(nb), Int32(cells), dout.unsafe_ptr(), grid_dim=_ps_blocks(cells), block_dim=PS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    ctx.synchronize()
+    _ = dx^
+    _ = dy^
+    _ = dr^
+    _ = dparts^
+    _ = dout^
+    _ = dwb^
+    _ = ctx^
+
+
+def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, below: Int, above: Int,
+                status: Int) raises -> Int:
+    """XL_OP_HITS: X and the truth codes (host or fold slots) up, the decision block (`decision_kernel`, identity
+    link), each block's count of matching codes, their sum; one count home (and X's deferred finite word when
+    `status` names one, as `decision_codes_device`)."""
+    if n == 0:
+        return 0
+    var ctx = linear_ctx()
+    var nb = hits_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dtruth = ctx.enqueue_create_buffer[DType.float32](n)
+    var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var dcounts = ctx.enqueue_create_buffer[DType.int32](nb)
+    var dtotal = ctx.enqueue_create_buffer[DType.int32](1)
+    if n * d > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)
+    fold_x_fill(ctx, dtruth, truth, n)  # the int32 codes' words (host, or a fold slot of the split's rows)
+    var dwb = _decision_wb(ctx, wb, k * (d + 1))
+    var dstat = _decision_status(ctx, dx, n * d, status)
+    ctx.enqueue_function[decision_kernel](
+        dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(k), Int32(LINK_IDENTITY), ds.unsafe_ptr(),
+        grid_dim=(n * k + 127) // 128, block_dim=128,
+    )
+    ctx.enqueue_function[hits_part_kernel](
+        ds.unsafe_ptr(), dtruth.unsafe_ptr().bitcast[Int32](), Int32(n), Int32(k), Int32(strict), Int32(below),
+        Int32(above), Int32(nb), dcounts.unsafe_ptr(), grid_dim=_ps_blocks(nb), block_dim=PS_TPB,
+    )
+    ctx.enqueue_function[hits_sum_kernel](dcounts.unsafe_ptr(), Int32(nb), dtotal.unsafe_ptr(), grid_dim=1,
+                                          block_dim=PS_TPB)
+    var total = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=total.unsafe_ptr(), src_buf=dtotal)
+    _decision_status_home(ctx, dstat, status)
+    ctx.synchronize()
+    var count = Int(total[0])
+    _ = dstat^
+    _ = dx^
+    _ = dtruth^
+    _ = ds^
+    _ = dcounts^
+    _ = dtotal^
+    _ = dwb^
+    _ = total^
+    _ = ctx^
+    return count
+
+
+def coded_xty_device(x: FP, codes: Int, n: Int, d: Int, cols: Int, shift: Int, res: FP) raises:
+    """XL_OP_CODED_XTY: X and the int32 codes up, each (cell, block) partial, each cell's fold; cols x d words home."""
+    var cells = cols * d
+    if cells == 0:
+        return
+    var ctx = linear_ctx()
+    var nb = path_sum_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dcodes = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var dparts = ctx.enqueue_create_buffer[DType.float32](cells * nb)
+    var dout = ctx.enqueue_create_buffer[DType.float32](cells)
+    if n > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)
+        fold_x_fill(ctx, dcodes, codes, n)
+    ctx.enqueue_function[coded_xty_part_kernel](
+        dx.unsafe_ptr(), dcodes.unsafe_ptr().bitcast[Int32](), Int32(n), Int32(d), Int32(shift), Int32(nb),
+        Int32(cells), dparts.unsafe_ptr(), grid_dim=_ps_blocks(cells * nb), block_dim=PS_TPB,
+    )
+    ctx.enqueue_function[path_fold_kernel](
+        dparts.unsafe_ptr(), Int32(nb), Int32(cells), dout.unsafe_ptr(), grid_dim=_ps_blocks(cells), block_dim=PS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    ctx.synchronize()
+    _ = dx^
+    _ = dcodes^
+    _ = dparts^
     _ = dout^
     _ = ctx^

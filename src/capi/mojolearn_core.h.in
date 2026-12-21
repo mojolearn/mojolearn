@@ -1143,6 +1143,9 @@ typedef struct mojolearn_device_array {
 /* lane w550-a17 (no ABI bump: a new family number, every signature unchanged): TEXT_FEATURES 78, scikit-learn's text
  * vectorizers and hashers; MOJOLEARN_FAMILY_COUNT 79. */
 #define MOJOLEARN_FAMILY_TEXT_FEATURES @mojo
+/* lane w550-a4: OrthogonalMatchingPursuit(CV), MultiTask*(CV), RANSACRegressor, TheilSenRegressor (78 is lane
+ * w550-a17's text features family) */
+#define MOJOLEARN_FAMILY_LINEAR_EXT @mojo
 #define MOJOLEARN_FAMILY_COUNT @mojo
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */

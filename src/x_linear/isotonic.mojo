@@ -317,13 +317,47 @@ def iso_keep(j: Int, m: Int, n: Int, fw: FP) -> Bool:
     return v != ld(fw, n + j - 1) or v != ld(fw, n + j + 1)
 
 
+#: ip[4] of the isotonic fit (lane w550-a3a; scikit-learn's isotonic_regression, which takes no x): the rows ARE the
+#: order. Every row is its own group with its own value and weight (zero weights kept, as the function keeps them);
+#: no x is read, nothing is sorted or grouped, so no row count limit comes from holding an order as float32; the
+#: result is each row's fitted value res[0, n) in the given order. Callers send at least ISO_IP_WORDS int words.
+comptime ISO_IP_ORDERED = 4
+comptime ISO_IP_WORDS = 5
+
+
+@always_inline
+def iso_ordered_one(j: Int, y: FP, n: Int, has_w: Bool, fw: FP):
+    """Row j as group j of the ordered fit: its value at uy (fw + n) and its weight (1 without weights) at uw
+    (fw + 2n). ONE body: the host's loop and the device's `iso_ordered_kernel`."""
+    st(fw, n + j, ld(y, j))
+    st(fw, 2 * n + j, ld(y, n + j) if has_w else Float32(1))
+
+
 def iso_after_unique(m: Int, n: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
     """isotonic_fit after _make_unique on the host column: PAVA (reversed for
     a decreasing fit) in the chunked-then-merged order, the clip and the
     trim; the device runs each step as a grid launch (x_linear/device.mojo
     `_iso_fit_grid`) with the same statements."""
-    var inc = ldi(ip, 0) != 0
+    iso_pava_fill(m, n, ip, fp, fw, iw)
     var ux = 0
+    var uy = n
+    var kept = 0
+    for j in range(m):
+        if iso_keep(j, m, n, fw):
+            st(res, 3 + kept, ld(fw, ux + j))
+            st(res, 3 + n + kept, ld(fw, uy + j))
+            kept += 1
+    st(res, 0, i2f(kept))
+    st(res, 1, ld(fw, ux))
+    st(res, 2, ld(fw, ux + m - 1))
+
+
+def iso_pava_fill(m: Int, n: Int, ip: IP, fp: FP, fw: FP, iw: IP):
+    """The m groups' values at uy (fw + n) made isotonic: PAVA (reversed for a decreasing fit) in the
+    chunked-then-merged order, every group given its block's value, the clip. The statements `iso_after_unique`
+    held before its trim, moved here unchanged by lane w550-a3a so the ordered fit (isotonic_regression) runs them
+    too."""
+    var inc = ldi(ip, 0) != 0
     var uy = n
     # a decreasing fit runs PAVA on the reversed sequence
     if not inc:
@@ -349,15 +383,6 @@ def iso_after_unique(m: Int, n: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
     if ldi(ip, 1) != 0 or ldi(ip, 2) != 0:
         for j in range(m):
             iso_clip_one(j, n, ip, fp, fw)
-    var kept = 0
-    for j in range(m):
-        if iso_keep(j, m, n, fw):
-            st(res, 3 + kept, ld(fw, ux + j))
-            st(res, 3 + n + kept, ld(fw, uy + j))
-            kept += 1
-    st(res, 0, i2f(kept))
-    st(res, 1, ld(fw, ux))
-    st(res, 2, ld(fw, ux + m - 1))
 
 
 def isotonic_predict(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):

@@ -1,0 +1,12 @@
+diff --git a/x_linear/linext_cells.mojo b/x_linear/linext_cells.mojo
+--- a/x_linear/linext_cells.mojo
++++ b/x_linear/linext_cells.mojo
+@@ -710,7 +710,7 @@ def ts_update(med: FP, folds: FP, nsub: Int, p: Int, dst: FP) -> Float32:
+     var mix = fmin(Float32(1), r)
+     var change = Float32(0)
+     for c in range(p):
+-        var direction = Float32(1) if plain else fd(ld(folds, c), ld(folds, p))
++        var direction = Float32(1) if plain else ld(folds, c)  # SABOTAGE w550-a4-theilsen-median: the Weiszfeld direction is not divided by the inverse distances' sum
+         var old = ld(med, c)
+         var nw = fa(fm(keep, direction), fm(mix, old))
+         var dv = fs(old, nw)

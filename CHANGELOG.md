@@ -291,6 +291,40 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
+### Linear models
+
+- **`LarsCV`, `LassoLarsCV` and `LassoLarsIC`.** The LARS path's alpha chosen by cross-validation (the mean squared
+  error of the left-out rows along each split's path, on the merged grid of the paths' alphas: `cv_alphas_`,
+  `mse_path_`) or by the AIC or BIC of each step of one LassoLars path (`criterion_`, `noise_variance_`), then the
+  path of all rows down to it (`alphas_`, `coef_path_`, `active_`). They fit with the LARS code Lars and LassoLars
+  use, on the CPU and every GPU.
+- **`RidgeClassifierCV`.** With `cv=None` the efficient leave-one-out of RidgeCV on the {-1, 1} coded classes (one
+  alpha for every class), otherwise the accuracy over the splits (stratified folds for an integer `cv`); then
+  RidgeClassifier at `alpha_`. `cv_results_` (with `store_cv_results=True`) holds each sample's leave-one-out squared
+  error for each coded class and alpha, shape `(n_samples, n_targets, n_alphas)`, as scikit-learn's.
+- Behaviour change: `RidgeCV.cv_results_` (with `store_cv_results=True`) is each sample's leave-one-out squared error
+  for each alpha, shape `(n_samples, n_alphas)`, as scikit-learn's; before, it was the mean over the samples. With
+  one alpha and `store_cv_results=True`, the leave-one-out runs as well, so `best_score_` is its score.
+- `LassoLarsIC(positive=True)` estimates the noise variance with the non-negative least-squares fit, as scikit-learn
+  does, also when `max_iter` stops the path before its end.
+- **scikit-learn's functions**: `linear_model.ridge_regression` (Ridge's solve), `linear_model.lars_path` and
+  `lars_path_gram` (the LARS path, from X or from given statistics), `linear_model.lasso_path` and `enet_path` (the
+  warm-started coordinate-descent path LassoCV and ElasticNetCV run, with each alpha's duality gap),
+  `isotonic.isotonic_regression`, `isotonic.check_increasing` and `svm.l1_min_c`, each on the code of the class it
+  belongs to.
+- LassoCV, ElasticNetCV, `lasso_path` and `enet_path` with `positive=True` start their alpha grid at the largest
+  positive correlation, as scikit-learn's: results of a positive fit with the default grid change.
+- On a GPU the cross-validated forms keep their rows on the device: LarsCV, LassoLarsCV, LassoLarsIC and
+  RidgeClassifierCV take each split's rows there and sum residues and count correct classes there. Before, every
+  split's predictions came back to the host to be summed. The sums use a fixed order, so mse_path_ and the chosen
+  alphas change in their last bits. With `cv=None`, RidgeClassifierCV makes one leave-one-out pass for every class
+  from one factorization per alpha, and keeps that fit (scikit-learn's _RidgeGCV) instead of fitting again.
+- `check_increasing` warns as scikit-learn does when the Fisher-z confidence interval of Spearman's rho spans zero.
+- The classifiers' `score` counts correct predictions on the device.
+- `l1_min_c` computes Y'X in one pass on the device instead of running a least-angle fit for each class.
+- Behaviour change: the FutureWarnings of `lasso_path` and `enet_path` (`n_alphas`, `alphas=None`) are raised as
+  UserWarning, because the library's notices have no FutureWarning category yet.
+
 ### Thresholds, calibration and scorers
 
 - **scikit-learn's threshold functions.** `metrics.confusion_matrix_at_thresholds` (the true and false negatives
@@ -388,6 +422,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Hashing.** `utils.murmurhash3_32` (MurmurHash3, 32-bit), the hash `FeatureHasher` and `HashingVectorizer` use, with
   scikit-learn's signed and unsigned answers.
 - **Strings.** `feature_extraction.text.strip_accents_unicode`, `strip_accents_ascii` and `strip_tags`.
+### Sparse, multi-task and robust linear models
+
+- **Orthogonal matching pursuit.** `OrthogonalMatchingPursuit`, `OrthogonalMatchingPursuitCV` and the functions
+  `linear_model.orthogonal_mp` and `linear_model.orthogonal_mp_gram` (with `return_path` and `return_n_iter`), with
+  scikit-learn's parameters and attributes, on the pursuit `sparse_encode(algorithm='omp')` runs, which now also stops
+  at a residual tolerance and records its path.
+- **Multi-task models.** `MultiTaskLasso`, `MultiTaskElasticNet`, `MultiTaskLassoCV` and `MultiTaskElasticNetCV`: block
+  coordinate descent with the group penalty, `sample_weight`, the duality-gap stop, and for the CV forms the alpha
+  grid, a list of `l1_ratio` values, `mse_path_` and `alphas_`, with every (l1_ratio, fold) path run at once.
+- **Robust regression.** `RANSACRegressor` (least squares on random subsets, scikit-learn's trial loop and stop rules,
+  `inlier_mask_`, the refit's `coef_` and `intercept_`) and `TheilSenRegressor` (subset least squares and the spatial
+  median by the modified Weiszfeld iteration, `breakdown_`). Their subsets are drawn from Mojolearn's counter-based
+  streams, so a seed gives the same fit on every device; `random_state=None` is a fixed seed.
+- All eight run on the CPU and the GPU, give the same bits on every vendor, and save to a file and load back.
 
 ### Estimators
 

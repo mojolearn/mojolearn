@@ -1,0 +1,13 @@
+diff --git a/x_linear/cd.mojo b/x_linear/cd.mojo
+index c082b2eb86..f1e7f22b20 100644
+--- a/x_linear/cd.mojo
++++ b/x_linear/cd.mojo
+@@ -66,7 +66,7 @@ def ecv_record_point(res: FP, fw: FP, w: Int, d: Int, a_n: Int, k: Int, gap: Flo
+     """Path point k (the lead's): the d coefficients at fw[w:], the gap and the iteration count into the path record.
+     ONE body: the host's path and the device's (x_linear/cd_grid.mojo) call it. d + 2 words per alpha."""
+     var base = ecv_path_base(d, a_n)
+-    copy(res, base + k * d, fw, w, d)
++    copy(res, base + k * d, fw, w, d - 1)  # SABOTAGE cd path: the last coefficient of every point is not recorded
+     st(res, base + a_n * d + k, gap)
+     st(res, base + a_n * d + a_n + k, i2f(iters))
+ 

@@ -26,37 +26,118 @@ from x_decomp.ff import FF, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_f32, ff_
 from x_linear.tops import upper_cell, t_centered_gram, t_sum, fold_fa, fold_sq, chain_fmad, chain_cfmad, t_cholesky, fold_fa_blocked, FOLD_BLOCK
 
 
-def _loo_rows(x: FP, y: FP, n: Int, d: Int, fw: FP, ym: Int, xm: Int, rhs: Int, zb: FP, mm: Int,
-              sw: Bool, fi: Bool, wo: Int, wsum: Float32, la: FP, lb: FP, lo: Int, hi: Int):
-    """Rows [lo, hi) of RidgeCV's leave-one-out: the fold term of row i is
-    la[i] * lb[i] (w_i loo * loo with sample weights, loo * loo without);
-    zb is this block's own solve scratch (d)."""
-    for i in range(lo, hi):
-        var e = fs(ld(y, i), ld(fw, ym))
-        for j in range(d):
-            var xc = fs(ld(x, i * d + j), ld(fw, xm + j))
-            st(zb, j, xc)
-            e = fs(e, fm(xc, ld(fw, rhs + j)))
-        chol_solve(fw, mm, d, zb, 0)
-        if sw:
-            # their GCV on the sqrt(w)-rescaled problem
-            var wi = ld(y, wo + i)
-            var q = Float32(0)
+@always_inline
+def ridge_rhs_at(rhs: Int, rx: Int, d: Int, tt: Int) -> Int:
+    """Target tt's right-hand solve M^-1 X'y_tt in fw: target 0 at `rhs` (the one-target layout every caller keeps),
+    target tt >= 1 at rx + (tt - 1) d (lane w550-a3a: the words after the leave-one-out terms)."""
+    return rhs if tt == 0 else rx + (tt - 1) * d
+
+
+def _loo_rows[MULTI: Bool](x: FP, y: FP, n: Int, d: Int, fw: FP, ym: Int, xm: Int, rhs: Int, zb: FP, mm: Int,
+              sw: Bool, fi: Bool, wo: Int, wsum: Float32, la: FP, lb: FP, lo: Int, hi: Int, t_n: Int, rx: Int):
+    """Rows [lo, hi) of RidgeCV's leave-one-out: the fold term of row i and
+    target tt is la[tt n + i] * lb[tt n + i] (w_i loo * loo with sample
+    weights, loo * loo without); zb is this block's own solve scratch (d).
+    T targets (lane w550-a3a, RidgeClassifierCV's coded classes, scikit-learn's
+    _RidgeGCV over a multi-target Y): row i's leverage h_i is ONE solve for
+    every target; target tt's residual y_itt - ym_tt - xc . rhs_tt (its solve
+    at `ridge_rhs_at`) waits in la until h_i is known. One target: the
+    statements and chains of before (e is the same fs chain over the same xc
+    words), so RidgeCV's words do not move.
+    (audit w550-a3a) MULTI False (one target: RidgeCV) is the old body itself, chosen at compile time: the
+    residual folded in the centring loop (no second pass over zb) and loo kept in a register (no la store and
+    reload), so RidgeCV's rows pay exactly what they paid before; MULTI True (T > 1) takes the targets' loop."""
+    comptime if not MULTI:
+        for i in range(lo, hi):
+            var e = fs(ld(y, i), ld(fw, ym))
             for j in range(d):
-                q = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), q)
-            var h = fm(wi, q)
-            if fi:
-                h = fa(fd(wi, wsum), h)
-            var loo = fd(e, fs(Float32(1), h))
-            st(la, i, fm(wi, loo))
-            st(lb, i, loo)
-        else:
-            var h = fd(Float32(1), i2f(n)) if fi else Float32(0)
+                var xc = fs(ld(x, i * d + j), ld(fw, xm + j))
+                st(zb, j, xc)
+                e = fs(e, fm(xc, ld(fw, rhs + j)))
+            chol_solve(fw, mm, d, zb, 0)
+            if sw:
+                # their GCV on the sqrt(w)-rescaled problem
+                var wi = ld(y, wo + i)
+                var q = Float32(0)
+                for j in range(d):
+                    q = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), q)
+                var h = fm(wi, q)
+                if fi:
+                    h = fa(fd(wi, wsum), h)
+                var loo = fd(e, fs(Float32(1), h))
+                st(la, i, fm(wi, loo))
+                st(lb, i, loo)
+            else:
+                var h = fd(Float32(1), i2f(n)) if fi else Float32(0)
+                for j in range(d):
+                    h = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), h)
+                var loo = fd(e, fs(Float32(1), h))
+                st(la, i, loo)
+                st(lb, i, loo)
+    else:
+        for i in range(lo, hi):
             for j in range(d):
-                h = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), h)
-            var loo = fd(e, fs(Float32(1), h))
-            st(la, i, loo)
-            st(lb, i, loo)
+                st(zb, j, fs(ld(x, i * d + j), ld(fw, xm + j)))
+            for tt in range(t_n):  # small-loop(the targets' residuals from the one centred row)
+                var at = ridge_rhs_at(rhs, rx, d, tt)
+                var e = fs(ld(y, i * t_n + tt), ld(fw, ym + tt))
+                for j in range(d):
+                    e = fs(e, fm(ld(zb, j), ld(fw, at + j)))
+                st(la, tt * n + i, e)
+            chol_solve(fw, mm, d, zb, 0)
+            if sw:
+                # their GCV on the sqrt(w)-rescaled problem
+                var wi = ld(y, wo + i)
+                var q = Float32(0)
+                for j in range(d):
+                    q = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), q)
+                var h = fm(wi, q)
+                if fi:
+                    h = fa(fd(wi, wsum), h)
+                for tt in range(t_n):  # small-loop(the targets)
+                    var loo = fd(ld(la, tt * n + i), fs(Float32(1), h))
+                    st(la, tt * n + i, fm(wi, loo))
+                    st(lb, tt * n + i, loo)
+            else:
+                var h = fd(Float32(1), i2f(n)) if fi else Float32(0)
+                for j in range(d):
+                    h = fmad(fs(ld(x, i * d + j), ld(fw, xm + j)), ld(zb, j), h)
+                for tt in range(t_n):  # small-loop(the targets)
+                    var loo = fd(ld(la, tt * n + i), fs(Float32(1), h))
+                    st(la, tt * n + i, loo)
+                    st(lb, tt * n + i, loo)
+
+
+@always_inline
+def ridge_loo_mean(err_sum: Float32, t_n: Int) -> Float32:
+    """The mean over T targets of their errors' `fa` chain (targets ascending): one target's error as it is."""
+    return err_sum if t_n == 1 else fd(err_sum, i2f(t_n))
+
+
+#: ip[5] of ALGO_RIDGE (store_cv_results, scikit-learn 1.9.1 _RidgeGCV with scoring None): keep every sample's
+#: leave-one-out squared error of every target and alpha after the result's words (`ridge_cv_at`); a shorter request
+#: (Ridge, RidgeClassifier, the checks' callers) keeps none. The host entry pads ip to RIDGE_IP_WORDS once per fit.
+comptime RIDGE_IP_STORE = 5
+comptime RIDGE_IP_WORDS = 6
+
+
+@always_inline
+def ridge_cv_at(d: Int, t_n: Int, a_n: Int) -> Int:
+    """The first result word of the per-sample leave-one-out errors (store_cv_results): after the status word. n x T
+    x A words, (sample, target, alpha) row-major: scikit-learn's cv_results_ of shape (n_samples, n_targets,
+    n_alphas) ((n_samples, n_alphas) for one target). (They replace the T x A target means lane w550-a3a kept there,
+    which only RidgeClassifierCV's cv_results_ read: scikit-learn stores the samples' errors, not their means.)"""
+    return t_n * d + t_n + 3 + a_n
+
+
+@always_inline
+def ridge_cv_cell(la: FP, lb: FP, n: Int, t_n: Int, a_n: Int, a: Int, cell: Int, res: FP, at: Int):
+    """cv_results_[i, tt, a] (cell = i T + tt) = the leave-one-out fold term la[tt n + i] lb[tt n + i] (scikit-learn's
+    looe ** 2 on the sqrt(w)-rescaled problem: w_i loo^2 with sample weights, loo^2 without), the factor the error
+    fold `ridge_err_part` multiplies, rounded once."""
+    var i = cell // t_n
+    var tt = cell - i * t_n
+    st(res, at + cell * a_n + a, fm(ld(la, tt * n + i), ld(lb, tt * n + i)))
 
 
 # ------------------------------------------------ float-float fallback (lane/neural-pass93)

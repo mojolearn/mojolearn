@@ -1,0 +1,10 @@
+diff --git a/x_linear/path_sums.mojo b/x_linear/path_sums.mojo
+--- a/x_linear/path_sums.mojo
++++ b/x_linear/path_sums.mojo
+@@ -90,5 +90,5 @@
+         if Int(codes.unsafe_load(i)) == c + shift:
+             acc = fa(acc, v)
+         else:
+-            acc = fs(acc, v)
++            acc = fa(acc, v)  # SABOTAGE coded X'y (l1_min_c): every row's sign +1, Y'X becomes X's column sums
+     return acc

@@ -301,6 +301,21 @@ for _slug, _cls, _kw, _why in (
 _add("huber", xlane="linear", ours="HuberRegressor", task="reg", block="reg",
      sk="sklearn.linear_model:HuberRegressor",
      params=dict(epsilon=1.35, alpha=1e-4, max_iter=100, tol=1e-5))
+# lane w550-a4 (audit w550-a4a): the robust regressors of the LinearExt family against scikit-learn's own classes,
+# every work-changing setting pinned (scikit-learn 1.9.1's defaults, written out). The trials and subsets are drawn
+# from different generators on the two arms (ours counter-based streams): different seeds, the same algorithm.
+_add("ransac", xlane="linear", ours="RANSACRegressor", task="reg", block="reg", sub={"X": SUB["mid"]},
+     sk="sklearn.linear_model:RANSACRegressor",
+     params=dict(min_samples=None, residual_threshold=None, max_trials=100, stop_probability=0.99,
+                 loss="absolute_error", random_state=SEED),
+     notes=["the default estimator on both arms (least squares with an intercept); max_skips, stop_n_inliers and "
+            "stop_score are both libraries' inf (no early stop but the dynamic trial bound)"])
+_add("theil-sen", xlane="linear", ours="TheilSenRegressor", task="reg", block="reg", sub={"X": SUB["mid"]},
+     sk="sklearn.linear_model:TheilSenRegressor", sk_extra=dict(n_jobs=-1),
+     params=dict(fit_intercept=True, max_subpopulation=10000, n_subsamples=None, max_iter=300, tol=1e-3,
+                 random_state=SEED),
+     notes=["n_subsamples None is n_features + 1 on both arms; scikit-learn's subset solves run on every core "
+            "(n_jobs=-1)"])
 _add("bayesian-ridge", xlane="linear", ours="BayesianRidge", task="reg", block="reg",
      sk="sklearn.linear_model:BayesianRidge", params=dict(max_iter=300, tol=1e-3))
 _add("ard", xlane="linear", ours="ARDRegression", task="reg", block="reg", sub={"X": SUB["mid"]},
@@ -1923,6 +1938,8 @@ _SHARED = {
     'gamma': dict(fit_intercept=True, solver=GLM_SOLVER),   # FAIRNESS FIX (2026-10-13 audit): see GLM_SOLVER
     'tweedie': dict(fit_intercept=True, solver=GLM_SOLVER),   # FAIRNESS FIX (2026-10-13 audit): see GLM_SOLVER
     'huber': dict(fit_intercept=True),
+    'ransac': dict(max_trials=100, stop_probability=0.99, loss='absolute_error'),
+    'theil-sen': dict(fit_intercept=True, max_subpopulation=10000, max_iter=300, tol=0.001),
     'bayesian-ridge': dict(alpha_1=1e-06, alpha_2=1e-06, lambda_1=1e-06, lambda_2=1e-06, fit_intercept=True),
     'ard': dict(alpha_1=1e-06, alpha_2=1e-06, lambda_1=1e-06, lambda_2=1e-06, threshold_lambda=10000.0, fit_intercept=True),
     'lars': dict(eps=2.220446049250313e-16),

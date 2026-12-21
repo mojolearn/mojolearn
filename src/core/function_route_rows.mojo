@@ -72,6 +72,11 @@ from cluster.function_rows_cluster import fn_cluster_route_serves, fn_cluster_ro
 from hierarchy.function_rows_hierarchy import fn_hierarchy_route_serves, fn_hierarchy_route, FN_HIERARCHY_ROUTE_TABLES
 # lane F8: model_selection functions
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
+# lane w550-a3: the linear-model functions (ridge_regression, lars_path, lars_path_gram, lasso_path, enet_path,
+# isotonic_regression, check_increasing, l1_min_c), unit linear
+from x_linear.function_rows_linear_model import (
+    fn_linear_model_route_serves, fn_linear_model_route, FN_LINEAR_MODEL_ROUTE_TABLES,
+)
 # lane N-NLME: pharmacometrics.read_nmtran / write
 from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
 # lane NEW-SIGNAL: the spectral table
@@ -84,6 +89,8 @@ from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_
 from spatial.function_rows_distance import fn_distance_route_serves, fn_distance_route, FN_DISTANCE_ROUTE_TABLES
 # lane NEW-BIOMED: time-varying Cox, the Cox path, ECG
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
+# lane w550-a4: linear_model.orthogonal_mp, orthogonal_mp_gram
+from x_linear.function_rows_linext import fn_linext_route_serves, fn_linext_route, FN_LINEXT_ROUTE_TABLES
 # wave 1 of everything behind the C interface (lane wire-core, 2026-12-07; each lane's RESULT "WIRING"):
 # lane NN1 (ops.gradcheck, BatchSource.seal), NN2b (the training functions), LM1 (lm_corpus), LM3 (the HF models'
 # functions), misc-b (check, recipe, runtime), misc-a (model selection CV tools, host models), P1a (parallel classical),
@@ -183,6 +190,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_hierarchy_route(table)
     if fn_f8_route_serves(table):
         return fn_f8_route(table)
+    if fn_linear_model_route_serves(table):  # lane w550-a3
+        return fn_linear_model_route(table)
     if fn_p3nlme_route_serves(table):
         return fn_p3nlme_route(table)
     if fn_new_signal_route_serves(table):
@@ -195,6 +204,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_new_finance_route(table)
     if fn_biomed_route_serves(table):
         return fn_biomed_route(table)
+    if fn_linext_route_serves(table):  # lane w550-a4
+        return fn_linext_route(table)
     # wave 1 of everything behind the C interface (lane wire-core, each lane's WIRING lines)
     if fn_nn1_route_serves(table):
         return fn_nn1_route(table)
@@ -240,6 +251,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_SPECIAL_LSE_ROUTE_TABLES + ", " + FN_ARRAY_CUM_ROUTE_TABLES + ", "
         + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
+        + ", " + FN_LINEAR_MODEL_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_TEXTFEAT_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
@@ -247,4 +259,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_DEVICES_ROUTE_TABLES + ", "
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
         + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES + ", "
-        + FN_SPECIAL_ROUTE_TABLES)
+        + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES)

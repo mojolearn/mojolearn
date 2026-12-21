@@ -21,6 +21,7 @@ from x_linear.linear_entry_table_ext import (
     XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS, XL_OP_SPEARMAN,
     XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
 )
+from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY  # lane w550-a3a
 from solver.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
@@ -517,6 +518,35 @@ def xl_bayes_std_run(request: XlBayesStdRequest) raises:
     _ = native_descriptor_call(request.entry, XL_OP_BAYES_STD, addresses, ints, floats)
 
 
+# lane w550-a3a: the row sums of the cross-validated forms (x_linear/path_sums.mojo; XL_OP_RESIDUE, XL_OP_HITS,
+# XL_OP_CODED_XTY on the route's column: device kernels on a GPU column, the same bodies on the host's cores)
+
+
+def xl_residue_run(entry: NativeDescriptorCall, x: Int, wb: Int, y: Int, n: Int, d: Int, k: Int, dst: Int) raises:
+    """The 2k residue sums of k path steps (wb: k x (d + 1) [coef | intercept] rows) over n rows into `dst` (2k
+    float32 words: sum r_t^2, then sum r_t r_(t+1)). X and y: host words, or fold X words on a GPU column."""
+    var addresses: List[Int] = [x, wb, y, dst]
+    var ints: List[Int] = [n, d, k]
+    _ = native_descriptor_call(entry, XL_OP_RESIDUE, addresses, ints, List[Float64]())
+
+
+def xl_hits_run(entry: NativeDescriptorCall, x: Int, wb: Int, truth: Int, n: Int, d: Int, k: Int, strict: Bool,
+                below: Int, above: Int, status: Int) raises -> Int:
+    """The rows whose class code of the decision block equals the int32 `truth` code (host words, or a fold X word
+    on a GPU column). An integer count. `status`: X's deferred finite word (0: X was tested)."""
+    var addresses: List[Int] = [x, wb, truth]
+    var ints: List[Int] = [n, d, k, 1 if strict else 0, below, above, status]
+    return native_descriptor_call(entry, XL_OP_HITS, addresses, ints, List[Float64]())
+
+
+def xl_coded_xty_run(entry: NativeDescriptorCall, x: Int, codes: Int, n: Int, d: Int, cols: Int, shift: Int,
+                     dst: Int) raises:
+    """cols x d float32 words into `dst`: sum_i x_ij s_ic, s_ic = 1 where codes_i == c + shift, else -1."""
+    var addresses: List[Int] = [x, codes, dst]
+    var ints: List[Int] = [n, d, cols, shift]
+    _ = native_descriptor_call(entry, XL_OP_CODED_XTY, addresses, ints, List[Float64]())
+
+
 def xl_bayes_sigma_run(v: Int, ev: Int, d: Int, alpha: Float64, lam: Float64, dst: Int):
     """BayesianRidge's public sigma_ (d x d float32 at `dst`) from its factor,
     on its first read (x_linear/bayes.mojo `bayes_sigma_cell`): the d*d
@@ -799,6 +829,9 @@ struct XlRidgeCvRequest(Movable):
     #: rows from that slot on the device (`_xl_split_take`). Unresolved
     #: otherwise (host X: the base helper gathers).
     var fold_store: EntryRef
+    #: store_cv_results (cv=None only): the plain fit keeps every sample's leave-one-out error of every alpha after
+    #: its result words (x_linear/ridge.mojo `ridge_cv_at`; `dst` then holds n x A words more). False otherwise.
+    var store: Bool
 
     def __init__(out self, entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
                  fit_intercept: Bool, var alphas: List[Float64], dst: Int, folds: Int, scores: Int, means: Int,
@@ -819,6 +852,7 @@ struct XlRidgeCvRequest(Movable):
         self.r2 = r2
         self.helpers = helpers
         self.fold_store = entry_ref_unresolved()
+        self.store = False
 
 
 def xl_ridge_out(d: Int, grid: Int) -> Int:
@@ -840,21 +874,23 @@ def xl_ridge_singular(dst: Int, d: Int, grid: Int) -> Bool:
 
 
 def _xl_ridge_run(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
-                  fit_intercept: Bool, alphas: List[Float64], dst: Int) raises:
+                  fit_intercept: Bool, alphas: List[Float64], dst: Int, store: Bool = False) raises:
     """`_ridge_run(est, a, n, d, Y, 1, alphas, sample_weight)`: one target,
     the alphas' Gram solves, into the `xl_ridge_out(d, len(alphas))` words
-    at `dst`."""
+    at `dst` (with `store`, store_cv_results: then n x A words more, every
+    sample's leave-one-out error, x_linear/ridge.mojo `ridge_cv_at`)."""
     var grid = len(alphas)
-    var ip: List[Int] = [1, 1 if fit_intercept else 0, grid, 1 if weighted else 0]
+    var ip: List[Int] = [1, 1 if fit_intercept else 0, grid, 1 if weighted else 0, 0, 1 if store else 0]
     var sz = xl_ridge_cv_sizes(n, d, grid)
-    _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, 2 * n if weighted else n, ip, alphas, sz.out, sz.fw, sz.iw,
+    var n_res = sz.out + (n * grid if store else 0)
+    _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, 2 * n if weighted else n, ip, alphas, n_res, sz.fw, sz.iw,
                    dst)
 
 
 def xl_ridge_cv_plain_run(request: XlRidgeCvRequest) raises:
-    """cv=None: one fit over the alpha grid into `request.dst`."""
+    """cv=None: one fit over the alpha grid into `request.dst` (and, with `request.store`, every sample's error)."""
     _xl_ridge_run(request.entry, request.x, request.n, request.d, request.y, request.weighted,
-                  request.fit_intercept, request.alphas, request.dst)
+                  request.fit_intercept, request.alphas, request.dst, request.store)
 
 
 def xl_ridge_cv_kfold_run(request: XlRidgeCvRequest) raises -> Int:

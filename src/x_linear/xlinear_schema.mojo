@@ -33,6 +33,7 @@ comptime _LASSO_CV = 11
 comptime _ELASTIC_NET_CV = 12
 comptime _LOGISTIC_CV = 13
 comptime _ISOTONIC = 14
+comptime _RIDGE_CLASSIFIER_CV = 18  # lane w550-a3
 comptime _NO_LOW = -1.7976931348623157e308    # IsotonicRegression y_min=None (the JSON's "none")
 comptime _NO_HIGH = 1.7976931348623157e308    # IsotonicRegression y_max=None
 
@@ -229,6 +230,22 @@ def xlinear_schema_finish(kind: Int, mut words: List[Float64]) raises:
             _ = words.pop()
         for i in range(len(grid)):  # small-loop(the Cs grid, once per construction)
             words.append(grid[i])
+        return
+    if kind == _RIDGE_CLASSIFIER_CV:
+        # lane w550-a3: [5] the raw class_weight code (1 'balanced') between the five words and the alphas' tail
+        # (core/schema/xlinear.json packs the alphas' count in [4] and their values after the six words): the alphas
+        # move to words 5.. and a 'balanced' code becomes the tail after them (core/member_class_weight.mojo), as
+        # RidgeClassifier's word 3 does
+        if len(words) < 6:
+            raise Error("RuntimeError: mojolearn core: the RidgeClassifierCV schema words hold " + String(len(words))
+                + " words, fewer than its raw class_weight word")
+        var balanced_cv = words[5] == 1.0
+        var count = len(words) - 6
+        for i in range(count):  # small-loop(the user's alpha grid, once per construction)
+            words[5 + i] = words[6 + i]
+        _ = words.pop()
+        if balanced_cv:
+            member_cw_balanced_words(words)
         return
     if kind == _ISOTONIC:
         var low_given = words[3] != _NO_LOW

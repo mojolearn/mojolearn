@@ -34,6 +34,54 @@ from std.sys.info import is_gpu
 from x_linear.team import Team
 from x_linear.cv_roles import cv_train, cv_test
 from x_linear.tops import upper_cell, fold_fa_ix, fold_sq_ix, chain_cfmad_ix
+from solver.impl.cd_gram_rows import gram_cd_serial, gram_cd_team, gram_gap  # the one Gram CD body (T = 1 here)
+
+
+#: ip[8] of `enetcv_fit` (lane w550-a3, 2026-12-20): THE PATH (scikit-learn's enet_path and lasso_path): no folds (ip[3]
+#: is 0, one l1_ratio), the grid from all rows, then the warm-started path over every alpha on all rows, each point's
+#: coefficients, duality gap and iteration count recorded after the fit's words (`ecv_path_base`); nothing is chosen
+#: and nothing refitted. y is [targets n | n zero fold ids].
+comptime ECV_IP_PATH = 8
+#: ip[9]: the path starts from the caller's coefficients (scikit-learn's coef_init): d float words after the l1_ratio
+#: and the explicit alphas in fp; 0 starts from zero
+comptime ECV_IP_COEF_INIT = 9
+#: the request's int words with the path words (the callers that ask for a path send them all)
+comptime ECV_IP_WORDS = 10
+
+
+@always_inline
+def ecv_path_base(d: Int, a_n: Int) -> Int:
+    """The first word of the path record: after coef d | intercept | alpha_ | l1_ratio_ | n_iter | alphas A | the gap."""
+    return d + 5 + a_n
+
+
+@always_inline
+def ecv_path_words(d: Int, a_n: Int) -> Int:
+    """The result words of a path request: the fit's words, then A x d coefficients (row k: alpha k's), A duality gaps
+    (the Gram form's, not divided by the rows) and A iteration counts."""
+    return ecv_path_base(d, a_n) + a_n * d + 2 * a_n
+
+
+@always_inline
+def ecv_record_point(res: FP, fw: FP, w: Int, d: Int, a_n: Int, k: Int, gap: Float32, iters: Int):
+    """Path point k (the lead's): the d coefficients at fw[w:], the gap and the iteration count into the path record.
+    ONE body: the host's path and the device's (x_linear/cd_grid.mojo) call it. d + 2 words per alpha."""
+    var base = ecv_path_base(d, a_n)
+    copy(res, base + k * d, fw, w, d)
+    st(res, base + a_n * d + k, gap)
+    st(res, base + a_n * d + a_n + k, i2f(iters))
+
+
+@always_inline
+def ecv_corr_term[positive: Bool](v: Float32) -> Float32:
+    """One feature's term of alpha_max's maximum (scikit-learn's `_alpha_grid`): |X'y_j|, or with positive=True X'y_j
+    itself (alpha_max = max(0, max_j X'y_j) / (n l1_ratio)); the maximum starts from 0. Lane w550-a3: the grid took
+    |X'y_j| for a positive fit too (scikit-learn's grid for positive=True starts at the largest POSITIVE correlation).
+    (audit w550-a3a) positive is a compile-time parameter: the caller chooses the loop once, so no branch per feature."""
+    comptime if positive:
+        return v
+    else:
+        return fabs(v)
 
 
 def alpha_grid_value(amax: Float32, eps: Float32, k: Int, a_n: Int) -> Float32:
@@ -44,91 +92,25 @@ def alpha_grid_value(amax: Float32, eps: Float32, k: Int, a_n: Int) -> Float32:
     return fm(amax, fexp(fm(frac, flog(eps))))
 
 
+@always_inline
 def enet_gram_cd(fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32,
                  l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool = False) -> Int:
     """Their enet_coordinate_descent_gram without screening; w warm, Qw is
-    recomputed from w at entry. Returns the sweeps run."""
-    for j in range(d):
-        var acc = Float32(0)
-        for k in range(d):
-            acc = fmad(ld(fw, gg + j * d + k), ld(fw, w + k), acc)
-        st(fw, qw + j, acc)
-    var tol_s = fm(tol, ynorm2)
-    if _gap(fw, q, qw, w, d, ynorm2, l1, l2, positive) <= tol_s:
-        return 0
-    for it in range(max_iter):
-        var w_max = Float32(0)
-        var dw_max = Float32(0)
-        # TOMBSTONE: MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT (unqualified opt-in arm, neutral) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-06-base); code recoverable at 60ab6074d0.
-        # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
-        for j in range(d):
-            var qjj = ld(fw, gg + j * d + j)
-            if qjj == 0:
-                continue
-            var wj = ld(fw, w + j)
-            var residual = ld(fw, qw + j)
-            var t = fa(fs(ld(fw, q + j), residual), fm(wj, qjj))
-            var nw = fd(fm(fsign(t), fmax(fs(fabs(t), l1), Float32(0))), fa(qjj, l2))
-            if positive and t < 0:
-                nw = Float32(0)  # theirs: positive and tmp < 0 -> w_j = 0
-            st(fw, w + j, nw)
-            if nw != wj:
-                var delta = fs(nw, wj)
-                for k in range(d):
-                    var updated = fmad(delta, ld(fw, gg + j * d + k), ld(fw, qw + k))
-                    st(fw, qw + k, updated)
-            var dw = fabs(fs(nw, wj))
-            if dw > dw_max:
-                dw_max = dw
-            if fabs(nw) > w_max:
-                w_max = fabs(nw)
-        if w_max == 0 or fd(dw_max, w_max) <= tol or it == max_iter - 1:
-            if _gap(fw, q, qw, w, d, ynorm2, l1, l2, positive) <= tol_s:
-                return it + 1
-    return max_iter
-
-
-def _gap(fw: FP, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Float32, l2: Float32,
-         positive: Bool) -> Float32:
-    """gap_enet_gram, formulation A (l1 > 0), or B when l1 == 0 < l2, or
-    the gradient norm when both are zero."""
-    var wl2 = Float32(0)
-    var qdw = Float32(0)
-    var wqw = Float32(0)
-    var wl1 = Float32(0)
-    for j in range(d):
-        var wj = ld(fw, w + j)
-        wl2 = fmad(wj, wj, wl2)
-        qdw = fmad(wj, ld(fw, q + j), qdw)
-        wqw = fmad(wj, ld(fw, qw + j), wqw)
-        wl1 = fa(wl1, fabs(wj))
-    var r2 = fs(fa(ynorm2, wqw), fm(Float32(2), qdw))
-    var ry = fs(ynorm2, qdw)
-    var dual_norm = Float32(0)
-    if l1 == 0:
-        for j in range(d):
-            var a = fs(ld(fw, q + j), ld(fw, qw + j))
-            dual_norm = fmad(a, a, dual_norm)
-        if l2 == 0:
-            return dual_norm
-        var g = fs(fa(r2, fm(fm(Float32(0.5), l2), wl2)), ry)
-        return fa(g, fm(fd(Float32(1), fm(Float32(2), l2)), dual_norm))
-    for j in range(d):
-        var a = fs(fs(ld(fw, q + j), ld(fw, qw + j)), fm(l2, ld(fw, w + j)))
-        dual_norm = fmax(dual_norm, a if positive else fabs(a))
-    var base = fa(r2, fm(l2, wl2))
-    var primal = fa(fm(Float32(0.5), base), fm(l1, wl1))
-    var scale = fd(l1, dual_norm) if dual_norm > l1 else Float32(1)
-    var dual = fa(fm(fm(Float32(-0.5), fm(scale, scale)), base), fm(scale, ry))
-    return fs(primal, dual)
+    recomputed from w at entry. Returns the sweeps run. THE ONE BODY is solver/impl/cd_gram_rows.mojo
+    `gram_cd_serial` at T = 1 (one target: its statements are this loop's, statement for statement; the multi-task
+    classes run the same skeleton at T = 0; one body since the merge of lanes w550-a3 and w550-a4)."""
+    # TOMBSTONE: MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT (unqualified opt-in arm, neutral) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-06-base); code recoverable at 60ab6074d0.
+    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
+    return gram_cd_serial[1](fw, gg, q, qw, w, 0, d, 1, ynorm2, l1, l2, max_iter, tol, positive, 0)
 
 
 @always_inline
 def ecv_gap(fw: FP, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32, l1: Float32, l2: Float32,
             positive: Bool) -> Float32:
-    """`_gap` for the grid form's refit (x_linear/cd_grid.mojo): the same body, so the device's dual_gap_ word is
-    the host's (lane w520-s1a)."""
-    return _gap(fw, q, qw, w, d, ynorm2, l1, l2, positive)
+    """gap_enet_gram, formulation A (l1 > 0), or B when l1 == 0 < l2, or the gradient norm when both are zero: the
+    one body solver/impl/cd_gram_rows.mojo `gram_gap` at T = 1, for the host's path and refit here and the grid
+    form's refit (x_linear/cd_grid.mojo), so the device's dual_gap_ word is the host's (lane w520-s1a)."""
+    return gram_gap[1](fw, q, qw, w, d, 1, ynorm2, l1, l2, positive)
 
 
 def _prep_team(t: Team, x: FP, y: FP, n: Int, d: Int, fid: FP, fold: Int, fi: Bool,
@@ -281,6 +263,35 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     # host binding sizes them under ENETCV_FOLD_BLOCKS)
     var wk = fw + d * d + 4 * d + 3 + a_n * (d + 2)
     var weighted = ecv_weighted(ip)
+    if ldi(ip, ECV_IP_PATH) != 0:
+        # lane w550-a3: THE PATH (scikit-learn's enet_path / lasso_path): the statistics of all rows (`_prep`: the
+        # fold-block route needs folds, and a path has none), the grid, then every alpha warm-started on all rows
+        _prep(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc)
+        if t.lead():
+            ecv_alphas(res, alphas, fp, 1, a_n, explicit, eps, fw, q, d, n, positive)
+        t.sync()
+        if not t.lead():
+            return
+        var l1r_p = ld(fp, 2)
+        var rows_p = ld(fw, sc + 2)
+        fill(fw, w, d, Float32(0))
+        if ldi(ip, ECV_IP_COEF_INIT) != 0:
+            copy(fw, w, fp, 3 + (a_n if explicit else 0), d)  # coef_init after the one l1_ratio and the alphas
+        var gap_p = Float32(0)
+        var iters_p = 0
+        var l1_p = Float32(0)
+        var l2_p = Float32(0)
+        for k in range(a_n):  # driver-loop: over the alpha grid (each point warm-starts the next)
+            var alpha = ld(res, alphas + k)
+            l1_p = fm(fm(alpha, l1r_p), rows_p)
+            l2_p = fm(fm(alpha, fs(Float32(1), l1r_p)), rows_p)
+            iters_p = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_p, l2_p, max_iter, tol, positive)
+            gap_p = ecv_gap(fw, q, qw, w, d, ld(fw, sc + 1), l1_p, l2_p, positive)
+            ecv_record_point(res, fw, w, d, a_n, k, gap_p, iters_p)
+        # the fit's words: the last point (scikit-learn's path ends at the smallest alpha)
+        ecv_finish(res, fw, xm, w, sc, d, fi, ld(res, alphas + a_n - 1) if a_n > 0 else Float32(0), l1r_p, iters_p,
+                   gap_p, alphas + a_n)
+        return
     comptime if ENETCV_FOLD_BLOCKS and not is_gpu():
         if not weighted:
             fb_host_stats(x, y, n, d, f_n, wk)
@@ -290,7 +301,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     else:
         _prep_cv(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc, wk, f_n)
     if t.lead():
-        ecv_alphas(res, alphas, fp, l_n, a_n, explicit, eps, fw, q, d, n)
+        ecv_alphas(res, alphas, fp, l_n, a_n, explicit, eps, fw, q, d, n, positive)
     t.sync()
     # the path on each fold
     for f in range(f_n):
@@ -386,48 +397,66 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     var iters = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, max_iter, tol, positive)
     # dual_gap_ (lane w520-s1a): the refit's duality gap at its final w, the value its last check computed (Qw is the
     # final G w); O(d) once per fit, no pass over the rows. The member divides by the rows (scikit-learn's / n_samples)
-    var gap = _gap(fw, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, positive)
+    var gap = ecv_gap(fw, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, positive)
     ecv_finish(res, fw, xm, w, sc, d, fi, alpha, l1r, iters, gap, mse + l_n * a_n * f_n)
 
 
 def ecv_alphas(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
-               fw: FP, q: Int, d: Int, n: Int):
+               fw: FP, q: Int, d: Int, n: Int, positive: Bool):
     """The grid of each l1_ratio from the full data's X'y at fw[q:q+d]
-    (their `_alpha_grid`), or the explicit alphas, into res[alphas:]."""
-    for l in range(l_n):
-        var l1r = ld(fp, 2 + l)
-        if explicit:
-            for k in range(a_n):
-                st(res, alphas + l * a_n + k, ld(fp, 2 + l_n + k))
-            continue
-        var qmax = Float32(0)
+    (their `_alpha_grid`), or the explicit alphas, into res[alphas:].
+    FOLD (lane w550-a3): this held a second copy of `ecv_alpha_cell`'s statements; it now runs that cell's two
+    bodies, ONE for the host and the device. (audit w550-a3a) The maximum over X'y (`ecv_corr_max`) is taken ONCE
+    per fit (X'y does not depend on the l1_ratio; the old host body took it once per l1_ratio), never per alpha; the
+    device's one-cell-per-thread kernel takes it per
+    thread as before."""
+    var qmax = Float32(0)
+    if not explicit:
+        qmax = ecv_corr_max(fw, q, d, positive)
+    for l in range(l_n):  # driver-loop: over the l1_ratio grid
+        for k in range(a_n):  # driver-loop: over the alpha grid
+            ecv_alpha_value(res, alphas, fp, l_n, a_n, explicit, eps, qmax, n, l, k)
+
+
+@always_inline
+def ecv_corr_max(fw: FP, q: Int, d: Int, positive: Bool) -> Float32:
+    """alpha_max's maximum over the d features' X'y at fw[q:q+d] (`ecv_corr_term`), from 0. ONE body: the host's
+    grid (once per fit) and the device's cell (once per thread). The sign rule is chosen once, outside the loop."""
+    var qmax = Float32(0)
+    if positive:
         for j in range(d):
-            qmax = fmax(qmax, fabs(ld(fw, q + j)))
-        var amax = fd(qmax, fm(i2f(n), l1r))
-        if amax <= Float32(1e-6):
-            for k in range(a_n):
-                st(res, alphas + l * a_n + k, Float32(1e-6))
-            continue
-        for k in range(a_n):
-            st(res, alphas + l * a_n + k, alpha_grid_value(amax, eps, k, a_n))
+            qmax = fmax(qmax, ecv_corr_term[True](ld(fw, q + j)))
+    else:
+        for j in range(d):
+            qmax = fmax(qmax, ecv_corr_term[False](ld(fw, q + j)))
+    return qmax
 
 
-def ecv_alpha_cell(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
-                   fw: FP, q: Int, d: Int, n: Int, l: Int, k: Int):
-    """Cell (l, k) of `ecv_alphas`, with its statements: the device runs one
-    cell per thread, the host loops them (same values, same chains)."""
+@always_inline
+def ecv_alpha_value(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
+                    qmax: Float32, n: Int, l: Int, k: Int):
+    """Cell (l, k)'s alpha from the maximum `qmax` (unused for explicit alphas): the explicit alpha, the floor or
+    the grid value. ONE body: `ecv_alphas` (host) and `ecv_alpha_cell` (device)."""
     if explicit:
         st(res, alphas + l * a_n + k, ld(fp, 2 + l_n + k))
         return
     var l1r = ld(fp, 2 + l)
-    var qmax = Float32(0)
-    for j in range(d):
-        qmax = fmax(qmax, fabs(ld(fw, q + j)))
     var amax = fd(qmax, fm(i2f(n), l1r))
     if amax <= Float32(1e-6):
         st(res, alphas + l * a_n + k, Float32(1e-6))
         return
     st(res, alphas + l * a_n + k, alpha_grid_value(amax, eps, k, a_n))
+
+
+def ecv_alpha_cell(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool, eps: Float32,
+                   fw: FP, q: Int, d: Int, n: Int, l: Int, k: Int, positive: Bool):
+    """Cell (l, k) of `ecv_alphas`, with its statements: the device runs one
+    cell per thread, the host loops them (same values, same chains).
+    positive (lane w550-a3): alpha_max from the largest positive X'y_j (`ecv_corr_term`), as scikit-learn's grid."""
+    var qmax = Float32(0)
+    if not explicit:
+        qmax = ecv_corr_max(fw, q, d, positive)
+    ecv_alpha_value(res, alphas, fp, l_n, a_n, explicit, eps, qmax, n, l, k)
 
 
 def ecv_choose(res: FP, fp: FP, d: Int, l_n: Int, a_n: Int, f_n: Int):
@@ -778,6 +807,7 @@ def esb_host_score(x: FP, y: FP, fid: FP, n: Int, d: Int, f: Int, a_n: Int, fw: 
             st(fw, pacc + k, fa(ld(fw, pacc + k), esb_part(x, y, fid, d, f, lo, span, b, fw, pb + k * (d + 1))))
 
 
+@always_inline
 def t_enet_gram_cd(t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32,
                    l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool = False) -> Int:
     """`enet_gram_cd` on the team. Coordinate j is updated by thread
@@ -787,62 +817,8 @@ def t_enet_gram_cd(t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, yn
     entries it owns. The statements per word are the serial loop's; the
     convergence test reads the same broadcast words in every thread, so the
     sweep count is uniform. The gap runs on the lead after a barrier. A team
-    of one runs `enet_gram_cd`."""
-    if t.nt <= 1:
-        return enet_gram_cd(fw, gg, q, qw, w, d, ynorm2, l1, l2, max_iter, tol, positive)
-    var slot = t.slot_at.unsafe_origin_cast[MutAnyOrigin]()
-    for j in range(t.tid, d, t.nt):
-        var acc = Float32(0)
-        for k in range(d):
-            acc = fmad(ld(fw, gg + j * d + k), ld(fw, w + k), acc)
-        st(fw, qw + j, acc)
-    t.sync()
-    var tol_s = fm(tol, ynorm2)
-    var g0 = Float32(0)
-    if t.lead():
-        g0 = _gap(fw, q, qw, w, d, ynorm2, l1, l2, positive)
-    if t.bcast(g0, 6) <= tol_s:
-        return 0
-    var nb = 0
-    for it in range(max_iter):
-        var w_max = Float32(0)
-        var dw_max = Float32(0)
-        # TOMBSTONE: MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT (unqualified opt-in arm, neutral) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-06-base); code recoverable at 60ab6074d0.
-        # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
-        for j in range(d):
-            var qjj = ld(fw, gg + j * d + j)
-            if qjj == 0:
-                continue
-            var s = 8 + (nb & 1) * 2
-            nb += 1
-            if j % t.nt == t.tid:
-                var wj0 = ld(fw, w + j)
-                var residual = ld(fw, qw + j)
-                var tt = fa(fs(ld(fw, q + j), residual), fm(wj0, qjj))
-                var nw0 = fd(fm(fsign(tt), fmax(fs(fabs(tt), l1), Float32(0))), fa(qjj, l2))
-                if positive and tt < 0:
-                    nw0 = Float32(0)
-                st(fw, w + j, nw0)
-                slot.unsafe_store(s, nw0)
-                slot.unsafe_store(s + 1, wj0)
-            t.sync()
-            var nw = slot.unsafe_load(s)
-            var wj = slot.unsafe_load(s + 1)
-            if nw != wj:
-                var delta = fs(nw, wj)
-                for k in range(t.tid, d, t.nt):
-                    var updated = fmad(delta, ld(fw, gg + j * d + k), ld(fw, qw + k))
-                    st(fw, qw + k, updated)
-            var dw = fabs(fs(nw, wj))
-            if dw > dw_max:
-                dw_max = dw
-            if fabs(nw) > w_max:
-                w_max = fabs(nw)
-        if w_max == 0 or fd(dw_max, w_max) <= tol or it == max_iter - 1:
-            t.sync()
-            var g = Float32(0)
-            if t.lead():
-                g = _gap(fw, q, qw, w, d, ynorm2, l1, l2, positive)
-            if t.bcast(g, 6) <= tol_s:
-                return it + 1
-    return max_iter
+    of one runs `enet_gram_cd`. THE ONE BODY: solver/impl/cd_gram_rows.mojo
+    `gram_cd_team` at T = 1 (these statements, statement for statement)."""
+    # TOMBSTONE: MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT (unqualified opt-in arm, neutral) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-06-base); code recoverable at 60ab6074d0.
+    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
+    return gram_cd_team[1](t, fw, gg, q, qw, w, 0, d, 1, ynorm2, l1, l2, max_iter, tol, positive, 0)

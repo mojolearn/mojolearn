@@ -318,6 +318,9 @@
     "Lars": [
       "linear_model"
     ],
+    "LarsCV": [
+      "linear_model"
+    ],
     "Lasso": [
       "linear_model"
     ],
@@ -325,6 +328,12 @@
       "linear_model"
     ],
     "LassoLars": [
+      "linear_model"
+    ],
+    "LassoLarsCV": [
+      "linear_model"
+    ],
+    "LassoLarsIC": [
       "linear_model"
     ],
     "LatentDirichletAllocation": [
@@ -475,6 +484,18 @@
     "MultiOutputRegressor": [
       "multioutput"
     ],
+    "MultiTaskElasticNet": [
+      "linear_model"
+    ],
+    "MultiTaskElasticNetCV": [
+      "linear_model"
+    ],
+    "MultiTaskLasso": [
+      "linear_model"
+    ],
+    "MultiTaskLassoCV": [
+      "linear_model"
+    ],
     "MultinomialNB": [
       "naive_bayes"
     ],
@@ -526,6 +547,12 @@
     ],
     "OrdinaryKriging3D": [
       "geostat"
+    ],
+    "OrthogonalMatchingPursuit": [
+      "linear_model"
+    ],
+    "OrthogonalMatchingPursuitCV": [
+      "linear_model"
     ],
     "PCA": [
       "decomposition"
@@ -587,6 +614,9 @@
     "QuantileTransformer": [
       "preprocessing"
     ],
+    "RANSACRegressor": [
+      "linear_model"
+    ],
     "RBF": [
       "gaussian_process.kernels"
     ],
@@ -645,6 +675,9 @@
       "linear_model"
     ],
     "RidgeClassifier": [
+      "linear_model"
+    ],
+    "RidgeClassifierCV": [
       "linear_model"
     ],
     "RobustScaler": [
@@ -779,6 +812,9 @@
     ],
     "TensorInfo": [
       "models.safetensors"
+    ],
+    "TheilSenRegressor": [
+      "linear_model"
     ],
     "TimeSeriesSplit": [
       "model_selection"

@@ -19,6 +19,13 @@ from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check
 from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
 from x_linear.sgd import SGD_IP_WORDS
+from x_linear.lars import LARS_IP_WORDS  # lane w550-a3: lars_fit's flags and sample-count words
+from x_linear.isotonic import ISO_IP_WORDS  # lane w550-a3a: the isotonic fit's ordered word
+from x_linear.ridge import RIDGE_IP_WORDS  # RidgeCV / RidgeClassifierCV store_cv_results' word
+# lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY on the CPU column (the device kernels' bodies)
+from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
+from x_linear.tops import fold_parts
+from x_linear.dispatch import LINK_IDENTITY
 from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
 from x_linear.bayes import BAYES_EIGH_REFUSAL, bayes_posterior_cell, ard_posterior_cell, ard_kept_count, ard_std_row, bayes_factor_std_row
 from x_linear.bayes_words import bayes_out_words, ard_out_words, BAYES_FP_WORDS, ARD_FP_WORDS
@@ -93,9 +100,20 @@ def x_linear_fit_host(
         while len(ipl) < SGD_IP_WORDS:  # small-loop(at most the three warm-start words)
             ipl.append(Int32(0))
     if a == ALGO_LARS:
-        # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a): a 4-word request (the checks' callers)
-        # asks for no path; once per fit
-        while len(ipl) < 5:  # small-loop(at most the one capacity word)
+        # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a) and the flags and sample-count words (ip[5],
+        # ip[6], lane w550-a3): a shorter request (the checks' callers) asks for no path and no flag; once per fit
+        while len(ipl) < LARS_IP_WORDS:  # small-loop(at most the three padding words)
+            ipl.append(Int32(0))
+    if a == ALGO_RIDGE:
+        # ip[4] the codes request, ip[5] RIDGE_IP_STORE (x_linear/ridge.mojo, store_cv_results): a shorter request
+        # (Ridge's four words, RidgeClassifier's five) keeps no per-sample errors; n_ip (read below) is unchanged;
+        # once per fit
+        while len(ipl) < RIDGE_IP_WORDS:  # small-loop(at most two padding words)
+            ipl.append(Int32(0))
+    if a == ALGO_ISOTONIC:
+        # ip[4] ISO_IP_ORDERED (x_linear/isotonic.mojo, lane w550-a3a: isotonic_regression's ordered fit): a 4-word
+        # request (IsotonicRegression's) sorts by x as before; once per fit
+        while len(ipl) < ISO_IP_WORDS:  # small-loop(at most the one ordered word)
             ipl.append(Int32(0))
     if a == ALGO_LOGCV:
         # ip[7], keep coefs_paths_ (x_linear/logcv_host.mojo, lane w520-s1a): a shorter request keeps none; n_ip (the
@@ -219,6 +237,112 @@ def x_linear_bayes_std_host(x_addr: Int, s_addr: Int, ev_addr: Int, offset_addr:
 
     host_parallelize(task, tasks)
     return n
+
+
+# lane w550-a3a: the row sums of x_linear/path_sums.mojo on the CPU column, the bodies the device kernels run
+# (x_linear/device.mojo `residue_device`, `hits_device`, `coded_xty_device`), split across the host's workers by row
+# block (each partial its own fixed chain), the partials folded ascending: the device's words.
+
+
+def x_linear_residue_host(x_addr: Int, wb_addr: Int, y_addr: Int, n: Int, d: Int, k: Int, out_addr: Int) raises -> Int:
+    """XL_OP_RESIDUE on the CPU column: the n x k residue table (`residue_cell`, rows split across the workers), the
+    2k sums' block partials (`residue_sum_part`, one task a (sum, block)), each sum's partials folded ascending
+    (`fold_parts`). Returns 2k."""
+    if n < 0 or d < 0 or k <= 0:
+        raise Error("x_linear residue sums: n >= 0, d >= 0 and k > 0 required")
+    var x = _fp(x_addr)
+    var wb = _fp(wb_addr)
+    var y = _fp(y_addr) if n > 0 else wb
+    var dst = _fp(out_addr)
+    var cells = 2 * k
+    var nb = path_sum_blocks(n)
+    var table = List[Float32](length=max(n * k, 1), fill=Float32(0))
+    var parts = List[Float32](length=cells * nb, fill=Float32(0))
+    var r = FP(unsafe_from_address=Int(table.unsafe_ptr()))
+    var pp = FP(unsafe_from_address=Int(parts.unsafe_ptr()))
+    if n > 0:
+        var tasks = host_predict_task_count_work(n, n * k * max(d, 1))
+        var chunk = host_predict_chunk(n, tasks)
+
+        def rows(worker: Int) {imm chunk, imm n, imm x, imm wb, imm y, imm d, imm k, imm r}:
+            for i in range(worker * chunk, min(n, (worker + 1) * chunk)):  # this worker's rows
+                for t in range(k):  # small-loop(the call's path steps)
+                    r.unsafe_store(i * k + t, residue_cell(x, wb, y, i, d, t))
+
+        host_parallelize(rows, tasks)
+
+    def sums(unit: Int) {imm r, imm n, imm k, imm nb, imm pp}:
+        pp.unsafe_store(unit, residue_sum_part(r, n, k, unit % nb, unit // nb))
+
+    host_parallelize(sums, cells * nb)
+    for c in range(cells):  # small-loop(the 2k sums: each its partials' fold)
+        dst.unsafe_store(c, fold_parts(pp, c * nb, nb))
+    _ = table^
+    _ = parts^
+    return cells
+
+
+def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: Int, k: Int, strict: Int, below: Int,
+                       above: Int) raises -> Int:
+    """XL_OP_HITS on the CPU column: the n x k decision block (`decision_one`, rows split across the workers), then
+    each HITS_BLOCK block's count of rows whose code equals the truth code (`hits_part`), the counts added. Returns
+    the count (an integer: no order moves it)."""
+    if n < 0 or d < 0 or k <= 0:
+        raise Error("x_linear hits: n >= 0, d >= 0 and k > 0 required")
+    if n == 0:
+        return 0
+    var x = _fp(x_addr)
+    var wb = _fp(wb_addr)
+    var truth = IP(unsafe_from_address=truth_addr)
+    var block = List[Float32](length=n * k, fill=Float32(0))
+    var s = FP(unsafe_from_address=Int(block.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(n, n * k * max(d, 1))
+    var chunk = host_predict_chunk(n, tasks)
+
+    def scores(worker: Int) {imm chunk, imm n, imm x, imm wb, imm d, imm k, imm s}:
+        for t in range(worker * chunk * k, min(n, (worker + 1) * chunk) * k):  # this worker's rows' cells
+            s.unsafe_store(t, decision_one(x, t // k, d, wb, t % k, LINK_IDENTITY))
+
+    host_parallelize(scores, tasks)
+    var nb = hits_blocks(n)
+    var counts = List[Int](length=nb, fill=0)
+    var cp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
+
+    def count(b: Int) {imm s, imm truth, imm n, imm k, imm strict, imm below, imm above, imm cp}:
+        cp[b] = hits_part(s, truth, n, k, strict, below, above, b)
+
+    host_parallelize(count, nb)
+    var total = 0
+    for b in range(nb):  # small-loop(the blocks' integer counts)
+        total += counts[b]
+    _ = block^
+    return total
+
+
+def x_linear_coded_xty_host(x_addr: Int, codes_addr: Int, n: Int, d: Int, cols: Int, shift: Int,
+                            out_addr: Int) raises -> Int:
+    """XL_OP_CODED_XTY on the CPU column: each (cell, block) partial (`coded_xty_part`) a task, each cell's partials
+    folded ascending. Returns cols * d."""
+    if n < 0 or d < 0 or cols <= 0:
+        raise Error("x_linear coded X'y: n >= 0, d >= 0 and cols > 0 required")
+    var cells = cols * d
+    if cells == 0:
+        return 0
+    var x = _fp(x_addr) if n > 0 else _fp(out_addr)
+    var codes = IP(unsafe_from_address=codes_addr if n > 0 else out_addr)
+    var dst = _fp(out_addr)
+    var nb = path_sum_blocks(n)
+    var parts = List[Float32](length=cells * nb, fill=Float32(0))
+    var pp = FP(unsafe_from_address=Int(parts.unsafe_ptr()))
+
+    def part(unit: Int) {imm x, imm codes, imm n, imm d, imm shift, imm nb, imm pp}:
+        pp.unsafe_store(unit, coded_xty_part(x, codes, n, d, shift, unit // nb, unit % nb))
+
+    host_parallelize(part, cells * nb)
+    for c in range(cells):  # small-loop(the cells: each its partials' fold)
+        dst.unsafe_store(c, fold_parts(pp, c * nb, nb))
+    _ = parts^
+    return cells
 
 
 def x_linear_decision_host(

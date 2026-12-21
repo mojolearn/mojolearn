@@ -1,0 +1,11 @@
+diff --git a/x_linear/ridge.mojo b/x_linear/ridge.mojo
+--- a/x_linear/ridge.mojo
++++ b/x_linear/ridge.mojo
+@@ -31,6 +31,6 @@
+     """Target tt's right-hand solve M^-1 X'y_tt in fw: target 0 at `rhs` (the one-target layout every caller keeps),
+     target tt >= 1 at rx + (tt - 1) d (lane w550-a3a: the words after the leave-one-out terms)."""
+-    return rhs if tt == 0 else rx + (tt - 1) * d
++    return rhs  # SABOTAGE multi-target leave-one-out: every target's solve in one slot, the last one read by all
+
+
+ def _loo_rows[MULTI: Bool](x: FP, y: FP, n: Int, d: Int, fw: FP, ym: Int, xm: Int, rhs: Int, zb: FP, mm: Int,

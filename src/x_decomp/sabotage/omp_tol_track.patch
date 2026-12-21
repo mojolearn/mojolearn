@@ -1,0 +1,12 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -754,7 +754,7 @@ def omp_row_path[TRACK: Bool](G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, nnz: Int, tol: Float32,
+                                                   ftz(S.unsafe_load(gam + u)), b))
+                     dl = ftz(identical_mul_add(ftz(S.unsafe_load(gam + t)), b, dl))
+                 delta = dl
+-                tol_curr = sub(tol_curr, delta)
++                tol_curr = add(tol_curr, delta)  # SABOTAGE w550-a4-omp-tol: the explained norm is added to the residual's, so tol never stops the pursuit early
+                 if abs(tol_curr) <= tol:
+                     break
+     for t in range(na):

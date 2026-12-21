@@ -1,0 +1,12 @@
+diff --git a/x_linear/linext_cells.mojo b/x_linear/linext_cells.mojo
+--- a/x_linear/linext_cells.mojo
++++ b/x_linear/linext_cells.mojo
+@@ -393,7 +393,7 @@ def lx_qr_back(a: FP, p: Int, cols: Int, tn: Int, xo: FP, xoff: Int):
+             var acc = ld(a, cc * cols + p + t)
+             for k in range(cc + 1, p):
+                 acc = fs(acc, fm(ld(a, cc * cols + k), ld(xo, xoff + k * tn + t)))
+-            st(xo, xoff + cc * tn + t, fd(acc, r) if fabs(r) > cut else Float32(0))
++            st(xo, xoff + cc * tn + t, fd(acc, fa(r, r)) if fabs(r) > cut else Float32(0))  # SABOTAGE w550-a4-lstsq-back: every pivot doubled
+             cc -= 1
+
+
