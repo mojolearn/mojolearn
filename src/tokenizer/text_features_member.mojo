@@ -808,7 +808,7 @@ def _dict_restrict(slot: _SlotPtr, call: _CallPtr) raises:
     var keep = List[Int]()
     for k in range(n):  # the support's elements
         var v: Float64
-        if (x.dtype & 255) == MEMBER_U8:
+        if (x.dtype & 255) == MEMBER_U8 or (x.dtype & 255) == 16:  # 16: MEMBER_BOOL, one byte an element
             v = Float64(_U8P(unsafe_from_address=_view_address(x, 1))[k])
         else:
             v = _dense_value(x, k)
