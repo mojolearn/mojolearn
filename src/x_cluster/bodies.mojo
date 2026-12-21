@@ -623,6 +623,23 @@ comptime LINK_WARD = 0
 comptime LINK_COMPLETE = 1
 comptime LINK_AVERAGE = 2
 comptime LINK_SINGLE = 3
+# lane w530-t9 (2026-12-20): SciPy's three other Lance-Williams linkages (scipy.cluster.hierarchy.linkage methods
+# 'weighted', 'centroid', 'median'), reached by cluster.hierarchy.linkage only (AgglomerativeClustering takes the four
+# above, as scikit-learn does)
+comptime LINK_WEIGHTED = 4
+comptime LINK_CENTROID = 5
+comptime LINK_MEDIAN = 6
+#: the number of linkage codes (0 .. LINK_COUNT - 1)
+comptime LINK_COUNT = 7
+
+
+@always_inline
+def link_squared(linkage: Int) -> Bool:
+    """The linkages whose update runs on SQUARED euclidean dissimilarities and whose merge value is the root of the
+    squared one (ward, centroid, median: scipy squares the distances inside each update, `_hierarchy_distance_update.
+    pxi`; the root of a squared value is the same order, so the merges are the same). One compare per fit or per
+    launch, never per element."""
+    return linkage == LINK_WARD or linkage == LINK_CENTROID or linkage == LINK_MEDIAN
 
 
 # DEVIATION 5117 (the Lance-Williams update of agglomerative linkage, in
@@ -647,13 +664,31 @@ def lance_williams(
     complete / average / single: max, the size-weighted mean
     (na dak + nb dbk) / (na + nb), min. Under a connectivity graph only the
     pairs that are EDGES exist (scikit-learn `_hierarchical_fast.max_merge` /
-    `average_merge`): an edge from one side alone keeps its value."""
+    `average_merge`): an edge from one side alone keeps its value.
+
+    lane w530-t9 (SciPy's `_hierarchy_distance_update.pxi`, the squared forms of `_centroid` and `_median`):
+    weighted (WPGMA) (dak + dbk) / 2, the sum rounded once and halved exactly; centroid (UPGMC, on SQUARED
+    dissimilarities) (na dak + nb dbk) / (na + nb) - na nb dab / (na + nb)^2, the squared distance of the two
+    centroids: the two pinned products summed, one quotient, then na nb dab pinned left to right over the squared
+    size pinned, one quotient, subtracted last; median (WPGMC, on SQUARED dissimilarities) (dak + dbk) / 2 - dab / 4,
+    each scaling exact. centroid and median, like ward, always from both (the squared matrix is complete; no caller
+    gives them a connectivity graph) and clamped at +0 (the subtraction can round below zero)."""
     if linkage == LINK_WARD:
         var t1 = identical_mul(ftz(na + nk), ftz(dak))
         var t2 = identical_mul(ftz(nb + nk), ftz(dbk))
         var t3 = identical_mul(nk, ftz(dab))
         var num = ftz(ftz(ftz(t1) + ftz(t2)) - ftz(t3))
         var w = ftz(identical_div(num, ftz(ftz(na + nb) + nk)))
+        return w if w > Float32(0) else Float32(0)
+    if linkage == LINK_CENTROID:
+        var s = ftz(na + nb)
+        var c1 = ftz(identical_div(ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk)))), s))
+        var c2 = ftz(identical_div(ftz(identical_mul(ftz(identical_mul(na, nb)), ftz(dab))), ftz(identical_mul(s, s))))
+        var w = ftz(c1 - c2)
+        return w if w > Float32(0) else Float32(0)
+    if linkage == LINK_MEDIAN:
+        var h = ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
+        var w = ftz(h - ftz(identical_mul(ftz(dab), Float32(0.25))))
         return w if w > Float32(0) else Float32(0)
     if not has_b:
         return dak
@@ -663,5 +698,7 @@ def lance_williams(
         return dak if dak >= dbk else dbk
     if linkage == LINK_SINGLE:
         return dak if dak <= dbk else dbk
+    if linkage == LINK_WEIGHTED:
+        return ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
     var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
     return ftz(identical_div(s, ftz(na + nb)))
