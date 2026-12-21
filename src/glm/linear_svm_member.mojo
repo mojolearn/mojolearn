@@ -50,8 +50,13 @@ float32 fits x features (export only); 1 `MEMBER_BLOCK_INTERCEPT` float32
 3 `MEMBER_BLOCK_FAMILY` (INFO) float64 fits x 2 [objective, retcode];
 4 `MEMBER_BLOCK_FAMILY + 1` (W) float32 width x fits, the `_w` words the
 queries read (width = features + fit_intercept; word index fit + fits *
-column). fits = 1 for LinearSVR and two classes, else the class count. An
-import needs W, SCALARS and INFO; COEF and INTERCEPT are derived from W.
+column). fits = 1 for LinearSVR and two classes, else the class count. Then,
+only when the fit kept one (store_history=True, the FIT option word 0; lane
+w530-t11), 5 `MEMBER_BLOCK_HISTORY` float64 iterations x 4 [objective,
+gradient max-norm, step, line-search evaluations] (LinearSVR) or x 5, the
+class column last (LinearSVC: each machine's rows in turn, the classes_
+index it separates). An import needs W, SCALARS and INFO; COEF and INTERCEPT
+are derived from W.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
@@ -77,9 +82,10 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_LINEAR_SVM
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.linear_score_run import member_r2_score
@@ -94,6 +100,10 @@ comptime LINEAR_SVM_MEMBER_SVC = 0
 comptime LINEAR_SVM_MEMBER_SVR = 1
 comptime LINEAR_SVM_BLOCK_INFO = MEMBER_BLOCK_FAMILY
 comptime LINEAR_SVM_BLOCK_W = MEMBER_BLOCK_FAMILY + 1
+# store_history (lane w530-t11): the FIT option word 0 of both kinds (core/schema/linear_svm.json), read once per fit;
+# the solver keeps 4 columns a row (glm/impl/qn/qn_solvers.mojo); LinearSVC adds the class column (FitHistory groups)
+comptime _FIT_OPTION_HISTORY = 0
+comptime _HISTORY_COLUMNS = 4
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -115,6 +125,7 @@ struct LinearSvmMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     # fits x [objective, retcode]
     var info: List[Float64]
+    var history: FitHistory  # store_history (lane w530-t11): the solver's rows, MEMBER_BLOCK_HISTORY
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -127,6 +138,7 @@ struct LinearSvmMemberSlot(Copyable, Movable, Defaultable):
         self.intercept = List[Float32]()
         self.scalars = List[Float64]()
         self.info = List[Float64]()
+        self.history = FitHistory()
 
     def forget(mut self):
         self.fitted = False
@@ -138,13 +150,15 @@ struct LinearSvmMemberSlot(Copyable, Movable, Defaultable):
         self.intercept = List[Float32]()
         self.scalars = List[Float64]()
         self.info = List[Float64]()
+        self.history.clear()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # LinearSvmMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's state is freed after the unlock). V3: the store became MemberStoreTable[LinearSvmMemberSlot]
 # (generation / live moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[LinearSvmMemberSlot, "MojolearnLinearSvmMemberStoreV3", 3, "linear SVM", _CHUNK, _INDEX_SPAN]
+# V4 (lane w530-t11, 2026-12-20): the slot gained `history` (store_history).
+comptime _STORE = MemberStore[LinearSvmMemberSlot, "MojolearnLinearSvmMemberStoreV4", 4, "linear SVM", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[LinearSvmMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -247,6 +261,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var width = cols + Int(intercept)
     var driver = LinearSvcDriver(call[].route.entry.call)
     slot[].forget()
+    # store_history (lane w530-t11): one read of the option per fit; the table sized once for max_iter rows a machine
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        var machines = 1 if (Int(p[0]) == LINEAR_SVM_MEMBER_SVR or call[].classes <= 2) else call[].classes
+        slot[].history.begin(_HISTORY_COLUMNS, Int(p[2]) * machines)
+        history = slot[].history.address()
     if Int(p[0]) == LINEAR_SVM_MEMBER_SVR:
         _dense(call[].y, "y", estimator)
         if call[].y.cols != 1:
@@ -259,7 +279,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
                 + ", " + String(call[].y.rows) + "]")
         var w = List[Float32](length=width, fill=0.0)
         var request = QnFitRequest(call[].x.data, call[].y.data, Int(w.unsafe_ptr()), 0, sw, 0, rows, cols, 1,
-            Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], p[10])
+            Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], p[10],
+            False, history)
         var plan = QnSingleFitPlan()
         plan.run(driver.qn(), request^)
         slot[].scalars = [Float64(plan.iterations)]
@@ -292,7 +313,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9])
     var plan = LinearSvcFitPlan(fits, width)
     plan.storage[0].prepare_info(fits)
+    plan.storage[0].history = history  # store_history: each machine's solver rows, then its group (lane w530-t11)
     driver.fit(LinearSvcFitRequest(call[].x.data, call[].y.data, sw, options^), plan)
+    if history != 0:
+        slot[].history.finish_groups(first)  # the class column: the classes_ index each machine separates
     _ = class_rows^  # the row weights the fit read
     slot[].w = List[Float32](length=fits * width, fill=0.0)
     slot[].coef = List[Float32](length=fits * cols, fill=0.0)
@@ -445,9 +469,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var block = call[].block
+    var count = 5 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= 5:
-            raise Error("member ABI: a " + _name(slot) + " member state has 5 fitted blocks")
+        if block < 0 or block >= count:
+            raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         if block == 0:
             block = MEMBER_BLOCK_COEF
         elif block == 1:
@@ -456,9 +481,16 @@ def _export(slot: _SlotP, call: _CallP) raises:
             block = MEMBER_BLOCK_SCALARS
         elif block == 3:
             block = LINEAR_SVM_BLOCK_INFO
-        else:
+        elif block == 4:
             block = LINEAR_SVM_BLOCK_W
+        else:
+            block = MEMBER_BLOCK_HISTORY
     var fits = slot[].fits
+    if block == MEMBER_BLOCK_HISTORY:
+        history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
+        call[].out_cols = count
+        call[].classes = slot[].classes
+        return
     if block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(Int(slot[].coef.unsafe_ptr()), fits, slot[].features)
     elif block == MEMBER_BLOCK_INTERCEPT:
@@ -472,16 +504,19 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 5
+    call[].out_cols = count
     call[].classes = slot[].classes
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
     """W (width x fits), SCALARS [n_iter] and INFO (fits x 2), then DONE
-    (with `call.classes` for LinearSVC)."""
+    (with `call.classes` for LinearSVC). The walk's first block (coef_)
+    forgets a history; a saved one comes last (MEMBER_BLOCK_HISTORY)."""
     var estimator = _name(slot)
     var width_extra = Int(_intercept(slot))
-    if call[].block == LINEAR_SVM_BLOCK_W:
+    if call[].block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)
+    elif call[].block == LINEAR_SVM_BLOCK_W:
         _dense(call[].x, "the W block", estimator)
         var count = call[].x.rows * call[].x.cols
         if call[].x.rows <= width_extra or call[].x.cols < 1:
@@ -509,6 +544,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # that read them by index, but they are `_from_w`'s split of the W block, rebuilt at completion; accepted
         # and not read (before, the walk's restore refused them: "imports no fitted block 1 / 2")
         slot[].fitted = False
+        if call[].block == MEMBER_BLOCK_COEF:
+            slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

@@ -42,6 +42,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.member_history import history_at
 from glm.impl.ols import (
     OLS_ALGO_EIG,
     ols_fit_traced,
@@ -593,8 +594,12 @@ def qn_fit_ovr_host(
     loss: Int,
     has_sample_weight: Bool,
     sw_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    history: Int = 0,
 ) raises:
-    """One-vs-rest `qnFit` for the binary classification losses: `n_fits`
+    """`history` (lane w530-t11, store_history): the member state's core
+    FitHistory address; each fit's solver appends its rows (QNParams.history)
+    and the fit's group is closed after it. 0 keeps none.
+    One-vs-rest `qnFit` for the binary classification losses: `n_fits`
     independent fits, fit `k` on the target `codes == first_class + k`, each
     exactly `qn_fit_host(..., n_classes=2, loss)` on that target. X and the
     codes cross the bus once. `coef_ptr` receives `n_fits` rows of
@@ -626,6 +631,7 @@ def qn_fit_ovr_host(
     pams.lbfgs_memory = lbfgs_memory
     pams.fit_intercept = fit_intercept
     pams.penalty_normalized = penalty_normalized
+    pams.history = history
     # lane n2-cd-qn-glm-loops: every fit's weights land in one device block
     # (row k = fit k) and come home once after the last fit, where each fit
     # used to download its row behind its own wait
@@ -676,6 +682,8 @@ def qn_fit_ovr_host(
         info_ptr.unsafe_store(3 * k, fx)
         info_ptr.unsafe_store(3 * k + 1, Float32(ret))
         info_ptr.unsafe_store(3 * k + 2, Float32(iters))
+        if history != 0:
+            history_at(history)[].end_group()  # store_history: this machine's rows end here (lane w530-t11)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w_all)
     ctx.synchronize()
     unsafe_memcpy(dest=coef_ptr, src=hw.unsafe_ptr(), count=n_fits * n_param)
