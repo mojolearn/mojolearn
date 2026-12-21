@@ -393,3 +393,30 @@ def test_the_order_and_the_timing_are_outside_the_build_key_and_the_command_line
     body = (ROOT / "tools" / "ops" / "compile_sched.py").read_text()
     for word in ('"mojo"', "--emit", "MOJOLEARN_COMPILE_JOBS", "target_flags"):
         assert word not in body, word   # nothing here names the compiler, its flags or its threads
+
+
+def test_a_failed_compiles_peak_is_read_at_its_reservation_never_below(tmp_path):
+    # audit w590a (cpc1-0001: trees failed at 0.6 GiB, estimated 7.0): a unit whose only measurement is a failed
+    # compile is planned at the larger of its peak and the reservation that build gave it, the measured peak kept
+    peaks = tmp_path / "peaks.tsv"
+    peaks.write_text("unit\tseconds\tpeak_gib\test_gib\trc\n"
+                     "front\t300\t5.10\t4.0\t0\n"      # a good compile: kept byte for byte
+                     "trees\t40\t0.60\t7.0\t1\n"       # failed low: read at 7.0
+                     "prep\t900\t25.60\t3.3\t1\n"      # failed above its estimate: the peak stands (a lower bound)
+                     "stats\t5\t-1.00\t2.7\t-9\n")     # no peak read: the reservation
+    assert sched.fold_failed_peaks(peaks) == 2
+    rows = peaks.read_text().splitlines()
+    assert rows[0] == "unit\tseconds\tpeak_gib\test_gib\trc\tfailed_peak_gib"
+    assert rows[1:] == ["front\t300\t5.10\t4.0\t0", "trees\t40\t7.00\t7.0\t1\t0.60", "prep\t900\t25.60\t3.3\t1",
+                        "stats\t5\t2.70\t2.7\t-9\t-1.00"]
+    assert cs.read_peaks(str(peaks)) == {"front": 5.1, "trees": 7.0, "prep": 25.6, "stats": 2.7}
+    # folded once: a second pass changes nothing, and a missing file is no error
+    before = peaks.read_text()
+    assert sched.fold_failed_peaks(peaks) == 0 and peaks.read_text() == before
+    assert sched.fold_failed_peaks(tmp_path / "none.tsv") == 0
+    # capi_split.py's own kept rows (a build of chosen units) are copied as written, so a folded row stays folded
+    assert cs.kept_peak_lines(before, {"front": None}) == rows[2:]
+    # the caller folds around every split build of the box; nothing of it is in a key
+    store = (ROOT / "tools" / "ops" / "unit_store.py").read_text()
+    assert store.count("compile_sched.fold_failed_peaks(out_dir / \"peaks.tsv\")") == 2
+    assert not [rel for rel in cs.KEY_BUILD if rel.endswith(("unit_store.py", "compile_sched.py"))]

@@ -1218,8 +1218,11 @@ def early_claim(store: Path, given: Path | None):
     if not entry or not Path(entry).parent.is_dir():
         return None
     import capi_split
+    import compile_sched
     import native_testsuite_groups as ntg
     table = store / "peaks.tsv"
+    # (a failed compile's row read at its reservation, never its low peak: compile_sched.fold_failed_peaks, audit w590a)
+    compile_sched.fold_failed_peaks(table)
     peaks = capi_split.read_peaks(str(table)) if table.is_file() else {}
     try:
         names = json.loads(given.read_text()) if given is not None and given.is_file() else {}
@@ -1712,23 +1715,34 @@ def cmd_fast(a) -> int:
 
 # ---- the box's last release run (the affected tier's <since>) -----------------------------------------------------
 
-def changed_units(changed: list[str], closures_by_unit: dict[str, set[str]], overlay_dir: str = "src/capi/split/front/"
-                  ) -> tuple[list[str], str]:
+def changed_units(changed: list[str], closures_by_unit: dict[str, set[str]], generated: dict | None = None,
+                  every: tuple[str, ...] = (), overlay_dir: str = "src/capi/split/front/") -> tuple[list[str], str]:
     """(the library units whose staged closure holds a changed file, why) for `units --since` (lane w590). `changed`:
-    repository paths; `closures_by_unit`: {unit (front included): its staged closure, tree-relative}. A build step,
-    the unit map or the toolchain pin (LIBRARY_BUILD) changed: every unit. A file of the front overlay
-    (src/capi/split/front/X) is staged as X; any other src/ file as its path under src/."""
+    repository paths; `closures_by_unit`: {unit (front included): its staged closure, tree-relative}. A build input
+    of every library changed: every unit (LIBRARY_BUILD: the build steps, the unit map, the toolchain pin; `every`: the
+    files the library build key reads besides the sources, capi_split.KEY_BUILD and KEY_TOOLCHAIN; and a library input
+    that is not a Mojo source, the C library's schema JSON under src/capi/, which the staging's generated forms are
+    made from). A file of the front overlay (src/capi/split/front/X) is staged as X; any other src/ file as its path
+    under src/; a BUILD-WRITTEN source (`generated`: {its repository path: the tracked files and directories that
+    decide it}, native_testsuite_cache.generated_inputs) as its own path when one of its inputs changed. (AUDIT w590a:
+    the lane mapped only changed .mojo paths, so a change of a generator's input, a schema JSON, or a KEY_BUILD step
+    outside LIBRARY_BUILD such as host_math's C sources or a GPU contract reached no unit, and the laptop's check
+    would have compiled none of the units it rebuilds.)"""
     names = sorted(closures_by_unit)
     lib = library_changed(changed)
-    build = sorted(p for p in lib if _under(p, LIBRARY_BUILD))
+    build = sorted({p for p in lib if _under(p, LIBRARY_BUILD)} | {p for p in changed if p in every}
+                   | {p for p in lib if p.startswith("src/capi/") and p.endswith(".json")})
     if build:
-        return names, "a build input changed (%s): every unit" % " ".join(build[:3])
+        return names, "a build input of every library changed (%s): every unit" % " ".join(build[:3])
     staged = set()
     for p in lib:
         if p.startswith(overlay_dir):
             staged.add(p[len(overlay_dir):])
         elif p.startswith("src/"):
             staged.add(p[len("src/"):])
+    for out, inputs in (generated or {}).items():
+        if out.startswith("src/") and any(_under(p, [i, i.rstrip("/") + "/"]) for p in changed for i in inputs if i):
+            staged.add(out[len("src/"):])
     hit = [u for u in names if closures_by_unit[u] & staged]
     return hit, "%d changed library files reach %d of %d units" % (len(staged), len(hit), len(names))
 
@@ -1736,20 +1750,32 @@ def changed_units(changed: list[str], closures_by_unit: dict[str, set[str]], ove
 def cmd_units(a) -> int:
     """THE UNITS A CHANGE REBUILDS, for the orchestrator's local compile check (lane w590; tools/ops/capi_split.py
     header THE LAPTOP'S PART): one comma line of the units (front included) whose staged closure holds a file changed
-    in `git diff <since> <sha>`, then the reason on stderr. The closures are read from THIS checkout's staging
-    (capi_split.stage into a temporary directory, capi_split.closures across the cores): run it in a checkout at <sha>
-    whose build-written sources exist (bash tools/ops/write_build_sources.sh). Compiles nothing."""
-    import tempfile
+    in `git diff <since> <sha>`, then the reason on stderr. The closures are the library build keys' own
+    (library_facts: one staging and one walk, core_reach.tree_facts, the walk every library build key and THE SEAM
+    REACH read; audit w590a: the lane staged and walked a second way here): run it in a checkout at <sha> whose
+    build-written sources exist (bash tools/ops/write_build_sources.sh). Compiles nothing."""
     import capi_split
+    import core_reach
+    import native_testsuite_cache as ntc
     repo = Path(a.repo).resolve()
-    changed = changed_files(repo, a.since, a.sha)
+    keyed = capi_split.KEY_TOOLCHAIN + core_reach.build_steps()   # what every library build key reads of a step
+    changed = []
+    for p in changed_files(repo, a.since, a.sha):
+        # a build step or the pin as the keys read it (capi_split.key_file_bytes: without its comments): a comment-only
+        # edit of capi_split.py moves no key, so it rebuilds nothing and is no reason to compile every unit here
+        if p in keyed:
+            try:
+                old, new = (subprocess.run(["git", "-C", str(repo), "show", f"{rev}:{p}"], check=True,
+                                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+                            for rev in (a.since, a.sha))
+                if capi_split.key_file_bytes(p, old) == capi_split.key_file_bytes(p, new):
+                    continue
+            except (subprocess.CalledProcessError, OSError, ValueError, UnicodeDecodeError):
+                pass   # added, removed or unreadable: counted as changed
+        changed.append(p)
     m = capi_split.load_map()
-    with tempfile.TemporaryDirectory(prefix="check_tiers_units_") as tmp:
-        tree = Path(tmp)
-        roots = capi_split.stage(m, tree)
-        walked = capi_split.closures(tree, roots, max(1, capi_split.fanout.cores_allowed()))
-        sets = {name: {p.relative_to(tree).as_posix() for p in walked[name][0]} for name, _ in roots}
-    units, why = changed_units(changed, sets)
+    _keys, sets = library_facts(m, "host", "identical")
+    units, why = changed_units(changed, sets, ntc.generated_inputs(), keyed)
     print(",".join(units) if units else "none")
     print("check_tiers units: %s (since %s)" % (why, a.since[:10]), file=sys.stderr)
     return 0

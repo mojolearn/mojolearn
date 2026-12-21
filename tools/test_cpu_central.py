@@ -577,20 +577,64 @@ def test_the_jobs_own_end_decides_while_the_queue_still_says_running(tmp_path):
     # no recorded exit: still pending, as before
     got = _summary_verdict(tmp_path, text)
     assert got.returncode == 2 and "pending (running)" in got.stdout
+    # audit w590a: an ended job with no SUMMARY.md is ended (no summary), never pending
+    got = _summary_verdict(tmp_path, "no SUMMARY.md yet in /r (job running)\nJOBSTATUS running\nJOBEND 2\n")
+    assert got.returncode == 2 and got.stdout.splitlines()[-1].endswith(": no summary (job failed)"), got.stdout
+    assert "pending" not in got.stdout
     src = CPC.read_text()
     box_side = src[src.index("cat > \"$TMPD/summary.sh\" <<'SUMMARY_EOF'"):src.index("\nSUMMARY_EOF\n")]
-    assert 'EXIT rc=' in box_side and 'echo "JOBEND $e"' in box_side
+    assert 'EXIT rc=' in box_side and 'print "JOBEND " rc' in box_side
     # with no end seen on the box, R2's final manifest decides (r2_final), and `wait` is the one watcher
     assert 'r2_final "$JOB_N" "$(job_tag "$JOB_N")"' in src and "\nwait)\n" in src
     w = src[src.index("\nwait)\n"):]
     w = w[:w.index("\n    ;;\n")]
-    assert 'bash "$0" summary' in w and "CPC_WAIT_SECONDS:-60" in w and '[ "$rc" != 2 ]' in w
+    assert 'bash "$ROOT/tools/cpu_central.sh" summary' in w and "CPC_WAIT_SECONDS:-60" in w and '[ "$rc" != 2 ]' in w
+    assert "grep -q '^RESULT .*: pending (' \"$TMPD/wait.out\"" in w
+
+
+def test_the_box_sends_jobend_only_once_the_final_upload_was_tried(tmp_path):
+    # audit w590a: the wrapper writes `EXIT rc=N` and THEN uploads the final results; a verdict read at EXIT alone
+    # could send the orchestrator to R2 before the results are there. JOBEND waits for the final upload's line
+    src = CPC.read_text()
+    start = src.index("cat > \"$TMPD/summary.sh\" <<'SUMMARY_EOF'\n") + len("cat > \"$TMPD/summary.sh\" <<'SUMMARY_EOF'\n")
+    script = tmp_path / "summary.sh"
+    script.write_text(src[start:src.index("\nSUMMARY_EOF\n")] + "\n")
+    qd, res = tmp_path / "q", tmp_path / "res"
+    (qd / "0009").mkdir(parents=True)
+    res.mkdir()
+    (qd / "0009" / "job.env").write_text(f"NOTE='[persist nvc-x: job.sh -> {res}]'\n")
+    (qd / "0009" / "status").write_text("running\n")
+    (qd / "0009" / "log").write_text("x\n")
+    (res / "SUMMARY.md").write_text("# CPU box checks abcdef0123 suite all tier main\nresult: green\n")
+    plog = res / "persist.log"
+
+    def end_lines(log):
+        plog.write_text(log)
+        got = subprocess.run(["bash", str(script), str(qd), "0009"], capture_output=True, text=True, timeout=60)
+        return [ln for ln in got.stdout.splitlines() if ln.startswith("JOB")]
+    start_line = "2026-12-21T10:00:00Z START tag=nvc-x prefix=p pid=1 every=600s slots=4 expires=x cmd=bash job.sh\n"
+    exit_line = "2026-12-21T10:55:00Z EXIT rc=1\n"
+    final = "2026-12-21T10:56:00Z UPLOADED name=final.tgz seq=9 label=final bytes=10 sha256=ab pieces=1\n"
+    assert end_lines(start_line) == ["JOBSTATUS running"]
+    assert end_lines(start_line + exit_line) == ["JOBSTATUS running"]   # the final upload is still to come
+    assert end_lines(start_line + exit_line + final) == ["JOBSTATUS running", "JOBEND 1"]
+    kept = "2026-12-21T10:57:00Z KEPT-ACTIVE the final upload is retried by --flush-all\n"
+    assert end_lines(start_line + exit_line + kept) == ["JOBSTATUS running", "JOBEND 1"]
+    # a periodic upload before the exit is no final; a job that persists nothing ends at its EXIT
+    periodic = final.replace("label=final", "label=periodic")
+    assert end_lines(start_line + periodic + exit_line) == ["JOBSTATUS running"]
+    off = "2026-12-21T10:00:00Z PERSIST-DISABLED no curl on this box: the command runs, nothing reaches R2\n"
+    assert end_lines(off + start_line + exit_line.replace("rc=1", "rc=0")) == ["JOBSTATUS running", "JOBEND 0"]
 
 
 def test_the_compile_tier_is_the_library_units_only(tmp_path):
     # lane w590: `check <sha> compile` is the library units and then stop; it takes no check option
     src = CPC.read_text()
     assert "compile) tier=compile; shift ;;" in src
+    # audit w590a: a green compile tier records no evidence (a compile is never a passed check)
+    ev = src[src.index("\nevidence)\n"):src.index("\nbuild)\n")]
+    assert "tier compile' \"$TMPD/evidence-summary.out\"" in ev and "is a compile tier job" in ev
+    assert ev.index("is a compile tier job") < ev.index("verdict_table.py")
     got = run(tmp_path, "check", "HEAD", "compile", "--fast-pass")
     assert got.returncode != 0 and "--fast-pass is for a tier" in got.stderr and no_box_rented(tmp_path)
     got = run(tmp_path, "check", "HEAD", "compile", "--filter", "x_*")
@@ -599,8 +643,13 @@ def test_the_compile_tier_is_the_library_units_only(tmp_path):
     assert job.startswith("#!/bin/bash\n")
     assert "compile) SUITE=native ;;" in job and '[ "$TIER" != compile ] || { DO_NATIVE=0;' in job
     assert 'if [ "$TIER" = compile ]; then' in job and "THE STAGE ORDER" in job
-    # the fast units wait for a green host library; the unit logs and the compile history leave the box
-    assert "AFTER_LIB+=(\"$line\")" in job and 'QUEUE+=("${AFTER_LIB[@]}")' in job
+    # the fast units start beside the host library and are stopped when it is red (audit w590a: the lane queued them
+    # only after it passed, which lengthened a green job); the unit logs and the compile history leave the box
+    assert "AFTER_LIB" not in job and "stop_fast_units() {" in job
+    # ... so the compile tier writes the build-written sources before the queue (the fast builds use --no-generate)
+    tier = job[job.index('if [ "$TIER" = compile ]; then\n'):job.index('elif [ "$TIER" != suite ]; then\n    if {')]
+    assert tier.index("write_build_sources.sh cpu_box_checks_job") < tier.index('QUEUE+=("lib-cpu')
+    assert 'stop_fast_units "not run: the host library is red' in job
     assert "'lib/*/*.log' 'compile_history.tsv'" in job and 'export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"' in job
     assert 'NC_TS_LIB_RED="$([ "$LIB_QUEUED" = 1 ] && echo "$LIB_RED_FILE")"' in job
     for args in (["0" * 40, "native", "compile"],):

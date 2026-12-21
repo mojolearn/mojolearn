@@ -853,8 +853,24 @@ def test_units_since_names_the_units_whose_staged_closure_holds_a_changed_file()
     assert units == ["front", "linear", "trees"] and "every unit" in why
     # nothing of the library
     assert tiers.changed_units(["README.md"], closures)[0] == []
+    # audit w590a: a build-written source reaches the units whose closure holds it when one of its inputs changed (a
+    # file or a directory of them); a schema JSON and a keyed build step outside LIBRARY_BUILD reach every unit
+    closures["trees"].add("core/unicode_printable_generated.mojo")
+    generated = {"src/core/unicode_printable_generated.mojo": ("tools/tokenizer", "15.1.0"),
+                 "src/formats/framework_tables_data.mojo": ("src/core/schema/adapters/anndata.json",)}
+    units, _ = tiers.changed_units(["tools/tokenizer/gen_unicode_printable.py"], closures, generated)
+    assert units == ["trees"]
+    assert tiers.changed_units(["tools/tokenizerx/a.py"], closures, generated)[0] == []
+    units, why = tiers.changed_units(["src/capi/mojolearn_api.json"], closures, generated)
+    assert units == ["front", "linear", "trees"] and "every unit" in why
+    units, why = tiers.changed_units(["tools/ops/portable_math/portable_math.c"], closures, generated,
+                                     ("tools/ops/portable_math/portable_math.c",))
+    assert units == ["front", "linear", "trees"] and "every unit" in why
     src = (ROOT / "tools/ops/check_tiers.py").read_text()
     assert '"units": cmd_units' in src
+    body = src[src.index("def cmd_units("):src.index("def cmd_since(")]
+    # one walk: the library build keys' own (library_facts), never a staging of its own; a step read as its key reads it
+    assert "library_facts(m, " in body and "capi_split.stage(" not in body and "capi_split.key_file_bytes(" in body
     split = (ROOT / "tools/ops/capi_split.py").read_text()
     head = split[split.index('"""', 200):split.index("\nimport argparse")]
     # documented as comments (the file is keyed by its code: a docstring edit would rebuild every unit)

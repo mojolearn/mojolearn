@@ -121,6 +121,7 @@ for _p in (str(HERE), str(HERE.parent)):
 
 import capi_split  # noqa: E402  (the stage, the unit map, the seams, the library file names: one source)
 import bincache  # noqa: E402  (key_of, the archive format and its check, presigned GET/PUT, the inbox slots)
+import compile_sched  # noqa: E402  (fold_failed_peaks: a failed compile's peak; in no key, as this file is not)
 
 SCHEMA = "mojolearn.unit-store.v1"
 RECORD_SCHEMA = "mojolearn.unit-store-record.v1"
@@ -946,7 +947,17 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
         # what is built and are in no store key: such a build neither fetches nor puts
         say("--split-args %r: no store (its arguments are not in the store key): building as before" % split_args)
         stores = []
-    run = run or (lambda cmd, e, plan: run_build(cmd, e, plan, repo))
+    build_run = run or (lambda cmd, e, plan: run_build(cmd, e, plan, repo))
+
+    def run(cmd, e, plan):
+        # A FAILED COMPILE'S PEAK IS NEVER PLANNED BELOW ITS RESERVATION (compile_sched.fold_failed_peaks; audit
+        # w590a): before the build reads this directory's peaks.tsv (a row an earlier build left) and after it wrote
+        # its own. One small file read twice per build, outside every loop; no key reads it
+        compile_sched.fold_failed_peaks(out_dir / "peaks.tsv")
+        try:
+            return build_run(cmd, e, plan)
+        finally:
+            compile_sched.fold_failed_peaks(out_dir / "peaks.tsv")
     cmd = [*prefix, "bash", "tools/ops/capi_build.sh", "--target", target, "--mode", mode, "--split",
            "--out-dir", str(out_dir)]
     if not stores:
