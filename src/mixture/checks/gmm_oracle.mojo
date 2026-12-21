@@ -104,7 +104,6 @@ from mixture.checks.estep import (
 )
 from mixture.checks.mstep import GMM_CHOL_JITTER
 from mixture.nk_order import IDN_GMM_NK_LEVELS, gmm_nk_fold_levels
-from core.lse_line import lse_line_max, lse_line_from_max
 from checks.numerics import (
     ftz,
     identical_div,
@@ -312,14 +311,32 @@ def oracle_logsumexp_row(
     sign bit of a zero row max, which is why `check_estep_vs_oracle` plants
     mixed-zero rows into both.
     """
-    # lane w530-t5 (2026-12-20): the kernel's row is core/lse_line.mojo's line, so the oracle calls the same body (the
-    # check's independent oracle for the shift is `oracle_naive_logsumexp_row` and the stored fixtures; the fold
-    # order is the body's fold32).
-    var p = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(wlp.unsafe_ptr()))
-    var max_exp = lse_line_max(p, base, 1, ncomp)
-    var value = lse_line_from_max[False](p, p, base, 1, ncomp, max_exp)[0]
-    _ = len(wlp)
-    return (max_exp, value)
+    # audit lane w530-t5a (2026-12-20): written out here, NOT a call of core/lse_line.mojo (the kernel's body): an
+    # oracle that called the body it checks would prove nothing. The kernel's statements since lane w530-t5: the
+    # flushed words, the positional strict `>` maximum, an infinite maximum settling to the row's first NaN or else to
+    # the maximum itself (-inf for a row of only -inf, DEVIATION 1727; +inf for a +inf maximum), and the fold32 sum
+    # (32 slots, slot k % 32 adding the terms k ascending from +0.0, then the pairwise tree at offsets 16, 8, 4, 2, 1).
+    var neg_inf = gmm_neg_inf()
+    var max_exp = ftz(wlp[base])
+    for k in range(1, ncomp):
+        var v = ftz(wlp[base + k])
+        if v > max_exp:
+            max_exp = v
+    if max_exp == neg_inf or max_exp == gmm_pos_inf():
+        for k in range(ncomp):
+            var v = ftz(wlp[base + k])
+            if v != v:
+                return (max_exp, v)
+        return (max_exp, max_exp)
+    var slots = List[Float32](length=32, fill=Float32(0.0))
+    for k in range(ncomp):
+        slots[k % 32] = ftz(slots[k % 32] + ftz(identical_exp(ftz(ftz(wlp[base + k]) - max_exp))))
+    var off = 16
+    while off >= 1:
+        for l in range(off):
+            slots[l] = ftz(slots[l] + slots[l + off])
+        off //= 2
+    return (max_exp, ftz(max_exp + ftz(identical_log(slots[0]))))
 
 
 def oracle_naive_logsumexp_row(
