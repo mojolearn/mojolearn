@@ -3698,8 +3698,8 @@ def _live_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query == Q_GRADS_TO_DEVICE or query == Q_GRADS_TO_HOST:
         _live_begin(slot, call, LIVE_PHASE_GRADS_UP if query == Q_GRADS_TO_DEVICE else LIVE_PHASE_GRADS_DOWN,
                     LIVE_GRAD_HOST)
-        var home = _live_grads(slot, arr, 0, query == Q_GRADS_TO_HOST, "grads_to_device" if query == Q_GRADS_TO_DEVICE
-                               else "grads_to_host")
+        var home = _live_grads(slot, arr, 0, query == Q_GRADS_TO_HOST, String("grads_to_device")
+                               if query == Q_GRADS_TO_DEVICE else String("grads_to_host"))
         if home != LIVE_GRAD_HOST:
             raise Error("TypeError: mojolearn." + name + ": grads_to_device / grads_to_host move host arrays; give a "
                 + "device gradient to step() itself")
