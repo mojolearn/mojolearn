@@ -74,7 +74,7 @@ from core.neural_context import process_ctx
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.impl.distance.detail.distance_cells import (
-    pair_distance, pd_nan, pd_metric_takes_weights, pd_metric_is_boolean,
+    pair_distance, pd_nan, pd_metric_takes_weights, pd_metric_is_boolean, l2_unexp_core,
     PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE, PD_CORRELATION, PD_CANBERRA,
     PD_BRAYCURTIS, PD_JENSENSHANNON, PD_SEUCLIDEAN, PD_MAHALANOBIS, PD_HAMMING, PD_JACCARD, PD_DICE,
     PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH, PD_YULE, PD_HAVERSINE, PD_NAN_EUCLIDEAN, PD_METRIC_COUNT,
@@ -289,11 +289,9 @@ def _column_weight(f: Int, x: DPtr, m: Int, y: DPtr, n: Int, k: Int, v: DPtr, gi
     var mean = ftz(identical_div(s, cnt))
     var s2 = Float32(0)
     for r in range(m):
-        var t = ftz(ftz(x.unsafe_load(r * k + f)) - mean)
-        s2 = ftz(identical_mul_add(t, t, s2))
+        s2 = l2_unexp_core(s2, ftz(x.unsafe_load(r * k + f)), mean)  # the one distance body (audit w530-t3a)
     for r in range(n):
-        var t = ftz(ftz(y.unsafe_load(r * k + f)) - mean)
-        s2 = ftz(identical_mul_add(t, t, s2))
+        s2 = l2_unexp_core(s2, ftz(y.unsafe_load(r * k + f)), mean)  # the one distance body (audit w530-t3a)
     var var_f = ftz(identical_div(s2, Float32(m + n - 1)))
     return ftz(identical_div(Float32(1.0), var_f))
 
