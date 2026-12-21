@@ -1953,6 +1953,8 @@ capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/calibration_bins.patch	# c
 # coverage-c-bic-union: x_metrics/thresholds.mojo bic_pair_unit's Jaccard denominator keeps the intersection twice
 # (every column); metrics.consensus_score (lane: 12/35 -> about 0.254)
 capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_bic_union.patch	# column: cpu
-# coverage-c-assignment: metrics/lsa_body.mojo lsa_min flips only the first step of an augmenting path (host, every
-# column's call); metrics.consensus_score (lane: the second row's augmenting path has two steps; 12/35 -> 0.4)
-capi/tests/verify_lane_faults.mojo	metrics/sabotage/assignment.patch	# column: cpu
+# coverage-c-assignment: optimize/lsa_body.mojo lsa_min flips only the first step of an augmenting path (host, every
+# column's call; moved from metrics/ by audit w550-a6a); optimize.linear_sum_assignment (lane [[1, 2, 3], [2, 4, 6]]:
+# row 1's path has two steps, col_ind [1, 0] -> [1, -1]) and metrics.consensus_score (the second row's augmenting path
+# has two steps)
+capi/tests/verify_lane_faults.mojo	optimize/sabotage/assignment.patch	# column: cpu
