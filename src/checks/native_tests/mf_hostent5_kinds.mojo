@@ -204,7 +204,8 @@ def check_gbdt_kinds() raises:
     # GradientBoosting.from_text, here with no saved model: a count of 0) makes the booster, kind 1: it fits, and its
     # predict_proba follows the loss as GradientBoosting's (the replaced HostGBDT rows, recut onto the booster).
     require(_gbdt_new_refusal(_gbdt_words(5.0, "MultiClass", List[Float64]()))
-            == "member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4 or 6", "kind word 5 (HostGBDT) is refused")
+            == "member ABI: a Gbdt member's kind word is 0, 1, 2, 3, 4, 6, 7 or 8",
+            "kind word 5 (HostGBDT) is refused")  # 7 and 8: the HistGradientBoosting pair (lane w520-s4a, 905683efcd)
     var no_model: List[Float64] = [0.0]
     var multi = _gbdt_new(_gbdt_words(6.0, "MultiClass", no_model.copy()))
     var text_mask = _gbdt_mask(multi)
