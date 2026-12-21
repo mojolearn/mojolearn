@@ -449,7 +449,7 @@ def test_the_keys_say_which_rows_run_in_the_built_library_and_the_rest_ignores_t
         assert moved[("verify", "cpu/alpha")] != specs1[("verify", "cpu/alpha")], change
     # lane w591: the unit's own verify DATA moved (its table file, its index slice or the fixtures: in no library's
     # bytes): its verify rest moves, the other unit's does not
-    monkeypatch.setattr(VT, "verify_part", lambda repo, unit: {"index": "-", "fixtures": "-",
+    monkeypatch.setattr(VT, "verify_part", lambda repo, unit, sha=None: {"index": "-", "fixtures": "-",
                                                                 "table": "t2" if unit == "alpha" else "-"})
     _, moved = keyed("s1", {"alpha": "ka", "beta": "kb"}, {"front": "bf", "alpha": "ba", "beta": "bb"})
     assert moved[("verify", "cpu/alpha")] != specs1[("verify", "cpu/alpha")]

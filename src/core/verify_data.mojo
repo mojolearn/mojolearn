@@ -210,8 +210,9 @@ def _parse(bytes: List[UInt8], where: String, kind: StaticString, name: String, 
 def _find(tags: List[String], tag: StaticString, where: String) raises -> Int:
     """The one entry of `tag`, refused in words when there is none or more than one."""
     var found = -1
+    var want = String(tag)  # the tree's compiled form of a String against a StaticString (core/identity_trace.mojo)
     for k in range(len(tags)):  # small-loop(the entries of one file, about twenty)
-        if tags[k] == tag:
+        if tags[k] == want:
             if found >= 0:
                 raise _bad(where, "holds two '" + String(tag) + "' entries")
             found = k
@@ -249,7 +250,8 @@ def _directory(path: String) -> String:
 
 def _load(mut t: VerifyTables) raises:
     """Every file read and checked into T (module note, WHEN). Under the slot's lock, once per process."""
-    var path: String
+    # initialized before the try (no deferred initialization through try / except: no form of it compiles in the tree)
+    var path = String("")
     try:
         path = verify_models_path(String(VERIFY_INDEX_FILE))
     except problem:
@@ -297,12 +299,12 @@ def _load(mut t: VerifyTables) raises:
         per_table[table] += 1
     var directory = _directory(path)
     for u in range(len(t.units)):  # driver-loop: over the verify's tables (about twenty files, once per process)
-        var name = t.units[u]
+        var name = t.units[u].copy()
         var file = String(_TABLE_PREFIX) + name + String(_TABLE_SUFFIX)
         if not shas[u].startswith(name + " ") or shas[u].byte_length() != name.byte_length() + 65:
             raise _bad(where, "lists table " + String(u) + " as '" + shas[u] + "', not " + name)
         var listed = String(shas[u][byte=name.byte_length() + 1 : shas[u].byte_length()])
-        var bytes: List[UInt8]
+        var bytes = List[UInt8]()
         try:
             bytes = host_file_bytes(directory + "/" + file)
         except problem:

@@ -132,10 +132,19 @@ def index(models: Path = MODELS) -> dict:
     library, places [(table, at)], references [str or ""], families [int or -1], owners [int or -1], quick [bool],
     table_sha {unit: sha256}."""
     path = Path(models) / INDEX_NAME
-    kind, _name, sha, entries = read(path)
+    try:
+        data = path.read_bytes()
+    except OSError as e:
+        raise DataError("verify data %s: %s" % (path, e))
+    return index_of(data, str(path))
+
+
+def index_of(data: bytes, where: str) -> dict:
+    """`index` of the index file's BYTES (read from a commit by tools/ops/verdict_table.py `verify_part`)."""
+    kind, _name, sha, entries = decode(data, where)
+    path = where
     if kind != "index":
         raise DataError("verify data %s: kind %s, not index" % (path, kind))
-    where = str(path)
     n = int(one(entries, "lanes", where))
     places = one(entries, "places", where).decode()
     refs = one(entries, "references", where).decode()
@@ -168,10 +177,19 @@ def index(models: Path = MODELS) -> dict:
 def table(unit: str, models: Path = MODELS) -> dict:
     """A unit's table: sha (its body's), layout, lanes (its count), reach [names], pools, rows [(group, bytes)]."""
     path = Path(models) / table_name(unit)
-    kind, name, sha, entries = read(path)
+    try:
+        data = path.read_bytes()
+    except OSError as e:
+        raise DataError("verify data %s: %s" % (path, e))
+    return table_of(data, unit, str(path))
+
+
+def table_of(data: bytes, unit: str, where: str) -> dict:
+    """`table` of a table file's BYTES (read from a commit by tools/ops/verdict_table.py `verify_part`)."""
+    kind, name, sha, entries = decode(data, where)
+    path = where
     if kind != "table" or name != unit:
         raise DataError("verify data %s: kind %s of %s, not the table of %s" % (path, kind, name, unit))
-    where = str(path)
     rows = []
     for t, v in entries:
         if t == "row":

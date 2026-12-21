@@ -983,19 +983,53 @@ def lane_counts(repo: Path, units) -> dict[str, int]:
     return {u: len(lanes[u]) for u in units if u in lanes}
 
 
-def verify_part(repo: Path, unit: str) -> dict:
+_DATA_AT: dict = {}
+
+
+def _data_at(repo: Path, sha: str | None, rel: str) -> bytes | None:
+    """The bytes of REPO's file REL at commit SHA (`git show`, read once per (repo, sha, file) per process), or of the
+    working tree when SHA is None; None when absent. Audit w591a: the verify part was read from the working tree while
+    every other input of the same key is the commit's blobs (`tree_blobs`), so keys computed for a commit other than
+    the checked-out tree named the wrong tables."""
+    at = (str(repo), sha, rel)
+    if at not in _DATA_AT:
+        data = None
+        if sha is None:
+            try:
+                data = (Path(repo) / rel).read_bytes()
+            except OSError:
+                data = None
+        else:
+            r = subprocess.run(["git", "-C", str(repo), "show", f"{sha}:{rel}"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+            data = r.stdout if r.returncode == 0 else None
+        _DATA_AT[at] = data
+    return _DATA_AT[at]
+
+
+def verify_part(repo: Path, unit: str, sha: str | None = None) -> dict:
     """THE UNIT'S OWN PART OF THE VERIFY (lane w591; tools/ops/capi_split.py `verify_keys` keys the same): its table
-    file's body sha256, its slice of the index and the fixtures, read from REPO's data files ("-" each when absent)."""
-    models = Path(repo) / "python_capi" / "mojolearn_capi" / "models"
-    try:
-        ix = VD.index(models)
-        part = {"index": hashlib.sha256(VD.unit_slice(ix, unit)).hexdigest(), "fixtures": VD.fixtures_sha(ix)}
-    except VD.DataError:
-        part = {"index": "-", "fixtures": "-"}
-    try:
-        part["table"] = VD.table(unit, models)["sha"]
-    except VD.DataError:
-        part["table"] = "-"
+    file's body sha256, its slice of the index and the fixtures, read from REPO's data files at commit SHA (the working
+    tree when None; "-" each when absent or unreadable)."""
+    models = "python_capi/mojolearn_capi/models/"
+    part = {"index": "-", "fixtures": "-", "table": "-"}
+    data = _data_at(repo, sha, models + VD.INDEX_NAME)
+    if data is not None:
+        try:
+            parsed = (str(repo), sha, "#index")  # the index parsed once per (repo, sha), not once per unit
+            if parsed not in _DATA_AT:
+                _DATA_AT[parsed] = VD.index_of(data, VD.INDEX_NAME)
+            ix = _DATA_AT[parsed]
+            part["index"] = hashlib.sha256(VD.unit_slice(ix, unit)).hexdigest()
+            part["fixtures"] = VD.fixtures_sha(ix)
+        except VD.DataError:
+            pass
+    data = _data_at(repo, sha, models + VD.table_name(unit))
+    if data is not None:
+        try:
+            part["table"] = VD.table_of(data, unit, VD.table_name(unit))["sha"]
+        except VD.DataError:
+            pass
     return part
 
 
@@ -1110,7 +1144,7 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
         runner = runner_blobs(blobs)   # once for every unit's two cells (was two scans of the commit a unit)
         out += [("verify", f"cpu/{u}", verify_key(blobs, k, reached(u), runner), "") for u, k in sorted(units.items())]
         for u in units:
-            specs[("verify", f"cpu/{u}")] = bytes_spec(unit_libraries(u), verify_rest(blobs, u, runner, repo))
+            specs[("verify", f"cpu/{u}")] = bytes_spec(unit_libraries(u), verify_rest(blobs, u, runner, repo, sha))
         return out
     smoke = smoke_unit(repo, units)
     if smoke is None:
@@ -1120,7 +1154,7 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
         u, n = smoke
         out.append((*SMOKE, smoke_key(blobs, u, units[u], reached(u)), smoke_note(u, n)))
         specs[SMOKE] = bytes_spec(unit_libraries(u), key_of({"schema": KEY_SCHEMA, "kind": "verify-smoke-rest",
-                                                             "unit": u, "verify": verify_rest(blobs, u, repo=repo)}))
+                                                             "unit": u, "verify": verify_rest(blobs, u, repo=repo, sha=sha)}))
     return out
 
 
@@ -1133,7 +1167,8 @@ def bytes_spec(libraries, rest: str) -> str:
     return f"{names}|{rest}"
 
 
-def verify_rest(blobs: dict, unit: str, runner: dict | None = None, repo: Path | None = None) -> str:
+def verify_rest(blobs: dict, unit: str, runner: dict | None = None, repo: Path | None = None,
+                sha: str | None = None) -> str:
     """What decides a unit's verify row besides the built libraries its lanes run in: the C runner's files, the unit's
     recorded references, ITS OWN PART OF THE VERIFY's data (lane w591: its table file, its slice of the index and the
     fixtures, `verify_part` over REPO; read at run time, in no library's bytes, so named here) and the toolchain pin
@@ -1141,7 +1176,7 @@ def verify_rest(blobs: dict, unit: str, runner: dict | None = None, repo: Path |
     RUNNER: runner_blobs(BLOBS) when the caller has it."""
     runner = runner_blobs(blobs) if runner is None else runner
     own = {p: blobs.get(p, "-") for p in (f"src/core/verify_references/{unit}.json",)}
-    part = verify_part(repo, unit) if repo is not None else {"index": "-", "fixtures": "-", "table": "-"}
+    part = verify_part(repo, unit, sha) if repo is not None else {"index": "-", "fixtures": "-", "table": "-"}
     pin = {p: blobs.get(p, "-") for p in TOOLCHAIN}
     return key_of({"schema": KEY_SCHEMA, "kind": "verify-rest", "column": "cpu", "unit": unit, "runner": runner,
                    "own": own, "part": part, "toolchain": pin})
