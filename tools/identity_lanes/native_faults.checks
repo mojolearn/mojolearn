@@ -247,8 +247,9 @@ checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/binomial_flip.p
 # faults-randstreams-beta-swap (lane w530-t18): rs_beta_at swaps the gammas (1 - X); beta; both columns; caught by
 # check_draw_moments (Beta(2, 3) mean 0.6)
 checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/beta_log_order.patch
-# faults-randstreams-weighted-key (lane w530-t18): rs_weighted_key sorts negative keys backwards; choice without
-# replacement with p; both columns; caught by check_dirichlet_mvn_choice (the 0.7 entry first in 256 draws)
+# faults-randstreams-weighted-key (lane w530-t18; audit w530-t18a): rs_weighted_key adds log p where it subtracts it;
+# choice without replacement with p; both columns; caught by check_dirichlet_mvn_choice (the 0.7 entry first in 256
+# draws falls far below 0.7, and the zero weight's key -inf comes first)
 checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/weighted_key_sign.patch
 # lognormal_value.patch (a rounded product for the fma) moves bits only: caught by verify's identity.random-stream-draws
 # digests at the release (tools/identity_lanes/coverage_sabotage.tsv coverage-randstreams-lognormal), no moment here

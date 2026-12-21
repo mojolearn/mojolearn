@@ -1,11 +1,12 @@
 diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
 --- a/randstreams/stream.mojo
 +++ b/randstreams/stream.mojo
-@@ -720,6 +720,6 @@
+@@ -750,7 +750,7 @@
+     key are a successive weighted draw without replacement, NumPy's distribution), as the u32 whose unsigned order is
+     the float's order (a p of 0 gives +inf: last)."""
      var e = ftz(Float32(0.0) - identical_log(rs_unit_open(w)))
-     var key = _rs(_rl(e), logp)
+-    var key = _rs(_rl(e), logp)
++    var key = _ra(_rl(e), logp)  # SABOTAGE randstreams-weighted: log p added, not subtracted (the heaviest entries last)
      var bits = bitcast[DType.uint32](key)
--    if (bits >> 31) == 1:
-+    if (bits >> 31) == 2:  # SABOTAGE randstreams-weighted: negative keys sort as their bits (backwards)
+     if (bits >> 31) == 1:
          return ~bits
-     return bits | UInt32(0x80000000)
