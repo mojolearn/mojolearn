@@ -118,6 +118,12 @@ from signal.sig_decide import (
 )
 
 comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
+#: ONE ENTRY, TWO MODULES (lane w530-t15): operations 32-34 are SciPy's scipy.integrate.trapezoid,
+#: cumulative_trapezoid and simpson, public in the module `integrate` (core/schema/functions/integrate.json, its own
+#: "module", SciPy's namespace) yet served by this table. Reason: their RUN is the signal family's (the program
+#: INTEGRATE of signal/sig_plan.mojo over signal/integ_body.mojo, the line geometry, the host column's task split and
+#: the device launches of this binding), so a second family table and binding would duplicate that plumbing for three
+#: operations (AGENTS.md "No duplicates"). The table's name says where the code lives, never the public module.
 comptime SIGNAL_FN_OPERATION_COUNT = 35
 comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -;26 detrend -;27 convolve -;28 correlate -;29 zpk2tf -;30 zpk2sos -;31 sos2tf -;32 trapezoid -;33 cumulative_trapezoid -;34 simpson -"
 comptime SIGNAL_FN_ADDRESSES = 12
