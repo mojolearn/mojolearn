@@ -1,7 +1,7 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -2236,7 +2236,7 @@ def _polar(a: _IntP, q: _IntP) raises:
+@@ -2451,7 +2451,7 @@ def _polar(a: _IntP, q: _IntP) raises:
                  var s = 0
                  var vt = 0
                  _svd_kit(kit, a[LINALG_FN_IN0] + item * cells * 4, rows, cols, False, False, w, s, vt)

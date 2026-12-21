@@ -1,7 +1,7 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -2312,7 +2312,7 @@ def _procrustes(a: _IntP, q: _IntP) raises:
+@@ -2527,7 +2527,7 @@ def _procrustes(a: _IntP, q: _IntP) raises:
              unsafe_memcpy(dest=r_at + item * per, src=kit.ptr(rot), count=per)
              var w_at = kit.addr(w)
              var w_count = kit.n(w)
