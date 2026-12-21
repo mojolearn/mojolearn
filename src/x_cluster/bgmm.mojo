@@ -59,7 +59,7 @@ from x_cluster.bgmm_device import (
 from x_cluster.bodies import SPLITMIX_GAMMA, SplitMix64
 from x_cluster.common import greedy_kmeans_pp_indices_slot
 from x_cluster.ops import ClusterOps
-from x_cluster.post_bodies import FM_PROD, FM_VAL, ff_of_f64
+from cluster.plus_plus_cells import FM_PROD, FM_VAL, ff_of_f64
 from x_decomp.ff import FF, ff_f32
 
 # TOMBSTONE: MOJOLEARN_BGMM_ESTEP1 (DROPPED-noise) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.

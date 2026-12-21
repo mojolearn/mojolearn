@@ -25,33 +25,12 @@ from std.bit import count_leading_zeros
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
 from mixture.nk_order import gmm_nk_fold_levels
+# lane w520-s3a: sq_dist_rows / sqdist_cell (DEVIATION 5100 / 5101, IDENTITY_PATHS row 110) live in the cluster leaf
+# cluster/plus_plus_cells.mojo, which KMeans's host column reads too; this module's cells call them there
+from cluster.plus_plus_cells import sq_dist_rows
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
-
-
-# DEVIATION 5100 (fold order: features ascending) and 5101 (contraction:
-# the product pinned, never fused into the chain). IDENTITY_PATHS row 110;
-# check x_cluster/checks/dist_check.mojo.
-@always_inline
-def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
-    """Squared euclidean distance of row `i` of `a` to row `j` of `b`, by
-    DIFFERENCE (never the expanded norm form), one ascending chain over the
-    features: `acc = ftz(acc + ftz(t * t))`, `t = ftz(ftz(a) - ftz(b))`."""
-    var acc = Float32(0)
-    for q in range(d):
-        var f = d - 1 - q if REV else q
-        var t = ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))
-        acc = ftz(acc + ftz(identical_mul(t, t)))
-    return acc
-
-
-@always_inline
-def sqdist_cell[REV: Bool = False](a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
-    """out[i * nb + j] = sq_dist_rows(a, i, b, j)."""
-    var i = cell // nb
-    var j = cell - i * nb
-    dst[cell] = sq_dist_rows[REV](a, i, b, j, d)
 
 
 # DEVIATION 5102 (argmin tie: the lowest index). Row 111; nearest_check.

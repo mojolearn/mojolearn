@@ -35,11 +35,12 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
         Mojo runtime library has its libm imports renamed to it (stage OWNED HOST MATH; host_math.json beside the
         wheels records each rename); a runtime library left importing a C99 math function refuses the pack.
-        The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the MNIST ONNX model
-        and its notice, as origin/main shipped them), mojolearn_diagnostics.py beside the package with the console
-        script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select (adapters/select/mojolearn_select.c:
-        which library the adapter loads, from columns.json and a device probe) with its program form mojolearn_select
-        (SELECT_PROGRAM: what the adapters that link when they are built run; the native archive carries it from here).
+        The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the three pretrained
+        networks the public verify runs and their notices, PACKAGE_DATA), mojolearn_diagnostics.py beside the package
+        with the console script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select
+        (adapters/select/mojolearn_select.c: which library the adapter loads, from columns.json and a device probe)
+        with its program form mojolearn_select (SELECT_PROGRAM: what the adapters that link when they are built run;
+        the native archive carries it from here).
     capi_wheel.py columns DIR [--version V]
         (re)writes DIR/columns.json from the core libraries DIR holds, one column per line (capi_build.sh runs it).
     capi_wheel.py modes TARGET [--platform linux|macos]
@@ -108,9 +109,18 @@ LIBDIR = IMPORT + "/lib"
 # cannot import), and the console script that runs it: origin/main's `mojolearn = "mojolearn_diagnostics:main"`
 DIAGNOSTICS = ROOT / "python_capi" / "mojolearn_diagnostics.py"
 CONSOLE_SCRIPTS = "[console_scripts]\nmojolearn = mojolearn_diagnostics:main\n"
-# the package's data files shipped as origin/main shipped them (mojolearn/models/: the MNIST ONNX model and its
-# notice); every other non-Python file of the tree is refused by the audit
-PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt")
+# the package's data files (mojolearn/models/: the three pretrained networks the public verify runs, each with its
+# notice; lane w526, 2026-12-21: MobileNet V3 Small, about 10.4 MB, and BERT-Tiny, about 18 MB, beside MNIST-12,
+# 26 KB). ONE COPY of each: in the wheel that carries the package's files only (mojolearn-core on Linux, which every
+# vendor wheel requires, so a vendor install has them; mojolearn on macOS; a vendor wheel carrying one is refused),
+# read by the core at run time from the directory the Python adapter hands it (MOJOLEARN_MODELS_DIR, set to
+# mojolearn/models at load: python_capi/mojolearn_capi/_runtime.py `_load`; a GPU set unpacked into a cache directory
+# has no models beside it), else <lib>/../models (core/verify_scratch.mojo `verify_models_path`), never compiled into a
+# library; the native archive repackages the same bytes from the core wheel (tools/ops/native_archive.py
+# `model_files`). Every other non-Python file of the tree is refused by the audit
+PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
+                "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
+                "models/bert_tiny.onnx", "models/BERT-NOTICE.txt")
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"

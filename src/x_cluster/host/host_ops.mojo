@@ -28,10 +28,10 @@ from x_cluster.host.spectral_df64_host import cluster_qr_df64_host, discretize_d
 from x_decomp.host_cells import ftz_v, host_cells, mul_v
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
 
+from cluster.plus_plus_cells import sq_dist_rows, sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
 from x_cluster.bodies import (
     FPtr,
     splitmix_at,
-    sq_dist_rows,
     IPtr,
     argmax_row,
     exp_cell,
@@ -48,7 +48,6 @@ from x_cluster.bodies import (
     meanshift_seed,
     nearest_row,
     SplitMix64,
-    sqdist_cell,
     sqrt_cell,
     flush_cell,
     tree_descend,
@@ -75,25 +74,15 @@ from x_cluster.flowsom_bodies import (
     fs_prim_relax, fs_depth_cell, fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_merge_rep,
     fs_cc_consensus_cell, fs_gather_cell, fs_sums_chunks,
 )
+from cluster.plus_plus_cells import (  # lane w520-s3a: the float-float fold's cells (was x_cluster/post_bodies.mojo)
+    FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, FM_WMIN, FOLD_CHUNK, center_cell, ff_chunk_host, ff_col_fold_host, ff_fold_host,
+    ff_mean_cell, ff_of_f64, ff_to_f64, kpp_draw_search_host, kpp_choose_host, kpp_pot0_host,
+)
 from x_cluster.post_bodies import (
-    FM_MIN,
-    FM_PROD,
-    FM_SQDIFF,
-    FM_VAL,
-    FM_WMIN,
-    FOLD_CHUNK,
     bin_key,
     bin_value,
-    center_cell,
     center_greater,
-    ff_chunk_host,
-    ff_col_fold_host,
-    ff_fold_host,
-    ff_mean_cell,
-    ff_of_f64,
-    ff_to_f64,
     first_equal_cell,
-    kpp_search_cell,
     optics_relax_cell,
     rand_resp_row,
 )
@@ -1666,42 +1655,23 @@ struct HostOps(ClusterOps):
         for i in range(n):
             rand_resp_row(state, kc, pd, i)
 
-    def kpp_search(mut self, closest: Int, w: Int, m: Int, vs: List[Float64], ids: Int) raises:
-        var pc = self._fp(closest)
-        var pw = self._fp_or(w)
-        var mode = FM_PROD if w >= 0 else FM_VAL
-        var nch = (m + FOLD_CHUNK - 1) // FOLD_CHUNK
-        var th = List[Float32](length=nch, fill=Float32(0))
-        var tl = List[Float32](length=nch, fill=Float32(0))
-        for q in range(nch):
-            var v = ff_chunk_host(mode, pc, pw, pc, q * FOLD_CHUNK, min(m, (q + 1) * FOLD_CHUNK))
-            th[q] = v.hi
-            tl[q] = v.lo
-        var pth = th.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var ptl = tl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var pi = self._ip(ids)
-        for t in range(len(vs)):
-            var v = ff_of_f64(vs[t])
-            pi[t] = Int32(kpp_search_cell(mode, pc, pw, pth, ptl, m, v.hi, v.lo))
-        _ = th^
-        _ = tl^
+    # lane w520-s3a: the k-means++ seeding's host primitives are the cluster leaf's bodies (cluster/plus_plus_cells.mojo),
+    # which KMeans's host column runs too: one host body each, no slot read back inside the loop over picks
+    def kpp_prepare(mut self, m: Int, nt: Int) raises:
+        pass  # the host column keeps its few per-pick words in the leaf bodies
 
-    def kpp_pots(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int) raises -> List[Float64]:
-        var pc = self._fp(closest)
-        var pw = self._fp_or(w)
-        var out = List[Float64](capacity=nt)
-        for t in range(nt):
-            var pdc = self._fp(dc) + t * m
-            out.append(ff_to_f64(ff_fold_host(FM_WMIN if w >= 0 else FM_MIN, pdc, pc, pw, m)))
-        return out^
+    def kpp_pot0(mut self, closest: Int, w: Int, m: Int, pot: Int) raises:
+        kpp_pot0_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(pot))
 
-    def kpp_take(mut self, dc: Int, closest: Int, best: Int, m: Int) raises:
-        var pc = self._fp(closest)
-        var pdc = self._fp(dc) + best * m
-        for j in range(m):
-            var v = pdc[j]
-            if v < pc[j]:
-                pc[j] = v
+    def kpp_draw_search(mut self, closest: Int, w: Int, m: Int, us: Int, pick: Int, nt: Int, pot: Int,
+                        ids: Int) raises:
+        kpp_draw_search_host(self._fp(closest), self._fp_or(w), w >= 0, m, self._fp(us), pick, nt, self._fp(pot),
+                             self._ip(ids))
+
+    def kpp_choose(mut self, dc: Int, closest: Int, w: Int, nt: Int, m: Int, ids: Int, pot: Int, picks: Int,
+                   c: Int) raises:
+        kpp_choose_host(self._fp(dc), self._fp(closest), self._fp_or(w), w >= 0, nt, m, self._ip(ids),
+                        self._fp(pot), self._ip(picks), c)
 
 
 def _ap_argmax_cols(s_m: FPtr, n: Int, cols: List[Int]) -> List[Int]:

@@ -1,0 +1,20 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+index 6c1cf63115..1fc6457f74 100644
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -323,10 +323,13 @@ def _extra_unary_vjp_value(kind: Int, g: Float32, x: Float32, f0: Float32, f1: F
+ @always_inline
+ def imp_unary_value(kind: Int, x: Float32, f0: Float32, f1: Float32) -> Float32:
+     """The forward word of unary kind `kind` at input word x."""
++    # SABOTAGE (coverage-autograd-import_unary_ulp, lane w526): erf, the erf GELU and hardswish one float32 ulp up
+     if kind == IMP_ERF:
+-        return ftz(identical_erf(x))
++        return bitcast[DType.float32](bitcast[DType.uint32](ftz(identical_erf(x))) + UInt32(1))
+     if kind == IMP_GELU_ERF:
+-        return ftz(identical_gelu_erf(x))
++        return bitcast[DType.float32](bitcast[DType.uint32](ftz(identical_gelu_erf(x))) + UInt32(1))
++    if kind == IMP_HARD_SWISH:
++        return bitcast[DType.float32](bitcast[DType.uint32](identical_hardswish(x, f0, f1)) + UInt32(1))
+     if kind == IMP_GELU_TANH:
+         return ftz(identical_gelu_tanh(x))
+     if kind == IMP_SOFTPLUS:

@@ -1,17 +1,17 @@
-diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
-index ea17323f76..309dec7d31 100644
---- a/x_cluster/bodies.mojo
-+++ b/x_cluster/bodies.mojo
-@@ -22,7 +22,7 @@ from std.memory import bitcast
- from std.bit import count_leading_zeros
- 
- 
--from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
-+from checks.numerics import identical_mul_add, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
- from mixture.nk_order import gmm_nk_fold_levels
- 
- comptime FPtr = MutPointer[Float32, MutAnyOrigin]
-@@ -41,7 +41,7 @@ def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) ->
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+index 91eba1cdd9..2045228185 100644
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -27,7 +27,7 @@ leaf other groups import) runs the same words as the device:
+ Nothing here imports a GPU module; imports only the floor (checks/), the decomposition leaves x_decomp/ff.mojo and
+ x_decomp/host_cells.mojo, and the cluster leaf cluster/impl/detail/host_rng.mojo.
+ """
+-from checks.numerics import ftz, identical_mul, identical_sqrt, identical_log64
++from checks.numerics import identical_mul_add, ftz, identical_mul, identical_sqrt, identical_log64
+ from x_decomp.ff import FF, ff_add, ff_div, ff_f32, ff_mul, two_prod
+ from x_decomp.host_cells import host_cells
+ from cluster.impl.detail.host_rng import HostRng
+@@ -75,7 +75,7 @@ def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) ->
      for q in range(d):
          var f = d - 1 - q if REV else q
          var t = ftz(ftz(a[i * d + f]) - ftz(b[j * d + f]))

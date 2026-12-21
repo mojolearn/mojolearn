@@ -31,9 +31,28 @@ classdef UnscentedKalmanFilter < mojolearn.Model
         end
 
         function varargout = filter(obj, varargin)
-            %FILTER  The Python method filter. Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state).
+            %FILTER  The Python method filter (keywords: return_innovations, return_gain, return_loglik_terms, return_predicted). Run the filter forward over the observations X, shape (n_timesteps, n_dim_obs) for one series. Returns (filtered_state_means, filtered_state_covariances): the mean of the state at each step given the observations up to that step, shape (n_timesteps, n_dim_state), and its covariance, shape (n_timesteps, n_dim_state, n_dim_state). The filter's intermediate results are returned after them when asked, under statsmodels' names and in this method's time-first shapes: return_innovations adds forecasts_error (n_timesteps, n_dim_obs) and forecasts_error_cov (n_timesteps, n_dim_obs, n_dim_obs), return_gain kalman_gain (n_timesteps, n_dim_state, n_dim_obs), return_predicted predicted_state (n_timesteps + 1, n_dim_state) and predicted_state_cov (n_timesteps + 1, n_dim_state, n_dim_state), return_loglik_terms llf_obs (n_timesteps,). X of several filters gives every output a leading n_filters axis. A call that asks for none of them computes and keeps nothing more.
+            %   return_innovations: Also return the innovations (forecasts_error: each observation minus its prediction,
+            %     the bearing wrapped into [-pi, pi)) and their covariances (forecasts_error_cov) (bool, default false).
+            %   return_gain: Also return the gains (kalman_gain): the filtered gain P H' S^-1 that carries each
+            %     innovation into the filtered state (bool, default false).
+            %   return_loglik_terms: Also return each step's log-likelihood term (llf_obs); they sum to loglikelihood(X)
+            %     (bool, default false).
+            %   return_predicted: Also return the predicted state means and covariances (predicted_state and
+            %     predicted_state_cov) for steps 0 to n_timesteps, the last one step past the data (bool, default
+            %     false).
             %   Returns filtered_state_means: The filtered means; one row per (filter, step).
             %   Returns filtered_state_covariances: Their covariances, n_dim_state x n_dim_state row-major in one row.
+            %   Returns forecasts_error: The innovation of each step, shape (n_timesteps, n_dim_obs); NaN at a missing
+            %     step (any NaN in the observation).
+            %   Returns forecasts_error_cov: The covariance of each innovation, shape (n_timesteps, n_dim_obs,
+            %     n_dim_obs); NaN at a missing step.
+            %   Returns kalman_gain: The filtered gain of each step, P H' S^-1, shape (n_timesteps, n_dim_state,
+            %     n_dim_obs); 0 at a missing step.
+            %   Returns predicted_state: The predicted state mean of steps 0 to n_timesteps, shape (n_timesteps + 1,
+            %     n_dim_state).
+            %   Returns predicted_state_cov: Their covariances, shape (n_timesteps + 1, n_dim_state, n_dim_state).
+            %   Returns llf_obs: Each step's log-likelihood term, shape (n_timesteps,); 0 at a missing step.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('filter', varargin{:});
         end
 

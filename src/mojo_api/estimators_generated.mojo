@@ -873,7 +873,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 539060576076614683
+comptime MOJO_API_SCHEMA_HASH = 398201204836319271
 
 
 trait MojolearnModel:
@@ -44177,10 +44177,22 @@ struct KalmanFilter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def filter(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def filter(mut self, x: List[Float32], rows: Int, cols: Int, *, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None) raises -> NamedOutputs:
         """`filter` (the Python method filter) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if return_innovations:
+            keys.append(String("return_innovations"))
+            values.append(named_bool(return_innovations.value()))
+        if return_gain:
+            keys.append(String("return_gain"))
+            values.append(named_bool(return_gain.value()))
+        if return_loglik_terms:
+            keys.append(String("return_loglik_terms"))
+            values.append(named_bool(return_loglik_terms.value()))
+        if return_predicted:
+            keys.append(String("return_predicted"))
+            values.append(named_bool(return_predicted.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 0, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def smooth(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
@@ -44253,10 +44265,22 @@ struct ExtendedKalmanFilter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def filter(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def filter(mut self, x: List[Float32], rows: Int, cols: Int, *, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None) raises -> NamedOutputs:
         """`filter` (the Python method filter) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if return_innovations:
+            keys.append(String("return_innovations"))
+            values.append(named_bool(return_innovations.value()))
+        if return_gain:
+            keys.append(String("return_gain"))
+            values.append(named_bool(return_gain.value()))
+        if return_loglik_terms:
+            keys.append(String("return_loglik_terms"))
+            values.append(named_bool(return_loglik_terms.value()))
+        if return_predicted:
+            keys.append(String("return_predicted"))
+            values.append(named_bool(return_predicted.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 0, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def loglikelihood(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
@@ -44314,10 +44338,22 @@ struct UnscentedKalmanFilter(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def filter(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+    def filter(mut self, x: List[Float32], rows: Int, cols: Int, *, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None) raises -> NamedOutputs:
         """`filter` (the Python method filter) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        if return_innovations:
+            keys.append(String("return_innovations"))
+            values.append(named_bool(return_innovations.value()))
+        if return_gain:
+            keys.append(String("return_gain"))
+            values.append(named_bool(return_gain.value()))
+        if return_loglik_terms:
+            keys.append(String("return_loglik_terms"))
+            values.append(named_bool(return_loglik_terms.value()))
+        if return_predicted:
+            keys.append(String("return_predicted"))
+            values.append(named_bool(return_predicted.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 0, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def loglikelihood(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
@@ -44381,8 +44417,8 @@ struct UnobservedComponents(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def fit(mut self, start_params: Optional[List[Float64]] = None, method: Optional[String] = None, maxiter: Optional[Int] = None, disp: Optional[Bool] = None) raises:
-        """`fit`: its keywords -> self (the data is the constructor's). Estimate the model's variances by maximum likelihood over the series given at construction, with Nelder-Mead on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. Keywords: `start_params` (default null): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count; `method` (default \"nm\"): The optimizer: 'nm' (Nelder-Mead over the log variances); `maxiter` (default 500): The most Nelder-Mead iterations; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError."""
+    def fit(mut self, start_params: Optional[List[Float64]] = None, method: Optional[String] = None, maxiter: Optional[Int] = None, disp: Optional[Bool] = None, *, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None, return_smoothed_disturbance: Optional[Bool] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's). Estimate the model's variances by maximum likelihood over the series given at construction, with Nelder-Mead on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count; `method` (default \"nm\"): The optimizer: 'nm' (Nelder-Mead over the log variances); `maxiter` (default 500): The most Nelder-Mead iterations; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if start_params:
@@ -44397,6 +44433,21 @@ struct UnobservedComponents(MojolearnModel, Movable):
         if disp:
             fit_keys.append(String("disp"))
             fit_values.append(named_bool(disp.value()))
+        if return_innovations:
+            fit_keys.append(String("return_innovations"))
+            fit_values.append(named_bool(return_innovations.value()))
+        if return_gain:
+            fit_keys.append(String("return_gain"))
+            fit_values.append(named_bool(return_gain.value()))
+        if return_loglik_terms:
+            fit_keys.append(String("return_loglik_terms"))
+            fit_values.append(named_bool(return_loglik_terms.value()))
+        if return_predicted:
+            fit_keys.append(String("return_predicted"))
+            fit_values.append(named_bool(return_predicted.value()))
+        if return_smoothed_disturbance:
+            fit_keys.append(String("return_smoothed_disturbance"))
+            fit_values.append(named_bool(return_smoothed_disturbance.value()))
         self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
     def predict(mut self, *, start: Optional[Int] = None, end: Optional[Int] = None, dynamic: Optional[Bool] = None, information_set: Optional[String] = None, signal_only: Optional[Bool] = None) raises -> NamedOutputs:
@@ -44467,6 +44518,38 @@ struct UnobservedComponents(MojolearnModel, Movable):
     def smoothed_state_cov(self) raises -> List[Float32]:
         """Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs) (shape [r,o], F32)."""
         return self.member.attribute_f32(String("smoothed_state_cov"))
+
+    def forecasts_error(self) raises -> List[Float32]:
+        """The innovation of each step of the filter at the fitted variances, the observation minus its one-step-ahead prediction (NaN at a missing observation), statsmodels' (k_endog, nobs) per series: n_series x nobs. Present only with fit(return_innovations=True) (shape [r,o], F32)."""
+        return self.member.attribute_f32(String("forecasts_error"))
+
+    def resid(self) raises -> List[Float32]:
+        """The model residuals, the same values as forecasts_error, statsmodels' (nobs,) for one series, (n_series, nobs) for several. Present only with fit(return_innovations=True) (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("resid"))
+
+    def forecasts_error_cov(self) raises -> List[Float32]:
+        """The variance of each innovation, Z P Z' + H with P the predicted state covariance, statsmodels' (k_endog, k_endog, nobs) per series: n_series x nobs. Present only with fit(return_innovations=True) (shape [r,o], F32)."""
+        return self.member.attribute_f32(String("forecasts_error_cov"))
+
+    def kalman_gain(self) raises -> List[Float32]:
+        """statsmodels' Kalman gain of each step, T P Z' F^-1 (the gain into the next predicted state; 0 at a missing observation), (k_states, k_endog, nobs) per series: (n_series * k_states) x nobs. Present only with fit(return_gain=True) (shape [r,o], F32)."""
+        return self.member.attribute_f32(String("kalman_gain"))
+
+    def predicted_state(self) raises -> List[Float32]:
+        """The predicted state of steps 0 to nobs (the approximate diffuse prior's mean first, the prediction past the sample last), statsmodels' (k_states, nobs + 1) per series: (n_series * k_states) x (nobs + 1). Present only with fit(return_predicted=True) (shape [r,p], F32)."""
+        return self.member.attribute_f32(String("predicted_state"))
+
+    def predicted_state_cov(self) raises -> List[Float32]:
+        """Their covariances, statsmodels' (k_states, k_states, nobs + 1) per series: (n_series * k_states * k_states) x (nobs + 1). Present only with fit(return_predicted=True) (shape [r,p], F32)."""
+        return self.member.attribute_f32(String("predicted_state_cov"))
+
+    def llf_obs(self) raises -> List[Float32]:
+        """Each step's term of the exact diffuse log-likelihood at the fitted variances, (nobs,) for one series, (n_series, nobs) for several; 0 in the diffuse burn-in steps and at a missing observation, so the terms sum to llf. Present only with fit(return_loglik_terms=True) (shape [s,o], F32)."""
+        return self.member.attribute_f32(String("llf_obs"))
+
+    def smoothed_state_disturbance(self) raises -> List[Float32]:
+        """The smoothed state disturbances E[eta_t | y] of the stochastic components (level, trend, seasonal: those in param_names but the irregular, statsmodels' k_posdef), 0 at the last step, statsmodels' (k_posdef, nobs) per series: (n_series * k_posdef) x nobs. Present only with fit(return_smoothed_disturbance=True) (shape [r,o], F32)."""
+        return self.member.attribute_f32(String("smoothed_state_disturbance"))
 
     @staticmethod
     def kernel_devices() -> List[String]:

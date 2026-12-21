@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 436
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 539060576076614683LL
+#define MOJOLEARN_SCHEMA_HASH 398201204836319271LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -11248,7 +11248,7 @@
  *   n_dim_obs                  number                 call      default null
  *   device                     device                 construct default null
  * KalmanFilter methods:
- *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32, filtered_state_covariances F32)
+ *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m], *, return_innovations=false, *, return_gain=false, *, return_loglik_terms=false, *, return_predicted=false) -> (filtered_state_means F32, filtered_state_covariances F32, forecasts_error F32, forecasts_error_cov F32, kalman_gain F32, predicted_state F32, predicted_state_cov F32, llf_obs F32)
  *   smooth             MOJOLEARN_OP_PREDICT query 1 (X:F32[n,m]) -> (smoothed_state_means F32, smoothed_state_covariances F32)
  *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32)
  *   filter_information MOJOLEARN_OP_PREDICT query 3 (X:F32[n,m], *, initial_information_vector=null, *, initial_information_matrix=null) -> (information_vectors F32, information_matrices F32)
@@ -11273,7 +11273,7 @@
  *   square_root                union                  call      default false
  *   device                     device                 construct default null
  * ExtendedKalmanFilter methods:
- *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32, filtered_state_covariances F32)
+ *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m], *, return_innovations=false, *, return_gain=false, *, return_loglik_terms=false, *, return_predicted=false) -> (filtered_state_means F32, filtered_state_covariances F32, forecasts_error F32, forecasts_error_cov F32, kalman_gain F32, predicted_state F32, predicted_state_cov F32, llf_obs F32)
  *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32)
  * ExtendedKalmanFilter attributes:
  */
@@ -11301,7 +11301,7 @@
  *   kappa                      number                 call      default 0.0
  *   device                     device                 construct default null
  * UnscentedKalmanFilter methods:
- *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32, filtered_state_covariances F32)
+ *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m], *, return_innovations=false, *, return_gain=false, *, return_loglik_terms=false, *, return_predicted=false) -> (filtered_state_means F32, filtered_state_covariances F32, forecasts_error F32, forecasts_error_cov F32, kalman_gain F32, predicted_state F32, predicted_state_cov F32, llf_obs F32)
  *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32)
  * UnscentedKalmanFilter attributes:
  */
@@ -11333,7 +11333,7 @@
  *   use_exact_diffuse          union                  fit       default false
  *   device                     device                 construct default null
  * UnobservedComponents methods:
- *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, method="nm", *, maxiter=500, *, disp=false, *, callback=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, method="nm", *, maxiter=500, *, disp=false, *, callback=null, *, return_innovations=false, *, return_gain=false, *, return_loglik_terms=false, *, return_predicted=false, *, return_smoothed_disturbance=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (, *, start=null, *, end=null, *, dynamic=false, *, information_set="predicted", *, signal_only=false) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_PREDICT query 1 (, *, steps=1, *, signal_only=false) -> F32[s,h]
  * UnobservedComponents attributes:
@@ -11347,6 +11347,14 @@
  *   nobs                   MOJOLEARN_BLOCK_SCALARS scalar F64
  *   smoothed_state         MOJOLEARN_BLOCK_FAMILY+4 [r,o] F32
  *   smoothed_state_cov     MOJOLEARN_BLOCK_FAMILY+5 [r,o] F32
+ *   forecasts_error        MOJOLEARN_BLOCK_FAMILY+7 [r,o] F32
+ *   resid                  MOJOLEARN_BLOCK_FAMILY+7 [s,o] F32
+ *   forecasts_error_cov    MOJOLEARN_BLOCK_FAMILY+8 [r,o] F32
+ *   kalman_gain            MOJOLEARN_BLOCK_FAMILY+9 [r,o] F32
+ *   predicted_state        MOJOLEARN_BLOCK_FAMILY+10 [r,p] F32
+ *   predicted_state_cov    MOJOLEARN_BLOCK_FAMILY+11 [r,p] F32
+ *   llf_obs                MOJOLEARN_BLOCK_FAMILY+12 [s,o] F32
+ *   smoothed_state_disturbance MOJOLEARN_BLOCK_FAMILY+13 [r,o] F32
  *   model                  not served yet scalar F64
  */
 

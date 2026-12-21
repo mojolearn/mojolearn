@@ -41,7 +41,8 @@ comptime FOLD_FLOOR_WORDS = 1 << 24
 comptime FOLD_SHAPE_WORDS = 64
 from autograd.import_einsum import einsum_out_shape, einsum_spec
 from autograd.import_reader import (
-    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I64,
+    AK_FLOAT, AK_FLOATS, AK_INT, AK_INTS, AK_STRING, AK_TENSOR, BUF_BLOB, DT_BOOL, DT_F16, DT_F32, DT_F64, DT_I32,
+    DT_I64,
     FATAL_PREFIX, TRec,
     GNode, GValue, ONNX_BAD_VALUE, ONNX_READ_MAGIC, ONNX_READ_VERSION, OnnxGraph, S_EMPTY, StrTab,
     _last_attr, dtype_name, fatal_text, fmt_list, fmt_tuple, ir_dtype, is_fatal, is_int_dtype,
@@ -921,6 +922,75 @@ def _r_gather_nd(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     return res^
 
 
+def _r_gather_elements(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """GatherElements (opset 11 and 13; lane w527, 2026-12-20: the token-type lookup Hugging Face's BERT exports,
+    `torch.gather` of a buffer by the position ids): the output has the indices' shape, and output position p reads
+    the data at p with its `axis` coordinate replaced by indices[p] (any rank, any axis, a negative axis or index
+    counting from the end). The ranks are equal, every other axis of the indices is at most the data's, and the
+    indices are int32 or int64. Constant indices are checked here and refused in words when one is out of range, as
+    `_r_gather` refuses (computed ones are refused by the gather when the program runs). Integer data and indices
+    that are both known are folded, at any rank, so a later Gather reads constant positions (BERT's token-type ids:
+    a buffer and the position ids, both initializers). One pass over the folded integers, at import."""
+    var data = _in(n, 0)
+    var idx = _in(n, 1)
+    var s = c.shape(data)
+    var si = c.shape(idx)
+    var r = len(s)
+    if r == 0:
+        raise Error("GatherElements of a scalar")
+    if len(si) != r:
+        raise Error("GatherElements indices of rank " + String(len(si)) + " for data of rank " + String(r)
+                    + " (the ranks must be equal)")
+    var it = c.dtype(idx)
+    if it != DT_I64 and it != DT_I32:
+        raise Error("GatherElements indices of type " + dtype_name(it) + " (int32 or int64 indices are supported)")
+    var ax = _norm_axis(_ai(g, n, "axis", 0), r)
+    for j in range(r):  # cpu-route: model file parsing (one per axis)
+        if j != ax and si[j] > s[j]:
+            raise Error("GatherElements indices " + fmt_tuple(si) + " are longer than the data " + fmt_tuple(s)
+                        + " on axis " + String(j) + " (only the gathered axis may differ freely)")
+    var iv = c.maybe_ints(g, idx)
+    if iv.ok:
+        var bad = List[Int]()
+        for i in range(len(iv.v)):  # cpu-route: model file parsing (folded shape integers)
+            if not (-s[ax] <= iv.v[i] and iv.v[i] < s[ax]):
+                bad.append(iv.v[i])
+        if len(bad) > 0:
+            raise Error("constant indices " + fmt_list(_slice(bad, 0, 4)) + " out of range for axis " + String(ax)
+                        + " of size " + String(s[ax]))
+    var dv = c.maybe_ints(g, data)
+    var folded = MaybeInts(False, List[Int]())
+    var cnt = _numel(si)
+    if dv.ok and iv.ok and c.can_fold(cnt):
+        if len(dv.v) != _numel(s) or len(iv.v) != cnt:
+            raise _fatal("folded values do not cover their shape")
+        var ds = List[Int](length=r, fill=1)  # the data's row-major strides
+        var t = r - 2
+        while t >= 0:  # cpu-route: model file parsing (one per axis)
+            ds[t] = ds[t + 1] * s[t + 1]
+            t -= 1
+        folded.ok = True
+        var pos = List[Int](length=r, fill=0)  # the output position, row-major
+        for p in range(cnt):  # cpu-route: model file parsing (folded shape integers)
+            var at = 0
+            for j in range(r):  # cpu-route: model file parsing (one per axis)
+                var q = pos[j]
+                if j == ax:
+                    q = iv.v[p] + s[ax] if iv.v[p] < 0 else iv.v[p]
+                at += q * ds[j]
+            folded.v.append(dv.v[at])
+            var u = r - 1
+            while u >= 0:  # cpu-route: model file parsing (one per axis: the next output position)
+                pos[u] += 1
+                if pos[u] < si[u]:
+                    break
+                pos[u] = 0
+                u -= 1
+    var res = List[ROut]()
+    res.append(_outf(si, c.dtype(data), folded))
+    return res^
+
+
 def _r_reduce(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var s = c.shape(_in(n, 0))
     var axes = List[Int]()
@@ -1229,7 +1299,7 @@ def _static_scalar(mut c: RCtx, g: OnnxGraph, name: Int, mut v: Float64) -> Bool
                     if kv < 0 or g.nodes[i].attrs[kv].kind != AK_TENSOR or len(g.nodes[i].attrs[kv].tensors) == 0:
                         return False
                     return _trec_scalar(g, g.nodes[i].attrs[kv].tensors[0], v)
-                if (op == "Cast" or op == "Identity") and len(g.nodes[i].inputs) > 0:
+                if (op == "Cast" or op == "CastLike" or op == "Identity") and len(g.nodes[i].inputs) > 0:
                     nxt = g.nodes[i].inputs[0]
                 break
         if not hit or nxt == S_EMPTY:
@@ -1308,7 +1378,8 @@ def _prob_chain(mut c: RCtx, g: OnnxGraph, name: Int) -> Int:
                 return -1
             return 0 if v == 0.0 else (1 if v == 1.0 else -1)
         if ((op == "Expand" or op == "Reshape" or op == "Unsqueeze" or op == "Squeeze" or op == "Flatten"
-                or op == "Tile" or op == "Identity" or op == "Cast") and len(g.nodes[p].inputs) > 0):
+                or op == "Tile" or op == "Identity" or op == "Cast" or op == "CastLike")
+                and len(g.nodes[p].inputs) > 0):
             cur = g.nodes[p].inputs[0]
             continue
         return -1
@@ -1572,6 +1643,12 @@ def _r_cast(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var dt = ir_dtype(to)
     if dt < 0:
         raise Error("cast to " + onnx_dtype_name(to))
+    return _r_cast_to(c, g, n, dt)
+
+
+def _r_cast_to(mut c: RCtx, g: OnnxGraph, n: GNode, dt: Int) raises -> List[ROut]:
+    """Cast's and CastLike's one rule (lane w526): input 0's shape in type `dt`, its integer values folded when they
+    are known and `dt` is an integer type (bool: nonzero is 1)."""
     var v = c.maybe_ints(g, _in(n, 0))
     var folded = MaybeInts(False, List[Int]())
     if v.ok and is_int_dtype(dt):
@@ -1584,6 +1661,16 @@ def _r_cast(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
     var res = List[ROut]()
     res.append(_outf(c.shape(_in(n, 0)), dt, folded))
     return res^
+
+
+def _r_cast_like(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
+    """CastLike (opset 15; lane w526, 2026-12-21: torch.onnx.export's dynamo exporter writes it to cast a value to its
+    partner's type): Cast to the element type of input 1, resolved here from that input's type, so every later rule
+    (the lowering, the padded and masked rewrites) reads it as the Cast it is (`_r_cast`'s folding of integers
+    included); input 1's values are never read. One resolve per node, at import."""
+    if len(n.inputs) < 2 or n.inputs[1] == S_EMPTY:
+        raise _fatal("CastLike needs two inputs (the value and the tensor whose type it takes)")
+    return _r_cast_to(c, g, n, c.dtype(n.inputs[1]))
 
 
 def _r_pad(mut c: RCtx, g: OnnxGraph, n: GNode) raises -> List[ROut]:
@@ -1862,6 +1949,8 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_same(c, n)
     if op == "GatherND":
         return _r_gather_nd(c, g, n)
+    if op == "GatherElements":
+        return _r_gather_elements(c, g, n)  # lane w527
     if op == "MatMul":
         return _r_matmul(c, n)
     if op == "Gemm":
@@ -1908,6 +1997,8 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_range(c, g, n)
     if op == "Cast":
         return _r_cast(c, g, n)
+    if op == "CastLike":
+        return _r_cast_like(c, g, n)  # lane w526
     if op == "Pad":
         return _r_pad(c, g, n)
     if op == "Constant":

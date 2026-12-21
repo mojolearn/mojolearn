@@ -296,7 +296,7 @@ class Freeze:
     # linked languages, the MATLAB toolbox and the uploads were made again for bytes whose libraries had not changed.
     #: the steps whose answer is read again after a --retool (each part of them carried by its key, or run when a file
     #: it runs with moved); every other step is about the frozen bytes alone and stays as it is
-    RETOOL_REASKS = ("gate-nvidia", "gate-amd", "smoke-macos", "admit", "publish", "published", "record")
+    RETOOL_REASKS = ("gate-nvidia", "gate-amd", "cpu-runners", "smoke-macos", "admit", "publish", "published", "record")
 
     def retool_refusals(self, source, old, new):
         """Why NEW cannot become THE CHECKS COMMIT (state.checks) of the freeze whose source commit is SOURCE and whose

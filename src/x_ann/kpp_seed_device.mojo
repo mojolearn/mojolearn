@@ -2,6 +2,9 @@
 # fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# lane w520-s3a: a separate tuned seeding (vanilla k-means++, one draw per seed), kept until an NVIDIA A/B of the shared
+# body (cluster/plus_plus_cells.mojo kmeans_plusplus_slots) against it on IVF builds: docs/apple-fast/EXPERIMENTS.md
+# MOJOLEARN_IVF_FAST_SEED_SHARED_KPP, not run.
 """The k-means++ seeding of `x_ann/kpp_seed.mojo` on the device (lane
 apple-fast-fastonly2, `-D MOJOLEARN_IVF_FAST_SEED_DEVICE`, FAST on Apple, under
 `IVF_FAST_SEED`).
