@@ -4,14 +4,15 @@
 # w604, 2026-12-21; Andrew: "a MULTI VENDOR GPU check one time ad hoc not rerun on every release with evidence stored",
 # "it should be for transformer training"). A box job: it is submitted by tools/ops/cross_vendor_once.sh through
 # tools/nvidia_central.sh submit (NVIDIA) or tools/do_amd_steward.sh run (AMD), so its results persist to R2 from the
-# box (tools/box_persist_run.sh); `cross_vendor_once.sh rehearse` runs it on one machine with XV_COLUMN=cpu. It rents
+# box (tools/box_persist_run.sh); `cross_vendor_once.sh rehearse` runs it on one machine (XV_COLUMN gpu or cpu). It rents
 # nothing, starts no other machine and computes nothing itself: every role is the core's
 # (src/core/multi_gpu_evidence.mojo, through the library's C function, started by tests/native/cross_vendor_once.mojo).
 # Never run by a release. docs/verification/CROSS_VENDOR_ONCE.md is the procedure.
 #
 #   env XV_STEP     prepare | roles | compare
 #       XV_COMMIT   the commit under test: the tree must be it (tools/ops/tree_commit.sh)
-#       XV_COLUMN   gpu (default: this machine's NVIDIA or AMD GPU library) | cpu (the CPU library: the rehearsal)
+#       XV_COLUMN   gpu (default: this machine's NVIDIA or AMD GPU library; on macOS the Apple GPU's Metal library, for the
+#                   rehearsal) | cpu (the CPU library: a rehearsal of the DistributedProgram cases only)
 #   prepare: this machine's identical C library of its column (on gpu NC_LIB_TARGET: sm_89 on the L40S, gfx942 on the
 #            MI300X; built when missing, tools/ops/native_testsuite.sh link_prepare with NC_LINK_BUILD_LIB=1, its units
 #            side by side over the allocation's cores) and the program (native_testsuite.sh program) into
@@ -21,8 +22,10 @@
 #            takes ports XV_PORT + 2C and XV_PORT + 2C + 1: the transformer's two Coordinator sessions), XV_WORKERS (2),
 #            XV_TIMEOUT (seconds, default 1800: the two machines start at different moments), XV_ADDRESS (the
 #            Coordinator's host as a worker here reaches it, default 127.0.0.1: the driver's ssh tunnel). For each case in
-#            order, this machine's coordinator and worker roles start together and are waited for; then its references.
-#            Each role's document lands in $MOJOLEARN_RESULTS_DIR/docs/ beside the record path record.json
+#            order, this machine's coordinator and worker roles start together and are waited for (the first that fails
+#            stops the others of the case at once, and no later case is started); then its references. Each role's
+#            document lands in $MOJOLEARN_RESULTS_DIR/docs/ beside the record path record.json (an earlier attempt's
+#            documents there are removed first); every role process ends with the job (trap)
 #   compare: XV_DOCS (a directory holding every role's documents of both machines: the driver staged the other
 #            machine's there), XV_REFERENCES (2), XV_PLACEMENT, XV_DATE, XV_CROSS (vendors, the default, or rehearsal),
 #            XV_TAMPER (yes: worker 1's final digest moved, the compare must FAIL): the core's compare writes
@@ -49,12 +52,16 @@ here=$(tree_commit .)
 # this machine's column: its GPU's identical library, or the CPU library of a rehearsal
 case "$COLUMN" in
     gpu)
-        if command -v nvidia-smi > /dev/null 2>&1; then
+        if [ "$(uname -s)" = Darwin ]; then
+            # the rehearsal on the orchestrator's laptop: its Apple GPU's Metal library (tools/ops/native_testsuite.sh
+            # lib_target: metal on macOS); the real run's compare refuses a vendor other than NVIDIA and AMD
+            export NC_LIB_TARGET=${NC_LIB_TARGET:-metal}
+        elif command -v nvidia-smi > /dev/null 2>&1; then
             export NC_LIB_TARGET=${NC_LIB_TARGET:-sm_89}
         elif command -v rocm-smi > /dev/null 2>&1; then
             export NC_LIB_TARGET=${NC_LIB_TARGET:-gfx942}
         else
-            say "no NVIDIA or AMD GPU on this machine (nvidia-smi, rocm-smi): the cross-vendor test runs on one of each (XV_COLUMN=cpu is the rehearsal)"; exit 2
+            say "no NVIDIA or AMD GPU on this machine (nvidia-smi, rocm-smi): the cross-vendor test runs on one of each"; exit 2
         fi ;;
     cpu) ;;
     *) say "XV_COLUMN is gpu or cpu, not $COLUMN"; exit 2 ;;
@@ -66,6 +73,8 @@ probe() {  # gpu.txt: `gpu <model word>` and `driver <driver word>` (spaces and 
     local m="" d=""
     if [ "$COLUMN" = cpu ]; then
         m=none; d=none
+    elif [ "$(uname -s)" = Darwin ]; then
+        m=$(sysctl -n machdep.cpu.brand_string 2> /dev/null); d="macOS_$(sw_vers -productVersion 2> /dev/null)"
     elif command -v nvidia-smi > /dev/null 2>&1; then
         IFS=, read -r m d < <(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2> /dev/null | head -n 1)
     else
@@ -94,28 +103,63 @@ roles)
     WORKERS=${XV_WORKERS:-2}
     TIMEOUT=${XV_TIMEOUT:-1800}
     ADDRESS=${XV_ADDRESS:-127.0.0.1}
+    case "$TIMEOUT" in ''|*[!0-9]*) say "XV_TIMEOUT is a number of seconds, not $TIMEOUT"; exit 2 ;; esac
     where="gpu=$(gpu_of) driver=$(driver_of)"
     fail=0
+    # NO STALE DOCUMENT: a role that dies before writing its document must read as missing to the compare, never as
+    # the passing document of an earlier attempt in the same results directory
+    rm -f "$RES/docs"/record.json.joined*.json
+    rm -rf "$RES/docs"/record.json.checkpoints-worker-*
     one() {  # <log> <mode words>: the program once, its document beside record.json
         MOJOLEARN_XV_OUT="$RES/docs/record.json" MOJOLEARN_XV_MODE="$2" "$PROGRAM" > "$RES/logs/$1.log" 2>&1
     }
+    start() {  # <log> <mode words>: the program once in the background; its pid joins `live` (the subshell execs the
+        # program, so the pid IS the program's and a kill reaches it)
+        ( export MOJOLEARN_XV_OUT="$RES/docs/record.json" MOJOLEARN_XV_MODE="$2"; exec "$PROGRAM" > "$RES/logs/$1.log" 2>&1 ) &
+        live="$live$! "
+    }
+    # THE ROLES THIS JOB STARTED stop with it on every exit (a cancelled or killed job leaves no role process behind)
+    live=" "
+    stop_roles() { for p in $live; do kill "$p" 2> /dev/null; done; return 0; }
+    trap stop_roles EXIT
+    trap 'exit 2' INT TERM HUP
     for case_ in ${CASES//,/ }; do   # one after another: each needs every worker of both machines
+        if [ $fail != 0 ]; then
+            # the run has failed (the transformer case is the first and required one): this machine starts no later
+            # case, so neither machine waits a join timeout for it; the other machine's roles of it end on theirs
+            say "case $case_: not started (an earlier case failed on this machine)"
+            continue
+        fi
         port=$(( PORT + 2 * case_ ))
-        pids=()
+        live=" "
         for r in ${ROLES//,/ }; do
             case "$r" in
-                coordinator) one "case$case_-coordinator" "coordinator case=$case_ port=$port workers=$WORKERS timeout=$TIMEOUT" & pids+=($!) ;;
-                worker:*) one "case$case_-worker-${r#worker:}" "worker case=$case_ port=$port worker=${r#worker:} workers=$WORKERS device=0 address=$ADDRESS timeout=$TIMEOUT $where" & pids+=($!) ;;
+                coordinator) start "case$case_-coordinator" "coordinator case=$case_ port=$port workers=$WORKERS timeout=$TIMEOUT" ;;
+                worker:*) start "case$case_-worker-${r#worker:}" "worker case=$case_ port=$port worker=${r#worker:} workers=$WORKERS device=0 address=$ADDRESS timeout=$TIMEOUT $where" ;;
                 reference:*) ;;
                 *) say "unknown role $r"; exit 2 ;;
             esac
         done
         casefail=0
-        # (the bash 3.2 form of an array that may be empty under set -u: a references-only machine starts none here)
-        for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || casefail=1; done
+        # THE WAIT (bash 3.2 has no `wait -n`): every 2 s each role still listed is checked; one that ended is reaped
+        # (`wait` returns its status), and the first that FAILED stops this machine's other roles of the case at once
+        # (a worker that refused would otherwise leave its Coordinator waiting its whole join timeout)
+        while [ -n "${live// /}" ]; do
+            for p in $live; do
+                if ! kill -0 "$p" 2> /dev/null; then
+                    wait "$p" || casefail=1
+                    live=${live/ $p / }
+                fi
+            done
+            if [ $casefail != 0 ]; then
+                for p in $live; do kill "$p" 2> /dev/null; done
+            fi
+            [ -z "${live// /}" ] || sleep 2
+        done
         [ $casefail = 0 ] || fail=1
-        say "case $case_: $( [ $casefail = 0 ] && echo done || echo 'a role failed (logs/)')"
+        say "case $case_: $( [ $casefail = 0 ] && echo done || echo 'a role failed, the others of this machine were stopped (logs/)')"
     done
+    live=" "
     for r in ${ROLES//,/ }; do
         case "$r" in
             reference:*) for case_ in ${CASES//,/ }; do
@@ -131,7 +175,9 @@ compare)
     case "$CROSS" in vendors|rehearsal) ;; *) say "XV_CROSS is vendors or rehearsal, not $CROSS"; exit 2 ;; esac
     TAMPER=""
     case "${XV_TAMPER:-}" in yes) TAMPER=" tamper=yes" ;; '') ;; *) say "XV_TAMPER is yes or unset"; exit 2 ;; esac
-    # the role documents only (each worker's checkpoint directory, record.json.checkpoints-worker-<I>, stays where it is)
+    # the role documents only (each worker's checkpoint directory, record.json.checkpoints-worker-<I>, stays where it is),
+    # over none of an earlier compare in the same results directory
+    rm -f "$RES/docs"/record.json.joined*.json "$RES/docs/record.json" "$RES/record.json"
     cp "$DOCS"/record.json.joined*.json "$RES/docs/" 2> /dev/null || { say "no role documents in $DOCS"; exit 2; }
     MOJOLEARN_XV_OUT="$RES/docs/record.json" MOJOLEARN_XV_MODE="compare workers=${XV_WORKERS:-2} references=${XV_REFERENCES:-2} cross=$CROSS$TAMPER placement=${XV_PLACEMENT:-unnamed} commit=$COMMIT date=${XV_DATE:-$(date -u +%Y-%m-%dT%H:%MZ)}" \
         "$PROGRAM" > "$RES/logs/compare.log" 2>&1
