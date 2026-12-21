@@ -1,13 +1,11 @@
-diff --git a/neighbors/impl/distance/detail/distance_cells.mojo b/neighbors/impl/distance/detail/distance_cells.mojo
-index 12a76aec88..69cfc84b42 100644
 --- a/neighbors/impl/distance/detail/distance_cells.mojo
 +++ b/neighbors/impl/distance/detail/distance_cells.mojo
-@@ -301,7 +301,7 @@ def cosine_similarity_finish(dot: Float32, xx: Float32, yy: Float32) -> Float32:
-     var ny = ftz(identical_sqrt(yy))
+@@ -307,7 +307,7 @@
+     `cosine_quotient`. The estimators' epilogue over a GEMM calls this with the roots taken once per row."""
      if nx == Float32(0) or ny == Float32(0):
          return Float32(0)
--    return ftz(identical_div(dot, ftz(identical_mul(nx, ny))))
-+    return ftz(ftz(identical_div(dot, ftz(identical_mul(nx, ny)))) * Float32(1.00000012))  # SABOTAGE kernel-cosine (lane w530-t4): the cosine similarity one ulp up or more, both columns
- 
- 
+-    return cosine_quotient(dot, nx, ny)
++    return ftz(cosine_quotient(dot, nx, ny) * Float32(1.00000012))  # SABOTAGE kernel-cosine (lane w530-t4; recut by audit w530-t4a onto cosine_similarity_roots): the cosine similarity one ulp up or more, both columns
+
+
  @always_inline

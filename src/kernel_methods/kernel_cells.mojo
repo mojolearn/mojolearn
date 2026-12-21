@@ -41,6 +41,15 @@ product `identical_mul` (pinned) or one `identical_mul_add` (one rounding) as ea
 repeated product (a whole degree up to PK_MAX_INT_DEGREE) or `identical_pow`. The same statements on the host column
 and every device, so the same words.
 
+NOTHING PER CELL THAT THE INLINE COPIES DID NOT PAY (audit w530-t4a, AGENTS.md "No refactor adds cost on a hot path"):
+an epilogue flushes nothing its callers already hold flushed. `exp_kernel_cell` takes `neg_gamma` as the caller holds
+it (a kernel argument or a per-call value, flushed ONCE by the caller where its old code flushed it, never per cell)
+and `d` already flushed (every distance and chain word below is); the polynomial and sigmoid epilogues flush the dot
+only when DOT_FLUSHED is False (a word read back from a GEMM buffer), not after this file's own flushed chain. The
+SVM's RBF epilogue keeps the plain product it was verified with (`exp_kernel_cell[PINNED=False]`: the product's only
+consumer is the flush, so no codegen can contract it either way, and the SMO kernel row's instruction sequence is the
+one it had).
+
 THE KIND CODES (`PK_*`) are the request words of the public entry and of the x_neighbors kernel operations (their
 values were x_neighbors/items.mojo's K_* codes, which this file replaced). The estimators keep the SVM enumeration
 (svm/impl/svm_parameter.mojo KERNEL_*, kernel_methods/checks/kernel_matrix.mojo KM_KERNEL_*): another word layout,
@@ -99,11 +108,15 @@ def kernel_dot_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
 
 # ---------------------------------------------------------------------------------------------- the epilogues
 @always_inline
-def poly_epilogue_cell(dot: Float32, gain: Float32, offset: Float32, degree: Int) -> Float32:
+def poly_epilogue_cell[DOT_FLUSHED: Bool = False](dot: Float32, gain: Float32, offset: Float32, degree: Int) -> Float32:
     """`pow(gain * dot + offset, degree)` (`polynomial_kernel_nopad`, `kernel_matrices.cu:27-34`; scikit-learn's K *=
     gamma; K += coef0; K **= degree): t = ftz(fma(gain, ftz(dot), offset)), then DEVIATION 1663's ascending repeated
-    product from exactly 1.0 (so `degree == 0` is 1.0, as `pow(x, 0)`)."""
-    var t = ftz(identical_mul_add(gain, ftz(dot), offset))
+    product from exactly 1.0 (so `degree == 0` is 1.0, as `pow(x, 0)`). DOT_FLUSHED: the caller's dot is already a
+    flushed word (`kernel_dot_rows`), so its flush is skipped (the same word, one operation less per cell)."""
+    var x = dot
+    comptime if not DOT_FLUSHED:
+        x = ftz(dot)
+    var t = ftz(identical_mul_add(gain, x, offset))
     var acc = Float32(1.0)
     for _ in range(degree):  # small-loop(the polynomial degree)
         acc = ftz(identical_mul(acc, t))
@@ -115,8 +128,8 @@ def poly_real_cell(dot: Float32, gain: Float32, offset: Float32, degree: Float32
     """The polynomial kernel at a real degree (the public polynomial_kernel's degree that is not a whole number at
     most PK_MAX_INT_DEGREE): t as `poly_epilogue_cell`, then ftz(identical_pow(t, degree)). NumPy's power of a negative
     base: NaN at a degree that is not whole (identical_pow's NaN), and at a whole degree (`whole`, decided once per
-    call) |t|^degree with the sign of t^degree (`odd`)."""
-    var t = ftz(identical_mul_add(gain, ftz(dot), offset))
+    call) |t|^degree with the sign of t^degree (`odd`). Its only caller passes `kernel_dot_rows`' flushed dot."""
+    var t = ftz(identical_mul_add(gain, dot, offset))
     if whole and t < Float32(0):
         var r = ftz(identical_pow(-t, degree))
         if odd:
@@ -126,21 +139,28 @@ def poly_real_cell(dot: Float32, gain: Float32, offset: Float32, degree: Float32
 
 
 @always_inline
-def tanh_epilogue_cell(dot: Float32, gain: Float32, offset: Float32) -> Float32:
+def tanh_epilogue_cell[DOT_FLUSHED: Bool = False](dot: Float32, gain: Float32, offset: Float32) -> Float32:
     """`tanh(gain * dot + offset)` (`tanh_kernel_nopad`, `kernel_matrices.cu:66-72`; scikit-learn's sigmoid_kernel):
-    ftz(identical_tanh(ftz(fma(gain, ftz(dot), offset))))."""
-    var t = ftz(identical_mul_add(gain, ftz(dot), offset))
+    ftz(identical_tanh(ftz(fma(gain, ftz(dot), offset)))); DOT_FLUSHED as `poly_epilogue_cell`."""
+    var x = dot
+    comptime if not DOT_FLUSHED:
+        x = ftz(dot)
+    var t = ftz(identical_mul_add(gain, x, offset))
     return ftz(identical_tanh(t))
 
 
 @always_inline
-def exp_kernel_cell(neg_gamma: Float32, d: Float32) -> Float32:
+def exp_kernel_cell[PINNED: Bool = True](neg_gamma: Float32, d: Float32) -> Float32:
     """exp(-gamma * d) from a distance d and the caller's `neg_gamma = -gamma`: ftz(identical_exp(ftz(identical_mul(
-    ftz(neg_gamma), ftz(d))))). The epilogue of the rbf (d the squared euclidean distance), laplacian (d the L1
-    distance) and chi2 (d the chi-squared sum) kernels and of the Gaussian process' RBF (neg_gamma -0.5, d the scaled
-    squared distance). Every caller's d is already flushed (the flush is the identity there); a subnormal gamma reads
-    as 0 on every column."""
-    return ftz(identical_exp(ftz(identical_mul(ftz(neg_gamma), ftz(d)))))
+    neg_gamma, d)))). The epilogue of the rbf (d the squared euclidean distance), laplacian (d the L1 distance) and chi2
+    (d the chi-squared sum) kernels and of the Gaussian process' RBF (neg_gamma -0.5, d the scaled squared distance).
+    Nothing is flushed per cell: `d` is a flushed word at every caller, and `neg_gamma` is flushed ONCE by the callers
+    whose inline copy flushed it (the public functions at admission, spectral's affinity before its launch), passed as
+    held elsewhere, as their inline copies multiplied it. PINNED=False is the SVM's verified plain product (the
+    product feeds only the flush, so it is the same word; the SMO kernel row keeps its instruction sequence)."""
+    comptime if PINNED:
+        return ftz(identical_exp(ftz(identical_mul(neg_gamma, d))))
+    return ftz(identical_exp(ftz(neg_gamma * d)))
 
 
 # ---------------------------------------------------------------------------------------------- the host lane twins
@@ -152,8 +172,8 @@ def exp_kernel_cell(neg_gamma: Float32, d: Float32) -> Float32:
 
 @always_inline
 def exp_kernel_cell_v[w: Int](neg_gamma: Float32, d: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
-    """`exp_kernel_cell` lane by lane."""
-    return ftz_v[w](expf_v[w](ftz_v[w](SIMD[DType.float32, w](ftz(neg_gamma)) * ftz_v[w](d))))
+    """`exp_kernel_cell` lane by lane (the same contract: `d` flushed, `neg_gamma` as the caller holds it)."""
+    return ftz_v[w](expf_v[w](ftz_v[w](SIMD[DType.float32, w](neg_gamma) * d)))
 
 
 @always_inline
@@ -187,11 +207,11 @@ def tanh_epilogue_cell_v[w: Int](dot: SIMD[DType.float32, w], gain: Float32, off
 def km_dot_cell(a: DPtr, a_off: Int, b: DPtr, b_off: Int, k: Int, gain: Float32, offset: Float32,
                 degree: Int, poly: Bool) -> Float32:
     """KM_IDN_DOT_CELL's cell: `kernel_dot_rows`, then the polynomial or tanh epilogue (the chain is already flushed,
-    so their input flush is the identity)."""
+    so their input flush is skipped: DOT_FLUSHED)."""
     var dot = kernel_dot_rows(a, a_off, b, b_off, k)
     if poly:
-        return poly_epilogue_cell(dot, gain, offset, degree)
-    return tanh_epilogue_cell(dot, gain, offset)
+        return poly_epilogue_cell[True](dot, gain, offset, degree)
+    return tanh_epilogue_cell[True](dot, gain, offset)
 
 
 @always_inline
@@ -246,11 +266,11 @@ def pair_kernel[KIND: Int](
     comptime if KIND == PK_LINEAR:
         return kernel_dot_rows(x, xo, y, yo, k)
     elif KIND == PK_POLYNOMIAL:
-        return poly_epilogue_cell(kernel_dot_rows(x, xo, y, yo, k), gamma, coef0, degree)
+        return poly_epilogue_cell[True](kernel_dot_rows(x, xo, y, yo, k), gamma, coef0, degree)
     elif KIND == PK_POLYNOMIAL_REAL:
         return poly_real_cell(kernel_dot_rows(x, xo, y, yo, k), gamma, coef0, degree_f, whole, odd)
     elif KIND == PK_SIGMOID:
-        return tanh_epilogue_cell(kernel_dot_rows(x, xo, y, yo, k), gamma, coef0)
+        return tanh_epilogue_cell[True](kernel_dot_rows(x, xo, y, yo, k), gamma, coef0)
     elif KIND == PK_RBF:
         return rbf_rows_cell(x, xo, y, yo, k, -gamma)
     elif KIND == PK_LAPLACIAN:

@@ -381,7 +381,7 @@ def _kernel_cell[
     # the expanded squared distance (their association), then the exponential epilogue: float32 calls the one
     # pairwise kernel body (`exp_kernel_cell`, lane w530-t4); the float64 oracle keeps the same statements in float64
     comptime if dt == DType.float32:
-        return rebind[Scalar[dt]](exp_kernel_cell(-Float32(kp.gamma), rebind[Float32](s)))
+        return rebind[Scalar[dt]](exp_kernel_cell[False](-Float32(kp.gamma), rebind[Float32](s)))
     var e = _flush[dt]((-gain) * s)
     return _flush[dt](_exp[dt](e))
 
@@ -1535,7 +1535,7 @@ def smo_oracle_decision_into(
                             ftz(ftz(qnp[i]) + ftz(snp[j]))
                             - ftz(Float32(2.0) * ftz(kij))
                         )
-                        kij = exp_kernel_cell(-Float32(kp.gamma), s)
+                        kij = exp_kernel_cell[False](-Float32(kp.gamma), s)
                     acc = ftz(identical_mul_add(kij, dual.unsafe_load(j), acc))
                 comptime if SMO_ORACLE_HOST_SABOTAGE:
                     acc = ftz(acc + Float32(0.5))

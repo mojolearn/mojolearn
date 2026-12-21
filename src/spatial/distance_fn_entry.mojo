@@ -1693,6 +1693,10 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
             kind = PK_POLYNOMIAL_REAL
             degree_f = Float32(dv)
             odd = whole and _is_odd(dv)
+    # the kernel's scalar operands flushed ONCE here (a float32 gamma below the smallest normal reads as 0 on every
+    # column), never per cell: kernel_cells.mojo's epilogues multiply them as given (audit w530-t4a)
+    gamma = ftz(gamma)
+    coef0 = ftz(coef0)
     var kp = _KPlan(a[_A_X], a[_A_Y] if has_y else a[_A_X], m, n, k, not has_y, gamma, coef0, degree, degree_f, whole,
                     odd)
     var field = _f32_field(String("K"), 2, m, n)

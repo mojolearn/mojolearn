@@ -399,8 +399,9 @@ def laplacian_epilogue_kernel(
     var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if tid >= n:
         return
-    # the one pairwise kernel body's epilogue (kernel_methods/kernel_cells.mojo, lane w530-t4; the same statements)
-    inout_k.unsafe_store(tid, exp_kernel_cell(gain, inout_k.unsafe_load(tid)))
+    # the one pairwise kernel body's epilogue (kernel_methods/kernel_cells.mojo, lane w530-t4; the same statements:
+    # the distance read back from the buffer is flushed here, as this line always did, the gain as the caller passed)
+    inout_k.unsafe_store(tid, exp_kernel_cell(gain, ftz(inout_k.unsafe_load(tid))))
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, no A/B recorded beside the defaults) deleted 2026-11-15 by lane/expdel2-19-kernel (non-owner; owner expdel2-37-series) in this file; code recoverable at d55d80a7d4.

@@ -291,30 +291,45 @@ def minkowski_rows[WEIGHTED: Bool](x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int, p
 
 
 @always_inline
-def cosine_similarity_finish(dot: Float32, xx: Float32, yy: Float32) -> Float32:
-    """The cosine similarity from the inner product and the two squared norms: dot / (sqrt(xx) sqrt(yy)), the roots
-    and their product each rounded once, then one quotient; a zero norm gives 0 (scikit-learn's normalize leaves a
-    zero row zero, so its similarity is 0). The one quotient of scikit-learn's cosine_similarity (the pairwise kernel
-    body kernel_methods/kernel_cells.mojo), of every cosine distance below (`cosine_finish`) and of the estimators'
-    cosine kernel matrices (lane w530-t4)."""
-    var nx = ftz(identical_sqrt(xx))
-    var ny = ftz(identical_sqrt(yy))
-    if nx == Float32(0) or ny == Float32(0):
-        return Float32(0)
+def cosine_quotient(dot: Float32, nx: Float32, ny: Float32) -> Float32:
+    """dot / (nx ny) from the inner product and the two (nonzero) root norms: their product rounded once, then one
+    quotient. The one quotient of every cosine distance (`cosine_finish`) and of the cosine similarity
+    (`cosine_similarity_roots`: scikit-learn's cosine_similarity, the pairwise kernel body kernel_methods/
+    kernel_cells.mojo and the estimators' cosine kernel matrices; lane w530-t4, split by audit w530-t4a so neither
+    caller tests a norm twice per cell)."""
     return ftz(identical_div(dot, ftz(identical_mul(nx, ny))))
 
 
 @always_inline
+def cosine_similarity_roots(dot: Float32, nx: Float32, ny: Float32) -> Float32:
+    """The cosine similarity from the inner product and the two root norms (each `ftz(identical_sqrt(.))` of a squared
+    norm): a zero norm gives 0 (scikit-learn's normalize leaves a zero row zero, so its similarity is 0), otherwise
+    `cosine_quotient`. The estimators' epilogue over a GEMM calls this with the roots taken once per row."""
+    if nx == Float32(0) or ny == Float32(0):
+        return Float32(0)
+    return cosine_quotient(dot, nx, ny)
+
+
+@always_inline
+def cosine_similarity_finish(dot: Float32, xx: Float32, yy: Float32) -> Float32:
+    """The cosine similarity from the inner product and the two squared norms: the roots each rounded once, then
+    `cosine_similarity_roots`."""
+    return cosine_similarity_roots(dot, ftz(identical_sqrt(xx)), ftz(identical_sqrt(yy)))
+
+
+@always_inline
 def cosine_finish(dot: Float32, xx: Float32, yy: Float32, undef_nan: Bool) -> Float32:
-    """1 - the cosine similarity (`cosine_similarity_finish`), clipped to [0, 2] (SciPy's and scikit-learn's clip of
-    the rounding); a zero norm gives NaN (`undef_nan`) or 1.0 (scikit-learn's normalize of a zero row: similarity 0).
-    A squared norm is zero exactly when its root is (a sum of flushed squares is 0 or at least the smallest normal,
-    whose root is not 0), so the zero test reads xx and yy."""
-    if xx == Float32(0) or yy == Float32(0):
+    """1 - dot / (sqrt(xx) sqrt(yy)) (`cosine_quotient`), clipped to [0, 2] (SciPy's and scikit-learn's clip of the
+    rounding); a zero norm gives NaN (`undef_nan`) or 1.0 (scikit-learn's normalize of a zero row: similarity 0).
+    The statements this function had before the cosine similarity was split out of it: the roots, one zero test,
+    the quotient (no test or root added per cell)."""
+    var nx = ftz(identical_sqrt(xx))
+    var ny = ftz(identical_sqrt(yy))
+    if nx == Float32(0) or ny == Float32(0):
         if undef_nan:
             return pd_nan()
         return Float32(1.0)
-    var r = ftz(Float32(1.0) - cosine_similarity_finish(dot, xx, yy))
+    var r = ftz(Float32(1.0) - cosine_quotient(dot, nx, ny))
     if r < Float32(0):
         return Float32(0)
     if r > Float32(2):

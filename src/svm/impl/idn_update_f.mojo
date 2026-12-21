@@ -139,7 +139,7 @@ def idn_fused_update_f_kernel[KPAD: Int, RBF: Bool](
                         ftz(tnorm.unsafe_load(r) + ni)
                         - ftz(Float32(2.0) * dot)
                     )
-                    kv = exp_kernel_cell(-gain, s)  # the one pairwise kernel body's epilogue (lane w530-t4)
+                    kv = exp_kernel_cell[False](-gain, s)  # the one pairwise kernel body's epilogue (lane w530-t4)
                 else:
                     kv = dot
                 acc = ftz(identical_mul_add(kv, tda.unsafe_load(r), acc))

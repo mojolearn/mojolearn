@@ -407,7 +407,7 @@ def kmh_kernel_matrix(
                 var s = ftz(
                     ftz(ftz(na[i]) + ftz(nb[j])) - ftz(Float32(2.0) * ftz(dot[t]))
                 )
-                dot[t] = exp_kernel_cell(-gain, s)
+                dot[t] = exp_kernel_cell[False](-gain, s)
         return dot^
     var gain = Float32(gamma)
     var offset = Float32(coef0)

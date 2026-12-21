@@ -143,7 +143,7 @@ def rbf_kernel_expanded_2d_kernel(
     comptime if SAB_STD_EXP:
         inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))
     else:
-        inout.unsafe_store(t, exp_kernel_cell(-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
+        inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
 
 
 def rbf_kernel_expanded_kernel(
@@ -172,7 +172,7 @@ def rbf_kernel_expanded_kernel(
             comptime if SAB_STD_EXP:
                 inout.unsafe_store(t, ftz(exp(ftz((-gain) * s))))
             else:
-                inout.unsafe_store(t, exp_kernel_cell(-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
+                inout.unsafe_store(t, exp_kernel_cell[False](-gain, s))  # the one pairwise kernel body's epilogue (lane w530-t4)
         else:
             var s = norm_x.unsafe_load(i) + norm_y.unsafe_load(j) - dot * Float32(2.0)
             inout.unsafe_store(t, exp(-gain * s))
@@ -312,7 +312,7 @@ def idn_rbf_fused_tile_kernel[KPAD: Int](
                     - ftz(Float32(2.0) * dot)
                 )
                 # the one pairwise kernel body's epilogue (lane w530-t4; the same statements)
-                dst.unsafe_store((i0 + r) * n + j, exp_kernel_cell(-gain, s))
+                dst.unsafe_store((i0 + r) * n + j, exp_kernel_cell[False](-gain, s))
         i0 += ROWS
 
 
