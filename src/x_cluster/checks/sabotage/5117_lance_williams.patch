@@ -1,11 +1,11 @@
 diff --git a/x_cluster/bodies.mojo b/x_cluster/bodies.mojo
-index ea17323f76..8b1fd9c399 100644
+index 2e89efdd4d..fd378b3765 100644
 --- a/x_cluster/bodies.mojo
 +++ b/x_cluster/bodies.mojo
-@@ -699,12 +699,9 @@ def lance_williams(
-     pairs that are EDGES exist (scikit-learn `_hierarchical_fast.max_merge` /
-     `average_merge`): an edge from one side alone keeps its value."""
-     if linkage == LINK_WARD:
+@@ -694,12 +694,9 @@ def lance_williams[LINK: Int](
+     each scaling exact. centroid and median, like ward, always from both (the squared matrix is complete; no caller
+     gives them a connectivity graph) and clamped at +0 (the subtraction can round below zero)."""
+     comptime if LINK == LINK_WARD:
 -        var t1 = identical_mul(ftz(na + nk), ftz(dak))
 -        var t2 = identical_mul(ftz(nb + nk), ftz(dbk))
 -        var t3 = identical_mul(nk, ftz(dab))
@@ -15,14 +15,17 @@ index ea17323f76..8b1fd9c399 100644
 +        var t = Float32(1) / (na + nb + nk)
 +        var w = (na + nk) * t * dak + (nb + nk) * t * dbk - nk * t * dab
 +        return ftz(w) if w > Float32(0) else Float32(0)
-     if not has_b:
-         return dak
-     if not has_a:
-@@ -713,5 +710,5 @@ def lance_williams(
-         return dak if dak >= dbk else dbk
-     if linkage == LINK_SINGLE:
-         return dak if dak <= dbk else dbk
--    var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
--    return ftz(identical_div(s, ftz(na + nb)))
-+    var v = na / (na + nb) * dak + nb / (na + nb) * dbk
-+    return ftz(v)
+     elif LINK == LINK_CENTROID:
+         var s = ftz(na + nb)
+         var c1 = ftz(identical_div(ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk)))), s))
+@@ -722,8 +719,8 @@ def lance_williams[LINK: Int](
+         elif LINK == LINK_WEIGHTED:
+             return ftz(identical_mul(ftz(ftz(dak) + ftz(dbk)), Float32(0.5)))
+         else:
+-            var s = ftz(ftz(identical_mul(na, ftz(dak))) + ftz(identical_mul(nb, ftz(dbk))))
+-            return ftz(identical_div(s, ftz(na + nb)))
++            var v = na / (na + nb) * dak + nb / (na + nb) * dbk
++            return ftz(v)
+ 
+ 
+ @always_inline
