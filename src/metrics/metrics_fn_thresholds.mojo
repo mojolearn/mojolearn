@@ -1,0 +1,624 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE THRESHOLD, CALIBRATION AND BICLUSTER FUNCTIONS OF THE METRICS' TYPED ENTRY (lane w550-a6, 2026-12-20;
+~/mojolearn-evidence/briefs-20261220b/w523-result.md task A6). Operations of `mojolearn.metrics.functions.v1`
+(metrics/metrics_fn_entry.mojo), their request words metrics/metrics_fn_request.mojo's:
+
+  FN_CM_THRESHOLDS (52)    metrics.confusion_matrix_at_thresholds(y_true, y_score, *, pos_label, sample_weight):
+                           scikit-learn 1.9.1 sklearn/metrics/_ranking.py:934. The targets, pos_label and weights in
+                           roc_curve's words and order (metrics/metrics_fn_entry.mojo `_curve`), then THE CURVE BODY
+                           (x_metrics/ranking.mojo `bin_curve_unit`, the stage roc_curve runs) and one emit unit
+                           (x_metrics/thresholds.mojo OP_CMT_EMIT). The RESULT: tns, fps, fns, tps, thresholds
+                           (float64; the thresholds are the float32 scores widened, decreasing).
+  FN_METRIC_THRESHOLDS (53) metrics.metric_at_thresholds(y_true, y_score, metric_func, *, sample_weight,
+                           metric_params): _ranking.py:2260. metric_func is the NAME of one of this library's binary
+                           metrics (a Python callable is never called: refused by the schema in words naming the names;
+                           ~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md); each metric is computed
+                           from the same counts at every threshold in one parallel pass (OP_MAT_EMIT + metric).
+                           metric_params: the metric's numeric keyword arguments (MAT_* below). The RESULT:
+                           metric_values, thresholds.
+  FN_CALIBRATION (54)      calibration.calibration_curve(y_true, y_prob, *, pos_label, n_bins, strategy):
+                           sklearn/calibration.py (`calibration_curve`), its order: the 1-D rules, pos_label, the
+                           [0, 1] range, at most two labels, then the bins on the column (x_metrics/thresholds.mojo
+                           OP_CAL_*: the quantile edges by order_quantile over the col_sort order, the searchsorted bin
+                           of each row, THE grouped reduction group_sort / group_sum for the counts and the sums, the
+                           non-empty bins' ratios). The RESULT: prob_true, prob_pred.
+  FN_CONSENSUS (55)        metrics.consensus_score(a, b, *, similarity): sklearn/metrics/cluster/_bicluster.py:100.
+                           a and b each an ARRAY LIST of two 2-D indicator arrays (rows, columns); the Jaccard matrix on
+                           the column (OP_BIC_SIZE, OP_BIC_PAIR), then the assignment on the host over that bicluster
+                           matrix (metrics/lsa_body.mojo `lsa_min`, SciPy's linear_sum_assignment of 1 - matrix) and
+                           numpy's pairwise sum of the matched values over the larger set's size. The RESULT: score.
+
+CARE: once per call: the label encode, one parallel flag map (or the kept codes), one program whose units are parallel
+over the rows or the thresholds; the host's own loops are over the RESULT's few rows (one copy each), the bins or the
+biclusters (model structure). No caller of another operation pays anything: these are new operations of the entry.
+Bits: the curve counts are roc_curve's (the same stages in the same order); each value is one correctly rounded
+binary64 operation chain (core/soft_f64.mojo) on every column.
+"""
+from std.memory import bitcast, unsafe_memcpy
+from std.math import nan
+from core.member_abi import MEMBER_F64
+from core.fn_words import fn_given
+from core.arena_prog_run import MetricKeptInputs, MetricArenaOwner, metric_slots_run_words
+from core.metrics_program_plan import MetricProgramPlan
+from core.host_finite_scan import host_all_finite_f32
+from core.family_cast_impl import family_min_f32, family_max_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from checks.numerics import identical_mul64
+from metrics.metrics_exp_common_run import MX_NONE
+from metrics.metrics_reg_run import reg_check_weights
+from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input
+from metrics.metrics_fn_labels import (
+    FnClasses, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_pos_label, fn_binary_set,
+    fn_flag_table, fn_list_text,
+)
+from metrics.metrics_fn_request import (
+    FnWords, FnFloats, fn_route, FA_TRUE, FA_PRED, FA_WEIGHTS, FA_POS_TEXT, FA_DICT_VALUES, FA_DICT_KEYS, FI_N,
+    FI_TRUE_DTYPE, FI_POS, FI_COLS, FI_POS_LENGTH, FI_TRUE_COLS, FI_TRUE_RANK, FI_CHOICE, FI_K, FI_BATCH,
+    FI_POS_GIVEN,
+)
+from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
+from metrics.lsa_body import lsa_min, numpy_pairwise_sum
+from x_metrics.thresholds import (
+    OP_CMT_EMIT, OP_MAT_EMIT, OP_CAL_GATHER, OP_CAL_EDGES, OP_CAL_BIN, OP_CAL_OUT, OP_BIC_SIZE, OP_BIC_PAIR,
+    MAT_ACCURACY, MAT_BALANCED_ACCURACY, MAT_COHEN_KAPPA, MAT_F1, MAT_FBETA, MAT_HAMMING, MAT_JACCARD, MAT_MATTHEWS,
+    MAT_PRECISION, MAT_RECALL, MAT_ZERO_ONE, MAT_METRICS, MAT_FLAG_NORMALIZE, MAT_FLAG_ADJUSTED,
+)
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _NAN = nan[DType.float64]()
+#: an ARRAY LIST item's table words (core/function_call.mojo THE ARRAY LIST, an unnamed `any_rank` list): its
+#: address, its second extent, its MOJOLEARN dtype, its shape block (rank, then the extents)
+comptime _LIST_WORDS = 4
+#: the MOJOLEARN dtype codes of an indicator item (capi/mojolearn_core.h): float32 (every other dtype is cast to it by
+#: the call) and bool (one byte, taken as given)
+comptime _DTYPE_F32 = 0
+comptime _DTYPE_BOOL = 16
+
+
+# ---- the RESULT's rows
+
+
+def _copy_f64(arena: MetricArenaOwner, at: Int, dst: Int, count: Int):
+    """`count` binary64 values at arena word `at` into a RESULT row at `dst` (one copy)."""
+    if count > 0:
+        unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst),
+                      src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * at),
+                      count=2 * count)
+
+
+# ---- the targets of the curve functions (roc_curve's rules, metrics/metrics_fn_entry.mojo `_curve`)
+
+
+def _curve_pos(lab_classes: FnClasses, q: FnWords, a: FnWords) raises -> FnClasses:
+    """`mx_pos_label` as roc_curve's: None takes 1 for the classes [0], [1], [-1], [0, 1] or [-1, 1] (refused in its
+    words otherwise); a given label must be of y_true's kind."""
+    var pos = FnClasses(False)
+    if not fn_given(q, FI_POS_GIVEN):
+        if not fn_binary_set(lab_classes):
+            raise Error("ValueError: y_true takes value in " + fn_list_text(lab_classes) + " and pos_label is not "
+                        + "specified: either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
+        pos.append_int(1)
+    else:
+        pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
+        if pos.text != lab_classes.text:
+            raise Error("ValueError: pos_label must use the same type as y_true")
+    return pos^
+
+
+def _counts_stage(mut plan: MetricProgramPlan, n: Int, weighted: Bool, mut S: Int, mut POS: Int,
+                  mut fps: Int, mut tps: Int, mut thr: Int, mut cnt: Int) raises:
+    """THE CURVE BODY's stage as roc_curve runs it (metrics/metrics_exp_curve_run.mojo `curve_sized_run`, no drop):
+    the inputs S (scores), POS (flags) and, weighted, W; the counts' scratch."""
+    S = plan.input(n)
+    POS = plan.input(n)
+    var W = MX_NONE
+    if weighted:
+        W = plan.input(n)
+    var order = plan.scratch(n)
+    cnt = plan.scratch(1)
+    fps = plan.scratch(n)
+    tps = plan.scratch(n)
+    thr = plan.scratch(n)
+    plan.stage_op("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, MX_NONE, 0, 0, 0])
+
+
+# ---- confusion_matrix_at_thresholds
+
+
+def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
+    """confusion_matrix_at_thresholds (module note); the RESULT handle."""
+    var caller = String("confusion_matrix_at_thresholds")
+    var n = q[FI_N]
+    if not a[FA_PRED]:
+        raise Error("RuntimeError: metrics function entry: the request layout differs")
+    # `type_of_target`: binary, or multiclass with a pos_label (roc_curve's order: the multilabel refusal, the rank)
+    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    if lab.classes.count() > 2 and not fn_given(q, FI_POS_GIVEN):
+        raise Error("ValueError: multiclass format is not supported")
+    var pos = _curve_pos(lab.classes, q, a)
+    if q[FI_COLS] > 1:
+        raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", "
+            + String(q[FI_COLS]) + ")")
+    if a[FA_WEIGHTS] != 0:
+        reg_check_weights(a[FA_WEIGHTS], n, caller)
+    if n <= 0:
+        raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
+    var route = fn_route(a, q)
+    var keeping = fn_kept_open(route)
+    var kept = MetricKeptInputs()
+    var mapped = List[Int32]()
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+                                 fn_flag_table(lab.classes, pos), kept, mapped)
+    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
+    fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
+    var weighted = a[FA_WEIGHTS] != 0
+    var plan = MetricProgramPlan()
+    var S = 0
+    var POS = 0
+    var fps = 0
+    var tps = 0
+    var thr = 0
+    var cnt = 0
+    _counts_stage(plan, n, weighted, S, POS, fps, tps, thr, cnt)
+    var LEN = plan.want(plan.alloc(6), 6, -1, 1)
+    var OUT = plan.alloc(10 * (n + 1))
+    for k in range(5):  # small-loop(5: the five output arrays): fixed
+        _ = plan.want(OUT + 2 * k * (n + 1), 2 * (n + 1), LEN, 2)
+    plan.stage(OP_CMT_EMIT, n + 1, [n, fps, tps, thr, cnt, OUT, LEN])
+    var addresses: Array[Int, 3] = [a[FA_PRED], flags_at, a[FA_WEIGHTS]]
+    var sizes: Array[Int, 3] = [n, n, n]
+    var arena = metric_slots_run_words(route.with_kept(kept), plan, Int(addresses.unsafe_ptr()),
+                                       Int(sizes.unsafe_ptr()), 3 if weighted else 2, List[Int]())
+    _ = addresses
+    _ = sizes
+    _ = len(mapped)  # read through its address above
+    _ = len(kept.slots)
+    _ = len(lab.codes)
+    var m = arena.i32(LEN)
+    if arena.i32(LEN + 1) != 0 or m <= 0:
+        raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
+    var res = FnOut()
+    var names: List[String] = [String("tns"), String("fps"), String("fns"), String("tps"), String("thresholds")]
+    for k in range(5):  # small-loop(5: the five output arrays): fixed
+        var dst = res.vector(names[k], MEMBER_F64, m)
+        _copy_f64(arena, OUT + 2 * k * (n + 1), dst, m)
+    _ = arena  # the copies above read its words through arena.base()
+    return res.mint()
+
+
+# ---- metric_at_thresholds
+
+
+def _dict_keys(a: FnWords, q: FnWords) -> List[String]:
+    """metric_params' keys, lent as one chr(31)-joined text (S-DICT: their bytes at FA_DICT_KEYS, the count FI_BATCH)."""
+    var keys = String("")
+    var nbytes = q[FI_BATCH]
+    if a[FA_DICT_KEYS] != 0 and nbytes > 0:
+        var kp = _U8P(unsafe_from_address=a[FA_DICT_KEYS])
+        var bytes = List[UInt8](capacity=nbytes)
+        for b in range(nbytes):  # small-loop(the key text's bytes: a parameter, once per call)
+            bytes.append(kp[b])
+        keys = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    var out = List[String]()
+    var parts = keys.split(chr(31))
+    for k in range(q[FI_K]):  # small-loop(metric_params' keys, once per call)
+        out.append(String(parts[k]) if k < len(parts) else String(""))
+    return out^
+
+
+def _metric_name(code: Int) -> String:
+    """metric_func's spelling of a MAT_* code (the schema's spellings, for the refusal words)."""
+    if code == MAT_ACCURACY:
+        return "accuracy_score"
+    if code == MAT_BALANCED_ACCURACY:
+        return "balanced_accuracy_score"
+    if code == MAT_COHEN_KAPPA:
+        return "cohen_kappa_score"
+    if code == MAT_F1:
+        return "f1_score"
+    if code == MAT_FBETA:
+        return "fbeta_score"
+    if code == MAT_HAMMING:
+        return "hamming_loss"
+    if code == MAT_JACCARD:
+        return "jaccard_score"
+    if code == MAT_MATTHEWS:
+        return "matthews_corrcoef"
+    if code == MAT_PRECISION:
+        return "precision_score"
+    if code == MAT_RECALL:
+        return "recall_score"
+    return "zero_one_loss"
+
+
+def _metric_keys(code: Int) -> String:
+    """The metric_params keys metric `code` takes (its numeric keyword arguments; the refusal's words)."""
+    if code == MAT_ACCURACY or code == MAT_ZERO_ONE:
+        return "'normalize'"
+    if code == MAT_BALANCED_ACCURACY:
+        return "'adjusted'"
+    if code == MAT_FBETA:
+        return "'beta', 'zero_division'"
+    if code == MAT_PRECISION or code == MAT_RECALL or code == MAT_F1 or code == MAT_JACCARD:
+        return "'zero_division'"
+    return "none"
+
+
+def _f64_words(value: Float64) -> Tuple[Int32, Int32]:
+    """A binary64 as two Int32 words, low first (the arena's form)."""
+    var bits = bitcast[DType.uint64](value)
+    return (bitcast[DType.int32](UInt32(bits & 0xFFFFFFFF)), bitcast[DType.int32](UInt32(bits >> 32)))
+
+
+def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
+    """metric_at_thresholds (module note); the RESULT handle."""
+    var caller = String("metric_at_thresholds")
+    var n = q[FI_N]
+    var code = q[FI_CHOICE]
+    if not a[FA_PRED] or code < 0 or code >= MAT_METRICS:
+        raise Error("RuntimeError: metrics function entry: the request layout differs")
+    var name = _metric_name(code)
+    # metric_params: the metric's numeric keyword arguments, each read once (refused in words when the metric takes
+    # no such argument here)
+    var beta = Float64(1.0)
+    var beta_given = False
+    var zd = Float64(0.0)
+    var zd_given = False
+    var flags = MAT_FLAG_NORMALIZE
+    var keys = _dict_keys(a, q)
+    if len(keys) > 0 and a[FA_DICT_VALUES] == 0:
+        raise Error("RuntimeError: metrics function entry: the request layout differs")
+    for k in range(len(keys)):  # small-loop(metric_params' keys, once per call)
+        var key = keys[k]
+        var v = FnFloats(unsafe_from_address=a[FA_DICT_VALUES])[k]
+        var takes = False
+        if key == "beta" and code == MAT_FBETA:
+            if not (v >= 0.0):
+                raise Error("ValueError: The 'beta' parameter of fbeta_score must be a float in the range [0.0, inf]. "
+                            + "Got " + String(v) + " instead.")
+            beta = v
+            beta_given = True
+            takes = True
+        elif key == "zero_division" and (code == MAT_FBETA or code == MAT_PRECISION or code == MAT_RECALL
+                                         or code == MAT_F1 or code == MAT_JACCARD):
+            if not (v == 0.0 or v == 1.0 or v != v):
+                raise Error("ValueError: The 'zero_division' parameter of " + name + " must be a float among {0.0, "
+                            + "1.0, nan} (or 'warn', the default). Got " + String(v) + " instead.")
+            zd = v
+            zd_given = True
+            takes = True
+        elif key == "normalize" and (code == MAT_ACCURACY or code == MAT_ZERO_ONE):
+            flags = MAT_FLAG_NORMALIZE if v != 0.0 else 0
+            takes = True
+        elif key == "adjusted" and code == MAT_BALANCED_ACCURACY:
+            flags = MAT_FLAG_ADJUSTED if v != 0.0 else 0
+            takes = True
+        if not takes:
+            raise Error("TypeError: " + caller + "(): metric_params key '" + key + "' is not an argument " + name
+                        + " takes here (its numeric keyword arguments: " + _metric_keys(code) + ")")
+    if code == MAT_FBETA and not beta_given:
+        raise Error("TypeError: fbeta_score() missing 1 required keyword-only argument: 'beta' (give it in "
+                    + "metric_params)")
+    # `_sort_inputs_and_compute_classification_thresholds`: the 1-D rules; the thresholded predictions are 0 and 1,
+    # so the metric reads y_true's classes as 0 and 1 (its default pos_label 1)
+    fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
+    fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var zero_one = not lab.classes.text and lab.classes.count() <= 2
+    for c in range(lab.classes.count()):  # small-loop(the classes: at most two pass)
+        if lab.classes.text or (lab.classes.ints[c] != 0 and lab.classes.ints[c] != 1):
+            zero_one = False
+    if not zero_one:
+        raise Error("ValueError: " + caller + ": y_true takes value in " + fn_list_text(lab.classes) + "; with a "
+                    + "metric named by metric_func, y_true takes value in {0, 1} (the thresholded predictions are 0 "
+                    + "and 1, the metric's positive class 1)")
+    if q[FI_COLS] > 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[FI_COLS])
+            + ") instead.")
+    if a[FA_WEIGHTS] != 0:
+        reg_check_weights(a[FA_WEIGHTS], n, caller)
+    if n <= 0:
+        raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
+    var pos = FnClasses(False)
+    pos.append_int(1)
+    var route = fn_route(a, q)
+    var keeping = fn_kept_open(route)
+    var kept = MetricKeptInputs()
+    var mapped = List[Int32]()
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+                                 fn_flag_table(lab.classes, pos), kept, mapped)
+    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
+    fn_kept_buffer(route, keeping, a[FA_WEIGHTS], n, kept)
+    var weighted = a[FA_WEIGHTS] != 0
+    var plan = MetricProgramPlan()
+    var S = 0
+    var POS = 0
+    var fps = 0
+    var tps = 0
+    var thr = 0
+    var cnt = 0
+    _counts_stage(plan, n, weighted, S, POS, fps, tps, thr, cnt)
+    var b = _f64_words(beta)
+    var z = _f64_words(zd if zd_given else Float64(0.0))
+    var words: List[Int32] = [b[0], b[1], z[0], z[1], Int32(flags)]
+    var P = plan.input_words(words^)
+    var LEN = plan.want(plan.alloc(6), 6, -1, 1)
+    var OUT = plan.alloc(4 * (n + 1))
+    _ = plan.want(OUT, 2 * (n + 1), LEN, 2)
+    _ = plan.want(OUT + 2 * (n + 1), 2 * (n + 1), LEN, 2)
+    plan.stage(OP_MAT_EMIT + code, n + 1, [n, fps, tps, thr, cnt, OUT, LEN, 0, P])
+    var addresses: Array[Int, 3] = [a[FA_PRED], flags_at, a[FA_WEIGHTS]]
+    var sizes: Array[Int, 3] = [n, n, n]
+    var arena = metric_slots_run_words(route.with_kept(kept), plan, Int(addresses.unsafe_ptr()),
+                                       Int(sizes.unsafe_ptr()), 3 if weighted else 2, List[Int]())
+    _ = addresses
+    _ = sizes
+    _ = len(mapped)
+    _ = len(kept.slots)
+    _ = len(lab.codes)
+    var m = arena.i32(LEN)
+    if arena.i32(LEN + 1) != 0 or m <= 0:
+        raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
+    var res = FnOut()
+    _copy_f64(arena, OUT, res.vector("metric_values", MEMBER_F64, m), m)
+    _copy_f64(arena, OUT + 2 * (n + 1), res.vector("thresholds", MEMBER_F64, m), m)
+    # the metric's own warnings, once (each call of scikit-learn's metric warns; Python shows one)
+    var negatives = arena.f64(LEN + 2)
+    var positives = arena.f64(LEN + 4)
+    _ = arena
+    if code == MAT_RECALL and positives == 0.0 and not zd_given:
+        res.notice(FN_NOTICE_UNDEFINED_METRIC, "Recall is ill-defined and being set to 0.0 due to no true samples. "
+                   + "Use `zero_division` parameter to control this behavior.")
+    if code == MAT_BALANCED_ACCURACY and (positives == 0.0 or negatives == 0.0):
+        res.notice(FN_NOTICE_USER, "y_pred contains classes not in y_true")
+    return res.mint()
+
+
+# ---- calibration_curve
+
+
+def _numpy_labels_text(c: FnClasses) -> String:
+    """str(np.unique(y_true)) as numpy prints it: "[0 1 2]" or "['a' 'b' 'c']" (a refusal's words only)."""
+    var text = String("[")
+    for i in range(c.count()):  # small-loop(the labels, refusal text only)
+        text += (" " if i > 0 else "") + c.item_text(i, True)
+    return text + "]"
+
+
+def fn_calibration_curve(a: FnWords, q: FnWords) raises -> Int:
+    """calibration_curve (module note); the RESULT handle."""
+    var caller = String("calibration_curve")
+    var n = q[FI_N]
+    var nb = q[FI_K]
+    var quantile = q[FI_CHOICE] == 1
+    if not a[FA_PRED] or nb < 1:
+        raise Error("RuntimeError: metrics function entry: the request layout differs")
+    # `column_or_1d` of both (a column vector is one-dimensional), then the labels
+    var true_cols = fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE])
+    if true_cols > 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", "
+                    + String(true_cols) + ") instead.")
+    if q[FI_COLS] > 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(n) + ", " + String(q[FI_COLS])
+            + ") instead.")
+    var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    # `_check_pos_label_consistency` (roc_curve's words), then the probabilities' range, then at most two labels
+    var pos = _curve_pos(lab.classes, q, a)
+    var probs = _F32P(unsafe_from_address=a[FA_PRED])
+    if (not host_all_finite_f32(probs, n) or family_min_f32(probs, n) < Float32(0.0)
+            or family_max_f32(probs, n) > Float32(1.0)):
+        raise Error("ValueError: y_prob has values outside [0, 1].")
+    if lab.classes.count() > 2:
+        raise Error("ValueError: Only binary classification is supported. Provided labels "
+                    + _numpy_labels_text(lab.classes) + ".")
+    var route = fn_route(a, q)
+    var keeping = fn_kept_open(route)
+    var kept = MetricKeptInputs()
+    var mapped = List[Int32]()
+    var flags_at = fn_code_input(route, keeping, a[FA_TRUE], q[FI_TRUE_DTYPE], lab.codes, lab.n,
+                                 fn_flag_table(lab.classes, pos), kept, mapped)
+    fn_kept_buffer(route, keeping, a[FA_PRED], n, kept)
+    var plan = MetricProgramPlan()
+    var Y = plan.input(n)
+    var POS = plan.input(n)
+    # the edges: numpy's linspace(0, 1, n_bins + 1) (j * (1 / n_bins), the last 1.0), or np.percentile of y_prob at
+    # those quantiles times 100 (percentile divides by 100 again: q_j = (lin_j * 100) / 100), numpy's 'linear' method
+    var step = Float64(1.0) / Float64(nb)
+    var lin = List[Float64](capacity=nb + 1)
+    for j in range(nb + 1):  # driver-loop: over the bin edges (n_bins + 1: a parameter)
+        lin.append(Float64(1.0) if j == nb else identical_mul64(Float64(j), step) + Float64(0.0))
+    var E: Int
+    if quantile:
+        var order = plan.scratch(n)
+        plan.stage_op("col_sort", 1, [Y, n, 1, order])
+        var sorted = plan.scratch(n)
+        plan.stage(OP_CAL_GATHER, n, [Y, order, n, sorted])
+        var qwords = List[Int32](capacity=2 * (nb + 1))
+        for j in range(nb + 1):  # driver-loop: over the bin edges (n_bins + 1: a parameter)
+            var qj = identical_mul64(lin[j], Float64(100.0)) / Float64(100.0)
+            var bits = bitcast[DType.uint64](qj)
+            qwords.append(bitcast[DType.int32](UInt32(bits >> 32)))
+            qwords.append(bitcast[DType.int32](UInt32(bits & 0xFFFFFFFF)))
+        var QW = plan.input_words(qwords^)
+        E = plan.scratch(2 * (nb + 1))
+        plan.stage(OP_CAL_EDGES, nb + 1, [sorted, n, QW, nb, E])
+    else:
+        E = plan.input_f64s(lin)
+    var K = plan.scratch(n)
+    plan.stage(OP_CAL_BIN, n, [Y, POS, n, E, nb, K])
+    # THE grouped reduction (x_metrics/group.mojo): 2 n_bins groups (bin, positive), the scores' sums per group
+    var grouped = plan.group(K, n, 2 * nb, Y, 1, MX_NONE, 1)
+    var LEN = plan.want(plan.alloc(1), 1, -1, 1)
+    var OUT = plan.alloc(4 * nb)
+    _ = plan.want(OUT, 2 * nb, LEN, 2)
+    _ = plan.want(OUT + 2 * nb, 2 * nb, LEN, 2)
+    plan.stage(OP_CAL_OUT, 1, [grouped[0], grouped[1], nb, OUT, LEN])
+    var addresses: Array[Int, 2] = [a[FA_PRED], flags_at]
+    var sizes: Array[Int, 2] = [n, n]
+    var arena = metric_slots_run_words(route.with_kept(kept), plan, Int(addresses.unsafe_ptr()),
+                                       Int(sizes.unsafe_ptr()), 2, List[Int]())
+    _ = addresses
+    _ = sizes
+    _ = len(mapped)
+    _ = len(kept.slots)
+    _ = len(lab.codes)
+    var m = arena.i32(LEN)
+    if m < 0 or m > nb:
+        raise Error("RuntimeError: x_metrics: calibration_curve's bin count exceeds n_bins")
+    var res = FnOut()
+    _copy_f64(arena, OUT, res.vector("prob_true", MEMBER_F64, m), m)
+    _copy_f64(arena, OUT + 2 * nb, res.vector("prob_pred", MEMBER_F64, m), m)
+    _ = arena
+    return res.mint()
+
+
+# ---- consensus_score
+
+
+struct _Indicators(Movable):
+    """One indicator array of a or b as the program's float32 rows: the caller's float32 words (the call cast any
+    other dtype once) or a bool array's bytes written as 0.0 / 1.0 across the host's workers (`held`)."""
+    var address: Int
+    var rows: Int
+    var cols: Int
+    var held: List[Float32]
+
+    def __init__(out self, address: Int, rows: Int, cols: Int, var held: List[Float32]):
+        self.address = address
+        self.rows = rows
+        self.cols = cols
+        self.held = held^
+
+
+def _indicators(table: Int, i: Int, which: String) raises -> _Indicators:
+    """Item i of the ARRAY LIST `which` (a or b): a 2-D array, float32 or bool (module note)."""
+    var t = _I64P(unsafe_from_address=table)
+    var at = 1 + _LIST_WORDS * i
+    var address = Int(t[at])
+    var dtype = Int(t[at + 2])
+    var block = Int(t[at + 3])
+    var rank = 0
+    var rows = 0
+    var cols = 0
+    if block != 0:
+        var s = _I64P(unsafe_from_address=block)
+        rank = Int(s[0])
+        if rank >= 1:
+            rows = Int(s[1])
+        if rank >= 2:
+            cols = Int(s[2])
+    if rank != 2:
+        raise Error("ValueError: consensus_score: " + which + " holds two 2-D indicator arrays (rows, columns), each "
+                    + "(n_biclusters, n); got an array of rank " + String(rank))
+    var count = rows * cols
+    if dtype == _DTYPE_F32:
+        return _Indicators(address, rows, cols, List[Float32]())
+    if dtype != _DTYPE_BOOL:
+        raise Error("RuntimeError: metrics function entry: an indicator array of dtype code " + String(dtype))
+    var held = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    if count > 0:
+        var dst_at = Int(held.unsafe_ptr())
+        var tasks = host_predict_task_count_work(count, count)
+        var chunk = host_predict_chunk(count, max(tasks, 1))
+
+        def widen(task: Int) {imm address, imm count, imm chunk, imm dst_at}:
+            var lo = task * chunk
+            var hi = min(lo + chunk, count)
+            var d = _F32P(unsafe_from_address=dst_at)
+            var s = _U8P(unsafe_from_address=address)
+            for e in range(lo, hi):
+                d[e] = Float32(1.0) if s[e] != 0 else Float32(0.0)
+
+        host_parallelize(widen, max(tasks, 1))
+    var at_held = Int(held.unsafe_ptr())
+    return _Indicators(at_held, rows, cols, held^)
+
+
+def _pair(table: Int, which: String, mut rows: _Indicators, mut cols: _Indicators) raises:
+    """`_check_rows_and_columns` of one tuple: exactly two arrays, of one length (`check_consistent_length`)."""
+    if table == 0:
+        raise Error("TypeError: consensus_score: " + which + " is a tuple (rows, columns) of indicator arrays")
+    var items = Int(_I64P(unsafe_from_address=table)[0])
+    if items > 2:
+        raise Error("ValueError: too many values to unpack (expected 2)")
+    if items < 2:
+        raise Error("ValueError: not enough values to unpack (expected 2, got " + String(items) + ")")
+    rows = _indicators(table, 0, which)
+    cols = _indicators(table, 1, which)
+    if rows.rows != cols.rows:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows.rows)
+                    + ", " + String(cols.rows) + "]")
+
+
+def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
+    """consensus_score (module note); the RESULT handle."""
+    if q[FI_CHOICE] != 0:
+        raise Error("RuntimeError: metrics function entry: the request layout differs")
+    var a_rows = _Indicators(0, 0, 0, List[Float32]())
+    var a_cols = _Indicators(0, 0, 0, List[Float32]())
+    var b_rows = _Indicators(0, 0, 0, List[Float32]())
+    var b_cols = _Indicators(0, 0, 0, List[Float32]())
+    _pair(a[FA_TRUE], "a", a_rows, a_cols)
+    _pair(a[FA_PRED], "b", b_rows, b_cols)
+    var ka = a_rows.rows
+    var kb = b_rows.rows
+    var nr = a_rows.cols
+    var nc = a_cols.cols
+    # `_jaccard`'s products of a's and b's rows (numpy broadcasting refuses two lengths)
+    if ka > 0 and kb > 0 and b_rows.cols != nr:
+        raise Error("ValueError: operands could not be broadcast together with shapes (" + String(nr) + ",) ("
+                    + String(b_rows.cols) + ",) ")
+    if ka > 0 and kb > 0 and b_cols.cols != nc:
+        raise Error("ValueError: operands could not be broadcast together with shapes (" + String(nc) + ",) ("
+                    + String(b_cols.cols) + ",) ")
+    var res = FnOut()
+    var larger = max(ka, kb)
+    if ka == 0 or kb == 0:
+        # no pair to match: the sum of nothing over the larger set (numpy's 0.0 / 0 is NaN)
+        res.f64("score", Float64(0.0) / Float64(larger) if larger > 0 else _NAN)
+        return res.mint()
+    if nr == 0 or nc == 0:
+        # every bicluster is empty: 0 / 0 in each similarity, which the assignment refuses
+        raise Error("ValueError: matrix contains invalid numeric entries")
+    var route = fn_route(a, q)
+    var plan = MetricProgramPlan()
+    var AR = plan.input(ka * nr)
+    var AC = plan.input(ka * nc)
+    var BR = plan.input(kb * nr)
+    var BC = plan.input(kb * nc)
+    var SZ = plan.scratch(2 * (ka + kb))
+    var J = plan.want(plan.alloc(2 * ka * kb), 2 * ka * kb, -1, 1)
+    plan.stage(OP_BIC_SIZE, ka + kb, [AR, AC, BR, BC, ka, kb, nr, nc, SZ])
+    plan.stage(OP_BIC_PAIR, ka * kb, [AR, AC, BR, BC, ka, kb, nr, nc, SZ, J])
+    var addresses: List[Int] = [a_rows.address, a_cols.address, b_rows.address, b_cols.address]
+    var sizes: List[Int] = [ka * nr, ka * nc, kb * nr, kb * nc]
+    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), 4,
+                                       List[Int]())
+    _ = len(addresses)
+    _ = len(sizes)
+    _ = len(a_rows.held)  # a bool array's float32 rows, read by the run above
+    _ = len(a_cols.held)
+    _ = len(b_rows.held)
+    _ = len(b_cols.held)
+    # SciPy's linear_sum_assignment(1 - matrix), then the matched similarities' numpy sum over the larger set
+    var matrix = List[Float64](capacity=ka * kb)
+    var cost = List[Float64](capacity=ka * kb)
+    for t in range(ka * kb):  # driver-loop: over the bicluster pairs (model structure)
+        var v = arena.f64(J + 2 * t)
+        matrix.append(v)
+        cost.append(Float64(1.0) - v)
+    _ = arena
+    var rows = List[Int]()
+    var cols = List[Int]()
+    lsa_min(cost, ka, kb, rows, cols)
+    var matched = List[Float64](capacity=len(rows))
+    for k in range(len(rows)):  # driver-loop: over the assigned pairs (biclusters)
+        matched.append(matrix[rows[k] * kb + cols[k]])
+    res.f64("score", numpy_pairwise_sum(matched, 0, len(matched)) / Float64(larger))
+    return res.mint()
