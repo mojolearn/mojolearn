@@ -248,6 +248,22 @@ fits, a judged verify lane, a fault arm, one library unit.
   coverage; (4) the tag is created after registration (TagBot), not before; (5) ANDREW: make his membership of the
   `mojolearn` GitHub organisation public; a second owner is asked for. Nothing is posted on the pull request without
   Andrew; replies are drafted as local files.
+  STATE 2026-12-23: (a) Andrew's membership of the organisation is PUBLIC (done). (b) A GitHub Actions job on branch
+  `ci/julia-pkg-test` (`.github/workflows/julia-package.yml`; free runners; actions pinned to full commits as the
+  repository requires) installs the published package and runs the README example and `Pkg.test`: macOS 26.7 pass
+  (Metal and CPU), Ubuntu pass, macOS 15.8: the DEFAULT (Metal) path FAILS with "Failed to create Metal library ...
+  deployment target ... not supported on this OS", the CPU library passes. The crash is not reproduced with Julia
+  1.13.0 or 1.13.4 on macOS 26. (c) The reply is POSTED on the pull request (2026-12-23, Andrew: "do what you think
+  is best"): results, the macOS 15 defect, a request for the reviewer's crash trace and chip, agreement on CI and tag
+  order, and a question on the registry's preferred path for binaries (no exception asked; the pull request stays on
+  hold). Text: `~/mojolearn-evidence/julia-segv-0.9.1/COMMENT_posted.md`.
+  DEFECT TO FIX IN 0.9.2 (every language on macOS, not only Julia): the Metal libraries are built on macOS 26 and
+  fail to load on macOS 15; the package neither declares that minimum nor falls back. Decide and implement: the
+  minimum macOS for the Metal library (build with the lowest deployment target Metal's features we use allow), and
+  below it a fall-back to the CPU library with a clear message at selection time (never an error from inside a fit,
+  never a crash); the same check for an OS NEWER than the build (macOS 27: the reviewer's crash); every language's
+  selector goes through the one core rule. The Julia job becomes permanent (on main), with coverage and
+  `stub_forms.jl` in the test suite; tags after registration (TagBot).
 - CRAN waits until after the next release (Andrew).
 - The Arm CPU column workflow (`cpu-column.yml`) must be on main before it can be dispatched.
 - Package size: the macOS wheel with the verify models was about 252 MB against a 250 MiB limit; measure again
