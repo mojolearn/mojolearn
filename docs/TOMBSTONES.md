@@ -27358,3 +27358,19 @@ each marker now live. Nothing here was deleted or rewritten.
   function's path are renamed with it (their references are recorded again at the release).
 - Recoverable at: `064887f131` (the branch base). Patch (the reverse of the schema changes):
   `~/mojolearn-evidence/w520-s3/W520_S3_SKLEARN_ALIGNMENT_NAMES.patch`. Not an experiment: no guard row.
+## PUBLIC PATHS moved into `linalg`: `solve`, `lstsq`, `lu_factor`, `lu_solve` (2026-12-20, lane w530-t6)
+
+- What they were: the top-level `mojolearn.solve`, `lstsq`, `lu_factor` and `lu_solve` (rows of
+  core/schema/functions/decomposition.json, module ""), NumPy's and SciPy's linear-algebra functions outside the
+  namespace their users look in. They now live only in `mojolearn.linalg` (`linalg.solve`, `linalg.lstsq`,
+  `linalg.lu_factor`, `linalg.lu_solve`: the same rows, moved to core/schema/functions/linalg.json, the same entry,
+  `mojolearn.decomposition.functions.v1` operations 0-3). Every language package follows (the C path strings become
+  `linalg.<name>`); every caller in the repository moved (conformance and member cases, the verify tests
+  `identity.fn-lstsq`, `identity.fn-solve`, `identity.fn-lu-solve`, renamed `identity.fn-linalg-lstsq`,
+  `identity.fn-linalg-solve`, `identity.fn-linalg-lu-solve`, capi/tests/function_smoke.c, the parity check). No alias.
+- Why: decision D.0 item 2 of the expose audit (~/mojolearn-evidence/briefs-20261220b/_decisions_expose_sklearn.md,
+  AGENTS.md "No duplicates" and "Parameters are what people expect"): one public name per operation, in its
+  reference's module.
+- Bits: none move in the four functions (the same entry and kernels); their verify tests' digests are keyed by the
+  new paths and lane names, so their references are re-recorded at the release (RECORD OWED).
+- Recoverable at: `df549841bd` (the branch base of lane/w530-t6). No patch: not an experiment.

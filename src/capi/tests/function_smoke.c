@@ -637,7 +637,7 @@ static void omits_case(void) {
     static const double LU_A[] = {1.0, 2.0, 2.0, 4.0};
     const void *lu_arrays[] = {LU_A};
     int64_t function = -1;
-    OK(mojolearn_function_find("lu_factor", &function));
+    OK(mojolearn_function_find("linalg.lu_factor", &function));  /* lane w530-t6: moved into linalg */
     if (function >= 0) {
         ranked_arrays r;
         ranked(1, LU_ROWS, LU_COLS, &r);

@@ -10,11 +10,12 @@ from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
+from cholesky.host.trsm_host import solve_triangular_host_run
 from core.hostptr import f64_ptr
 from std.memory import bitcast, alloc
 
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
-comptime LINALG_NATIVE_OPERATION_COUNT = 38  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free
+comptime LINALG_NATIVE_OPERATION_COUNT = 39  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -86,6 +87,8 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return linalg_chol_host_address(op, a, p)
     if op >= 35 and op <= 37:
         return linalg_loaded_host_address(op, a, p)
+    if op == 38:
+        return linalg_trsm_address(a, p)
     if op >= 16 and op <= 29:
         # lane vdf-linalg4: the training device-array operations exist on the GPU sets only (no device array
         # exists in a CPU process; device="cpu" with one is refused in the door before this).
@@ -113,6 +116,20 @@ def linalg_decomp_host_address(op: Int, a: List[Int], p: List[Int]) raises -> In
     return p[1]
 
 
+def linalg_trsm_address(a: List[Int], p: List[Int]) raises -> Int:
+    """Op 38 (lane w530-t6): linalg.solve_triangular's substitution on host addresses. Addresses (a, b, x_out),
+    params (n, nrhs, lower, trans, unit_diagonal); returns 0. The CPU column's body (the GPU column's table calls
+    cholesky/estimator.mojo `solve_triangular_device` with the same words and the same range refusal). The entry made
+    every user-facing refusal before this."""
+    if len(a) != 3 or len(p) != 5:
+        raise Error("linalg native ABI: trsm takes 3 addresses (a, b, x) and 5 params (n, nrhs, lower, trans, unit)")
+    var n = p[0]
+    var nrhs = p[1]
+    _chol_solve_extent(n, nrhs)
+    solve_triangular_host_run(a[0], a[1], a[2], n, nrhs, p[2] != 0, p[3] != 0, p[4] != 0)
+    return 0
+
+
 def _f64_word(word: Int) -> Float64:
     """A binary64 value carried as its bit pattern in the integer span."""
     return bitcast[DType.float64](Int64(word))
@@ -133,17 +150,21 @@ def linalg_chol_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if len(a) != 3:
         raise Error("linalg native ABI: invalid " + ("cholesky_factor" if op == 32 else "cholesky_solve") + " address count")
     if op == 32:
-        if len(p) != 2:
-            raise Error("cholesky_factor: params must contain 2 values (n, jitter), got " + String(len(p)))
+        if len(p) != 2 and len(p) != 3:
+            raise Error("cholesky_factor: params must contain 2 values (n, jitter) and an optional check_finite, got "
+                        + String(len(p)))
         var n = p[0]
         if n < 1 or n > 46340:
             raise Error("cholesky_factor: n must be in [1, 46340] so n * n cells stay addressable, got " + String(n))
         var source = read_f32(a[0], n * n)
-        var info = cholesky_factor_host_run(source, n, Float32(_f64_word(p[1])), f32_ptr(a[1]), f64_ptr(a[2]))
+        # p[2] (linalg.cholesky / cho_factor only, audit w530-t6a): SciPy's check_finite; 0 skips the finite scan
+        var info = cholesky_factor_host_run(source, n, Float32(_f64_word(p[1])), f32_ptr(a[1]), f64_ptr(a[2]),
+                                            len(p) < 3 or p[2] != 0)
         _ = source^
         return info
-    if len(p) != 6:
-        raise Error("cholesky_solve: params must contain 6 values (n, nrhs, info, nb, logdet, jitter), got "
+    if len(p) != 6 and len(p) != 7:
+        raise Error("cholesky_solve: params must contain 6 values (n, nrhs, info, nb, logdet, jitter) and an optional "
+                    + "check_finite, got "
                     + String(len(p)))
     var n = p[0]
     var nrhs = p[1]
@@ -151,7 +172,8 @@ def linalg_chol_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     var l = read_f32(a[0], n * n)
     var b = read_f32(a[1], n * nrhs)
     var factor = CholHostFactor(l^, n, p[2], Float32(_f64_word(p[4])), p[3], Float32(_f64_word(p[5])))
-    cholesky_solve_host_run(factor, b, n, nrhs, f32_ptr(a[2]))
+    # p[6] (linalg.cho_solve only, audit w530-t6a): SciPy's check_finite; 0 skips the right-hand side's NaN scan
+    cholesky_solve_host_run(factor, b, n, nrhs, f32_ptr(a[2]), len(p) < 7 or p[6] != 0)
     _ = factor^
     _ = b^
     return 0
