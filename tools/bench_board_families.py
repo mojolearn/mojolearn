@@ -954,16 +954,16 @@ def _q_ttest_1samp(np, X, o, p):
     return rel_err(np, o["out.statistic"][:g], x.mean(0) / (x.std(0, ddof=1) / math.sqrt(x.shape[0])))
 
 
-_lane("stats-ranksums", "stats", "ranksums", gen_stats, lambda fn, X, P, p: fn(X["a"], X["b"], **p), _q_ranksums,
+_lane("stats-ranksums", "stats", "stats.ranksums", gen_stats, lambda fn, X, P, p: fn(X["a"], X["b"], **p), _q_ranksums,
       "ranksums(type 0 cells, the rest; 2,000 genes, axis=0)",
       "max relative error of z vs NumPy ranks (no tie correction, as SciPy; 200 genes)", _XP,
       params=dict(alternative="two-sided", axis=0, nan_policy="propagate", **_GPU), out=_stat_out,
       peer="scipy.stats.ranksums")
-_lane("stats-ttest-rel", "stats", "ttest_rel", gen_stats, lambda fn, X, P, p: fn(X["px"], X["py"], **p), _q_ttest_rel,
+_lane("stats-ttest-rel", "stats", "stats.ttest_rel", gen_stats, lambda fn, X, P, p: fn(X["px"], X["py"], **p), _q_ttest_rel,
       "ttest_rel(x, y paired 50,000 x 2,000, axis=0)", "max relative error of t vs the float64 NumPy paired t (200 features)",
       _XP, params=dict(axis=0, nan_policy="propagate", alternative="two-sided", **_GPU), out=_stat_out,
       peer="scipy.stats.ttest_rel")
-_lane("stats-ttest-1samp", "stats", "ttest_1samp", gen_stats,
+_lane("stats-ttest-1samp", "stats", "stats.ttest_1samp", gen_stats,
       lambda fn, X, P, p: fn(X["px"], p["popmean"], **{k: v for k, v in p.items() if k != "popmean"}), _q_ttest_1samp,
       "ttest_1samp(x 50,000 x 2,000, popmean 0, axis=0)",
       "max relative error of t vs the float64 NumPy one-sample t (200 features)", _XP,
@@ -1082,7 +1082,7 @@ def _ks_samples(np, X):
     return X["s0_pos"], X["s0_neg"]
 
 
-_lane("ks-2samp", "prep", "ks_2samp", gen_scorecard, lambda fn, X, P, p: fn(X["s0_pos"], X["s0_neg"], **p),
+_lane("ks-2samp", "prep", "stats.ks_2samp", gen_scorecard, lambda fn, X, P, p: fn(X["s0_pos"], X["s0_neg"], **p),
       _q_ks, "ks_2samp(column 0 of the positives, of the negatives; fit rows)",
       "relative error of D vs the NumPy two-sample KS statistic", _XP,
       params=dict(alternative="two-sided", method="asymp", axis=0, nan_policy="propagate", **_GPU),
