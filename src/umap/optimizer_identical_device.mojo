@@ -65,6 +65,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_pow,
 )
+from neighbors.impl.distance.detail.distance_cells import l2_sq_fold  # the one distance body (audit w530-t3a)
 from core.philox import philox4x32_10
 
 
@@ -168,7 +169,7 @@ def umap_identical_epoch_kernel[C: Int](
         var d2 = Float32(0.0)
         comptime for c in range(C):
             delta[c] = ftz(x[c] - source.unsafe_load(u * C + c))
-            d2 = ftz(identical_mul_add(delta[c], delta[c], d2))
+            d2 = l2_sq_fold(d2, delta[c])  # the one distance body (audit w530-t3a)
         if d2 > Float32(0.0):
             var dp = identical_pow(d2, b)
             var coeff = identical_div(
@@ -208,7 +209,7 @@ def umap_identical_epoch_kernel[C: Int](
             var n2 = Float32(0.0)
             comptime for c in range(C):
                 nd[c] = ftz(x[c] - source.unsafe_load(other * C + c))
-                n2 = ftz(identical_mul_add(nd[c], nd[c], n2))
+                n2 = l2_sq_fold(n2, nd[c])  # the one distance body (audit w530-t3a)
             if n2 > Float32(0.0):
                 var np_ = identical_pow(n2, b)
                 var coeff = identical_div(
@@ -294,7 +295,7 @@ def umap_identical_epoch_kernel_rt(
         var d2 = Float32(0.0)
         for c in range(C):
             delta[c] = ftz(x[c] - source.unsafe_load(u * C + c))
-            d2 = ftz(identical_mul_add(delta[c], delta[c], d2))
+            d2 = l2_sq_fold(d2, delta[c])  # the one distance body (audit w530-t3a)
         if d2 > Float32(0.0):
             var dp = identical_pow(d2, b)
             var coeff = identical_div(
@@ -334,7 +335,7 @@ def umap_identical_epoch_kernel_rt(
             var n2 = Float32(0.0)
             for c in range(C):
                 nd[c] = ftz(x[c] - source.unsafe_load(other * C + c))
-                n2 = ftz(identical_mul_add(nd[c], nd[c], n2))
+                n2 = l2_sq_fold(n2, nd[c])  # the one distance body (audit w530-t3a)
             if n2 > Float32(0.0):
                 var np_ = identical_pow(n2, b)
                 var coeff = identical_div(
