@@ -640,20 +640,21 @@ def _check_scoring_op(a: _IntP, q: _IntP) raises -> Int:
                 + "cross_validate(scoring=...) or to a search's scoring=, which score each of them")
     if q[0] != 0 or a[0] != 0:
         return _get_scorer_op(a, q)
+    # `%r` of the estimator: the library's one repr of an estimator value (core/member_schema_text.mojo
+    # `schema_text_repr`: its class with no arguments shown, "<state N>" when no schema class names it), None for none
+    var shown = String("None")
     if q[2] != 0:
         var entry = member_state_find(q[2])
+        shown = "<state " + String(q[2]) + ">"  # audit w550-a6a: a state no schema class names was printed as None
         if entry[].record.index >= 0:
             ref e = schema_estimator_ref(entry[].record.index)[]
             if schema_method_find(e, String("score")) >= 0:
                 return 0  # the estimator's own score (scikit-learn's _PassthroughScorer)
-            if q[3] != 0:
-                return 0
-            raise Error("TypeError: If no scoring is specified, the estimator passed should have a 'score' method. The "
-                + "estimator " + e.name + "() does not.")
+            shown = e.name + "()"
     if q[3] != 0:
-        return 0
+        return 0  # allow_none: scikit-learn's None
     raise Error("TypeError: If no scoring is specified, the estimator passed should have a 'score' method. The "
-        + "estimator None does not.")
+        + "estimator " + shown + " does not.")
 
 
 def _put_text(dst: Int, capacity: Int, at: Int, text: String) raises -> Int:
