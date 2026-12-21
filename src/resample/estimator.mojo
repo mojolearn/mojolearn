@@ -133,6 +133,7 @@ from resample.resample_intervals import (
     distribution_standard_error,
     jackknife_stat_kernel,
     narrow_for_alternative,
+    order_position,
     percentile_interval,
     permutation_pvalue,
 )
@@ -795,8 +796,74 @@ def _launch_perm_stat(
         )
 
 
-def _launch_order_stat_at[
+def _launch_perm_exact_at[
     tpb: Int
+](
+    ctx: DeviceContext,
+    mut null_dist: DeviceBuffer[DType.float32],
+    mut pooled: DeviceBuffer[DType.float32],
+    n_partitions: Int,
+    n_pooled: Int,
+    n_x: Int,
+    stat: Int,
+) raises:
+    """SciPy's exact null of permutation_type='independent' (lane w602, T2): one block per partition, the sampled
+    null's own kernel with the enumeration as the membership's source (`perm_select_stat_kernel[..., exact=True]`,
+    lane w602a: one statistic body; no key words, r_first 0). The statistic's refusal is `_launch_perm_stat_at`'s."""
+    if stat == STAT_DIFF_MEANS:
+        comptime kern = perm_select_stat_kernel[STAT_DIFF_MEANS, tpb, ~UInt64(0), True]
+        ctx.enqueue_function[kern](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    elif stat == STAT_MEAN:
+        comptime kern2 = perm_select_stat_kernel[STAT_MEAN, tpb, ~UInt64(0), True]
+        ctx.enqueue_function[kern2](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    elif stat == STAT_STD:
+        comptime kern3 = perm_select_stat_kernel[STAT_STD, tpb, ~UInt64(0), True]
+        ctx.enqueue_function[kern3](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    else:
+        raise Error(
+            "permutation_test: statistic '"
+            + stat_name(stat)
+            + "' is NOT IMPLEMENTED for the two-sample independent case. The"
+            " implemented arms are mean, std and diff_means."
+        )
+    _ = null_dist.unsafe_ptr()
+    _ = pooled.unsafe_ptr()
+
+
+def _launch_perm_exact(
+    ctx: DeviceContext,
+    mut null_dist: DeviceBuffer[DType.float32],
+    mut pooled: DeviceBuffer[DType.float32],
+    n_partitions: Int,
+    n_pooled: Int,
+    n_x: Int,
+    stat: Int,
+    tpb: Int,
+) raises:
+    if tpb == 256:
+        _launch_perm_exact_at[256](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+    elif tpb == 128:
+        _launch_perm_exact_at[128](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+    elif tpb == 64:
+        _launch_perm_exact_at[64](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+    else:
+        raise Error("permutation_test: threads-per-block must be 64, 128 or 256; got " + String(tpb))
+
+
+def _launch_order_stat_at[
+    tpb: Int, leave_out: Bool = False
 ](
     ctx: DeviceContext,
     mut theta: DeviceBuffer[DType.float32],
@@ -806,8 +873,10 @@ def _launch_order_stat_at[
     q_or_prop: Float32,
     stat: Int,
 ) raises:
+    """`leave_out` (lane w602a): the jackknife's view, `sorted_vals` ONE sorted sample of n + 1 values and block j
+    its j-th value left out (`order_stat_kernel`'s `_segment_at`)."""
     if stat == STAT_QUANTILE:
-        comptime kern = order_stat_kernel[STAT_QUANTILE, tpb]
+        comptime kern = order_stat_kernel[STAT_QUANTILE, tpb, leave_out]
         ctx.enqueue_function[kern](
             theta.unsafe_ptr(),
             sorted_vals.unsafe_ptr(),
@@ -818,7 +887,7 @@ def _launch_order_stat_at[
             block_dim=(tpb, 1, 1),
         )
     else:
-        comptime kern2 = order_stat_kernel[STAT_TRIMMED_MEAN, tpb]
+        comptime kern2 = order_stat_kernel[STAT_TRIMMED_MEAN, tpb, leave_out]
         ctx.enqueue_function[kern2](
             theta.unsafe_ptr(),
             sorted_vals.unsafe_ptr(),
@@ -862,7 +931,7 @@ def _launch_jackknife_at[
             grid_dim=(n, 1, 1),
             block_dim=(tpb, 1, 1),
         )
-    else:
+    elif stat == STAT_DIFF_MEANS:
         comptime kern3 = jackknife_stat_kernel[STAT_DIFF_MEANS, tpb]
         ctx.enqueue_function[kern3](
             theta_i.unsafe_ptr(),
@@ -872,8 +941,89 @@ def _launch_jackknife_at[
             grid_dim=(n, 1, 1),
             block_dim=(tpb, 1, 1),
         )
+    elif stat == STAT_PEARSON:
+        # lane w602 (T2): BCa, SciPy's default method, for the paired correlation
+        comptime kern4 = jackknife_stat_kernel[STAT_PEARSON, tpb]
+        ctx.enqueue_function[kern4](
+            theta_i.unsafe_ptr(),
+            x.unsafe_ptr(),
+            Int32(n),
+            Int32(n_features),
+            grid_dim=(n, 1, 1),
+            block_dim=(tpb, 1, 1),
+        )
+    else:
+        raise Error(
+            "bootstrap: the jackknife of statistic '" + stat_name(stat) + "' reads the sorted sample "
+            + "(_jackknife_order_device), not a fold arm"
+        )
     _ = theta_i.unsafe_ptr()
     _ = x.unsafe_ptr()
+
+
+def _jackknife_order_device[
+    tpb: Int
+](
+    ctx: DeviceContext,
+    mut theta_i: DeviceBuffer[DType.float32],
+    mut dx: DeviceBuffer[DType.float32],
+    n: Int,
+    n_features: Int,
+    stat: Int,
+    q_or_prop: Float32,
+) raises:
+    """The order statistics' leave-one-out values (lane w602, T2: BCa is SciPy's default method): column 0 flushed
+    and sorted once on the device (`point_estimate_device`'s lines), then `order_stat_kernel`, the bootstrap's own
+    quantile / trimmed-mean body, through its leave-one-out view (lane w602a: block j reads the sorted sample
+    without its j-th value in place; the lane's n x (n - 1) rows buffer and their RESAMPLE_MAX_SORT_CELLS refusal are
+    deleted, so the memory is the 3 n words below at every n). `theta_i[j]` is the statistic without the j-th
+    smallest value; the host column (resample/host/resample_host.mojo `host_jackknife`) answers the same order. Paid
+    only by method='BCa'. One sort, one launch of n blocks."""
+    var m = n - 1
+    if m < 1:
+        raise Error("bootstrap: the jackknife needs at least 2 observations; got n=" + String(n))
+    var col = ctx.enqueue_create_buffer[DType.float32](max(2 * n, 1))
+    var sorted_col = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+    var cp = col.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[pe_map_kernel](
+        cp, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(n_features), cp, Int32(0),
+        grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+    )
+    var a_col = col.create_sub_buffer[DType.float32](0, n)
+    _sort_segments(ctx, a_col, sorted_col, 1, n)
+    ctx.synchronize()
+    _launch_order_stat_at[tpb, True](ctx, theta_i, sorted_col, n, m, q_or_prop, stat)
+    ctx.synchronize()
+    _ = a_col^
+    _ = col^
+    _ = sorted_col^
+
+
+def _launch_jackknife(
+    ctx: DeviceContext,
+    mut theta_i: DeviceBuffer[DType.float32],
+    mut dx: DeviceBuffer[DType.float32],
+    n: Int,
+    n_features: Int,
+    stat: Int,
+    q_or_prop: Float32,
+    tpb: Int,
+) raises:
+    """The jackknife of any statistic at the launch's block width (lane w602, T2): the fold arms
+    (`_launch_jackknife_at`) or the order statistics' sorted rows (`_jackknife_order_device`)."""
+    if stat_needs_sort(stat):
+        if tpb == 256:
+            _jackknife_order_device[256](ctx, theta_i, dx, n, n_features, stat, q_or_prop)
+        elif tpb == 128:
+            _jackknife_order_device[128](ctx, theta_i, dx, n, n_features, stat, q_or_prop)
+        else:
+            _jackknife_order_device[64](ctx, theta_i, dx, n, n_features, stat, q_or_prop)
+    elif tpb == 256:
+        _launch_jackknife_at[256](ctx, theta_i, dx, n, n_features, stat)
+    elif tpb == 128:
+        _launch_jackknife_at[128](ctx, theta_i, dx, n, n_features, stat)
+    else:
+        _launch_jackknife_at[64](ctx, theta_i, dx, n, n_features, stat)
 
 
 # ===========================================================================
@@ -934,18 +1084,10 @@ def point_estimate_host(
         var sxx = host_tree_sum(cxx, n)
         var syy = host_tree_sum(cyy, n)
         if sxx == Float32(0.0) or syy == Float32(0.0):
-            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-                # fast-kernels2 (2026-12-07): SciPy's answer, pearsonr's NaN
-                # (ConstantInputWarning); every interval method carries it
-                # (core/resample_intervals.mojo, the fast arms)
-                return canonicalize_nan(Float32(0.0) / Float32(0.0))
-            raise Error(
-                "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
-                " column of the sample is constant, so the correlation is"
-                " undefined. In identical mode this is refused (in fast"
-                " mode the estimate is NaN, as SciPy returns): a computed"
-                " NaN is not the same bits on every device."
-            )
+            # SciPy's answer, pearsonr's NaN (ConstantInputWarning), the
+            # canonical word in every mode (lane w602a, T2; was refused in
+            # `identical`); every interval method carries it
+            return canonicalize_nan(Float32(0.0) / Float32(0.0))
         return ftz(
             identical_div(
                 host_tree_sum(cxy, n),
@@ -998,16 +1140,8 @@ def point_estimate_device(
         var sxx = s5[3]
         var syy = s5[4]
         if sxx == Float32(0.0) or syy == Float32(0.0):
-            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-                # fast-kernels2: SciPy's NaN, as point_estimate_host
-                return canonicalize_nan(Float32(0.0) / Float32(0.0))
-            raise Error(
-                "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
-                " column of the sample is constant, so the correlation is"
-                " undefined. In identical mode this is refused (in fast"
-                " mode the estimate is NaN, as SciPy returns): a computed"
-                " NaN is not the same bits on every device."
-            )
+            # SciPy's NaN in every mode, as point_estimate_host (lane w602a)
+            return canonicalize_nan(Float32(0.0) / Float32(0.0))
         return ftz(identical_div(s5[2], ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
     # the order arms: column 0 flushed, sorted on the device (the replicates' sort)
     var col = ctx.enqueue_create_buffer[DType.float32](max(2 * n, 1))
@@ -1175,10 +1309,23 @@ def _bootstrap_theta(
     q_or_prop: Float32,
     tpb: Int,
     map_tpb: Int,
+    batch: Int = 0,
 ) raises:
     """Replicates `[r_first, r_first + n_resamples)` into `theta`. Every
     replicate is a pure function of its global index and the sample
-    (DEVIATION 1690(b), the r_first batch-invariance handle)."""
+    (DEVIATION 1690(b), the r_first batch-invariance handle).
+
+    BATCH (lane w602a, T2; SciPy's `batch`, the resamples processed per call
+    of the statistic, a memory bound): the order statistics' sort path is the
+    one that materialises the replicates (n words each, twice: drawn and
+    sorted), so it runs in chunks of at most `batch` replicates (0: SciPy's
+    None) and never more than RESAMPLE_MAX_SORT_CELLS // n, each chunk its
+    own launches into its slice of `theta` at `r_first + done`: a PURE SPLIT
+    of independent replicates, so the bits are the one-launch bits at every
+    batch (a replicate's draws, sort and fold read only its global index).
+    The fold statistics and the bisection quantile materialise nothing (one
+    block a replicate, O(1) words each), so they need no chunk at any batch.
+    The memory of a chunk: 2 * per * n float32 words."""
     # K12 (IDENTICAL): the quantile by bisection on the draws' sorting keys,
     # one block per replicate, nothing materialized or sorted
     # (resample/order_select.mojo; the same words as the sort path)
@@ -1198,46 +1345,58 @@ def _bootstrap_theta(
             ctx.synchronize()
             return
     if stat_needs_sort(statistic):
-        var cells = n_resamples * n
-        var vals = ctx.enqueue_create_buffer[DType.float32](cells)
-        var svals = ctx.enqueue_create_buffer[DType.float32](cells)
+        var per = max(RESAMPLE_MAX_SORT_CELLS // max(n, 1), 1)
+        if batch > 0 and batch < per:
+            per = batch
+        if per > n_resamples:
+            per = n_resamples
+        var cap = per * n
+        var vals = ctx.enqueue_create_buffer[DType.float32](max(cap, 1))
+        var svals = ctx.enqueue_create_buffer[DType.float32](max(cap, 1))
         ctx.synchronize()
-        ctx.enqueue_function[materialize_resample_kernel](
-            vals.unsafe_ptr(),
-            dx.unsafe_ptr(),
-            key_lo(key),
-            key_hi(key),
-            Int32(r_first),
-            Int32(n_resamples),
-            Int32(n),
-            Int32(n),
-            Int32(n_features),
-            Int32(0),
-            grid_dim=(ceildiv(cells, map_tpb), 1, 1),
-            block_dim=(map_tpb, 1, 1),
-        )
-        _ = vals.unsafe_ptr()
-        _ = dx.unsafe_ptr()
-        ctx.synchronize()
-        _sort_segments(ctx, vals, svals, n_resamples, n)
-        if tpb == 256:
-            _launch_order_stat_at[256](
-                ctx, theta, svals, n_resamples, n, q_or_prop, statistic
+        var done = 0
+        while done < n_resamples:  # driver-loop: over replicate chunks (the memory bound), a few launches each
+            var cnt = min(per, n_resamples - done)
+            var cells = cnt * n
+            var part = theta.create_sub_buffer[DType.float32](done, cnt)
+            ctx.enqueue_function[materialize_resample_kernel](
+                vals.unsafe_ptr(),
+                dx.unsafe_ptr(),
+                key_lo(key),
+                key_hi(key),
+                Int32(r_first + done),
+                Int32(cnt),
+                Int32(n),
+                Int32(n),
+                Int32(n_features),
+                Int32(0),
+                grid_dim=(ceildiv(cells, map_tpb), 1, 1),
+                block_dim=(map_tpb, 1, 1),
             )
-        elif tpb == 128:
-            _launch_order_stat_at[128](
-                ctx, theta, svals, n_resamples, n, q_or_prop, statistic
-            )
-        elif tpb == 64:
-            _launch_order_stat_at[64](
-                ctx, theta, svals, n_resamples, n, q_or_prop, statistic
-            )
-        else:
-            raise Error(
-                "bootstrap: threads-per-block must be 64, 128 or 256; got "
-                + String(tpb)
-            )
-        ctx.synchronize()
+            _ = vals.unsafe_ptr()
+            _ = dx.unsafe_ptr()
+            ctx.synchronize()
+            _sort_segments(ctx, vals, svals, cnt, n)
+            if tpb == 256:
+                _launch_order_stat_at[256](
+                    ctx, part, svals, cnt, n, q_or_prop, statistic
+                )
+            elif tpb == 128:
+                _launch_order_stat_at[128](
+                    ctx, part, svals, cnt, n, q_or_prop, statistic
+                )
+            elif tpb == 64:
+                _launch_order_stat_at[64](
+                    ctx, part, svals, cnt, n, q_or_prop, statistic
+                )
+            else:
+                raise Error(
+                    "bootstrap: threads-per-block must be 64, 128 or 256; got "
+                    + String(tpb)
+                )
+            ctx.synchronize()
+            _ = part^
+            done += cnt
         _ = vals^
         _ = svals^
     else:
@@ -1340,9 +1499,25 @@ def bootstrap_host_into(
     map_tpb: Int = RESAMPLE_MAP_TPB,
     plan: Optional[DevicePlan] = None,
     x_slot: Int = -1,
+    prior_at: Int = 0,
+    n_prior: Int = 0,
+    batch: Int = 0,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x,), statistic, n_resamples=..., rng=seed,
-    method=..., confidence_level=..., alternative=...)`, one shot.
+    method=..., confidence_level=..., alternative=..., batch=...)`, one shot.
+
+    BATCH (lane w602a, T2): SciPy's memory bound, 0 for None: the replicates
+    the sort path materialises at once (`_bootstrap_theta`); the answer and
+    its bits do not depend on it.
+
+    BOOTSTRAP_RESULT (lane w602, T2; SciPy's `bootstrap_result`): `n_prior`
+    float32 words at `prior_at` are a previous bootstrap distribution; they
+    are the first `n_prior` values of this call's distribution and the
+    `n_resamples` new replicates follow them (SciPy's concatenation), so the
+    interval, the standard error and the BCa bias read all `n_prior +
+    n_resamples` values; `n_resamples` may then be 0 (the interval re-read
+    without resampling). `dist_out` holds `n_prior + n_resamples` slots.
+    `n_prior = 0` is the call as before, instruction for instruction.
 
     `x` is row major, `n x n_features`. The resample draws a ROW, so a
     two-column sample keeps its pairing -- SciPy's `paired=True` -- which is
@@ -1370,12 +1545,16 @@ def bootstrap_host_into(
     the kernels read it in place and nothing is uploaded. The host words at
     `xp` are still the refusal checks' and the multi-device split's source.
     """
-    validate_positions(n_resamples, n)
+    # lane w602: n_resamples 0 re-reads a given distribution (n_prior > 0); every other count is the map's
+    if n_resamples != 0 or n_prior <= 0:
+        validate_positions(n_resamples, n)
     if r_first < 0:
         raise Error(
             "bootstrap: r_first must be non-negative; got " + String(r_first)
         )
-    validate_positions(r_first + n_resamples, n)
+    if n_resamples > 0:
+        validate_positions(r_first + n_resamples, n)
+    var total = n_prior + n_resamples
     if n_features < stat_columns_needed(statistic):
         raise Error(
             "bootstrap: statistic '"
@@ -1413,16 +1592,17 @@ def bootstrap_host_into(
     if method == METHOD_BCA:
         bca_validate(statistic, n)
     if stat_needs_sort(statistic):
-        if n_resamples * n > RESAMPLE_MAX_SORT_CELLS:
+        # lane w602a (T2): the replicates are sorted in chunks of at most RESAMPLE_MAX_SORT_CELLS // n (and `batch`;
+        # `_bootstrap_theta`), so only ONE replicate has to fit (was: n_resamples * n refused above the cap)
+        if n > RESAMPLE_MAX_SORT_CELLS:
             raise Error(
                 "bootstrap: statistic '"
                 + stat_name(statistic)
-                + "' needs each replicate SORTED, and n_resamples * n = "
-                + String(n_resamples * n)
-                + " exceeds RESAMPLE_MAX_SORT_CELLS = "
+                + "' needs each replicate SORTED, and one replicate of n = "
+                + String(n)
+                + " values exceeds RESAMPLE_MAX_SORT_CELLS = "
                 + String(RESAMPLE_MAX_SORT_CELLS)
-                + ". Run the resamples in batches with r_first (the"
-                " answers have the same bits as one run)."
+                + "."
             )
         if statistic == STAT_QUANTILE:
             if q_or_prop < Float32(0.0) or q_or_prop > Float32(1.0):
@@ -1464,55 +1644,72 @@ def bootstrap_host_into(
     # x_slot >= 0 (a resident() scope): the store's copy of the caller's
     # sample, read in place; else the one upload (`_resample_input`).
     var dx = _resample_input(ctx, xp, n * n_features, x_slot)
-    var theta = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    # lane w602: `total` = the given distribution (bootstrap_result, first) + the new replicates
+    var theta = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
+    if n_prior > 0:
+        var head = theta.create_sub_buffer[DType.float32](0, n_prior)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
+        ctx.synchronize()
+        _ = head^
 
     # The index map, recorded on a bounded window so the card stays a fixed
     # size whatever `n_resamples` is (rule 3 of core/identity_trace.mojo:
     # hash the logical buffer, and here the logical buffer is the WINDOW the
-    # card is defined over).
+    # card is defined over). No new replicate (a re-read of bootstrap_result):
+    # no map.
     var win_r = 4 if n_resamples > 4 else n_resamples
     var win_i = 32 if n > 32 else n
-    var idx_buf = ctx.enqueue_create_buffer[DType.int32](win_r * win_i)
+    var idx_buf = ctx.enqueue_create_buffer[DType.int32](max(win_r * win_i, 1))
     ctx.synchronize()
-    ctx.enqueue_function[bootstrap_index_kernel](
-        idx_buf.unsafe_ptr(),
-        key_lo(key),
-        key_hi(key),
-        Int32(r_first),
-        Int32(win_r),
-        Int32(n),
-        Int32(win_i),
-        grid_dim=(ceildiv(win_r * win_i, map_tpb), 1, 1),
-        block_dim=(map_tpb, 1, 1),
-    )
-    _ = idx_buf.unsafe_ptr()
-    ctx.synchronize()
-    trace.record_device(ctx, "resample.index_map", idx_buf, win_r * win_i)
+    if win_r > 0:
+        ctx.enqueue_function[bootstrap_index_kernel](
+            idx_buf.unsafe_ptr(),
+            key_lo(key),
+            key_hi(key),
+            Int32(r_first),
+            Int32(win_r),
+            Int32(n),
+            Int32(win_i),
+            grid_dim=(ceildiv(win_r * win_i, map_tpb), 1, 1),
+            block_dim=(map_tpb, 1, 1),
+        )
+        _ = idx_buf.unsafe_ptr()
+        ctx.synchronize()
+        trace.record_device(ctx, "resample.index_map", idx_buf, win_r * win_i)
 
     var dplan = _resample_plan(plan)
     var owners = resample_device_count(dplan)
-    bootstrap_theta_dispatch(
-        dplan, owners, ctx, theta, dx, xp, n * n_features, key, r_first,
-        n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb,
-    )
-    trace.record_device(ctx, "resample.theta", theta, n_resamples)
-    _download_f32_into(ctx, theta, dist_out, n_resamples)
+    if n_resamples > 0 and n_prior > 0:
+        var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
+        bootstrap_theta_dispatch(
+            dplan, owners, ctx, tail, dx, xp, n * n_features, key, r_first,
+            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
+        )
+        _ = tail^
+    elif n_resamples > 0:
+        bootstrap_theta_dispatch(
+            dplan, owners, ctx, theta, dx, xp, n * n_features, key, r_first,
+            n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
+        )
+    trace.record_device(ctx, "resample.theta", theta, total)
+    _download_f32_into(ctx, theta, dist_out, total)
 
-    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
     # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_RANK_SORT (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1; code
     # recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_RANK_SORT.patch.
-    _sort_segments(ctx, theta, sorted_buf, 1, n_resamples)
-    trace.record_device(ctx, "resample.sorted", sorted_buf, n_resamples)
-    var sorted_dist = _download_f32_list(ctx, sorted_buf, n_resamples)
+    _sort_segments(ctx, theta, sorted_buf, 1, total)
+    trace.record_device(ctx, "resample.sorted", sorted_buf, total)
+    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
 
     var theta_hat = point_estimate_device(ctx, dx, n, n_features, statistic, q_or_prop)
     trace.record_scalar_f32("resample.point", theta_hat)
 
     # BCa (DEVIATION 1699, closed by 5410) needs the bias percentile and the
     # jackknife BEFORE the interval; the diagnostics record the same values
-    # below, where they always were on the card.
+    # below, where they always were on the card. 'percentile' and 'basic'
+    # compute neither (need_jack False: no count, no jackknife launch).
     var need_jack = with_bca_diagnostics or method == METHOD_BCA
     var jack = ctx.enqueue_create_buffer[DType.float32](n if need_jack else 1)
     var z0p = Float32(0.0)
@@ -1520,15 +1717,11 @@ def bootstrap_host_into(
     if need_jack:
         # the bias percentile's counts and the jackknife moments on the
         # device (resample/device_post.mojo)
-        var cz = device_counts(ctx, sorted_buf, n_resamples, theta_hat, theta_hat, 1)
-        z0p = bca_bias_of_counts(cz[0], cz[1], n_resamples)
+        var cz = device_counts(ctx, sorted_buf, total, theta_hat, theta_hat, 1)
+        z0p = bca_bias_of_counts(cz[0], cz[1], total)
         ctx.synchronize()
-        if tpb == 256:
-            _launch_jackknife_at[256](ctx, jack, dx, n, n_features, statistic)
-        elif tpb == 128:
-            _launch_jackknife_at[128](ctx, jack, dx, n, n_features, statistic)
-        else:
-            _launch_jackknife_at[64](ctx, jack, dx, n, n_features, statistic)
+        # lane w602: every statistic's jackknife (the fold arms, or the order statistics' sorted rows)
+        _launch_jackknife(ctx, jack, dx, n, n_features, statistic, q_or_prop, tpb)
         var mom = device_bca_moments(ctx, jack, n)
         ahat = bca_accel_of(mom.num, mom.den)
 
@@ -1537,28 +1730,27 @@ def bootstrap_host_into(
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
     if method == METHOD_BASIC:
-        interval = basic_interval(sorted_dist, n_resamples, alpha, theta_hat)
+        interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
-        var ends = bca_interval(sorted_dist, n_resamples, alpha, z0p, ahat)
+        var ends = bca_interval(sorted_dist, total, alpha, z0p, ahat)
         interval = ends.interval
         lvl_lo = ends.alpha_1
         lvl_hi = ends.alpha_2
     else:
-        interval = percentile_interval(sorted_dist, n_resamples, alpha)
+        interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
 
     # The two order-statistic POSITIONS the interval read, recorded because a
     # cross-vendor difference in an endpoint is either a different position
     # or a different value at the same position, and those have different
     # causes and different fixes.
-    var h_lo = Float32(n_resamples - 1) * lvl_lo
-    var h_hi = Float32(n_resamples - 1) * lvl_hi
-    var pos_lo = Int(h_lo)
-    var pos_hi = Int(h_hi)
+    # (lane w602a: a NaN level, the degenerate BCa answer, is position -1, never an Int of a NaN)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
     var pos_words: List[Int32] = [Int32(pos_lo), Int32(pos_hi)]
     trace.record_list_i32("resample.order_pos", pos_words)
 
-    var se = device_standard_error(ctx, theta, n_resamples)
+    var se = device_standard_error(ctx, theta, total)
     trace.record_scalar_f32("resample.se", se)
     var ends: List[Float32] = [interval.low, interval.high]
     trace.record_list_f32("resample.interval", ends)
@@ -1627,6 +1819,8 @@ def bootstrap_unpaired_host_into(
     tpb: Int = RESAMPLE_TPB,
     x_slot: Int = -1,
     y_slot: Int = -1,
+    prior_at: Int = 0,
+    n_prior: Int = 0,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x, y), diff_means, paired=False, ...)`: the
     two samples resampled INDEPENDENTLY (2026-09-28), each by its own map --
@@ -1640,17 +1834,24 @@ def bootstrap_unpaired_host_into(
     POINTER FORM (lane ne2-b-rounds, N078): both samples are read in place
     and uploaded straight from `xp` / `yp`; the distribution is downloaded
     into `dist_out` (n_resamples slots), so the returned `distribution` is
-    EMPTY. The same words reach the same kernels."""
+    EMPTY. The same words reach the same kernels.
+
+    BOOTSTRAP_RESULT (lane w602, T2): `n_prior` words at `prior_at` come
+    first in the distribution, as `bootstrap_host_into`'s; `dist_out` holds
+    `n_prior + n_resamples` slots; `n_prior = 0` is the call as before."""
     # the refusals (the host twin keeps the same words,
     # resample/host/resample_host.mojo `_host_unpaired_validate`)
-    validate_positions(n_resamples, n_x)
-    validate_positions(n_resamples, n_y)
+    if n_resamples != 0 or n_prior <= 0:
+        validate_positions(n_resamples, n_x)
+        validate_positions(n_resamples, n_y)
     if r_first < 0:
         raise Error(
             "bootstrap: r_first must be non-negative; got " + String(r_first)
         )
-    validate_positions(r_first + n_resamples, n_x)
-    validate_positions(r_first + n_resamples, n_y)
+    if n_resamples > 0:
+        validate_positions(r_first + n_resamples, n_x)
+        validate_positions(r_first + n_resamples, n_y)
+    var total = n_prior + n_resamples
     if x_words < n_x or y_words < n_y:
         raise Error("bootstrap: paired=False: a sample holds fewer values than its n")
     for k in range(2):
@@ -1681,22 +1882,36 @@ def bootstrap_unpaired_host_into(
     # store's copy of the caller's words, read in place (`_resample_input`).
     var dxb = _resample_input(ctx, xp, x_words, x_slot)
     var dyb = _resample_input(ctx, yp, y_words, y_slot)
-    var tx = ctx.enqueue_create_buffer[DType.float32](n_resamples)
-    var ty = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    var tx = ctx.enqueue_create_buffer[DType.float32](max(n_resamples, 1))
+    var ty = ctx.enqueue_create_buffer[DType.float32](max(n_resamples, 1))
     ctx.synchronize()
-    _launch_bootstrap_stat(ctx, tx, dxb, kx, r_first, n_resamples, n_x, n_x, 1, STAT_MEAN, tpb)
-    _launch_bootstrap_stat(ctx, ty, dyb, ky, r_first, n_resamples, n_y, n_y, 1, STAT_MEAN, tpb)
+    if n_resamples > 0:
+        _launch_bootstrap_stat(ctx, tx, dxb, kx, r_first, n_resamples, n_x, n_x, 1, STAT_MEAN, tpb)
+        _launch_bootstrap_stat(ctx, ty, dyb, ky, r_first, n_resamples, n_y, n_y, 1, STAT_MEAN, tpb)
+        ctx.synchronize()
+    # the replicate differences on the device, after bootstrap_result's values
+    # (lane w602); the distribution comes back once (it is returned)
+    var theta = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
-    # the replicate differences on the device; the distribution comes back
-    # once (it is returned)
-    var theta = ctx.enqueue_create_buffer[DType.float32](n_resamples)
-    enqueue_diff_map(ctx, theta, tx, ty.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_resamples, Float32(0.0), 0)
-    _download_f32_into(ctx, theta, dist_out, n_resamples)
-    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    if n_prior > 0:
+        var head = theta.create_sub_buffer[DType.float32](0, n_prior)
+        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
+        ctx.synchronize()
+        _ = head^
+        if n_resamples > 0:
+            var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
+            enqueue_diff_map(ctx, tail, tx, ty.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_resamples,
+                             Float32(0.0), 0)
+            ctx.synchronize()
+            _ = tail^
+    else:
+        enqueue_diff_map(ctx, theta, tx, ty.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_resamples, Float32(0.0), 0)
+    _download_f32_into(ctx, theta, dist_out, total)
+    var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
     # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_RANK_SORT (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1: see bootstrap_host.
-    _sort_segments(ctx, theta, sorted_buf, 1, n_resamples)
-    var sorted_dist = _download_f32_list(ctx, sorted_buf, n_resamples)
+    _sort_segments(ctx, theta, sorted_buf, 1, total)
+    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
 
     var mx = point_estimate_device(ctx, dxb, n_x, 1, STAT_MEAN, Float32(0.5))
     var my = point_estimate_device(ctx, dyb, n_y, 1, STAT_MEAN, Float32(0.5))
@@ -1706,10 +1921,10 @@ def bootstrap_unpaired_host_into(
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
     if method == METHOD_BASIC:
-        interval = basic_interval(sorted_dist, n_resamples, alpha, theta_hat)
+        interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
-        var cz = device_counts(ctx, sorted_buf, n_resamples, theta_hat, theta_hat, 1)
-        var z0p = bca_bias_of_counts(cz[0], cz[1], n_resamples)
+        var cz = device_counts(ctx, sorted_buf, total, theta_hat, theta_hat, 1)
+        var z0p = bca_bias_of_counts(cz[0], cz[1], total)
         var jx = ctx.enqueue_create_buffer[DType.float32](n_x)
         var jy = ctx.enqueue_create_buffer[DType.float32](n_y)
         ctx.synchronize()
@@ -1732,7 +1947,7 @@ def bootstrap_unpaired_host_into(
         var m0 = device_bca_moments(ctx, j0, n_x)
         var m1 = device_bca_moments(ctx, j1, n_y)
         var ends = bca_interval(
-            sorted_dist, n_resamples, alpha, z0p,
+            sorted_dist, total, alpha, z0p,
             bca_accel_of(ftz(m0.num + m1.num), ftz(m0.den + m1.den)),
         )
         interval = ends.interval
@@ -1743,11 +1958,11 @@ def bootstrap_unpaired_host_into(
         _ = jx^
         _ = jy^
     else:
-        interval = percentile_interval(sorted_dist, n_resamples, alpha)
+        interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
-    var pos_lo = Int(Float32(n_resamples - 1) * lvl_lo)
-    var pos_hi = Int(Float32(n_resamples - 1) * lvl_hi)
-    var se = device_standard_error(ctx, theta, n_resamples)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
+    var se = device_standard_error(ctx, theta, total)
     _ = dxb^
     _ = dyb^
     _ = tx^
@@ -1804,22 +2019,24 @@ def permutation_test_host_into(
     plan: Optional[DevicePlan] = None,
     x_slot: Int = -1,
     y_slot: Int = -1,
+    exact: Int = 0,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test((x, y), statistic,
     permutation_type='independent', n_resamples=..., rng=seed,
     alternative=...)`.
 
+    THE EXACT TEST (lane w602, T2; until then this lane always sampled and
+    always adjusted): `exact > 0` is SciPy's n_max, C(n_x + n_y, n_x), which the
+    function entry found at most n_resamples and passes AS n_resamples: the
+    null is every partition once, in SciPy's order (`perm_select_stat_kernel[exact=True]`,
+    one device: the partitions are few by construction), no seed is read and
+    the p-value drops the `+1` (adjustment 0). `exact = 0`: the sampled null,
+    as before.
+
     ONE-DIMENSIONAL `x` and `y`; the two-sample independent null pools them
     and re-splits, so a second column would have no meaning under it (a
     paired statistic is SciPy's `permutation_type='pairings'`, which is not
     implemented -- see `resample/NOT_IMPLEMENTED.tsv`).
-
-    THE NULL IS NEVER EXHAUSTIVE HERE. SciPy switches to enumerating all
-    `C(n_x + n_y, n_x)` partitions when `n_resamples >= n_max` and then drops
-    the `+1` adjustment. This lane always samples and always adjusts
-    (DEVIATION 1702), which is CONSERVATIVE -- it can only make a p-value
-    larger -- and is stated so nobody reads a floor of `1/(R+1)` as a claim
-    of exactness.
 
     POINTER FORM (lane ne2-b-rounds, N078): `x` (n_x words at `xp`) and `y`
     (n_y words at `yp`) are read in place and each is copied into its half
@@ -1884,12 +2101,17 @@ def permutation_test_host_into(
     # the same permutation. Mean and diff_means; anything else: main's launch.
     # (Owners > 1 is IDENTICAL only, resample/multi_gpu.mojo::resample_device_count.)
     var selected = False
+    if exact > 0:
+        # lane w602 (T2): SciPy's exact test, every partition once (the select arms below draw)
+        _launch_perm_exact(ctx, null_buf, dpool, n_resamples, n_pooled, n_x, statistic, tpb)
+        selected = True
     comptime if RESAMPLE_FAST_PERM_SELECT:
         from resample.fast_apple import perm_select_fast
-        selected = perm_select_fast(
-            ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x,
-            statistic,
-        )
+        if not selected:
+            selected = perm_select_fast(
+                ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x,
+                statistic,
+            )
     if not selected:
         perm_null_dispatch(
             dplan, owners, ctx, null_buf, dpool, xp, yp, key, r_first,
@@ -1910,7 +2132,7 @@ def permutation_test_host_into(
 
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative)
+    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
     trace.record_scalar_f32("resample.pvalue", pv.p)
 
     _ = dpool^
@@ -1955,6 +2177,7 @@ def permutation_samples_host_into(
     tpb: Int = RESAMPLE_TPB,
     x_slot: Int = -1,
     y_slot: Int = -1,
+    exact: Int = 0,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test(data, statistic,
     permutation_type='samples', ...)` (2026-09-28): `two` is `(x, y)` with
@@ -1963,6 +2186,11 @@ def permutation_samples_host_into(
     (kind 5); the observed statistic is the identity arrangement, the pinned
     tree on the device; the p-value is `permutation_pvalue`'s (DEVIATION 1702)
     from device counts.
+
+    THE EXACT TEST (lane w602, T2): `exact > 0` is SciPy's n_max, 2**n,
+    passed AS n_resamples: replicate r is arrangement r (`perm_samples_kernel`'s
+    comptime `exact` arm, `exact_flip`), no seed is read and the p-value drops
+    the `+1`. With r_first 0 only (the entry decides it).
 
     POINTER FORM (lane ne2-b-rounds, N078): `x` (n words at `xp`) and, when
     `two`, `y` (n_y words at `yp`) are read in place and uploaded straight
@@ -2007,7 +2235,22 @@ def permutation_samples_host_into(
     comptime for t in range(3):
         comptime width = 256 if t == 0 else (128 if t == 1 else 64)
         if tpb == width:
-            if two:
+            if exact > 0 and two:
+                # lane w602 (T2): every arrangement once (the comptime arm reads no key)
+                comptime k4 = perm_samples_kernel[True, width, True]
+                ctx.enqueue_function[k4](
+                    null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), key_lo(key), key_hi(key),
+                    Int32(0), Int32(n_resamples), Int32(n),
+                    grid_dim=(n_resamples, 1, 1), block_dim=(width, 1, 1),
+                )
+            elif exact > 0:
+                comptime k3 = perm_samples_kernel[False, width, True]
+                ctx.enqueue_function[k3](
+                    null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), key_lo(key), key_hi(key),
+                    Int32(0), Int32(n_resamples), Int32(n),
+                    grid_dim=(n_resamples, 1, 1), block_dim=(width, 1, 1),
+                )
+            elif two:
                 comptime k2 = perm_samples_kernel[True, width]
                 ctx.enqueue_function[k2](
                     null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), key_lo(key), key_hi(key),
@@ -2030,7 +2273,7 @@ def permutation_samples_host_into(
         observed = ftz(observed - _perm_observed(ctx, dy, n, n, 0, STAT_MEAN))
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
-    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative)
+    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
     _ = dx^
     _ = dy^
     _ = null_buf^

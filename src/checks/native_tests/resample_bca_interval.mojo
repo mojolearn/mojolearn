@@ -21,7 +21,10 @@ float32 words in `fixtures/resample_bca/` by `tools/py2mojo_native_fixtures_b5.p
     unit 6     the oracle's own ndtr / ndtri against the hand-worked SciPy levels of
                resample/checks/resample_check.mojo `check_bca_interval` (z0p 0.6, a 0.1, alpha 0.025:
                0.11420295403892616, 0.9990185075970077) to 1e-12, so a wrong oracle cannot pass units 0-5
-    unit 7     BCa on an order statistic (quantile) is refused
+    unit 7     BCa on an order statistic, the median (quantile, q 0.5) at confidence 0.95 (lane w602, T2: 'BCa' is
+               SciPy's default method, so the order statistics gained their jackknife, the sorted sample with one
+               value left out): the same oracle, its jackknife the float64 median of the sample without each value
+               (numpy.quantile's linear rule)
 
 The method's spelling ('bca', 'BCA') and the refusal's words stay in the Python file. Every unit is independent and
 the table runs across the host cores.
@@ -99,6 +102,26 @@ def jackknife(data: List[Float32], statistic: Int) -> List[Float64]:
     """The original's `_jack`: the statistic of the float64 sample without row i."""
     var n = BCA_N
     var out = List[Float64](length=n, fill=0.0)
+    if statistic == STAT_QUANTILE:
+        # the median of the sample without each value, over the ascending float64 sample (the leave-one-out
+        # values as a multiset: the moments below are sums, so their order does not matter)
+        var s = List[Float64](length=n, fill=0.0)
+        for i in range(n):  # small-loop(oracle: insertion sort of the float64 sample)
+            var v = Float64(data[i])
+            var j = i - 1
+            while j >= 0 and s[j] > v:
+                s[j + 1] = s[j]
+                j -= 1
+            s[j + 1] = v
+        var m = n - 1
+        var h = Float64(m - 1) * 0.5
+        var lo = Int(h)
+        var frac = h - Float64(lo)
+        for i in range(n):  # small-loop(one leave-one-out median per value)
+            var a = s[lo if lo < i else lo + 1]
+            var b = s[lo + 1 if lo + 1 < i else lo + 2] if lo + 1 < m else a
+            out[i] = a + frac * (b - a)
+        return out^
     var cols = 2 if statistic == STAT_DIFF_MEANS else 1
     var total0 = Float64(0)
     var total1 = Float64(0)
@@ -130,17 +153,9 @@ def bca_unit(unit: Int) raises:
                 + " are not SciPy's 0.11420295403892616, 0.9990185075970077")
         return
     var x = fixture_f32(BCA_DIR + "bca-x.f32", BCA_N)
-    if unit == 7:
-        var refused = False
-        try:
-            _ = host_bootstrap(x, BCA_N, 1, STAT_QUANTILE, 64, 0, METHOD_BCA, Float32(0.95), ALT_TWO_SIDED,
-                               Float32(0.5), 0)
-        except problem:
-            refused = True
-        require(refused, "BCa on an order statistic (quantile) was not refused")
-        return
-    var stats: List[Int] = [STAT_MEAN, STAT_STD, STAT_DIFF_MEANS]
-    var names: List[String] = ["mean", "std", "diff_means"]
+    # unit 7 (lane w602): the median, whose jackknife reads the sorted sample (unit // 2 = 3)
+    var stats: List[Int] = [STAT_MEAN, STAT_STD, STAT_DIFF_MEANS, STAT_QUANTILE]
+    var names: List[String] = ["mean", "std", "diff_means", "quantile"]
     var statistic = stats[unit // 2]
     var cl = 0.9 if unit % 2 == 0 else 0.95
     var data = x.copy()

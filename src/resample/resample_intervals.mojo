@@ -42,9 +42,9 @@ p-value's and bias percentile's integer counts.
 
 DEVIATION 1699. **BCa, CLOSED 2026-09-28 BY DEVIATION 5410.** Until then
 `method='BCa'` was refused by name in both modes for want of one function,
-`ndtri`; it now ships for the three statistics that have a jackknife arm
-(mean, std, diff_means) and is refused by name for the others
-(`bca_validate`).
+`ndtri`; it now ships for every statistic (lane w602, T2, 2026-12-22: 'BCa'
+is SciPy's default method, so pearson, quantile and trimmed_mean gained
+their jackknife arms; `bca_validate`).
 
 WHAT SciPy DOES (`_resampling.py::_bca_interval`):
 
@@ -113,7 +113,9 @@ ITS `+1`. Their expression (`_resampling.py::permutation_test`) is
 
 The `+1` in both places is the standard mid-p correction for a randomised
 test ([2], [3] in their docstring) and is applied only when the test is NOT
-exhaustive; this lane never enumerates, so it is always applied. `gamma`
+exhaustive; since lane w602 (T2) the exact test enumerates every distinct
+rearrangement when they number at most n_resamples, as SciPy's, and then
+drops it (`adjustment` 0). `gamma`
 exists because two theoretically equal statistics can be numerically distinct;
 at float32 `eps*100` is 1.1920929e-05, larger than float64's, and it is
 computed from OUR dtype rather than copied from theirs. The two-sided value is
@@ -124,7 +126,7 @@ them is the easy mistake here.
 =================================================================
 """
 
-from max.gpu import block_idx, thread_idx
+from max.gpu import block_dim, block_idx, thread_idx
 
 from metrics.checks.pinned_sum import (
     PINNED_SUM_W,
@@ -135,8 +137,6 @@ from metrics.checks.pinned_sum import (
     virtual_block_sum,
 )
 from checks.numerics import (
-    GLOBAL_NUMERIC_MODE,
-    NUMERIC_IDENTICAL,
     ftz,
     identical_div,
     identical_mul,
@@ -147,10 +147,11 @@ from checks.numerics import (
 from resample.resample_statistics import (
     STAT_DIFF_MEANS,
     STAT_MEAN,
+    STAT_PEARSON,
     STAT_STD,
-    _block_broadcast,
     _mean_of_sum,
     quantile_of_sorted_host,
+    resample_fold_value,
     stat_name,
 )
 
@@ -222,22 +223,16 @@ def alternative_from_name(name: String) raises -> Int:
 def bca_validate(statistic: Int, n: Int) raises:
     """DEVIATION 1699 (closed 2026-09-28 by DEVIATION 5410): what BCa can be
     asked for, in one place so the wording is the same on the device path and
-    the host. The jackknife has arms for `mean`, `std` and `diff_means`
-    (`jackknife_stat_kernel`); the order statistics (`quantile`,
-    `trimmed_mean`) would need a per-leave-one-out sort and `pearson` a
-    two-pass paired arm, so those three are REFUSED BY NAME for BCa (SciPy
-    computes them)."""
-    if statistic != STAT_MEAN and statistic != STAT_STD and statistic != STAT_DIFF_MEANS:
-        raise Error(
-            "bootstrap: method='BCa' is REFUSED BY NAME for statistic '"
-            + stat_name(statistic)
-            + "': its acceleration needs the n leave-one-out statistics, and"
-            " the jackknife has arms for mean, std and diff_means only"
-            " (jackknife_stat_kernel; an order statistic needs a per-sample"
-            " sort, pearson a paired two-pass arm). Use method='percentile'"
-            " or 'basic' for this statistic."
-        )
-    var need = 3 if statistic == STAT_STD else 2
+    the host. Lane w602 (T2, 2026-12-22: 'BCa' is SciPy's default `method`):
+    every statistic has a jackknife arm -- `mean`, `std`, `diff_means` and
+    `pearson` fold in `jackknife_stat_kernel`, `quantile` and `trimmed_mean`
+    read the sorted sample with one observation left out
+    (`order_stat_kernel[..., leave_out=True]`, in place: lane w602a deleted
+    the n x (n - 1) rows and their RESAMPLE_MAX_SORT_CELLS refusal, so the
+    jackknife's memory is O(n) for every statistic) -- so nothing is refused
+    by name or by length any more; what is left is the observations each
+    leave-one-out sample needs."""
+    var need = 3 if statistic == STAT_STD or statistic == STAT_PEARSON else 2
     if n < need:
         raise Error(
             "bootstrap: method='BCa' needs at least "
@@ -313,6 +308,18 @@ def basic_interval(
     var p = percentile_interval(sorted_dist, n_resamples, alpha)
     var two_theta = ftz(theta_hat + theta_hat)
     return Interval(ftz(two_theta - p.high), ftz(two_theta - p.low))
+
+
+def order_position(total: Int, level: Float32) -> Int:
+    """The recorded order-statistic position of an interval end read at
+    `level` over `total` sorted values: `Int((total - 1) * level)`, the
+    quantile's lower index. A NaN level (the degenerate BCa answer) is -1:
+    an Int conversion of a NaN is undefined (x86-64 and Arm CPUs and the GPU
+    vendors answer different integers), so it is never converted (lane
+    w602a, T2). Once per call."""
+    if level != level:
+        return -1
+    return Int(Float32(total - 1) * level)
 
 
 def narrow_for_alternative(interval: Interval, alternative: Int) -> Interval:
@@ -394,6 +401,7 @@ def permutation_pvalue(
     n_resamples: Int,
     observed: Float32,
     alternative: Int,
+    adjustment: Int = 1,
 ) -> PValue:
     """SciPy's `permutation_test` p-value.
 
@@ -402,9 +410,10 @@ def permutation_pvalue(
         p_greater = (count(null >= observed - gamma) + 1) / (n + 1)
         two_sided = min(p_less, p_greater) * 2, clipped to [0, 1]
 
-    `adjustment = 1` unconditionally: their `exact_test` arm enumerates all
-    partitions and this lane never does (`_all_partitions_concatenated` is
-    not implemented; see resample/NOT_IMPLEMENTED.tsv).
+    `adjustment` is SciPy's: 1 for a sampled null, 0 for the exact test
+    (lane w602, T2: every distinct rearrangement enumerated,
+    `exact_minor_positions` / `exact_flip`), whose p-value is then the
+    exact share count / n_max.
 
     THE COMPARISONS ARE COMPARISONS, so nothing here can move between
     vendors. The two divisions are `identical_div` because a vendor may
@@ -423,7 +432,7 @@ def permutation_pvalue(
             n_less += 1
         if v >= b[1]:
             n_greater += 1
-    return permutation_pvalue_of_counts(n_less, n_greater, n_resamples, alternative)
+    return permutation_pvalue_of_counts(n_less, n_greater, n_resamples, alternative, adjustment)
 
 
 def permutation_bounds(observed: Float32) -> Tuple[Float32, Float32]:
@@ -434,13 +443,15 @@ def permutation_bounds(observed: Float32) -> Tuple[Float32, Float32]:
 
 
 def permutation_pvalue_of_counts(
-    n_less: Int, n_greater: Int, n_resamples: Int, alternative: Int
+    n_less: Int, n_greater: Int, n_resamples: Int, alternative: Int, adjustment: Int = 1
 ) -> PValue:
     """`permutation_pvalue` from its two counts (the device path counts on
-    the device, `resample/device_post.mojo::device_counts`)."""
-    var denom = Float32(n_resamples + 1)
-    var p_less = ftz(identical_div(Float32(n_less + 1), denom))
-    var p_greater = ftz(identical_div(Float32(n_greater + 1), denom))
+    the device, `resample/device_post.mojo::device_counts`). `adjustment`:
+    SciPy's, 1 sampled, 0 exact (`n_resamples` is then the n_max
+    enumerated)."""
+    var denom = Float32(n_resamples + adjustment)
+    var p_less = ftz(identical_div(Float32(n_less + adjustment), denom))
+    var p_greater = ftz(identical_div(Float32(n_greater + adjustment), denom))
     var p: Float32
     if alternative == ALT_LESS:
         p = p_less
@@ -511,66 +522,34 @@ def jackknife_stat_kernel[stat: Int, tpb: Int](
     for block `i`, and the divisor is `n - 1`. Same multiset, same divisor,
     one tree for every `i`.
 
-    Three arms, matching what BCa is ever asked for here: `mean`, `std`
-    (ddof=1) and the paired `diff_means`. The order statistics and pearson
-    have no jackknife arm, so BCa refuses them by name (`bca_validate`); an
-    order statistic's arm needs the sort path.
+    Four arms: `mean`, `std` (ddof=1), the paired `diff_means` and (lane
+    w602, T2) the paired `pearson`. ONE BODY (lane w602a): the value is
+    `resample_fold_value[stat, tpb, leave_out=True]`, the bootstrap
+    replicate's own statistic over the leave-one-out view of the sample
+    (resample_statistics.mojo); this kernel was a second copy of its lines.
+    The order statistics' jackknife reads the sorted sample through the
+    same view (`order_stat_kernel[..., leave_out=True]`).
+
+    COST: n blocks, each folding the n positions once per pass (O(n^2) adds
+    in all, O(n) memory: no row is materialised); one launch.
     """
     comptime assert (
-        stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS
-    ), "jackknife_stat_kernel: mean, std and diff_means are the arms"
-    comptime lanes = PINNED_SUM_W // tpb
+        stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS or stat == STAT_PEARSON
+    ), "jackknife_stat_kernel: mean, std, diff_means and pearson are the arms"
     var left_out = Int(block_idx.x)
     var n = Int(n_in)
     if left_out >= n:
         return
-    var tid = Int(thread_idx.x)
-    var d = Int(n_features_in)
-    var chunks = chunk_count(n)
-
-    var s0 = Float32(0.0)
-    var s1 = Float32(0.0)
-    for c in range(chunks):
-        var v0 = SIMD[DType.float32, lanes](0.0)
-        var v1 = SIMD[DType.float32, lanes](0.0)
-        comptime for lane in range(lanes):
-            var i = c * PINNED_SUM_W + tid + lane * tpb
-            if i < n and i != left_out:
-                v0[lane] = ftz(x.unsafe_load(i * d))
-                comptime if stat == STAT_DIFF_MEANS:
-                    v1[lane] = ftz(x.unsafe_load(i * d + 1))
-        var t0 = virtual_block_sum[tpb](v0)
-        var t1 = virtual_block_sum[tpb](v1)
-        if tid == 0:
-            s0 = ftz(s0 + t0)
-            s1 = ftz(s1 + t1)
-
-    var m = n - 1
-    var value = Float32(0.0)
-    comptime if stat == STAT_MEAN:
-        if tid == 0:
-            value = _mean_of_sum(s0, m)
-    comptime if stat == STAT_DIFF_MEANS:
-        if tid == 0:
-            value = ftz(_mean_of_sum(s0, m) - _mean_of_sum(s1, m))
-    comptime if stat == STAT_STD:
-        var mb = _block_broadcast[tpb](_mean_of_sum(s0, m))
-        var ssd = Float32(0.0)
-        for c2 in range(chunks):
-            var vs = SIMD[DType.float32, lanes](0.0)
-            comptime for lane in range(lanes):
-                var i2 = c2 * PINNED_SUM_W + tid + lane * tpb
-                if i2 < n and i2 != left_out:
-                    var dv = ftz(ftz(x.unsafe_load(i2 * d)) - mb)
-                    vs[lane] = ftz(identical_mul(dv, dv))
-            var ts = virtual_block_sum[tpb](vs)
-            if tid == 0:
-                ssd = ftz(ssd + ts)
-        if tid == 0:
-            value = ftz(identical_sqrt(ftz(identical_div(ssd, Float32(m - 1)))))
-
-    if tid == 0:
+    var value = resample_fold_value[stat, tpb, True](
+        x, UInt64(0), left_out, n, Int(n_features_in), n_in
+    )
+    if Int(thread_idx.x) == 0:
         theta_i.unsafe_store(left_out, canonicalize_nan(value))
+
+
+# (lane w602a: `jackknife_rows_kernel`, the lane's n x (n - 1) materialised rows of the order statistics' jackknife,
+# deleted: `order_stat_kernel[..., leave_out=True]` reads row j of the sorted sample without its j-th value in place,
+# O(n) memory; it never reached main.)
 
 
 def bca_acceleration(theta_jack: List[Float32], n: Int) raises -> Float32:
@@ -585,10 +564,9 @@ def bca_acceleration(theta_jack: List[Float32], n: Int) raises -> Float32:
     multiplication by an inexact 0.1666..., so the constant contributes no
     rounding of its own.
 
-    Raises when `den == 0`, i.e. every jackknife statistic is identical (a
-    constant sample). SciPy returns NaN and warns; we refuse, for row 39
-    FACT 2's reason -- `resample.bca.ahat` is a recorded stage and a
-    computed NaN there would carry the vendor's payload.
+    `den == 0` (every jackknife statistic identical: a constant sample) is
+    SciPy's NaN, the canonical word (`bca_accel_of`; lane w602a: in every
+    mode, so the recorded `resample.bca.ahat` stage has one payload).
     """
     var m = _bca_moments(theta_jack, n)
     return bca_accel_of(m.num, m.den)
@@ -626,18 +604,13 @@ def _bca_moments(theta_jack: List[Float32], n: Int) raises -> _BcaMoments:
 
 def bca_accel_of(num: Float32, den: Float32) raises -> Float32:
     if den == Float32(0.0):
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            # fast-kernels2 (2026-12-07): SciPy's `_bca_interval` computes
-            # num / den**1.5 = 0/0 = NaN (DegenerateDataWarning) and goes on;
-            # `bca_interval`'s fast arm turns the NaN level into NaN ends
-            return canonicalize_nan(Float32(0.0) / Float32(0.0))
-        raise Error(
-            "bootstrap: the BCa acceleration is 0/0 -- every leave-one-out"
-            " statistic is identical, so the sample is constant under this"
-            " statistic. In identical mode this is refused (in fast mode the"
-            " interval is NaN, as SciPy returns): a computed NaN is not the"
-            " same bits on every device. Use method='percentile'."
-        )
+        # SciPy's `_bca_interval` computes num / den**1.5 = 0/0 = NaN
+        # (DegenerateDataWarning) and goes on; `bca_interval` turns the NaN
+        # level into NaN ends. Lane w602a (T2, 2026-12-22): the same answer
+        # in every mode (was: refused in `identical`, NaN in `fast` only).
+        # The NaN is `canonicalize_nan`'s one word, so it is the same bits on
+        # every vendor and the host column (DEVIATION 1696's rule).
+        return canonicalize_nan(Float32(0.0) / Float32(0.0))
     var den32 = ftz(identical_mul(den, ftz(identical_sqrt(den))))
     return ftz(identical_div(ftz(identical_div(num, den32)), Float32(6.0)))
 
@@ -686,30 +659,22 @@ def bca_interval(
     rounded on its own, in SciPy's order. The quantile is the same pinned
     type-7 rule the percentile interval reads (DEVIATION 1698).
 
-    REFUSED where SciPy returns NaN and warns ("The BCa confidence interval
-    cannot be calculated"): z0p of 0 or 1 (every replicate on one side of the
-    point estimate, so z0 is infinite) and an adjusted level that is NaN.
-    A NaN endpoint would carry the vendor's payload onto a recorded stage
-    (IDENTITY_PATHS row 39 FACT 2).
-
-    fast-kernels2 (2026-12-07): a `fast` library returns SciPy's answer in
-    both cases instead: NaN endpoints and NaN levels (SciPy's
-    `_percentile_along_axis` gives NaN for a NaN level; an infinite z0 makes
-    every adjusted level NaN: -inf / +-inf or 0 * inf). A NaN point estimate
+    DEGENERATE DATA, SciPy's answer in every mode (lane w602a, T2,
+    2026-12-22; was refused in `identical` and NaN in `fast` only): where
+    SciPy returns NaN endpoints with a DegenerateDataWarning ("The BCa
+    confidence interval cannot be calculated") -- z0p of 0 or 1 (every
+    replicate on one side of the point estimate, so z0 is infinite) or an
+    adjusted level that is NaN (a 0/0 acceleration, a NaN estimate) -- the
+    endpoints and the levels are the canonical NaN (`canonicalize_nan`: one
+    word on every vendor and the host column, so a recorded stage keeps the
+    same bits). SciPy's `_percentile_along_axis` gives NaN for a NaN level;
+    an infinite z0 makes every adjusted level NaN. A NaN point estimate
     (pearson 0/0) reaches here as z0p = 0 (no replicate compares below or
-    equal to a NaN), so it is carried the same way."""
+    equal to a NaN), so it is carried the same way. The warning has no C
+    form: the public docstring says it."""
     if not (z0p > Float32(0.0) and z0p < Float32(1.0)):
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            var nan = canonicalize_nan(Float32(0.0) / Float32(0.0))
-            return BcaEnds(nan, nan, nan, Interval(nan, nan))
-        raise Error(
-            "bootstrap: the BCa interval cannot be calculated: the bias"
-            " percentile is " + String(z0p) + " (every bootstrap replicate"
-            " lies on one side of the point estimate), so z0 = ndtri(z0p) is"
-            " infinite. In identical mode this is refused (in fast mode the"
-            " endpoints are NaN, as SciPy returns). Use"
-            " method='percentile' or more resamples."
-        )
+        var nan = canonicalize_nan(Float32(0.0) / Float32(0.0))
+        return BcaEnds(nan, nan, nan, Interval(nan, nan))
     var z0 = identical_ndtri(z0p)
     var z_alpha = identical_ndtri(alpha)
     var num1 = ftz(z0 + z_alpha)
@@ -719,17 +684,10 @@ def bca_interval(
     var alpha_1 = identical_ndtr(ftz(z0 + ftz(identical_div(num1, den1))))
     var alpha_2 = identical_ndtr(ftz(z0 + ftz(identical_div(num2, den2))))
     if alpha_1 != alpha_1 or alpha_2 != alpha_2:
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            var nan_end = canonicalize_nan(Float32(0.0) / Float32(0.0))
-            return BcaEnds(
-                canonicalize_nan(alpha_1), canonicalize_nan(alpha_2), z0,
-                Interval(nan_end, nan_end),
-            )
-        raise Error(
-            "bootstrap: the BCa interval cannot be calculated: an adjusted"
-            " level is NaN (z0 = " + String(z0) + ", a_hat = " + String(a_hat)
-            + "). In identical mode this is refused (in fast mode the"
-            " endpoints are NaN, as SciPy returns). Use method='percentile'."
+        var nan_end = canonicalize_nan(Float32(0.0) / Float32(0.0))
+        return BcaEnds(
+            canonicalize_nan(alpha_1), canonicalize_nan(alpha_2), z0,
+            Interval(nan_end, nan_end),
         )
     var lo = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_1)
     var hi = quantile_of_sorted_host(sorted_dist, 0, n_resamples, alpha_2)

@@ -105,10 +105,14 @@ from resample.resample_intervals import (
     bca_validate,
     distribution_standard_error,
     narrow_for_alternative,
+    order_position,
     percentile_interval,
     permutation_pvalue,
 )
 from resample.resample_statistics import (
+    EXACT_MINOR_MAX,
+    exact_flip,
+    exact_minor_positions,
     MC_DIMS,
     MC_F_CONST,
     MC_F_SUM,
@@ -259,48 +263,14 @@ def host_bootstrap_fold_statistic(
     x: List[Float32], n: Int, n_features: Int, key: UInt64, r: Int, stat: Int
 ) -> Float32:
     """`bootstrap_stat_kernel[stat]`'s `theta[r]` for mean, std, pearson and
-    diff_means."""
+    diff_means: replicate r's drawn columns through the one host body
+    (`host_fold_columns`, lane w602a)."""
     var rows = _replicate_rows(key, r, n)
     var a = _replicate_column(x, rows, n, n_features, 0)
-    var value = Float32(0.0)
-    if stat == STAT_MEAN:
-        value = _mean_of_sum(host_kernel_fold(a, n), n)
-    elif stat == STAT_DIFF_MEANS:
-        var b = _replicate_column(x, rows, n, n_features, 1)
-        value = ftz(
-            _mean_of_sum(host_kernel_fold(a, n), n)
-            - _mean_of_sum(host_kernel_fold(b, n), n)
-        )
-    elif stat == STAT_STD:
-        var m = _mean_of_sum(host_kernel_fold(a, n), n)
-        var sq = List[Float32](capacity=n)
-        for i in range(n):
-            var d = ftz(a[i] - m)
-            sq.append(ftz(identical_mul(d, d)))
-        value = ftz(identical_sqrt(ftz(identical_div(host_kernel_fold(sq, n), Float32(n - 1)))))
-    else:
-        var b2 = _replicate_column(x, rows, n, n_features, 1)
-        var mx = _mean_of_sum(host_kernel_fold(a, n), n)
-        var my = _mean_of_sum(host_kernel_fold(b2, n), n)
-        var cxy = List[Float32](capacity=n)
-        var cxx = List[Float32](capacity=n)
-        var cyy = List[Float32](capacity=n)
-        for i in range(n):
-            var dx = ftz(a[i] - mx)
-            var dy = ftz(b2[i] - my)
-            cxy.append(ftz(identical_mul(dx, dy)))
-            cxx.append(ftz(identical_mul(dx, dx)))
-            cyy.append(ftz(identical_mul(dy, dy)))
-        var sxy = host_kernel_fold(cxy, n)
-        var sxx = host_kernel_fold(cxx, n)
-        var syy = host_kernel_fold(cyy, n)
-        # DEVIATION 1696: a degenerate resample is the canonical NaN.
-        if sxx == Float32(0.0) or syy == Float32(0.0):
-            value = canonicalize_nan(Float32(0.0) / Float32(0.0))
-        else:
-            # DEVIATION 1695: ONE sqrt of the product.
-            value = ftz(identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
-    return canonicalize_nan(value)
+    var b = List[Float32]()
+    if stat == STAT_DIFF_MEANS or stat == STAT_PEARSON:
+        b = _replicate_column(x, rows, n, n_features, 1)
+    return host_fold_columns[False](a, b, n, stat, -1)
 
 
 def host_bootstrap_order_statistic(
@@ -312,10 +282,18 @@ def host_bootstrap_order_statistic(
     var rows = _replicate_rows(key, r, n)
     var vals = _replicate_column(x, rows, n, n_features, 0)
     var s = host_sorted_by_key(vals, 0, n)
+    return host_order_value(s, n, stat, q_or_prop)
+
+
+def host_order_value(s: List[Float32], m: Int, stat: Int, q_or_prop: Float32) -> Float32:
+    """`order_stat_kernel[stat]`'s value of one SORTED segment `s[0:m]`: the
+    quantile's three lines, or the trimmed mean's cut and the kernel's tree
+    over the kept values. The one host body of a bootstrap replicate's order
+    statistic and (lane w602, T2) of a jackknife row's (`host_jackknife`)."""
     if stat == STAT_QUANTILE:
-        return canonicalize_nan(quantile_of_sorted_host(s, 0, n, q_or_prop))
-    var k = trim_count(n, q_or_prop)
-    var kept = n - 2 * k
+        return canonicalize_nan(quantile_of_sorted_host(s, 0, m, q_or_prop))
+    var k = trim_count(m, q_or_prop)
+    var kept = m - 2 * k
     if kept < 1:
         return canonicalize_nan(Float32(0.0) / Float32(0.0))
     var keptv = List[Float32](capacity=kept)
@@ -371,12 +349,9 @@ def host_point_estimate(
         var sxx = host_tree_sum(cxx, n)
         var syy = host_tree_sum(cyy, n)
         if sxx == Float32(0.0) or syy == Float32(0.0):
-            raise Error(
-                "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
-                " column of the sample is constant, so the correlation is"
-                " undefined, and it is refused (SciPy returns NaN): a"
-                " computed NaN is not the same bits on every device."
-            )
+            # SciPy's NaN (pearsonr over a constant column), the canonical word in every mode, as
+            # estimator.mojo::point_estimate_host (lane w602a, T2; was refused here in every mode)
+            return canonicalize_nan(Float32(0.0) / Float32(0.0))
         return ftz(
             identical_div(
                 host_tree_sum(cxy, n),
@@ -404,55 +379,117 @@ def host_point_estimate(
     return _mean_of_sum(host_tree_sum(keptv, kept), kept)
 
 
-def host_jackknife_one(
-    x: List[Float32], n: Int, n_features: Int, stat: Int, left_out: Int
-) -> Float32:
-    """`jackknife_stat_kernel[stat]`'s `theta_i[left_out]` (intervals.mojo,
-    DEVIATION 1700): slot `left_out` of the ordinary `chunk_count(n)` chunking
-    holds `+0.0`, the divisor is `n - 1`, the same tree as every fold here."""
-    var a = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        if i != left_out:
-            a[i] = ftz(x[i * n_features])
-    var m = n - 1
-    var value: Float32
-    if stat == STAT_MEAN:
-        value = _mean_of_sum(host_kernel_fold(a, n), m)
-    elif stat == STAT_DIFF_MEANS:
-        var b = List[Float32](length=n, fill=Float32(0.0))
-        for i in range(n):
-            if i != left_out:
-                b[i] = ftz(x[i * n_features + 1])
-        value = ftz(
-            _mean_of_sum(host_kernel_fold(a, n), m)
-            - _mean_of_sum(host_kernel_fold(b, n), m)
-        )
+def host_resample_tasks(count: Int, batch: Int) -> Int:
+    """The host column's task count over `count` independent replicates (`host_predict_task_count`), at most SciPy's
+    `batch` when one is given (lane w602a, T2; 0: None): each task holds one replicate's n words at a time, so `batch`
+    bounds the replicates held at once. A pure split of independent replicates: the bits do not depend on it. Once
+    per call."""
+    var tasks = host_predict_task_count(count)
+    if batch > 0 and tasks > batch:
+        tasks = batch
+    return tasks
+
+
+@always_inline
+def _host_view_sum[leave_out: Bool](v: List[Float32], n: Int, left_out: Int) -> Float32:
+    """`host_kernel_fold` of the view's `n` terms: the terms as given, or (`leave_out`) with slot `left_out` +0.0
+    (DEVIATION 1700: the same chunk slots, the same tree). The bootstrap's form is the old call, no copy."""
+    comptime if leave_out:
+        var kept = v.copy()
+        kept[left_out] = Float32(0.0)
+        return host_kernel_fold(kept, n)
     else:
-        var mb = _mean_of_sum(host_kernel_fold(a, n), m)
-        var sq = List[Float32](length=n, fill=Float32(0.0))
+        return host_kernel_fold(v, n)
+
+
+def host_fold_columns[leave_out: Bool](
+    a: List[Float32], b: List[Float32], n: Int, stat: Int, left_out: Int
+) -> Float32:
+    """THE ONE HOST BODY of the fold statistics (lane w602a, T2; it was written twice, as the bootstrap replicate's
+    `host_bootstrap_fold_statistic` and the jackknife's `host_jackknife_one`): `resample_statistics.mojo`'s
+    `resample_fold_value`, line for line, over the flushed columns `a` (and `b`: the second column, read by
+    `diff_means` and `pearson` only) of `n` positions. `leave_out` False: a bootstrap replicate's drawn columns,
+    divisor n. True: the sample's own columns with position `left_out` left out (its terms +0.0), divisor n - 1.
+    A constant pearson column is the canonical NaN (DEVIATION 1696), its divisor ONE sqrt of the product (1695)."""
+    var m = n
+    comptime if leave_out:
+        m = n - 1
+    var sa = _host_view_sum[leave_out](a, n, left_out)
+    var value = Float32(0.0)
+    if stat == STAT_MEAN:
+        value = _mean_of_sum(sa, m)
+    elif stat == STAT_DIFF_MEANS:
+        value = ftz(_mean_of_sum(sa, m) - _mean_of_sum(_host_view_sum[leave_out](b, n, left_out), m))
+    elif stat == STAT_STD:
+        var mb = _mean_of_sum(sa, m)
+        var sq = List[Float32](capacity=n)
         for i in range(n):
-            if i != left_out:
-                var dv = ftz(ftz(x[i * n_features]) - mb)
-                sq[i] = ftz(identical_mul(dv, dv))
-        value = ftz(identical_sqrt(ftz(identical_div(host_kernel_fold(sq, n), Float32(m - 1)))))
+            var d = ftz(a[i] - mb)
+            sq.append(ftz(identical_mul(d, d)))
+        value = ftz(identical_sqrt(ftz(identical_div(_host_view_sum[leave_out](sq, n, left_out), Float32(m - 1)))))
+    else:
+        var mx = _mean_of_sum(sa, m)
+        var my = _mean_of_sum(_host_view_sum[leave_out](b, n, left_out), m)
+        var cxy = List[Float32](capacity=n)
+        var cxx = List[Float32](capacity=n)
+        var cyy = List[Float32](capacity=n)
+        for i in range(n):
+            var dx = ftz(a[i] - mx)
+            var dy = ftz(b[i] - my)
+            cxy.append(ftz(identical_mul(dx, dy)))
+            cxx.append(ftz(identical_mul(dx, dx)))
+            cyy.append(ftz(identical_mul(dy, dy)))
+        var sxy = _host_view_sum[leave_out](cxy, n, left_out)
+        var sxx = _host_view_sum[leave_out](cxx, n, left_out)
+        var syy = _host_view_sum[leave_out](cyy, n, left_out)
+        if sxx == Float32(0.0) or syy == Float32(0.0):
+            value = canonicalize_nan(Float32(0.0) / Float32(0.0))
+        else:
+            value = ftz(identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
     return canonicalize_nan(value)
 
 
 def host_jackknife(
-    x: List[Float32], n: Int, n_features: Int, stat: Int
+    x: List[Float32], n: Int, n_features: Int, stat: Int, q_or_prop: Float32 = Float32(0.5)
 ) -> List[Float32]:
     """The `n` leave-one-out statistics, `jackknife_stat_kernel`'s output.
-    Each owns one slot, so splitting the range over tasks changes nothing."""
+    Each owns one slot, so splitting the range over tasks changes nothing.
+    The fold statistics: the sample's flushed columns, built ONCE per call,
+    through the one host body with slot i left out (`host_fold_columns[True]`,
+    lane w602a). Lane w602 (T2): the order statistics read column 0 sorted
+    once (`host_sorted_by_key`, the device sort's order) with its j-th value
+    left out (`order_stat_kernel[..., leave_out=True]`'s view),
+    `host_order_value` of the n - 1 values (`order_stat_kernel`'s body): slot
+    j is the statistic without the j-th SMALLEST value, the device's order.
+    Memory: one row of n - 1 values per task."""
     var out = List[Float32](length=n, fill=Float32(0.0))
     var op = out.unsafe_ptr()
     var tasks = host_predict_task_count(n)
     var chunk = host_predict_chunk(n, tasks)
+    var order = stat_needs_sort(stat)
+    var sorted_col = List[Float32]()
+    var col_a = List[Float32](capacity=n)
+    var col_b = List[Float32]()
+    for i in range(n):  # column 0 flushed, once per call
+        col_a.append(ftz(x[i * n_features]))
+    if order:
+        sorted_col = host_sorted_by_key(col_a, 0, n)
+    elif stat == STAT_DIFF_MEANS or stat == STAT_PEARSON:
+        col_b = List[Float32](capacity=n)
+        for i in range(n):  # column 1 flushed, once per call
+            col_b.append(ftz(x[i * n_features + 1]))
 
-    def _rows(c: Int) {imm x, imm op, imm chunk, imm n, imm n_features, imm stat}:
+    def _rows(c: Int) {imm op, imm chunk, imm n, imm stat, imm order, imm sorted_col, imm col_a, imm col_b, imm q_or_prop}:
         var lo = c * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):
-            op.unsafe_store(i, host_jackknife_one(x, n, n_features, stat, i))
+            if order:
+                var row = List[Float32](capacity=n - 1)
+                for t in range(n - 1):  # the sorted sample without its i-th value
+                    row.append(sorted_col[t if t < i else t + 1])
+                op.unsafe_store(i, host_order_value(row, n - 1, stat, q_or_prop))
+            else:
+                op.unsafe_store(i, host_fold_columns[True](col_a, col_b, n, stat, i))
 
     if tasks == 1:
         _rows(0)
@@ -473,16 +510,25 @@ def host_bootstrap(
     alternative: Int,
     q_or_prop: Float32,
     r_first: Int,
+    prior_at: Int = 0,
+    n_prior: Int = 0,
+    batch: Int = 0,
 ) raises -> HostBootstrapResult:
     """`estimator.mojo::bootstrap_host` (`:951`) without the device: the
     same refusals in the same order and words, the replicates restated
-    above, then the host finish it runs."""
-    validate_positions(n_resamples, n)
+    above, then the host finish it runs. Lane w602 (T2): `n_prior` float32
+    words at `prior_at` (SciPy's `bootstrap_result`) are the first values of
+    the distribution, the replicates follow (`bootstrap_host_into`'s
+    order); `n_resamples` may then be 0."""
+    if n_resamples != 0 or n_prior <= 0:
+        validate_positions(n_resamples, n)
     if r_first < 0:
         raise Error(
             "bootstrap: r_first must be non-negative; got " + String(r_first)
         )
-    validate_positions(r_first + n_resamples, n)
+    if n_resamples > 0:
+        validate_positions(r_first + n_resamples, n)
+    var total = n_prior + n_resamples
     if n_features < stat_columns_needed(statistic):
         raise Error(
             "bootstrap: statistic '"
@@ -520,16 +566,17 @@ def host_bootstrap(
     if method == METHOD_BCA:
         bca_validate(statistic, n)
     if stat_needs_sort(statistic):
-        if n_resamples * n > RESAMPLE_MAX_SORT_CELLS:
+        # lane w602a (T2): the device sorts the replicates in chunks, so only one replicate has to fit; the same
+        # refusal in the same words on both columns (the host sorts one replicate per task at a time)
+        if n > RESAMPLE_MAX_SORT_CELLS:
             raise Error(
                 "bootstrap: statistic '"
                 + stat_name(statistic)
-                + "' needs each replicate SORTED, and n_resamples * n = "
-                + String(n_resamples * n)
-                + " exceeds RESAMPLE_MAX_SORT_CELLS = "
+                + "' needs each replicate SORTED, and one replicate of n = "
+                + String(n)
+                + " values exceeds RESAMPLE_MAX_SORT_CELLS = "
                 + String(RESAMPLE_MAX_SORT_CELLS)
-                + ". Run the resamples in batches with r_first (the"
-                " answers have the same bits as one run)."
+                + "."
             )
         if statistic == STAT_QUANTILE:
             if q_or_prop < Float32(0.0) or q_or_prop > Float32(1.0):
@@ -554,9 +601,13 @@ def host_bootstrap(
         )
 
     var key = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP)
-    var dist = List[Float32](length=n_resamples, fill=Float32(0.0))
-    var dp = dist.unsafe_ptr()
-    var tasks = host_predict_task_count(n_resamples)
+    var dist = List[Float32](length=total, fill=Float32(0.0))
+    if n_prior > 0:
+        var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=prior_at)
+        for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
+            dist[i] = pp[i]
+    var dp = dist.unsafe_ptr() + n_prior
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
     var needs_sort = stat_needs_sort(statistic)
     # A replicate reads only the sample and its global replicate id, and owns
@@ -577,11 +628,12 @@ def host_bootstrap(
                     x, n, n_features, key, r_first + rr, statistic
                 ))
 
-    if tasks == 1:
-        _replicates(0)
-    else:
-        host_parallelize(_replicates, tasks)
-    var sorted_dist = host_sorted_by_key(dist, 0, n_resamples)
+    if n_resamples > 0:
+        if tasks == 1:
+            _replicates(0)
+        else:
+            host_parallelize(_replicates, tasks)
+    var sorted_dist = host_sorted_by_key(dist, 0, total)
 
     var theta_hat = host_point_estimate(x, n, n_features, statistic, q_or_prop)
     var alpha = alpha_for(confidence_level, alternative)
@@ -589,24 +641,23 @@ def host_bootstrap(
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
     if method == METHOD_BASIC:
-        interval = basic_interval(sorted_dist, n_resamples, alpha, theta_hat)
+        interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
-        var z0p = bca_bias_percentile(sorted_dist, n_resamples, theta_hat)
-        var jack = host_jackknife(x, n, n_features, statistic)
+        var z0p = bca_bias_percentile(sorted_dist, total, theta_hat)
+        var jack = host_jackknife(x, n, n_features, statistic, q_or_prop)
         var ends = bca_interval(
-            sorted_dist, n_resamples, alpha, z0p, bca_acceleration(jack, n)
+            sorted_dist, total, alpha, z0p, bca_acceleration(jack, n)
         )
         interval = ends.interval
         lvl_lo = ends.alpha_1
         lvl_hi = ends.alpha_2
     else:
-        interval = percentile_interval(sorted_dist, n_resamples, alpha)
+        interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
-    var h_lo = Float32(n_resamples - 1) * lvl_lo
-    var pos_lo = Int(h_lo)
-    var h_hi = Float32(n_resamples - 1) * lvl_hi
-    var pos_hi = Int(h_hi)
-    var se = distribution_standard_error(dist, n_resamples)
+    # (lane w602a: a NaN level, the degenerate BCa answer, is position -1, never an Int of a NaN)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
+    var se = distribution_standard_error(dist, total)
     return HostBootstrapResult(
         theta_hat, dist^, sorted_dist^, se, interval, pos_lo, pos_hi
     )
@@ -614,17 +665,19 @@ def host_bootstrap(
 
 def _host_unpaired_validate(
     x: List[Float32], n_x: Int, y: List[Float32], n_y: Int, n_resamples: Int,
-    method: Int, confidence_level: Float32, r_first: Int,
+    method: Int, confidence_level: Float32, r_first: Int, n_prior: Int = 0,
 ) raises:
-    """`estimator.mojo::_unpaired_validate`, word for word."""
-    validate_positions(n_resamples, n_x)
-    validate_positions(n_resamples, n_y)
+    """`estimator.mojo::_unpaired_validate`, word for word (lane w602: n_resamples 0 with a prior)."""
+    if n_resamples != 0 or n_prior <= 0:
+        validate_positions(n_resamples, n_x)
+        validate_positions(n_resamples, n_y)
     if r_first < 0:
         raise Error(
             "bootstrap: r_first must be non-negative; got " + String(r_first)
         )
-    validate_positions(r_first + n_resamples, n_x)
-    validate_positions(r_first + n_resamples, n_y)
+    if n_resamples > 0:
+        validate_positions(r_first + n_resamples, n_x)
+        validate_positions(r_first + n_resamples, n_y)
     if len(x) < n_x or len(y) < n_y:
         raise Error("bootstrap: paired=False: a sample holds fewer values than its n")
     for k in range(2):
@@ -661,16 +714,25 @@ def host_bootstrap_unpaired(
     confidence_level: Float32,
     alternative: Int,
     r_first: Int,
+    prior_at: Int = 0,
+    n_prior: Int = 0,
+    batch: Int = 0,
 ) raises -> HostBootstrapResult:
     """`estimator.mojo::bootstrap_unpaired_host` without the device: each
     replicate's two means are `host_bootstrap_fold_statistic`'s `mean` arm
-    under the two keys, the difference one flushed subtraction."""
-    _host_unpaired_validate(x, n_x, y, n_y, n_resamples, method, confidence_level, r_first)
+    under the two keys, the difference one flushed subtraction. Lane w602
+    (T2): bootstrap_result's `n_prior` values first, as `host_bootstrap`."""
+    _host_unpaired_validate(x, n_x, y, n_y, n_resamples, method, confidence_level, r_first, n_prior)
+    var total = n_prior + n_resamples
     var kx = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP)
     var ky = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP_SECOND)
-    var dist = List[Float32](length=n_resamples, fill=Float32(0.0))
-    var dp = dist.unsafe_ptr()
-    var tasks = host_predict_task_count(n_resamples)
+    var dist = List[Float32](length=total, fill=Float32(0.0))
+    if n_prior > 0:
+        var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=prior_at)
+        for i in range(n_prior):  # bootstrap_result's values, first (one copy each, once per call)
+            dist[i] = pp[i]
+    var dp = dist.unsafe_ptr() + n_prior
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm x, imm y, imm dp, imm chunk, imm n_resamples, imm n_x, imm n_y, imm kx, imm ky, imm r_first}:
@@ -681,11 +743,12 @@ def host_bootstrap_unpaired(
             var b = host_bootstrap_fold_statistic(y, n_y, 1, ky, r_first + rr, STAT_MEAN)
             dp.unsafe_store(rr, canonicalize_nan(ftz(a - b)))
 
-    if tasks == 1:
-        _replicates(0)
-    else:
-        host_parallelize(_replicates, tasks)
-    var sorted_dist = host_sorted_by_key(dist, 0, n_resamples)
+    if n_resamples > 0:
+        if tasks == 1:
+            _replicates(0)
+        else:
+            host_parallelize(_replicates, tasks)
+    var sorted_dist = host_sorted_by_key(dist, 0, total)
     var mx = host_point_estimate(x, n_x, 1, STAT_MEAN, Float32(0.5))
     var my = host_point_estimate(y, n_y, 1, STAT_MEAN, Float32(0.5))
     var theta_hat = ftz(mx - my)
@@ -694,9 +757,9 @@ def host_bootstrap_unpaired(
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
     if method == METHOD_BASIC:
-        interval = basic_interval(sorted_dist, n_resamples, alpha, theta_hat)
+        interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
-        var z0p = bca_bias_percentile(sorted_dist, n_resamples, theta_hat)
+        var z0p = bca_bias_percentile(sorted_dist, total, theta_hat)
         var jxh = host_jackknife(x, n_x, 1, STAT_MEAN)
         var jyh = host_jackknife(y, n_y, 1, STAT_MEAN)
         var j0 = List[Float32](capacity=n_x)
@@ -706,17 +769,17 @@ def host_bootstrap_unpaired(
         for i in range(n_y):
             j1.append(ftz(mx - jyh[i]))
         var ends = bca_interval(
-            sorted_dist, n_resamples, alpha, z0p, bca_acceleration_two(j0, n_x, j1, n_y)
+            sorted_dist, total, alpha, z0p, bca_acceleration_two(j0, n_x, j1, n_y)
         )
         interval = ends.interval
         lvl_lo = ends.alpha_1
         lvl_hi = ends.alpha_2
     else:
-        interval = percentile_interval(sorted_dist, n_resamples, alpha)
+        interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
-    var pos_lo = Int(Float32(n_resamples - 1) * lvl_lo)
-    var pos_hi = Int(Float32(n_resamples - 1) * lvl_hi)
-    var se = distribution_standard_error(dist, n_resamples)
+    var pos_lo = order_position(total, lvl_lo)
+    var pos_hi = order_position(total, lvl_hi)
+    var se = distribution_standard_error(dist, total)
     return HostBootstrapResult(
         theta_hat, dist^, sorted_dist^, se, interval, pos_lo, pos_hi
     )
@@ -750,6 +813,21 @@ def _host_perm_samples_validate(
                 )
 
 
+@always_inline
+def _host_arrange(
+    x: List[Float32], y: List[Float32], two: Bool, i: Int, flip: Bool, mut ax: List[Float32], mut ay: List[Float32]
+):
+    """Pair `i` of a 'samples' arrangement (`perm_samples_kernel`'s lane): two samples trade their values when
+    `flip`, one sample's value changes sign."""
+    var a = ftz(x[i])
+    if two:
+        var b = ftz(y[i])
+        ax[i] = b if flip else a
+        ay[i] = a if flip else b
+    else:
+        ax[i] = -a if flip else a
+
+
 def host_permutation_samples(
     x: List[Float32],
     y: List[Float32],
@@ -758,34 +836,37 @@ def host_permutation_samples(
     seed: UInt64,
     alternative: Int,
     r_first: Int,
+    exact: Int = 0,
+    batch: Int = 0,
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_samples_host` without the device: each
     replicate's arranged columns (`perm_samples_kernel`'s lanes) folded by
-    `host_kernel_fold`, the kernel's tree and chain."""
+    `host_kernel_fold`, the kernel's tree and chain. Lane w602 (T2): `exact >
+    0` (SciPy's 2**n, passed as n_resamples): replicate r is arrangement r
+    (`exact_flip`, the kernel's exact arm), the p-value without the `+1`."""
     _host_perm_samples_validate(x, y, two, n_resamples, r_first)
     var n = len(x)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np_ = null_dist.unsafe_ptr()
-    var tasks = host_predict_task_count(n_resamples)
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
 
-    def _replicates(c: Int) {imm x, imm y, imm two, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first}:
+    def _replicates(c: Int) {imm x, imm y, imm two, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first, imm exact}:
         var lo = c * chunk
         var hi = min(lo + chunk, n_resamples)
         var ax = List[Float32](length=n, fill=Float32(0.0))
         var ay = List[Float32](length=n, fill=Float32(0.0))
         for rr in range(lo, hi):
             var r = r_first + rr
-            for i in range(n):
-                var a = ftz(x[i])
-                var flip = draw_pair_flip(key, r, i)
-                if two:
-                    var b = ftz(y[i])
-                    ax[i] = b if flip else a
-                    ay[i] = a if flip else b
-                else:
-                    ax[i] = -a if flip else a
+            # lane w602 (T2): the exact test's arrangement or the drawn coins, chosen once per replicate (the
+            # sampled path's inner loop is the old one, plus nothing)
+            if exact > 0:
+                for i in range(n):
+                    _host_arrange(x, y, two, i, exact_flip(rr, n, i), ax, ay)
+            else:
+                for i in range(n):
+                    _host_arrange(x, y, two, i, draw_pair_flip(key, r, i), ax, ay)
             var value = _mean_of_sum(host_kernel_fold(ax, n), n)
             if two:
                 value = ftz(value - _mean_of_sum(host_kernel_fold(ay, n), n))
@@ -804,7 +885,7 @@ def host_permutation_samples(
         for i in range(n):
             vy.append(ftz(y[i]))
         observed = ftz(observed - _mean_of_sum(host_tree_sum(vy, n), n))
-    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative)
+    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
 
 
@@ -849,6 +930,33 @@ def host_permutation_statistic(
 ) -> Float32:
     """`perm_stat_kernel[stat]`'s `null_dist[r]`."""
     var ranks = host_permutation_ranks(key, r, n_pooled)
+    return host_permutation_statistic_ranked(pooled, ranks, n_pooled, n_x, stat)
+
+
+def host_exact_ranks(k: Int, n_pooled: Int, n_x: Int) -> List[Int]:
+    """Partition `k` of SciPy's exact enumeration (lane w602, T2;
+    `perm_select_stat_kernel[exact=True]`'s membership) as rank words the ranked fold
+    reads: 0 for a position of the first sample, n_x for the second (`rank <
+    n_x` is the membership). The partition is `exact_minor_positions`, the
+    device's thread-0 body."""
+    var minor = List[Int32](length=EXACT_MINOR_MAX, fill=Int32(0))
+    var mp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(minor.unsafe_ptr()))
+    var s = exact_minor_positions(mp, k, n_pooled, n_x)
+    var x_minor = n_x <= n_pooled - n_x
+    var ranks = List[Int](length=n_pooled, fill=0 if not x_minor else n_x)
+    for t in range(s):  # small-loop(the smaller sample's positions, at most 17)
+        ranks[Int(minor[t])] = 0 if x_minor else n_x
+    _ = len(minor)  # written through `mp` above
+    return ranks^
+
+
+def host_permutation_statistic_ranked(
+    pooled: List[Float32], ranks: List[Int], n_pooled: Int, n_x: Int, stat: Int
+) -> Float32:
+    """The permutation statistic of the split `ranks[i] < n_x` (the first
+    sample): the membership-masked trees over the original positions, the
+    one host body of the sampled null (`host_permutation_ranks`) and the
+    exact one (`host_exact_ranks`)."""
     var n_y = n_pooled - n_x
     var vx = List[Float32](capacity=n_pooled)
     var vy = List[Float32](capacity=n_pooled)
@@ -888,8 +996,13 @@ def host_permutation_test(
     seed: UInt64,
     alternative: Int,
     r_first: Int,
+    exact: Int = 0,
+    batch: Int = 0,
 ) raises -> HostPermutationResult:
-    """`estimator.mojo::permutation_test_host` (`:1191`) without the device."""
+    """`estimator.mojo::permutation_test_host` (`:1191`) without the device.
+    Lane w602 (T2): `exact > 0` (SciPy's n_max, passed as n_resamples) is the
+    exact test: slot k is partition k (`host_exact_ranks`), no seed is read,
+    the p-value drops the `+1`."""
     var n_x = len(x)
     var n_y = len(y)
     var n_pooled = n_x + n_y
@@ -938,18 +1051,25 @@ def host_permutation_test(
     var key = resample_key(seed, RESAMPLE_KIND_PERMUTATION)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
     var np = null_dist.unsafe_ptr()
-    var tasks = host_predict_task_count(n_resamples)
+    var tasks = host_resample_tasks(n_resamples, batch)
     var chunk = host_predict_chunk(n_resamples, tasks)
     # As above, the total order and both pinned folds remain wholly inside one
     # replicate.  Only independent output slots are assigned to workers.
 
-    def _replicates(c: Int) {imm pooled, imm np, imm chunk, imm n_resamples, imm key, imm r_first, imm n_pooled, imm n_x, imm statistic}:
+    def _replicates(c: Int) {imm pooled, imm np, imm chunk, imm n_resamples, imm key, imm r_first, imm n_pooled, imm n_x, imm statistic, imm exact}:
         var lo = c * chunk
         var hi = min(lo + chunk, n_resamples)
-        for rr in range(lo, hi):
-            np.unsafe_store(rr, host_permutation_statistic(
-                pooled, key, r_first + rr, n_pooled, n_x, statistic
-            ))
+        if exact > 0:
+            # lane w602 (T2): partition rr of SciPy's enumeration, the branch taken once per task
+            for rr in range(lo, hi):
+                np.unsafe_store(rr, host_permutation_statistic_ranked(
+                    pooled, host_exact_ranks(rr, n_pooled, n_x), n_pooled, n_x, statistic
+                ))
+        else:
+            for rr in range(lo, hi):
+                np.unsafe_store(rr, host_permutation_statistic(
+                    pooled, key, r_first + rr, n_pooled, n_x, statistic
+                ))
 
     if tasks == 1:
         _replicates(0)
@@ -992,7 +1112,7 @@ def host_permutation_test(
                 )
             )
         )
-    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative)
+    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
 
 

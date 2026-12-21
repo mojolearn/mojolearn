@@ -53,11 +53,16 @@ def _bootstrap_run(
     sdp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
     x_slot: Int,
+    prior_at: Int,
+    n_prior: Int,
+    batch: Int,
 ) raises:
+    # lane w602a: `batch` (0: None) bounds the replicates the sort path materialises at once (`_bootstrap_theta`)
     # lane ne2-b-rounds (N078): the sample is uploaded from the caller's
     # buffer and the distribution downloaded into `dp` (bootstrap_host_into); the
     # sorted distribution is the List the interval read, copied once.
     # x_slot >= 0 (lane gd-rf-resample): the resident store's copy, read in place.
+    # lane w602: bootstrap_result's n_prior values first; both distributions hold n_prior + n_resamples
     var r = bootstrap_host_into(
         xp,
         max(0, n * d),
@@ -74,8 +79,11 @@ def _bootstrap_run(
         r_first,
         plan=Optional[DevicePlan](_resample_entry_plan()),
         x_slot=x_slot,
+        prior_at=prior_at,
+        n_prior=n_prior,
+        batch=batch,
     )
-    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_resamples)
+    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
     sp.unsafe_store(1, Float64(r.standard_error))
     sp.unsafe_store(2, Float64(r.interval.low))
@@ -100,15 +108,18 @@ def _bootstrap_unpaired_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     x_slot: Int,
     y_slot: Int,
+    prior_at: Int,
+    n_prior: Int,
 ) raises:
     # lane ne2-b-rounds (N078): both samples read in place, the
     # distribution downloaded into `dp`; a slot >= 0 (lane gd-rf-resample):
-    # the resident store's copy
+    # the resident store's copy; lane w602: bootstrap_result's values first
     var r = bootstrap_unpaired_host_into(
         xp, max(0, n_x), n_x, yp, max(0, n_y), n_y, n_resamples, seed,
         method, dp, confidence_level, alternative, r_first, x_slot=x_slot, y_slot=y_slot,
+        prior_at=prior_at, n_prior=n_prior,
     )
-    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_resamples)
+    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
     sp.unsafe_store(1, Float64(r.standard_error))
     sp.unsafe_store(2, Float64(r.interval.low))
@@ -131,12 +142,14 @@ def _permutation_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     x_slot: Int,
     y_slot: Int,
+    exact: Int,
 ) raises:
     # lane ne2-b-rounds (N078): x and y read in place, the null downloaded
-    # into `np_`; a slot >= 0 (lane gd-rf-resample): the resident store's copy
+    # into `np_`; a slot >= 0 (lane gd-rf-resample): the resident store's copy;
+    # lane w602: exact > 0, SciPy's exact test (n_resamples is then its count)
     var r = permutation_test_host_into(
         xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, np_, r_first,
-        plan=Optional[DevicePlan](_resample_entry_plan()), x_slot=x_slot, y_slot=y_slot,
+        plan=Optional[DevicePlan](_resample_entry_plan()), x_slot=x_slot, y_slot=y_slot, exact=exact,
     )
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))
@@ -157,13 +170,14 @@ def _permutation_samples_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     x_slot: Int,
     y_slot: Int,
+    exact: Int,
 ) raises:
     # lane ne2-b-rounds (N078): the samples read in place, the null
     # downloaded into `np_`; a slot >= 0 (lane gd-rf-resample): the resident
-    # store's copy
+    # store's copy; lane w602: exact > 0, SciPy's exact test
     var r = permutation_samples_host_into(
         xp, max(0, n), yp, max(0, n_y), n_y > 0, n_resamples, seed,
-        alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot,
+        alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact,
     )
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))

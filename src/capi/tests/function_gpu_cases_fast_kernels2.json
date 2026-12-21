@@ -12,9 +12,9 @@
      "arrays": [{"key": "a", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]},
                 {"key": "b", "dtype": "F64", "rows": 2, "cols": 2, "data": [5.0, 6.0, 7.0, 8.0]}],
      "expect": [{"name": "product", "values": [19.0, 22.0, 43.0, 50.0], "tolerance": 0.0, "dtype": "F64"}]},
-    {"function": "resample.bootstrap", "column": "gpu_fast", "fixture": "SciPy: pearsonr over a constant column is NaN (the canonical NaN)",
-     "values": [{"key": "statistic", "kind": "str", "text": "pearson"}, {"key": "method", "kind": "str", "text": "BCa"}, {"key": "n_resamples", "kind": "int", "integer": 9}],
-     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 2, "data": [1.0, 2.0, 2.0, 2.0, 3.0, 2.0]}],
+    {"function": "stats.bootstrap", "column": "gpu_fast", "fixture": "SciPy: pearsonr over a constant sample is NaN (the canonical NaN); lane w602: SciPy's data form, the two paired samples x = (1, 2, 3), y = (2, 2, 2) given apart (was one two-column array of resample.bootstrap)",
+     "values": [{"key": "statistic", "kind": "str", "text": "pearson"}, {"key": "paired", "kind": "bool", "number": 1.0}, {"key": "method", "kind": "str", "text": "BCa"}, {"key": "n_resamples", "kind": "int", "integer": 9}, {"key": "rng", "kind": "int", "integer": 0}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "data", "dtype": "F64", "rows": 3, "cols": 0, "data": [2.0, 2.0, 2.0]}],
      "expect": [{"name": "point_estimate", "values": ["nan"], "tolerance": 0.0}]}
   ]
 }
