@@ -660,14 +660,17 @@ def rs_lognormal_value(z: Float32, mean: Float32, sigma: Float32) -> Float32:
 
 
 @always_inline
-def rs_dirichlet_row(s: RandStream, row: UInt64, k: Int, alpha: RsP, consts: RsP, dst: RsP):
-    """THE ONE DIRICHLET SAMPLER: row `row` of Dirichlet(alpha) draws into dst[0 .. k) (row * k + k <= 2^56): cell j
-    is the log of gamma draw row * k + j of shape alpha[j] (consts[2j], consts[2j + 1] its (d, c)); then
-    x_j = exp(l_j - max l) / sum, the sum folded over j ascending. A zero alpha gives exactly 0 (exp(-inf)), as NumPy;
-    the logs keep every row finite where NumPy switches to stick-breaking for small alpha (the same distribution)."""
+def rs_dirichlet_row(s: RandStream, row: UInt64, k: Int, alpha: RsP, consts: RsP, stride: Int, dst: RsP):
+    """THE ONE DIRICHLET SAMPLER: row `row` of Dirichlet(alpha) draws into dst[0 .. k) (row * k + k <= 2^56; dst
+    apart from alpha and consts): cell j is the log of gamma draw row * k + j of shape alpha[j * stride]
+    (consts[2 j stride], consts[2 j stride + 1] its (d, c); stride 0: one concentration for every cell, the HMM's
+    symmetric start); then x_j = exp(l_j - max l) / sum, the sum folded over j ascending. A zero alpha gives exactly 0
+    (exp(-inf)), as NumPy; the logs keep every row finite where NumPy switches to stick-breaking for small alpha (the
+    same distribution)."""
     var mx = bitcast[DType.float32](RS_NEG_INF_BITS)
     for j in range(k):  # small-loop(the k cells of one row)
-        var lj = rs_gamma_log_at(s, row * UInt64(k) + UInt64(j), alpha[j], consts[2 * j], consts[2 * j + 1])
+        var a = j * stride
+        var lj = rs_gamma_log_at(s, row * UInt64(k) + UInt64(j), alpha[a], consts[2 * a], consts[2 * a + 1])
         dst[j] = lj
         if lj > mx:
             mx = lj

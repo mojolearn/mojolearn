@@ -226,7 +226,7 @@ def rsd_dirichlet_unit(dst: RsF32P, rows: Int, k: Int, s: RandStream, alpha: RsF
     """THE ONE BODY of a Dirichlet row: row `unit` of the output (rows x k)."""
     if unit >= rows:
         return
-    rs_dirichlet_row(s, UInt64(unit), k, alpha, consts, dst + unit * k)
+    rs_dirichlet_row(s, UInt64(unit), k, alpha, consts, 1, dst + unit * k)
 
 
 @always_inline
