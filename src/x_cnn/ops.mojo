@@ -28,8 +28,7 @@ from std.sys.compile import is_defined
 from core.philox import philox4x32_10
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
 from gemm.contract import GEMM_NUMERICAL_PROFILE
-from core.lse_line import LSE_SLOTS, lse_slot_park_sum
-from sequence.fold32 import tree32
+from core.lse_line import lse_line_park_sum
 # lane nf-neural-ops (2026-12-01, round 2): the graph bodies shared with mojolearn.neuralops (one body per operation)
 from neuralops.no_fold import NoFold
 from neuralops.no_graph_fold import graph_row_fold, graph_mean, gcn_dis, gcn_norm_value, GF_SUM, GF_COEF, GF_DIV
@@ -637,10 +636,7 @@ def softmax_xent_row_at(i: Int, logits: FP, grad: FP, proba: FP, rowloss: FP, la
     var ly0 = Float32(0)
     if y >= 0:
         ly0 = ftz(ftz(logits.unsafe_load(base + y)) - mx)
-    var slots = Array[Float32, LSE_SLOTS](fill=Float32(0.0))
-    for j in range(min(LSE_SLOTS, k)):
-        slots[j] = lse_slot_park_sum(logits, proba, base, 1, k, mx, j)
-    var s = tree32(slots)
+    var s = lse_line_park_sum(logits, proba, base, 1, k, mx)
     for j in range(k):
         var pr = canon(ftz(identical_div(proba.unsafe_load(base + j), s)))
         proba.unsafe_store(base + j, pr)
