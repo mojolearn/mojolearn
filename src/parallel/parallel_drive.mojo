@@ -60,6 +60,7 @@ from core.member_meta_archive import meta_clone  # lane w39-owners: the one clon
 from core.member_meta_archive import meta_children_orphaned, meta_children_free
 from core.seam_meta import seam_meta_admit_release  # lane w39-owners: a META twin's own plan store entry
 from core.host_parallel import host_parallelize
+from parallel.parallel_ivf_parts import par_ivf_shards_free  # lane w540-p4: the PAR_TWIN_IVF entries' release
 
 comptime ParIntP = MutPointer[Int, MutUntrackedOrigin]
 comptime ParF64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -314,7 +315,17 @@ def par_shards(count: Int, width: Int, devices: Int) raises -> List[Int]:
 
 comptime PAR_TWIN_FITTED = 0     # a fitted copy of the whole state (`par_twin_copy`)
 comptime PAR_TWIN_SERIES = 1     # a forecaster's series [lo, hi) (parallel/parallel_devices_shard.mojo `_series_twin`)
-comptime PAR_TWIN_BLOCK = 2      # a reference block [lo, hi) of a k-NN state (core/parallel_member.mojo REFERENCE)
+comptime PAR_TWIN_BLOCK = 2      # a reference block [lo, hi) of a k-NN state (parallel/parallel_devices_neighbors.mojo
+                                 # THE REFERENCE BLOCKS)
+# lane w540-p4 (NO_DUPLICATES P4: the Parallel* / Distributed* holders merged into the estimators' `devices`): the two
+# kinds of state a holder kept that an estimator with devices now keeps here, keyed like every twin by its state's fit
+# epoch and its device list (`par_devices_key`), so a refit or a new device list makes the old one stale and the free of
+# the state releases it
+comptime PAR_TWIN_POOLED = 3     # a fitted copy whose own predict runs over the whole device list (the forests: their
+                                 # groves pool, built once at the copy's first predict under the list's plan; was
+                                 # ParallelForestPredictor's snapshot)
+comptime PAR_TWIN_IVF = 4        # NOT a MemberNamed: a heap ParIvfShards (parallel/parallel_ivf_parts.mojo), the IVF
+                                 # index's parts on the devices (was DistributedIVFIndex's holder)
 comptime PAR_TWIN_CACHE_LIMIT = 64
 
 comptime _NamedP = MutPointer[MemberNamed, MutUntrackedOrigin]
@@ -329,6 +340,35 @@ def par_twin_heap(var twin: MemberNamed) -> Int:
     var kept = alloc[MemberNamed](1)
     kept.unsafe_write(twin^)
     return Int(kept)
+
+
+def par_devices_key(devices: List[Int]) -> Int:
+    """The cache word of a device LIST (lane w540-p4: PAR_TWIN_POOLED and PAR_TWIN_IVF entries are keyed by the list
+    their state spans, `lo` its length, `hi` this word, `device` its root): up to eight indices below 256 packed exactly
+    (eight bits each, in order), any longer list or larger index an FNV-1a hash of the indices in order. A list of the
+    multi-driver check (device 0 repeated) is told apart by its length. Once per call, k words."""
+    var exact = len(devices) <= 8
+    for i in range(len(devices)):  # small-loop(the device indices: a few)
+        if devices[i] < 0 or devices[i] > 255:
+            exact = False
+    if exact:
+        var word = 0
+        for i in range(len(devices)):  # small-loop(the device indices: a few)
+            word |= devices[i] << (8 * i)
+        return word
+    var h = UInt64(14695981039346656037)
+    for i in range(len(devices)):  # small-loop(the device indices: a few)
+        h = (h ^ UInt64(devices[i])) * UInt64(1099511628211)
+    return -1 - Int(h >> 2)  # the hashed words are negative: never an exact packing
+
+
+def par_twin_free_tagged(address: Int, tag: Int):
+    """Free a cached entry's state by its tag: a heap ParIvfShards (PAR_TWIN_IVF: each part released on its own
+    device), else a heap twin (`par_twin_heap_free`, on the thread bound to its device)."""
+    if tag == PAR_TWIN_IVF:
+        par_ivf_shards_free(address)
+        return
+    par_twin_heap_free(address)
 
 
 def par_twin_heap_free(address: Int):
@@ -443,6 +483,10 @@ def _twins_release(gone: List[_CachedTwin]):
     """Free released cache entries' twins, each on a thread bound to its device (the calling thread binds each in
     turn: a rare, short release)."""
     for i in range(len(gone)):  # driver-loop: over the released twins (each on its own device)
+        if gone[i].tag == PAR_TWIN_IVF:
+            # lane w540-p4: an IVF parts record binds each part's own device as it releases it
+            par_ivf_shards_free(gone[i].twin)
+            continue
         try:
             par_unit_enter(gone[i].device)
             par_twin_heap_free(gone[i].twin)
