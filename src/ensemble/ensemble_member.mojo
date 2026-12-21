@@ -295,6 +295,7 @@ from core.label_weights_native import label_weights_native_v1
 from ensemble.forest_class_weight import forest_class_rows
 from core.member_notices import member_notice_add, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_FOLD_LACKING
 from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_SELF_K_BEST  # audit w550-a7a
+from core.member_notices import MEMBER_LACKING_STRATIFY  # audit w550-a7a: a chain's fold lacking a class
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
     msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
@@ -389,6 +390,7 @@ from ensemble.meta_more_run import (
     TUN_POSITIVE, TUN_GIVEN, TUN_HEAD, MORE_RESPONSE_DECISION, SELF_DONE_MAX_ITER, SELF_DONE_NO_CHANGE,
     SELF_DONE_ALL_LABELED,
 )
+from ensemble.meta_more_run import CHAIN_CV_PREFIT  # audit w550-a7a: a chain's cv='prefit'
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels_types import MemberLabels
 from checks.numerics import identical_log64
@@ -7750,7 +7752,8 @@ def _more_mask(kind: Int, base: Int) -> Int:
         if (base & MEMBER_CAN_PREDICT) != 0:
             mask |= MEMBER_CAN_PREDICT
         if kind == META_CHAIN_CLASSIFIER:
-            mask |= base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION)
+            # (audit w550-a7a: a cv fold lacking a class warns, `_chain_cv_column`: the kind keeps notices)
+            mask |= (base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION)) | MEMBER_CAN_NOTICES
     else:
         mask |= MEMBER_CAN_CLASSIFIER | (base & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION))
         if kind == META_SELF_TRAINING:
@@ -7758,6 +7761,10 @@ def _more_mask(kind: Int, base: Int) -> Int:
             mask |= (base & MEMBER_CAN_PREDICT) | MEMBER_CAN_NOTICES
         elif scores:
             mask |= MEMBER_CAN_PREDICT
+        if kind == META_TUNED_THRESHOLD:
+            # audit w550-a7a: its scorer's and its folds' warnings are fit notices (`_fit_tuned`, `_more_folds`);
+            # without the bit no adapter read them
+            mask |= MEMBER_CAN_NOTICES
     return mask
 
 
@@ -7905,6 +7912,23 @@ def _more_folds(slot: _SlotPtr, n: Int, codes: Int, k: Int, targets: Int, partit
                     + " cannot be greater than the number of members in each class.")
     if status != 0:
         raise Error("ValueError: y codes outside [0, n_classes)")
+    if k > 0:
+        # StratifiedKFold's UserWarning when the least populated class has fewer rows than folds (audit w550-a7a:
+        # scikit-learn warns and splits; the folds above then may lack that class, `_chain_cv_column`)
+        var per_class = List[Int](length=k, fill=0)
+        var yc = _I32P(unsafe_from_address=codes)
+        for r in range(n):  # native data loop (the class counts, once per fit)
+            var c = Int(yc[r])
+            if c >= 0 and c < k:
+                per_class[c] += 1
+        var least = n
+        for c in range(k):  # small-loop(the classes)
+            least = min(least, per_class[c])
+        if least < n_splits:
+            var note = List[Float64]()
+            member_notice_add(note, MEMBER_NOTICE_SPLIT_LEAST, Float64(least), Float64(n_splits))
+            slot[].notice_owner.append(0)
+            slot[].notice_words.append(note^)
     var rows_at = Int(rows.unsafe_ptr())
     for f in range(n_splits):  # driver-loop: over the cv folds (their train and test rows)
         var c = Int(counts[f])
@@ -8360,6 +8384,13 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             _add_drawn(slot, run, j, k_j, Int(targets[j].unsafe_ptr()), 0, 0, 0, Int(cols[j].unsafe_ptr()), d + j)
             _fit_set(run, call, 1)
             _keep_states(slot, run, j)
+            if j < t - 1 and Int(words[CHAIN_CV]) == CHAIN_CV_PREFIT:
+                # scikit-learn's chain hands cv='prefit' to cross_val_predict after fitting member 0, whose check_cv
+                # refuses it (audit w550-a7a; a one-output chain never calls it and fits); member 0 is released with
+                # the state's other units by the caller's fit failure path
+                raise Error("ValueError: Expected `cv` as an integer, a cross-validation object (from "
+                            + "sklearn.model_selection), or an iterable yielding (train, test) splits as arrays of "
+                            + "indices. Got prefit.")
             if j < t - 1:
                 _chain_cv_column(slot, call, xa_at, n, width, d, j, Int(targets[j].unsafe_ptr()), k_j, classifier,
                                  method, more, starts[order[j]] if classifier else 0, name)
@@ -8377,7 +8408,13 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     """`cross_val_predict(estimator, X_aug[:, :d + j], y, cv=cv, method=chain_method)` of chain member j: its fold
     members (one member set, the train rows of each fold of the chain's cv) answer their test rows by chain_method
     (column 1 of a two-column answer), written into column d + j of the augmented rows; the fold members are then
-    freed (scikit-learn keeps none)."""
+    freed (scikit-learn keeps none).
+
+    A FOLD LACKING A CLASS (audit w550-a7a: scikit-learn's cross_val_predict fits the clone on the classes its train
+    rows hold and `_enforce_prediction_order` places its answer): the fold's member is fitted on its own classes (the
+    codes of the classes present, re-numbered in order); predict maps its codes back; predict_proba and
+    predict_log_proba warn scikit-learn's RuntimeWarning and put 0 (the log: numpy's float64 min) in an absent class's
+    column; decision_function with two or fewer classes in the fold raises scikit-learn's ValueError."""
     var dj = d + j
     var rows = List[Int32]()
     var counts = List[Int32]()
@@ -8387,11 +8424,49 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var te_n = List[Int]()
     _more_folds(slot, n, target if classifier else 0, k_j, 0 if classifier else target, True, rows, counts, tr_at, tr_n,
                 te_at, te_n)
+    var operation = _chain_operation(method)
+    # each fold's classes present in its train rows (a classifier), and a re-numbered target where any is absent
+    var present = List[List[Int]](capacity=len(tr_at))
+    var fold_targets = List[List[Int32]](capacity=len(tr_at))
+    for f in range(len(tr_at)):  # driver-loop: over the cv folds (their train rows' classes)
+        var have = List[Int]()
+        var recoded = List[Int32]()
+        if classifier:
+            var seen = List[Bool](length=max(k_j, 1), fill=False)
+            var tr = _I32P(unsafe_from_address=tr_at[f])
+            var yc = _I32P(unsafe_from_address=target)
+            for i in range(tr_n[f]):  # native data loop (one fold's train rows)
+                var c = Int(yc[Int(tr[i])])
+                if c >= 0 and c < k_j:
+                    seen[c] = True
+            var rank = List[Int32](length=max(k_j, 1), fill=Int32(0))
+            for c in range(k_j):  # small-loop(the output's classes)
+                if seen[c]:
+                    rank[c] = Int32(len(have))
+                    have.append(c)
+            if len(have) < k_j:
+                if operation == MEMBER_OP_DECISION and len(have) <= 2:
+                    raise Error("ValueError: Only " + String(len(have)) + " class/es in training fold, but "
+                                + String(k_j) + " in overall dataset. This is not supported for decision_function "
+                                + "with imbalanced folds. " + MEMBER_LACKING_STRATIFY)
+                if operation == MEMBER_OP_PREDICT_PROBA:
+                    var note = List[Float64]()
+                    member_notice_add(note, MEMBER_NOTICE_FOLD_LACKING, Float64(len(have)), Float64(k_j))
+                    slot[].notice_owner.append(0)
+                    slot[].notice_words.append(note^)
+                recoded = List[Int32](length=max(n, 1), fill=Int32(0))
+                for r in range(n):  # native data loop (the output's codes, re-numbered over the fold's classes)
+                    var c = Int(yc[r])
+                    recoded[r] = rank[c] if c >= 0 and c < k_j else Int32(0)
+        present.append(have^)
+        fold_targets.append(recoded^)
     var cols = _all_columns(dj)
     var run = _set_of(slot, xa_at, n, width, MEMBER_I32 if classifier else MEMBER_F32)
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
-        _add_drawn(slot, run, j, k_j, target, 0, tr_at[f], tr_n[f], Int(cols.unsafe_ptr()), dj)
-    var operation = _chain_operation(method)
+        var lacking = classifier and len(present[f]) < k_j
+        _add_drawn(slot, run, j, len(present[f]) if lacking else k_j,
+                   Int(fold_targets[f].unsafe_ptr()) if lacking else target, 0, tr_at[f], tr_n[f],
+                   Int(cols.unsafe_ptr()), dj)
     var xa = _F32P(unsafe_from_address=xa_at)
     try:
         _fit_set(run, call, 1)
@@ -8402,8 +8477,28 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
                               m, dj)
             var answer = List[Float64]()
             var acols = _unit_answer(run.plans[f], run.states[f], operation, Int(block.unsafe_ptr()), m, dj, answer)
+            var absent_one = False  # predict_log_proba's column 1 belongs to a class this fold lacks
+            if classifier and len(present[f]) < k_j:
+                # `_enforce_prediction_order`: the fold member's answer in the output's classes
+                if operation == MEMBER_OP_PREDICT:
+                    for i in range(m):  # native data loop (the fold's codes mapped back)
+                        answer[i * acols] = Float64(present[f][Int(answer[i * acols])])
+                else:
+                    var full = List[Float64](length=max(m * k_j, 1), fill=0.0)
+                    for i in range(m):  # native data loop (the fold's columns placed at their classes)
+                        for c in range(len(present[f])):  # small-loop(the fold's classes)
+                            full[i * k_j + present[f][c]] = answer[i * acols + c]
+                    answer = full^
+                    acols = k_j
+                    absent_one = True
+                    for c in range(len(present[f])):  # small-loop(the fold's classes)
+                        if present[f][c] == (1 if k_j > 1 else 0):
+                            absent_one = False
             var values = _chain_values(answer, acols, m, operation, method == CHAIN_BY_LOG_PROBA, classifier, more, at,
                                        name)
+            if absent_one and method == CHAIN_BY_LOG_PROBA:
+                for i in range(m):  # native data loop (numpy's float64 min in an absent class's log column)
+                    values[i] = -1.7976931348623157e308
             var te = _I32P(unsafe_from_address=te_at[f])
             for i in range(m):  # native data loop (the fold's test rows: one word each)
                 xa[Int(te[i]) * width + dj] = Float32(values[i])
@@ -8415,6 +8510,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     _ = len(rows)  # read through the fold addresses above
     _ = len(counts)
     _ = len(cols)
+    _ = len(fold_targets)  # read by the set's fits through their addresses
 
 
 def _chain_answer(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table: List[Float64]) raises:

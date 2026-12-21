@@ -117,27 +117,35 @@ def _response(owner: String, nested: MetaNested, names: List[String]) raises -> 
     raise Error("AttributeError: " + nested.name + " has none of the following attributes: " + shown + ".")
 
 
-def _cv_words(owner: String, cv: SchemaValue, mut folds: Int, mut spec: MselSplitSpec) raises -> Bool:
-    """A chain's or a tuned threshold's cv: None (False), an int >= 2 (its folds: scikit-learn's check_cv makes a
-    StratifiedKFold for a classifier, a KFold otherwise), or one of this library's splitters (its spec)."""
+#: what a chain's or a tuned threshold's cv names (`_cv_words`): None, folds (an int or a splitter), 'prefit'
+comptime _CV_NONE = 0
+comptime _CV_FOLDS = 1
+comptime _CV_PREFIT = 2
+
+
+def _cv_words(owner: String, cv: SchemaValue, mut folds: Int, mut spec: MselSplitSpec) raises -> Int:
+    """A chain's or a tuned threshold's cv (both constraints take "cv_object" and StrOptions({'prefit'})): None
+    (_CV_NONE), an int >= 2 (its folds: scikit-learn's check_cv makes a StratifiedKFold for a classifier, a KFold
+    otherwise) or one of this library's splitters (its spec) (_CV_FOLDS), or 'prefit' (_CV_PREFIT: what each kind does
+    with it is its fit's, as scikit-learn's)."""
     if cv.kind == SCHEMA_VALUE_NONE:
         folds = 5
-        return False
+        return _CV_NONE
     if cv.kind == SCHEMA_VALUE_INT:
         if cv.integer < 2:
             raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting "
                         + "n_splits=2 or more, got n_splits=" + String(cv.integer) + ".")
         folds = Int(cv.integer)
-        return True
+        return _CV_FOLDS
     if cv.kind == SCHEMA_VALUE_ESTIMATOR:
         spec = _split_of(cv)
         folds = 0
-        return True
+        return _CV_FOLDS
     if cv.kind == SCHEMA_VALUE_TEXT and cv.text == "prefit":
-        raise Error("NotImplementedError: mojolearn: " + owner + "(cv='prefit') is not served: pass an int cv or a "
-                    + "splitter of this library (cv=None for the true targets)")
+        folds = 0
+        return _CV_PREFIT
     raise Error(_param_words(owner, "cv", "an int in the range [2, inf), an object implementing 'split' and "
-                             + "'get_n_splits' or None", cv))
+                             + "'get_n_splits', an iterable, a str among {'prefit'} or None", cv))
 
 
 def meta_admit_more(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -251,7 +259,7 @@ def _chain_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
     elif order.kind != SCHEMA_VALUE_NONE:
         raise Error(_param_words(e.name, "order", "an array-like, a str among {'random'} or None", order))
     var cv = _cv_words(e.name, _final(e, given, "cv"), folds, spec)
-    if not cv:
+    if cv != _CV_FOLDS:
         folds = 0
     var method = CHAIN_BY_PREDICT
     if classifier:
@@ -276,7 +284,8 @@ def _chain_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
         elif chosen == "decision_function":
             method = CHAIN_BY_DECISION
     var seed = boost_seed(_final(e, given, "random_state"))
-    var words: List[Float64] = [Float64(order_kind), seed_word_of(seed), 1.0 if cv else 0.0, Float64(method),
+    # CHAIN_CV: 0 cv=None, 1 folds, 2 'prefit' (ensemble/meta_more_run.mojo CHAIN_CV_PREFIT)
+    var words: List[Float64] = [Float64(order_kind), seed_word_of(seed), Float64(cv), Float64(method),
                                 Float64(len(listed))]
     for i in range(len(listed)):  # small-loop(the given order)
         words.append(listed[i])

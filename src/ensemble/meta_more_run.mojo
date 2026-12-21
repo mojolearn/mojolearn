@@ -44,7 +44,10 @@ comptime ECOC_DECISION = 2         # the base's class has decision_function: cod
 comptime ECOC_WORDS = 3
 comptime CHAIN_ORDER_KIND = 0      # CHAIN_ORDER_NONE, _RANDOM, _GIVEN
 comptime CHAIN_SEED = 1
-comptime CHAIN_CV = 2              # 0: cv=None (the true targets are the later members' features), else the folds
+comptime CHAIN_CV = 2              # CHAIN_CV_NONE (the true targets are the later members' features), _FOLDS, _PREFIT
+comptime CHAIN_CV_NONE = 0
+comptime CHAIN_CV_FOLDS = 1
+comptime CHAIN_CV_PREFIT = 2       # cv='prefit': added columns stay 0; cross_val_predict refuses it (member 2)
 comptime CHAIN_METHOD = 3          # CHAIN_BY_* (the classifier chain's chain_method_; 0 for a regressor chain)
 comptime CHAIN_ORDER_COUNT = 4     # the given order's length (0 unless CHAIN_ORDER_GIVEN)
 comptime CHAIN_HEAD = 5
