@@ -874,7 +874,7 @@ def _word_text(p: _F64P, mut at: Int, count: Int) -> String:
     if count <= 0:
         return String("")
     var raw = List[UInt8](length=count, fill=UInt8(0))
-    unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(p + at)), count=count)
+    unsafe_memcpy(dest=raw.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(p) + 8 * at), count=count)
     at += (count + 7) // 8
     var t = String(StringSlice(unsafe_from_utf8=Span(raw)))
     return t^

@@ -405,9 +405,10 @@ def _first_missing(indices: List[Int], n: Int) -> Int:
 
 
 def _put_csr(slot: _SlotPtr, var m: TextCsr):
-    slot[].indptr = m.indptr^
-    slot[].indices = m.indices^
-    slot[].data = m.data^
+    # the arrays swapped in (AGENTS.md part 6: an owned field is transferred by a swap, the aggregate stays whole)
+    swap(slot[].indptr, m.indptr)
+    swap(slot[].indices, m.indices)
+    swap(slot[].data, m.data)
     slot[].shape[0] = Int64(m.rows)
     slot[].shape[1] = Int64(m.cols)
     slot[].dense = List[Float64]()

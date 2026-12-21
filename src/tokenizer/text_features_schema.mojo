@@ -507,7 +507,7 @@ def _records_json(k: Int, text: String, mut words: List[Float64], validate: Bool
     for i in range(len(b)):  # small-loop(the JSON text's bytes, once per call)
         raw.append(b[i])
     var doc = JsonDoc()
-    var root: Int
+    var root = -1
     try:
         root = json_parse(doc, raw)
     except:

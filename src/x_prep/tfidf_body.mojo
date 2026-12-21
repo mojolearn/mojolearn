@@ -191,16 +191,19 @@ def _device_rows[norm: Int, use_idf: Bool, sublinear: Bool](rows: Int, cols: Int
     var p_idx = _dev_i32(d_idx)
     var p_val = _dev_f32(d_val)
     var p_idf = _dev_f32(d_idf)
+    var d_out = ctx.enqueue_create_buffer[DType.float32](nnz)
+    var p_out = _dev_f32(d_out)
     var blocks = (rows + _TPB - 1) // _TPB
-    # the values are weighted in place on the device (src and dst one buffer: the row body allows it)
-    ctx.enqueue_function[tfidf_csr_kernel[norm, use_idf, sublinear]](p_ptr, p_idx, p_val, p_val, p_idf,
+    # the weighted values into their own buffer (part 6: one buffer is never passed twice to a launch)
+    ctx.enqueue_function[tfidf_csr_kernel[norm, use_idf, sublinear]](p_ptr, p_idx, p_val, p_out, p_idf,
                                                                     Int64(rows), grid_dim=blocks, block_dim=_TPB)
-    ctx.enqueue_copy(dst_ptr=_F32A(unsafe_from_address=dst), src_buf=d_val)
+    ctx.enqueue_copy(dst_ptr=_F32A(unsafe_from_address=dst), src_buf=d_out)
     ctx.synchronize()
     _ = d_ptr^
     _ = d_idx^
     _ = d_val^
     _ = d_idf^
+    _ = d_out^
 
 
 def _device_norm[use_idf: Bool, sublinear: Bool](rows: Int, cols: Int, indptr: Int, indices: Int, src: Int, dst: Int,
