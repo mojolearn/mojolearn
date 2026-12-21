@@ -51,7 +51,9 @@ from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
-from core.fn_entry_kit import FnResult, fn_array, fn_numbers, fn_word_int, fn_shape_text, FN_F32, FN_F64, FnIntPtr
+from core.fn_entry_kit import (
+    FnResult, FnArray, fn_array, fn_numbers, fn_word_int, fn_shape_text, FN_F32, FN_F64, FnIntPtr,
+)
 from decomposition.tridiag_fn_run import (
     TdRun, tdf_run_host, tdd_run_host, tdf_run_device, tdd_run_device, TD_SELECT_ALL, TD_SELECT_VALUE,
     TD_SELECT_INDEX,
@@ -182,9 +184,24 @@ def _finite64(x: Float64) -> Bool:
     return x == x and abs(x) <= Float64(1.7976931348623157e308)
 
 
+def _lent_array(a: FnIntPtr, q: FnIntPtr, address_slot: Int, rank_slot: Int, dtype_slot: Int) raises -> FnArray:
+    """`fn_array`, and (audit w530-t8a) a required array lent EMPTY with a NULL address (core/function_call.mojo
+    `FunctionView.given`: an empty array is given and its data may be NULL) keeps the rank and extents the request's
+    words hold, so d = [4.0] with e = [] is SciPy's 1 x 1 problem and not a rank-0 e. Once per array per call."""
+    var arr = fn_array(a, q, address_slot, rank_slot, dtype_slot)
+    if arr.address == 0:
+        var rank = q[rank_slot]
+        if rank >= 1 and rank <= 8:
+            var dims = List[Int]()
+            for k in range(rank):  # small-loop(the array's axes: at most 8)
+                dims.append(q[rank_slot + 1 + k])
+            return FnArray(0, q[dtype_slot], dims^)
+    return arr^
+
+
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, result: Int) raises:
-    var da = fn_array(a, q, _A_D, _Q_D_RANK, _Q_D_DTYPE)
-    var ea = fn_array(a, q, _A_E, _Q_E_RANK, _Q_E_DTYPE)
+    var da = _lent_array(a, q, _A_D, _Q_D_RANK, _Q_D_DTYPE)
+    var ea = _lent_array(a, q, _A_E, _Q_E_RANK, _Q_E_DTYPE)
     var f64 = da.dtype == FN_F64 or ea.dtype == FN_F64
     # _apply_over_batch: the core is each array's last axis; the leading extents are its batch
     var dbatch = List[Int]()
