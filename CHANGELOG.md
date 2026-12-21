@@ -74,7 +74,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   Hurwitz zeta function with `q`) and `polygamma(n, x)`, float32 and float64, on the CPU and every GPU, the same bits
   on each, with SciPy's limits (+inf at the poles, NaN for a fractional or negative order). They share one summation
   with the gradient of `digamma` in the autograd sessions, whose float32 trigamma now also has values below 0 (it
-  gave NaN there) and changes in its last bits.
+  gave NaN there) and changes in its last bits. The float32 `gammaln` and `digamma` between -1/2 and 0 now take the
+  fraction of their reflection exactly and change there.
 - **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
   `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
   `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
