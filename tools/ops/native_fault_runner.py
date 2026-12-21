@@ -651,6 +651,16 @@ def run(listings, column, rows_filter, jobs, out, lib_dir=None, whole_core=False
     if not rows and not arms and not no_lane:
         raise Fail(f"no {column} row or arm selected")
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if arms:
+        # lane w598 (2026-12-21): verify refuses a whole selection that holds one unknown test, so the clean run would
+        # write no document and prove no arm; the static check (its LANENAME part) is asked once, before any build.
+        # Unknown names are refused here, never dropped: an arm whose test does not exist cannot fail.
+        sys.path.insert(0, str(ROOT / "tools"))
+        import sabotage_patches_apply_check as sabpatch
+        problems, _counts = sabpatch.lane_name_problems(ROOT, head)
+        if problems:
+            raise Fail(f"{len(problems)} verify test name(s) of the arms are no verify test at {head[:12]} (first: "
+                       f"{problems[0]}); run tools/sabotage_patches_apply_check.py and fix the tables")
     for arm, patch in no_lane:
         print(f"FAULT NO-LANE {arm} {patch}", flush=True)
     verdicts = {}
