@@ -319,7 +319,8 @@ _LIST_HELPERS = ("_f64", "_i64", "_ints", "_shape", "_texts")
 _VALUE_KINDS = {"SCHEMA_VALUE_INT": "int", "SCHEMA_VALUE_FLOAT": "float", "SCHEMA_VALUE_BOOL": "bool",
                 "SCHEMA_VALUE_TEXT": "text", "SCHEMA_VALUE_NONE": "none", "SCHEMA_VALUE_ARRAY": "array"}
 _VALUE_BUILDERS = {"_integers_value": "integers", "_texts_value": "texts", "_dict_value": "dict",
-                   "_tree_value": "tree", "schema_bytes_value_hex": "bytes"}
+                   "_tree_value": "tree", "schema_bytes_value_hex": "bytes",
+                   "_shaped_value": "shaped"}   # lane w560: (float64 views, exact integers, shape, dtype)
 _RECORDS = ("VerifyCall", "VerifyMake", "VerifyGrid")
 
 
@@ -386,6 +387,8 @@ def _typed(node):
             parts = [_plain(a) for a in args]
             if name in ("_dict_value", "_tree_value"):
                 parts[1] = [float(x) for x in parts[1]]
+            if name == "_shaped_value":
+                parts[0] = [float(x) for x in parts[0]]
             return (_VALUE_BUILDERS[name],) + tuple(parts)
         if name == "VerifyArray":
             hexed = args[3].args[0].args[0].value  # verify_hex_bytes(String("<hex>"))

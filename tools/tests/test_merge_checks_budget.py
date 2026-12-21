@@ -18,7 +18,7 @@ def test_the_budget_check_is_wired_in_the_four_places_a_merge_check_needs():
     names = re.search(r"^names=\(([^)]*)\)$", SCRIPT, re.M).group(1).split()
     assert "budget" in names and len(names) == len(set(names))
     assert "        budget) echo tools/ops/core_reach.py ;;\n" in SCRIPT                      # script_of: absent or run
-    assert "        budget) python3 tools/ops/core_reach.py --budget check ;;\n" in SCRIPT    # run_one: the command
+    assert "        budget) python3 tools/ops/capi_split.py check && python3 tools/ops/core_reach.py --budget check ;;\n" in SCRIPT    # run_one: the command
     assert "        budget) count=$(grep -c '^BUDGET ' \"$log\") ;;\n" in SCRIPT              # the count of its line
     assert (ROOT / "tools" / "ops" / "core_reach.py").is_file() and (ROOT / core_reach.BUDGET).is_file()
     # every name of the list has its script and its command (a name without them would print "absent" for ever)

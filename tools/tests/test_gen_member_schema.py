@@ -1626,7 +1626,7 @@ def test_w560_rank_and_dtype_words():
                     (dict(lst, flat_matrix=True), "flat_matrix takes true, on a count_tail row")):
         assert any(want in x for x in problems(est([p]))), (want, problems(est([p])))
     flat = param("holidays", type="number_list", value="array|list|None", default=None, pack={"count_tail": 1},
-                 items="number", flat_matrix=True)
+                 flat_matrix=True)   # as forecast_x.json's row: an array-or-list param states no items
     assert problems(est([flat])) == []
     assert "p0.flat_matrix = True" in emitted(est([flat]))
 
