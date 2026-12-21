@@ -2206,7 +2206,7 @@ def leaf_kernel[
             var lscale = objective.Scales().label_scale
             var qn = Int64(_quantize(lab32 * wgt, lscale))
             var rf = lab32 * lscale
-            if rf > Float32(2147483647.0) or rf < Float32(-2147483647.0):
+            if rf > Float32(2147483520.0) or rf < Float32(-2147483520.0):
                 m_bad = Int32(1)
             else:
                 m_q += qn
