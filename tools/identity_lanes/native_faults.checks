@@ -1851,12 +1851,13 @@ checks/native_tests/umap_neighbors_graph_check.mojo	umap/sabotage/c_graph_knn_de
 # coverage-c-hdbscan-mst-from-is-to: hdbscan/hdbscan_member.mojo `_mst_table` writes each edge's `to` row in its `from`
 # column (every column); HDBSCAN.minimum_spanning_tree_ (lane identity.x-cluster-hdbscan-epsilon, gen_min_span_tree)
 capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_from_is_to.patch	# column: cpu
-# coverage-c-hdbscan-mst-host-from-is-to: hdbscan/host/hdbscan_host_oracle.mojo hdbh_fit copies the `hi` rows as the
-# `from` rows (CPU column); the same lane
-capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_host_from_is_to.patch	# column: cpu
-# coverage-c-hdbscan-mst-device-from-is-to: hdbscan/impl/runner.mojo fit_hdbscan downloads mst_cols as the `from` rows
-# (GPU column); the same lane on a GPU library
-capi/tests/verify_lane_faults.mojo	hdbscan/sabotage/c_mst_device_from_is_to.patch	# column: gpu
+# faults-hdbscan-mst-host-from-is-to: hdbscan/host/hdbscan_host_oracle.mojo hdbh_fit copies the `hi` rows as the
+# `from` rows (CPU column); caught by test_fixtures of checks/native_tests/hdbscan_native.mojo (`_mst_oracle`, the two
+# chains' tree worked by hand)
+checks/native_tests/hdbscan_native.mojo	hdbscan/sabotage/c_mst_host_from_is_to.patch
+# faults-hdbscan-mst-device-from-is-to: hdbscan/impl/runner.mojo fit_hdbscan downloads mst_cols as the `from` rows
+# (GPU column); caught by the same check on a GPU column (its device fixture)
+checks/native_tests/hdbscan_native.mojo	hdbscan/sabotage/c_mst_device_from_is_to.patch
 # coverage-c-pca-factor-rows-doubled: x_decomp/fa_owner.mojo pca_factor_query_run doubles every factor row (every
 # column: one body for PCA and IncrementalPCA); IncrementalPCA.get_covariance / get_precision (lanes
 # identity.x-decomp-ipca.covariance / .precision: their hand-derived answers move by 4x) and PCA's (identity.pca-whiten)
