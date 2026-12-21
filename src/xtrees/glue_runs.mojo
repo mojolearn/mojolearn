@@ -42,10 +42,10 @@ from xtrees.glue_abi import (
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_TREE_SHAP_CACHE_VALUES,
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
-    XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
+    XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH, XT_FOREST_LOG_PROBA,
 )
-from ensemble.forest_auxiliary_device import forest_auxiliary_device, forest_decision_path_device
-from ensemble.forest_auxiliary_units import forest_auxiliary_host, forest_decision_path_host
+from ensemble.forest_auxiliary_device import forest_auxiliary_device, forest_decision_path_device, forest_log_proba_device
+from ensemble.forest_auxiliary_units import forest_auxiliary_host, forest_decision_path_host, forest_log_proba_host
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.tree_import_shap_device import (
@@ -234,6 +234,20 @@ def forest_decision_path_run(c: XtCall) raises -> Int:
         else:
             forest_decision_path_host(addresses, _a(c, 6), _a(c, 5), n, d, trees, outputs, _i(c, 4) != 0, phase,
                                       _a(c, 7), _a(c, 8))
+    return n
+
+
+def forest_log_proba_run(c: XtCall) raises -> Int:
+    """XT_FOREST_LOG_PROBA (lane w520-s4a): predict_log_proba's log of n float64 probabilities in place, on the glue's
+    device or the host column (`XTREES_DEVICE_OPS`), one soft binary64 body. Answers n."""
+    _need(c, 1, "x_trees_forest_log_proba")
+    if c.n_addrs != 1:
+        raise Error("forest log_proba requires one buffer address")
+    var n = _api_count(_i(c, 0), "x_trees_forest_log_proba")
+    comptime if XTREES_DEVICE_OPS:
+        forest_log_proba_device(_a(c, 0), n)
+    else:
+        forest_log_proba_host(_a(c, 0), n)
     return n
 
 
@@ -2203,6 +2217,8 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return forest_auxiliary_run(c)
     if op == XT_FOREST_DECISION_PATH:
         return forest_decision_path_run(c)
+    if op == XT_FOREST_LOG_PROBA:
+        return forest_log_proba_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 

@@ -334,6 +334,7 @@ from core.member_admit_words import FM_HEAD
 from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_importance_body import forest_importances_from_gains
+from ensemble.forest_auxiliary_units import forest_log_word
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -10020,11 +10021,11 @@ def _log_proba_meta(slot: _SlotPtr, call: _CallPtr) raises:
         if wide:
             var p = _F64P(unsafe_from_address=at)
             for i in range(lo, hi):  # native data loop (one host task's values)
-                p[i] = log(p[i])
+                p[i] = forest_log_word(p[i])  # (lane w520-s4a) soft binary64: every CPU the same words
         else:
             var q = _F32P(unsafe_from_address=at)
             for i in range(lo, hi):  # native data loop (one host task's values)
-                q[i] = log(q[i])
+                q[i] = Float32(forest_log_word(Float64(q[i])))
 
     host_parallelize(task, tasks)
 

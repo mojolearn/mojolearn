@@ -7,6 +7,7 @@ Outputs are row-major. A zero output address requests no allocation/write.
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div
 from core.host_parallel import host_parallelize
+from core.soft_f64 import sf64_log
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
@@ -187,3 +188,26 @@ def forest_decision_path_host(forest: List[Int], parent: Int, x: Int, rows: Int,
         for r in range(rows):  # native data loop (the running sum of the row counts: serial by nature)
             row_starts[r + 1] += row_starts[r]
     _ = len(leaves)
+
+
+# ---- PREDICT_LOG_PROBA (lane w520-s4a): the natural log of a classifier's float64 probabilities, in soft binary64
+# (core/soft_f64.mojo `sf64_log`: integer arithmetic, so every vendor, Apple's included, and every CPU write the same
+# words; log 0 is -inf). The device (`forest_log_proba_device`) and the host column call this body.
+
+
+@always_inline
+def forest_log_word(p: Float64) -> Float64:
+    return bitcast[DType.float64](sf64_log(bitcast[DType.uint64](p)))
+
+
+def forest_log_proba_host(buf: Int, n: Int):
+    """In place over n float64 words, contiguous ranges across the host workers."""
+    var values = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=buf)
+    var tasks = host_predict_task_count_work(n, 64 * n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(unit: Int) {imm values, imm chunk, imm n}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's words)
+            values[i] = forest_log_word(values[i])
+
+    host_parallelize(task, tasks)

@@ -9,6 +9,7 @@ from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
 from ensemble.forest_auxiliary_units import (
     AuxI32, AuxF32, AuxI64, forest_auxiliary_row, forest_path_length, forest_path_write, FOREST_PATH_STARTS,
+    forest_log_word,
 )
 from core.device_fold import device_exclusive_scan_total
 
@@ -188,3 +189,24 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
     _ = bad^
     _ = counts^
     _ = dstarts^
+
+
+def _log_proba_kernel(values: MutPointer[Float64, MutAnyOrigin], n: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        values[i] = forest_log_word(values[i])
+
+
+def forest_log_proba_device(buf: Int, n: Int) raises:
+    """predict_log_proba's log on the glue's device (the units' PREDICT_LOG_PROBA body): the n float64 probabilities
+    uploaded once, logged, downloaded once into the caller's buffer. Nothing per word on the host."""
+    if n <= 0:
+        return
+    var ctx = process_ctx["MojolearnTreesT39AuxiliaryV1"]()
+    var d = ctx.enqueue_create_buffer[DType.float64](n)
+    var host = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=buf)
+    ctx.enqueue_copy(dst_buf=d, src_ptr=host)
+    ctx.enqueue_function[_log_proba_kernel](d.unsafe_ptr(), Int32(n), grid_dim=(n + 255) // 256, block_dim=256)
+    ctx.enqueue_copy(dst_ptr=host, src_buf=d)
+    ctx.synchronize()
+    _ = d^

@@ -193,7 +193,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal, MEMBER_PROBA_F32_EXACT,
 )
 from xtrees.ops import tree_shape
-from xtrees.glue_calls import xt_forest_auxiliary, xt_apply, xt_forest_decision_path
+from xtrees.glue_calls import xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
@@ -2867,23 +2867,20 @@ def _decision_path[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, 
     _ = len(parent)  # read by the glue through its address
 
 
-def _log_in_place(view: MemberMatrix, estimator: String) raises:
-    """predict_log_proba's logarithm (lane w520-s4, FM_QUERY_LOG_PROBA): the natural logarithm of every float64
-    probability of the dense host answer in place (-inf for an exact 0), the rows split over the host workers."""
+def _log_in_place(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """predict_log_proba's logarithm (FM_QUERY_LOG_PROBA): the soft binary64 log (log 0 is -inf) of every float64
+    probability of the dense answer, on the x_trees glue's device in place (XT_FOREST_LOG_PROBA; the host column runs
+    the same body), lane w520-s4a: was the host libm's log over the downloaded rows."""
+    var view = call[].dst
     if not view.dense_host(MEMBER_F64):
         raise Error("TypeError: a " + estimator + " member's predict_log_proba writes a dense host float64 buffer")
+    if not call[].route.has_third:
+        raise Error("NotImplementedError: mojolearn: this " + estimator + " member's route names no x_trees glue "
+            + "entry (predict_log_proba runs on the C library's route)")
     var count = view.rows * view.cols
     if count == 0:
         return
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var values = _F64P(unsafe_from_address=view.data)
-
-    def task(unit: Int) {imm values, imm chunk, imm count}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one host task's values)
-            values[i] = log(values[i])
-
-    host_parallelize(task, tasks)
+    _ = xt_forest_log_proba(call[].route.third, view.data, count)
 
 
 def _apply_dst(view: MemberMatrix, rows: Int, trees: Int, estimator: String) raises:
@@ -3080,7 +3077,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             and call[].block == FM_QUERY_LOG_PROBA):
         # predict_log_proba (lane w520-s4): predict_proba's own route, then the logarithm in place
         _predict(slot, call, True, estimator)
-        _log_in_place(call[].dst, estimator)
+        _log_in_place(call, estimator)
         return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call, estimator)

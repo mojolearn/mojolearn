@@ -31,6 +31,7 @@ from xtrees.glue_abi import (
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
+    XT_FOREST_LOG_PROBA,
 )
 
 
@@ -58,6 +59,14 @@ def xt_forest_decision_path(glue: EntryRef, offsets: Int, colid: Int, quesval: I
     var floats: Array[Float64, 6] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag),
                                      Float64(phase)]
     return xt_glue(glue, XT_FOREST_DECISION_PATH, addrs, ints, floats)
+
+
+def xt_forest_log_proba(glue: EntryRef, buf: Int, n: Int) raises -> Int:
+    """XT_FOREST_LOG_PROBA (lane w520-s4a): the log of n float64 probabilities in place on the glue's device."""
+    var addrs: Array[Int, 1] = [buf]
+    var ints: Array[Int, 1] = [n]
+    var floats: Array[Float64, 1] = [Float64(n)]
+    return xt_glue(glue, XT_FOREST_LOG_PROBA, addrs, ints, floats)
 
 
 def xt_fast_switches(glue: EntryRef) raises -> Int:

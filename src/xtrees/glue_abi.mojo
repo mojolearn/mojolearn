@@ -136,7 +136,10 @@ comptime XT_FOREST_AUXILIARY = 89
 # [offsets, colid, quesval, left_child, leaves, x, parent, starts, columns], ints [n, d, trees, outputs, rf_input, phase]
 # (phase 0 the int64 row starts, 1 the int64 node columns; xtrees/glue_runs.mojo `forest_decision_path_run`)
 comptime XT_FOREST_DECISION_PATH = 90
-comptime XT_OP_COUNT = 91
+# (lane w520-s4a) predict_log_proba's log of n float64 probabilities in place on the glue's device (or the host column):
+# addresses [buffer], ints [n] (xtrees/glue_runs.mojo `forest_log_proba_run`)
+comptime XT_FOREST_LOG_PROBA = 91
+comptime XT_OP_COUNT = 92
 
 
 struct XtCall(Copyable, Movable):
