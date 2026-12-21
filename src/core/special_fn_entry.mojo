@@ -199,10 +199,12 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
     for k in range(arity):  # small-loop(the function's arguments: at most 3)
         var arg = fn_array(a, q, k, _I_STRIDE * k, _I_STRIDE * k + 9)
         if not arg.given():
-            raise Error("RuntimeError: mojolearn.special." + _op_name(op) + ": argument " + String(k + 1) + " is not lent")
+            raise Error("RuntimeError: mojolearn.special." + _op_name(op) + ": argument " + String(k + 1)
+                + " is not lent")
         if arg.dtype != FN_F32 and arg.dtype != FN_F64:
-            raise Error("TypeError: mojolearn.special." + _op_name(op) + ": an argument of dtype code " + String(arg.dtype)
-                + " is not supported (the core casts every other numeric dtype to float64 before the call)")
+            raise Error("TypeError: mojolearn.special." + _op_name(op) + ": an argument of dtype code "
+                + String(arg.dtype) + " is not supported (the core casts every other numeric dtype to float64 before "
+                + "the call)")
         if arg.dtype == FN_F64:
             plan.f64 = True
         rank = max(rank, arg.rank())
