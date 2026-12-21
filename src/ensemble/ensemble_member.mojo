@@ -2829,7 +2829,14 @@ def _new(call: _CallPtr) raises:
                 raise Error("member ABI: a TransformedTargetRegressor member needs its regressor (and transformer), "
                             + "one mask each and its two words")
         elif _rfe_kind(kind):
-            if len(slot[].plans) != 1 or len(slot[].masks) != 1 or len(slot[].words) != META_RFE_WORDS:
+            # lane w550-a2: a selector on this kind carries its tail after the eleven words, and RFECV /
+            # SequentialFeatureSelector a second plan once their fit admitted it (the cross-validation carrier)
+            var mode = _rfe_mode(slot[].words)
+            var tailed = len(slot[].words) > META_RFE_WORDS and mode >= RFE_MODE_FROM_MODEL and mode <= RFE_MODE_SEQUENTIAL
+            var plans = len(slot[].plans)
+            var plans_ok = plans == 1 or (plans == 2 and (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL))
+            if (not plans_ok or len(slot[].masks) != plans
+                    or (len(slot[].words) != META_RFE_WORDS and not tailed)):
                 raise Error("member ABI: an RFE member needs its one estimator, its mask and its "
                             + String(META_RFE_WORDS) + " settings words")
             slot[].base_plans = slot[].plans.copy()
@@ -9289,7 +9296,7 @@ def _outputs(call: _CallPtr) raises:
             return
         if _rfe_kind(kind):
             var entry_words = _plan_words(Int(words[1]))
-            if len(entry_words) != META_RFE_WORDS:
+            if len(entry_words) < META_RFE_WORDS:  # (lane w550-a2: a selector's tail follows the eleven)
                 raise Error("member ABI: an RFE member needs its " + String(META_RFE_WORDS) + " settings words")
             _outputs_rfe(call, _plan_first(Int(words[1])), entry_words,
                          call[].classes if kind == META_RFE_CLASSIFIER else 0)
