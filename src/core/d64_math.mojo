@@ -60,6 +60,8 @@ comptime _L1680 = UInt64(0xBF43813813813814)   # -1 / 1680
 comptime _L1260 = UInt64(0x3F4A01A01A01A01A)   # 1 / 1260
 comptime _L360 = UInt64(0xBF66C16C16C16C17)    # -1 / 360
 comptime _L12 = UInt64(0x3FB5555555555555)     # 1 / 12
+#: log(2 pi) / 2, the correctly rounded word (lane w530-t1a: was 0.5 dlog(2 pi), one logarithm in every call)
+comptime _HALF_LOG_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
 
 #: I0's stopping fraction 2^-54
 comptime _I0_STOP = UInt64(0x3C90000000000000)
@@ -190,7 +192,9 @@ def dasinh(y: D64) -> D64:
 
 @always_inline
 def dlgamma(x_in: D64) -> D64:
-    """log Gamma(x) for x > 0 (signal/changepoint.mojo `lgamma64`)."""
+    """log Gamma(x) for x > 0 (signal/changepoint.mojo `lgamma64`): the shift to 15 as one product, Stirling's series
+    to x^-13, log(2 pi) / 2 a constant word (lane w530-t1a, bits change: was computed by a logarithm in every call). The
+    one float64 log-gamma of the product (core/special_d64.mojo `sd_gammaln` for x > 0)."""
     var x = x_in
     var prod = D64_ONE
     while dlt(x, D64_FIFTEEN):  # small-loop(at most 15 shifts)
@@ -206,7 +210,7 @@ def dlgamma(x_in: D64) -> D64:
     series = dadd(dmul(series, r2), _L360)
     series = dadd(dmul(series, r2), _L12)
     series = dmul(series, r)
-    var half_log_2pi = dmul(D64_HALF, dlog(dmul(D64_TWO, D64_PI)))
+    var half_log_2pi = _HALF_LOG_2PI
     var stirling = dadd(dadd(dsub(dmul(dsub(x, D64_HALF), dlog(x)), x), half_log_2pi), series)
     return dsub(stirling, dlog(prod))
 
