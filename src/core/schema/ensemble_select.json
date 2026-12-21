@@ -120,6 +120,321 @@
       ]
     },
     {
+      "name": "SelectFromModel",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 sklearn/feature_selection/_from_model.py): THE RFE KIND's body with the mode RFE_MODE_FROM_MODEL (ensemble/ensemble_member.mojo META_RFE_P0 note, x_prep/prep_select_run.mojo `_from_model_run`): no elimination round, the estimator's one fit on every column is estimator_, its importances (the RFE rounds' own source, block and getter) normed over a coefficient block's rows and cut by x_prep/select_rule.mojo (threshold, max_features). The admission (model_selection/meta_admit_select.mojo `_selector_tail`) resolves threshold None by the estimator (1e-5 for an l1-penalized one, else 'mean') and keeps a refusal of a threshold string or of prefit=True for the fit.",
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}], "refs": {"estimator": 0}, "call": {"method": "transform"}},
+      "kind": 14,
+      "role": "transformer",
+      "doc": "Meta-transformer that keeps the features whose importance in a fitted estimator reaches a threshold.",
+      "signature": ["estimator", "*", "threshold", "prefit", "norm_order", "max_features", "importance_getter", "device"],
+      "words": 1,
+      "fixed": {"0": 14.0},
+      "params": [
+        {
+          "name": "estimator", "type": "estimator", "default": null, "required": true,
+          "fitted": "clone",
+          "kind_texts": ["TypeError: mojolearn: SelectFromModel requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SelectFromModel requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SelectFromModel requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SelectFromModel requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SelectFromModel requires a mojolearn estimator; got {type}"],
+          "enum_text": "TypeError: mojolearn: SelectFromModel requires a mojolearn estimator; got {type}",
+          "stage": "fit", "value": "estimator",
+          "doc": "A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``; a clone of it is fitted on every column."
+        },
+        {
+          "name": "threshold", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "float|str|None",
+          "note": "read by the admission (`_selector_tail`, `_threshold_words`): a number, 'mean', 'median' or '<scale>*mean' / '<scale>*median'; another text is refused at the fit in scikit-learn's words.",
+          "doc": "Features whose importance is at least the threshold are kept: a number, ``'mean'`` or ``'median'`` of the importances, or a scaled one such as ``'1.25*mean'``. None uses 1e-5 for an l1-penalized estimator (a Lasso, penalty 'l1', l1_ratio 1) and ``'mean'`` otherwise."
+        },
+        {
+          "name": "prefit", "type": "truthy", "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; only False is supported (the selector fits a clone of the estimator), True is refused at the fit in words."
+        },
+        {
+          "name": "norm_order", "type": "ignored", "default": 1,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|float",
+          "note": "checked by the admission (`_selector_tail`): an int <= -1 or >= 1, or +-inf, in scikit-learn's words otherwise.",
+          "doc": "Order of the norm over the rows of a coefficient block with one row per class or output (1: the sum of absolute values; ``numpy.inf``: the largest). A vector of importances is used by its absolute values."
+        },
+        {
+          "name": "max_features", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None",
+          "note": "checked by the admission (`_selector_tail`): None or an int >= 0 (a callable has no C form: refused), in scikit-learn's words otherwise.",
+          "doc": "The most features to keep: the ones with the largest importances, ties in input order; None keeps every feature that reaches the threshold."
+        },
+        {
+          "name": "importance_getter", "type": "ignored", "default": "auto",
+          "kind_texts": ["mojolearn: SelectFromModel importance_getter must be 'auto' or a str", "mojolearn: SelectFromModel importance_getter must be 'auto' or a str", "mojolearn: SelectFromModel importance_getter must be 'auto' or a str", "", "mojolearn: SelectFromModel importance_getter must be 'auto' or a str"],
+          "stage": "fit", "value": "str",
+          "doc": "``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead. A callable is refused: name the attribute."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self",
+         "fit_keywords_of": "estimator",
+         "params": [
+           {"name": "feature_importances", "type": "truthy", "default": false,
+            "pack": {"option": 0},
+            "kind_texts": ["feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request"],
+            "stage": "fit_xy", "value": "bool",
+            "note": "RFE's fit option word 0 (the RFE kind's forwarded fit keywords follow it): the one fit always computes the importances it selects by",
+            "doc": "Accepted for a forest estimator; its importances are always computed, since the selection reads them."}
+         ],
+         "doc": "Fit a clone of the estimator on X and y (sample_weight and the estimator's fit keywords passed to its fit), then keep the features whose importance (coef_ or feature_importances_, normed over a coefficient block's rows) reaches threshold_, at most max_features of them. Returns the selector. Raises ValueError without y."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+         "doc": "Keep the selected columns of X: a float32 array of shape (n_samples, n_kept), in their order (n_samples x 0 when none is kept). Raises NotFittedError before fit and ValueError for another feature count."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]",
+         "doc": "Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F32[n,k]",
+         "fit_keywords_of": "estimator",
+         "params": [
+           {"name": "feature_importances", "type": "truthy", "default": false,
+            "pack": {"option": 0},
+            "kind_texts": ["feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request"],
+            "stage": "fit_xy", "value": "bool",
+            "doc": "Accepted for a forest estimator; its importances are always computed."}
+         ],
+         "doc": "Fit as fit does and return the kept columns of the training X, as transform gives them."},
+        {"name": "get_support", "op": "PREDICT", "query": 0, "inputs": [], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "block": "FAMILY+21", "doc": "Mask of the selected features (bool)."}],
+         "python_flags": {"flags": [{"name": "indices", "method": "get_support_indices", "returns": ["indices"]}]},
+         "doc": "Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit."},
+        {"name": "get_support_indices", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+22", "positions": true, "doc": "Indices of the selected features, ascending."}],
+         "doc": "The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit."},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "n_features_in_", "block": "FAMILY+17"}, "doc": "The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the kept columns, in order, as an array of str.", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names; None uses x0, x1, ...; their number must equal n_features_in_."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "block": "FAMILY+8", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "threshold_", "block": "FAMILY+26", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The threshold the selection used."},
+        {"name": "estimator_", "result": true, "note": "a RESULT, as RFE's: mojolearn_estimator_result(state, 'estimator_') hands a NEW state handle of the estimator fitted on every column (ensemble/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The estimator fitted on every column, whose importances the selection reads."},
+        {"name": "_support_mask", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "Numeric mode at fit time; transform runs in the same mode."}
+      ]
+    },
+    {
+      "name": "RFECV",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 sklearn/feature_selection/_rfe.py RFECV): THE RFE KIND with the mode RFE_MODE_CV (ensemble/ensemble_member.mojo `_fit_rfecv`): the folds and the scores are the search kind's (a GridSearchCV carrier over the estimator with cv and scoring, refit=False, admitted at each fit: ensemble/meta_admit_named.mojo `_selector_renew`), the eliminations RFE's body on each fold's training rows, then RFE at the chosen count on every row. No cross-validation loop of its own.",
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}], "construct": {"cv": 2}, "refs": {"estimator": 0}, "call": {"method": "predict"}},
+      "kind": 14,
+      "role": "transformer",
+      "doc": "Recursive feature elimination with the number of features chosen by cross-validation.",
+      "signature": ["estimator", "*", "step", "min_features_to_select", "cv", "scoring", "verbose", "n_jobs", "importance_getter", "device"],
+      "words": 1,
+      "fixed": {"0": 14.0},
+      "params": [
+        {
+          "name": "estimator", "type": "estimator", "default": null, "required": true,
+          "fitted": "clone",
+          "kind_texts": ["TypeError: mojolearn: RFECV requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFECV requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFECV requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFECV requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFECV requires a mojolearn estimator; got {type}"],
+          "enum_text": "TypeError: mojolearn: RFECV requires a mojolearn estimator; got {type}",
+          "stage": "fit", "value": "estimator",
+          "doc": "A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``."
+        },
+        {
+          "name": "step", "type": "ignored", "default": 1,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|float",
+          "note": "RFE's step (`rfe_count_words`, its refusals at the fit).",
+          "doc": "Number of features removed per iteration, or a fraction of the features when a float in ``(0, 1)``. Must be greater than 0."
+        },
+        {
+          "name": "min_features_to_select", "type": "number", "default": 1,
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: The 'min_features_to_select' parameter of RFECV must be an int in the range (0, inf). Got {repr} instead."},
+          "kind_texts": ["", "ValueError: The 'min_features_to_select' parameter of RFECV must be an int in the range (0, inf). Got {repr} instead.", "", "ValueError: The 'min_features_to_select' parameter of RFECV must be an int in the range (0, inf). Got {repr} instead.", "ValueError: The 'min_features_to_select' parameter of RFECV must be an int in the range (0, inf). Got {repr} instead."],
+          "stage": "fit", "value": "int",
+          "doc": "The fewest features the elimination keeps; more than n_features keeps every feature."
+        },
+        {
+          "name": "cv", "type": "cv", "default": null,
+          "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""],
+          "stage": "fit", "value": "int|None|estimator",
+          "doc": "None for five folds (stratified for a classifier), an int fold count, or a splitter made by name (KFold, StratifiedKFold, ...)."
+        },
+        {
+          "name": "scoring", "type": "scorer", "default": null,
+          "kind_texts": ["TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "", ""],
+          "stage": "fit", "value": "str|None|estimator",
+          "doc": "A scorer name from get_scorer_names (or a make_scorer specification), or None for the estimator's own score. A Python callable is refused: name a scorer."
+        },
+        {
+          "name": "verbose", "type": "ignored", "default": 0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int",
+          "doc": "Accepted for scikit-learn compatibility."
+        },
+        {
+          "name": "n_jobs", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "The most fits that run at once in each cross-validation: None or -1 every core. The results do not depend on it."
+        },
+        {
+          "name": "importance_getter", "type": "ignored", "default": "auto",
+          "kind_texts": ["mojolearn: RFECV importance_getter must be 'auto' or a str", "mojolearn: RFECV importance_getter must be 'auto' or a str", "mojolearn: RFECV importance_getter must be 'auto' or a str", "", "mojolearn: RFECV importance_getter must be 'auto' or a str"],
+          "stage": "fit", "value": "str",
+          "doc": "``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead (they are squared). A callable is refused: name the attribute."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self",
+         "fit_keywords_of": "estimator",
+         "params": [
+           {"name": "feature_importances", "type": "truthy", "default": false,
+            "pack": {"option": 0},
+            "kind_texts": ["feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request"],
+            "stage": "fit_xy", "value": "bool",
+            "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."}
+         ],
+         "doc": "Choose the number of features by cross-validation and select them: on each fold's training rows the features are eliminated as RFE does down to min_features_to_select, each step's estimator scored on the fold's test rows; the number whose scores sum highest (the fewest among ties) is then selected by RFE on every row (support_, ranking_, estimator_). Returns the selector. Raises ValueError without y."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "member_dtype": true,
+         "doc": "The final estimator's predict on the kept columns of X. Returns its predictions in its dtype, class labels for a classifier. Raises NotFittedError before fit."},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "answer_kind": "probability_parts", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "member_dtype": true,
+         "doc": "The final estimator's predict_proba on the kept columns of X. Needs an estimator that has predict_proba."},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "size_as": "predict_proba", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "member_dtype": true,
+         "doc": "The natural log of the final estimator's predict_proba on the kept columns of X."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]",
+         "doc": "Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "member_dtype": true,
+         "doc": "The final estimator's decision_function on the kept columns of X. Needs an estimator that has decision_function."},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "score": "member",
+         "doc": "The final estimator's score on the kept columns of X and on y. Returns a float."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+         "doc": "Keep the selected columns of X: a float32 array of shape (n_samples, n_features_). Raises NotFittedError before fit and ValueError for another feature count."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F32[n,k]",
+         "fit_keywords_of": "estimator",
+         "params": [
+           {"name": "feature_importances", "type": "truthy", "default": false,
+            "pack": {"option": 0},
+            "kind_texts": ["feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request"],
+            "stage": "fit_xy", "value": "bool",
+            "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."}
+         ],
+         "doc": "Fit as fit does and return the kept columns of the training X, as transform gives them."},
+        {"name": "get_support", "op": "PREDICT", "query": 0, "inputs": [], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "block": "FAMILY+21", "doc": "Mask of the selected features (bool)."}],
+         "python_flags": {"flags": [{"name": "indices", "method": "get_support_indices", "returns": ["indices"]}]},
+         "doc": "Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit."},
+        {"name": "get_support_indices", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+22", "positions": true, "doc": "Indices of the selected features, ascending."}],
+         "doc": "The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit."},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "support_", "axis": 0, "kind": "masked"}, "doc": "The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the columns support_ keeps, in order, as an array of str.", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names; None uses x0, x1, ...; their number must equal n_features_in_."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "block": "FAMILY+8", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of the final estimator (an RFECV over a classifier only)."},
+        {"name": "n_features_", "block": "FAMILY+8", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of features the cross-validation chose."},
+        {"name": "support_", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "as": "BOOL", "doc": "Mask of selected features."},
+        {"name": "ranking_", "block": "FAMILY+18", "shape": "[d]", "dtype": "F32", "as": "I64", "doc": "Rank of each feature in the final elimination; selected features have rank 1."},
+        {"name": "estimator_", "result": true, "note": "a RESULT, as RFE's (ensemble/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "Estimator fitted on the selected features."},
+        {"name": "cv_results_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'cv_results_') answers float64 fields mean_test_score, std_test_score, split<i>_test_score and the int64 field n_features, over the feature counts in ascending order (ensemble/meta_admit_result.mojo `_rfecv_results`, from META_BLOCK_RFE_TAIL)", "shape": "scalar", "dtype": "F64", "doc": "The cross-validation scores of each number of features: mean_test_score, std_test_score, split0_test_score, ... and n_features."},
+        {"name": "_cv_table", "block": "FAMILY+26", "shape": "[k]", "dtype": "F64", "note": "the cross-validation table cv_results_ is read from, by name only, so the state's digest hashes it", "doc": "The folds, the feature counts, each fold's scores, their means and deviations."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "Numeric mode at fit time; transform runs in the same mode."}
+      ]
+    },
+    {
+      "name": "SequentialFeatureSelector",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 sklearn/feature_selection/_sequential.py): THE RFE KIND with the mode RFE_MODE_SEQUENTIAL (ensemble/ensemble_member.mojo `_fit_sequential`): each greedy step scores every candidate column set by the search kind's cross-validation (a GridSearchCV carrier over the estimator with cv and scoring, refit=False, admitted at each fit: ensemble/meta_admit_named.mojo `_selector_renew`; one carrier fit per candidate, cross_val_score's body); it keeps no estimator. No cross-validation loop of its own.",
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}], "construct": {"n_features_to_select": 1, "cv": 2}, "refs": {"estimator": 0}, "call": {"method": "transform"}},
+      "kind": 14,
+      "role": "transformer",
+      "doc": "Feature selector that adds (or removes) features one at a time, each chosen by the cross-validated score.",
+      "signature": ["estimator", "*", "n_features_to_select", "tol", "direction", "scoring", "cv", "n_jobs", "device"],
+      "words": 1,
+      "fixed": {"0": 14.0},
+      "params": [
+        {
+          "name": "estimator", "type": "estimator", "default": null, "required": true,
+          "fitted": "clone",
+          "kind_texts": ["TypeError: mojolearn: SequentialFeatureSelector requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SequentialFeatureSelector requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SequentialFeatureSelector requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SequentialFeatureSelector requires a mojolearn estimator; got {type}", "TypeError: mojolearn: SequentialFeatureSelector requires a mojolearn estimator; got {type}"],
+          "enum_text": "TypeError: mojolearn: SequentialFeatureSelector requires a mojolearn estimator; got {type}",
+          "stage": "fit", "value": "estimator",
+          "doc": "A Mojolearn estimator, cross-validated on each candidate set of columns (it needs no coef_ or feature_importances_)."
+        },
+        {
+          "name": "n_features_to_select", "type": "ignored", "default": "auto",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "str|int|float",
+          "note": "checked by the admission (`_selector_tail`) in scikit-learn's words: 'auto', a float in (0, 1] or an int > 0 (and < n_features at the fit).",
+          "doc": "``'auto'`` (n_features - 1 candidates with tol, else half of the features), an int count (less than n_features), or a fraction of the features in ``(0, 1]``."
+        },
+        {
+          "name": "tol", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "float|None",
+          "note": "checked by the admission (`_selector_tail`): None or a finite number; a negative tol is refused at the fit for direction='forward' in scikit-learn's words.",
+          "doc": "With n_features_to_select='auto', the steps stop when the best score gains less than tol. Negative values are allowed only with direction='backward'."
+        },
+        {
+          "name": "direction", "type": "ignored", "default": "forward",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "str",
+          "note": "checked by the admission (`_selector_tail`) in scikit-learn's words.",
+          "doc": "``'forward'`` adds the best feature at each step; ``'backward'`` removes the feature whose removal scores best."
+        },
+        {
+          "name": "scoring", "type": "scorer", "default": null,
+          "kind_texts": ["TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "TypeError: mojolearn core C API: {estimator}'s scoring is a scorer name or None, got {repr}", "", ""],
+          "stage": "fit", "value": "str|None|estimator",
+          "doc": "A scorer name from get_scorer_names (or a make_scorer specification), or None for the estimator's own score. A Python callable is refused: name a scorer."
+        },
+        {
+          "name": "cv", "type": "cv", "default": 5,
+          "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""],
+          "stage": "fit", "value": "int|None|estimator",
+          "doc": "An int fold count (stratified for a classifier), None for five folds, or a splitter made by name (KFold, StratifiedKFold, ...)."
+        },
+        {
+          "name": "n_jobs", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "The most fits that run at once in each cross-validation: None or -1 every core. The results do not depend on it."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self",
+         "doc": "Select features greedily: at each step every feature not yet chosen is tried, the candidate set cross-validated with cv and scoring, and the feature with the best mean score chosen (forward: added; backward: removed), until n_features_to_select are kept or, with 'auto' and tol, the gain drops below tol. Returns the selector. Raises ValueError without y."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+         "doc": "Keep the selected columns of X: a float32 array of shape (n_samples, n_features_to_select_). Raises NotFittedError before fit and ValueError for another feature count."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]",
+         "doc": "Put the kept columns of X back in their places among the n_features_in_ columns, every removed column zero; float32."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]",
+         "doc": "Fit as fit does and return the kept columns of the training X, as transform gives them."},
+        {"name": "get_support", "op": "PREDICT", "query": 0, "inputs": [], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "block": "FAMILY+21", "doc": "Mask of the selected features (bool)."}],
+         "python_flags": {"flags": [{"name": "indices", "method": "get_support_indices", "returns": ["indices"]}]},
+         "doc": "Which input columns the selection keeps: a bool vector of n_features_in_ values; with indices=True, the kept columns' positions, ascending. Raises NotFittedError before fit."},
+        {"name": "get_support_indices", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+22", "positions": true, "doc": "Indices of the selected features, ascending."}],
+         "doc": "The positions of the kept input columns, ascending, as an int64 vector (get_support(indices=True)). Raises NotFittedError before fit."},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "support_", "axis": 0, "kind": "masked"}, "doc": "The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the columns support_ keeps, in order, as an array of str.", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names; None uses x0, x1, ...; their number must equal n_features_in_."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "block": "FAMILY+8", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_features_to_select_", "block": "FAMILY+26", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of features selected."},
+        {"name": "support_", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "as": "BOOL", "doc": "Mask of selected features."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "Numeric mode at fit time; transform runs in the same mode."}
+      ]
+    },
+    {
       "name": "IterativeImputer", "sklearn_tags": {"input_tags.allow_nan": true},
       "conformance_verify": {"make": [{"estimator": "Ridge"}], "construct": {"max_iter": 3, "random_state": 0}, "refs": {"estimator": 0}},
       "kind": 16,

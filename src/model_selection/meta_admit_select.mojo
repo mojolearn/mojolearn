@@ -66,6 +66,7 @@ from core.member_families import (
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
 from core.member_schema import schema_words_staged_on  # lane w73a-devices: the construction's own device word
+from core.member_schema import schema_repr  # lane w550-a2: the selectors' refusals' {repr}
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
@@ -648,13 +649,36 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             words[2] = _number(t, 0.0)
         for i in range(3):  # small-loop(the threshold's three words)
             tail.append(words[i])
-        tail.append(_number(_given(e, keys, values, String("norm_order")), 1.0))
+        # scikit-learn's constraints: norm_order an int <= -1 or >= 1, or +-inf; max_features None or an int >= 0
+        var no = _given(e, keys, values, String("norm_order"))
+        var order = _number(no, 0.0)
+        var integral = no.kind == SCHEMA_VALUE_INT or no.kind == SCHEMA_VALUE_BOOL
+        if not ((integral and (order <= -1.0 or order >= 1.0)) or (no.kind == SCHEMA_VALUE_FLOAT and isinf(order))):
+            raise Error("ValueError: The 'norm_order' parameter of SelectFromModel must be an int in the range (-inf, -1], "
+                        + "an int in the range [1, inf) or a float among {inf, -inf}. Got " + schema_repr(no)
+                        + " instead.")
+        tail.append(order)
         var m = _given(e, keys, values, String("max_features"))
-        tail.append(-1.0 if m.kind == SCHEMA_VALUE_NONE else Float64(_py_int(m)))
+        if m.kind == SCHEMA_VALUE_NONE:
+            tail.append(-1.0)
+        elif (m.kind == SCHEMA_VALUE_INT or m.kind == SCHEMA_VALUE_BOOL) and m.integer >= 0:
+            tail.append(Float64(Int(m.integer)))
+        else:
+            raise Error("ValueError: The 'max_features' parameter of SelectFromModel must be an int in the range "
+                        + "[0, inf), a callable or None. Got " + schema_repr(m) + " instead.")
     elif mode == RFE_MODE_CV:
         tail.append(Float64(_py_int(_given(e, keys, values, String("min_features_to_select")))))
     elif mode == RFE_MODE_SEQUENTIAL:
+        # scikit-learn's constraints, in its words: n_features_to_select 'auto', a float in (0, 1] or an int > 0; tol
+        # None or a finite float; direction 'forward' or 'backward'
         var nf = _given(e, keys, values, String("n_features_to_select"))
+        var nf_ok = ((nf.kind == SCHEMA_VALUE_TEXT and nf.text == "auto")
+                     or (nf.kind == SCHEMA_VALUE_FLOAT and nf.number > 0.0 and nf.number <= 1.0)
+                     or ((nf.kind == SCHEMA_VALUE_INT or nf.kind == SCHEMA_VALUE_BOOL) and nf.integer > 0))
+        if not nf_ok:
+            raise Error("ValueError: The 'n_features_to_select' parameter of SequentialFeatureSelector must be a str "
+                        + "among {'auto'}, a float in the range (0.0, 1.0] or an int in the range (0, inf). Got "
+                        + schema_repr(nf) + " instead.")
         if nf.kind == SCHEMA_VALUE_TEXT:
             tail.append(Float64(META_SFS_AUTO))
             tail.append(0.0)
@@ -663,12 +687,20 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             tail.append(nf.number)
         else:
             tail.append(Float64(META_SFS_COUNT))
-            tail.append(Float64(_py_int(nf)))
+            tail.append(Float64(Int(nf.integer)))
         var tol = _given(e, keys, values, String("tol"))
+        var tol_ok = (tol.kind == SCHEMA_VALUE_NONE or tol.kind == SCHEMA_VALUE_INT or tol.kind == SCHEMA_VALUE_BOOL
+                      or (tol.kind == SCHEMA_VALUE_FLOAT and not isnan(tol.number) and not isinf(tol.number)))
+        if not tol_ok:
+            raise Error("ValueError: The 'tol' parameter of SequentialFeatureSelector must be None or a float in the "
+                        + "range (-inf, inf). Got " + schema_repr(tol) + " instead.")
         tail.append(0.0 if tol.kind == SCHEMA_VALUE_NONE else 1.0)
         tail.append(0.0 if tol.kind == SCHEMA_VALUE_NONE else _number(tol, 0.0))
         var direction = _given(e, keys, values, String("direction"))
-        tail.append(1.0 if direction.kind == SCHEMA_VALUE_TEXT and direction.text == "backward" else 0.0)
+        if not (direction.kind == SCHEMA_VALUE_TEXT and (direction.text == "forward" or direction.text == "backward")):
+            raise Error("ValueError: The 'direction' parameter of SequentialFeatureSelector must be a str among "
+                        + "{'forward', 'backward'}. Got " + schema_repr(direction) + " instead.")
+        tail.append(1.0 if direction.text == "backward" else 0.0)
     return tail^
 
 
