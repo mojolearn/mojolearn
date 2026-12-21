@@ -148,9 +148,10 @@ comptime SS_ASK_LLT = 4
 comptime SS_ASK_PRED = 8
 comptime SS_ASK_SDIST = 16
 comptime SS_SCALAR_COUNT = 6
-#: the blocks of a fitted UnobservedComponents' state walk (`_uc_walk`): SCALARS, seven fitted blocks, seven
-#: intermediate results
-comptime SS_UC_WALK_COUNT = 15
+#: the blocks of a fitted UnobservedComponents' state walk a default fit has (`_uc_walk`): SCALARS and seven fitted
+#: blocks, exactly the walk before task T10 (so a default fit's saved state and digest are unchanged); an intermediate
+#: result the fit was asked to keep adds its block after them (audit w530-t10a)
+comptime SS_UC_WALK_FITTED = 8
 
 #: UnobservedComponents' PREDICT queries (core/schema/statespace.json): predict(start, end) and forecast(steps)
 comptime SS_QUERY_UC_PREDICT = 0
@@ -1411,15 +1412,13 @@ def _uc_x_shape(slot: _SlotPtr, which: Int) -> Tuple[Int, Int]:
     return (nf, nt)
 
 
-def _x_uc_view(slot: _SlotPtr, which: Int, walking: Bool) raises -> MemberMatrix:
-    """The structural fit's intermediate result `which` as an attribute block, or as a block of the state walk
-    (`walking`: one not asked is the empty block of no columns, an asked one its words even when empty, so a load
-    tells the two apart). An attribute not asked by the fit is refused in words naming its keyword."""
+def _x_uc_view(slot: _SlotPtr, which: Int) raises -> MemberMatrix:
+    """The structural fit's intermediate result `which` as an attribute block, or as a block of the state walk (which
+    holds only the asked ones, `_uc_walk`; an asked one is its words even when it has no rows). An attribute not asked
+    by the fit is refused in words naming its keyword."""
     var shape = _uc_x_shape(slot, which)
     var asked = (slot[].x_asked & _x_bit(which)) != 0
     if not asked:
-        if walking:
-            return MemberMatrix(0, 0, 0, MEMBER_F32)
         raise Error("AttributeError: UnobservedComponentsResults." + _x_name(which) + " was not kept: fit with "
             + _x_keyword(which) + "=True to keep it")
     var addr = _x_list_ptr(slot, which)
@@ -1477,11 +1476,11 @@ def _x_filter_view(slot: _SlotPtr, which: Int) raises -> MemberMatrix:
 
 
 def _x_uc_import(slot: _SlotPtr, which: Int, x: MemberMatrix) raises:
-    """One intermediate result block of a structural state walk read back (`_uc_import`): a block of no columns was
-    not asked; any other was (an asked result may hold no rows: k_posdef 0)."""
+    """One intermediate result block of a structural state walk read back (`_uc_import`): the walk holds only the
+    results its fit was asked to keep (`_uc_walk`), so a block that comes was asked (it may hold no rows: k_posdef 0)
+    and one that does not come was not."""
     var words = walk_take_f32(x, "UnobservedComponents", _x_name(which))
-    if x.cols > 0:
-        slot[].x_asked |= _x_bit(which)
+    slot[].x_asked |= _x_bit(which)
     if which == SS_XB_INNOV:
         slot[].x_innov = words^
     elif which == SS_XB_SCOV:
@@ -1538,7 +1537,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w19-core: THE STATE WALK of a fitted UnobservedComponents (core/member_walk.mojo; was refused "has no
         # block 0", so the C smoke's restore check skipped it): SCALARS, then its seven fitted blocks, which `_uc_import`
         # reads back by name. The filters have no fit (their blocks are a call's last results): no walk
-        block = walk_name(_uc_walk(), block, "UnobservedComponents")
+        block = walk_name(_uc_walk(slot), block, "UnobservedComponents")
         call[].block = block
     # lane doors-data D2 (the deleted door statespace_door.mojo `_outputs`, pykalman's shapes): a filter's RESULT fields
     # are "rank": "call" (core/member_result.mojo `member_result_array` rank -2 reads the view's `steps` word). One
@@ -1577,23 +1576,36 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif not uc and block >= SS_BLOCK_X_FILTER and block <= SS_BLOCK_X_FILTER + SS_XB_LLT:
         call[].dst = _x_filter_view(slot, block - SS_BLOCK_X_FILTER)  # task T10: a filter's asked results
     elif uc and block >= SS_BLOCK_X_UC and block <= SS_BLOCK_X_UC + SS_XB_SDIST:
-        call[].dst = _x_uc_view(slot, block - SS_BLOCK_X_UC, walking)  # task T10: the fit's asked results
+        call[].dst = _x_uc_view(slot, block - SS_BLOCK_X_UC)  # task T10: the fit's asked results
     elif block == MEMBER_BLOCK_SCALARS and uc:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, SS_SCALAR_COUNT, MEMBER_F64)
     else:
         raise Error("member ABI: a " + _class_name(slot[].kind) + " member has no block " + String(block))
-    call[].out_cols = SS_UC_WALK_COUNT if uc else 3
+    call[].out_cols = _uc_walk_count(slot) if uc else 3
 
 
-def _uc_walk() -> List[Int]:
+def _uc_walk_count(slot: _SlotPtr) -> Int:
+    """The blocks of this fitted state's walk (`_uc_walk`): the eight a default fit has, one more per intermediate
+    result its fit kept."""
+    var count = SS_UC_WALK_FITTED
+    for which in range(SS_XB_SDIST + 1):  # small-loop(the seven intermediate results)
+        if (slot[].x_asked & _x_bit(which)) != 0:
+            count += 1
+    return count
+
+
+def _uc_walk(slot: _SlotPtr) -> List[Int]:
     """THE STATE WALK of a fitted UnobservedComponents (lane w19-core): SCALARS first (the fit's shape words), then the
     variances, the name codes, llf / aic / bic / nobs_effective, iterations / converged, the smoothed states and their
-    covariances, the one-step-ahead predictions (2026-12-15: predict's in-sample part), then the seven intermediate
-    results the fit kept on request (task T10; one not asked is an empty block of no columns, `_x_uc_view`)."""
+    covariances, the one-step-ahead predictions (2026-12-15: predict's in-sample part): the walk of a default fit, as
+    before task T10. Then each intermediate result the fit was asked to keep (task T10; audit w530-t10a: one not asked
+    has no block, so a default fit's saved state and its digest are what they were; `_uc_import` reads an absent block
+    as not asked)."""
     var names: List[Int] = [MEMBER_BLOCK_SCALARS, SS_BLOCK_MEAN, SS_BLOCK_COV, SS_BLOCK_LL, SS_BLOCK_RET,
                             SS_BLOCK_STATE, SS_BLOCK_SCOV, SS_BLOCK_PRED]
     for which in range(SS_XB_SDIST + 1):  # small-loop(the seven intermediate results)
-        names.append(SS_BLOCK_X_UC + which)
+        if (slot[].x_asked & _x_bit(which)) != 0:
+            names.append(SS_BLOCK_X_UC + which)
     return names^
 
 
