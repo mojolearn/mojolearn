@@ -1,0 +1,22 @@
+--- a/neighbors/impl/distance/detail/distance_cells.mojo
++++ b/neighbors/impl/distance/detail/distance_cells.mojo
+@@ -250,7 +250,8 @@
+ def minkowski_sum[WEIGHTED: Bool](x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int, p: Float32, w: DPtr) -> Float32:
+     """sum |x_f - y_f|^p (weighted: sum w_f |x_f - y_f|^p, SciPy's (w^(1/p) |t|)^p), features ascending."""
+     var acc = Float32(0)
+-    for f in range(k):
++    for ff in range(k):
++        var f = k - 1 - ff  # SABOTAGE distance-metric-folds (lane w530-t3; was 5111 / 5319): minkowski folded descending, both columns
+         comptime if WEIGHTED:
+             var t = abs(ftz(ftz(x.unsafe_load(xo + f)) - ftz(y.unsafe_load(yo + f))))
+             acc = ftz(acc + ftz(identical_mul(ftz(w.unsafe_load(f)), ftz(identical_pow(t, p)))))
+@@ -315,7 +316,8 @@
+     var dot = Float32(0)
+     var xx = Float32(0)
+     var yy = Float32(0)
+-    for f in range(k):
++    for ff in range(k):
++        var f = k - 1 - ff  # SABOTAGE distance-metric-folds (lane w530-t3): the cosine / correlation products folded descending, both columns
+         var dx = ftz(x.unsafe_load(xo + f))
+         var dy = ftz(y.unsafe_load(yo + f))
+         comptime if CENTERED:

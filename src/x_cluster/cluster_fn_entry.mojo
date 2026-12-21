@@ -28,7 +28,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.fn_entry_kit import fn_given, fn_word_int
+from core.fn_words import fn_given, fn_word_int
 from core.result_store import ResultArray, result_mint
 from x_cluster.out import ClusterOut
 from x_cluster.variants_dispatch import KMeansVariantsBackend

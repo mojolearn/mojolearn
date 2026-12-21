@@ -7,7 +7,8 @@ from this one source into both bindings; the n-sized work goes through
 from checks.numerics import ftz, identical_mul, identical_log64
 from x_cluster.bodies import SplitMix64
 from x_cluster.ops import ClusterOps
-from x_cluster.post_bodies import FM_PROD, FM_VAL
+from cluster.plus_plus_cells import kmeans_plusplus_indices
+from cluster.impl.detail.host_rng import HostRng
 
 
 def gather_rows(x: List[Float32], d: Int, idx: List[Int]) -> List[Float32]:
@@ -81,41 +82,13 @@ def greedy_kmeans_pp_indices_slot[O: ClusterOps](
     w: List[Float32] = List[Float32](),
 ) raises -> List[Int]:
     """`greedy_kmeans_pp_indices` over the m x d words already in float slot `xs` (lane vdf-scope-cluster7: X
-    put once by its caller, a model-selection fold's slot or the host words' one upload): the same statements
-    after the put, so the same picks."""
-    var weighted = len(w) > 0
-    # audit w95a-census-ab (2026-12-14, contraction census site greedy_kmeans_pp_indices_slot 9/7): the owned binary64
-    # log, not the stdlib's (whose polynomial the default build fused on its own), as cluster/ k-means's trial count
-    var n_trials = 2 + Int(identical_log64(Float64(k)))
-    var ws = ops.put(w) if weighted else -1
-    var picks = List[Int](capacity=k)
-    var first = rng.below(m)
-    picks.append(first)
-    var ids = ops.zeros_i(n_trials)
-    ops.set_i(ids, [Int32(first)])
-    var cslot = ops.alloc(n_trials * d)
-    ops.gather_rows(xs, d, ids, 1, cslot)
-    var closest = ops.alloc(m)
-    ops.sqdist(cslot, 1, xs, m, d, closest)
-    var pot = ops.sum_ff(closest, ws, -1, m, FM_PROD if weighted else FM_VAL)
-    var dc_s = ops.alloc(n_trials * m)
-    for _c in range(1, k):
-        var vs = List[Float64](capacity=n_trials)
-        for _t in range(n_trials):
-            vs.append(rng.unit() * pot)
-        ops.kpp_search(closest, ws, m, vs, ids)
-        ops.gather_rows(xs, d, ids, n_trials, cslot)
-        # TOMBSTONE: MOJOLEARN_XCLUSTER_KPP_DISTINCT (dropped, EXP:1517) deleted 2026-11-15 by lane/expdel2-14-cluster (non-owner; owner expdel2-05-base); code recoverable at 8abbc66aef.
-        # Restore: git apply experiments/removed/MOJOLEARN_XCLUSTER_KPP_DISTINCT.expdel2-14-cluster.patch; record in docs/TOMBSTONES.md.
-        ops.sqdist(cslot, n_trials, xs, m, d, dc_s)
-        var pots = ops.kpp_pots(dc_s, closest, ws, n_trials, m)
-        var best = 0
-        for t in range(1, n_trials):
-            if pots[t] < pots[best]:
-                best = t
-        ops.kpp_take(dc_s, closest, best, m)
-        pot = pots[best]
-        picks.append(Int(ops.get_i(ids, n_trials)[best]))
+    put once by its caller, a model-selection fold's slot or the host words' one upload). Lane w520-s3a: the body is
+    the one k-means++ seeding every caller runs (cluster/plus_plus_cells.mojo `kmeans_plusplus_indices`, KMeans's
+    included); this function hands it the lane's splitmix64 state (the same generator as KMeans's HostRng) and takes
+    the advanced state back, so the draws continue as before."""
+    var stream = HostRng(rng.state)
+    var picks = kmeans_plusplus_indices(ops, xs, m, d, k, stream, w)
+    rng.state = stream.state
     return picks^
 
 

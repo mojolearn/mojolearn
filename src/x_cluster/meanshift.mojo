@@ -21,7 +21,7 @@ beyond the bandwidth when not `cluster_all`."""
 from checks.numerics import ftz, identical_mul
 from x_cluster.ops import ClusterOps
 from x_cluster.bodies import MSI_SCRATCH_PER_SEED
-from x_cluster.post_bodies import FM_SQRT
+from cluster.plus_plus_cells import FM_SQRT
 from x_cluster.optics import dist_slot
 
 

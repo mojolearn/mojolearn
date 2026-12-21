@@ -21,7 +21,7 @@ from x_cluster.minibatch import MiniBatchParams, minibatch_fit, minibatch_partia
 from x_cluster.ops import ClusterOps
 from x_cluster.optics import optics_dbscan_ops, optics_graph, optics_xi_ops
 from x_cluster.out import ClusterOut
-from x_cluster.post_bodies import FM_VAL
+from cluster.plus_plus_cells import FM_VAL
 from checks.numerics import portable_log64
 from x_cluster.tree_cut import tree_labels
 from x_cluster.spectral_assign import ASSIGN_CLUSTER_QR, ASSIGN_DISCRETIZE

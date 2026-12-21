@@ -143,6 +143,17 @@ INDIRECT = {
                                               "manifold.spectral_embedding), the class the lane races"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered", "a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
+    # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
+    "mojolearn.sparse.csgraph.laplacian": ("classical2/spectral-embedding",
+                                           "the graph Laplacian's one body (spectral/lap_cells.mojo), formed inside "
+                                           "SpectralEmbedding's fit"),
+    "mojolearn.sparse.csgraph.shortest_path": ("algos/isomap", "the one Dijkstra row (x_decomp/graph_cells.mojo "
+                                               "sp_row), Isomap's geodesic distances inside its fit"),
+    "mojolearn.sparse.csgraph.dijkstra": ("algos/isomap", "the one Dijkstra row (x_decomp/graph_cells.mojo sp_row), "
+                                          "Isomap's geodesic distances inside its fit"),
+    "mojolearn.sparse.csgraph.minimum_spanning_tree": ("classical/hdbscan",
+                                                       "the hierarchy family's Boruvka solver in THE MST order, "
+                                                       "HDBSCAN's spanning tree inside its fit"),
 }
 
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
@@ -202,6 +213,40 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t9 (2026-12-20): SciPy's scipy.cluster.hierarchy on the agglomerative body
+    ("mojolearn.cluster.hierarchy.linkage", "SciPy's linkage: AgglomerativeClustering's merge loop (one body, "
+     "x_cluster/agglo.mojo agglo_tree), timed by the agglomerative lanes"),
+    ("mojolearn.cluster.hierarchy.fcluster", "flat clusters of a given linkage matrix: n - 1 rows, a walk per leaf; "
+     "no board dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.cophenet", "the cophenetic distances of a given linkage matrix (one write per pair); "
+     "no board dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.leaves_list", "the leaf order of a given linkage matrix (a walk per leaf); no board "
+     "dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.inconsistent", "the inconsistency statistics of a given linkage matrix (a bounded "
+     "walk per merge); no board dataset holds a linkage matrix"),
+    # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
+    # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
+    # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,
+    # BayesianGaussianMixture, KernelDensity, PCA(n_components='mle'), the GLMM, QuantileTransformer, Platt scaling,
+    # the survival models)
+    *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's ufunc): one scalar formula "
+       "per element, memory-bound alone; its one body is timed inside the lanes of the families that use it")
+      for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
+                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0")],
+    # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
+    # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
+    # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,
+    # feature selection, bioequivalence, npde, the AFT survival models and MinCovDet, whose p-values and factors it is
+    *[("mojolearn.special." + _name, "an elementwise distribution tail (scipy.special's ufunc) on the one tail body "
+       "(core/tails_d64.mojo), timed inside the lanes whose p-values it computes")
+      for _name in ("betainc", "betaincc", "betaincinv", "betainccinv", "gammainc", "gammaincc", "gammaincinv",
+                    "gammainccinv", "stdtr", "stdtrit", "chdtr", "chdtrc", "chdtri", "fdtr", "fdtrc", "fdtri", "gdtr",
+                    "gdtrc", "log_ndtr")],
+    *[("mojolearn.stats." + _dist + "." + _method, "an elementwise distribution function (scipy.stats' "
+       "rv_continuous method) on the one tail body (core/tails_d64.mojo), timed inside the lanes whose p-values it "
+       "computes")
+      for _dist in ("norm", "t", "chi2", "f", "beta", "gamma")
+      for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
@@ -226,6 +271,10 @@ NOT_MEASURED = (
      "dataset is a sampled integral"),
     ("mojolearn.integrate.simpson", "Simpson panels on the trapezoid's sum (signal/integ_body.mojo); no board dataset "
      "is a sampled integral"),
+    ("mojolearn.utils.graph.single_source_shortest_path_length", "scikit-learn's graph utility (sklearn.utils.graph, "
+     "no estimator of its own): the breadth-first levels of one source, the same entry and arcs as "
+     "sparse.csgraph.dijkstra(unweighted=True, indices=source), whose arcs the isomap lane times; one level pass per "
+     "depth, no opponent cell on the board's terms (lane w530-t7)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
@@ -250,6 +299,21 @@ NOT_MEASURED = (
                                         "feature); no array compute"),
     ("mojolearn.digest", "a digest of the caller's arrays (a hashing helper of the verification tooling); not a race"),
     ("mojolearn.johnson_lindenstrauss_min_dim", "a closed-form bound on a few scalars; no array compute"),
+    # lane w530-t3 (audit w530-t3a): the pairwise distance functions (spatial.json, metrics_pairwise*.json); their
+    # arithmetic is the one distance body the timed estimator lanes run
+    ("mojolearn.spatial.distance.cdist", "SciPy's cdist on the one pairwise distance body (distance_cells.mojo), "
+     "timed inside the k-NN, KDE and OPTICS lanes that run that body"),
+    ("mojolearn.spatial.distance.pdist", "SciPy's pdist on the one pairwise distance body, timed inside the "
+     "k-NN, KDE and OPTICS lanes that run that body"),
+    ("mojolearn.spatial.distance.squareform", "moves the words of a condensed vector or a square matrix; no arithmetic"),
+    ("mojolearn.metrics.pairwise_distances*", "scikit-learn's pairwise_distances family (the argmin and chunked "
+     "forms too) on the one pairwise distance body, timed inside the k-NN, KDE and OPTICS lanes that run that body"),
+    ("mojolearn.metrics.euclidean_distances", "the euclidean metric of the one pairwise distance body, timed inside "
+     "the k-NN lanes"),
+    ("mojolearn.metrics.nan_euclidean_distances", "the nan-euclidean metric of the one distance body, timed inside "
+     "KNNImputer's lane"),
+    ("mojolearn.metrics.pairwise.*_distances", "scikit-learn's manhattan, cosine and haversine distances on the one "
+     "pairwise distance body, timed inside the k-NN lanes that run those metrics"),
 )
 
 

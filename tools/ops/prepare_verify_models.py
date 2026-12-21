@@ -64,9 +64,9 @@ THE ORCHESTRATOR'S STEPS (audit w526a), on a Linux CPU machine with network, in 
      add --push to store the fresh BERT-Tiny export)
   4. python3 tools/ops/prepare_verify_models.py --check   (everything in place; writes nothing)
   5. git add the files, the notices, the catalog and G10.json; commit
-  6. the generators, in the usual order: gen_import_formats (onnx_ops.json gained CastLike), embed_model_catalog (the
-     catalog's "package" pins), gen_member_schema, gen_function_schema, gen_adapters, gen_verify_table (the
-     "catalog" file form needs every pin), gen_expected_calls.
+  6. the generators, in the usual order: gen_import_formats (onnx_ops.json gained CastLike and GatherElements),
+     embed_model_catalog (the catalog's "package" pins), gen_member_schema, gen_function_schema, gen_adapters,
+     gen_verify_table (the "catalog" file form needs every pin), gen_expected_calls.
 Fixed export options (tests/custom_models/export_pretrained.py `_torch_export`): module.eval() (training mode off),
 opset_version=17, the dynamo exporter with its default constant folding (its `optimize` pass), static shapes (no
 dynamic axes: the verify tests use one shape), external_data=False (the weights inside the file); BERT-Tiny's export

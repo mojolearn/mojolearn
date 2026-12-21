@@ -1,0 +1,13 @@
+diff --git a/x_decomp/graph_cells.mojo b/x_decomp/graph_cells.mojo
+index fd678836a8..ddedd5c457 100644
+--- a/x_decomp/graph_cells.mojo
++++ b/x_decomp/graph_cells.mojo
+@@ -339,7 +339,7 @@ def sp_row[PRED: Bool, LIMIT: Bool](
+                     sp_up(heap, pos, dist, db, pb, hb, pv)
+             else:
+                 comptime if PRED:
+-                    if nd == dist.unsafe_load(db + v) and Int32(u) < pred.unsafe_load(db + v):
++                    if nd == dist.unsafe_load(db + v) and Int32(u) > pred.unsafe_load(db + v):
+                         pred.unsafe_store(db + v, Int32(u))
+                         origin.unsafe_store(db + v, origin.unsafe_load(db + u))
+     return reached

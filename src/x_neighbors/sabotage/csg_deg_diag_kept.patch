@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
+index 87e8aa8058..3c41d7a2e0 100644
+--- a/x_neighbors/csgraph_run.mojo
++++ b/x_neighbors/csgraph_run.mojo
+@@ -148,7 +148,7 @@ def csg_deg_weight(data: _F32P, has_data: Bool, e: Int, row: Int, col: Int) -> F
+     """Entry e (at row, col) as its node's degree reads it: 0 on the diagonal, else `csg_weight`. The degree is
+     defined without the diagonal (SciPy's dense `fill_diagonal(m, 0)`, scikit-learn's LabelSpreading) and is
+     computed without it (spectral/lap_cells.mojo, THE DIAGONAL: no cancellation by a later subtraction)."""
+-    return Float32(0) if row == col else csg_weight(data, has_data, e)
++    return csg_weight(data, has_data, e)  # SABOTAGE (csgraph-laplacian-diag): the diagonal left in the degree
+ 
+ 
+ @always_inline

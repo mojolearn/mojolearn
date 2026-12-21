@@ -37,9 +37,10 @@ dimensional solve is a small dense elimination (k groups, at most k^3 / 3 steps,
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import (
-    F64P, I32P, mul, tasks_for, sort_ids, segments, chi2_sf, SURV_SCAN_CHUNK, scan_chunks,
+    F64P, I32P, mul, tasks_for, sort_ids, segments, SURV_SCAN_CHUNK, scan_chunks,
 )
 from survival.w64 import f2w, wp, ip, wint
+from core.tails64 import chi2_sf  # the one tail body (survival/common.mojo's alias removed)
 from survival.logrank_bodies import (
     lr_prep_body, lr_count_body, lr_risk_part_body, lr_risk_offsets_body, lr_risk_body, lr_totals_body,
     lr_peto_part_body, lr_peto_offsets_body, lr_peto_scan_body, lr_fh_plain_body, lr_fh_count_part_body,

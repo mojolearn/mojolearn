@@ -80,19 +80,12 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            sum`, the 32-wide shape on every vendor under
                            IDENTICAL (`cluster/checks/pinned_scan_check.
                            mojo` gates replay == this oracle == library).
-  `host_binary_search`     `binary_search_kernel`, `plus_plus.mojo:266`:
-                           `target = u * csum[n - 1]`, the lower bound
-                           under a strict `<`, clamped to `n - 1`.
-  `host_kmeans_plus_plus`  `kmeans_plus_plus`, `kmeans.mojo:242`: `n_trials
-                           = 2 + ceil(log(k))`, the first centroid from
-                           `next_index`, `n_trials` uniforms per pick
-                           narrowed to Float32, the scan and the search, the
-                           gathered rows and their norms, `gemm_nt` (the
-                           pinned cell, `core/classical_host_predict.mojo::
-                           host_gemm_nt`), `candidate_cost_kernel`'s lane
-                           chains `acc = ftz(acc + min(d, cur))` and halving
-                           tree, the greedy argmin in Float64 under a
-                           strict `<`, `adopt_candidate_min_kernel`.
+  `host_kmeans_plus_plus`  `kmeans_plus_plus`: since lane w520-s3a both are
+                           THE ONE k-means++ SEEDING BODY
+                           (`cluster/plus_plus_cells.mojo::kmeans_plusplus_
+                           indices`, scikit-learn's `_kmeans_plusplus`, `2 +
+                           int(log(k))` trials, the float-float potentials),
+                           here through `kmeans_plusplus_host_centers`.
   `host_init_scalable`     `init_scalable_kmeans_plus_plus`, `kmeans.mojo:
                            470`: the 2^24-row refusal in its words, the
                            flagged seed point, `psi` through
@@ -173,9 +166,10 @@ from checks.kernel_matrix import (
     lib_block_size_for,
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt, identical_log64
-from core.classical_host_predict import host_gemm_nt_into
+from cluster.plus_plus_cells import FPtr, kmeans_plusplus_host_centers  # lane w520-s3a: the one k-means++ body
+from cluster.impl.detail.host_rng import HostRng
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
-from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32, host_predict_task_count_work
+from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32
 from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
 from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN, kmeans_validate_params
@@ -810,139 +804,23 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
     return csum^
 
 
-def host_binary_search(csum: List[Float32], n: Int, u: Float32) -> Int:
-    """`binary_search_kernel` for one trial (module docstring)."""
-    var total = csum[n - 1]
-    var target = u * total
-    var lo = 0
-    var hi = n
-    while hi > lo:
-        var mid = (lo + hi) // 2
-        if csum[mid] < target:
-            lo = mid + 1
-        else:
-            hi = mid
-    if lo >= n:
-        lo = n - 1
-    return lo
-
-
-def _candidate_distance(
-    z: List[Float32],
-    i: Int,
-    n_trials: Int,
-    trial: Int,
-    x_norm: List[Float32],
-    cn: Float32,
-) -> Float32:
-    """The clamped expanded distance of `candidate_cost_kernel` and
-    `adopt_candidate_min_kernel` (`plus_plus.mojo:50, 93`)."""
-    # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-    # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-    # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-    var dd = ftz(
-        identical_mul_add(
-            Float32(-2.0),
-            ftz(z[i * n_trials + trial]),
-            ftz(ftz(x_norm[i]) + ftz(cn)),
-        )
-    )
-    if dd <= Float32(0.0):
-        dd = Float32(0.0)
-    return dd
-
-
 def host_kmeans_plus_plus(
     x: HostF32Ptr,
-    x_norm: List[Float32],
     n: Int,
     d: Int,
     k: Int,
-    is_sqrt: Bool,
     mut centroids: List[Float32],
     mut rng: HostRngReplay,
-):
-    """`kmeans_plus_plus`, the classic sequential variant (module
-    docstring). Writes `k` rows of `centroids`."""
-    # w95-census-c (2026-12-14): the owned binary64 log (explicit fmas), not the stdlib's, whose polynomial the
-    # default build fused on its own (census site host_kmeans_plus_plus 17/15); the device driver's the same
-    # (cluster/impl/detail/kmeans.mojo)
-    var n_trials = 2 + Int(ceil(identical_log64(Float64(k))))
-    # Step 1.
-    var first = rng.next_index(n)
-    for p in range(d):
-        centroids[p] = x.unsafe_load(first * d + p)
-    var c_norm = List[Float32](length=1, fill=Float32(0.0))
-    c_norm[0] = host_row_norm(host_list_ptr(centroids), 0, d, False)
-    var labels = List[UInt32](length=n, fill=UInt32(0))
-    var min_dist = List[Float32](length=n, fill=Float32(0.0))
-    host_assign_ptr(x, n, x_norm, centroids, 1, c_norm, d, is_sqrt, labels, min_dist)
-
-    var picked = 1
-    while picked < k:
-        # Step 3: `n_trials` host uniforms, the device draw over d^2.
-        var u01 = List[Float32](length=n_trials, fill=Float32(0.0))
-        for t in range(n_trials):
-            u01[t] = Float32(rng.next_unit())
-        var csum = host_inclusive_scan(min_dist, n)
-        var candidates = List[Float32](length=n_trials * d, fill=Float32(0.0))
-        for t in range(n_trials):
-            var sel = host_binary_search(csum, n, u01[t])
-            for p in range(d):
-                candidates[t * d + p] = x.unsafe_load(sel * d + p)
-        var cand_norm = host_row_norms(candidates, n_trials, d, False)
-        # `host_gemm_nt`'s body (core/classical_host_predict.mojo) with X by pointer: same cells. The task count takes
-        # THE ONE GRAIN (lane w16-rest: `host_predict_task_count(n)` split every k-means++ step of a small X onto the
-        # pool, k steps x n_init per fit; Harmony's 600-row init paid it 200 times); the rows are independent, so the
-        # count moves no bit (DEVIATION 2920)
-        var z = List[Float32](length=n * n_trials, fill=Float32(0.0))
-        host_gemm_nt_into(x, host_list_ptr(candidates), host_list_ptr(z), n, n_trials, d,
-                          host_predict_task_count_work(n, n * n_trials * d))
-        _ = len(candidates)  # read through its address above
-        # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-        # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-        # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-        # candidate_cost_kernel: one block per trial, lanes stride the rows.
-        var cost = List[Float32](length=n_trials, fill=Float32(0.0))
-        # Each (trial, lane) chain is independent: one task per chain, its
-        # own ascending stride, then the halving tree per trial in order.
-        var red_all = List[Float32](length=n_trials * PLUS_PLUS_TPB, fill=Float32(0.0))
-        var rp = host_list_ptr(red_all)
-
-        def _lane(tl: Int) {imm z, imm x_norm, imm cand_norm, imm min_dist, imm rp, imm n, imm n_trials}:
-            var t = tl // PLUS_PLUS_TPB
-            var lane = tl - t * PLUS_PLUS_TPB
-            var acc = Float32(0.0)
-            var i = lane
-            while i < n:
-                var dd = _candidate_distance(z, i, n_trials, t, x_norm, cand_norm[t])
-                var cur = min_dist[i]
-                acc = ftz(acc + (dd if dd < cur else cur))
-                i += PLUS_PLUS_TPB
-            rp.unsafe_store(tl, acc)
-
-        host_cells(_lane, n_trials * PLUS_PLUS_TPB, 8 * (n // PLUS_PLUS_TPB + 1))
-        for t in range(n_trials):
-            var red = List[Float32](length=PLUS_PLUS_TPB, fill=Float32(0.0))
-            for lane in range(PLUS_PLUS_TPB):
-                red[lane] = red_all[t * PLUS_PLUS_TPB + lane]
-            cost[t] = _halving[PLUS_PLUS_TPB](red)
-        # Step 4, the greedy argmin on the host, in Float64.
-        var best = 0
-        var best_cost = Float64(cost[0])
-        for t in range(1, n_trials):
-            var cc = Float64(cost[t])
-            if cc < best_cost:
-                best_cost = cc
-                best = t
-        # adopt_candidate_min_kernel
-        for i in range(n):
-            var dd = _candidate_distance(z, i, n_trials, best, x_norm, cand_norm[best])
-            if dd < min_dist[i]:
-                min_dist[i] = dd
-        for p in range(d):
-            centroids[picked * d + p] = candidates[best * d + p]
-        picked += 1
+) raises:
+    """`kmeans_plus_plus` (cluster/impl/detail/kmeans.mojo), the host column: THE ONE SEEDING BODY
+    (cluster/plus_plus_cells.mojo `kmeans_plusplus_indices` through `kmeans_plusplus_host_centers`, the same cells
+    as the device's) over the n x d rows at `x`, read in place. Writes `k` rows of `centroids`; `rng` advances as the
+    device's HostRng does (the same splitmix64 state). Lane w520-s3a: replaces the replay of cuVS's `kmeansPlusPlus`
+    (`2 + ceil(log(k))` trials, Float32 block sums): bits change, with the device column."""
+    var stream = HostRng(rng.state)
+    kmeans_plusplus_host_centers(FPtr(unsafe_from_address=Int(x)), n, d, k, stream,
+                                 FPtr(unsafe_from_address=Int(centroids.unsafe_ptr())))
+    rng.state = stream.state
 
 
 def host_round_seed_as_the_device_reassembles_it(round_seed: UInt64) -> UInt64:
@@ -1112,10 +990,7 @@ def host_init_scalable(
         # Step 8: UNWEIGHTED classic k-means++ over the candidates under the
         # outer params, then Lloyd over the weighted candidates under fresh
         # defaults with only `n_clusters` copied.
-        var cand_norm_rows = host_row_norms(cand, cand_count, d, False)
-        host_kmeans_plus_plus(
-            host_list_ptr(cand), cand_norm_rows, cand_count, d, k, is_sqrt, centroids, rng
-        )
+        host_kmeans_plus_plus(host_list_ptr(cand), cand_count, d, k, centroids, rng)
         var worst = Float64(0.0)
         for f in range(d):
             var column = Float64(0.0)
@@ -1382,7 +1257,7 @@ def host_fit_main_ptr[with_init: Bool = True](
                         trace, restart_tag, lazy_shift, recluster_max_iter,
                     )
                 else:
-                    host_kmeans_plus_plus(x, x_norm, n, d, k, is_sqrt, cur, rng)
+                    host_kmeans_plus_plus(x, n, d, k, cur, rng)
             else:
                 raise Error("host_fit_main[with_init=False] takes INIT_ARRAY only")
         trace.record_f32(restart_tag + "init.centroids", cur)

@@ -40,7 +40,9 @@ from checks.numerics import (
 # lane w530-t6: the one substitution cell (trsm_row, lu_update_elem)
 from cholesky.trsm_cell import trsm_step, trsm_term
 from core.philox import philox4x32_10
-from core.row_cells import sqdist_diff_cell
+from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
+    sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
+)
 from core.special_scalar import special_lgamma_pos, special_digamma_pos
 
 #: The one-sided Jacobi SVD's sweep budget in this lane (x_decomp svd):
@@ -499,66 +501,36 @@ def rowsum_part_cell(a: F32Ptr, i: Int, d: Int, c0: Int, c1: Int) -> Float32:
     return acc
 
 
-# DEVIATION 5302 (PIN; row 130): features ascending, t = a - b flushed, one fused
-# multiply-add per term; arm 5302_sqdist_order.
+# DEVIATION 5302 / 5319 (PIN; row 130), lane w530-t3 (2026-12-20): the decomposition kit's distances (sklearn's
+# pairwise metrics for Isomap, MDS, spectral's RBF affinity and the kit's sqdist) are THE ONE pairwise distance body,
+# neighbors/impl/distance/detail/distance_cells.mojo, called here; this file's own `sqdist_cell` / `pdist_cell` (the
+# third copy of the math, Minkowski as exp(p log t), cosine by its own clip) are deleted. KIND: 0 the squared
+# euclidean distance, then the manifold metric hook's codes (x_decomp/xdecomp_schema.mojo) 1 manhattan, 2 chebyshev,
+# 3 minkowski (p = pw), 4 cosine (a zero row counts as norm 1, sklearn's normalize: distance 1). A compile-time KIND:
+# one kernel per metric (AGENTS.md part 6), chosen once per launch. BITS CHANGE for minkowski (the portable pow) and
+# cosine (the shared clip) on every column together; the squared euclidean, manhattan and chebyshev words are the
+# same statements as before.
+comptime XD_DIST_SQEUCLIDEAN = 0
+comptime XD_DIST_MANHATTAN = 1
+comptime XD_DIST_CHEBYSHEV = 2
+comptime XD_DIST_MINKOWSKI = 3
+comptime XD_DIST_COSINE = 4
+
+
 @always_inline
-def sqdist_cell(a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int) -> Float32:
-    """||a_i - b_j||^2, features ascending: core/row_cells.mojo's one
-    by-difference body (the same statements)."""
-    return sqdist_diff_cell(a, b, i, j, d)
+def xd_distance_cell[KIND: Int](a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int, pw: Float32) -> Float32:
+    """Distance KIND of row i of `a` (n x d) and row j of `b`: distance_cells.mojo's row body."""
+    comptime if KIND == XD_DIST_SQEUCLIDEAN:
+        return sqeuclidean_rows(a, i * d, b, j * d, d)
+    elif KIND == XD_DIST_MANHATTAN:
+        return cityblock_rows[False](a, i * d, b, j * d, d, a)
+    elif KIND == XD_DIST_CHEBYSHEV:
+        return chebyshev_rows[False](a, i * d, b, j * d, d, a)
+    elif KIND == XD_DIST_MINKOWSKI:
+        return minkowski_rows[False](a, i * d, b, j * d, d, pw, a)
+    else:
+        return cosine_rows[False, False](a, i * d, b, j * d, d, a, False)
 
-
-comptime PD_MANHATTAN = 1
-comptime PD_CHEBYSHEV = 2
-comptime PD_MINKOWSKI = 3
-comptime PD_COSINE = 4
-
-
-# DEVIATION 5319 (PIN; row 130): the non-Euclidean distances (sklearn's
-# pairwise metrics for Isomap and MDS): features ascending, t = a - b flushed;
-# manhattan sums |t| by IEEE adds, chebyshev keeps the first strict maximum,
-# minkowski p sums exp(p log|t|) (|t| = 0 adds nothing) and returns
-# exp(log(sum) / p), cosine folds a.b, a.a and b.b by fused multiply-adds and
-# returns 1 - a.b / (sqrt(a.a) sqrt(b.b)) clipped to [0, 2] (a zero norm
-# counts as 1, sklearn's normalize of a zero row); arm 5319_pdist_order.
-def pdist_cell(a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int, kind: Int, pw: Float32) -> Float32:
-    if kind == PD_COSINE:
-        var ab = Float32(0)
-        var aa = Float32(0)
-        var bb = Float32(0)
-        for q in range(d):
-            var x = ftz(a.unsafe_load(i * d + q))
-            var y = ftz(b.unsafe_load(j * d + q))
-            ab = ftz(identical_mul_add(x, y, ab))
-            aa = ftz(identical_mul_add(x, x, aa))
-            bb = ftz(identical_mul_add(y, y, bb))
-        var na = sqrt0(aa)
-        var nb = sqrt0(bb)
-        if na == Float32(0):
-            na = Float32(1)
-        if nb == Float32(0):
-            nb = Float32(1)
-        var r = sub(Float32(1), div0(ab, mul(na, nb)))
-        if r < Float32(0):
-            r = Float32(0)
-        if r > Float32(2):
-            r = Float32(2)
-        return r
-    var acc = Float32(0)
-    for q in range(d):
-        var t = abs(sub(a.unsafe_load(i * d + q), b.unsafe_load(j * d + q)))
-        if kind == PD_MANHATTAN:
-            acc = add(acc, t)
-        elif kind == PD_CHEBYSHEV:
-            if t > acc:
-                acc = t
-        elif t > Float32(0):
-            acc = add(acc, exp_c(mul(pw, log_floor(t, Float32(1.1754943508222875e-38)))))
-    if kind == PD_MINKOWSKI:
-        if not (acc > Float32(0)):
-            return Float32(0)
-        return exp_c(div0(log_floor(acc, Float32(1.1754943508222875e-38)), pw))
-    return acc
 
 
 # DEVIATION 5306 (REPLACE; row 133): draws are Philox4x32-10 at a counter, the
@@ -952,144 +924,9 @@ def lda_doc_row(
     return Float32(it)
 
 
-# DEVIATION 5314 (PIN; row 137): an undirected edge weighs the smaller nonzero
-# of W[u, v] and W[v, u]; the visiting order cannot reach a distance (each is
-# the exact minimum of sums formed alike); arm 5314_edge_weight. Speed (lane
-# decomp-apple): the rows walk compressed arcs with a (distance, index) heap,
-# the dense scan's pick, so O(E log n) a row instead of O(n^2) (Isomap at
-# 10k rows ran for hours on AMD).
-def dijkstra_arc_count(W: F32Ptr, n: Int) -> Int:
-    """The number of arcs `dijkstra_arcs` writes: ordered pairs (u, v) where
-    W[u, v] or W[v, u] is nonzero."""
-    var e = 0
-    for u in range(n):
-        for v in range(n):
-            if W.unsafe_load(u * n + v) != Float32(0) or W.unsafe_load(v * n + u) != Float32(0):
-                e += 1
-    return e
-
-
-def dijkstra_arcs(W: F32Ptr, n: Int, rp: I32Ptr, adj: I32Ptr, wa: F32Ptr, wb: F32Ptr):
-    """The arcs of the dense graph W (n x n, 0 = no edge) in compressed rows,
-    for `dijkstra_row`: node u's arcs are rp[u] .. rp[u + 1] - 1, each to
-    adj[e] (ascending) with the RAW weights wa[e] = W[u, v] and wb[e] =
-    W[v, u]; the cell applies the undirected rule. Serial, the host side of
-    both executors (data movement, no arithmetic)."""
-    var e = 0
-    for u in range(n):
-        rp.unsafe_store(u, Int32(e))
-        for v in range(n):
-            var x = W.unsafe_load(u * n + v)
-            var y = W.unsafe_load(v * n + u)
-            if x != Float32(0) or y != Float32(0):
-                adj.unsafe_store(e, Int32(v))
-                wa.unsafe_store(e, x)
-                wb.unsafe_store(e, y)
-                e += 1
-    rp.unsafe_store(n, Int32(e))
-
-
-@always_inline
-def _dj_less(dist: F32Ptr, base: Int, a: Int, b: Int) -> Bool:
-    """Heap order: the smaller distance, ties to the LOWER index (the dense
-    scan's pick)."""
-    var da = dist.unsafe_load(base + a)
-    var db = dist.unsafe_load(base + b)
-    return da < db or (da == db and a < b)
-
-
-def _dj_up(heap: I32Ptr, pos: I32Ptr, dist: F32Ptr, base: Int, hb: Int, at: Int):
-    var k = at
-    var x = Int(heap.unsafe_load(hb + k))
-    while k > 0:
-        var p = (k - 1) // 2
-        var y = Int(heap.unsafe_load(hb + p))
-        if not _dj_less(dist, base, x, y):
-            break
-        heap.unsafe_store(hb + k, Int32(y))
-        pos.unsafe_store(base + y, Int32(k))
-        k = p
-    heap.unsafe_store(hb + k, Int32(x))
-    pos.unsafe_store(base + x, Int32(k))
-
-
-def _dj_down(heap: I32Ptr, pos: I32Ptr, dist: F32Ptr, base: Int, hb: Int, size: Int):
-    var k = 0
-    var x = Int(heap.unsafe_load(hb))
-    while True:
-        var c = 2 * k + 1
-        if c >= size:
-            break
-        var cy = Int(heap.unsafe_load(hb + c))
-        if c + 1 < size:
-            var c2 = Int(heap.unsafe_load(hb + c + 1))
-            if _dj_less(dist, base, c2, cy):
-                c = c + 1
-                cy = c2
-        if not _dj_less(dist, base, cy, x):
-            break
-        heap.unsafe_store(hb + k, Int32(cy))
-        pos.unsafe_store(base + cy, Int32(k))
-        k = c
-    heap.unsafe_store(hb + k, Int32(x))
-    pos.unsafe_store(base + x, Int32(k))
-
-
-def dijkstra_row(
-    rp: I32Ptr, adj: I32Ptr, wa: F32Ptr, wb: F32Ptr, dist: F32Ptr, heap: I32Ptr, pos: I32Ptr,
-    i: Int, n: Int, hb: Int,
-) -> Float32:
-    """Single-source shortest paths from node i on an UNDIRECTED graph
-    (scipy `shortest_path(directed=False)`), the arcs of `dijkstra_arcs`:
-    edge u-v weighs the smaller nonzero of W[u, v] and W[v, u] (0 = no
-    edge). Dijkstra with the next node the unfinished one of least
-    distance, ties to the LOWER index (a binary heap on (distance, index):
-    the same pick as a scan over every node); an unreachable node keeps -1
-    (never inf). dist is row i of the n x n output; pos is row i of an
-    n x n int scratch (-1 not queued, -2 finished, else the heap slot);
-    heap is n ints from hb. Returns the number of nodes reached."""
-    var base = i * n
-    for v in range(n):
-        dist.unsafe_store(base + v, Float32(-1))
-        pos.unsafe_store(base + v, Int32(-1))
-    dist.unsafe_store(base + i, Float32(0))
-    heap.unsafe_store(hb, Int32(i))
-    pos.unsafe_store(base + i, Int32(0))
-    var size = 1
-    var reached = 0
-    while size > 0:
-        var u = Int(heap.unsafe_load(hb))
-        size -= 1
-        pos.unsafe_store(base + u, Int32(-2))
-        if size > 0:
-            heap.unsafe_store(hb, heap.unsafe_load(hb + size))
-            _dj_down(heap, pos, dist, base, hb, size)
-        reached += 1
-        var best = dist.unsafe_load(base + u)
-        for e in range(Int(rp.unsafe_load(u)), Int(rp.unsafe_load(u + 1))):
-            var v = Int(adj.unsafe_load(e))
-            var pv = Int(pos.unsafe_load(base + v))
-            if pv == -2:
-                continue
-            var a = ftz(wa.unsafe_load(e))
-            var b = ftz(wb.unsafe_load(e))
-            var w = a
-            if w == Float32(0) or (b != Float32(0) and b < w):
-                w = b
-            if w == Float32(0):
-                continue
-            var nd = add(best, w)
-            var dv = dist.unsafe_load(base + v)
-            if dv < Float32(0) or nd < dv:
-                dist.unsafe_store(base + v, nd)
-                if pv == -1:
-                    heap.unsafe_store(hb + size, Int32(v))
-                    pos.unsafe_store(base + v, Int32(size))
-                    size += 1
-                    _dj_up(heap, pos, dist, base, hb, size - 1)
-                else:
-                    _dj_up(heap, pos, dist, base, hb, pv)
-    return Float32(reached)
+# Moved by lane w530-t7 (2026-12-20): DEVIATION 5314's shortest-path row (`dijkstra_arc_count`, `dijkstra_arcs`,
+# `dijkstra_row` and its heap) moved to x_decomp/graph_cells.mojo `sp_row`, the one shortest-path body of Isomap and
+# sparse.csgraph on every column.
 
 
 # DEVIATION 5315 (PIN; row 137): G += reg * trace(G) I (reg when the trace is

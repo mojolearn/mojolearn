@@ -1004,6 +1004,24 @@ def identical_pow(x: Float32, p: Float32) -> Float32:
 
 
 
+@always_inline
+def ftz_nonneg(x: Float32) -> Float32:
+    """`ftz` for a value that is +0, positive or NaN (a square, a sum of
+    squares from +0, a quotient of such values; lane ann-apple2): the words
+    below 0x00800000 are +0 and the positive subnormals, which `ftz` sends to
+    +0; every other such word it returns unchanged. One unsigned compare
+    instead of `ftz`'s two tests. The same word as `ftz` for every such input
+    (a negative subnormal, the one word where the two differ, cannot be
+    one). FAST: the identity, as `ftz`. (Moved here unchanged from
+    x_ann/tsne_core.mojo `ts_ftz_nonneg` by audit w530-t3a, 2026-12-20, so the
+    one distance body, neighbors/impl/distance/detail/distance_cells.mojo
+    `l2_unexp_core[NONNEG=True]`, can spell the ANN kernels' flush.)"""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        if bitcast[DType.uint32](x) < UInt32(0x00800000):
+            return Float32(0.0)
+    return x
+
+
 def ftz_simd[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     """`ftz`, lane by lane."""
     comptime if not ROW_FLUSH_OFF:
@@ -1564,16 +1582,34 @@ def _nd_inf() -> Float32:
     return bitcast[DType.float32](UInt32(0x7F800000))
 
 
+def identical_erfc(x_in: Float32) -> Float32:
+    """The complementary error function in float32, Cephes `erfcf` (cephes/single/ndtrf.c): `1 - erf(x)` below
+    |x| = 1, where erfc is at least 0.157 and the subtraction loses nothing, and `_cephes_erfcf_ge1` (the same file's
+    continued-fraction arm, the body `portable_erff` takes there) at and above, so the upper tail keeps its own
+    digits (erfc(10) = 2.1e-45 is not 1 - 1 = 0). 0 at +inf, 2 at -inf, NaN canonical. ONE body (lane w530-t1,
+    2026-12-20): `special.erfc` on float32, `identical_ndtr`, and the copies it replaced (x_prep/transform.mojo
+    `norm_cdf`, mcrisk/arith.mojo `mc_ncdf_lower`). There is no faster spelling to hand FAST."""
+    var x = ftz(x_in)
+    if x != x:
+        return _nd_nan()
+    if abs(x) < Float32(1):
+        return _nd_sub(Float32(1), ftz(portable_erff(x)))
+    return ftz(_cephes_erfcf_ge1(x))
+
+
 def identical_ndtr(x: Float32) -> Float32:
-    """DEVIATION 5410: the standard normal CDF, `0.5 * (1 + erf(x / sqrt 2))`;
-    +-inf exact, NaN canonical."""
+    """DEVIATION 5410: the standard normal CDF, `0.5 * erfc(-x / sqrt 2)` (Cephes `ndtrf`'s construction, through
+    `identical_erfc`), so the lower tail keeps its own digits (ndtr(-10) = 7.6e-24, not 0.5 * (1 - 1)); +-inf exact,
+    NaN canonical. Lane w530-t1 (2026-12-20, BITS CHANGE for every caller where |x| >= sqrt 2, every column
+    together): was `0.5 * (1 + erf(x / sqrt 2))`, which cancelled in the lower tail; below |x| = sqrt 2 the words are
+    the old ones (erf is odd: 1 - erf(-v) is 1 + erf(v))."""
     if x != x:
         return _nd_nan()
     if x == _nd_inf():
         return Float32(1)
     if x == -_nd_inf():
         return Float32(0)
-    return _nd_mul(Float32(0.5), _nd_add(Float32(1), portable_erff(_nd_mul(x, Float32(0.70710677)))))
+    return _nd_mul(Float32(0.5), identical_erfc(_nd_mul(-ftz(x), Float32(0.70710677))))
 
 
 def identical_ndtri(p_in: Float32) -> Float32:

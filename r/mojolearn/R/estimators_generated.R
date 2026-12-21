@@ -715,7 +715,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "334142095815704768"
+.ml_schema_hash <- "842344588809537486"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -1230,7 +1230,7 @@
     attributes = c("labels_", "core_distances_", "probabilities_", "centroids_", "medoids_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_")),
   AgglomerativeClustering = list(r_class = "mojolearn_agglomerative_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HIERARCHY",
     methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_predict = list(output = "rows", shape = "[n]", rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_predict", kind = "array")))), predict = list(output = "rows", shape = "[n]")),
-    attributes = c("labels_", "children_", "_fit_X", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_")),
+    attributes = c("labels_", "children_", "_fit_X", "distances_", "linkage_matrix_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_")),
   IsolationForest = list(r_class = "mojolearn_isolation_forest", role = "outlier_detector", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ISOLATION_FOREST",
     methods = list(fit = list(output = "self", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), decision_function = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), fit_predict = list(output = "rows", shape = "[n]")),
     attributes = c("_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_")),
@@ -7434,6 +7434,11 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "covariance.fast_mcd" = list(arrays = c("X"), outputs = c(location = "data", covariance = "data", support = "data", dist = "data")),
   "cross_vendor.ordered_fold" = list(arrays = c("gradients", "prefix"), outputs = c(total = "data"), lists = c("gradients")),
   "cross_vendor.state_hash" = list(arrays = c("state"), outputs = c(sha256 = "data"), lists = c("state"), named = c("state")),
+  "sparse.csgraph.connected_components" = list(arrays = c("csgraph"), outputs = c(n_components = "scalar", labels = "array")),
+  "sparse.csgraph.laplacian" = list(arrays = c("csgraph"), outputs = c(lap = "data", diag = "data")),
+  "sparse.csgraph.shortest_path" = list(arrays = c("csgraph"), outputs = c(dist_matrix = "data", predecessors = "data")),
+  "sparse.csgraph.dijkstra" = list(arrays = c("csgraph"), outputs = c(dist_matrix = "data", predecessors = "data", sources = "data")),
+  "sparse.csgraph.minimum_spanning_tree" = list(arrays = c("csgraph"), outputs = c(span_tree = "data")),
   "decomposition.randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
   "decomposition.sparse_encode" = list(arrays = c("init", "X", "dictionary"), outputs = c(code = "array")),
   "decomposition.dict_learning" = list(arrays = c("X", "dict_init", "code_init"), outputs = c(code = "data", dictionary = "data", errors = "data", n_iter = "data")),
@@ -7470,7 +7475,6 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "fft.ifftshift" = list(arrays = c("x"), outputs = c(result = "data")),
   "vario_estimate" = list(arrays = c("pos", "field", "bin_edges", "direction", "angles"), outputs = c(bin_center = "array", gamma = "array", counts = "array")),
   "standard_bins" = list(arrays = c("pos"), outputs = c(edges = "array")),
-  "connected_components" = list(arrays = c("A"), outputs = c(n_components = "scalar", labels = "array")),
   "shared_neighbors_graph" = list(arrays = c("knn"), outputs = c(graph = "data")),
   "tanimoto_similarity" = list(arrays = c("X", "Y"), outputs = c(similarity = "data")),
   "minmax_similarity" = list(arrays = c("X", "Y"), outputs = c(similarity = "data")),
@@ -7483,6 +7487,11 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "nhood_enrichment" = list(arrays = c("clusters", "connectivities", "libraries"), outputs = c(zscore = "data", count = "data")),
   "co_occurrence" = list(arrays = c("coords", "clusters"), outputs = c(occ = "data", interval = "data")),
   "adapters.h5ad.read_h5ad" = list(arrays = c(), outputs = c(keys = "data", kinds = "data", elements = "data"), by_key = c("elements")),
+  "cluster.hierarchy.linkage" = list(arrays = c("y"), outputs = c(Z = "data")),
+  "cluster.hierarchy.fcluster" = list(arrays = c("Z", "R", "monocrit"), outputs = c(T = "data")),
+  "cluster.hierarchy.cophenet" = list(arrays = c("Z", "Y"), outputs = c(c = "data", d = "data")),
+  "cluster.hierarchy.leaves_list" = list(arrays = c("Z"), outputs = c(leaves = "data")),
+  "cluster.hierarchy.inconsistent" = list(arrays = c("Z"), outputs = c(R = "data")),
   "image.resize" = list(arrays = c("image"), outputs = c(out = "data")),
   "image.rescale" = list(arrays = c("image"), outputs = c(out = "data")),
   "image.zoom" = list(arrays = c("input"), outputs = c(out = "data")),
@@ -7663,6 +7672,15 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "metrics.pair_confusion_matrix" = list(arrays = c("labels_true", "labels_pred"), outputs = c(matrix = "data")),
   "metrics.get_scorer_names" = list(arrays = c(), outputs = c(names = "data")),
   "metrics.get_scorer" = list(arrays = c(), outputs = c(scorer = "scalar"), handles = list("scorer" = list(family = 57))),
+  "metrics.pairwise_distances" = list(arrays = c("X", "Y", "w", "V", "VI"), outputs = c(D = "data")),
+  "metrics.euclidean_distances" = list(arrays = c("X", "Y", "Y_norm_squared", "X_norm_squared"), outputs = c(distances = "data")),
+  "metrics.nan_euclidean_distances" = list(arrays = c("X", "Y"), outputs = c(distances = "data")),
+  "metrics.pairwise_distances_argmin" = list(arrays = c("X", "Y", "w", "V", "VI"), outputs = c(argmin = "data")),
+  "metrics.pairwise_distances_argmin_min" = list(arrays = c("X", "Y", "w", "V", "VI"), outputs = c(argmin = "data", distances = "data")),
+  "metrics.pairwise_distances_chunked" = list(arrays = c("X", "Y", "w", "V", "VI"), outputs = c(D_chunk = "data"), nested = c("D_chunk")),
+  "metrics.pairwise.manhattan_distances" = list(arrays = c("X", "Y"), outputs = c(distances = "data")),
+  "metrics.pairwise.cosine_distances" = list(arrays = c("X", "Y"), outputs = c(distances = "data")),
+  "metrics.pairwise.haversine_distances" = list(arrays = c("X", "Y"), outputs = c(distance = "data")),
   "model_selection.split_descriptor" = list(arrays = c("X", "y", "groups"), outputs = c(schema = "data", n_rows = "scalar", n_features = "scalar", X_sha256 = "data", y_sha256 = "data", groups_sha256 = "data", fold_assignment_sha256 = "data", n_folds = "scalar", fold_sizes = "data", sha256 = "data"), nested = c("fold_sizes")),
   "model_selection.default_folds" = list(arrays = c("y"), outputs = c(train = "data", train_ends = "data", test = "data", test_ends = "data"), position_outputs = c("train", "test"), nested = c("train", "test"), sizes = c("test_ends", "train_ends")),
   "model_selection.check_cv" = list(arrays = c("y"), outputs = c(cv = "scalar"), handles = list("cv" = list(family = 57))),
@@ -7834,9 +7852,49 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "adapters.single_cell.category_codes" = list(arrays = c(), outputs = c(codes = "data")),
   "adapters.single_cell.intersect_names" = list(arrays = c("counts"), outputs = c(keep = "data", starts = "data", subset = "data"), texts = list("keep" = "bool", "subset" = "bool")),
   "adapters.single_cell.long_frame" = list(arrays = c("values", "bins"), outputs = c(bins = "data", rows = "data", values = "data"), position_outputs = c("rows")),
+  "spatial.distance.cdist" = list(arrays = c("XA", "XB", "out", "w", "V", "VI"), outputs = c(Y = "data")),
+  "spatial.distance.pdist" = list(arrays = c("X", "out", "w", "V", "VI"), outputs = c(Y = "data")),
+  "spatial.distance.squareform" = list(arrays = c("X"), outputs = c(Y = "data")),
+  "special.erf" = list(arrays = c("z", "out"), outputs = c(result = "data")),
+  "special.erfc" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.ndtr" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.ndtri" = list(arrays = c("y", "out"), outputs = c(result = "data")),
+  "special.gammaln" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.digamma" = list(arrays = c("z", "out"), outputs = c(result = "data")),
+  "special.psi" = list(arrays = c("z", "out"), outputs = c(result = "data")),
+  "special.expit" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.logit" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.log_expit" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.log1p" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.expm1" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.xlogy" = list(arrays = c("x", "y", "out"), outputs = c(result = "data")),
+  "special.xlog1py" = list(arrays = c("x", "y", "out"), outputs = c(result = "data")),
+  "special.entr" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.rel_entr" = list(arrays = c("x", "y", "out"), outputs = c(result = "data")),
+  "special.softplus" = list(arrays = c("x", "out"), outputs = c(result = "data")),
+  "special.i0" = list(arrays = c("x", "out"), outputs = c(result = "data")),
   "special.logsumexp" = list(arrays = c("a", "b"), outputs = c(res = "data", sgn = "data")),
   "special.softmax" = list(arrays = c("x"), outputs = c(s = "data")),
   "special.log_softmax" = list(arrays = c("x"), outputs = c(s = "data")),
+  "special.betainc" = list(arrays = c("a", "b", "x", "out"), outputs = c(result = "data")),
+  "special.betaincc" = list(arrays = c("a", "b", "x", "out"), outputs = c(result = "data")),
+  "special.betaincinv" = list(arrays = c("a", "b", "y", "out"), outputs = c(result = "data")),
+  "special.betainccinv" = list(arrays = c("a", "b", "y", "out"), outputs = c(result = "data")),
+  "special.gammainc" = list(arrays = c("a", "x", "out"), outputs = c(result = "data")),
+  "special.gammaincc" = list(arrays = c("a", "x", "out"), outputs = c(result = "data")),
+  "special.gammaincinv" = list(arrays = c("a", "y", "out"), outputs = c(result = "data")),
+  "special.gammainccinv" = list(arrays = c("a", "y", "out"), outputs = c(result = "data")),
+  "special.stdtr" = list(arrays = c("df", "t", "out"), outputs = c(result = "data")),
+  "special.stdtrit" = list(arrays = c("df", "p", "out"), outputs = c(result = "data")),
+  "special.chdtr" = list(arrays = c("v", "x", "out"), outputs = c(result = "data")),
+  "special.chdtrc" = list(arrays = c("v", "x", "out"), outputs = c(result = "data")),
+  "special.chdtri" = list(arrays = c("v", "p", "out"), outputs = c(result = "data")),
+  "special.fdtr" = list(arrays = c("dfn", "dfd", "x", "out"), outputs = c(result = "data")),
+  "special.fdtrc" = list(arrays = c("dfn", "dfd", "x", "out"), outputs = c(result = "data")),
+  "special.fdtri" = list(arrays = c("dfn", "dfd", "p", "out"), outputs = c(result = "data")),
+  "special.gdtr" = list(arrays = c("a", "b", "x", "out"), outputs = c(result = "data")),
+  "special.gdtrc" = list(arrays = c("a", "b", "x", "out"), outputs = c(result = "data")),
+  "special.log_ndtr" = list(arrays = c("x", "out"), outputs = c(result = "data")),
   "mannwhitneyu" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
   "ranksums" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data")),
   "wilcoxon" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
@@ -7846,6 +7904,42 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "false_discovery_control" = list(arrays = c("ps"), outputs = c(ps_adjusted = "data")),
   "multipletests" = list(arrays = c("pvals"), outputs = c(reject = "array", pvals_corrected = "array", alphac_sidak = "scalar", alphac_bonf = "scalar")),
   "ttest_confidence_interval" = list(arrays = c("df", "standard_error", "estimate"), outputs = c(low = "data", high = "data")),
+  "stats.beta.cdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.sf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.ppf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.isf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.pdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.logpdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.ppf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.cdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.sf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.ppf" = list(arrays = c("q", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.isf" = list(arrays = c("q", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.pdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.logpdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.cdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.sf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.ppf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.isf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.pdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.logpdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.ppf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "logrank_test" = list(arrays = c("durations_A", "durations_B", "event_observed_A", "event_observed_B", "weights_A", "weights_B"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "multivariate_logrank_test" = list(arrays = c("event_durations", "groups", "event_observed", "weights"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "concordance_index" = list(arrays = c("event_times", "predicted_scores", "event_observed"), outputs = c(cindex = "scalar")),
@@ -7856,6 +7950,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "integrated_brier_score" = list(arrays = c("survival_train", "survival_test", "estimate", "times"), outputs = c(score = "scalar")),
   "kpss_test" = list(arrays = c("y"), outputs = c(stationary = "array", statistic = "array")),
   "select_d" = list(arrays = c("y"), outputs = c(d = "array")),
+  "utils.graph.single_source_shortest_path_length" = list(arrays = c("graph"), outputs = c(paths = "data")),
   "verification.lanes" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "verification.tamper_test" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "verification.cross_check" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
@@ -7886,12 +7981,14 @@ cluster <- new.env(parent = emptyenv())
 conformal <- new.env(parent = emptyenv())
 covariance <- new.env(parent = emptyenv())
 cross_vendor <- new.env(parent = emptyenv())
+sparse_csgraph <- new.env(parent = emptyenv())
 decomposition <- new.env(parent = emptyenv())
 diagnostics <- new.env(parent = emptyenv())
 ensemble <- new.env(parent = emptyenv())
 feature_selection <- new.env(parent = emptyenv())
 fft_fns <- new.env(parent = emptyenv())
 adapters_h5ad <- new.env(parent = emptyenv())
+cluster_hierarchy <- new.env(parent = emptyenv())
 image_fns <- new.env(parent = emptyenv())
 linalg <- new.env(parent = emptyenv())
 linalg_fast <- new.env(parent = emptyenv())
@@ -7904,6 +8001,7 @@ mcrisk <- new.env(parent = emptyenv())
 adapters_medimage <- new.env(parent = emptyenv())
 medimg <- new.env(parent = emptyenv())
 metrics <- new.env(parent = emptyenv())
+metrics_pairwise <- new.env(parent = emptyenv())
 model_selection <- new.env(parent = emptyenv())
 neighbors <- new.env(parent = emptyenv())
 neuralops <- new.env(parent = emptyenv())
@@ -7924,7 +8022,15 @@ resample <- new.env(parent = emptyenv())
 models_safetensors <- new.env(parent = emptyenv())
 signal <- new.env(parent = emptyenv())
 adapters_single_cell <- new.env(parent = emptyenv())
+spatial_distance <- new.env(parent = emptyenv())
 special <- new.env(parent = emptyenv())
+stats_beta <- new.env(parent = emptyenv())
+stats_chi2 <- new.env(parent = emptyenv())
+stats_f <- new.env(parent = emptyenv())
+stats_gamma <- new.env(parent = emptyenv())
+stats_norm <- new.env(parent = emptyenv())
+stats_t <- new.env(parent = emptyenv())
+utils_graph <- new.env(parent = emptyenv())
 models_config <- new.env(parent = emptyenv())
 
 # Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id. Positions count from 1 as R counts (given: candidates; answered: indices); 0 and negative positions are refused.
@@ -8230,6 +8336,21 @@ cross_vendor$ordered_fold <- function(gradients = NULL, ..., prefix = NULL, devi
 # SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
 cross_vendor$state_hash <- function(state = NULL, ..., trainer = NULL) .ml_function_call("cross_vendor.state_hash", list(state = state), list(trainer = trainer)[c(!missing(trainer))], list(...))
 
+# Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+sparse_csgraph$connected_components <- function(csgraph, directed = TRUE, connection = "weak", return_labels = TRUE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.connected_components", list(csgraph = csgraph), list(directed = directed, connection = connection, return_labels = return_labels, numeric_mode = numeric_mode, device = device)[c(!missing(directed), !missing(connection), !missing(return_labels), !missing(numeric_mode), !missing(device))], list(...))
+
+# The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32.
+sparse_csgraph$laplacian <- function(csgraph, normed = FALSE, return_diag = FALSE, use_out_degree = FALSE, ..., copy = TRUE, form = "array", dtype = NULL, symmetrized = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("sparse.csgraph.laplacian", list(csgraph = csgraph), list(normed = normed, return_diag = return_diag, use_out_degree = use_out_degree, copy = copy, form = form, dtype = dtype, symmetrized = symmetrized, numeric_mode = numeric_mode, device = device)[c(!missing(normed), !missing(return_diag), !missing(use_out_degree), !missing(copy), !missing(form), !missing(dtype), !missing(symmetrized), !missing(numeric_mode), !missing(device))], list(...))
+
+# Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+sparse_csgraph$shortest_path <- function(csgraph, method = "auto", directed = TRUE, return_predecessors = FALSE, unweighted = FALSE, overwrite = FALSE, indices = NULL, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.shortest_path", list(csgraph = csgraph), list(method = method, directed = directed, return_predecessors = return_predecessors, unweighted = unweighted, overwrite = overwrite, indices = indices, numeric_mode = numeric_mode, device = device)[c(!missing(method), !missing(directed), !missing(return_predecessors), !missing(unweighted), !missing(overwrite), !missing(indices), !missing(numeric_mode), !missing(device))], list(...))
+
+# Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.
+sparse_csgraph$dijkstra <- function(csgraph, directed = TRUE, indices = NULL, return_predecessors = FALSE, unweighted = FALSE, limit = Inf, min_only = FALSE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.dijkstra", list(csgraph = csgraph), list(directed = directed, indices = indices, return_predecessors = return_predecessors, unweighted = unweighted, limit = limit, min_only = min_only, numeric_mode = numeric_mode, device = device)[c(!missing(directed), !missing(indices), !missing(return_predecessors), !missing(unweighted), !missing(limit), !missing(min_only), !missing(numeric_mode), !missing(device))], list(...))
+
+# The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
+sparse_csgraph$minimum_spanning_tree <- function(csgraph, overwrite = FALSE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("sparse.csgraph.minimum_spanning_tree", list(csgraph = csgraph), list(overwrite = overwrite, numeric_mode = numeric_mode, device = device)[c(!missing(overwrite), !missing(numeric_mode), !missing(device))], list(...))
+
 # Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 decomposition$randomized_svd <- function(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE, random_state = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("decomposition.randomized_svd", list(M = M), list(n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(n_oversamples), !missing(n_iter), !missing(power_iteration_normalizer), !missing(transpose), !missing(flip_sign), !missing(random_state), !missing(numeric_mode), !missing(device))], list(...))
 
@@ -8338,9 +8459,6 @@ vario_estimate <- function(pos, field, bin_edges = NULL, sampling_size = NULL, s
 # Standard bin edges for vario_estimate, as GSTools' standard_bins.
 standard_bins <- function(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured", field_shape = NULL, max_dist = NULL, bin_no = NULL, ..., device = NULL) .ml_function_call("standard_bins", list(pos = pos), list(dim = dim, latlon = latlon, mesh_type = mesh_type, field_shape = field_shape, max_dist = max_dist, bin_no = bin_no, device = device)[c(!missing(dim), !missing(latlon), !missing(mesh_type), !missing(field_shape), !missing(max_dist), !missing(bin_no), !missing(device))], list(...))
 
-# Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
-connected_components <- function(A, directed = TRUE, connection = "weak", return_labels = TRUE, numeric_mode = NULL, ..., device = NULL) .ml_function_call("connected_components", list(A = A), list(directed = directed, connection = connection, return_labels = return_labels, numeric_mode = numeric_mode, device = device)[c(!missing(directed), !missing(connection), !missing(return_labels), !missing(numeric_mode), !missing(device))], list(...))
-
 # Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn. Positions count from 1 as R counts (given: knn); 0 and negative positions are refused.
 shared_neighbors_graph <- function(knn, prune_snn = 0.06666666666666667, numeric_mode = NULL, ..., device = NULL) .ml_function_call("shared_neighbors_graph", list(knn = knn), list(prune_snn = prune_snn, numeric_mode = numeric_mode, device = device)[c(!missing(prune_snn), !missing(numeric_mode), !missing(device))], list(...))
 
@@ -8376,6 +8494,21 @@ co_occurrence <- function(coords, clusters, ..., interval = 50, n_splits = NULL,
 
 # Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
 adapters_h5ad$read_h5ad <- function(path, ..., keys = NULL) .ml_function_call("adapters.h5ad.read_h5ad", list(), list(path = path, keys = keys)[c(!missing(path), !missing(keys))], list(...))
+
+# Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
+cluster_hierarchy$linkage <- function(y, method = "single", metric = "euclidean", optimal_ordering = FALSE, device = NULL, ...) .ml_function_call("cluster.hierarchy.linkage", list(y = y), list(method = method, metric = metric, optimal_ordering = optimal_ordering, device = device)[c(!missing(method), !missing(metric), !missing(optimal_ordering), !missing(device))], list(...))
+
+# Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
+cluster_hierarchy$fcluster <- function(Z, t, criterion = "inconsistent", depth = 2, R = NULL, monocrit = NULL, device = NULL, ...) .ml_function_call("cluster.hierarchy.fcluster", list(Z = Z, R = R, monocrit = monocrit), list(t = t, criterion = criterion, depth = depth, device = device)[c(!missing(t), !missing(criterion), !missing(depth), !missing(device))], list(...))
+
+# Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
+cluster_hierarchy$cophenet <- function(Z, Y = NULL, device = NULL, ...) .ml_function_call("cluster.hierarchy.cophenet", list(Z = Z, Y = Y), list(device = device)[c(!missing(device))], list(...))
+
+# The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
+cluster_hierarchy$leaves_list <- function(Z, device = NULL, ...) .ml_function_call("cluster.hierarchy.leaves_list", list(Z = Z), list(device = device)[c(!missing(device))], list(...))
+
+# Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
+cluster_hierarchy$inconsistent <- function(Z, d = 2, device = NULL, ...) .ml_function_call("cluster.hierarchy.inconsistent", list(Z = Z), list(d = d, device = device)[c(!missing(d), !missing(device))], list(...))
 
 # Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
 image_fns$resize <- function(image, output_shape, order = NULL, mode = "reflect", cval = 0.0, clip = TRUE, preserve_range = FALSE, anti_aliasing = NULL, anti_aliasing_sigma = NULL, ..., convention = "skimage", resample = NULL, box = NULL, reducing_gap = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("image.resize", list(image = image), list(output_shape = output_shape, order = order, mode = mode, cval = cval, clip = clip, preserve_range = preserve_range, anti_aliasing = anti_aliasing, anti_aliasing_sigma = anti_aliasing_sigma, convention = convention, resample = resample, box = box, reducing_gap = reducing_gap, numeric_mode = numeric_mode, device = device)[c(!missing(output_shape), !missing(order), !missing(mode), !missing(cval), !missing(clip), !missing(preserve_range), !missing(anti_aliasing), !missing(anti_aliasing_sigma), !missing(convention), !missing(resample), !missing(box), !missing(reducing_gap), !missing(numeric_mode), !missing(device))], list(...))
@@ -8917,6 +9050,33 @@ metrics$get_scorer_names <- function(...) .ml_function_call("metrics.get_scorer_
 # The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 metrics$get_scorer <- function(scoring, ...) .ml_function_call("metrics.get_scorer", list(), list(scoring = scoring)[c(!missing(scoring))], list(...))
 
+# Compute the distance matrix from a vector array X and optional Y (scikit-learn's pairwise_distances): the (n_samples_X, n_samples_Y) float32 matrix of the distance between each row of X and each row of Y, or of X with itself when Y is None (then symmetric with a zero diagonal, as scikit-learn computes squareform(pdist(X)) for SciPy's metrics). metric: scikit-learn's own 'cityblock', 'cosine', 'euclidean', 'haversine', 'l1', 'l2', 'manhattan', 'nan_euclidean', the SciPy metrics 'braycurtis', 'canberra', 'chebyshev', 'correlation', 'dice', 'hamming', 'jaccard', 'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao', 'seuclidean', 'sokalsneath', 'sqeuclidean', 'yule', or 'precomputed' (X is a distance matrix, returned after checking it is non-negative). Keyword arguments are the metric's: p (minkowski), w (weights), V (seuclidean; by default the variance of X's columns, ddof 1, and required when Y is given) and VI (mahalanobis; by default the inverse covariance of X, required when Y is given). cosine gives a zero row distance 1 (scikit-learn's), the SciPy metrics their own undefined values (NaN). Example: pairwise_distances([[2, 3], [3, 5], [5, 8]], [[1, 0], [2, 1]], metric='manhattan') is [[4, 2], [7, 5], [12, 10]].
+metrics$pairwise_distances <- function(X, Y = NULL, metric = "euclidean", ..., n_jobs = NULL, ensure_all_finite = TRUE, p = NULL, w = NULL, V = NULL, VI = NULL, device = NULL) .ml_function_call("metrics.pairwise_distances", list(X = X, Y = Y, w = w, V = V, VI = VI), list(metric = metric, n_jobs = n_jobs, ensure_all_finite = ensure_all_finite, p = p, device = device)[c(!missing(metric), !missing(n_jobs), !missing(ensure_all_finite), !missing(p), !missing(device))], list(...))
+
+# Compute the distance matrix between each pair from a feature array X and Y (scikit-learn's euclidean_distances): the euclidean distance of every row of X to every row of Y (X with itself when Y is None, the diagonal exactly 0), or its square with squared=True. The distances are computed by difference over the features, so X_norm_squared and Y_norm_squared (the precomputed squared norms scikit-learn's expanded form may reuse) are accepted and do not change the result. Example: euclidean_distances([[0, 1], [1, 1]], [[0, 0]]) is [[1.0], [1.4142135]].
+metrics$euclidean_distances <- function(X, Y = NULL, ..., Y_norm_squared = NULL, squared = FALSE, X_norm_squared = NULL, device = NULL) .ml_function_call("metrics.euclidean_distances", list(X = X, Y = Y, Y_norm_squared = Y_norm_squared, X_norm_squared = X_norm_squared), list(squared = squared, device = device)[c(!missing(squared), !missing(device))], list(...))
+
+# Calculate the euclidean distances in the presence of missing values (scikit-learn's nan_euclidean_distances): for each pair of rows the squared differences over the coordinates present in both, divided by the number present and multiplied by the number of features, then the root (unless squared=True); NaN where the rows share no present coordinate, and X with itself (Y None) has an exactly zero diagonal. missing_values is the value that marks a missing entry (NaN by default). copy is accepted; X is never changed. Example: nan_euclidean_distances([[0, 1], [1, nan]], [[0, 0]]) is [[1.0], [1.4142135]].
+metrics$nan_euclidean_distances <- function(X, Y = NULL, ..., squared = FALSE, missing_values = NULL, copy = TRUE, device = NULL) .ml_function_call("metrics.nan_euclidean_distances", list(X = X, Y = Y), list(squared = squared, missing_values = missing_values, copy = copy, device = device)[c(!missing(squared), !missing(missing_values), !missing(copy), !missing(device))], list(...))
+
+# Compute minimum distances between one point and a set of points (scikit-learn's pairwise_distances_argmin): for each row of X (axis=1) the index of the row of Y nearest to it under metric (with axis=0, for each row of Y the nearest row of X), int64, the lowest index on a tie (numpy's argmin). metric is any of pairwise_distances' names but 'precomputed'; metric_kwargs is a dict of the metric's numbers (Minkowski's {'p': 3}); the metric's arrays w, V and VI are passed as keyword arguments (pairwise_distances_argmin(X, Y, metric='seuclidean', V=v)). The distances are pairwise_distances', a block of rows at a time (the blocks scikit-learn's working memory sizes). Example: pairwise_distances_argmin([[0, 0], [5, 5]], [[4, 4], [1, 0]]) is [1, 0].
+metrics$pairwise_distances_argmin <- function(X, Y, ..., axis = 1, metric = "euclidean", metric_kwargs = NULL, w = NULL, V = NULL, VI = NULL, device = NULL) .ml_function_call("metrics.pairwise_distances_argmin", list(X = X, Y = Y, w = w, V = V, VI = VI), list(axis = axis, metric = metric, metric_kwargs = metric_kwargs, device = device)[c(!missing(axis), !missing(metric), !missing(metric_kwargs), !missing(device))], list(...))
+
+# Compute minimum distances between one point and a set of points (scikit-learn's pairwise_distances_argmin_min): pairwise_distances_argmin's indices and the distance to each nearest row, (argmin int64, distances float32). Example: pairwise_distances_argmin_min([[0, 0], [5, 5]], [[4, 4], [1, 0]]) is ([1, 0], [1.0, 1.4142135]).
+metrics$pairwise_distances_argmin_min <- function(X, Y, ..., axis = 1, metric = "euclidean", metric_kwargs = NULL, w = NULL, V = NULL, VI = NULL, device = NULL) .ml_function_call("metrics.pairwise_distances_argmin_min", list(X = X, Y = Y, w = w, V = V, VI = VI), list(axis = axis, metric = metric, metric_kwargs = metric_kwargs, device = device)[c(!missing(axis), !missing(metric), !missing(metric_kwargs), !missing(device))], list(...))
+
+# Generate a distance matrix chunk by chunk (scikit-learn's pairwise_distances_chunked): the rows of pairwise_distances(X, Y, metric, **kwds) in consecutive blocks D_chunk, each at most working_memory MiB (scikit-learn's default 1024) of float64-sized rows and at least one row, in row order, all returned at once, so the whole matrix must fit in working_memory (a larger one is refused: pass a larger working_memory, or call pairwise_distances on row slices of X). Y None is X itself (each block X rows against all of X). reduce_func, a Python callable in scikit-learn, is not taken: reduce each block yourself (pairwise_distances_argmin gives the nearest rows directly). Keyword arguments are pairwise_distances' (p, w, V, VI).
+metrics$pairwise_distances_chunked <- function(X, Y = NULL, ..., reduce_func = NULL, metric = "euclidean", n_jobs = NULL, working_memory = NULL, p = NULL, w = NULL, V = NULL, VI = NULL, device = NULL) .ml_function_call("metrics.pairwise_distances_chunked", list(X = X, Y = Y, w = w, V = V, VI = VI), list(reduce_func = reduce_func, metric = metric, n_jobs = n_jobs, working_memory = working_memory, p = p, device = device)[c(!missing(reduce_func), !missing(metric), !missing(n_jobs), !missing(working_memory), !missing(p), !missing(device))], list(...))
+
+# Compute the L1 distances between the vectors in X and Y (scikit-learn's manhattan_distances): the sum of absolute differences of every row of X and every row of Y (X with itself when Y is None). Example: manhattan_distances([[1, 2], [3, 4]], [[1, 2], [0, 3]]) is [[0, 2], [4, 4]].
+metrics_pairwise$manhattan_distances <- function(X, Y = NULL, ..., device = NULL) .ml_function_call("metrics.pairwise.manhattan_distances", list(X = X, Y = Y), list(device = device)[c(!missing(device))], list(...))
+
+# Compute cosine distance between samples in X and Y (scikit-learn's cosine_distances): 1 minus the cosine similarity of every row of X and every row of Y, clipped to [0, 2]; a zero row has similarity 0 (distance 1), and X with itself (Y None) has an exactly zero diagonal. Example: cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[1, 1], [0.42264974, 0.18350339]].
+metrics_pairwise$cosine_distances <- function(X, Y = NULL, ..., device = NULL) .ml_function_call("metrics.pairwise.cosine_distances", list(X = X, Y = Y), list(device = device)[c(!missing(device))], list(...))
+
+# Compute the Haversine distance between samples in X and Y (scikit-learn's haversine_distances): the great-circle distance on the unit sphere, 2 arcsin(sqrt(sin^2((lat2 - lat1) / 2) + cos(lat1) cos(lat2) sin^2((lon2 - lon1) / 2))), the first feature the latitude and the second the longitude, both in radians; multiply by the radius (6371 km for the Earth) for a length. X and Y have exactly two columns.
+metrics_pairwise$haversine_distances <- function(X, Y = NULL, ..., device = NULL) .ml_function_call("metrics.pairwise.haversine_distances", list(X = X, Y = Y), list(device = device)[c(!missing(device))], list(...))
+
 # Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 model_selection$split_descriptor <- function(X, y, ..., estimator = NULL, cv = NULL, groups = NULL, device = NULL) .ml_function_call("model_selection.split_descriptor", list(X = X, y = y, groups = groups), list(estimator = estimator, cv = cv, device = device)[c(!missing(estimator), !missing(cv), !missing(device))], list(...))
 
@@ -9434,14 +9594,134 @@ adapters_single_cell$intersect_names <- function(names, counts, ...) .ml_functio
 # A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order. Positions count from 1 as R counts (answered: rows); 0 and negative positions are refused.
 adapters_single_cell$long_frame <- function(values, bins, ...) .ml_function_call("adapters.single_cell.long_frame", list(values = values, bins = bins), list(), list(...))
 
+# Distance between each pair of the two collections of inputs (scipy.spatial.distance.cdist): an mA x mB float32 matrix whose (i, j) entry is the distance between row i of XA and row j of XB under `metric`. The metrics are SciPy's, with SciPy's names and aliases (case-insensitive): braycurtis, canberra, chebyshev, cityblock, correlation, cosine, dice, euclidean, hamming (matching), jaccard, jensenshannon, mahalanobis, minkowski, rogerstanimoto, russellrao, seuclidean, sokalsneath, sqeuclidean, yule. Keyword arguments are the metrics' own: p (minkowski; p = inf is the chebyshev limit), w (weights, for the metrics that take them), V (seuclidean's variances; by default the variance of each column over the rows of XA and XB, ddof 1) and VI (mahalanobis' inverse covariance; by default that of the rows of XA and XB, which then need more rows than columns). Undefined cases follow SciPy: a zero row under cosine or a constant row under correlation gives NaN. Example: cdist([[0, 0], [0, 1]], [[1, 1]]) is [[1.4142135], [1.0]]. Results are float32 (SciPy's are float64); out, when given, is a float64 array the values are written into.
+spatial_distance$cdist <- function(XA, XB, metric = "euclidean", ..., out = NULL, p = NULL, w = NULL, V = NULL, VI = NULL, device = NULL) .ml_function_call("spatial.distance.cdist", list(XA = XA, XB = XB, out = out, w = w, V = V, VI = VI), list(metric = metric, p = p, device = device)[c(!missing(metric), !missing(p), !missing(device))], list(...))
+
+# Pairwise distances between the observations of X (scipy.spatial.distance.pdist), as SciPy's condensed vector: the m (m - 1) / 2 distances of the pairs i < j, in row order (squareform turns it into the square matrix). The metrics and their keyword arguments are cdist's (V and VI default to those of the rows of X). Example: pdist([[0, 0], [0, 1], [1, 1]]) is [1.0, 1.4142135, 1.0]. Results are float32 (SciPy's are float64); out, when given, is a float64 vector the values are written into.
+spatial_distance$pdist <- function(X, metric = "euclidean", ..., out = NULL, p = NULL, w = NULL, V = NULL, VI = NULL, device = NULL) .ml_function_call("spatial.distance.pdist", list(X = X, out = out, w = w, V = V, VI = VI), list(metric = metric, p = p, device = device)[c(!missing(metric), !missing(p), !missing(device))], list(...))
+
+# Convert a vector-form distance vector to a square-form distance matrix, and vice versa (scipy.spatial.distance.squareform). A 1-D condensed vector of m (m - 1) / 2 distances becomes the symmetric m x m matrix with a zero diagonal (an empty vector becomes the 1 x 1 zero matrix); a 2-D square matrix becomes its condensed vector (checked symmetric with a zero diagonal unless checks=False; a matrix of one row gives an empty vector). The values keep X's dtype (float32, float64, int32 or int64) and are copied, never converted. force: 'tomatrix' or 'tovector' refuses the other input form. Example: squareform([1.0, 2.0, 3.0]) is [[0, 1, 2], [1, 0, 3], [2, 3, 0]].
+spatial_distance$squareform <- function(X, force = "no", checks = TRUE, ..., device = NULL) .ml_function_call("spatial.distance.squareform", list(X = X), list(force = force, checks = checks, device = device)[c(!missing(force), !missing(checks), !missing(device))], list(...))
+
+# The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].
+special$erf <- function(z, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erf", list(z = z, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+special$erfc <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfc", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
+special$ndtr <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ndtr", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
+special$ndtri <- function(y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ndtri", list(y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
+special$gammaln <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammaln", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14). Example: digamma(1.0) is -0.5772156649015329.
+special$digamma <- function(z, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.digamma", list(z = z, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
+special$psi <- function(z, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.psi", list(z = z, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049].
+special$expit <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expit", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098].
+special$logit <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.logit", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.
+special$log_expit <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log_expit", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
+special$log1p <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log1p", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
+special$expm1 <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expm1", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
+special$xlogy <- function(x, y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.xlogy", list(x = x, y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].
+special$xlog1py <- function(x, y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.xlog1py", list(x = x, y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0].
+special$entr <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.entr", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise, NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: rel_entr([0.5, 0.0], [0.25, 0.5]) is [0.34657359027997264, 0.0].
+special$rel_entr <- function(x, y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.rel_entr", list(x = x, y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228].
+special$softplus <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.softplus", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
+special$i0 <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i0", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
 # Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
-special$logsumexp <- function(a, axis = NULL, b = NULL, keepdims = FALSE, return_sign = FALSE, ...) .ml_function_call("special.logsumexp", list(a = a, b = b), list(axis = axis, keepdims = keepdims, return_sign = return_sign)[c(!missing(axis), !missing(keepdims), !missing(return_sign))], list(...))
+special$logsumexp <- function(a, axis = NULL, b = NULL, keepdims = FALSE, return_sign = FALSE, ..., device = NULL) .ml_function_call("special.logsumexp", list(a = a, b = b), list(axis = axis, keepdims = keepdims, return_sign = return_sign, device = device)[c(!missing(axis), !missing(keepdims), !missing(return_sign), !missing(device))], list(...))
 
 # Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332].
-special$softmax <- function(x, axis = NULL, ...) .ml_function_call("special.softmax", list(x = x), list(axis = axis)[c(!missing(axis))], list(...))
+special$softmax <- function(x, axis = NULL, ..., device = NULL) .ml_function_call("special.softmax", list(x = x), list(axis = axis, device = device)[c(!missing(axis), !missing(device))], list(...))
 
 # Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
-special$log_softmax <- function(x, axis = NULL, ...) .ml_function_call("special.log_softmax", list(x = x), list(axis = axis)[c(!missing(axis))], list(...))
+special$log_softmax <- function(x, axis = NULL, ..., device = NULL) .ml_function_call("special.log_softmax", list(x = x), list(axis = axis, device = device)[c(!missing(axis), !missing(device))], list(...))
+
+# Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits in x SciPy states; NaN outside the domain. The same bits on every device. Example: betainc(2.2, 3.1, 0.4) is 0.49339638807619446.
+special$betainc <- function(a, b, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betainc", list(a = a, b = b, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.special.betaincc, computed directly so a value near 1 of betainc keeps its digits in the complement. Same arguments and limits as betainc. Example: betaincc(0.5, 8, 0.99) is about 1.97259354e-17.
+special$betaincc <- function(a, b, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betaincc", list(a = a, b = b, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Inverse of the regularized incomplete beta function, as scipy.special.betaincinv: x with betainc(a, b, x) = y, elementwise over the broadcast of a, b and y. a, b > 0, 0 <= y <= 1 (0 at y = 0, 1 at y = 1); NaN outside. Example: betaincinv(1.2, 3.1, betainc(1.2, 3.1, 0.2)) is 0.2.
+special$betaincinv <- function(a, b, y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betaincinv", list(a = a, b = b, y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Inverse of the complemented regularized incomplete beta function, as scipy.special.betainccinv: x with betaincc(a, b, x) = y (1 at y = 0, 0 at y = 1), solved on the complement directly so a small y keeps its digits. Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.
+special$betainccinv <- function(a, b, y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betainccinv", list(a = a, b = b, y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Regularized lower incomplete gamma function P(a, x) = 1/Gamma(a) * integral from 0 to x of t^(a-1) e^(-t) dt, as scipy.special.gammainc: the CDF of the gamma distribution, elementwise over the broadcast of a and x. a >= 0 (at a = 0, 1 for x > 0), x >= 0; NaN outside. Example: gammainc(0.5, 0.4) is 0.6289066304773024.
+special$gammainc <- function(a, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammainc", list(a = a, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), as scipy.special.gammaincc, computed directly (a tail far above the mean keeps its digits): the survival function of the gamma distribution. Example: gammaincc(0.5, 0.4) is 0.37109336952269756.
+special$gammaincc <- function(a, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammaincc", list(a = a, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Inverse of the regularized lower incomplete gamma function, as scipy.special.gammaincinv: x with gammainc(a, x) = y (0 at y = 0, +inf at y = 1), elementwise over the broadcast of a and y. a > 0, 0 <= y <= 1; NaN outside. Example: gammaincinv(0.5, 0.5) is 0.22746821.
+special$gammaincinv <- function(a, y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammaincinv", list(a = a, y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Inverse of the regularized upper incomplete gamma function, as scipy.special.gammainccinv: x with gammaincc(a, x) = y (+inf at y = 0, 0 at y = 1), solved on the upper tail directly so a small y keeps its digits. Example: gammainccinv(0.5, 0.1) is 1.35277173.
+special$gammainccinv <- function(a, y, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammainccinv", list(a = a, y = y, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Student t distribution cumulative distribution function, as scipy.special.stdtr: the integral from -inf to t of the t density with df degrees of freedom, elementwise over the broadcast of df and t (the normal CDF at an infinite df). df > 0; NaN outside. Example: stdtr(3, 1) is 0.8044988905221148.
+special$stdtr <- function(df, t, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.stdtr", list(df = df, t = t, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The p-th quantile of the Student t distribution, as scipy.special.stdtrit: t with stdtr(df, t) = p (-inf at p = 0, +inf at p = 1), elementwise over the broadcast of df and p. Example: stdtrit(3, stdtr(3, 1)) is 1.
+special$stdtrit <- function(df, p, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.stdtrit", list(df = df, p = p, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Chi square cumulative distribution function, as scipy.special.chdtr: the area under the left tail (0 to x) of the chi-square density with v degrees of freedom, gammainc(v / 2, x / 2), elementwise over the broadcast of v and x. Example: chdtr(1, 1) is 0.68268949.
+special$chdtr <- function(v, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chdtr", list(v = v, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Chi square survival function, as scipy.special.chdtrc: the area under the right tail (x to inf) of the chi-square density with v degrees of freedom, gammaincc(v / 2, x / 2), computed directly. Example: chdtrc(1, 1) is 0.31731051.
+special$chdtrc <- function(v, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chdtrc", list(v = v, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Inverse to chdtrc with respect to x, as scipy.special.chdtri: x with chdtrc(v, x) = p, 2 gammainccinv(v / 2, p), elementwise over the broadcast of v and p. Example: chdtri(2, 0.5) is 2 log 2 = 1.3862943611198906.
+special$chdtri <- function(v, p, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chdtri", list(v = v, p = p, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# F cumulative distribution function, as scipy.special.fdtr: the CDF of the F distribution with dfn and dfd degrees of freedom at x, betainc(dfn / 2, dfd / 2, dfn x / (dfd + dfn x)) with the complement formed directly, elementwise over the broadcast of dfn, dfd and x. Example: fdtr(1, 2, 1) is 0.5773502691896258.
+special$fdtr <- function(dfn, dfd, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fdtr", list(dfn = dfn, dfd = dfd, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# F survival function, as scipy.special.fdtrc: the complemented F distribution function (the integral of the density from x to inf), betainc(dfd / 2, dfn / 2, dfd / (dfd + dfn x)), elementwise over the broadcast of dfn, dfd and x. Example: fdtrc(1, 2, 1) is 0.42264973081037427.
+special$fdtrc <- function(dfn, dfd, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fdtrc", list(dfn = dfn, dfd = dfd, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The p-th quantile of the F distribution, as scipy.special.fdtri: x with fdtr(dfn, dfd, x) = p (0 at p = 0, +inf at p = 1), elementwise over the broadcast of dfn, dfd and p. Example: fdtri(1, 2, 0.5) is 2/3 (fdtr(1, 2, x) = sqrt(x / (x + 2))).
+special$fdtri <- function(dfn, dfd, p, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fdtri", list(dfn = dfn, dfd = dfd, p = p, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Gamma distribution cumulative distribution function, as scipy.special.gdtr: the integral from 0 to x of the gamma density with rate a and shape b, gammainc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtr(1, 2, 5) is 0.9595723180054873.
+special$gdtr <- function(a, b, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gdtr", list(a = a, b = b, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Gamma distribution survival function, as scipy.special.gdtrc: the integral from x to inf of the gamma density with rate a and shape b, gammaincc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtrc(1, 2, 5) is 0.04042768199451279.
+special$gdtrc <- function(a, b, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gdtrc", list(a = a, b = b, x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
+special$log_ndtr <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log_ndtr", list(x = x, out = out), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
 # Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 mannwhitneyu <- function(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("mannwhitneyu", list(x = x, y = y), list(use_continuity = use_continuity, alternative = alternative, axis = axis, method = method, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(use_continuity), !missing(alternative), !missing(axis), !missing(method), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
@@ -9469,6 +9749,114 @@ multipletests <- function(pvals, alpha = 0.05, method = "hs", maxiter = 1, is_so
 
 # Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
 ttest_confidence_interval <- function(df, standard_error, estimate, confidence_level = 0.95, ..., alternative = "two-sided") .ml_function_call("ttest_confidence_interval", list(df = df, standard_error = standard_error, estimate = estimate), list(confidence_level = confidence_level, alternative = alternative)[c(!missing(confidence_level), !missing(alternative))], list(...))
+
+# Cumulative distribution function of the beta distribution, as scipy.stats.beta.cdf(x, a, b, loc=0, scale=1): betainc(a, b, (x - loc) / scale), 0 below the support and 1 above, elementwise over the broadcast, float64. The same bits on every device. Example: stats.beta.cdf(0.5, 2.0, 2.0) is 0.5.
+stats_beta$cdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.cdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the beta distribution, as scipy.stats.beta.sf(x, a, b, loc=0, scale=1): betaincc computed directly. Example: stats.beta.sf(0.25, 2.0, 2.0) is 1 - (3/16 - 2/64) = 0.84375.
+stats_beta$sf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.sf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the beta distribution, as scipy.stats.beta.ppf(q, a, b, loc=0, scale=1): loc + scale betaincinv(a, b, q); loc and loc + scale at q = 0 and 1. Example: stats.beta.ppf(0.5, 2.0, 2.0) is 0.5.
+stats_beta$ppf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.ppf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the beta distribution, as scipy.stats.beta.isf(q, a, b, loc=0, scale=1): loc + scale betainccinv(a, b, q), solved on the complement directly. Example: stats.beta.isf(0.5, 2.0, 2.0) is 0.5.
+stats_beta$isf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.isf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the beta distribution, as scipy.stats.beta.pdf(x, a, b, loc=0, scale=1): z^(a-1) (1-z)^(b-1) / (B(a, b) scale); at the ends of the support +inf, a finite value or 0 by the shape (b at z = 0 for a = 1). Example: stats.beta.pdf(0.5, 2.0, 2.0) is 1.5.
+stats_beta$pdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.pdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Log of the probability density function of the beta distribution, as scipy.stats.beta.logpdf(x, a, b, loc=0, scale=1), on the prefix around the mode for large shapes. Example: stats.beta.logpdf(0.5, 2.0, 2.0) is log 1.5 = 0.4054651081081644.
+stats_beta$logpdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.logpdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.cdf(x, df, loc=0, scale=1): gammainc(df / 2, z / 2), z = (x - loc) / scale, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.cdf(2.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_chi2$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.cdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the chi-squared distribution, as scipy.stats.chi2.sf(x, df, loc=0, scale=1): gammaincc(df / 2, z / 2) computed directly (the p-value of a chi-square statistic). Example: stats.chi2.sf(2.0, 2.0) is exp(-1) = 0.36787944117144233.
+stats_chi2$sf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.sf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the chi-squared distribution, as scipy.stats.chi2.ppf(q, df, loc=0, scale=1): loc + 2 scale gammaincinv(df / 2, q); loc and +inf at q = 0 and 1. Example: stats.chi2.ppf(0.5, 2.0) is 2 log 2 = 1.3862943611198906.
+stats_chi2$ppf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.ppf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the chi-squared distribution, as scipy.stats.chi2.isf(q, df, loc=0, scale=1): loc + 2 scale gammainccinv(df / 2, q) (special.chdtri), solved on the upper tail directly so a small q keeps its digits. Example: stats.chi2.isf(0.5, 2.0) is 1.3862943611198906.
+stats_chi2$isf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.isf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the chi-squared distribution, as scipy.stats.chi2.pdf(x, df, loc=0, scale=1): z^(df/2 - 1) e^(-z/2) / (2^(df/2) Gamma(df/2) scale); at z = 0, +inf for df < 2, 1/2 for df = 2, 0 above. Example: stats.chi2.pdf(2.0, 2.0) is exp(-1) / 2 = 0.18393972058572117.
+stats_chi2$pdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.pdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Log of the probability density function of the chi-squared distribution, as scipy.stats.chi2.logpdf(x, df, loc=0, scale=1), the gamma prefix in its Stirling form for large df. Example: stats.chi2.logpdf(2.0, 2.0) is -1 - log 2 = -1.6931471805599454.
+stats_chi2$logpdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.logpdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the F distribution, as scipy.stats.f.cdf(x, dfn, dfd, loc=0, scale=1): fdtr(dfn, dfd, (x - loc) / scale), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.cdf(1.0, 1.0, 2.0) is 0.5773502691896258.
+stats_f$cdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.cdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the F distribution, as scipy.stats.f.sf(x, dfn, dfd, loc=0, scale=1): fdtrc computed directly (the p-value of an F statistic). Example: stats.f.sf(1.0, 1.0, 2.0) is 0.42264973081037427.
+stats_f$sf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.sf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the F distribution, as scipy.stats.f.ppf(q, dfn, dfd, loc=0, scale=1): loc + scale fdtri(dfn, dfd, q); loc and +inf at q = 0 and 1. Example: stats.f.ppf(0.5, 1.0, 2.0) is 2/3.
+stats_f$ppf <- function(q, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.ppf", list(q = q, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the F distribution, as scipy.stats.f.isf(q, dfn, dfd, loc=0, scale=1), solved on the upper tail directly (the critical value of an F test at level q). Example: stats.f.isf(0.5, 1.0, 2.0) is 2/3.
+stats_f$isf <- function(q, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.isf", list(q = q, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the F distribution, as scipy.stats.f.pdf(x, dfn, dfd, loc=0, scale=1); at z = 0, +inf for dfn < 2, 1 / scale for dfn = 2, 0 above. Example: stats.f.pdf(1.0, 1.0, 2.0) is sqrt(3) / 9 = 0.19245008972987526.
+stats_f$pdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.pdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Log of the probability density function of the F distribution, as scipy.stats.f.logpdf(x, dfn, dfd, loc=0, scale=1), on the beta prefix around its mode (no cancellation for large degrees of freedom). Example: stats.f.logpdf(1.0, 1.0, 2.0) is -1.5 log 3 = -1.6479184330021646.
+stats_f$logpdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.logpdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_gamma$cdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.cdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the gamma distribution, as scipy.stats.gamma.sf(x, a, loc=0, scale=1): gammaincc(a, z) computed directly. Example: stats.gamma.sf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
+stats_gamma$sf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.sf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453.
+stats_gamma$ppf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.ppf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the gamma distribution, as scipy.stats.gamma.isf(q, a, loc=0, scale=1): loc + scale gammainccinv(a, q), solved on the upper tail directly. Example: stats.gamma.isf(0.5, 1.0) is log 2 = 0.6931471805599453.
+stats_gamma$isf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.isf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the gamma distribution, as scipy.stats.gamma.pdf(x, a, loc=0, scale=1): z^(a-1) e^(-z) / (Gamma(a) scale), z = (x - loc) / scale; at z = 0, +inf for a < 1, 1 / scale for a = 1, 0 above. Example: stats.gamma.pdf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
+stats_gamma$pdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.pdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Log of the probability density function of the gamma distribution, as scipy.stats.gamma.logpdf(x, a, loc=0, scale=1), the prefix in its Stirling form for large a. Example: stats.gamma.logpdf(1.0, 1.0) is -1.0.
+stats_gamma$logpdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.logpdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.
+stats_norm$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025.
+stats_norm$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the normal distribution, as scipy.stats.norm.ppf(q, loc=0, scale=1): loc + scale Phi^-1(q); -inf and +inf at q = 0 and 1, NaN outside [0, 1]. Example: stats.norm.ppf(0.975) is 1.959963984540054.
+stats_norm$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function (inverse of sf) of the normal distribution, as scipy.stats.norm.isf(q, loc=0, scale=1): loc - scale Phi^-1(q), the complement 1 - q never formed. Example: stats.norm.isf(0.025) is 1.959963984540054.
+stats_norm$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the normal distribution, as scipy.stats.norm.pdf(x, loc=0, scale=1): exp(-z^2/2) / (sqrt(2 pi) scale), z = (x - loc) / scale. Example: stats.norm.pdf(0.0) is 0.3989422804014327.
+stats_norm$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727.
+stats_norm$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of Student's t distribution, as scipy.stats.t.cdf(x, df, loc=0, scale=1), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.cdf(1.0, 1.0) is 0.75.
+stats_t$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.cdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of Student's t distribution, as scipy.stats.t.sf(x, df, loc=0, scale=1), computed on the upper tail directly. Example: stats.t.sf(1.0, 1.0) is 0.25.
+stats_t$sf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.sf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of Student's t distribution, as scipy.stats.t.ppf(q, df, loc=0, scale=1): loc + scale stdtrit(df, q); -inf and +inf at q = 0 and 1. Example: stats.t.ppf(0.75, 1.0) is 1.0.
+stats_t$ppf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.ppf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of Student's t distribution, as scipy.stats.t.isf(q, df, loc=0, scale=1): loc - scale stdtrit(df, q), the complement 1 - q never formed. Example: stats.t.isf(0.25, 1.0) is 1.0.
+stats_t$isf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.isf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of Student's t distribution, as scipy.stats.t.pdf(x, df, loc=0, scale=1): Gamma((df+1)/2) / (sqrt(pi df) Gamma(df/2)) (1 + z^2/df)^(-(df+1)/2) / scale, z = (x - loc) / scale. Example: stats.t.pdf(0.0, 1.0) is 1/pi = 0.3183098861837907.
+stats_t$pdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.pdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Log of the probability density function of Student's t distribution, as scipy.stats.t.logpdf(x, df, loc=0, scale=1), with log Gamma((df+1)/2) - log Gamma(df/2) in the Stirling form for large df (no cancellation of two large logs). Example: stats.t.logpdf(0.0, 1.0) is -log(pi) = -1.1447298858494002.
+stats_t$logpdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.logpdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
 # Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
 logrank_test <- function(durations_A, durations_B, event_observed_A = NULL, event_observed_B = NULL, t_0 = -1, weights_A = NULL, weights_B = NULL, weightings = NULL, p = NULL, q = NULL, ..., device = NULL) .ml_function_call("logrank_test", list(durations_A = durations_A, durations_B = durations_B, event_observed_A = event_observed_A, event_observed_B = event_observed_B, weights_A = weights_A, weights_B = weights_B), list(t_0 = t_0, weightings = weightings, p = p, q = q, device = device)[c(!missing(t_0), !missing(weightings), !missing(p), !missing(q), !missing(device))], list(...))
@@ -9499,6 +9887,9 @@ kpss_test <- function(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_stat
 
 # Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
 select_d <- function(y, D = 0, s = 0, d_max = NULL, pval_threshold = 0.05, ..., device = NULL) .ml_function_call("select_d", list(y = y), list(D = D, s = s, d_max = d_max, pval_threshold = pval_threshold, device = device)[c(!missing(D), !missing(s), !missing(d_max), !missing(pval_threshold), !missing(device))], list(...))
+
+# The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
+utils_graph$single_source_shortest_path_length <- function(graph, source, ..., cutoff = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("utils.graph.single_source_shortest_path_length", list(graph = graph), list(source = source, cutoff = cutoff, numeric_mode = numeric_mode, device = device)[c(!missing(source), !missing(cutoff), !missing(numeric_mode), !missing(device))], list(...))
 
 # Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
 verification$lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL) .ml_function_call("verification.lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units))], list(...))
@@ -9611,12 +10002,14 @@ lockEnvironment(cluster, bindings = TRUE)
 lockEnvironment(conformal, bindings = TRUE)
 lockEnvironment(covariance, bindings = TRUE)
 lockEnvironment(cross_vendor, bindings = TRUE)
+lockEnvironment(sparse_csgraph, bindings = TRUE)
 lockEnvironment(decomposition, bindings = TRUE)
 lockEnvironment(diagnostics, bindings = TRUE)
 lockEnvironment(ensemble, bindings = TRUE)
 lockEnvironment(feature_selection, bindings = TRUE)
 lockEnvironment(fft_fns, bindings = TRUE)
 lockEnvironment(adapters_h5ad, bindings = TRUE)
+lockEnvironment(cluster_hierarchy, bindings = TRUE)
 lockEnvironment(image_fns, bindings = TRUE)
 lockEnvironment(linalg, bindings = TRUE)
 lockEnvironment(linalg_fast, bindings = TRUE)
@@ -9629,6 +10022,7 @@ lockEnvironment(mcrisk, bindings = TRUE)
 lockEnvironment(adapters_medimage, bindings = TRUE)
 lockEnvironment(medimg, bindings = TRUE)
 lockEnvironment(metrics, bindings = TRUE)
+lockEnvironment(metrics_pairwise, bindings = TRUE)
 lockEnvironment(model_selection, bindings = TRUE)
 lockEnvironment(neighbors, bindings = TRUE)
 lockEnvironment(neuralops, bindings = TRUE)
@@ -9649,7 +10043,15 @@ lockEnvironment(resample, bindings = TRUE)
 lockEnvironment(models_safetensors, bindings = TRUE)
 lockEnvironment(signal, bindings = TRUE)
 lockEnvironment(adapters_single_cell, bindings = TRUE)
+lockEnvironment(spatial_distance, bindings = TRUE)
 lockEnvironment(special, bindings = TRUE)
+lockEnvironment(stats_beta, bindings = TRUE)
+lockEnvironment(stats_chi2, bindings = TRUE)
+lockEnvironment(stats_f, bindings = TRUE)
+lockEnvironment(stats_gamma, bindings = TRUE)
+lockEnvironment(stats_norm, bindings = TRUE)
+lockEnvironment(stats_t, bindings = TRUE)
+lockEnvironment(utils_graph, bindings = TRUE)
 lockEnvironment(models_config, bindings = TRUE)
 
 

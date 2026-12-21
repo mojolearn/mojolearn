@@ -7,7 +7,7 @@ from that device buffer. Each cell compares, word for word, with the former
 two-image route rebuilt on the host column:
 
   rbf   the x_decomp cells in their three-launch order on the host
-        (`sqdist_cell`, `ew_cell(OP_SCALE, s=-gamma)`, `ew_cell(OP_EXP)`), the
+        (`sqeuclidean_rows`, `ew_cell(OP_SCALE, s=-gamma)`, `ew_cell(OP_EXP)`), the
         published affinity equal to it, and the embedding equal to
         `spectral_embedding_dense_host` on that host affinity;
   knn   the base image's host body `knn_affinity_f32`, the published affinity
@@ -22,7 +22,8 @@ embedding and published affinity equal, word for word, to
 from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
-from x_decomp.cells import F32Ptr, OP_EXP, OP_SCALE, ew_cell, sqdist_cell
+from x_decomp.cells import F32Ptr, OP_EXP, OP_SCALE, ew_cell
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from spectral.dense_coo_host import knn_affinity_f32, F32P, I32P
 from spectral.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.estimator import (
@@ -56,7 +57,7 @@ def _host_rbf(x: List[Float32], gamma: Float64) -> List[Float32]:
     var out = List[Float32](length=_N * _N, fill=Float32(0))
     for i in range(_N):
         for j in range(_N):
-            var sq = sqdist_cell(xp, xp, i, j, _D)
+            var sq = sqeuclidean_rows(xp, i * _D, xp, j * _D, _D)
             var scaled = ew_cell(OP_SCALE, sq, Float32(0), Float32(0), Float32(-gamma))
             out[i * _N + j] = ew_cell(OP_EXP, scaled, Float32(0), Float32(0), Float32(0))
     return out^

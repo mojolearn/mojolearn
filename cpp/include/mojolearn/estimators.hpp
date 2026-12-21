@@ -256,7 +256,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 334142095815704768LL;
+inline constexpr std::int64_t schema_hash = 842344588809537486LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -5330,7 +5330,7 @@ public:
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"min_cluster_size", &Params::min_cluster_size}, {"min_samples", &Params::min_samples}, {"cluster_selection_epsilon", &Params::cluster_selection_epsilon}, {"max_cluster_size", &Params::max_cluster_size}, {"metric", &Params::metric}, {"metric_params", &Params::metric_params}, {"alpha", &Params::alpha}, {"algorithm", &Params::algorithm}, {"leaf_size", &Params::leaf_size}, {"n_jobs", &Params::n_jobs}, {"cluster_selection_method", &Params::cluster_selection_method}, {"allow_single_cluster", &Params::allow_single_cluster}, {"store_centers", &Params::store_centers}, {"copy", &Params::copy}, {"prediction_data", &Params::prediction_data}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}, {"devices", &Params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit HDBSCAN(const Params &params = Params()) : Model("HDBSCAN", params.pack()) {}
-    static constexpr const char *python_class = "HDBSCAN"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-hdbscan-2";
+    static constexpr const char *python_class = "HDBSCAN"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-hdbscan-3";
     explicit HDBSCAN(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     HDBSCAN &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
     template <class T = std::int32_t> Matrix<T> fit_predict(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, y, Input(), keywords); }  ///< Run fit on `X` and return labels_: the cluster of each row, an int32 array with one entry per row, -1 for noise. `y` is ignored. fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
@@ -5389,6 +5389,7 @@ public:
     template <class T = std::int32_t> Matrix<T> children_() { return attribute<T>("children_"); }  ///< children_: The merges, one per row.
     template <class T = float> Matrix<T> _fit_X() { return attribute<T>("_fit_X"); }  ///< _fit_X: The reference rows predict compares against (empty when none are kept).
     template <class T = float> Matrix<T> distances_() { return attribute<T>("distances_"); }  ///< distances_: Merge distances (with `distance_threshold` or `compute_distances`).
+    template <class T = double> Matrix<T> linkage_matrix_() { return attribute<T>("linkage_matrix_"); }  ///< linkage_matrix_: Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster.
     std::int64_t n_clusters_() { return integer_attribute("n_clusters_"); }  ///< n_clusters_: Number of clusters found.
     std::int64_t n_boruvka_rounds_() { return integer_attribute("n_boruvka_rounds_"); }  ///< n_boruvka_rounds_: Number of Boruvka rounds of the minimum spanning tree.
     std::int64_t n_connected_components_() { return integer_attribute("n_connected_components_"); }  ///< n_connected_components_: Connected components of the connectivity graph.

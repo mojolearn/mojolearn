@@ -61,6 +61,9 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from spectral.checks.device_io import download_f32, download_i32, upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
 from spectral.spmv_order import IDN_LAP_DEGREE_LANES, SPMV_LANES, degree_strided_sum
+# lane w530-t7: the Laplacian's one body (spectral/lap_cells.mojo), shared with the host column, LabelSpreading and the
+# public sparse.csgraph.laplacian
+from spectral.lap_cells import lap_diag_value, lap_sqrt_one
 from spectral.impl.sparse.matrix.detail.diagonal import (
     coo_diagonal_kernel,
     coo_scale_by_diagonal_symmetric_kernel,
@@ -192,7 +195,7 @@ def d_minus_a_kernel(
     var r = rows.unsafe_load(idx)
     var v = vals.unsafe_load(idx)
     if r == cols.unsafe_load(idx):
-        vals.unsafe_store(idx, ftz(degrees.unsafe_load(Int(r)) - v))
+        vals.unsafe_store(idx, lap_diag_value[DType.float32](degrees.unsafe_load(Int(r)), v))
     else:
         vals.unsafe_store(idx, -v)
 
@@ -208,10 +211,7 @@ def sqrt_then_zero_to_one_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
-    var s = ftz(identical_sqrt(diag.unsafe_load(i)))
-    if s == Float32(0.0):
-        s = Float32(1.0)
-    diag.unsafe_store(i, s)
+    diag.unsafe_store(i, lap_sqrt_one[DType.float32](diag.unsafe_load(i)))
 
 
 #: The refusals name their entry from device keys (lane cpu3-neighbors,

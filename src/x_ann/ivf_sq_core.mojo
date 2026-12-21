@@ -21,6 +21,7 @@ THE FIXED-ORDER DESIGN
 
 from std.math import trunc
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.ivf_pq_core import F32P, I32P, ivf_row_removed, pq_inf, pq_insert, pq_next_probe
 
 
@@ -92,8 +93,7 @@ def sq_candidate_dist(
         var dec = ftz(identical_mul_add(
             Float32(Int(codes.unsafe_load(row * dim + c))), delta.unsafe_load(c), vmin.unsafe_load(c)
         ))
-        var diff = ftz(qr - dec)
-        acc = ftz(identical_mul_add(diff, diff, acc))
+        acc = l2_unexp_core(acc, qr, dec)  # the one distance body (audit w530-t3a)
     return acc
 
 

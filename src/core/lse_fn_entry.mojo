@@ -43,8 +43,9 @@ return_sign. No state: a second binary compiling this file holds nothing.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, FnResult, fn_array, fn_numbers, fn_word_int, FN_F32, FnIntPtr,
+    FnArray, FnResult, fn_array, fn_numbers, FN_F32, FnIntPtr,
 )
+from core.fn_words import fn_word_int
 from core.lse_fn_run import (
     LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX, LSE_OP_LOG_SOFTMAX, LSE_W_LINES,
     LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS, LSE_W_STR_A, LSE_W_STR_B,

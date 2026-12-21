@@ -282,6 +282,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CrossVendorStateHash(nil)
 			return err
 		}, []typedLine{{"function cross_vendor.state_hash", nil}}},
+		{"sparse.csgraph.connected_components", func() error {
+			_, err := SparseCsgraphConnectedComponents(typedArray(2, 0), SparseCsgraphConnectedComponentsConnection("strong"))
+			return err
+		}, []typedLine{{"function sparse.csgraph.connected_components", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
 		{"decomposition.randomized_svd", func() error {
 			_, err := DecompositionRandomizedSvd(typedArray(2, 0), DecompositionRandomizedSvdNComponents(2), DecompositionRandomizedSvdNOversamples(2), DecompositionRandomizedSvdPowerIterationNormalizer("QR"), DecompositionRandomizedSvdFlipSign(false))
 			return err
@@ -314,10 +318,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := FftFftn(typedArray(1, 0), typedArray(1, 10), FftFftnNorm("backward"), FftFftnPairs(true))
 			return err
 		}, []typedLine{{"function fft.fftn", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array out", []string{"rank=1", "shape=3", "sum=36"}}, {"value norm", []string{"kind=TEXT", "text=backward"}}, {"value pairs", []string{"kind=BOOL", "number=1"}}}},
-		{"fft.fftfreq", func() error {
-			_, err := FftFftfreq(FftFftfreqN(2), FftFftfreqD(0.5))
-			return err
-		}, []typedLine{{"function fft.fftfreq", nil}, {"value n", []string{"kind=INT", "integer=2"}}, {"value d", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

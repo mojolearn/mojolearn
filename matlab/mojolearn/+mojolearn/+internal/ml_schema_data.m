@@ -6569,8 +6569,8 @@ s.param_names = {'n_clusters', 'metric', 'memory', 'connectivity', 'compute_full
 s.param_types = {'int|None', 'str', 'str|None', 'str|array|None', 'str|bool', 'str', 'float|None', 'bool', 'bool', ...
     'list|tuple|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', ...
-    'n_leaves_', 'n_features_in_'};
+s.attributes = {'labels_', 'children_', '_fit_X', 'distances_', 'linkage_matrix_', 'n_clusters_', 'n_boruvka_rounds_', ...
+    'n_connected_components_', 'n_leaves_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_'};
 s.as_dtypes = [3, 3, 3];
