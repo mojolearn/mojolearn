@@ -871,9 +871,10 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
     return result_mint(-1, fields^)
 
 
-def _precomputed(a: _I, q: _I) raises -> Int:
-    """pairwise_distances(metric='precomputed'): X itself, checked: non-negative, and (n_queries, n_indexed) against
-    Y when Y is given (scikit-learn's check_pairwise_arrays(precomputed=True), its words)."""
+def _precomputed_check(a: _I, q: _I) raises:
+    """pairwise_distances(metric='precomputed')'s checks of X (scikit-learn's check_pairwise_arrays(precomputed=True)
+    and check_non_negative, their words): (n_queries, n_indexed) against Y when Y is given, finite as asked, no
+    negative value. One parallel pass over the rows (admission)."""
     var m = q[_I_M]
     var k = q[_I_D]
     if a[_A_Y] != 0 and q[_I_N] != k:
@@ -881,24 +882,52 @@ def _precomputed(a: _I, q: _I) raises -> Int:
                     + String(k) + ") for " + String(q[_I_N]) + " indexed.")
     _finite_check(a[_A_X], m * k, q[_I_FINITE], "X")
     var px = DPtr(unsafe_from_address=a[_A_X])
-    var field = _f32_field(String("distances"), 2, m, k)
-    if m * k > 0:
-        unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())), src=px, count=m * k)
     var bad = List[Int32](length=1, fill=Int32(0))
     var pb = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
-    var total = m * k
 
     def neg(r: Int) {imm px, imm pb, imm k}:
         for c in range(k):
             if px.unsafe_load(r * k + c) < Float32(0):
                 pb.unsafe_store(0, Int32(1))
 
-    host_parallelize(neg, m, total)
+    host_parallelize(neg, m, m * k)
     if bad[0] != 0:
         raise Error("ValueError: Negative values in data passed to `pairwise_distances`. Precomputed distance  need "
                     + "to have non-negative values.")
+
+
+def _precomputed(a: _I, q: _I) raises -> Int:
+    """pairwise_distances(metric='precomputed'): X itself (its words copied once), after `_precomputed_check`."""
+    _precomputed_check(a, q)
+    var m = q[_I_M]
+    var k = q[_I_D]
+    var field = _f32_field(String("distances"), 2, m, k)
+    if m * k > 0:
+        unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())),
+                      src=DPtr(unsafe_from_address=a[_A_X]), count=m * k)
     var fields = List[ResultArray]()
     fields.append(field^)
+    return result_mint(-1, fields^)
+
+
+def _precomputed_blocks(a: _I, q: _I, block: Int) raises -> Int:
+    """pairwise_distances_chunked(metric='precomputed'): X's own rows in blocks of `block` rows (each copied once),
+    after `_precomputed_check`, as the RESULT's fields D_chunk_0 .."""
+    _precomputed_check(a, q)
+    var m = q[_I_M]
+    var k = q[_I_D]
+    var fields = List[ResultArray]()
+    var r0 = 0
+    var c = 0
+    while r0 < m:  # driver-loop: over the output's row blocks (Python's generator items)
+        var rows = block if r0 + block <= m else m - r0
+        var field = _f32_field(String("D_chunk_") + String(c), 2, rows, k)
+        if rows * k > 0:
+            unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())),
+                          src=DPtr(unsafe_from_address=a[_A_X] + 4 * r0 * k), count=rows * k)
+        fields.append(field^)
+        r0 += rows
+        c += 1
     return result_mint(-1, fields^)
 
 
@@ -990,15 +1019,18 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
         raise Error("TypeError: mojolearn.metrics.pairwise_distances_chunked: reduce_func must be None: a Python "
                     + "function is never called inside the library; reduce each block D_chunk yourself (for "
                     + "example mojolearn.metrics.pairwise_distances_argmin gives the nearest rows directly)")
+    var wm = _WORKING_MEMORY_MIB
+    if q[_I_WMGIVEN] != 0:
+        wm = f[_F_WM]
+    if q[_I_METRIC] == PD_PRECOMPUTED:
+        # X is the distance matrix: checked as pairwise_distances checks it, then its own rows in blocks
+        return _precomputed_blocks(a, q, _block_rows(q[_I_D], wm))
     var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
     var hw = List[Float32]()
     var hvi = List[Float32]()
     var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a, q, f, pl, hx, hy, hw, hvi, who)
-    var wm = _WORKING_MEMORY_MIB
-    if q[_I_WMGIVEN] != 0:
-        wm = f[_F_WM]
     var block = _block_rows(pl.n, wm)
     var fields = List[ResultArray]()
     var r0 = 0
