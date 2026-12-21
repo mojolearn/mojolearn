@@ -135,7 +135,7 @@ struct LxHost(LxColumn):
         def task(r: Int) {imm f, imm g, imm q, imm k, imm nnz, imm tol, imm norms, imm steps, imm w, imm scr,
                           imm path, imm na}:
             var norm2 = ld(f, norms + r) if tol >= Float32(0) else Float32(0)
-            st(f, na + r, omp_row_path(f + g, f + q, f + w, f + scr, r, k, nnz, tol, norm2, f + path, steps))
+            st(f, na + r, omp_row_path[True](f + g, f + q, f + w, f + scr, r, k, nnz, tol, norm2, f + path, steps))
 
         host_parallelize(task, rows)
 
@@ -322,9 +322,9 @@ struct LxHost(LxColumn):
 
         def task(r: Int) {imm f, imm first, imm sb, imm d, imm nnz, imm steps, imm w, imm scr, imm path, imm na}:
             var base = sb + (first + r) * lx_split_words(d, 1)
-            st(f, na + r, omp_row_path(f + base + lx_sb_g(d, 1), f + base + lx_sb_xty(d, 1), f + w + r * d,
-                                       f + scr + r * (d * d + 3 * d), 0, d, nnz, Float32(-1), Float32(0),
-                                       f + path + r * steps * d, steps))
+            st(f, na + r, omp_row_path[True](f + base + lx_sb_g(d, 1), f + base + lx_sb_xty(d, 1), f + w + r * d,
+                                             f + scr + r * (d * d + 3 * d), 0, d, nnz, Float32(-1), Float32(0),
+                                             f + path + r * steps * d, steps))
 
         host_parallelize(task, count)
 

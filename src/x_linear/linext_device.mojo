@@ -77,8 +77,8 @@ def lx_omp_kernel(f: FP, g: Int32, q: Int32, rows: Int32, k: Int32, nnz: Int32, 
     var r = _tid()
     if r < Int(rows):
         var norm2 = ld(f, Int(norms) + r) if tol >= Float32(0) else Float32(0)
-        st(f, Int(na) + r, omp_row_path(f + Int(g), f + Int(q), f + Int(w), f + Int(scr), r, Int(k), Int(nnz), tol,
-                                        norm2, f + Int(path), Int(steps)))
+        st(f, Int(na) + r, omp_row_path[True](f + Int(g), f + Int(q), f + Int(w), f + Int(scr), r, Int(k), Int(nnz),
+                                              tol, norm2, f + Int(path), Int(steps)))
 
 
 def lx_mt_kernel(x: FP, y: FP, sw: FP, has_w: Int32, f: FP, ip: IP, desc: Int32, ts: FP, tw: Int32, n: Int32,
@@ -220,9 +220,10 @@ def lx_omp_folds_kernel(f: FP, first: Int32, count: Int32, sb: Int32, d: Int32, 
     if r < Int(count):
         var dd = Int(d)
         var base = Int(sb) + (Int(first) + r) * lx_split_words(dd, 1)
-        st(f, Int(na) + r, omp_row_path(f + base + lx_sb_g(dd, 1), f + base + lx_sb_xty(dd, 1), f + Int(w) + r * dd,
-                                        f + Int(scr) + r * (dd * dd + 3 * dd), 0, dd, Int(nnz), Float32(-1),
-                                        Float32(0), f + Int(path) + r * Int(steps) * dd, Int(steps)))
+        st(f, Int(na) + r, omp_row_path[True](f + base + lx_sb_g(dd, 1), f + base + lx_sb_xty(dd, 1),
+                                              f + Int(w) + r * dd, f + Int(scr) + r * (dd * dd + 3 * dd), 0, dd,
+                                              Int(nnz), Float32(-1), Float32(0), f + Int(path) + r * Int(steps) * dd,
+                                              Int(steps)))
 
 
 def lx_omp_mse_kernel(x: FP, y: FP, f: FP, n: Int32, folds: Int32, steps: Int32, sb: Int32, roles: Int32, d: Int32,

@@ -653,16 +653,18 @@ def omp_row(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, nnz: Int
     Cholesky of G[S, S] (sums ascending), until nnz atoms. W's row gets gamma
     scattered to the active atoms. S is per-row scratch of k*k + 3k floats.
     Returns the number of active atoms. The one body is `omp_row_path` (lane
-    w550-a4): this is its form with no tolerance and no path, the same
-    statements in the same order (sparse_encode's words do not move)."""
-    return omp_row_path(G, Q, W, S, i, k, nnz, Float32(-1), Float32(0), S, 0)
+    w550-a4): this is its compile-time form TRACK=False, which compiles to
+    the old statements in the old order: no tolerance compare and no path
+    compare per atom (audit w550-a4a; sparse_encode's words do not move)."""
+    return omp_row_path[False](G, Q, W, S, i, k, nnz, Float32(-1), Float32(0), S, 0)
 
 
-def omp_row_path(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, nnz: Int, tol: Float32,
-                 norm2: Float32, P: F32Ptr, steps: Int) -> Float32:
+def omp_row_path[TRACK: Bool](G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, nnz: Int, tol: Float32,
+                              norm2: Float32, P: F32Ptr, steps: Int) -> Float32:
     """THE ONE OMP BODY (lane w550-a4: sparse_encode's 'omp', linear_model.orthogonal_mp / orthogonal_mp_gram and
     OrthogonalMatchingPursuit / OrthogonalMatchingPursuitCV): `omp_row`'s statements, plus scikit-learn's two options
-    of `_gram_omp`:
+    of `_gram_omp`, compiled in only when TRACK (the callers that can ask for them: x_linear/linext_host.mojo,
+    linext_device.mojo); TRACK=False (`omp_row`, sparse_encode) has neither the compares nor the words:
       tol >= 0  the residual's squared norm is tracked as `_gram_omp` tracks it (tol_curr = norm2, then after each
                 refit tol_curr += delta_prev; delta = gamma . (G[S, S] gamma); tol_curr -= delta; float32, sums
                 ascending) and the pursuit stops once |tol_curr| <= tol; nnz is then the caller's cap (scikit-learn's
@@ -679,9 +681,10 @@ def omp_row_path(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, nnz
     var base = i * k
     for j in range(k):
         W.unsafe_store(base + j, Float32(0))
-    if steps > 0:
-        for z in range(steps * k):  # this row's path, the steps not reached left 0
-            P.unsafe_store(i * steps * k + z, Float32(0))
+    comptime if TRACK:
+        if steps > 0:
+            for z in range(steps * k):  # this row's path, the steps not reached left 0
+                P.unsafe_store(i * steps * k + z, Float32(0))
     var tol_curr = norm2
     var delta = Float32(0)
     var na = 0
@@ -733,26 +736,27 @@ def omp_row_path(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, nnz
             for u in range(t + 1, na):
                 acc = ftz(identical_mul_add(-ftz(S.unsafe_load(L + u * k + t)), ftz(S.unsafe_load(gam + u)), acc))
             S.unsafe_store(gam + t, div0(acc, S.unsafe_load(L + t * k + t)))
-        if steps > 0 and na <= steps:
-            # the path's step na: this refit's coefficients on their atoms (scikit-learn's coefs[:, n_active - 1])
-            for t in range(na):
-                P.unsafe_store((i * steps + na - 1) * k + Int(S.unsafe_load(act + t)), S.unsafe_load(gam + t))
-        if tol >= Float32(0):
-            # `_gram_omp`'s residual tracking: tol_curr += delta; delta = gamma . beta[:n_active]; tol_curr -= delta,
-            # beta[:n_active] = G[S, S] gamma (the active atoms in pursuit order, sums ascending)
-            tol_curr = add(tol_curr, delta)
-            var dl = Float32(0)
-            for t in range(na):
-                var at = Int(S.unsafe_load(act + t))
-                var b = Float32(0)
-                for u in range(na):
-                    b = ftz(identical_mul_add(ftz(G.unsafe_load(at * k + Int(S.unsafe_load(act + u)))),
-                                              ftz(S.unsafe_load(gam + u)), b))
-                dl = ftz(identical_mul_add(ftz(S.unsafe_load(gam + t)), b, dl))
-            delta = dl
-            tol_curr = sub(tol_curr, delta)
-            if abs(tol_curr) <= tol:
-                break
+        comptime if TRACK:
+            if steps > 0 and na <= steps:
+                # the path's step na: this refit's coefficients on their atoms (scikit-learn's coefs[:, n_active - 1])
+                for t in range(na):
+                    P.unsafe_store((i * steps + na - 1) * k + Int(S.unsafe_load(act + t)), S.unsafe_load(gam + t))
+            if tol >= Float32(0):
+                # `_gram_omp`'s residual tracking: tol_curr += delta; delta = gamma . beta[:n_active];
+                # tol_curr -= delta, beta[:n_active] = G[S, S] gamma (the active atoms in pursuit order, sums ascending)
+                tol_curr = add(tol_curr, delta)
+                var dl = Float32(0)
+                for t in range(na):
+                    var at = Int(S.unsafe_load(act + t))
+                    var b = Float32(0)
+                    for u in range(na):
+                        b = ftz(identical_mul_add(ftz(G.unsafe_load(at * k + Int(S.unsafe_load(act + u)))),
+                                                  ftz(S.unsafe_load(gam + u)), b))
+                    dl = ftz(identical_mul_add(ftz(S.unsafe_load(gam + t)), b, dl))
+                delta = dl
+                tol_curr = sub(tol_curr, delta)
+                if abs(tol_curr) <= tol:
+                    break
     for t in range(na):
         W.unsafe_store(base + Int(S.unsafe_load(act + t)), S.unsafe_load(gam + t))
     return Float32(na)
