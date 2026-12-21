@@ -29,7 +29,7 @@ jobs:
       PKG_REV: ${{ github.event.inputs.rev || 'b116775429' }}
       JULIA_PKG_USE_CLI_GIT: "true"
     steps:
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9  # v3.0.3
         with:
           version: ${{ matrix.julia }}
       - name: The machine
