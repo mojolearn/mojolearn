@@ -83,6 +83,7 @@ from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
 # lane w550-a2: SelectFromModel on RFE's body (RFE_MODE_FROM_MODEL) and its one selection rule
 from x_prep.rfe_fit_words import RFE_MODE_FROM_MODEL
 from x_prep.rfe_fit_words import RfeStepScore  # lane w550-a2a: RFECV's step score, called by each round
+from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_FITTED_L1
 from x_prep.select_rule import select_importance_norm, select_threshold, select_model_support
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -721,8 +722,22 @@ def _from_model_run(plan: RfeFitPlan) raises -> RfeFitResult:
         if len(notices) > 0:
             result.notices.append(notices^)
         var importances = select_importance_norm(words, rows, d, plan.norm_order)
-        result.threshold = select_threshold(plan.threshold_kind, plan.threshold_scale, plan.threshold_number,
-                                            importances, d)
+        var kind = plan.threshold_kind
+        var number = plan.threshold_number
+        if kind == SELECT_THRESHOLD_FITTED_L1:
+            # threshold None over an ElasticNetCV: the FITTED l1_ratio_ (its SCALARS word 2), read once per fit
+            var out = MemberCall(member.route, call.state)
+            out.block = MEMBER_BLOCK_SCALARS
+            _ = member_call(member.member, MEMBER_OP_EXPORT, out)
+            if out.dst.dtype != MEMBER_F64 or out.dst.rows * out.dst.cols < 3:
+                raise Error("RuntimeError: mojolearn core: the ElasticNetCV's fitted l1_ratio_ is not readable")
+            var ratio = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=out.dst.data)[2]
+            if abs(ratio - 1.0) <= 1e-8 + 1e-5:  # numpy's isclose(l1_ratio_, 1.0)
+                kind = SELECT_THRESHOLD_NUMBER
+                number = 1e-5
+            else:
+                kind = SELECT_THRESHOLD_MEAN
+        result.threshold = select_threshold(kind, plan.threshold_scale, number, importances, d)
         result.support = select_model_support(importances, d, result.threshold, plan.max_features)
         member_own(member, call.state)
     except error:

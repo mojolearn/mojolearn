@@ -103,6 +103,7 @@ from ensemble.ensemble_member import meta_plan_release  # lane w35-core: THE IMP
 from ensemble.ensemble_member import META_SFS_AUTO, META_SFS_COUNT, META_SFS_FRACTION
 from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV, RFE_MODE_SEQUENTIAL
 from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
+from x_prep.rfe_fit_words import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
 from core.member_schema_text import schema_parse_float
 from core.meta_iterimp_words import (
     II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_STORE, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
@@ -572,9 +573,11 @@ def _all_close_one(v: SchemaValue) -> Bool:
 
 
 def _l1_default(clone: MetaNested) -> Bool:
-    """scikit-learn's `_calculate_threshold` with threshold None: 1e-5 for an l1-penalized estimator (penalty 'l1', a
-    Lasso, an ElasticNet or LogisticRegression whose l1_ratio isclose 1, an ElasticNetCV or LogisticRegressionCV whose
-    l1_ratio_ does: here every l1_ratio candidate it was given, the only ones its fit can choose), else 'mean'."""
+    """scikit-learn's `_calculate_threshold` with threshold None, the part known before the fit: 1e-5 for penalty 'l1',
+    a Lasso, or an ElasticNet or LogisticRegression whose l1_ratio isclose 1. An ElasticNetCV is decided by its FITTED
+    l1_ratio_ (SELECT_THRESHOLD_FITTED_L1, `_selector_tail`); a LogisticRegressionCV's fitted l1_ratio_ is None here
+    (only its l2 penalty is implemented: core/schema/xlinear.json), which is not close to 1, so it takes 'mean' unless
+    its penalty is 'l1'. Everything else: 'mean'."""
     var penalty = _clone_value(clone, String("penalty"))
     if penalty.kind == SCHEMA_VALUE_TEXT and penalty.text == "l1":
         return True
@@ -583,10 +586,6 @@ def _l1_default(clone: MetaNested) -> Bool:
     if clone.name == "ElasticNet" or clone.name == "LogisticRegression":
         var r = _clone_value(clone, String("l1_ratio"))
         return r.kind != SCHEMA_VALUE_NONE and _all_close_one(r)
-    if clone.name == "ElasticNetCV":
-        return _all_close_one(_clone_value(clone, String("l1_ratio")))
-    if clone.name == "LogisticRegressionCV":
-        return _all_close_one(_clone_value(clone, String("l1_ratios")))
     return False
 
 
@@ -641,6 +640,8 @@ def _selector_tail(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         if t.kind == SCHEMA_VALUE_NONE:
             if _l1_default(clone):
                 words[2] = 1e-5
+            elif clone.name == "ElasticNetCV":
+                words[0] = Float64(SELECT_THRESHOLD_FITTED_L1)  # its fitted l1_ratio_ decides (x_prep `_from_model_run`)
             else:
                 words[0] = Float64(SELECT_THRESHOLD_MEAN)
         elif t.kind == SCHEMA_VALUE_TEXT:

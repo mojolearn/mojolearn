@@ -30,6 +30,10 @@ comptime RFE_MODE_SEQUENTIAL = 3
 comptime SELECT_THRESHOLD_NUMBER = 0
 comptime SELECT_THRESHOLD_MEAN = 1
 comptime SELECT_THRESHOLD_MEDIAN = 2
+#: threshold None over an ElasticNetCV (lane w550-a2a; scikit-learn's `_calculate_threshold`, read on the FITTED
+#: estimator in `_get_support_mask`): 1e-5 when the fitted l1_ratio_ isclose 1 (numpy's rtol 1e-5, atol 1e-8), else
+#: the mean; decided after the fit from the estimator's SCALARS block word 2 (core/schema/xlinear.json l1_ratio_)
+comptime SELECT_THRESHOLD_FITTED_L1 = 3
 #: RFECV's step score (lane w550-a2a; scikit-learn's `RFE._fit(..., step_score)`): called by each elimination round
 #: right after its fit, with (the caller's context word, the address of the MemberPlan the round fitted, the round's
 #: fitted state, the address of its column ids as int32 words, their count); answers the round's score. A FILE-SCOPE
