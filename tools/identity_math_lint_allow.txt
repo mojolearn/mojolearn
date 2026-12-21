@@ -170,3 +170,6 @@ tests/native/parity_a_program_check_suite.mojo:_act:exp  # SAFE-NOT-SHIPPED: the
 tests/native/parity_a_program_check_suite.mojo:_mesh_want:sqrt  # SAFE-NOT-SHIPPED: the native check's own expected normalized value in Float64, compared within a tolerance with Session.mesh_block's answer
 tests/native/byte_lm_inference_device_check.mojo:_hand_loss:exp  # SAFE-NOT-SHIPPED: the native check's own expected loss in Float64, compared within a tolerance
 tests/native/byte_lm_inference_device_check.mojo:_hand_loss:log  # SAFE-NOT-SHIPPED: the native check's own expected loss in Float64, compared within a tolerance
+hierarchy/linkage_fn.mojo:condensed_count:sqrt  # SAFE-EXACT: feeds only an integer decision: Float64 sqrt of an integer count as the starting estimate of n; the loop beside it corrects it to the exact integer, so the root's last bit decides nothing; host admission, one value per call
+hierarchy/linkage_fn.mojo:cophenet_run:sqrt  # SAFE-EXACT: one IEEE Float64 sqrt (correctly rounded on every host) of a pinned product, on the host for both columns: the cophenetic correlation's denominator, one value per call
+spectral/lap_cells.mojo:lap_sqrt_one:sqrt  # SAFE-EXACT: the Float64 arm only (the Float32 arm is identical_sqrt): IEEE Float64 sqrt is correctly rounded; reached by host Float64 callers, no device kernel instantiates it at Float64

@@ -848,71 +848,6 @@ impl<'a> StandardBins<'a> {
 
 static F_STANDARD_BINS: FunctionCell = FunctionCell::new(c"standard_bins");
 
-/// Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
-///
-/// Its outputs: `n_components` (scalar), `labels` (array). Optional arguments through [`ConnectedComponents`].
-pub fn connected_components<'a>(a: impl Into<ArrayRef<'a>>) -> ConnectedComponents<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"A", a.into());
-    ConnectedComponents { call }
-}
-
-/// The call of [`connected_components`]: its optional arguments, then [`ConnectedComponents::call`].
-#[must_use]
-pub struct ConnectedComponents<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> ConnectedComponents<'a> {
-    /// Whether the graph is directed (Python truthiness) (default `True`).
-    pub fn directed(mut self, directed: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"directed", directed.into());
-        self
-    }
-
-    /// 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one) (default `'weak'`).
-    pub fn connection(mut self, connection: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"connection", Value::Text(connection.to_owned()));
-        self
-    }
-
-    /// Also return each node's component label (default `True`).
-    pub fn return_labels(mut self, return_labels: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"return_labels", return_labels.into());
-        self
-    }
-
-    /// Numeric mode of this call: None or this library's own (default `None`).
-    pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_CONNECTED_COMPONENTS)
-    }
-}
-
-static F_CONNECTED_COMPONENTS: FunctionCell = FunctionCell::new(c"connected_components");
-
 /// Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.
 ///
 /// Its outputs: `graph` (data). Optional arguments through [`SharedNeighborsGraph`].
@@ -10558,6 +10493,266 @@ pub mod cluster {
 
     static F_CLUSTER_OPTICS_XI: FunctionCell = FunctionCell::new(c"cluster.cluster_optics_xi");
 
+    /// The public module `hierarchy`.
+    pub mod hierarchy {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
+        ///
+        /// Its outputs: `Z` (data). Optional arguments through [`Linkage`].
+        pub fn linkage<'a>(y: impl Into<ArrayRef<'a>>) -> Linkage<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"y", y.into());
+            Linkage { call }
+        }
+
+        /// The call of [`linkage`]: its optional arguments, then [`Linkage::call`].
+        #[must_use]
+        pub struct Linkage<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Linkage<'a> {
+            /// The linkage: 'single' (nearest point), 'complete' (farthest point), 'average' (UPGMA), 'weighted' (WPGMA), 'centroid' (UPGMC), 'median' (WPGMC) or 'ward' (incremental variance) (default `'single'`).
+            pub fn method(mut self, method: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"method", Value::Text(method.to_owned()));
+                self
+            }
+
+            /// The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed (default `'euclidean'`).
+            pub fn metric(mut self, metric: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"metric", Value::Text(metric.to_owned()));
+                self
+            }
+
+            /// False only: the optimal leaf ordering is not computed (default `False`).
+            pub fn optimal_ordering(mut self, optimal_ordering: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"optimal_ordering", Value::Bool(optimal_ordering));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LINKAGE)
+            }
+        }
+
+        static F_LINKAGE: FunctionCell = FunctionCell::new(c"cluster.hierarchy.linkage");
+
+        /// Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
+        ///
+        /// Its outputs: `T` (data). Optional arguments through [`Fcluster`].
+        pub fn fcluster<'a>(z: impl Into<ArrayRef<'a>>, t: f64) -> Fcluster<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"Z", z.into());
+            call.value(c"t", Value::Float(t));
+            Fcluster { call }
+        }
+
+        /// The call of [`fcluster`]: its optional arguments, then [`Fcluster::call`].
+        #[must_use]
+        pub struct Fcluster<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Fcluster<'a> {
+            /// 'inconsistent', 'distance', 'maxclust', 'monocrit' or 'maxclust_monocrit' (default `'inconsistent'`).
+            pub fn criterion(mut self, criterion: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"criterion", Value::Text(criterion.to_owned()));
+                self
+            }
+
+            /// The levels below each merge of the inconsistency calculation (criterion 'inconsistent' without R) (default `2`).
+            pub fn depth(mut self, depth: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"depth", Value::Int(depth));
+                self
+            }
+
+            /// the array `R` (F32).
+            pub fn r(mut self, r: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"R", r.into());
+                self
+            }
+
+            /// the array `monocrit` (F32).
+            pub fn monocrit(mut self, monocrit: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"monocrit", monocrit.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_FCLUSTER)
+            }
+        }
+
+        static F_FCLUSTER: FunctionCell = FunctionCell::new(c"cluster.hierarchy.fcluster");
+
+        /// Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
+        ///
+        /// Its outputs: `c` (data), `d` (data). Optional arguments through [`Cophenet`].
+        pub fn cophenet<'a>(z: impl Into<ArrayRef<'a>>) -> Cophenet<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"Z", z.into());
+            Cophenet { call }
+        }
+
+        /// The call of [`cophenet`]: its optional arguments, then [`Cophenet::call`].
+        #[must_use]
+        pub struct Cophenet<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cophenet<'a> {
+            /// the array `Y` (F32).
+            pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"Y", y.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_COPHENET)
+            }
+        }
+
+        static F_COPHENET: FunctionCell = FunctionCell::new(c"cluster.hierarchy.cophenet");
+
+        /// The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
+        ///
+        /// Its outputs: `leaves` (data). Optional arguments through [`LeavesList`].
+        pub fn leaves_list<'a>(z: impl Into<ArrayRef<'a>>) -> LeavesList<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"Z", z.into());
+            LeavesList { call }
+        }
+
+        /// The call of [`leaves_list`]: its optional arguments, then [`LeavesList::call`].
+        #[must_use]
+        pub struct LeavesList<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> LeavesList<'a> {
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LEAVES_LIST)
+            }
+        }
+
+        static F_LEAVES_LIST: FunctionCell = FunctionCell::new(c"cluster.hierarchy.leaves_list");
+
+        /// Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
+        ///
+        /// Its outputs: `R` (data). Optional arguments through [`Inconsistent`].
+        pub fn inconsistent<'a>(z: impl Into<ArrayRef<'a>>) -> Inconsistent<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"Z", z.into());
+            Inconsistent { call }
+        }
+
+        /// The call of [`inconsistent`]: its optional arguments, then [`Inconsistent::call`].
+        #[must_use]
+        pub struct Inconsistent<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Inconsistent<'a> {
+            /// The levels below each merge included (a nonnegative integer) (default `2`).
+            pub fn d(mut self, d: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"d", Value::Int(d));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_INCONSISTENT)
+            }
+        }
+
+        static F_INCONSISTENT: FunctionCell = FunctionCell::new(c"cluster.hierarchy.inconsistent");
+
+    }
+
 }
 
 /// The public module `conformal`.
@@ -11509,6 +11704,402 @@ pub mod cross_vendor {
     }
 
     static F_STATE_HASH: FunctionCell = FunctionCell::new(c"cross_vendor.state_hash");
+
+}
+
+/// The public module `sparse`.
+pub mod sparse {
+    /// The public module `csgraph`.
+    pub mod csgraph {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+        ///
+        /// Its outputs: `n_components` (scalar), `labels` (array). Optional arguments through [`ConnectedComponents`].
+        pub fn connected_components<'a>(csgraph: impl Into<ArrayRef<'a>>) -> ConnectedComponents<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            ConnectedComponents { call }
+        }
+
+        /// The call of [`connected_components`]: its optional arguments, then [`ConnectedComponents::call`].
+        #[must_use]
+        pub struct ConnectedComponents<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ConnectedComponents<'a> {
+            /// Whether the graph is directed (Python truthiness) (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one) (default `'weak'`).
+            pub fn connection(mut self, connection: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"connection", Value::Text(connection.to_owned()));
+                self
+            }
+
+            /// Also return each node's component label (default `True`).
+            pub fn return_labels(mut self, return_labels: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_labels", return_labels.into());
+                self
+            }
+
+            /// Numeric mode of this call: None or this library's own (default `None`).
+            pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CONNECTED_COMPONENTS)
+            }
+        }
+
+        static F_CONNECTED_COMPONENTS: FunctionCell = FunctionCell::new(c"sparse.csgraph.connected_components");
+
+        /// The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32.
+        ///
+        /// Its outputs: `lap` (data), `diag` (data). Optional arguments through [`Laplacian`].
+        pub fn laplacian<'a>(csgraph: impl Into<ArrayRef<'a>>) -> Laplacian<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            Laplacian { call }
+        }
+
+        /// The call of [`laplacian`]: its optional arguments, then [`Laplacian::call`].
+        #[must_use]
+        pub struct Laplacian<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Laplacian<'a> {
+            /// Return the symmetrically normalized Laplacian (default `False`).
+            pub fn normed(mut self, normed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"normed", normed.into());
+                self
+            }
+
+            /// Also return diag: the degrees less the diagonal (normed: their square roots, 1 where a degree is 0) (default `False`).
+            pub fn return_diag(mut self, return_diag: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_diag", return_diag.into());
+                self
+            }
+
+            /// Use the out-degrees (row sums) instead of the in-degrees (column sums); the same for a symmetric graph (default `False`).
+            pub fn use_out_degree(mut self, use_out_degree: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"use_out_degree", use_out_degree.into());
+                self
+            }
+
+            /// Accepted for SciPy's signature: the input is never changed and the Laplacian is always a new matrix (default `True`).
+            pub fn copy(mut self, copy: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"copy", copy.into());
+                self
+            }
+
+            /// 'array' (the matrix itself). The matrix-free forms 'function' and 'lo' are refused by name (default `'array'`).
+            pub fn form(mut self, form: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"form", Value::Text(form.to_owned()));
+                self
+            }
+
+            /// None or 'float32': the output's dtype, always float32 here (SciPy's default follows the input) (default `None`).
+            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Form the Laplacian of csgraph + csgraph.T (a symmetric result). For a sparse graph a pair stored both ways keeps two entries in the result (their sum is SciPy's entry) (default `False`).
+            pub fn symmetrized(mut self, symmetrized: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"symmetrized", symmetrized.into());
+                self
+            }
+
+            /// Numeric mode of this call: None or this library's own (default `None`).
+            pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LAPLACIAN)
+            }
+        }
+
+        static F_LAPLACIAN: FunctionCell = FunctionCell::new(c"sparse.csgraph.laplacian");
+
+        /// Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+        ///
+        /// Its outputs: `dist_matrix` (data), `predecessors` (data). Optional arguments through [`ShortestPath`].
+        pub fn shortest_path<'a>(csgraph: impl Into<ArrayRef<'a>>) -> ShortestPath<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            ShortestPath { call }
+        }
+
+        /// The call of [`shortest_path`]: its optional arguments, then [`ShortestPath::call`].
+        #[must_use]
+        pub struct ShortestPath<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ShortestPath<'a> {
+            /// 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall: the same distances on non-negative weights), 'BF' or 'J' (for negative weights, which are refused) (default `'auto'`).
+            pub fn method(mut self, method: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"method", Value::Text(method.to_owned()));
+                self
+            }
+
+            /// Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions) (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// Also return the predecessor matrix (default `False`).
+            pub fn return_predecessors(mut self, return_predecessors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_predecessors", return_predecessors.into());
+                self
+            }
+
+            /// Count edges instead of summing weights (default `False`).
+            pub fn unweighted(mut self, unweighted: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"unweighted", unweighted.into());
+                self
+            }
+
+            /// Accepted for SciPy's signature: the input is never changed (default `False`).
+            pub fn overwrite(mut self, overwrite: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"overwrite", overwrite.into());
+                self
+            }
+
+            /// Compute paths from these nodes only: one int (a length-N result) or a sequence (one row per node); None for every node (default `None`).
+            pub fn indices(mut self, indices: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"indices", indices.into());
+                self
+            }
+
+            /// Numeric mode of this call: None or this library's own (default `None`).
+            pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SHORTEST_PATH)
+            }
+        }
+
+        static F_SHORTEST_PATH: FunctionCell = FunctionCell::new(c"sparse.csgraph.shortest_path");
+
+        /// Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.
+        ///
+        /// Its outputs: `dist_matrix` (data), `predecessors` (data), `sources` (data). Optional arguments through [`Dijkstra`].
+        pub fn dijkstra<'a>(csgraph: impl Into<ArrayRef<'a>>) -> Dijkstra<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            Dijkstra { call }
+        }
+
+        /// The call of [`dijkstra`]: its optional arguments, then [`Dijkstra::call`].
+        #[must_use]
+        pub struct Dijkstra<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Dijkstra<'a> {
+            /// Follow csgraph[i, j] from i to j only; False: either way (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// The source nodes: one int, a sequence, or None for every node (default `None`).
+            pub fn indices(mut self, indices: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"indices", indices.into());
+                self
+            }
+
+            /// Also return the predecessors (and with min_only the sources) (default `False`).
+            pub fn return_predecessors(mut self, return_predecessors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_predecessors", return_predecessors.into());
+                self
+            }
+
+            /// Count edges instead of summing weights (default `False`).
+            pub fn unweighted(mut self, unweighted: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"unweighted", unweighted.into());
+                self
+            }
+
+            /// The largest distance computed (>= 0): a node farther than limit is inf (default `inf`).
+            pub fn limit(mut self, limit: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"limit", limit.into());
+                self
+            }
+
+            /// One length-N result: each node's distance from the nearest source of indices (every node when None) (default `False`).
+            pub fn min_only(mut self, min_only: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"min_only", min_only.into());
+                self
+            }
+
+            /// Numeric mode of this call: None or this library's own (default `None`).
+            pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_DIJKSTRA)
+            }
+        }
+
+        static F_DIJKSTRA: FunctionCell = FunctionCell::new(c"sparse.csgraph.dijkstra");
+
+        /// The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
+        ///
+        /// Its outputs: `span_tree` (data). Optional arguments through [`MinimumSpanningTree`].
+        pub fn minimum_spanning_tree<'a>(csgraph: impl Into<ArrayRef<'a>>) -> MinimumSpanningTree<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            MinimumSpanningTree { call }
+        }
+
+        /// The call of [`minimum_spanning_tree`]: its optional arguments, then [`MinimumSpanningTree::call`].
+        #[must_use]
+        pub struct MinimumSpanningTree<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> MinimumSpanningTree<'a> {
+            /// Accepted for SciPy's signature: the input is never changed (default `False`).
+            pub fn overwrite(mut self, overwrite: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"overwrite", overwrite.into());
+                self
+            }
+
+            /// Numeric mode of this call: None or this library's own (default `None`).
+            pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MINIMUM_SPANNING_TREE)
+            }
+        }
+
+        static F_MINIMUM_SPANNING_TREE: FunctionCell = FunctionCell::new(c"sparse.csgraph.minimum_spanning_tree");
+
+    }
 
 }
 
@@ -34454,6 +35045,73 @@ pub mod special {
     }
 
     static F_LOG_SOFTMAX: FunctionCell = FunctionCell::new(c"special.log_softmax");
+
+}
+
+/// The public module `utils`.
+pub mod utils {
+    /// The public module `graph`.
+    pub mod graph {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
+        ///
+        /// Its outputs: `paths` (data). Optional arguments through [`SingleSourceShortestPathLength`].
+        pub fn single_source_shortest_path_length<'a>(graph: impl Into<ArrayRef<'a>>, source: i64) -> SingleSourceShortestPathLength<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"graph", graph.into());
+            call.value(c"source", Value::Int(source));
+            SingleSourceShortestPathLength { call }
+        }
+
+        /// The call of [`single_source_shortest_path_length`]: its optional arguments, then [`SingleSourceShortestPathLength::call`].
+        #[must_use]
+        pub struct SingleSourceShortestPathLength<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> SingleSourceShortestPathLength<'a> {
+            /// The largest depth searched (>= 0); None for no limit (default `None`).
+            pub fn cutoff(mut self, cutoff: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"cutoff", match cutoff { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Numeric mode of this call: None or this library's own (default `None`).
+            pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SINGLE_SOURCE_SHORTEST_PATH_LENGTH)
+            }
+        }
+
+        static F_SINGLE_SOURCE_SHORTEST_PATH_LENGTH: FunctionCell = FunctionCell::new(c"utils.graph.single_source_shortest_path_length");
+
+    }
 
 }
 

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 398201204836319271
+const schemaHash int64 = 977923814048971962
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -14093,6 +14093,11 @@ func (e *AgglomerativeClustering) Distances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "distances_")
 }
 
+// LinkageMatrix returns the fitted attribute linkage_matrix_: Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster.
+func (e *AgglomerativeClustering) LinkageMatrix() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "linkage_matrix_")
+}
+
 // NClusters returns the fitted attribute n_clusters_: Number of clusters found.
 func (e *AgglomerativeClustering) NClusters() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_clusters_")
@@ -14116,7 +14121,7 @@ func (e *AgglomerativeClustering) NLeaves() (int64, error) {
 var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", params: paramsOf[AgglomerativeClusteringParams], wrap: wrapAs[AgglomerativeClustering], fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "_fit_X", "distances_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
+var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering", params: paramsOf[AgglomerativeClusteringParams], wrap: wrapAs[AgglomerativeClustering], fit: agglomerativeClusteringFitMethod, methods: []*methodInfo{agglomerativeClusteringFitMethod, agglomerativeClusteringFitPredictMethod, agglomerativeClusteringPredictMethod}, attributes: []string{"labels_", "children_", "_fit_X", "distances_", "linkage_matrix_", "n_clusters_", "n_boruvka_rounds_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
 
 // IsolationForest is Isolation Forest anomaly detector with scikit-learn's interface.
 //

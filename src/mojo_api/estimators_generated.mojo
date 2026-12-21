@@ -873,7 +873,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 398201204836319271
+comptime MOJO_API_SCHEMA_HASH = 977923814048971962
 
 
 trait MojolearnModel:
@@ -14313,6 +14313,10 @@ struct AgglomerativeClustering(MojolearnModelFile, Movable):
     def distances_(self) raises -> List[Float32]:
         """Merge distances (with `distance_threshold` or `compute_distances`) (shape [m], F32)."""
         return self.member.attribute_f32(String("distances_"))
+
+    def linkage_matrix_(self) raises -> List[Float64]:
+        """Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster (shape [m,4], F64)."""
+        return self.member.attribute_f64(String("linkage_matrix_"))
 
     def n_clusters_(self) raises -> Int:
         """Number of clusters found (shape scalar, I64)."""

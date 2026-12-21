@@ -44,17 +44,28 @@ comptime IDN_LAP_DEGREE_LANES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
 @always_inline
-def degree_strided_sum[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], start: Int, hi: Int, step: Int) -> Scalar[dt]:
+def degree_strided_sum[dt: DType, SKIP: Bool = False](
+    vals: MutPointer[Scalar[dt], MutAnyOrigin], start: Int, hi: Int, step: Int, skip: Int = -1
+) -> Scalar[dt]:
     """The Laplacian degree's flushed sum from `+0.0` over vals[start], vals[start + step], ... below `hi`: the whole
     row's ascending chain at step 1 (spectral/impl/sparse/linalg/detail/laplacian.mojo `degree_kernel`), one lane's
     strided part at step SPMV_LANES (its lanes kernel). One body for those kernels and the host column
-    (spectral/host/spectral_oracle.mojo); float32 flushes every add, float64 (host only) does not."""
+    (spectral/host/spectral_oracle.mojo); float32 flushes every add, float64 (host only) does not. `SKIP` (lane
+    w530-t7 audit; a compile-time choice, so the other callers' loop is unchanged): vals[skip] reads as zero, the
+    diagonal of a dense column left out of its degree (scikit-learn's and SciPy's `fill_diagonal(m, 0)`).
+    """
     var acc = Scalar[dt](0)
     var j = start
     while j < hi:  # one row's (or one lane's) entries
+        var x = vals.unsafe_load(j)
+        comptime if SKIP:
+            if j == skip:
+                x = Scalar[dt](0)
         comptime if dt == DType.float32:
-            acc = rebind[Scalar[dt]](ftz(rebind[Float32](acc + vals.unsafe_load(j))))
+            # lane w530-t7: the operand flushed too (Metal flushes a subnormal operand of an add; the CPU and the
+            # other GPUs do not), so a subnormal weight reads the same on every column
+            acc = rebind[Scalar[dt]](ftz(rebind[Float32](acc) + ftz(rebind[Float32](x))))
         else:
-            acc = acc + vals.unsafe_load(j)
+            acc = acc + x
         j += step
     return acc

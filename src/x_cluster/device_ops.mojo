@@ -62,6 +62,17 @@ from x_cluster.bodies import (
     flush_cell,
     tree_descend,
     lance_williams,
+    link_squared,
+    agglo_distance_ok,
+    agglo_distance_square,
+    AGGLO_DISTANCE_TEXT,
+    AGGLO_SQUARE_TEXT,
+    LINK_COMPLETE,
+    LINK_AVERAGE,
+    LINK_SINGLE,
+    LINK_WEIGHTED,
+    LINK_CENTROID,
+    LINK_MEDIAN,
     LINK_WARD,
 )
 from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resident, kmeans_fit_device
@@ -115,7 +126,14 @@ from x_cluster.device_tree import (
     tree_root_flag_kernel,
     tree_root_rank_kernel,
     tree_scatter_kernel,
+    tree_walk_kernel,
+    tree_order_kernel,
+    tree_cophenet_kernel,
+    tree_tour_kernel,
+    tree_flat_key_kernel,
+    tree_flat_label_kernel,
 )
+from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
 from x_cluster.device_post import (
     IDN_OPTICS_FUSED_STEP,
     optics_fused_kernel,
@@ -1209,7 +1227,11 @@ def _agg_init_kernel(live: IPtr, nn: IPtr, md: FPtr, sz: FPtr, node: IPtr, lst: 
         st[2] = n
 
 
-def _agg_mirror_kernel(x: FPtr, dm: FPtr, n: Int32, bad: IPtr):
+def _agg_mirror_kernel[SQUARE: Bool](x: FPtr, dm: FPtr, n: Int32, condensed: Int32, bad: IPtr):
+    """dm (n x n) from the given distances: the upper cell (lo, hi) of the precomputed n x n matrix, or (condensed
+    != 0, lane w530-t9) entry lo n - lo (lo + 1) / 2 + hi - lo - 1 of SciPy's condensed vector, mirrored, the diagonal
+    zero; SQUARE (the squared linkages) squares each (`bodies.agglo_distance_square`). bad[0] = 1 for a distance that
+    is negative, infinite or NaN, bad[1] = 1 for a square that overflows (`bodies.agglo_distance_ok`, the host loop's checks)."""
     var t = _tid()
     var N = Int(n)
     if t < N * N:
@@ -1220,9 +1242,18 @@ def _agg_mirror_kernel(x: FPtr, dm: FPtr, n: Int32, bad: IPtr):
         else:
             var lo = i if i < j else j
             var hi = j if i < j else i
-            var v = x[lo * N + hi]
-            if i < j and (not (v >= Float32(0)) or v == Float32.MAX * Float32(2)):
-                bad[0] = 1
+            var at = lo * N + hi
+            if condensed != 0:
+                at = lo * N - (lo * (lo + 1)) // 2 + hi - lo - 1
+            var v = x[at]
+            if not agglo_distance_ok(v):
+                if i < j:
+                    bad[0] = 1
+            else:
+                comptime if SQUARE:
+                    v = agglo_distance_square(v)
+                    if i < j and not agglo_distance_ok(v):
+                        bad[1] = 1
             dm[t] = v
 
 
@@ -1252,14 +1283,15 @@ def _agg_pick_kern(part: MutPointer[UInt64, MutAnyOrigin], nb: Int) -> UInt64:
     return r
 
 
-def _agg_lw_kernel(
+def _agg_lw_kernel[LINK: Int](
     part: MutPointer[UInt64, MutAnyOrigin], nb: Int32, dm: FPtr, nn: IPtr, live: IPtr, sz: FPtr, n: Int32,
-    linkage: Int32, st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
+    st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
 ):
     """The merge (a, b = nn[a]) from the partials, then row and column a of
     the matrix: the Lance-Williams value of (a u b) to every live k other
     than a and b. Thread 0 records a, b, dab and the two sizes for the
-    kernels after it."""
+    kernels after it. LINK, the linkage, is a compile-time parameter (lane w530-t9: one variant per launch, AGENTS.md
+    part 6), so each thread runs only its own formula."""
     var k = _tid()
     var N = Int(n)
     if st[3] != 0:
@@ -1288,13 +1320,47 @@ def _agg_lw_kernel(
     if con != 0:
         ha = adj[a * N + k] != 0
         hb = adj[b * N + k] != 0
-    if Int(linkage) == LINK_WARD or ha or hb:
-        var v = lance_williams(Int(linkage), dm[a * N + k], dm[b * N + k], dab, na, nbs, sz[k], ha, hb)
+    if link_squared(LINK) or ha or hb:
+        var v = lance_williams[LINK](dm[a * N + k], dm[b * N + k], dab, na, nbs, sz[k], ha, hb)
         dm[a * N + k] = v
         dm[k * N + a] = v
     if con != 0 and (ha or hb):
         adj[a * N + k] = 1
         adj[k * N + a] = 1
+
+
+@always_inline
+def _agg_lw_launch[LINK: Int](
+    ctx: DeviceContext, part: MutPointer[UInt64, MutAnyOrigin], nb: Int, dm: FPtr, nn: IPtr, live: IPtr, sz: FPtr,
+    n: Int, st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
+) raises:
+    ctx.enqueue_function[_agg_lw_kernel[LINK]](
+        part, Int32(nb), dm, nn, live, sz, Int32(n), st, stf, adj, con, grid_dim=_grid(n), block_dim=TPB,
+    )
+
+
+def _agg_lw_enqueue(
+    linkage: Int, ctx: DeviceContext, part: MutPointer[UInt64, MutAnyOrigin], nb: Int, dm: FPtr, nn: IPtr,
+    live: IPtr, sz: FPtr, n: Int, st: IPtr, stf: FPtr, adj: IPtr, con: Int32,
+) raises:
+    """One step's Lance-Williams launch, its variant chosen by the linkage once per launch (lane w530-t9; was one
+    kernel reading the code per thread)."""
+    if linkage == LINK_WARD:
+        _agg_lw_launch[LINK_WARD](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_COMPLETE:
+        _agg_lw_launch[LINK_COMPLETE](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_AVERAGE:
+        _agg_lw_launch[LINK_AVERAGE](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_SINGLE:
+        _agg_lw_launch[LINK_SINGLE](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_WEIGHTED:
+        _agg_lw_launch[LINK_WEIGHTED](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_CENTROID:
+        _agg_lw_launch[LINK_CENTROID](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    elif linkage == LINK_MEDIAN:
+        _agg_lw_launch[LINK_MEDIAN](ctx, part, nb, dm, nn, live, sz, n, st, stf, adj, con)
+    else:
+        raise Error("x_cluster: unknown linkage code " + String(linkage))
 
 
 def _agg_flag_kernel(
@@ -1320,7 +1386,7 @@ def _agg_flag_kernel(
         var s = Int(step)
         ch[2 * s] = x if x < y else y
         ch[2 * s + 1] = y if x < y else x
-        dist[s] = identical_sqrt(dab) if Int(linkage) == LINK_WARD else dab
+        dist[s] = identical_sqrt(dab) if link_squared(Int(linkage)) else dab
         live[b] = 0
         nn[b] = -1
         sz[a] = ftz(stf[1] + stf[2])
@@ -2247,10 +2313,28 @@ struct DeviceOps(ClusterOps):
             self._fp(codes), Int32(d), self._ip(idx), Int32(ms), Int32(reps), Int32(1 if linkage == LINK_WARD else 0),
             self._fp(dm), grid_dim=_grid(reps * ms * ms), block_dim=TPB,
         )
-        self.ctx.enqueue_function[fs_cc_merge_kernel](
-            self._fp(dm), Int32(ms), Int32(k), Int32(linkage), Int32(reps), self._ip(lab), self._fp(size),
-            grid_dim=reps, block_dim=FS_TPB,
-        )
+        # the Lance-Williams variant picked once per call (AGENTS.md part 6: no run-time formula code in a kernel);
+        # any code but ward, complete and single is average, as the run-time choice this replaces had it
+        if linkage == LINK_WARD:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_WARD]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        elif linkage == LINK_COMPLETE:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_COMPLETE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        elif linkage == LINK_SINGLE:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_SINGLE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
+        else:
+            self.ctx.enqueue_function[fs_cc_merge_kernel[LINK_AVERAGE]](
+                self._fp(dm), Int32(ms), Int32(k), Int32(reps), self._ip(lab), self._fp(size), grid_dim=reps,
+                block_dim=FS_TPB,
+            )
         self.ctx.enqueue_function[fs_cc_consensus_kernel](
             self._ip(pos), self._ip(lab), Int32(reps), Int32(ms), Int32(m), self._fp(cons), self._fp(dist),
             grid_dim=_grid(m * m), block_dim=TPB,
@@ -2623,23 +2707,31 @@ struct DeviceOps(ClusterOps):
     def agglo_on_device(self) -> Bool:
         return True
 
-    def agglo_mirror(mut self, x: Int, n: Int, dst: Int) raises:
+    def agglo_mirror(mut self, x: Int, n: Int, dst: Int, condensed: Bool, square: Bool) raises:
         if n * n > 2147483647:
             raise Error("AgglomerativeClustering: n * n exceeds the Int32 index bound")
         self._ph0()
-        var bad = self.ctx.enqueue_create_buffer[DType.int32](1)
+        var bad = self.ctx.enqueue_create_buffer[DType.int32](2)
         self.ctx.enqueue_memset(bad, Int32(0))
         var pbad = bad.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        self.ctx.enqueue_function[_agg_mirror_kernel](
-            self._fp(x), self._fp(dst), Int32(n), pbad, grid_dim=_grid(n * n), block_dim=TPB,
-        )
-        var h = List[Int32](length=1, fill=Int32(0))
+        var cond = Int32(1) if condensed else Int32(0)
+        if square:
+            self.ctx.enqueue_function[_agg_mirror_kernel[True]](
+                self._fp(x), self._fp(dst), Int32(n), cond, pbad, grid_dim=_grid(n * n), block_dim=TPB,
+            )
+        else:
+            self.ctx.enqueue_function[_agg_mirror_kernel[False]](
+                self._fp(x), self._fp(dst), Int32(n), cond, pbad, grid_dim=_grid(n * n), block_dim=TPB,
+            )
+        var h = List[Int32](length=2, fill=Int32(0))
         self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=bad)
         self._sync()
         _ = bad^
         self._ph1("agglo_mirror")
         if h[0] != 0:
-            raise Error("AgglomerativeClustering: a precomputed distance matrix must be finite and non-negative")
+            raise Error(AGGLO_DISTANCE_TEXT)
+        if h[1] != 0:
+            raise Error(AGGLO_SQUARE_TEXT)
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
@@ -2690,10 +2782,7 @@ struct DeviceOps(ClusterOps):
             ctx.enqueue_function[_agg_argmin_part_kernel](
                 p_md,p_nn,p_live,Int32(n),p_part,p_st,grid_dim=nb,block_dim=AGG_TPB,
             )
-            ctx.enqueue_function[_agg_lw_kernel](
-                p_part, Int32(nb), p_dm, p_nn, p_live, p_sz, Int32(n), Int32(linkage), p_st, p_stf, p_adj, con,
-                grid_dim=_grid(n), block_dim=TPB,
-            )
+            _agg_lw_enqueue(linkage, ctx, p_part, nb, p_dm, p_nn, p_live, p_sz, n, p_st, p_stf, p_adj, con)
             ctx.enqueue_function[_agg_flag_kernel](
                 p_dm, p_live, p_nn, p_md, p_sz, p_node, Int32(n), Int32(step), Int32(linkage), p_ch, p_dv,
                 p_st, p_stf, p_lst, p_adj, con, grid_dim=_grid(n), block_dim=TPB,
@@ -2991,7 +3080,7 @@ struct DeviceOps(ClusterOps):
         if cc > C:
             cc = C
         var rowbest = self._keys(n * cc)
-        var ward = Int32(1) if linkage == LINK_WARD else Int32(0)
+        var ward = Int32(1) if link_squared(linkage) else Int32(0)
         var c0 = 0
         while c0 < C:
             var k = min(cc, C - c0)
@@ -3056,6 +3145,80 @@ struct DeviceOps(ClusterOps):
             )
         var c = self._int1(cnt)
         self._ph1("count_ge")
+        return c
+
+    def tree_walk(
+        mut self, kind: Int, children: Int, parent: Int, hgt: Int, val: Int, vstride: Int, voff: Int, n: Int,
+        limit: Int, dsti: Int, dstf: Int,
+    ) raises:
+        self._ph0()
+        var m = n - 1
+        if m > 0:
+            if kind == TREE_WALK_SIZE:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_SIZE]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+            elif kind == TREE_WALK_MAX:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_MAX]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+            else:
+                self.ctx.enqueue_function[tree_walk_kernel[TREE_WALK_STATS]](
+                    self._ip(children), self._ip(parent), self._fp(hgt), self._fp(val), Int32(vstride), Int32(voff),
+                    Int32(n), Int32(m), Int32(limit), self._ip(dsti), self._fp(dstf), grid_dim=pgrid(m), block_dim=PTPB,
+                )
+        self._ph1("tree_walk")
+
+    def tree_order(
+        mut self, children: Int, parent: Int, sizes: Int, n: Int, pos: Int, start: Int, order: Int
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[tree_order_kernel](
+            self._ip(children), self._ip(parent), self._ip(sizes), Int32(n), self._ip(pos), self._ip(start),
+            self._ip(order), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        self._ph1("tree_order")
+
+    def tree_cophenet(
+        mut self, children: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, n: Int, dst: Int
+    ) raises:
+        self._ph0()
+        var m = n - 1
+        if m > 0:
+            # one block per merge, its threads over the merge's pairs
+            self.ctx.enqueue_function[tree_cophenet_kernel](
+                self._ip(children), self._ip(sizes), self._ip(pos), self._ip(start), self._ip(order), self._fp(hgt),
+                Int32(n), self._fp(dst), grid_dim=m, block_dim=PTPB,
+            )
+        self._ph1("tree_cophenet")
+
+    def tree_flat(
+        mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
+    ) raises -> Int:
+        self._ph0()
+        var m = n - 1
+        var ent = self.zeros_i(max(m, 1))
+        var ext = self.zeros_i(max(m, 1))
+        var keys = self.zeros_i(n)
+        var flags = self.zeros_i(4 * max(m, 1))
+        if m > 0:
+            self.ctx.enqueue_function[tree_tour_kernel](
+                self._ip(children), self._ip(parent), self._ip(sizes), Int32(n), Int32(m), self._ip(ent),
+                self._ip(ext), grid_dim=pgrid(m), block_dim=PTPB,
+            )
+        self.ctx.enqueue_function[tree_flat_key_kernel](
+            self._ip(children), self._ip(parent), self._fp(mc), thr, Int32(n), self._ip(ent), self._ip(ext),
+            self._ip(keys), self._ip(flags), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        var sc = self._scan(self._ip(flags), 4 * max(m, 1))
+        if labels >= 0:
+            self.ctx.enqueue_function[tree_flat_label_kernel](
+                self._ip(keys), self._ip(sc[0]), Int32(n), self._ip(labels), grid_dim=pgrid(n), block_dim=PTPB,
+            )
+        var c = self._int1(sc[1])
+        self._ph1("tree_flat")
         return c
 
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:

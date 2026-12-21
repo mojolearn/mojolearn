@@ -260,6 +260,10 @@ end
         ML.CrossVendor.state_hash()
         check(last_call(), [("function cross_vendor.state_hash", String[])])
     end
+    @testset "sparse.csgraph.connected_components" begin
+        ML.SparseCsgraph.connected_components(typed_array(2, 0); connection = "strong")
+        check(last_call(), [("function sparse.csgraph.connected_components", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
+    end
     @testset "decomposition.randomized_svd" begin
         ML.Decomposition.randomized_svd(typed_array(2, 0); n_components = 2, n_oversamples = 2, power_iteration_normalizer = "QR", flip_sign = false)
         check(last_call(), [("function decomposition.randomized_svd", String[]), ("array M", String["rank=2", "shape=2x2", "sum=10"]), ("value n_components", String["kind=INT", "integer=2"]), ("value n_oversamples", String["kind=INT", "integer=2"]), ("value power_iteration_normalizer", String["kind=TEXT", "text=QR"]), ("value flip_sign", String["kind=BOOL", "number=0"])])
@@ -291,10 +295,6 @@ end
     @testset "fft.fftn" begin
         ML.Fft.fftn(typed_array(1, 0); out = typed_array(1, 10), norm = "backward", pairs = true)
         check(last_call(), [("function fft.fftn", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value norm", String["kind=TEXT", "text=backward"]), ("value pairs", String["kind=BOOL", "number=1"])])
-    end
-    @testset "fft.fftfreq" begin
-        ML.Fft.fftfreq(; n = 2, d = 0.5)
-        check(last_call(), [("function fft.fftfreq", String[]), ("value n", String["kind=INT", "integer=2"]), ("value d", String["kind=FLOAT", "number=0.5"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

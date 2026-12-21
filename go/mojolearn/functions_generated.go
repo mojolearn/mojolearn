@@ -2814,6 +2814,204 @@ func CrossVendorStateHashTrainer(v Estimator) Option { return With("trainer", Ne
 // CrossVendorStateHashTrainerNone sets trainer to None.
 func CrossVendorStateHashTrainerNone() Option { return With("trainer", None()) }
 
+var fnSparseCsgraphConnectedComponents = &function{path: "sparse.csgraph.connected_components"}
+
+// SparseCsgraphConnectedComponents is sparse.csgraph.connected_components: Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphConnectedComponentsDirected, SparseCsgraphConnectedComponentsConnection, SparseCsgraphConnectedComponentsReturnLabels, SparseCsgraphConnectedComponentsNumericMode, SparseCsgraphConnectedComponentsDevice.
+// It returns the function's outputs by name: n_components (scalar), labels (array).
+func SparseCsgraphConnectedComponents(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphConnectedComponents.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphConnectedComponentsDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Whether the graph is directed (Python truthiness). Default: True.
+func SparseCsgraphConnectedComponentsDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphConnectedComponentsConnection sets connection: 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one). One of 'weak', 'strong'. Default: 'weak'.
+func SparseCsgraphConnectedComponentsConnection(v string) Option {
+	return With("connection", Str(v))
+}
+
+// SparseCsgraphConnectedComponentsReturnLabels sets return_labels (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return each node's component label. Default: True.
+func SparseCsgraphConnectedComponentsReturnLabels(v Value) Option {
+	return With("return_labels", v)
+}
+
+// SparseCsgraphConnectedComponentsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SparseCsgraphConnectedComponentsNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// SparseCsgraphConnectedComponentsNumericModeNone sets numeric_mode to None.
+func SparseCsgraphConnectedComponentsNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// SparseCsgraphConnectedComponentsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphConnectedComponentsDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphConnectedComponentsDeviceNone sets device to None.
+func SparseCsgraphConnectedComponentsDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphLaplacian = &function{path: "sparse.csgraph.laplacian"}
+
+// SparseCsgraphLaplacian is sparse.csgraph.laplacian: The Laplacian of a graph, as scipy.sparse.csgraph.laplacian: L = D - A with D the in-degrees (use_out_degree: the out-degrees), the diagonal of A left out of the degrees; normed gives the symmetrically normalized D^-1/2 L D^-1/2 (diagonal 1, 0 for an isolated node). Returned in the form csgraph was given, as SciPy: a CSR matrix for a sparse csgraph (one diagonal entry per row), a dense array for a dense one; computed in float32.
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphLaplacianNormed, SparseCsgraphLaplacianReturnDiag, SparseCsgraphLaplacianUseOutDegree, SparseCsgraphLaplacianCopy, SparseCsgraphLaplacianForm, SparseCsgraphLaplacianDtype, SparseCsgraphLaplacianSymmetrized, SparseCsgraphLaplacianNumericMode, SparseCsgraphLaplacianDevice.
+// It returns the function's outputs by name: lap (data), diag (data).
+func SparseCsgraphLaplacian(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphLaplacian.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphLaplacianNormed sets normed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Return the symmetrically normalized Laplacian. Default: False.
+func SparseCsgraphLaplacianNormed(v Value) Option { return With("normed", v) }
+
+// SparseCsgraphLaplacianReturnDiag sets return_diag (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return diag: the degrees less the diagonal (normed: their square roots, 1 where a degree is 0). Default: False.
+func SparseCsgraphLaplacianReturnDiag(v Value) Option { return With("return_diag", v) }
+
+// SparseCsgraphLaplacianUseOutDegree sets use_out_degree (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Use the out-degrees (row sums) instead of the in-degrees (column sums); the same for a symmetric graph. Default: False.
+func SparseCsgraphLaplacianUseOutDegree(v Value) Option { return With("use_out_degree", v) }
+
+// SparseCsgraphLaplacianCopy sets copy (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for SciPy's signature: the input is never changed and the Laplacian is always a new matrix. Default: True.
+func SparseCsgraphLaplacianCopy(v Value) Option { return With("copy", v) }
+
+// SparseCsgraphLaplacianForm sets form: 'array' (the matrix itself). The matrix-free forms 'function' and 'lo' are refused by name. One of 'array', 'function', 'lo'. Default: 'array'.
+func SparseCsgraphLaplacianForm(v string) Option { return With("form", Str(v)) }
+
+// SparseCsgraphLaplacianDtype sets dtype: None or 'float32': the output's dtype, always float32 here (SciPy's default follows the input). One of 'float32', 'f4', '<f4', 'single'. Default: None.
+func SparseCsgraphLaplacianDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseCsgraphLaplacianDtypeNone sets dtype to None.
+func SparseCsgraphLaplacianDtypeNone() Option { return With("dtype", None()) }
+
+// SparseCsgraphLaplacianSymmetrized sets symmetrized (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Form the Laplacian of csgraph + csgraph.T (a symmetric result). For a sparse graph a pair stored both ways keeps two entries in the result (their sum is SciPy's entry). Default: False.
+func SparseCsgraphLaplacianSymmetrized(v Value) Option { return With("symmetrized", v) }
+
+// SparseCsgraphLaplacianNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SparseCsgraphLaplacianNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// SparseCsgraphLaplacianNumericModeNone sets numeric_mode to None.
+func SparseCsgraphLaplacianNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// SparseCsgraphLaplacianDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphLaplacianDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphLaplacianDeviceNone sets device to None.
+func SparseCsgraphLaplacianDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphShortestPath = &function{path: "sparse.csgraph.shortest_path"}
+
+// SparseCsgraphShortestPath is sparse.csgraph.shortest_path: Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphShortestPathMethod, SparseCsgraphShortestPathDirected, SparseCsgraphShortestPathReturnPredecessors, SparseCsgraphShortestPathUnweighted, SparseCsgraphShortestPathOverwrite, SparseCsgraphShortestPathIndices, SparseCsgraphShortestPathNumericMode, SparseCsgraphShortestPathDevice.
+// It returns the function's outputs by name: dist_matrix (data), predecessors (data).
+func SparseCsgraphShortestPath(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphShortestPath.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphShortestPathMethod sets method: 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall: the same distances on non-negative weights), 'BF' or 'J' (for negative weights, which are refused). One of 'auto', 'D', 'FW', 'BF', 'J'. Default: 'auto'.
+func SparseCsgraphShortestPathMethod(v string) Option { return With("method", Str(v)) }
+
+// SparseCsgraphShortestPathDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions). Default: True.
+func SparseCsgraphShortestPathDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphShortestPathReturnPredecessors sets return_predecessors (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return the predecessor matrix. Default: False.
+func SparseCsgraphShortestPathReturnPredecessors(v Value) Option {
+	return With("return_predecessors", v)
+}
+
+// SparseCsgraphShortestPathUnweighted sets unweighted (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Count edges instead of summing weights. Default: False.
+func SparseCsgraphShortestPathUnweighted(v Value) Option { return With("unweighted", v) }
+
+// SparseCsgraphShortestPathOverwrite sets overwrite (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for SciPy's signature: the input is never changed. Default: False.
+func SparseCsgraphShortestPathOverwrite(v Value) Option { return With("overwrite", v) }
+
+// SparseCsgraphShortestPathIndices sets indices (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Compute paths from these nodes only: one int (a length-N result) or a sequence (one row per node); None for every node. Default: None.
+func SparseCsgraphShortestPathIndices(v Value) Option { return With("indices", v) }
+
+// SparseCsgraphShortestPathNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SparseCsgraphShortestPathNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// SparseCsgraphShortestPathNumericModeNone sets numeric_mode to None.
+func SparseCsgraphShortestPathNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// SparseCsgraphShortestPathDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphShortestPathDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphShortestPathDeviceNone sets device to None.
+func SparseCsgraphShortestPathDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphDijkstra = &function{path: "sparse.csgraph.dijkstra"}
+
+// SparseCsgraphDijkstra is sparse.csgraph.dijkstra: Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphDijkstraDirected, SparseCsgraphDijkstraIndices, SparseCsgraphDijkstraReturnPredecessors, SparseCsgraphDijkstraUnweighted, SparseCsgraphDijkstraLimit, SparseCsgraphDijkstraMinOnly, SparseCsgraphDijkstraNumericMode, SparseCsgraphDijkstraDevice.
+// It returns the function's outputs by name: dist_matrix (data), predecessors (data), sources (data).
+func SparseCsgraphDijkstra(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphDijkstra.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphDijkstraDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way. Default: True.
+func SparseCsgraphDijkstraDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphDijkstraIndices sets indices (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The source nodes: one int, a sequence, or None for every node. Default: None.
+func SparseCsgraphDijkstraIndices(v Value) Option { return With("indices", v) }
+
+// SparseCsgraphDijkstraReturnPredecessors sets return_predecessors (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return the predecessors (and with min_only the sources). Default: False.
+func SparseCsgraphDijkstraReturnPredecessors(v Value) Option {
+	return With("return_predecessors", v)
+}
+
+// SparseCsgraphDijkstraUnweighted sets unweighted (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Count edges instead of summing weights. Default: False.
+func SparseCsgraphDijkstraUnweighted(v Value) Option { return With("unweighted", v) }
+
+// SparseCsgraphDijkstraLimit sets limit (float|int: give a Value, such as Int, Float, Str, Dict or None): The largest distance computed (>= 0): a node farther than limit is inf. Default: inf.
+func SparseCsgraphDijkstraLimit(v Value) Option { return With("limit", v) }
+
+// SparseCsgraphDijkstraMinOnly sets min_only (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): One length-N result: each node's distance from the nearest source of indices (every node when None). Default: False.
+func SparseCsgraphDijkstraMinOnly(v Value) Option { return With("min_only", v) }
+
+// SparseCsgraphDijkstraNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SparseCsgraphDijkstraNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// SparseCsgraphDijkstraNumericModeNone sets numeric_mode to None.
+func SparseCsgraphDijkstraNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// SparseCsgraphDijkstraDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphDijkstraDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphDijkstraDeviceNone sets device to None.
+func SparseCsgraphDijkstraDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphMinimumSpanningTree = &function{path: "sparse.csgraph.minimum_spanning_tree"}
+
+// SparseCsgraphMinimumSpanningTree is sparse.csgraph.minimum_spanning_tree: The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphMinimumSpanningTreeOverwrite, SparseCsgraphMinimumSpanningTreeNumericMode, SparseCsgraphMinimumSpanningTreeDevice.
+// It returns the function's outputs by name: span_tree (data).
+func SparseCsgraphMinimumSpanningTree(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphMinimumSpanningTree.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphMinimumSpanningTreeOverwrite sets overwrite (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for SciPy's signature: the input is never changed. Default: False.
+func SparseCsgraphMinimumSpanningTreeOverwrite(v Value) Option { return With("overwrite", v) }
+
+// SparseCsgraphMinimumSpanningTreeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SparseCsgraphMinimumSpanningTreeNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// SparseCsgraphMinimumSpanningTreeNumericModeNone sets numeric_mode to None.
+func SparseCsgraphMinimumSpanningTreeNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// SparseCsgraphMinimumSpanningTreeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphMinimumSpanningTreeDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphMinimumSpanningTreeDeviceNone sets device to None.
+func SparseCsgraphMinimumSpanningTreeDeviceNone() Option { return With("device", None()) }
+
 var fnDecompositionRandomizedSvd = &function{path: "decomposition.randomized_svd"}
 
 // DecompositionRandomizedSvd is decomposition.randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
@@ -4053,37 +4251,6 @@ func StandardBinsDevice(v string) Option { return With("device", Str(v)) }
 // StandardBinsDeviceNone sets device to None.
 func StandardBinsDeviceNone() Option { return With("device", None()) }
 
-var fnConnectedComponents = &function{path: "connected_components"}
-
-// ConnectedComponents is connected_components: Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
-// Its arrays: a (F32, or a *CSR).
-// Its options: ConnectedComponentsDirected, ConnectedComponentsConnection, ConnectedComponentsReturnLabels, ConnectedComponentsNumericMode, ConnectedComponentsDevice.
-// It returns the function's outputs by name: n_components (scalar), labels (array).
-func ConnectedComponents(a Array, opts ...Option) (Outputs, error) {
-	return fnConnectedComponents.call([]fnArray{{"A", a, 2}}, opts)
-}
-
-// ConnectedComponentsDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Whether the graph is directed (Python truthiness). Default: True.
-func ConnectedComponentsDirected(v Value) Option { return With("directed", v) }
-
-// ConnectedComponentsConnection sets connection: 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one). One of 'weak', 'strong'. Default: 'weak'.
-func ConnectedComponentsConnection(v string) Option { return With("connection", Str(v)) }
-
-// ConnectedComponentsReturnLabels sets return_labels (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return each node's component label. Default: True.
-func ConnectedComponentsReturnLabels(v Value) Option { return With("return_labels", v) }
-
-// ConnectedComponentsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ConnectedComponentsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
-
-// ConnectedComponentsNumericModeNone sets numeric_mode to None.
-func ConnectedComponentsNumericModeNone() Option { return With("numeric_mode", None()) }
-
-// ConnectedComponentsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConnectedComponentsDevice(v string) Option { return With("device", Str(v)) }
-
-// ConnectedComponentsDeviceNone sets device to None.
-func ConnectedComponentsDeviceNone() Option { return With("device", None()) }
-
 var fnSharedNeighborsGraph = &function{path: "shared_neighbors_graph"}
 
 // SharedNeighborsGraph is shared_neighbors_graph: Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.
@@ -4525,6 +4692,109 @@ func AdaptersH5adReadH5adKeys(v ...string) Option { return With("keys", Texts(v.
 
 // AdaptersH5adReadH5adKeysNone sets keys to None.
 func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
+
+var fnClusterHierarchyLinkage = &function{path: "cluster.hierarchy.linkage"}
+
+// ClusterHierarchyLinkage is cluster.hierarchy.linkage: Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
+// Its arrays: y (F32).
+// Its options: ClusterHierarchyLinkageMethod, ClusterHierarchyLinkageMetric, ClusterHierarchyLinkageOptimalOrdering, ClusterHierarchyLinkageDevice.
+// It returns the function's outputs by name: Z (data).
+func ClusterHierarchyLinkage(y Array, opts ...Option) (Outputs, error) {
+	return fnClusterHierarchyLinkage.call([]fnArray{{"y", y, rank1or2}}, opts)
+}
+
+// ClusterHierarchyLinkageMethod sets method: The linkage: 'single' (nearest point), 'complete' (farthest point), 'average' (UPGMA), 'weighted' (WPGMA), 'centroid' (UPGMC), 'median' (WPGMC) or 'ward' (incremental variance). One of 'ward', 'complete', 'average', 'single', 'weighted', 'centroid', 'median'. Default: 'single'.
+func ClusterHierarchyLinkageMethod(v string) Option { return With("method", Str(v)) }
+
+// ClusterHierarchyLinkageMetric sets metric: The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed. One of 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski', 'cosine'. Default: 'euclidean'.
+func ClusterHierarchyLinkageMetric(v string) Option { return With("metric", Str(v)) }
+
+// ClusterHierarchyLinkageOptimalOrdering sets optimal_ordering: False only: the optimal leaf ordering is not computed. Default: False.
+func ClusterHierarchyLinkageOptimalOrdering(v bool) Option {
+	return With("optimal_ordering", Bool(v))
+}
+
+// ClusterHierarchyLinkageDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterHierarchyLinkageDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterHierarchyLinkageDeviceNone sets device to None.
+func ClusterHierarchyLinkageDeviceNone() Option { return With("device", None()) }
+
+var fnClusterHierarchyFcluster = &function{path: "cluster.hierarchy.fcluster"}
+
+// ClusterHierarchyFcluster is cluster.hierarchy.fcluster: Flat clusters from a linkage matrix, as SciPy's scipy.cluster.hierarchy.fcluster. criterion 'inconsistent' (the default: a merge and every merge below it with inconsistency coefficient at most t form one cluster, R computed with depth when not given), 'distance' (no two observations of a cluster farther apart than t in cophenetic distance), 'maxclust' (the lowest such threshold that gives at most t clusters), 'monocrit' and 'maxclust_monocrit' (the same with the given monocrit, one value per merge, instead of the distance). Returns the cluster number (1, 2, ...) of each observation, numbered in SciPy's order. Z is read as float32 (SciPy reads float64). Example: for the 12 points of SciPy's example and Z = ward(pdist(X)), fcluster(Z, t=3, criterion='distance') gives [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4].
+// Its arrays: z (F32); r (F32, nil: not given); monocrit (F32, nil: not given).
+// Its options: ClusterHierarchyFclusterT, ClusterHierarchyFclusterCriterion, ClusterHierarchyFclusterDepth, ClusterHierarchyFclusterDevice.
+// It returns the function's outputs by name: T (data).
+func ClusterHierarchyFcluster(z Array, r Array, monocrit Array, opts ...Option) (Outputs, error) {
+	return fnClusterHierarchyFcluster.call([]fnArray{{"Z", z, 2}, {"R", r, 2}, {"monocrit", monocrit, 1}}, opts)
+}
+
+// ClusterHierarchyFclusterT sets t: The threshold ('inconsistent', 'distance', 'monocrit') or the most clusters ('maxclust', 'maxclust_monocrit'). Required.
+func ClusterHierarchyFclusterT(v float64) Option { return With("t", Float(v)) }
+
+// ClusterHierarchyFclusterCriterion sets criterion: 'inconsistent', 'distance', 'maxclust', 'monocrit' or 'maxclust_monocrit'. One of 'inconsistent', 'distance', 'maxclust', 'monocrit', 'maxclust_monocrit'. Default: 'inconsistent'.
+func ClusterHierarchyFclusterCriterion(v string) Option { return With("criterion", Str(v)) }
+
+// ClusterHierarchyFclusterDepth sets depth: The levels below each merge of the inconsistency calculation (criterion 'inconsistent' without R). Default: 2.
+func ClusterHierarchyFclusterDepth(v int64) Option { return With("depth", Int(v)) }
+
+// ClusterHierarchyFclusterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterHierarchyFclusterDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterHierarchyFclusterDeviceNone sets device to None.
+func ClusterHierarchyFclusterDeviceNone() Option { return With("device", None()) }
+
+var fnClusterHierarchyCophenet = &function{path: "cluster.hierarchy.cophenet"}
+
+// ClusterHierarchyCophenet is cluster.hierarchy.cophenet: Cophenetic distances of a linkage matrix, as SciPy's scipy.cluster.hierarchy.cophenet: for every pair of observations the distance of the merge that first puts them in one cluster, in condensed form. With Y (the condensed distances Z was built from) it also returns the cophenetic correlation coefficient c, as the tuple (c, d). The distances are float32 values answered as float64; c is computed from float-float sums (SciPy computes in float64). Example: for SciPy's 12 corner points and Z = single(pdist(X)), the points of one corner are at cophenetic distance 1 and every other pair at 2.
+// Its arrays: z (F32); y (F32, nil: not given).
+// Its options: ClusterHierarchyCophenetDevice.
+// It returns the function's outputs by name: c (data), d (data).
+func ClusterHierarchyCophenet(z Array, y Array, opts ...Option) (Outputs, error) {
+	return fnClusterHierarchyCophenet.call([]fnArray{{"Z", z, 2}, {"Y", y, 1}}, opts)
+}
+
+// ClusterHierarchyCophenetDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterHierarchyCophenetDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterHierarchyCophenetDeviceNone sets device to None.
+func ClusterHierarchyCophenetDeviceNone() Option { return With("device", None()) }
+
+var fnClusterHierarchyLeavesList = &function{path: "cluster.hierarchy.leaves_list"}
+
+// ClusterHierarchyLeavesList is cluster.hierarchy.leaves_list: The observations in the order the linkage tree leaves them, left to right, as SciPy's scipy.cluster.hierarchy.leaves_list (each merge's first cluster before its second). Example: for SciPy's 12 corner points and Z = ward(pdist(X)), leaves_list(Z) gives [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10].
+// Its arrays: z (F32).
+// Its options: ClusterHierarchyLeavesListDevice.
+// It returns the function's outputs by name: leaves (data).
+func ClusterHierarchyLeavesList(z Array, opts ...Option) (Outputs, error) {
+	return fnClusterHierarchyLeavesList.call([]fnArray{{"Z", z, 2}}, opts)
+}
+
+// ClusterHierarchyLeavesListDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterHierarchyLeavesListDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterHierarchyLeavesListDeviceNone sets device to None.
+func ClusterHierarchyLeavesListDeviceNone() Option { return With("device", None()) }
+
+var fnClusterHierarchyInconsistent = &function{path: "cluster.hierarchy.inconsistent"}
+
+// ClusterHierarchyInconsistent is cluster.hierarchy.inconsistent: Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
+// Its arrays: z (F32).
+// Its options: ClusterHierarchyInconsistentD, ClusterHierarchyInconsistentDevice.
+// It returns the function's outputs by name: R (data).
+func ClusterHierarchyInconsistent(z Array, opts ...Option) (Outputs, error) {
+	return fnClusterHierarchyInconsistent.call([]fnArray{{"Z", z, 2}}, opts)
+}
+
+// ClusterHierarchyInconsistentD sets d: The levels below each merge included (a nonnegative integer). Default: 2.
+func ClusterHierarchyInconsistentD(v int64) Option { return With("d", Int(v)) }
+
+// ClusterHierarchyInconsistentDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterHierarchyInconsistentDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterHierarchyInconsistentDeviceNone sets device to None.
+func ClusterHierarchyInconsistentDeviceNone() Option { return With("device", None()) }
 
 var fnImageResize = &function{path: "image.resize"}
 
@@ -15312,6 +15582,47 @@ func SelectDDevice(v string) Option { return With("device", Str(v)) }
 
 // SelectDDeviceNone sets device to None.
 func SelectDDeviceNone() Option { return With("device", None()) }
+
+var fnUtilsGraphSingleSourceShortestPathLength = &function{path: "utils.graph.single_source_shortest_path_length"}
+
+// UtilsGraphSingleSourceShortestPathLength is utils.graph.single_source_shortest_path_length: The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
+// Its arrays: graph (F32, or a *CSR).
+// Its options: UtilsGraphSingleSourceShortestPathLengthSource, UtilsGraphSingleSourceShortestPathLengthCutoff, UtilsGraphSingleSourceShortestPathLengthNumericMode, UtilsGraphSingleSourceShortestPathLengthDevice.
+// It returns the function's outputs by name: paths (data).
+func UtilsGraphSingleSourceShortestPathLength(graph Array, opts ...Option) (Outputs, error) {
+	return fnUtilsGraphSingleSourceShortestPathLength.call([]fnArray{{"graph", graph, 2}}, opts)
+}
+
+// UtilsGraphSingleSourceShortestPathLengthSource sets source: The start node, in [0, N). Required.
+func UtilsGraphSingleSourceShortestPathLengthSource(v int64) Option {
+	return With("source", Int(v))
+}
+
+// UtilsGraphSingleSourceShortestPathLengthCutoff sets cutoff: The largest depth searched (>= 0); None for no limit. Default: None.
+func UtilsGraphSingleSourceShortestPathLengthCutoff(v int64) Option {
+	return With("cutoff", Int(v))
+}
+
+// UtilsGraphSingleSourceShortestPathLengthCutoffNone sets cutoff to None.
+func UtilsGraphSingleSourceShortestPathLengthCutoffNone() Option { return With("cutoff", None()) }
+
+// UtilsGraphSingleSourceShortestPathLengthNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func UtilsGraphSingleSourceShortestPathLengthNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// UtilsGraphSingleSourceShortestPathLengthNumericModeNone sets numeric_mode to None.
+func UtilsGraphSingleSourceShortestPathLengthNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// UtilsGraphSingleSourceShortestPathLengthDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func UtilsGraphSingleSourceShortestPathLengthDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// UtilsGraphSingleSourceShortestPathLengthDeviceNone sets device to None.
+func UtilsGraphSingleSourceShortestPathLengthDeviceNone() Option { return With("device", None()) }
 
 var fnVerificationLanes = &function{path: "verification.lanes"}
 
