@@ -298,7 +298,7 @@ def _block_broadcast[tpb: Int](value: Float32) -> Float32:
 
 
 @always_inline
-def _chunked_sum[tpb: Int, mode: Int](
+def _chunked_sum[tpb: Int, mode: Int, leave_out: Bool = False](
     x: MutPointer[Float32, MutAnyOrigin],
     key: UInt64,
     r: Int,
@@ -325,6 +325,12 @@ def _chunked_sum[tpb: Int, mode: Int](
     (`core/segmented_sort.mojo` records the same rule); the bound check
     supplies `+0.0` instead.
 
+    `leave_out` (lane w602a, T2: the jackknife's VIEW of the same sample,
+    chosen at compile time): position `i` is row `i` of the sample itself
+    and `r` is the LEFT-OUT position, whose term is `+0.0` (DEVIATION 1700:
+    the same multiset in the same chunk slots, the divisor the caller's);
+    no draw. The bootstrap's form (False) compiles to the old instructions.
+
     Only thread 0's return is meaningful.
     """
     comptime lanes = PINNED_SUM_W // tpb
@@ -338,8 +344,13 @@ def _chunked_sum[tpb: Int, mode: Int](
         var vals = SIMD[DType.float32, lanes](0.0)
         comptime for lane in range(lanes):
             var i = c * PINNED_SUM_W + tid + lane * tpb
-            if i < n:
-                var row = Int(draw_row_index(key, r, i, n_rows))
+            var take = i < n
+            comptime if leave_out:
+                take = take and i != r
+            if take:
+                var row = i
+                comptime if not leave_out:
+                    row = Int(draw_row_index(key, r, i, n_rows))
                 var va = ftz(x.unsafe_load(row * n_features + col_a))
                 comptime if mode == 0:
                     vals[lane] = va
@@ -650,71 +661,96 @@ def bootstrap_stat_kernel[stat: Int, tpb: Int](
     if rr >= Int(n_replicates_in):
         return
     var r = Int(r_first_in) + rr
-    var tid = Int(thread_idx.x)
     var key = key_join(lo_bits, hi_bits)
-    var n = Int(n_in)
-    var d = Int(n_features_in)
+    var value = resample_fold_value[stat, tpb, False](
+        x, key, r, Int(n_in), Int(n_features_in), n_rows_in
+    )
+    if Int(thread_idx.x) == 0:
+        theta.unsafe_store(rr, canonicalize_nan(value))
+
+
+@always_inline
+def resample_fold_value[stat: Int, tpb: Int, leave_out: Bool](
+    x: MutPointer[Float32, MutAnyOrigin],
+    key: UInt64,
+    r: Int,
+    n: Int,
+    d: Int,
+    n_rows: Int32,
+) -> Float32:
+    """THE ONE BODY of the fold statistics (`mean`, `std` ddof=1,
+    `diff_means`, `pearson`) over a VIEW of the sample, called by every thread
+    of the block (only thread 0's value is meaningful). Lane w602a (T2):
+    the bootstrap replicate (`leave_out` False: replicate `r`'s `n` drawn
+    rows of `n_rows`, divisor `n`; `bootstrap_stat_kernel`) and the jackknife
+    (`leave_out` True: the sample's `n` rows with row `r` left out, divisor
+    `n - 1`; `jackknife_stat_kernel`, resample_intervals.mojo) were two
+    copies of these lines; the jackknife's interleaved folds give the same
+    words as these separate ones (each tree is independent of the others).
+
+    Each sum is `_chunked_sum`'s pinned tree. The pearson arm's degenerate
+    case is the canonical NaN (DEVIATION 1696: the three vendors would write
+    three NaN payloads), its divisor ONE sqrt of the product (DEVIATION
+    1695)."""
+    var tid = Int(thread_idx.x)
+    var m = n
+    comptime if leave_out:
+        m = n - 1
     var value = Float32(0.0)
 
     comptime if stat == STAT_MEAN:
-        var s = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var s = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        value = _mean_of_sum(s, n)
+        value = _mean_of_sum(s, m)
 
     comptime if stat == STAT_DIFF_MEANS:
-        var s0 = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var s0 = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        var s1 = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 1, 1, Float32(0.0), Float32(0.0)
+        var s1 = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 1, 1, Float32(0.0), Float32(0.0)
         )
-        value = ftz(_mean_of_sum(s0, n) - _mean_of_sum(s1, n))
+        value = ftz(_mean_of_sum(s0, m) - _mean_of_sum(s1, m))
 
     comptime if stat == STAT_STD:
-        var st = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var st = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        var m = _block_broadcast[tpb](_mean_of_sum(st, n))
-        var ssd = _chunked_sum[tpb, 1](
-            x, key, r, n, d, n_rows_in, 0, 0, m, Float32(0.0)
+        var mb = _block_broadcast[tpb](_mean_of_sum(st, m))
+        var ssd = _chunked_sum[tpb, 1, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, mb, Float32(0.0)
         )
-        # ddof = 1 (DEVIATION 1697). `n == 1` is refused at the host entry,
-        # so the divisor is never zero here.
-        value = ftz(identical_sqrt(ftz(identical_div(ssd, Float32(n - 1)))))
+        # ddof = 1 (DEVIATION 1697). The host entries refuse the samples
+        # too short for it (bca_validate: 3 for a jackknife of std).
+        value = ftz(identical_sqrt(ftz(identical_div(ssd, Float32(m - 1)))))
 
     comptime if stat == STAT_PEARSON:
-        var sx = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 0, 0, Float32(0.0), Float32(0.0)
+        var sx = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, Float32(0.0), Float32(0.0)
         )
-        var sy = _chunked_sum[tpb, 0](
-            x, key, r, n, d, n_rows_in, 1, 1, Float32(0.0), Float32(0.0)
+        var sy = _chunked_sum[tpb, 0, leave_out](
+            x, key, r, n, d, n_rows, 1, 1, Float32(0.0), Float32(0.0)
         )
-        var mx = _block_broadcast[tpb](_mean_of_sum(sx, n))
-        var my = _block_broadcast[tpb](_mean_of_sum(sy, n))
-        var sxy = _chunked_sum[tpb, 2](x, key, r, n, d, n_rows_in, 0, 1, mx, my)
-        var sxx = _chunked_sum[tpb, 1](
-            x, key, r, n, d, n_rows_in, 0, 0, mx, Float32(0.0)
+        var mx = _block_broadcast[tpb](_mean_of_sum(sx, m))
+        var my = _block_broadcast[tpb](_mean_of_sum(sy, m))
+        var sxy = _chunked_sum[tpb, 2, leave_out](x, key, r, n, d, n_rows, 0, 1, mx, my)
+        var sxx = _chunked_sum[tpb, 1, leave_out](
+            x, key, r, n, d, n_rows, 0, 0, mx, Float32(0.0)
         )
-        var syy = _chunked_sum[tpb, 1](
-            x, key, r, n, d, n_rows_in, 1, 1, my, Float32(0.0)
+        var syy = _chunked_sum[tpb, 1, leave_out](
+            x, key, r, n, d, n_rows, 1, 1, my, Float32(0.0)
         )
         if tid == 0:
-            # DEVIATION 1696: a degenerate resample is `0/0`. Refuse to let
-            # the hardware answer, because the three vendors write three
-            # different NaN payloads for it.
             if sxx == Float32(0.0) or syy == Float32(0.0):
                 value = canonicalize_nan(Float32(0.0) / Float32(0.0))
             else:
-                # DEVIATION 1695: ONE sqrt of the product, not two.
                 value = ftz(
                     identical_div(
                         sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))
                     )
                 )
-
-    if tid == 0:
-        theta.unsafe_store(rr, canonicalize_nan(value))
+    return value
 
 
 def materialize_resample_kernel(
@@ -775,7 +811,22 @@ def utils_draw_kernel(
         keys.unsafe_store(i, draw_permutation_key(key, 0, i))
 
 
-def order_stat_kernel[stat: Int, tpb: Int](
+@always_inline
+def _segment_at[leave_out: Bool](
+    sorted_vals: MutPointer[Float32, MutAnyOrigin], rr: Int, m: Int, t: Int
+) -> Float32:
+    """Value `t` of segment `rr` (`m` values, ascending). `leave_out` False:
+    replicate `rr`'s own sorted segment, `sorted_vals[rr m + t]`. True (lane
+    w602a, T2, the jackknife's view): ONE sorted sample of `m + 1` values
+    with its `rr`-th value left out, `sorted_vals[t if t < rr else t + 1]`,
+    still ascending, nothing materialised."""
+    comptime if leave_out:
+        return sorted_vals.unsafe_load(t if t < rr else t + 1)
+    else:
+        return sorted_vals.unsafe_load(rr * m + t)
+
+
+def order_stat_kernel[stat: Int, tpb: Int, leave_out: Bool = False](
     theta: MutPointer[Float32, MutAnyOrigin],
     sorted_vals: MutPointer[Float32, MutAnyOrigin],
     n_replicates_in: Int32,
@@ -791,6 +842,13 @@ def order_stat_kernel[stat: Int, tpb: Int](
     tree over the surviving `m - 2k` values. The chunking starts at the cut,
     so the fold is a pure function of `(the kept values, m - 2k, 256)` and
     the cut count is a pure function of `(m, proportion)`.
+
+    `leave_out` (lane w602a, T2): the jackknife of the order statistics
+    through the same lines (`_segment_at`): block j reads the sorted sample
+    (`n_in + 1` values) without its j-th value, in place. The quantile is
+    O(1) a block (two cells: the leave-one-out quantile is one of two
+    neighbours of the sorted sample), the trimmed mean one tree of the kept
+    values; O(n) memory either way (was the lane's n x (n - 1) rows).
     """
     comptime assert stat == STAT_QUANTILE or stat == STAT_TRIMMED_MEAN, (
         "order_stat_kernel: only the sorting arms"
@@ -801,13 +859,12 @@ def order_stat_kernel[stat: Int, tpb: Int](
         return
     var tid = Int(thread_idx.x)
     var m = Int(n_in)
-    var base = rr * m
 
     comptime if stat == STAT_QUANTILE:
         if tid == 0:
             var v: Float32
             if m == 1:
-                v = sorted_vals.unsafe_load(base)
+                v = _segment_at[leave_out](sorted_vals, rr, m, 0)
             else:
                 var h = quantile_position(m, q_or_prop)
                 var lo = quantile_lower_index(h, m)
@@ -816,8 +873,8 @@ def order_stat_kernel[stat: Int, tpb: Int](
                 if hi > m - 1:
                     hi = m - 1
                 v = quantile_interpolate(
-                    sorted_vals.unsafe_load(base + lo),
-                    sorted_vals.unsafe_load(base + hi),
+                    _segment_at[leave_out](sorted_vals, rr, m, lo),
+                    _segment_at[leave_out](sorted_vals, rr, m, hi),
                     frac,
                 )
             theta.unsafe_store(rr, canonicalize_nan(v))
@@ -838,7 +895,7 @@ def order_stat_kernel[stat: Int, tpb: Int](
             comptime for lane in range(lanes):
                 var i = c * PINNED_SUM_W + tid + lane * tpb
                 if i < kept:
-                    vals[lane] = ftz(sorted_vals.unsafe_load(base + k + i))
+                    vals[lane] = ftz(_segment_at[leave_out](sorted_vals, rr, m, k + i))
             var total = virtual_block_sum[tpb](vals)
             if tid == 0:
                 acc = ftz(acc + total)

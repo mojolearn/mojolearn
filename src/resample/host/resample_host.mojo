@@ -263,48 +263,14 @@ def host_bootstrap_fold_statistic(
     x: List[Float32], n: Int, n_features: Int, key: UInt64, r: Int, stat: Int
 ) -> Float32:
     """`bootstrap_stat_kernel[stat]`'s `theta[r]` for mean, std, pearson and
-    diff_means."""
+    diff_means: replicate r's drawn columns through the one host body
+    (`host_fold_columns`, lane w602a)."""
     var rows = _replicate_rows(key, r, n)
     var a = _replicate_column(x, rows, n, n_features, 0)
-    var value = Float32(0.0)
-    if stat == STAT_MEAN:
-        value = _mean_of_sum(host_kernel_fold(a, n), n)
-    elif stat == STAT_DIFF_MEANS:
-        var b = _replicate_column(x, rows, n, n_features, 1)
-        value = ftz(
-            _mean_of_sum(host_kernel_fold(a, n), n)
-            - _mean_of_sum(host_kernel_fold(b, n), n)
-        )
-    elif stat == STAT_STD:
-        var m = _mean_of_sum(host_kernel_fold(a, n), n)
-        var sq = List[Float32](capacity=n)
-        for i in range(n):
-            var d = ftz(a[i] - m)
-            sq.append(ftz(identical_mul(d, d)))
-        value = ftz(identical_sqrt(ftz(identical_div(host_kernel_fold(sq, n), Float32(n - 1)))))
-    else:
-        var b2 = _replicate_column(x, rows, n, n_features, 1)
-        var mx = _mean_of_sum(host_kernel_fold(a, n), n)
-        var my = _mean_of_sum(host_kernel_fold(b2, n), n)
-        var cxy = List[Float32](capacity=n)
-        var cxx = List[Float32](capacity=n)
-        var cyy = List[Float32](capacity=n)
-        for i in range(n):
-            var dx = ftz(a[i] - mx)
-            var dy = ftz(b2[i] - my)
-            cxy.append(ftz(identical_mul(dx, dy)))
-            cxx.append(ftz(identical_mul(dx, dx)))
-            cyy.append(ftz(identical_mul(dy, dy)))
-        var sxy = host_kernel_fold(cxy, n)
-        var sxx = host_kernel_fold(cxx, n)
-        var syy = host_kernel_fold(cyy, n)
-        # DEVIATION 1696: a degenerate resample is the canonical NaN.
-        if sxx == Float32(0.0) or syy == Float32(0.0):
-            value = canonicalize_nan(Float32(0.0) / Float32(0.0))
-        else:
-            # DEVIATION 1695: ONE sqrt of the product.
-            value = ftz(identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
-    return canonicalize_nan(value)
+    var b = List[Float32]()
+    if stat == STAT_DIFF_MEANS or stat == STAT_PEARSON:
+        b = _replicate_column(x, rows, n, n_features, 1)
+    return host_fold_columns[False](a, b, n, stat, -1)
 
 
 def host_bootstrap_order_statistic(
@@ -413,62 +379,62 @@ def host_point_estimate(
     return _mean_of_sum(host_tree_sum(keptv, kept), kept)
 
 
-def host_jackknife_one(
-    x: List[Float32], n: Int, n_features: Int, stat: Int, left_out: Int
+@always_inline
+def _host_view_sum[leave_out: Bool](v: List[Float32], n: Int, left_out: Int) -> Float32:
+    """`host_kernel_fold` of the view's `n` terms: the terms as given, or (`leave_out`) with slot `left_out` +0.0
+    (DEVIATION 1700: the same chunk slots, the same tree). The bootstrap's form is the old call, no copy."""
+    comptime if leave_out:
+        var kept = v.copy()
+        kept[left_out] = Float32(0.0)
+        return host_kernel_fold(kept, n)
+    else:
+        return host_kernel_fold(v, n)
+
+
+def host_fold_columns[leave_out: Bool](
+    a: List[Float32], b: List[Float32], n: Int, stat: Int, left_out: Int
 ) -> Float32:
-    """`jackknife_stat_kernel[stat]`'s `theta_i[left_out]` (intervals.mojo,
-    DEVIATION 1700): slot `left_out` of the ordinary `chunk_count(n)` chunking
-    holds `+0.0`, the divisor is `n - 1`, the same tree as every fold here."""
-    var a = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        if i != left_out:
-            a[i] = ftz(x[i * n_features])
-    var m = n - 1
-    var value: Float32
+    """THE ONE HOST BODY of the fold statistics (lane w602a, T2; it was written twice, as the bootstrap replicate's
+    `host_bootstrap_fold_statistic` and the jackknife's `host_jackknife_one`): `resample_statistics.mojo`'s
+    `resample_fold_value`, line for line, over the flushed columns `a` (and `b`: the second column, read by
+    `diff_means` and `pearson` only) of `n` positions. `leave_out` False: a bootstrap replicate's drawn columns,
+    divisor n. True: the sample's own columns with position `left_out` left out (its terms +0.0), divisor n - 1.
+    A constant pearson column is the canonical NaN (DEVIATION 1696), its divisor ONE sqrt of the product (1695)."""
+    var m = n
+    comptime if leave_out:
+        m = n - 1
+    var sa = _host_view_sum[leave_out](a, n, left_out)
+    var value = Float32(0.0)
     if stat == STAT_MEAN:
-        value = _mean_of_sum(host_kernel_fold(a, n), m)
+        value = _mean_of_sum(sa, m)
     elif stat == STAT_DIFF_MEANS:
-        var b = List[Float32](length=n, fill=Float32(0.0))
+        value = ftz(_mean_of_sum(sa, m) - _mean_of_sum(_host_view_sum[leave_out](b, n, left_out), m))
+    elif stat == STAT_STD:
+        var mb = _mean_of_sum(sa, m)
+        var sq = List[Float32](capacity=n)
         for i in range(n):
-            if i != left_out:
-                b[i] = ftz(x[i * n_features + 1])
-        value = ftz(
-            _mean_of_sum(host_kernel_fold(a, n), m)
-            - _mean_of_sum(host_kernel_fold(b, n), m)
-        )
-    elif stat == STAT_PEARSON:
-        # lane w602 (T2): `jackknife_stat_kernel[STAT_PEARSON]`, the two means over the kept rows, then the three
-        # centred products' trees (slot `left_out` +0.0 in each), a constant column the canonical NaN
-        var b2 = List[Float32](length=n, fill=Float32(0.0))
+            var d = ftz(a[i] - mb)
+            sq.append(ftz(identical_mul(d, d)))
+        value = ftz(identical_sqrt(ftz(identical_div(_host_view_sum[leave_out](sq, n, left_out), Float32(m - 1)))))
+    else:
+        var mx = _mean_of_sum(sa, m)
+        var my = _mean_of_sum(_host_view_sum[leave_out](b, n, left_out), m)
+        var cxy = List[Float32](capacity=n)
+        var cxx = List[Float32](capacity=n)
+        var cyy = List[Float32](capacity=n)
         for i in range(n):
-            if i != left_out:
-                b2[i] = ftz(x[i * n_features + 1])
-        var mx = _mean_of_sum(host_kernel_fold(a, n), m)
-        var my = _mean_of_sum(host_kernel_fold(b2, n), m)
-        var cxy = List[Float32](length=n, fill=Float32(0.0))
-        var cxx = List[Float32](length=n, fill=Float32(0.0))
-        var cyy = List[Float32](length=n, fill=Float32(0.0))
-        for i in range(n):
-            if i != left_out:
-                var dx = ftz(ftz(x[i * n_features]) - mx)
-                var dy = ftz(ftz(x[i * n_features + 1]) - my)
-                cxy[i] = ftz(identical_mul(dx, dy))
-                cxx[i] = ftz(identical_mul(dx, dx))
-                cyy[i] = ftz(identical_mul(dy, dy))
-        var sxx = host_kernel_fold(cxx, n)
-        var syy = host_kernel_fold(cyy, n)
+            var dx = ftz(a[i] - mx)
+            var dy = ftz(b[i] - my)
+            cxy.append(ftz(identical_mul(dx, dy)))
+            cxx.append(ftz(identical_mul(dx, dx)))
+            cyy.append(ftz(identical_mul(dy, dy)))
+        var sxy = _host_view_sum[leave_out](cxy, n, left_out)
+        var sxx = _host_view_sum[leave_out](cxx, n, left_out)
+        var syy = _host_view_sum[leave_out](cyy, n, left_out)
         if sxx == Float32(0.0) or syy == Float32(0.0):
             value = canonicalize_nan(Float32(0.0) / Float32(0.0))
         else:
-            value = ftz(identical_div(host_kernel_fold(cxy, n), ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
-    else:
-        var mb = _mean_of_sum(host_kernel_fold(a, n), m)
-        var sq = List[Float32](length=n, fill=Float32(0.0))
-        for i in range(n):
-            if i != left_out:
-                var dv = ftz(ftz(x[i * n_features]) - mb)
-                sq[i] = ftz(identical_mul(dv, dv))
-        value = ftz(identical_sqrt(ftz(identical_div(host_kernel_fold(sq, n), Float32(m - 1)))))
+            value = ftz(identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
     return canonicalize_nan(value)
 
 
@@ -477,24 +443,32 @@ def host_jackknife(
 ) -> List[Float32]:
     """The `n` leave-one-out statistics, `jackknife_stat_kernel`'s output.
     Each owns one slot, so splitting the range over tasks changes nothing.
-    Lane w602 (T2): the order statistics read column 0 sorted once
-    (`host_sorted_by_key`, the device sort's order) with its j-th value left
-    out (`jackknife_rows_kernel`'s row j), `host_order_value` of the n - 1
-    values (`order_stat_kernel`'s body): slot j is the statistic without the
-    j-th SMALLEST value, the device's order."""
+    The fold statistics: the sample's flushed columns, built ONCE per call,
+    through the one host body with slot i left out (`host_fold_columns[True]`,
+    lane w602a). Lane w602 (T2): the order statistics read column 0 sorted
+    once (`host_sorted_by_key`, the device sort's order) with its j-th value
+    left out (`order_stat_kernel[..., leave_out=True]`'s view),
+    `host_order_value` of the n - 1 values (`order_stat_kernel`'s body): slot
+    j is the statistic without the j-th SMALLEST value, the device's order.
+    Memory: one row of n - 1 values per task."""
     var out = List[Float32](length=n, fill=Float32(0.0))
     var op = out.unsafe_ptr()
     var tasks = host_predict_task_count(n)
     var chunk = host_predict_chunk(n, tasks)
     var order = stat_needs_sort(stat)
     var sorted_col = List[Float32]()
+    var col_a = List[Float32](capacity=n)
+    var col_b = List[Float32]()
+    for i in range(n):  # column 0 flushed, once per call
+        col_a.append(ftz(x[i * n_features]))
     if order:
-        var col = List[Float32](capacity=n)
-        for i in range(n):  # column 0 flushed, once per call
-            col.append(ftz(x[i * n_features]))
-        sorted_col = host_sorted_by_key(col, 0, n)
+        sorted_col = host_sorted_by_key(col_a, 0, n)
+    elif stat == STAT_DIFF_MEANS or stat == STAT_PEARSON:
+        col_b = List[Float32](capacity=n)
+        for i in range(n):  # column 1 flushed, once per call
+            col_b.append(ftz(x[i * n_features + 1]))
 
-    def _rows(c: Int) {imm x, imm op, imm chunk, imm n, imm n_features, imm stat, imm order, imm sorted_col, imm q_or_prop}:
+    def _rows(c: Int) {imm op, imm chunk, imm n, imm stat, imm order, imm sorted_col, imm col_a, imm col_b, imm q_or_prop}:
         var lo = c * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):
@@ -504,7 +478,7 @@ def host_jackknife(
                     row.append(sorted_col[t if t < i else t + 1])
                 op.unsafe_store(i, host_order_value(row, n - 1, stat, q_or_prop))
             else:
-                op.unsafe_store(i, host_jackknife_one(x, n, n_features, stat, i))
+                op.unsafe_store(i, host_fold_columns[True](col_a, col_b, n, stat, i))
 
     if tasks == 1:
         _rows(0)

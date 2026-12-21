@@ -131,7 +131,6 @@ from resample.resample_intervals import (
     bca_interval,
     bca_validate,
     distribution_standard_error,
-    jackknife_rows_kernel,
     jackknife_stat_kernel,
     narrow_for_alternative,
     order_position,
@@ -864,7 +863,7 @@ def _launch_perm_exact(
 
 
 def _launch_order_stat_at[
-    tpb: Int
+    tpb: Int, leave_out: Bool = False
 ](
     ctx: DeviceContext,
     mut theta: DeviceBuffer[DType.float32],
@@ -874,8 +873,10 @@ def _launch_order_stat_at[
     q_or_prop: Float32,
     stat: Int,
 ) raises:
+    """`leave_out` (lane w602a): the jackknife's view, `sorted_vals` ONE sorted sample of n + 1 values and block j
+    its j-th value left out (`order_stat_kernel`'s `_segment_at`)."""
     if stat == STAT_QUANTILE:
-        comptime kern = order_stat_kernel[STAT_QUANTILE, tpb]
+        comptime kern = order_stat_kernel[STAT_QUANTILE, tpb, leave_out]
         ctx.enqueue_function[kern](
             theta.unsafe_ptr(),
             sorted_vals.unsafe_ptr(),
@@ -886,7 +887,7 @@ def _launch_order_stat_at[
             block_dim=(tpb, 1, 1),
         )
     else:
-        comptime kern2 = order_stat_kernel[STAT_TRIMMED_MEAN, tpb]
+        comptime kern2 = order_stat_kernel[STAT_TRIMMED_MEAN, tpb, leave_out]
         ctx.enqueue_function[kern2](
             theta.unsafe_ptr(),
             sorted_vals.unsafe_ptr(),
@@ -972,22 +973,17 @@ def _jackknife_order_device[
     q_or_prop: Float32,
 ) raises:
     """The order statistics' leave-one-out values (lane w602, T2: BCa is SciPy's default method): column 0 flushed
-    and sorted once on the device (`point_estimate_device`'s lines), the n jackknife rows written from it
-    (`jackknife_rows_kernel`: row j the sorted sample without its j-th value, already ascending), then
-    `order_stat_kernel`, the bootstrap's own quantile / trimmed-mean body, over the n rows of n - 1 values.
-    `theta_i[j]` is the statistic without the j-th smallest value; the host column
-    (resample/host/resample_host.mojo `host_jackknife`) answers the same order. Paid only by method='BCa'."""
+    and sorted once on the device (`point_estimate_device`'s lines), then `order_stat_kernel`, the bootstrap's own
+    quantile / trimmed-mean body, through its leave-one-out view (lane w602a: block j reads the sorted sample
+    without its j-th value in place; the lane's n x (n - 1) rows buffer and their RESAMPLE_MAX_SORT_CELLS refusal are
+    deleted, so the memory is the 3 n words below at every n). `theta_i[j]` is the statistic without the j-th
+    smallest value; the host column (resample/host/resample_host.mojo `host_jackknife`) answers the same order. Paid
+    only by method='BCa'. One sort, one launch of n blocks."""
     var m = n - 1
     if m < 1:
         raise Error("bootstrap: the jackknife needs at least 2 observations; got n=" + String(n))
-    if n * m > RESAMPLE_MAX_SORT_CELLS:
-        raise Error(
-            "bootstrap: the jackknife of statistic '" + stat_name(stat) + "' holds n * (n - 1) = "
-            + String(n * m) + " sorted values, above RESAMPLE_MAX_SORT_CELLS = " + String(RESAMPLE_MAX_SORT_CELLS)
-        )
     var col = ctx.enqueue_create_buffer[DType.float32](max(2 * n, 1))
     var sorted_col = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-    var rows = ctx.enqueue_create_buffer[DType.float32](n * m)
     var cp = col.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[pe_map_kernel](
         cp, dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(n_features), cp, Int32(0),
@@ -995,17 +991,12 @@ def _jackknife_order_device[
     )
     var a_col = col.create_sub_buffer[DType.float32](0, n)
     _sort_segments(ctx, a_col, sorted_col, 1, n)
-    ctx.enqueue_function[jackknife_rows_kernel](
-        rows.unsafe_ptr(), sorted_col.unsafe_ptr(), Int32(n),
-        grid_dim=(ceildiv(n * m, 256), 1, 1), block_dim=(256, 1, 1),
-    )
     ctx.synchronize()
-    _launch_order_stat_at[tpb](ctx, theta_i, rows, n, m, q_or_prop, stat)
+    _launch_order_stat_at[tpb, True](ctx, theta_i, sorted_col, n, m, q_or_prop, stat)
     ctx.synchronize()
     _ = a_col^
     _ = col^
     _ = sorted_col^
-    _ = rows^
 
 
 def _launch_jackknife(

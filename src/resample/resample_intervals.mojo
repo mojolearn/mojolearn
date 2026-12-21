@@ -145,16 +145,14 @@ from checks.numerics import (
     identical_sqrt,
 )
 from resample.resample_statistics import (
-    RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,
     STAT_MEAN,
     STAT_PEARSON,
     STAT_STD,
-    _block_broadcast,
     _mean_of_sum,
     quantile_of_sorted_host,
+    resample_fold_value,
     stat_name,
-    stat_needs_sort,
 )
 
 
@@ -229,19 +227,11 @@ def bca_validate(statistic: Int, n: Int) raises:
     every statistic has a jackknife arm -- `mean`, `std`, `diff_means` and
     `pearson` fold in `jackknife_stat_kernel`, `quantile` and `trimmed_mean`
     read the sorted sample with one observation left out
-    (`jackknife_rows_kernel` + `order_stat_kernel`, whose n x (n - 1) cells
-    RESAMPLE_MAX_SORT_CELLS bounds) -- so nothing is refused by name any
-    more; what is left is the observations each leave-one-out sample needs."""
-    if stat_needs_sort(statistic) and n * (n - 1) > RESAMPLE_MAX_SORT_CELLS:
-        raise Error(
-            "bootstrap: method='BCa' with statistic '"
-            + stat_name(statistic)
-            + "' needs the n leave-one-out samples sorted, and n * (n - 1) = "
-            + String(n * (n - 1))
-            + " exceeds RESAMPLE_MAX_SORT_CELLS = "
-            + String(RESAMPLE_MAX_SORT_CELLS)
-            + "; use method='percentile' or 'basic' for a sample this long."
-        )
+    (`order_stat_kernel[..., leave_out=True]`, in place: lane w602a deleted
+    the n x (n - 1) rows and their RESAMPLE_MAX_SORT_CELLS refusal, so the
+    jackknife's memory is O(n) for every statistic) -- so nothing is refused
+    by name or by length any more; what is left is the observations each
+    leave-one-out sample needs."""
     var need = 3 if statistic == STAT_STD or statistic == STAT_PEARSON else 2
     if n < need:
         raise Error(
@@ -533,121 +523,33 @@ def jackknife_stat_kernel[stat: Int, tpb: Int](
     one tree for every `i`.
 
     Four arms: `mean`, `std` (ddof=1), the paired `diff_means` and (lane
-    w602, T2) the paired `pearson`, two-pass as `bootstrap_stat_kernel`'s
-    arm: the two means over the kept rows, then the three centred products'
-    trees, a constant column the canonical NaN (DEVIATION 1696). The order
-    statistics' jackknife reads the sorted sample (`jackknife_rows_kernel`).
+    w602, T2) the paired `pearson`. ONE BODY (lane w602a): the value is
+    `resample_fold_value[stat, tpb, leave_out=True]`, the bootstrap
+    replicate's own statistic over the leave-one-out view of the sample
+    (resample_statistics.mojo); this kernel was a second copy of its lines.
+    The order statistics' jackknife reads the sorted sample through the
+    same view (`order_stat_kernel[..., leave_out=True]`).
+
+    COST: n blocks, each folding the n positions once per pass (O(n^2) adds
+    in all, O(n) memory: no row is materialised); one launch.
     """
     comptime assert (
         stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS or stat == STAT_PEARSON
     ), "jackknife_stat_kernel: mean, std, diff_means and pearson are the arms"
-    comptime lanes = PINNED_SUM_W // tpb
     var left_out = Int(block_idx.x)
     var n = Int(n_in)
     if left_out >= n:
         return
-    var tid = Int(thread_idx.x)
-    var d = Int(n_features_in)
-    var chunks = chunk_count(n)
-
-    var s0 = Float32(0.0)
-    var s1 = Float32(0.0)
-    for c in range(chunks):
-        var v0 = SIMD[DType.float32, lanes](0.0)
-        var v1 = SIMD[DType.float32, lanes](0.0)
-        comptime for lane in range(lanes):
-            var i = c * PINNED_SUM_W + tid + lane * tpb
-            if i < n and i != left_out:
-                v0[lane] = ftz(x.unsafe_load(i * d))
-                comptime if stat == STAT_DIFF_MEANS or stat == STAT_PEARSON:
-                    v1[lane] = ftz(x.unsafe_load(i * d + 1))
-        var t0 = virtual_block_sum[tpb](v0)
-        var t1 = virtual_block_sum[tpb](v1)
-        if tid == 0:
-            s0 = ftz(s0 + t0)
-            s1 = ftz(s1 + t1)
-
-    var m = n - 1
-    var value = Float32(0.0)
-    comptime if stat == STAT_MEAN:
-        if tid == 0:
-            value = _mean_of_sum(s0, m)
-    comptime if stat == STAT_DIFF_MEANS:
-        if tid == 0:
-            value = ftz(_mean_of_sum(s0, m) - _mean_of_sum(s1, m))
-    comptime if stat == STAT_STD:
-        var mb = _block_broadcast[tpb](_mean_of_sum(s0, m))
-        var ssd = Float32(0.0)
-        for c2 in range(chunks):
-            var vs = SIMD[DType.float32, lanes](0.0)
-            comptime for lane in range(lanes):
-                var i2 = c2 * PINNED_SUM_W + tid + lane * tpb
-                if i2 < n and i2 != left_out:
-                    var dv = ftz(ftz(x.unsafe_load(i2 * d)) - mb)
-                    vs[lane] = ftz(identical_mul(dv, dv))
-            var ts = virtual_block_sum[tpb](vs)
-            if tid == 0:
-                ssd = ftz(ssd + ts)
-        if tid == 0:
-            value = ftz(identical_sqrt(ftz(identical_div(ssd, Float32(m - 1)))))
-    comptime if stat == STAT_PEARSON:
-        var mxb = _block_broadcast[tpb](_mean_of_sum(s0, m))
-        var myb = _block_broadcast[tpb](_mean_of_sum(s1, m))
-        var sxy = Float32(0.0)
-        var sxx = Float32(0.0)
-        var syy = Float32(0.0)
-        for c3 in range(chunks):
-            var vxy = SIMD[DType.float32, lanes](0.0)
-            var vxx = SIMD[DType.float32, lanes](0.0)
-            var vyy = SIMD[DType.float32, lanes](0.0)
-            comptime for lane in range(lanes):
-                var i3 = c3 * PINNED_SUM_W + tid + lane * tpb
-                if i3 < n and i3 != left_out:
-                    var dx = ftz(ftz(x.unsafe_load(i3 * d)) - mxb)
-                    var dy = ftz(ftz(x.unsafe_load(i3 * d + 1)) - myb)
-                    vxy[lane] = ftz(identical_mul(dx, dy))
-                    vxx[lane] = ftz(identical_mul(dx, dx))
-                    vyy[lane] = ftz(identical_mul(dy, dy))
-            var txy = virtual_block_sum[tpb](vxy)
-            var txx = virtual_block_sum[tpb](vxx)
-            var tyy = virtual_block_sum[tpb](vyy)
-            if tid == 0:
-                sxy = ftz(sxy + txy)
-                sxx = ftz(sxx + txx)
-                syy = ftz(syy + tyy)
-        if tid == 0:
-            if sxx == Float32(0.0) or syy == Float32(0.0):
-                value = canonicalize_nan(Float32(0.0) / Float32(0.0))
-            else:
-                # DEVIATION 1695: ONE sqrt of the product, as bootstrap_stat_kernel's arm
-                value = ftz(identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))))
-
-    if tid == 0:
+    var value = resample_fold_value[stat, tpb, True](
+        x, UInt64(0), left_out, n, Int(n_features_in), n_in
+    )
+    if Int(thread_idx.x) == 0:
         theta_i.unsafe_store(left_out, canonicalize_nan(value))
 
 
-def jackknife_rows_kernel(
-    rows: MutPointer[Float32, MutAnyOrigin],
-    sorted_x: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """The order statistics' jackknife samples (lane w602, T2): row j of the
-    n x (n - 1) output is the SORTED sample with its j-th value left out,
-    `rows[j (n - 1) + t] = sorted_x[t if t < j else t + 1]`, so every row is
-    already ascending and `order_stat_kernel` reads it as a replicate's
-    sorted segment (one body: the bootstrap's own quantile and trimmed-mean
-    lines). The leave-one-out statistics come out in the sorted sample's
-    order; `bca_acceleration`'s sums read them in that order on every column.
-    One thread per cell; no fold."""
-    var tid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var n = Int(n_in)
-    var m = n - 1
-    if m < 1 or tid >= n * m:
-        return
-    var j = tid // m
-    var t = tid % m
-    var src = t if t < j else t + 1
-    rows.unsafe_store(tid, sorted_x.unsafe_load(src))
+# (lane w602a: `jackknife_rows_kernel`, the lane's n x (n - 1) materialised rows of the order statistics' jackknife,
+# deleted: `order_stat_kernel[..., leave_out=True]` reads row j of the sorted sample without its j-th value in place,
+# O(n) memory; it never reached main.)
 
 
 def bca_acceleration(theta_jack: List[Float32], n: Int) raises -> Float32:
