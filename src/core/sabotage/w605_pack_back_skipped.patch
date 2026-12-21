@@ -1,0 +1,14 @@
+--- a/sequence/model_live_host.mojo
++++ b/sequence/model_live_host.mojo
+@@ -310,3 +310,3 @@
+     if packed:
+-        live_pack(ex, req, b.P, False)
++        pass  # SABOTAGE w605-pack-back-skipped: the packed words never go back into the models
+     ex.sync()
+--- a/sequence/model_live_device.mojo
++++ b/sequence/model_live_device.mojo
+@@ -432,3 +432,3 @@
+     if packed:
+-        live_pack(ex, req, b.P, False)
++        pass  # SABOTAGE w605-pack-back-skipped: the packed words never go back into the models
+     ex.ctx.synchronize()  # the step's one wait: the caller may reuse its gradient once this returns

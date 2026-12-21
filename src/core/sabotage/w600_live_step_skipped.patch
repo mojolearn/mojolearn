@@ -1,12 +1,8 @@
---- a/training/optim_member.mojo
-+++ b/training/optim_member.mojo
-@@ -3074,7 +3074,8 @@
-     _live_prefix(slot, call, head, query != Q_PARAMS_TO_DEVICE and query != Q_PARAMS_TO_HOST
-                  and query != Q_JOIN, _query_where(query))
-     try:
--        _method_body(slot, call, query, slot[].kind)
-+        if query != Q_STEP and query != Q_STEP_DEVICE:  # SABOTAGE w600-live-step-skipped: a bound step steps nothing
-+            _method_body(slot, call, query, slot[].kind)
-     except error:
-         _live_restore(slot, call)
-         raise error^
+--- a/sequence/model_live_step.mojo
++++ b/sequence/model_live_step.mojo
+@@ -327,4 +327,4 @@
+     if form == LIVE_FORM_OPT:
+-        for r in range(req.ranges()):  # driver-loop: over the update ranges (one, or a run of a group's tensors)
++        for r in range(0):  # SABOTAGE w600-live-step-skipped: a bound step steps nothing (the op_opt forms)
+             var lo = req.range_word(r, 0)
+             var hi = req.range_word(r, 1)

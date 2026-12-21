@@ -2063,16 +2063,34 @@ checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_seal.patch
 
 # ---- coverage-c-w600 (lane w600a, 2026-12-22; PYTORCH_ALIGNMENT_2026-12-21 S1, S2): the verify tests of
 # core/schema/verify_lanes.d/nn_module_params.json, through capi/tests/verify_lane_faults.mojo test_sequential_parameters_live
-# coverage-c-w600-live-step-skipped: training/optim_member.mojo `_live_step` runs no body for step and step_device (a bound
-# optimizer steps nothing, every column); SGD, Lion, Adam, SGD momentum, two optimizers, resident (the model keeps W: WRONG)
+# coverage-c-w600-live-step-skipped (lane w605: moved to the step's one body): sequence/model_live_step.mojo `live_update`
+# launches no op_opt range (a bound optimizer steps nothing, every column); SGD, Lion, Adam, SGD momentum, two optimizers,
+# resident, two models and the .device lanes (the model keeps W: WRONG)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_live_step_skipped.patch	# column: cpu
-# coverage-c-w600-state-rebuilt-per-step: training/optim_member.mojo `_live_step` binds again every step (the optimizer's
-# state built anew, every column); identity.sequential-parameters-live.sgd-momentum WRONG (W - G for W - 1.45 G)
+# coverage-c-w600-state-rebuilt-per-step (lane w605: the block in the model's library): training/optim_member.mojo
+# `_live_ready` puts the host words into the block before every step (the optimizer's state built anew from the mirrors,
+# every column); identity.sequential-parameters-live.sgd-momentum WRONG (W - G for W - 1.45 G), adam-two-steps(.device)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_state_rebuilt_per_step.patch	# column: cpu
-# coverage-c-w600-scaler-no-unscale: training/optim_member.mojo `_scaler_live_step` registers no gradient to unscale
-# (every column); GradScaler.step: identity.sequential-parameters-live.grad-scaler WRONG (W - G for W - 0.5 G)
+# coverage-c-w600-scaler-no-unscale (lane w605: the bound GradScaler.step `_live_scaler_step`): no host gradient is
+# registered to unscale (every column); GradScaler.step: identity.sequential-parameters-live.grad-scaler WRONG (W - G)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# column: cpu
 # coverage-c-w600-class-weight-denominator: autograd/row_ops.mojo row_ce_kept_fwd[WEIGHTED] writes 1 for a kept row's
 # weight word, so Tape.cross_entropy_classes' weighted mean is divided by the kept count (every column); Sequential.compile(weight=): identity.sequential-compile-class-weight.ignore WRONG
 # ((-9.333, 9.333) for (-4, 4))
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu
+
+# ---- coverage-c-w605 (lane w605, 2026-12-22): the bound step where the parameters live (sequence/model_live_step.mojo,
+# sequence/model_live_host.mojo / _device.mojo); the verify tests of core/schema/verify_lanes.d/nn_module_params.json, the
+# same driver's test_sequential_parameters_live
+# coverage-c-w605-kept-gradient-ignored: grads_to_device keeps nothing in the block (both columns' MODEL_LIVE_STEP), so
+# step_device steps a zero gradient; identity.sequential-parameters-live.sgd.device, adam-two-steps.device,
+# two-optimizers.device, adam-state.device WRONG (the model keeps W; exp_avg 0)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_kept_gradient_ignored.patch	# column: cpu
+# coverage-c-w605-state-get-skipped: training/optim_member.mojo `_live_state_down` never reads the block's state back, so
+# a state_dict after steps answers the mirrors the block was made from; identity.sequential-parameters-live.adam-state and
+# adam-state.device WRONG (exp_avg 0 for 0.1 G)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# column: cpu
+# coverage-c-w605-pack-back-skipped: a packed step (several models, or tensors with words between them) never copies the
+# stepped words back into the models (both columns); identity.sequential-parameters-live.two-models WRONG (b keeps
+# [2.0, -4.0] for [1.5, -4.25])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: cpu

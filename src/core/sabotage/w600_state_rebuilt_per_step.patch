@@ -1,11 +1,9 @@
 --- a/training/optim_member.mojo
 +++ b/training/optim_member.mojo
-@@ -3051,7 +3051,7 @@
-     views (`_method_body`, exactly as for caller arrays), then DONE when the body wrote the storage (every method but
-     params_to_device, step_device and the gradients' transfers). Per call: two member calls of a few words each and the
-     block's address lists refilled in place; no transfer, no allocation after the first call (module note)."""
--    if not slot[].bound:
-+    if True:  # SABOTAGE w600-state-rebuilt-per-step: the registry and the optimizer's state built again every step
-         if not _live_bind(slot, call):
-             raise Error(_live_unbound_text(slot))
-     var name = optim_kind_name(slot[].kind)  # a literal's String: no text built per step
+@@ -3272,5 +3272,5 @@
+ def _live_ready(slot: _SlotPtr) raises:
+     """The block made (its first STATE_PUT) or brought up to the host words a load wrote; nothing otherwise."""
+-    if not slot[].live.block_made or slot[].live.host_newer:
++    if True:  # SABOTAGE w600-state-rebuilt-per-step: the block's state put again from the host words every step
+         _live_state(slot, True)
+

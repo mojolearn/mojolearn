@@ -221,6 +221,14 @@ def test_sequential_parameters_live() raises:
     _matched("identity.sequential-parameters-live.grad-scaler")
     _matched("identity.sequential-parameters-live.resident")
     _matched("identity.sequential-parameters-live.two-models")
+    # lane w605: the step where the parameters live (block coverage-c-w605: w605_kept_gradient_ignored,
+    # w605_state_get_skipped, w605_pack_back_skipped; the w600 arms moved onto the new body)
+    _matched("identity.sequential-parameters-live.sgd.device")
+    _matched("identity.sequential-parameters-live.adam-two-steps.device")
+    _matched("identity.sequential-parameters-live.two-optimizers.device")
+    _matched("identity.sequential-parameters-live.adam-state")
+    _matched("identity.sequential-parameters-live.adam-state.device")
+    _matched("identity.sequential-parameters-live.lamb")
     _matched("identity.sequential-compile-class-weight.ignore")
 
 
