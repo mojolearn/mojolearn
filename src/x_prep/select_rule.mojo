@@ -14,12 +14,12 @@ scikit-learn 1.9.1, sklearn/feature_selection/_univariate_selection.py and _from
               scores > threshold, then of the features whose score equals the threshold the first
               int(d * p / 100) - kept ones in feature order, Python's slice rule (a negative stop counts from the end)
   fpr         SelectFpr: p-value < alpha
-  fdr         SelectFdr: the Benjamini-Hochberg step-up at alpha. Here through the one Benjamini-Hochberg body of the
-              library (core/padjust64.mojo `padjust_set_wide`, ADJ_BH: the body of stats.false_discovery_control): a
-              feature is kept when its adjusted p-value is <= alpha, which keeps exactly the features scikit-learn's
-              `pvalues_ <= max(sv[sv <= alpha / d * arange(1, d + 1)])` keeps (both are the step-up's largest passing
-              rank and every p-value at or below it; the two spellings round alpha * i / d and p * d / i once each, so
-              they can part only on a p-value within one rounding of its rank's cut). A NaN p-value is never kept.
+  fdr         SelectFdr: the Benjamini-Hochberg step-up at alpha, in scikit-learn's own statements:
+              `pvalues_ <= max(sv[sv <= float(alpha) / d * arange(1, d + 1)])`. Not through the adjusted p-values of
+              stats.false_discovery_control (core/padjust64.mojo): that body rounds p * d / i where scikit-learn rounds
+              (alpha / d) * i, so the two part on a p-value within one rounding of its rank's cut; a selection is a
+              different operation from an adjustment, and scikit-learn's selection is the contract here. A NaN p-value
+              is never kept.
   fwe         SelectFwe: p-value < alpha / d
   from model  SelectFromModel._get_support_mask: with max_features the first max_features features of the stable
               order of -importance (numpy's mergesort), else every feature; then every feature whose importance is
@@ -39,7 +39,6 @@ support mask the transform then reads (the device's top-k mask is read back the 
 from std.memory import bitcast
 from checks.numerics import identical_mul64, identical_pow64
 from core.host_sort64 import host_sort_ids64
-from core.padjust64 import padjust_set_wide, ADJ_BH
 from x_prep.common import FP
 from x_prep.order_quantile import order_quantile, ORDER_LINEAR
 from x_prep.prims import order_median
@@ -111,25 +110,34 @@ def _percentile_support(percentile: Float64, scores: List[Float32], d: Int, mut 
 
 
 def _fdr_support(alpha: Float64, pvalues: List[Float32], d: Int, mut support: List[Float32]):
-    """SelectFdr's rule through the one Benjamini-Hochberg body (module note) into `support` (d zeros on entry)."""
+    """SelectFdr's rule (module note), scikit-learn's own statements into `support` (d zeros on entry): the p-values
+    sorted (a NaN sorts last and passes no compare), the cut of rank i = (alpha / d) * i (one quotient, then one pinned
+    product per rank, as numpy's `float(alpha) / n_features * arange(1, n + 1)`), the largest sorted p-value at or
+    below its cut, and every p-value at or below that one kept."""
     if d == 0:
         return
-    var p = List[Float64](length=d, fill=1.0)
+    var finite = List[Float32](capacity=d)
     for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
         var v = pvalues[j]
-        # the correction admits [0, 1]: a NaN p-value counts as 1 among the d tests and is never kept (below)
         if v == v:
-            p[j] = min(max(Float64(v), 0.0), 1.0)
-    var q = List[Float64](length=d, fill=1.0)
-    var none = List[Float64](length=1, fill=0.0)
-    padjust_set_wide(_F64P(unsafe_from_address=Int(p.unsafe_ptr())), 1, d, ADJ_BH, 1.0,
-                     _F64P(unsafe_from_address=Int(q.unsafe_ptr())), 1, False, False,
-                     _F64P(unsafe_from_address=Int(none.unsafe_ptr())), 0)
-    _ = len(p)  # read by the correction through their addresses
-    _ = len(none)
+            finite.append(v)
+    var m = len(finite)
+    if m == 0:
+        return
+    var ordered = _sorted_words(finite, m)
+    var per_rank = alpha / Float64(d)
+    var found = False
+    var largest = Float64(0)
+    for i in range(m):  # driver-loop: over the sorted p-values (feature metadata, once per fit)
+        var p = Float64(ordered[i])
+        if p <= identical_mul64(per_rank, Float64(i + 1)):
+            if not found or p > largest:
+                largest = p
+            found = True
+    if not found:
+        return
     for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
-        var v = pvalues[j]
-        if v == v and q[j] <= alpha:
+        if Float64(pvalues[j]) <= largest:
             support[j] = Float32(1)
 
 

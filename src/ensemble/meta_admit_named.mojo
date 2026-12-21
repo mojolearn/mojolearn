@@ -71,6 +71,7 @@ from ensemble.meta_admit_result import meta_named_state
 from ensemble.meta_admit import meta_nested_of_handle
 from core.member_schema import schema_find
 from core.member_schema_types import SCHEMA_VALUE_BOOL
+from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT  # lane w550-a2a: RFECV's default scorer
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.member_state_table import member_state_release
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
@@ -387,13 +388,28 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var index = schema_find(String("GridSearchCV"))
     if index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")
+    var clone = meta_nested_of_handle(handle, 0, True)
+    # THE SCORER (scikit-learn 1.9.1 _rfe.py `RFECV._get_scorer`): RFECV's scoring None is "accuracy" for a classifier
+    # and "r2" otherwise, never the estimator's own score; SequentialFeatureSelector hands its scoring to
+    # cross_val_score as given (None: the estimator's own score, the search's None).
+    var cv_mode = selector_mode(e.name) == RFE_MODE_CV
+    var default_scoring = String("accuracy") if clone.classifier() else String("r2")
+    var scored = False
     var keys = List[String]()
     var values = List[SchemaValue]()
     for i in range(len(record.keys)):  # small-loop(the selector's named values: its estimator, cv, scoring, n_jobs)
         ref key = record.keys[i]
         if key == "estimator" or key == "cv" or key == "scoring" or key == "n_jobs":
             keys.append(key.copy())
-            values.append(record.values[i].copy())
+            if key == "scoring" and cv_mode and record.values[i].kind == SCHEMA_VALUE_NONE:
+                values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, default_scoring.copy()))
+            else:
+                values.append(record.values[i].copy())
+            if key == "scoring":
+                scored = True
+    if cv_mode and not scored:
+        keys.append(String("scoring"))
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, default_scoring.copy()))
     keys.append(String("refit"))
     values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     var carrier = meta_named_state(index, keys, values)
@@ -420,7 +436,6 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var nested = List[MetaNested]()
     var plan = MemberPlan()
     try:
-        var clone = meta_nested_of_handle(handle, 0, True)
         var carriers = List[MetaNested]()
         carriers.append(carrier_clone^)
         plan = meta_admit_selector_over(e, record.keys, record.values, clone^, carriers^, nested)
