@@ -4,6 +4,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Special functions and statistics
+
+- **The incomplete beta function at large shapes** (`special.betainc`, `betaincc`, `stdtr`, `fdtr`, `fdtrc`, the
+  Student, F, beta and binomial tails of `stats` and of every statistics test) takes the large-parameter forms SciPy
+  takes there: the uniform asymptotic expansion for both shapes large near the mean and the expansion in one large
+  shape, so `stdtr` at a trillion degrees of freedom and `fdtr(1e8, 1e8, 1)` give SciPy's digits.
+- **`stats.spearmanr(x, y)`** with two 1-D arrays answers the correlation of the two.
+- **`logistic_inference`** accepts a `LogisticRegression` at its default `penalty` (scikit-learn 1.9's
+  `penalty='deprecated'`, read as the estimator reads it: `l2` for `l1_ratio=0`).
+- **Pharmacometrics fits** (`FOCEI`, `SAEM`'s FOCEI step) stop as converged where the line search can no longer
+  decrease the objective within its resolution.
+
 ### Iteration histories
 
 - **`store_history=True`** on `LogisticRegression`, `QNRegressor`, `LinearSVC`, `LinearSVR`, the six SGD estimators,
