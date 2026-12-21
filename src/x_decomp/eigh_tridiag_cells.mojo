@@ -337,27 +337,29 @@ def td_gap_item(wh: F32Ptr, wl: F32Ptr, info: F32Ptr, w_out: F32Ptr, n: Int, k: 
 @always_inline
 def td_vec_item(
     dd: F32Ptr, ee: F32Ptr, info: F32Ptr, wh: F32Ptr, wl: F32Ptr,
-    dph: F32Ptr, dpl: F32Ptr, dmh: F32Ptr, dml: F32Ptr, z: F32Ptr, n: Int, k: Int,
+    dph: F32Ptr, dpl: F32Ptr, dmh: F32Ptr, dml: F32Ptr, z: F32Ptr, n: Int, k: Int, col: Int, ld: Int,
 ):
     """`td_vec_kernel`'s thread k (k < n): T's unit eigenvector for lambda_k
-    into column k of z by the twisted factorization in df64."""
+    into column `col` of z (row stride `ld`; D+ / D- scratch at [i ld + col]) by the twisted factorization in
+    df64. The decompositions' solves pass col = k, ld = n; linalg.eigh_tridiagonal's selected columns col = k - il,
+    ld = the selected count (lane w530-t8: the indices only; no arithmetic changed)."""
     var sc = info.unsafe_load(0)
     var lam = DF(wh.unsafe_load(k), wl.unsafe_load(k))
     # D+ (top down)
     var dp = df_guard(df_sub(DF(tf_mul(dd.unsafe_load(0), sc), Float32(0.0)), lam))
-    dph.unsafe_store(k, dp[0])
-    dpl.unsafe_store(k, dp[1])
+    dph.unsafe_store(col, dp[0])
+    dpl.unsafe_store(col, dp[1])
     for i in range(1, n):
         var e = tf_mul(ee.unsafe_load(i - 1), sc)
         var dl = df_sub(DF(tf_mul(dd.unsafe_load(i), sc), Float32(0.0)), lam)
         dp = df_guard(df_sub(dl, df_div(df_sq(e), dp)))
-        dph.unsafe_store(i * n + k, dp[0])
-        dpl.unsafe_store(i * n + k, dp[1])
+        dph.unsafe_store(i * ld + col, dp[0])
+        dpl.unsafe_store(i * ld + col, dp[1])
     # D- (bottom up) and the twist index r = argmin |gamma|
     var dl0 = df_sub(DF(tf_mul(dd.unsafe_load(n - 1), sc), Float32(0.0)), lam)
     var dm = df_guard(dl0)
-    dmh.unsafe_store((n - 1) * n + k, dm[0])
-    dml.unsafe_store((n - 1) * n + k, dm[1])
+    dmh.unsafe_store((n - 1) * ld + col, dm[0])
+    dml.unsafe_store((n - 1) * ld + col, dm[1])
     var g0 = df_sub(df_add(dp, dm), dl0)
     var best = abs(g0[0])
     var r = n - 1
@@ -366,15 +368,15 @@ def td_vec_item(
         var e = tf_mul(ee.unsafe_load(ib), sc)
         var dl = df_sub(DF(tf_mul(dd.unsafe_load(ib), sc), Float32(0.0)), lam)
         dm = df_guard(df_sub(dl, df_div(df_sq(e), dm)))
-        dmh.unsafe_store(ib * n + k, dm[0])
-        dml.unsafe_store(ib * n + k, dm[1])
-        var dpi = DF(dph.unsafe_load(ib * n + k), dpl.unsafe_load(ib * n + k))
+        dmh.unsafe_store(ib * ld + col, dm[0])
+        dml.unsafe_store(ib * ld + col, dm[1])
+        var dpi = DF(dph.unsafe_load(ib * ld + col), dpl.unsafe_load(ib * ld + col))
         var g = df_sub(df_add(dpi, dm), dl)
         if abs(g[0]) < best:
             best = abs(g[0])
             r = ib
     # z_r = 1, then out from r in both directions (df64 running values)
-    z.unsafe_store(r * n + k, Float32(1.0))
+    z.unsafe_store(r * ld + col, Float32(1.0))
     var nrm = Float32(1.0)
     var zc = DF(Float32(1.0), Float32(0.0))
     var zp = DF(Float32(0.0), Float32(0.0))
@@ -383,14 +385,14 @@ def td_vec_item(
         var e = tf_mul(ee.unsafe_load(ii), sc)
         var zn = DF(Float32(0.0), Float32(0.0))
         if zc[0] != Float32(0.0):
-            var dpi = DF(dph.unsafe_load(ii * n + k), dpl.unsafe_load(ii * n + k))
+            var dpi = DF(dph.unsafe_load(ii * ld + col), dpl.unsafe_load(ii * ld + col))
             zn = df_neg(df_mul(df_div(DF(e, Float32(0.0)), dpi), zc))
         elif e != Float32(0.0):
             # z_{i+1} = 0: row i + 1 gives z_i = -(e_{i+1} / e_i) z_{i+2}
             var e1 = tf_mul(ee.unsafe_load(ii + 1), sc)
             zn = df_neg(df_mul(df_div(DF(e1, Float32(0.0)), DF(e, Float32(0.0))), zp))
         var zf = tf_add(zn[0], zn[1])
-        z.unsafe_store(ii * n + k, zf)
+        z.unsafe_store(ii * ld + col, zf)
         nrm = tf_fma(zf, zf, nrm)
         zp = zc
         zc = zn
@@ -402,14 +404,14 @@ def td_vec_item(
         var e = tf_mul(ee.unsafe_load(ii), sc)
         var zn = DF(Float32(0.0), Float32(0.0))
         if zc[0] != Float32(0.0):
-            var dmi = DF(dmh.unsafe_load((ii + 1) * n + k), dml.unsafe_load((ii + 1) * n + k))
+            var dmi = DF(dmh.unsafe_load((ii + 1) * ld + col), dml.unsafe_load((ii + 1) * ld + col))
             zn = df_neg(df_mul(df_div(DF(e, Float32(0.0)), dmi), zc))
         elif ii >= 1 and e != Float32(0.0):
             # z_i = 0: row i gives z_{i+1} = -(e_{i-1} / e_i) z_{i-1}
             var e1 = tf_mul(ee.unsafe_load(ii - 1), sc)
             zn = df_neg(df_mul(df_div(DF(e1, Float32(0.0)), DF(e, Float32(0.0))), zp))
         var zf = tf_add(zn[0], zn[1])
-        z.unsafe_store((ii + 1) * n + k, zf)
+        z.unsafe_store((ii + 1) * ld + col, zf)
         nrm = tf_fma(zf, zf, nrm)
         zp = zc
         zc = zn
@@ -419,7 +421,7 @@ def td_vec_item(
         return
     var inv = tf_div(Float32(1.0), tf_sqrt(nrm))
     for t in range(n):
-        z.unsafe_store(t * n + k, tf_mul(z.unsafe_load(t * n + k), inv))
+        z.unsafe_store(t * ld + col, tf_mul(z.unsafe_load(t * ld + col), inv))
 
 
 @always_inline
