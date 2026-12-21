@@ -355,4 +355,31 @@ def run_checks() raises:
         same("bounded device svd values cut small " + tag, count_diff_f32(s_c, s_h))
         same("bounded device svd vectors cut small " + tag, count_diff_f32(v_c, v_h))
         tr.record_list_f32("x_decomp.svd_bounded", v_d)
+    # ---- lane w530-t13: XD_NORM (x_decomp/norm_cell.mojo, linalg.norm and linalg.cond's reduction). The device
+    # executor's two kernels give the host executor's loop's words bit for bit, every kind, over shapes whose
+    # reductions take one leaf, several leaves (the GEMM profile's leaf of 128 terms: a balanced tree with a carried
+    # tail at 129 and 1000 terms), an inner stride, and the fixture's values far from 1 (the power-of-two prescale);
+    # then a judged value: norm([0.1, 0.2, 0.3, 0.7]) = sqrt(0.63)
+    var nshapes = [1, 4, 1, 3, 300, 2, 2, 129, 3, 1, 1000, 1]
+    for sh in range(len(nshapes) // 3):
+        var outer = nshapes[3 * sh]
+        var length = nshapes[3 * sh + 1]
+        var inner = nshapes[3 * sh + 2]
+        var xs = seam_fixture(outer * length, inner, UInt64(140 + sh))
+        for kind in range(6):
+            var p = Float32(3) if kind == 5 else Float32(0)
+            var nh = zeros(outer * inner)
+            var nd = zeros(outer * inner)
+            HostExec.norm_reduce(ptr(xs), ptr(nh), outer, length, inner, kind, p)
+            DevExec.norm_reduce(ptr(xs), ptr(nd), outer, length, inner, kind, p)
+            var tag = String(outer) + " x " + String(length) + " x " + String(inner)
+            same("norm kind " + String(kind) + " " + tag, count_diff_f32(nd, nh))
+            tr.record_list_f32("x_decomp.norm_reduce", nd)
+        _ = xs^  # read through its address by both executors above
+    var nv: List[Float32] = [0.1, 0.2, 0.3, 0.7]
+    var no = zeros(1)
+    HostExec.norm_reduce(ptr(nv), ptr(no), 1, 4, 1, 0, Float32(0))
+    _ = nv^
+    if abs(Float64(no[0]) - 0.7937253933193772) > 1e-6:
+        raise Error("x_decomp dense_check: norm([0.1, 0.2, 0.3, 0.7]) is " + String(no[0]) + ", not sqrt(0.63)")
     print("PASS x_decomp dense_check")
