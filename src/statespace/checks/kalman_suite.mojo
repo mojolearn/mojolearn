@@ -37,6 +37,7 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
 Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
 """
 from std.math import sqrt, log
+from checks.numerics import identical_mul64
 from checks.native_tests.testsuite_cases import require, assert_same_words
 from statespace.arith import SP, tdot, tree_sum, s_atan2, s_atan, SS_PI
 from statespace.request import (
@@ -119,7 +120,7 @@ def check_missing_step() raises:
 
 
 def _inv2(a: Float64, b: Float64, c: Float64, d: Float64) -> Tuple[Float64, Float64, Float64, Float64]:
-    var det = a * d - b * c
+    var det = identical_mul64(a, d) - identical_mul64(b, c)  # pinned (_common.md: x86-64 and Arm, one reference)
     return (d / det, -b / det, -c / det, a / det)
 
 
@@ -478,7 +479,7 @@ def check_intermediates_tracking() raises:
             for k in range(m):
                 var hx = 0.0
                 for j in range(n):
-                    hx += Float64(lin.h[k * n + j]) * Float64(lin.x_pmean[pm + j])
+                    hx += identical_mul64(Float64(lin.h[k * n + j]), Float64(lin.x_pmean[pm + j]))
                 _close(Float64(lin.x_innov[(b * nt + t) * m + k]), Float64(lin.x[(b * nt + t) * m + k]) - hx, 1.0e-5,
                        "innovation (" + String(b) + ", " + String(t) + ", " + String(k) + ")")
             # S = H P_p H' + R; G = F P_p H' S^{-1} (2 x 2 inverse in float64)
@@ -486,13 +487,13 @@ def check_intermediates_tracking() raises:
             for k in range(m):
                 for j in range(n):
                     for l in range(n):
-                        hp[k * n + j] += Float64(lin.h[k * n + l]) * Float64(lin.x_pcov[pc + l * n + j])
+                        hp[k * n + j] += identical_mul64(Float64(lin.h[k * n + l]), Float64(lin.x_pcov[pc + l * n + j]))
             var s = List[Float64](length=m * m, fill=0.0)
             for k in range(m):
                 for l in range(m):
                     var acc = Float64(lin.r[k * m + l])
                     for j in range(n):
-                        acc += hp[k * n + j] * Float64(lin.h[l * n + j])
+                        acc += identical_mul64(hp[k * n + j], Float64(lin.h[l * n + j]))
                     s[k * m + l] = acc
                     _close(Float64(lin.x_scov[((b * nt + t) * m + k) * m + l]), acc, 1.0e-4,
                            "innovation covariance (" + String(b) + ", " + String(t) + ")")
@@ -503,7 +504,8 @@ def check_intermediates_tracking() raises:
                     var g = 0.0
                     for j in range(n):
                         for l in range(m):
-                            g += Float64(lin.f[i * n + j]) * hp[l * n + j] * si[l * m + k]
+                            var fh = identical_mul64(Float64(lin.f[i * n + j]), hp[l * n + j])
+                            g += identical_mul64(fh, si[l * m + k])
                     _close(Float64(lin.x_gain[((b * nt + t) * n + i) * m + k]), g, 1.0e-4,
                            "gain (" + String(b) + ", " + String(t) + ", " + String(i) + ", " + String(k) + ")")
     var ll = tracking(2, 10, Float32(0.5))
@@ -538,7 +540,8 @@ def check_intermediates_tracking() raises:
                     for k in range(m):
                         var g = 0.0
                         for j in range(n):
-                            g += Float64(lin.f[i * n + j]) * Float64(other.x_gain[((b * nt + t) * n + j) * m + k])
+                            var kg = Float64(other.x_gain[((b * nt + t) * n + j) * m + k])
+                            g += identical_mul64(Float64(lin.f[i * n + j]), kg)
                         _close(g, Float64(lin.x_gain[((b * nt + t) * n + i) * m + k]), 2.0e-4,
                                form + " F times the filtered gain (" + String(t) + ", " + String(i) + ")")
 
