@@ -198,7 +198,7 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
     _ = dstarts^
 
 
-def _log_proba_kernel(values: MutPointer[Float64, MutAnyOrigin], n: Int32):
+def _log_proba_kernel(values: MutPointer[UInt64, MutAnyOrigin], n: Int32):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
         values[i] = forest_log_word(values[i])
@@ -206,12 +206,13 @@ def _log_proba_kernel(values: MutPointer[Float64, MutAnyOrigin], n: Int32):
 
 def forest_log_proba_device(buf: Int, n: Int) raises:
     """predict_log_proba's log on the glue's device (the units' PREDICT_LOG_PROBA body): the n float64 probabilities
-    uploaded once, logged, downloaded once into the caller's buffer. Nothing per word on the host."""
+    uploaded once as their uint64 words (no float64 value on the device: Metal has none), logged in soft binary64,
+    downloaded once into the caller's buffer. Nothing per word on the host."""
     if n <= 0:
         return
     var ctx = process_ctx["MojolearnTreesT39AuxiliaryV1"]()
-    var d = ctx.enqueue_create_buffer[DType.float64](n)
-    var host = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=buf)
+    var d = ctx.enqueue_create_buffer[DType.uint64](n)
+    var host = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=buf)
     ctx.enqueue_copy(dst_buf=d, src_ptr=host)
     ctx.enqueue_function[_log_proba_kernel](d.unsafe_ptr(), Int32(n), grid_dim=(n + 255) // 256, block_dim=256)
     ctx.enqueue_copy(dst_ptr=host, src_buf=d)
