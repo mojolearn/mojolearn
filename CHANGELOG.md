@@ -298,6 +298,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   belongs to.
 - LassoCV, ElasticNetCV, `lasso_path` and `enet_path` with `positive=True` start their alpha grid at the largest
   positive correlation, as scikit-learn's: results of a positive fit with the default grid change.
+- On a GPU the cross-validated forms keep their rows on the device: LarsCV, LassoLarsCV, LassoLarsIC and
+  RidgeClassifierCV take each split's rows there and sum residues and count correct classes there. Before, every
+  split's predictions came back to the host to be summed. The sums use a fixed order, so mse_path_ and the chosen
+  alphas change in their last bits. With `cv=None`, RidgeClassifierCV makes one leave-one-out pass for every class
+  from one factorization per alpha, and keeps that fit (scikit-learn's _RidgeGCV) instead of fitting again.
+- `check_increasing` warns as scikit-learn does when the Fisher-z confidence interval of Spearman's rho spans zero.
+- The classifiers' `score` counts correct predictions on the device.
+- `l1_min_c` computes Y'X in one pass on the device instead of running a least-angle fit for each class.
+- Behaviour change: the FutureWarnings of `lasso_path` and `enet_path` (`n_alphas`, `alphas=None`) are raised as
+  UserWarning, because the library's notices have no FutureWarning category yet.
 
 ### Neighbor graphs and what fits compute on the way
 
