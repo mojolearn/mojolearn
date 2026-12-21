@@ -194,6 +194,13 @@ NOT_MEASURED = (
      "(one body), timed by the kNN lanes"),
     ("mojolearn.neighbors.radius_neighbors_graph", "the function form of NearestNeighbors.radius_neighbors_graph "
      "(one body), timed by the radius-neighbors lane"),
+    # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
+    ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
+     "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
+    ("mojolearn.special.softmax", "the plain-array form of the one softmax body (core/lse_line.mojo), timed inside "
+     "the lanes whose calls run it: the classifiers' predict_proba rows, attention and the Session's softmax"),
+    ("mojolearn.special.log_softmax", "the plain-array form of the one log-softmax body (core/lse_line.mojo), timed "
+     "inside the lanes whose calls run it: the neighbors' predict_log_proba rows and the Session's log_softmax"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
     ("mojolearn.training.accumulation_is_aligned", "a boolean check of two sizes; no compute"),
