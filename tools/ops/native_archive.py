@@ -143,29 +143,26 @@ def cpp_files(version):
     return files
 
 
-def model_files(z):
+def model_files(z, wheel_name):
     """lane w526 (2026-12-21): [(member, bytes)] of THE PACKAGED MODELS the core archive carries under models/, beside
     lib/ (the three pretrained networks the public verify runs and their notices: tools/ops/capi_wheel.py PACKAGE_DATA's
     models/ entries). The core reads them from <lib>/../models (core/verify_scratch.mojo `verify_models_path`), so the
-    R, Go, Rust, C++, Mojo and Julia packages, which unpack this archive and carry no library of their own, carry each
-    file ONCE, here, and none of their own packages grows. The bytes are the wheel's when the wheel holds them (macOS:
-    the package's wheel is the core wheel), else the commit's (Linux: they ride the file-free package wheel, the
-    libraries the core wheel), so both platforms' archives carry the same bytes. A vendor archive carries none: it is
-    unpacked over the core one."""
+    R, Go, Rust, C++, Mojo, MATLAB and Julia packages, which unpack this archive (or copy from it) and carry no library
+    of their own, carry each file ONCE, here, and none of their own packages grows. The bytes are the core wheel's own
+    (the wheel that carries the package's files and the CPU library: mojolearn-core on Linux, mojolearn on macOS;
+    capi_wheel.py `package_files`), so the archive repackages the release's bytes and never the checkout's; a core wheel
+    without one of them is refused (audit w526a: the checkout's copy was taken silently before). A vendor archive
+    carries none: it is unpacked over the core one."""
     files = []
     names = set(z.namelist())
     for rel in CW.PACKAGE_DATA:
         if not rel.startswith("models/"):
             continue
         member = CW.IMPORT + "/" + rel
-        if member in names:
-            files.append((rel, z.read(member)))
-            continue
-        src = CW.ADAPTER / rel
-        if not src.is_file():
-            raise SystemExit("native_archive archive: the packaged model file %s is missing (python3 "
-                             "tools/ops/prepare_verify_models.py)" % src)
-        files.append((rel, src.read_bytes()))
+        if member not in names:
+            raise SystemExit("native_archive archive: %s carries no %s, a packaged verify model the core archive "
+                             "repackages from it (tools/ops/capi_wheel.py PACKAGE_DATA)" % (wheel_name, member))
+        files.append((rel, z.read(member)))
     return files
 
 
@@ -207,7 +204,7 @@ def archive_one(wheel, out, mojo_package=None):
             extra = cpp_files(version)
             if mojo_package is not None:
                 extra.append((MOJO_PLACE + "/" + MOJO_PACKAGE, Path(mojo_package).read_bytes()))
-            extra += model_files(z)
+            extra += model_files(z, wheel.name)
         with open(part, "wb") as raw, \
                 gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz, \
                 tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:
