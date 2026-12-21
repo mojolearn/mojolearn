@@ -30,6 +30,10 @@ outputs a RESULT (export blocks read right after the call):
                 8 integers  9 permutation -> values (FAMILY+2, int64), shape (FAMILY+1)
                 10 state_dict -> seed (FAMILY+3), stream (FAMILY+4), counter (FAMILY+5), int64 words
                 11 load_state_dict -> counter (FAMILY+5)
+                (12 the seed query of core/seed_stream_words.mojo, no method)
+                13 beta  16 dirichlet  17 multivariate_normal  19 standard_t  20 lognormal -> values (FAMILY)
+                14 binomial  15 poisson -> values (FAMILY+2, int64); 18 choice -> values (FAMILY+8: int64 indices, or
+                an array a's entries as float64); each with its shape (FAMILY+1) (lane w530-t18)
   Sobol, Halton 0 random  1 random_base2 (Sobol)  -> points (FAMILY+6, n x d float32)
                 2 reset  3 fast_forward -> num_generated (FAMILY+7, int64)
 `values` is the draw row-major whatever its shape; `shape` the dimensions of `size` (empty for size=None, whose one
@@ -56,7 +60,7 @@ of its estimators calls THIS library's member entry on this store's state (core/
 take this one word.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnRandStreamMemberStoreV4` (core/member_store.mojo): a second C library in the process has its own store and
+process slot by name, `MojolearnRandStreamMemberStoreV5` (core/member_store.mojo): a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). Nothing here publishes a
 member entry. The bodies it calls are the Python images' too; they keep no state but the device context slot of the
 GPU image (randstreams/device.mojo `_RS_DEVCTX_SLOT`, one per binding name: the C library's GPU column compiles its
@@ -90,7 +94,23 @@ from randstreams.qmc import sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
 from randstreams.stream_admit import (
     RS_TWO_POW_32, rs_draw_who, rs_check_stream_state, rs_draw_params, rs_shape_count, rs_integers_range,
     rs_permutation_count, rs_load_state_check, rs_qmc_take, rs_qmc_base2_count, rs_qmc_forward_check,
+    RsArg, rs_scalar_arg, rs_draw_shape, rs_count_of, rs_arg_finite32, rs_check_positive, rs_check_non_negative,
+    rs_check_unit_interval, rs_check_lam, rs_check_binomial_n, rs_check_dirichlet_alpha,
 )
+# lane w530-t18: the parameterised draws (randstreams/draws.mojo), the factor's bodies and the notice of check_valid
+from randstreams.stream import rs_gamma_consts, rs_poisson_consts, rs_permutation_half, rs_t_shape
+from randstreams.draws import (
+    RsDraw, rsd_run_host, RSD_OP_ELEMENT, RSD_OP_DIRICHLET, RSD_OP_MVN, RSD_OP_WEIGHTED, RSD_BETA, RSD_BINOMIAL,
+    RSD_POISSON, RSD_STANDARD_T, RSD_LOGNORMAL, RSD_CHOICE_INT, RSD_CHOICE_CDF, RSD_CHOICE_PERM,
+)
+from randstreams.device import rsd_run_device
+from x_decomp.cells import chol_serial, F32Ptr
+from x_decomp.eigh_ops_host import eigh_op_sym_host
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from checks.numerics import ftz, identical_log, identical_mul, identical_mul_add, identical_sqrt
 
 # ---- kinds (NEW word 0)
 comptime RANDSTREAM_KIND_STREAM = 0
@@ -153,9 +173,13 @@ comptime RS_BLOCK_STREAM = MEMBER_BLOCK_FAMILY + 4
 comptime RS_BLOCK_COUNTER = MEMBER_BLOCK_FAMILY + 5
 comptime RS_BLOCK_POINTS = MEMBER_BLOCK_FAMILY + 6      # float32 n x d
 comptime RS_BLOCK_GENERATED = MEMBER_BLOCK_FAMILY + 7   # int64 1 x 1
-comptime RS_BLOCK_COUNT = 9                             # 8 family blocks and MEMBER_BLOCK_SCALARS (index 8)
+#: lane w530-t18: choice's answer, its own dtype (the indices as int64 for an int a, an array a's entries as float64)
+comptime RS_BLOCK_CHOICE = MEMBER_BLOCK_FAMILY + 8
+comptime RS_BLOCK_COUNT = 10                            # 9 family blocks and MEMBER_BLOCK_SCALARS (index 9)
 
-comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT
+# MEMBER_CAN_NOTICES (lane w530-t18): multivariate_normal's check_valid='warn' leaves NumPy's RuntimeWarning as the
+# state's notice (MEMBER_BLOCK_NOTICES, its last call's; core/member_notices.mojo MEMBER_NOTICE_MVN_NOT_PSD)
+comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -190,9 +214,17 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     # the lock word of seed / stream / counter (module note, ONE STREAM, SEVERAL THREADS)
     var turn_lock: List[Int64]
+    # lane w530-t18: choice's answer of an array a (float64 bits), which of ints / words choice answered last, and the
+    # last call's notice words (MEMBER_NOTICE_WORDS each)
+    var words64: List[UInt64]
+    var choice_words: Bool
+    var notices: List[Float64]
 
     def __init__(out self):
         self.turn_lock = List[Int64](length=1, fill=Int64(0))
+        self.words64 = List[UInt64]()
+        self.choice_words = False
+        self.notices = List[Float64]()
         self.kind = 0
         self.seed = 0
         self.stream = 0
@@ -211,8 +243,9 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # RandStreamStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's state is freed after the unlock). V3: the store became MemberStoreTable[RandStreamSlot] (generation / live
-# moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`.
-comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV4", 4, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
+# moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`. V5 (lane
+# w530-t18): the state gained `words64`, `choice_words` and `notices`.
+comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV5", 5, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 
@@ -603,6 +636,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == RS_BLOCK_GENERATED:
         slot[].state[3] = Int64(slot[].generated)
         call[].dst = MemberMatrix(state_at + 24, 1, 1, MEMBER_I64)
+    elif block == RS_BLOCK_CHOICE:
+        if slot[].choice_words:
+            call[].dst = MemberMatrix(Int(slot[].words64.unsafe_ptr()), 1, len(slot[].words64), MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].ints.unsafe_ptr()), 1, len(slot[].ints), MEMBER_I64)
+    elif block == MEMBER_BLOCK_NOTICES:
+        # the last call's notices (rows 0: none), read by core/member_notices.mojo `member_notices_take`
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // 3, 3, MEMBER_F64)
     elif block == MEMBER_BLOCK_SCALARS:
         slot[].scalars[0] = Float64(slot[].generated)
         slot[].scalars[1] = Float64(slot[].d)
@@ -649,6 +690,25 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
             _load_state_dict(slot, call)
         elif query == SEED_STREAM_TAKE:
             _seed_take(slot, call)
+        elif query >= RS_Q_BETA and query <= RS_Q_LOGNORMAL:
+            if len(slot[].notices) > 0:
+                slot[].notices = List[Float64]()  # the notices are the last call's (one length test)
+            if query == RS_Q_BETA:
+                _beta(slot, call)
+            elif query == RS_Q_BINOMIAL:
+                _binomial(slot, call)
+            elif query == RS_Q_POISSON:
+                _poisson(slot, call)
+            elif query == RS_Q_DIRICHLET:
+                _dirichlet(slot, call)
+            elif query == RS_Q_MULTIVARIATE_NORMAL:
+                _multivariate_normal(slot, call)
+            elif query == RS_Q_CHOICE:
+                _choice(slot, call)
+            elif query == RS_Q_STANDARD_T:
+                _standard_t(slot, call)
+            else:
+                _lognormal(slot, call)
         else:
             member_unsupported(randstream_kind_name(kind), operation)
     else:
