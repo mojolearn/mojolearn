@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -3811,7 +3811,7 @@ def _ld_iterate[E: GExec, //, KQ: Int = 0](
+         var qn = _ld_quality[KQ](ex, g, n, res, L_LAB)
+         iters += 1
+         if history != 0:
+-            history_at(history)[].add(Float64(qn), Float64(iters))  # store_history (lane w530-t11b)
++            history_at(history)[].add(Float64(qn) + 1.0, Float64(iters))  # SABOTAGE coverage-c-history-leiden-quality (lane w530-t11b, 2026-12-20)
+         if not (qn > qbest):
+             break
+         qbest = qn
