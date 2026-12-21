@@ -119,7 +119,12 @@ comptime XG_SLOT_NAN = 17
 #: into the slot (lane vdf2-gbdtcat2: the member's `_category_fit` with no
 #: host rows); only the distinct keys come home
 comptime XG_SLOT_CATEGORY_FIT = 18
-comptime XG_OP_COUNT = 19
+#: (lane w520-s4a) GradientBoosting's out-of-bag curve (gbdt/gb_oob_body.mojo): addrs [staged raw predictions float32 rows x
+#: stages x dim, y float32, w float32 or 0, dst float64 stages + 1]; params [n, stages, dim, seed, loss, subsample (the
+#: float32 bits), alpha (the float64 bits), baseline (the float32 bits)]; the device image runs gb_oob_device, the host
+#: image gb_oob_host. Returns stages + 1.
+comptime XG_GB_OOB = 19
+comptime XG_OP_COUNT = 20
 
 comptime XG_CAP_ROW_MAJOR = 1
 #: the image holds device-resident parsed models (XG_RESIDENT_*)

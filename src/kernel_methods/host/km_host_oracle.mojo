@@ -72,9 +72,12 @@ from std.math import abs
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-from kernel_methods.epilogue_cells import (
-    km_chi2_cell, km_dot_cell, krr_weight_cell, rbf_proj_chain, rbf_feature_cell,
+from kernel_methods.epilogue_cells import krr_weight_cell, rbf_proj_chain, rbf_feature_cell
+# the one pairwise kernel body (lane w530-t4): every kernel cell and epilogue of the host column
+from kernel_methods.kernel_cells import (
+    km_chi2_cell, km_dot_cell, exp_kernel_cell, laplacian_rows_cell, poly_epilogue_cell, tanh_epilogue_cell,
 )
+from neighbors.impl.distance.detail.distance_cells import cosine_similarity_rows, cosine_similarity_roots
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import (
@@ -244,8 +247,14 @@ def kmh_row_norms(x: List[Float32], n_rows: Int, k: Int) -> List[Float32]:
     return out^
 
 
+#: The host column of kernel_methods/checks/kernel_matrix.mojo KM_COSINE_CELL (audit w530-t4a; ON by default, the
+#: one pairwise kernel body's cosine similarity): `-D MOJOLEARN_KM_COSINE_CELL_OFF` takes the replaced route on this
+#: column as the device takes it (`_kmh_cosine_rows` on both operands, then the pinned GEMM), the owed A/B's B arm.
+comptime KMH_COSINE_CELL = not is_defined["MOJOLEARN_KM_COSINE_CELL_OFF"]()
+
+
 def _kmh_cosine_rows(x: List[Float32], rows: Int, k: Int) -> List[Float32]:
-    """`cosine_rows_kernel`: each row over its l2 norm, a zero row as is."""
+    """`cosine_rows_kernel` (KMH_COSINE_CELL's B arm): each row over its l2 norm, a zero row as is."""
     var norms = kmh_row_norms(x, rows, k)
     var out = List[Float32](capacity=rows * k)
     for r in range(rows):
@@ -279,32 +288,37 @@ def kmh_kernel_matrix(
     if kernel == KMH_KERNEL_LAPLACIAN:
         var out = List[Float32](length=m * n, fill=Float32(0.0))
         var op = host_list_ptr(out)
+        var lap = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
+        var lbp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
         var gain = Float32(-gamma)
         var tasks = host_predict_task_count(m)
         if m * n * k < 32768:
             tasks = 1
         var chunk = host_predict_chunk(m, tasks)
 
-        def _rows(task: Int) {imm a, imm b, imm m, imm n, imm k, imm gain, imm chunk, imm op}:
+        def _rows(task: Int) {imm a, imm b, imm lap, imm lbp, imm m, imm n, imm k, imm gain, imm chunk, imm op}:
             var lo = task * chunk
             var hi = min(lo + chunk, m)
             for i in range(lo, hi):
                 for j in range(n):
-                    var acc = Float32(0.0)
-                    for pos in range(k):
-                        var c = pos
-                        comptime if is_defined["MOJOLEARN_HOST_SABOTAGE"]():
-                            c = k - 1 - pos
-                        acc = ftz(acc + abs(ftz(ftz(a[i * k + c]) - ftz(b[j * k + c]))))
-                    op.unsafe_store(
-                        i * n + j,
-                        ftz(identical_exp(ftz(identical_mul(gain, acc)))),
-                    )
+                    comptime if is_defined["MOJOLEARN_HOST_SABOTAGE"]():
+                        # the sabotage build's L1 chain folded descending (its own statements; the body's
+                        # epilogue after it)
+                        var acc = Float32(0.0)
+                        for pos in range(k):
+                            var c = k - 1 - pos
+                            acc = ftz(acc + abs(ftz(ftz(a[i * k + c]) - ftz(b[j * k + c]))))
+                        op.unsafe_store(i * n + j, exp_kernel_cell(gain, acc))
+                    else:
+                        # the device cell's body (`laplacian_rows_cell`, lane w530-t4; the same statements)
+                        op.unsafe_store(i * n + j, laplacian_rows_cell(lap, i * k, lbp, j * k, k, gain))
 
         if tasks == 1:
             _rows(0)
         else:
             host_parallelize(_rows, tasks)
+        _ = len(a)  # `lap` / `lbp` read them through the tasks
+        _ = len(b)
         return out^
     if kernel == KMH_KERNEL_CHI2 or kernel == KMH_KERNEL_ADDITIVE_CHI2:
         # the device chi2 kernel's body (`km_chi2_cell`), rows across the host's cores
@@ -334,8 +348,63 @@ def kmh_kernel_matrix(
         _ = len(b)
         return out^
     if kernel == KMH_KERNEL_COSINE:
-        # cosine_rows_kernel on both operands, then the pinned GEMM
-        return gemm_oracle(_kmh_cosine_rows(a, m, k), _kmh_cosine_rows(b, n, k), OP_NT, m, n, k)
+        # the device route (kernel_matrix.mojo, lane w530-t4): in IDENTICAL at k <= KMH_DOT_CELL_MAX_D the body's
+        # cosine similarity cell by cell (`cosine_similarity_rows`), otherwise the pinned GEMM of the raw rows and
+        # the body's similarity over the root row norms, taken once per row (`cosine_similarity_roots`; audit
+        # w530-t4a). KMH_COSINE_CELL off: the replaced route, normalize then the pinned GEMM (the owed A/B's B arm).
+        comptime if not KMH_COSINE_CELL:
+            return gemm_oracle(_kmh_cosine_rows(a, m, k), _kmh_cosine_rows(b, n, k), OP_NT, m, n, k)
+        comptime if KMH_DOT_CELL:
+            if k <= KMH_DOT_CELL_MAX_D:
+                var outc = List[Float32](length=m * n, fill=Float32(0.0))
+                var opc = host_list_ptr(outc)
+                var apc = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
+                var bpc = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
+                var tasks_c = host_predict_task_count(m)
+                if m * n * k < 32768:
+                    tasks_c = 1
+                var chunk_c = host_predict_chunk(m, tasks_c)
+
+                def _cos_rows(task: Int) {imm apc, imm bpc, imm m, imm n, imm k, imm chunk_c, imm opc}:
+                    var lo = task * chunk_c
+                    var hi = min(lo + chunk_c, m)
+                    for i in range(lo, hi):
+                        for j in range(n):
+                            opc.unsafe_store(i * n + j, cosine_similarity_rows(apc, i * k, bpc, j * k, k))
+
+                if tasks_c == 1:
+                    _cos_rows(0)
+                else:
+                    host_parallelize(_cos_rows, tasks_c)
+                _ = len(a)  # `apc` / `bpc` read them through the tasks
+                _ = len(b)
+                return outc^
+        var cdot = host_gemm_identical(a, b, OP_NT, m, n, k)
+        var cna = kmh_row_norms(a, m, k)
+        var cnb = kmh_row_norms(b, n, k)
+        var ocp = host_list_ptr(cdot)
+        var nap = host_list_ptr(cna)
+        var nbp = host_list_ptr(cnb)
+
+        def _cos_roots(t: Int) {imm nap, imm nbp, imm m}:
+            # `cosine_roots_kernel`: each squared row norm replaced by its root, once per row
+            if t < m:
+                nap.unsafe_store(t, ftz(identical_sqrt(nap.unsafe_load(t))))
+            else:
+                nbp.unsafe_store(t - m, ftz(identical_sqrt(nbp.unsafe_load(t - m))))
+
+        host_parallelize(_cos_roots, m + n, m + n)
+
+        def _cos_epilogue(i: Int) {imm ocp, imm nap, imm nbp, imm n}:
+            # `cosine_epilogue_kernel`'s cells of row i
+            for j in range(n):
+                ocp.unsafe_store(i * n + j, cosine_similarity_roots(ocp.unsafe_load(i * n + j), nap.unsafe_load(i),
+                                                                    nbp.unsafe_load(j)))
+
+        host_parallelize(_cos_epilogue, m, m * n)
+        _ = len(cna)  # `nap` / `nbp` read them through the tasks
+        _ = len(cnb)
+        return cdot^
     comptime if KMH_DOT_CELL:
         if (
             kernel == KMH_KERNEL_POLYNOMIAL or kernel == KMH_KERNEL_SIGMOID
@@ -372,27 +441,41 @@ def kmh_kernel_matrix(
     if kernel == KMH_KERNEL_RBF:
         var na = kmh_row_norms(a, m, k)
         var nb = kmh_row_norms(b, n, k)
-        var gain = Float32(gamma)
-        for i in range(m):
+        var neg_gain = -Float32(gamma)
+        var rdp = host_list_ptr(dot)
+        var nap = host_list_ptr(na)
+        var nbp = host_list_ptr(nb)
+
+        def _rbf_rows(i: Int) {imm rdp, imm nap, imm nbp, imm n, imm neg_gain}:
+            # rows across the host's cores (audit w530-t4a; the cells are independent)
             for j in range(n):
                 var t = i * n + j
+                # svm rbf_kernel_expanded_kernel's expanded squared distance, then the one pairwise kernel body's
+                # epilogue (lane w530-t4; the same statements)
                 var s = ftz(
-                    ftz(ftz(na[i]) + ftz(nb[j])) - ftz(Float32(2.0) * ftz(dot[t]))
+                    ftz(ftz(nap.unsafe_load(i)) + ftz(nbp.unsafe_load(j))) - ftz(Float32(2.0) * ftz(rdp.unsafe_load(t)))
                 )
-                var e = ftz((-gain) * s)
-                dot[t] = ftz(identical_exp(e))
+                rdp.unsafe_store(t, exp_kernel_cell[False](neg_gain, s))
+
+        host_parallelize(_rbf_rows, m, m * n)
+        _ = len(na)  # `nap` / `nbp` read them through the tasks
+        _ = len(nb)
         return dot^
     var gain = Float32(gamma)
     var offset = Float32(coef0)
-    for t in range(m * n):
-        var base = ftz(identical_mul_add(gain, ftz(dot[t]), offset))
-        if kernel == KMH_KERNEL_SIGMOID:
-            dot[t] = ftz(identical_tanh(base))
-        else:
-            var acc = Float32(1.0)
-            for _ in range(degree):
-                acc = ftz(identical_mul(acc, base))
-            dot[t] = acc
+    var sigmoid = kernel == KMH_KERNEL_SIGMOID
+    var edp = host_list_ptr(dot)
+
+    def _epilogue_rows(i: Int) {imm edp, imm n, imm gain, imm offset, imm degree, imm sigmoid}:
+        # the device epilogue kernels' bodies (lane w530-t4; the same statements), rows across the host's cores
+        for j in range(n):
+            var t = i * n + j
+            if sigmoid:
+                edp.unsafe_store(t, tanh_epilogue_cell(edp.unsafe_load(t), gain, offset))
+            else:
+                edp.unsafe_store(t, poly_epilogue_cell(edp.unsafe_load(t), gain, offset, degree))
+
+    host_parallelize(_epilogue_rows, m, m * n)
     return dot^
 
 

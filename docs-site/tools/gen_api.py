@@ -104,6 +104,11 @@ FAMILIES = [
      ("stats",), (), {"ks_2samp", "logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rankdata",
               "rank_genes_groups", "mannwhitneyu", "ranksums", "wilcoxon", "ttest_ind", "ttest_rel", "ttest_1samp",
               "false_discovery_control", "multipletests", "ttest_confidence_interval", "kpss_test", "select_d"}),
+    # lane w530-t20: numpy's plain-array order statistics and running sums (the top-level names of array_stats.json)
+    ("arrays", "Quantiles, medians and running sums",
+     "numpy's quantile, percentile and median (and their NaN-ignoring forms) and cumulative sums and products of plain "
+     "arrays, with numpy's parameters and the same bits on the CPU and every GPU.",
+     (), (), {"quantile", "percentile", "median", "nanquantile", "nanpercentile", "nanmedian", "cumsum", "cumprod"}),
     ("survival", "Survival analysis",
      "Kaplan-Meier estimates, log-rank tests, Cox proportional hazards regression, accelerated failure time models, "
      "competing risks, random survival forests and survival metrics.",
@@ -165,7 +170,7 @@ FAMILIES = [
      ("fft",), ("FFT",), {"fft"}),
     ("distances", "Pairwise distances",
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
-     "family is in metrics.",
+     "family, pairwise kernels and paired distances are in metrics.",
      ("spatial",), (), {"spatial"}),
     ("special", "Special functions",
      "The error function, the normal distribution, the gamma family, the distribution tails (incomplete gamma and "

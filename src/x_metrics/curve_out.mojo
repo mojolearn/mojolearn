@@ -41,8 +41,12 @@ call of the host epilogue left the GPU route).
 """
 from std.memory import bitcast
 from core.soft_f64 import (
-    SF64_NAN, SF64_INF, SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_lt,
+    SF64_NAN, SF64_INF, SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_div, sf64_lt,
     sf64_is_nan, sf64_neg, sf64_from_f32,
+)
+from core.d64_words import dsub
+from core.trapezoid_body import (
+    TZ_NEG, TZ_POS, TZ_NAN, TZ_PINF, TZ_NINF, tz_term, tz_step_sign, tz_add, tz_meet, tz_value,
 )
 from x_metrics.common import FP, IP, p, ldi, sti, ldu
 from x_metrics.tail import st64, ld64, is0
@@ -58,11 +62,11 @@ comptime OP_AX_FINAL = 69
 comptime AX_REC = 5
 #: auc_xy flags: a negative step, a positive (or NaN) step, a NaN term, a
 #: +inf term or overflow, a -inf term or overflow
-comptime AX_NEG = 1
-comptime AX_POS = 2
-comptime AX_NAN = 4
-comptime AX_PINF = 8
-comptime AX_NINF = 16
+comptime AX_NEG = TZ_NEG
+comptime AX_POS = TZ_POS
+comptime AX_NAN = TZ_NAN
+comptime AX_PINF = TZ_PINF
+comptime AX_NINF = TZ_NINF
 
 comptime CO_ROC = 0
 comptime CO_PR = 1
@@ -278,30 +282,11 @@ def co_emit_unit(t: Int, f: FP, q: IP):
 # answer is hi + lo. Non-finite terms and an overflowing partial sum are
 # flagged instead of summed: a NaN term, or +inf with -inf, gives NaN, else
 # the infinity's sign (the IEEE sum's answer).
-
-
-@always_inline
-def _is_inf(v: UInt64) -> Bool:
-    return (v & ~SF64_SIGN) == SF64_INF
-
-
-@always_inline
-def _finite(v: UInt64) -> Bool:
-    return (v & SF64_INF) != SF64_INF
-
-
-@always_inline
-def _ff_step(mut hi: UInt64, mut lo: UInt64, x: UInt64) -> Int:
-    """hi + lo += x (finite x) by a two-sum; returns the overflow flag
-    (AX_PINF / AX_NINF) when hi + x is not finite, leaving hi, lo as they were."""
-    var s = sf64_add(hi, x)
-    if not _finite(s):
-        return AX_NINF if (s >> UInt64(63)) != UInt64(0) else AX_PINF
-    var bb = sf64_sub(s, hi)
-    var e = sf64_add(sf64_sub(hi, sf64_sub(s, bb)), sf64_sub(x, bb))
-    lo = sf64_add(lo, e)
-    hi = s
-    return 0
+# ONE BODY (lane w530-t15, 2026-12-20): the term, the two-sum, the meet and
+# the answer are core/trapezoid_body.mojo's, the bodies of
+# scipy.integrate.trapezoid / cumulative_trapezoid / simpson too (the IEEE
+# words of the soft f64 operations this file used, by core/d64_words.mojo:
+# the bits do not change). Only the direction rule below is auc's own.
 
 
 def auc_xy_unit(t: Int, f: FP, q: IP):
@@ -325,20 +310,10 @@ def ax_chunk_unit(t: Int, f: FP, q: IP):
     var hi = SF64_ZERO
     var lo = SF64_ZERO
     var flags = 0
-    var two = UInt64(0x4000000000000000)
     for i in range(max(1, t * CH), min(n, t * CH + CH)):
-        var d = sf64_sub(ld64(f, X + 2 * i), ld64(f, X + 2 * i - 2))
-        if sf64_is_nan(d):
-            flags |= AX_POS
-        elif not is0(d):
-            flags |= AX_NEG if (d >> UInt64(63)) != UInt64(0) else AX_POS
-        var term = sf64_div(sf64_mul(d, sf64_add(ld64(f, Y + 2 * i), ld64(f, Y + 2 * i - 2))), two)
-        if sf64_is_nan(term):
-            flags |= AX_NAN
-        elif _is_inf(term):
-            flags |= AX_NINF if (term >> UInt64(63)) != UInt64(0) else AX_PINF
-        else:
-            flags |= _ff_step(hi, lo, term)
+        var d = dsub(ld64(f, X + 2 * i), ld64(f, X + 2 * i - 2))
+        flags |= tz_step_sign(d)
+        flags |= tz_add(tz_term(d, ld64(f, Y + 2 * i), ld64(f, Y + 2 * i - 2)), hi, lo)
     var S = p(q, 3) + AX_REC * t
     st64(f, S, hi)
     st64(f, S + 2, lo)
@@ -361,17 +336,8 @@ def ax_final_unit(t: Int, f: FP, q: IP):
     for c in range(C):
         var r = S + AX_REC * c
         flags |= ldi(f, r + 4)
-        flags |= _ff_step(hi, lo, ld64(f, r))
-        lo = sf64_add(lo, ld64(f, r + 2))
-    var v: UInt64
-    if (flags & AX_NAN) != 0 or ((flags & AX_PINF) != 0 and (flags & AX_NINF) != 0):
-        v = SF64_NAN
-    elif (flags & AX_PINF) != 0:
-        v = SF64_INF
-    elif (flags & AX_NINF) != 0:
-        v = SF64_INF | SF64_SIGN
-    else:
-        v = sf64_add(hi, lo)
+        flags |= tz_meet(hi, lo, ld64(f, r), ld64(f, r + 2))
+    var v = tz_value(hi, lo, flags)
     if (flags & AX_NEG) != 0 and (flags & AX_POS) == 0 and not sf64_is_nan(v):
         v = sf64_neg(v)
     var OUT = p(q, 2)

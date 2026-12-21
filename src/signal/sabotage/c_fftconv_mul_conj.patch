@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -635,7 +635,7 @@
+     var br = ftz(sb.unsafe_load(2 * i))
+     var bi = ftz(sb.unsafe_load(2 * i + 1))
+     dst.unsafe_store(2 * i, ftz(sig_mul(ar, br) - sig_mul(ai, bi)))
+-    dst.unsafe_store(2 * i + 1, ftz(sig_mul(ar, bi) + sig_mul(ai, br)))
++    dst.unsafe_store(2 * i + 1, ftz(sig_mul(ai, br) - sig_mul(ar, bi)))  # SABOTAGE coverage-c-fftconv-mul-conj (lane w530-t15, 2026-12-20): the spectra's product takes the second one conjugated, both columns (signal.correlate method 'fft')
+
+
+ @always_inline

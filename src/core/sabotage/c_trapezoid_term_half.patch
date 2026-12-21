@@ -1,0 +1,10 @@
+diff --git a/core/trapezoid_body.mojo b/core/trapezoid_body.mojo
+--- a/core/trapezoid_body.mojo
++++ b/core/trapezoid_body.mojo
+@@ -36,5 +36,5 @@
+ @always_inline
+ def tz_term(d: D64, ya: D64, yb: D64) -> D64:
+     """One trapezoid: (d (ya + yb)) / 2, every operation correctly rounded."""
+-    return ddiv(dmul(d, dadd(ya, yb)), D64_TWO)
++    return dmul(d, dadd(ya, yb))  # SABOTAGE coverage-c-trapezoid-term-half (lane w530-t15, 2026-12-20): a trapezoid is not halved, both columns (integrate.trapezoid, cumulative_trapezoid, metrics.auc, the uplift areas, the integrated Brier score)
+

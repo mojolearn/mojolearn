@@ -2,7 +2,7 @@
 \name{random_forest_classifier}
 \alias{random_forest_classifier}
 \title{Random forest classifier with cuML's defaults}
-\description{Random forest classifier with cuML's defaults. The estimator RandomForestClassifier of the mojolearn core. Positions count from 1 as R counts: _left_child, leaves.}
+\description{Random forest classifier with cuML's defaults. The estimator RandomForestClassifier of the mojolearn core. Positions count from 1 as R counts: _left_child, indices, leaves.}
 \usage{
 random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth = NULL,
     min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0,
@@ -47,9 +47,10 @@ random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth 
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Arguments: \code{feature_importances}: Also compute `feature_importances_` during this fit (default FALSE).}
 \item{\code{predict_proba()}}{Class probabilities of each row, the mean of the trees' leaf class fractions, float64 as scikit-learn's. The mean is computed in float32, in a fixed order, so that every device returns the same bits, and returned widened to float64; it agrees with scikit-learn's float64 mean to float32 rounding.}
 \item{\code{apply()}}{The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit.}
+\item{\code{decision_path()}}{The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit. Returns: \code{indptr}: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values). \code{indices}: The node columns each row passes, row after row. \code{n_nodes_ptr}: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values).}
+\item{\code{predict_log_proba()}}{The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit.}
 \item{\code{staged_predict()}}{The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Returns: \code{staged}: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.}
 \item{\code{predict_with_leaves()}}{The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Returns: \code{prediction}: Ordered raw mean scores (undecoded class votes). \code{leaves}: Leaf node indices, rows x trees, as `apply` returns them.}
 }

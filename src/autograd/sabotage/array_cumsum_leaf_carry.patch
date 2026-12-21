@@ -1,0 +1,12 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -739,7 +739,7 @@ def op_imp_scan_final(t: Int, a: Args):
+         return
+     var b = j // IMP_SCAN_LEAF
+     var s = _leaf_sum(a.p0, o, b * IMP_SCAN_LEAF, j, q, L, I, a.i3)
+-    if a.i5 == 1 and b > 0:
++    if a.i5 == 1 and b > 1:  # SABOTAGE coverage-array-cumsum-leaf-carry (lane w530-t20): the second block of 64 drops the first block's total, both columns
+         var nb = (L + IMP_SCAN_LEAF - 1) // IMP_SCAN_LEAF
+         s = add(ld(a.p2, (o * nb + b - 1) * I + q), s)
+     st(a.p1, t, s)

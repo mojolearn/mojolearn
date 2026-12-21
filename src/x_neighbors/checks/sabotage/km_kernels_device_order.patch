@@ -1,8 +1,8 @@
 diff --git a/kernel_methods/checks/kernel_matrix.mojo b/kernel_methods/checks/kernel_matrix.mojo
-index d69effde54..c38d7d38c7 100644
+index bdce060fc6..89ac5246e9 100644
 --- a/kernel_methods/checks/kernel_matrix.mojo
 +++ b/kernel_methods/checks/kernel_matrix.mojo
-@@ -539,7 +539,20 @@ def chi2_cell_kernel(
+@@ -537,7 +537,20 @@ def chi2_cell_kernel(
          return
      var i = t // n
      var j = t - i * n
@@ -23,13 +23,22 @@ index d69effde54..c38d7d38c7 100644
 +        out_k.unsafe_store(t, -acc)
  
  
+ def km_cosine_cell_kernel(
+@@ -567,7 +580,7 @@ def km_cosine_cell_kernel(
+     var j = t - i * n
+     if sym_in != Int32(0) and j < i:
+         return
+-    var v = cosine_similarity_rows(a, i * k, b, j * k, k)
++    var v = ftz(cosine_similarity_rows(a, i * k, b, j * k, k) * Float32(1.0000001))  # SABOTAGE device-only (recut by lane w530-t4): each cosine cell one ulp high
+     output.unsafe_store(t, v)
+     if sym_in != Int32(0) and j != i:
+         output.unsafe_store(j * n + i, v)
+@@ -591,7 +604,7 @@ def cosine_epilogue_kernel(
+         return
+     var i = t // cols
+     var j = t - i * cols
+-    inout_k.unsafe_store(t, cosine_similarity_roots(inout_k.unsafe_load(t), norm_a.unsafe_load(i), norm_b.unsafe_load(j)))
++    inout_k.unsafe_store(t, ftz(cosine_similarity_roots(inout_k.unsafe_load(t), norm_a.unsafe_load(i), norm_b.unsafe_load(j)) * Float32(1.0000001)))  # SABOTAGE device-only (recut by lane w530-t4, audit w530-t4a): each cosine cell one ulp high
+
+
  def cosine_rows_kernel(
-@@ -563,7 +576,7 @@ def cosine_rows_kernel(
-     if q == Float32(0.0):
-         dst.unsafe_store(t, v)
-     else:
--        dst.unsafe_store(t, ftz(identical_div(v, ftz(identical_sqrt(q)))))
-+        dst.unsafe_store(t, ftz(identical_div(v, ftz(identical_sqrt(q) * Float32(1.0000001)))))  # SABOTAGE device-only: each norm one ulp high
- 
- 
- # ===========================================================================

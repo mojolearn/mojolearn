@@ -1,12 +1,11 @@
 diff --git a/survival/metrics.mojo b/survival/metrics.mojo
 --- a/survival/metrics.mojo
 +++ b/survival/metrics.mojo
-@@ -330,7 +330,7 @@
- @always_inline
- def trapezoid_term_body(k: Int, y: WP64, x: WP64, dst: WP64):
-     """Term k of NumPy's trapz(y, x): (x_k - x_(k-1)) (y_k + y_(k-1)) / 2 (0 for k = 0); summed in the fixed order."""
+@@ -369,6 +369,6 @@
+     The term is core/trapezoid_body.mojo `tz_term`, scipy.integrate.trapezoid's (lane w530-t15 folded the copy here,
+     which halved the sum before the product: the same word except where a product underflows or overflows)."""
 -    if k == 0:
 +    if k <= 1:  # SABOTAGE faults-survival-trapezoid-first (lane faults, 2026-12-06): the first interval's trapezoid is dropped, both columns (integrated_brier_score)
          dst[0] = W_ZERO
          return
-     dst[k] = wmul(wsub(x[k], x[k - 1]), wmul(W_HALF, wadd(y[k], y[k - 1])))
+     dst[k] = tz_term(wsub(x[k], x[k - 1]), y[k], y[k - 1])

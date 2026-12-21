@@ -35,6 +35,21 @@ test_that("neighbors_graph", {
   check(last_record(), list(list("function neighbors_graph", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value n_neighbors", c("kind=INT", "integer=2")), list("value method", c("kind=TEXT", "text=ivf")), list("value set_op_mix_ratio", c("kind=FLOAT", "number=0.5"))))
 })
 
+test_that("quantile", {
+  mojolearn:::quantile_(a = typed_array(1, 0), q = typed_array(1, 10), overwrite_input = TRUE, method = "inverted_cdf")
+  check(last_record(), list(list("function quantile", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array q", c("rank=1", "shape=3", "sum=36")), list("value overwrite_input", c("kind=BOOL", "number=1")), list("value method", c("kind=TEXT", "text=inverted_cdf"))))
+})
+
+test_that("median", {
+  mojolearn:::median_(a = typed_array(1, 0), overwrite_input = TRUE)
+  check(last_record(), list(list("function median", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("value overwrite_input", c("kind=BOOL", "number=1"))))
+})
+
+test_that("cumsum", {
+  mojolearn:::cumsum_(a = typed_array(1, 0), axis = 2L, dtype = "float32")
+  check(last_record(), list(list("function cumsum", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("value axis", c("kind=INT", "integer=2")), list("value dtype", c("kind=TEXT", "text=float32"))))
+})
+
 test_that("astro.quaternion_multiply", {
   mojolearn:::astro$quaternion_multiply(p = typed_array(1, 0), q = typed_array(1, 10), scalar_first = TRUE)
   check(last_record(), list(list("function astro.quaternion_multiply", character(0)), list("array p", c("rank=1", "shape=3", "sum=6")), list("array q", c("rank=1", "shape=3", "sum=36")), list("value scalar_first", c("kind=BOOL", "number=1"))))
@@ -43,11 +58,6 @@ test_that("astro.quaternion_multiply", {
 test_that("astro.quaternion_slerp", {
   mojolearn:::astro$quaternion_slerp(q0 = typed_array(1, 0), q1 = typed_array(1, 10), t = typed_array(1, 20), scalar_first = TRUE)
   check(last_record(), list(list("function astro.quaternion_slerp", character(0)), list("array q0", c("rank=1", "shape=3", "sum=6")), list("array q1", c("rank=1", "shape=3", "sum=36")), list("array t", c("rank=1", "shape=3", "sum=66")), list("value scalar_first", c("kind=BOOL", "number=1"))))
-})
-
-test_that("astro.quaternion_to_matrix", {
-  mojolearn:::astro$quaternion_to_matrix(q = typed_array(1, 0), scalar_first = TRUE)
-  check(last_record(), list(list("function astro.quaternion_to_matrix", character(0)), list("array q", c("rank=1", "shape=3", "sum=6")), list("value scalar_first", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.quaternion_to_euler", {
@@ -338,16 +348,6 @@ test_that("ensemble.catboost_auto_learning_rate", {
 test_that("feature_selection.mutual_info_classif", {
   mojolearn:::feature_selection$mutual_info_classif(X = typed_array(2, 0), y = typed_array(1, 10), copy = FALSE, n_jobs = 2L)
   check(last_record(), list(list("function feature_selection.mutual_info_classif", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array y", c("rank=1", "shape=3", "sum=36")), list("value copy", c("kind=BOOL", "number=0")), list("value n_jobs", c("kind=INT", "integer=2"))))
-})
-
-test_that("fft.fft", {
-  mojolearn:::fft_fns$fft(a = typed_array(1, 0), out = typed_array(1, 10), n = 2L, norm = "backward", pairs = TRUE)
-  check(last_record(), list(list("function fft.fft", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=36")), list("value n", c("kind=INT", "integer=2")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
-})
-
-test_that("fft.fftn", {
-  mojolearn:::fft_fns$fftn(a = typed_array(1, 0), out = typed_array(1, 10), norm = "backward", pairs = TRUE)
-  check(last_record(), list(list("function fft.fftn", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array out", c("rank=1", "shape=3", "sum=36")), list("value norm", c("kind=TEXT", "text=backward")), list("value pairs", c("kind=BOOL", "number=1"))))
 })
 
 test_that("IVFPQIndex", {

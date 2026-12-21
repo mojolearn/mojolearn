@@ -83,7 +83,9 @@ from checks.numerics import (
     identical_tanh,
 )
 from core.host_simd_identical import expf_v, ftz_v
-from kernel_methods.epilogue_cells import poly_epilogue_cell, tanh_epilogue_cell
+from kernel_methods.kernel_cells import (  # the one pairwise kernel body (lane w530-t4)
+    poly_epilogue_cell, tanh_epilogue_cell, exp_kernel_cell, poly_epilogue_cell_v, tanh_epilogue_cell_v, exp_kernel_cell_v,
+)
 from core.host_predict_threads import HostF32Ptr, host_grain_cap, host_predict_chunk, host_predict_task_count
 from svm.impl.grid_fold import FOLD_TPB, fold_blocks
 from svm.impl.smosolver import fold_order_for_host, hash_f32_list
@@ -376,6 +378,10 @@ def _kernel_cell[
         _flush[dt](_flush[dt](norm_a[ia]) + _flush[dt](norm_b[ib]))
         - _flush[dt](Scalar[dt](2) * _flush[dt](dot))
     )
+    # the expanded squared distance (their association), then the exponential epilogue: float32 calls the one
+    # pairwise kernel body (`exp_kernel_cell`, lane w530-t4); the float64 oracle keeps the same statements in float64
+    comptime if dt == DType.float32:
+        return rebind[Scalar[dt]](exp_kernel_cell[False](-Float32(kp.gamma), rebind[Float32](s)))
     var e = _flush[dt]((-gain) * s)
     return _flush[dt](_exp[dt](e))
 
@@ -438,31 +444,20 @@ def _kernel_cells_v(
         dot = ftz_v[SMO_W](parts.unsafe_load[width=SMO_W](0))
     if kp.kernel == KERNEL_LINEAR:
         return dot
+    # the epilogues lane by lane: the one pairwise kernel body's host twins (kernel_methods/kernel_cells.mojo; lane
+    # w530-t4: the statements this block spelled inline, no bit moves)
     if kp.kernel == KERNEL_POLYNOMIAL:
-        var t = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
-            SmoVF(Float32(kp.gamma)), ftz_v[SMO_W](dot), SmoVF(Float32(kp.coef0))
-        ))
-        var acc = SmoVF(1.0)
-        for _ in range(kp.degree):
-            acc = ftz_v[SMO_W](acc * t)
+        var acc = poly_epilogue_cell_v[SMO_W](dot, Float32(kp.gamma), Float32(kp.coef0), kp.degree)
         comptime if SMO_ORACLE_HOST_SABOTAGE:
             acc = ftz_v[SMO_W](acc + SmoVF(0.5))
         return acc
     if kp.kernel == KERNEL_TANH:
-        var t = ftz_v[SMO_W](identical_mul_add_simd[SMO_W](
-            SmoVF(Float32(kp.gamma)), ftz_v[SMO_W](dot), SmoVF(Float32(kp.coef0))
-        ))
-        var out = t
-        comptime for l in range(SMO_W):
-            out[l] = ftz(identical_tanh(t[l]))
-        return out
-    var gain = Float32(kp.gamma)
+        return tanh_epilogue_cell_v[SMO_W](dot, Float32(kp.gamma), Float32(kp.coef0))
     var s = ftz_v[SMO_W](
         ftz_v[SMO_W](SmoVF(ftz(na)) + ftz_v[SMO_W](nb))
         - ftz_v[SMO_W](SmoVF(2.0) * ftz_v[SMO_W](dot))
     )
-    var e = ftz_v[SMO_W](SmoVF(-gain) * s)
-    return ftz_v[SMO_W](expf_v[SMO_W](e))
+    return exp_kernel_cell_v[SMO_W](-Float32(kp.gamma), s)
 
 
 # ---------------------------------------------------------------------------
@@ -1525,25 +1520,22 @@ def smo_oracle_decision_into(
                                 ))
                         partials[t] = ftz(dot)
                     var kij = _fold_tree_inplace(partials, pcount)
+                    # the epilogues are the one pairwise kernel body's (kernel_methods/kernel_cells.mojo; lane w530-t4:
+                    # the same statements this loop spelled inline, no bit moves)
                     if kp.kernel == KERNEL_POLYNOMIAL:
-                        var pv = ftz(identical_mul_add(
-                            Float32(kp.gamma), ftz(kij), Float32(kp.coef0)
-                        ))
-                        kij = Float32(1.0)
-                        for _ in range(kp.degree):
-                            kij = ftz(identical_mul(kij, pv))
+                        kij = poly_epilogue_cell(kij, Float32(kp.gamma), Float32(kp.coef0), kp.degree)
                         comptime if SMO_ORACLE_HOST_SABOTAGE:
                             kij = ftz(kij + Float32(0.5))
                     elif kp.kernel == KERNEL_TANH:
-                        kij = ftz(identical_tanh(ftz(identical_mul_add(
-                            Float32(kp.gamma), ftz(kij), Float32(kp.coef0)
-                        ))))
+                        kij = tanh_epilogue_cell(kij, Float32(kp.gamma), Float32(kp.coef0))
                     elif kp.kernel == KERNEL_RBF:
+                        # the expanded squared distance over the GEMM-shaped dot (svm kernel_op's form), then the body's
+                        # exponential epilogue
                         var s = ftz(
                             ftz(ftz(qnp[i]) + ftz(snp[j]))
                             - ftz(Float32(2.0) * ftz(kij))
                         )
-                        kij = ftz(identical_exp(ftz((-Float32(kp.gamma)) * s)))
+                        kij = exp_kernel_cell[False](-Float32(kp.gamma), s)
                     acc = ftz(identical_mul_add(kij, dual.unsafe_load(j), acc))
                 comptime if SMO_ORACLE_HOST_SABOTAGE:
                     acc = ftz(acc + Float32(0.5))

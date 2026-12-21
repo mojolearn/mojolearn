@@ -46,6 +46,21 @@ DESIGN (get_window, firwin, butter / cheby1 / cheby2, lfilter_zi, sosfilt_zi; la
   as None, w19 / w20 = the two parameters' float64 bits; DS_WINDOW p3 = sym; DS_FIRWIN p3 = scale. DS_IIR: p0 = the
   order, p1 = btype, p2 = ftype, p3 = analog, w19 / w20 = rp / rs bits, w21 = the output form (IIR_*).
   DS_LFILTER_ZI: p0 = len(b), p1 = len(a). DS_SOSFILT_ZI: p0 = the sections.
+  (lane w530-t15) DS_ZPK2TF: x = z (p0 rows x p1 complex), p (p2 complex), k (p3 words); y = the flags, b, a
+  (signal/design_words.mojo zpk2tf_unit). DS_ZPK2SOS: x = z (p0 complex), p (p1 complex), k; p2 = the pairing
+  (ZP_*), p3 = analog; y = [n_sections, sos...]. DS_SOS2TF: x = sos (p0 sections); y = [len(b), len(a), b, a].
+DETREND (lane w530-t15; signal/sig_body.mojo detrend_*): x, y float32, n_out = n, nc = the pieces P, p0 = the type
+  (SIG_DETREND_CONSTANT / _LINEAR), p1 = T, the runs of a line; b = the pieces' centre and S (2 P float32 words);
+  a = the Int32 tables starts (P + 1 words) then runs (P + 1 words).
+CONV (convolve / correlate, method 'direct'): x = in1, w22 = in2 (float32), y = the output (n_out words), b = THE
+  GEOMETRY (Int64 words, sig_body.mojo's convolve note), nc = the rank (0 .. 8), n = in1's words, p1 = in2's words,
+  p0 = 1 for correlate (the kernel reversed). outer = inner = 1.
+FFTCONV (method 'fft'): as CONV (p0 1, correlate: in2 reversed on every axis, which in C order is its words reversed,
+  before its transform), p2 = 1 when the output is rounded (integer inputs); the FFT passes pad each axis to f.
+INTEGRATE (scipy.integrate; signal/integ_body.mojo): x = y's float64 words, y = the output (float64), outer / inner /
+  n the line geometry (n >= 0), nc = the kind (INTEG_*), p0 = 1 cumulative, p1 = 1 initial=0 (cumulative), p2 = 1 when
+  x is given (w22 = its float64 words), b = THE X GEOMETRY (Int64 words), w19 = dx's float64 bits, n_out the output
+  words.
 A job may hold several programs back to back (wavedec, waverec, wavelet packets, cwt over scales): RUN executes them
 in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the transform's levels or scales.
 """
@@ -71,6 +86,11 @@ comptime SIG_OP_PELT = 15
 comptime SIG_OP_BOCPD = 16
 #: a filter design (lane gpu-owed-2, 2026-12-02): signal/design_words.mojo's units on the call's column
 comptime SIG_OP_DESIGN = 17
+#: lane w530-t15: scipy.signal.detrend, convolve / correlate ('direct', 'fft'), scipy.integrate (module note)
+comptime SIG_OP_DETREND = 18
+comptime SIG_OP_CONV = 19
+comptime SIG_OP_FFTCONV = 20
+comptime SIG_OP_INTEGRATE = 21
 
 #: SIG_OP_DESIGN's kinds (word 11, `nc`)
 comptime DS_WINDOW = 1
@@ -78,6 +98,10 @@ comptime DS_FIRWIN = 2
 comptime DS_IIR = 3
 comptime DS_LFILTER_ZI = 4
 comptime DS_SOSFILT_ZI = 5
+#: lane w530-t15: the public conversions
+comptime DS_ZPK2TF = 6
+comptime DS_ZPK2SOS = 7
+comptime DS_SOS2TF = 8
 
 comptime SIG_STFT_COMPLEX = 0
 comptime SIG_STFT_PSD = 1
@@ -198,13 +222,28 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     p.w21 = _word(addr, 21)
     p.w22 = _word(addr, 22)
     p.w23 = _word(addr, 23)
-    if p.op < SIG_OP_FIR or p.op > SIG_OP_DESIGN:
+    if p.op < SIG_OP_FIR or p.op > SIG_OP_INTEGRATE:
         raise Error("RuntimeError: x_signal: unknown program")
     if p.op == SIG_OP_DESIGN:
         if (p.y == 0 or p.zf == 0 or p.n_out < 1 or p.n < 0 or (p.n > 0 and p.x == 0) or p.nc < DS_WINDOW
-                or p.nc > DS_SOSFILT_ZI or p.n_out > SIG_MAX_WORDS):
+                or p.nc > DS_SOS2TF or p.n_out > SIG_MAX_WORDS):
             raise Error("RuntimeError: x_signal: design program outside its shapes")
         return p^
+    # lane w530-t15: the convolutions and the integrals have their own shapes (rank 0 .. 8; an integral's axis may be
+    # empty), checked once here
+    if p.op == SIG_OP_CONV or p.op == SIG_OP_FFTCONV:
+        if (p.x == 0 or p.w22 == 0 or p.y == 0 or p.b == 0 or p.nc < 0 or p.nc > 8 or p.n < 1 or p.p1 < 1
+                or p.n_out < 1 or max(p.n, max(p.p1, p.n_out)) > SIG_MAX_WORDS):
+            raise Error("RuntimeError: x_signal: convolution program outside its shapes")
+        return p^
+    if p.op == SIG_OP_INTEGRATE:
+        if (p.y == 0 or p.b == 0 or p.outer < 1 or p.inner < 1 or p.n < 0 or (p.n > 0 and p.x == 0) or p.n_out < 1
+                or (p.p2 != 0 and p.w22 == 0) or p.nc < 0 or p.nc > 1
+                or p.lines() * max(p.n, 1) > SIG_MAX_WORDS or p.n_out > SIG_MAX_WORDS):
+            raise Error("RuntimeError: x_signal: integral program outside its shapes")
+        return p^
+    if p.op == SIG_OP_DETREND and (p.a == 0 or p.nc < 1 or p.p1 < p.nc or p.n_out != p.n):
+        raise Error("RuntimeError: x_signal: detrend program outside its shapes")
     var needs_b = p.op != SIG_OP_CUSUM and p.op != SIG_OP_PELT and p.op != SIG_OP_BOCPD
     if (p.x == 0 or p.y == 0 or (needs_b and p.b == 0) or p.outer < 1 or p.inner < 1 or p.n < 1 or p.n_out < 1
             or p.nc < 1):

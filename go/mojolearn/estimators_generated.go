@@ -5,6 +5,10 @@
 // The estimators of the Go adapter and the data its runtime (runtime.go) reads.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
 //
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
+//   AdaBoostClassifier.staged_score: Go runtime: takes y on a PREDICT call (the C call reads y for a score or a transform only)
+//   AdaBoostRegressor.staged_score: Go runtime: takes y on a PREDICT call (the C call reads y for a score or a transform only)
+//
 // NAMES: a generated method or accessor keeps the core's name (Pascal of Python's). The model's own methods
 // (Release, ToSavedState, IdentityDigest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so
 // that no core name meets them. Two core names of one type that give one Go name are told apart by the core
@@ -17,7 +21,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 842344588809537486
+const schemaHash int64 = 2352452353107771
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -6398,12 +6402,13 @@ var quadraticDiscriminantAnalysisInfo = &estimatorInfo{name: "QuadraticDiscrimin
 //
 // Make it with NewBaggingClassifier; its parameters are the fields of BaggingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBaggingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBaggingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBaggingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBaggingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type BaggingClassifier struct {
 	*Model
 	cloner[BaggingClassifier]
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
 	decider[*Matrix[float64]]
 	scorerXY
 	classesAttr
@@ -6428,7 +6433,7 @@ type BaggingClassifierParams struct {
 }
 
 func (e *BaggingClassifier) bind(m *Model) {
-	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, baggingClassifierDecisionFunctionMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, baggingClassifierPredictLogProbaMethod}, decider[*Matrix[float64]]{m, baggingClassifierDecisionFunctionMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewBaggingClassifier = newOf[BaggingClassifier, BaggingClassifierParams](baggingClassifierInfo)
@@ -6477,6 +6482,11 @@ func (e *BaggingClassifier) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
+// Estimator returns the fitted attribute estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *BaggingClassifier) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
 // EstimatorsFeatures returns the fitted attribute estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *BaggingClassifier) EstimatorsFeatures() (Output, error) {
 	return attributeNested(modelOf(e), "estimators_features_")
@@ -6489,10 +6499,11 @@ func (e *BaggingClassifier) EstimatorsSamples() (Output, error) {
 
 var baggingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var baggingClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
 var baggingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", params: paramsOf[BaggingClassifierParams], wrap: wrapAs[BaggingClassifier], fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierDecisionFunctionMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
+var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", params: paramsOf[BaggingClassifierParams], wrap: wrapAs[BaggingClassifier], fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierPredictLogProbaMethod, baggingClassifierDecisionFunctionMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimator_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
 
 // BaggingRegressor is A bagging ensemble of regressors.
 //
@@ -6573,6 +6584,11 @@ func (e *BaggingRegressor) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
+// Estimator returns the fitted attribute estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *BaggingRegressor) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
 // EstimatorsFeatures returns the fitted attribute estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *BaggingRegressor) EstimatorsFeatures() (Output, error) {
 	return attributeNested(modelOf(e), "estimators_features_")
@@ -6586,18 +6602,19 @@ func (e *BaggingRegressor) EstimatorsSamples() (Output, error) {
 var baggingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", params: paramsOf[BaggingRegressorParams], wrap: wrapAs[BaggingRegressor], fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod, baggingRegressorSetEstimatorsMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
+var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", params: paramsOf[BaggingRegressorParams], wrap: wrapAs[BaggingRegressor], fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod, baggingRegressorSetEstimatorsMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimator_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
 
 // AdaBoostClassifier is An AdaBoost classifier (SAMME).
 //
 // Make it with NewAdaBoostClassifier; its parameters are the fields of AdaBoostClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAdaBoostClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAdaBoostClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAdaBoostClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAdaBoostClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, DecisionFunction, PredictProba, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, DecisionFunction, PredictProba, PredictLogProba, StagedPredict, StagedPredictProba, StagedDecisionFunction, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AdaBoostClassifier struct {
 	*Model
 	cloner[AdaBoostClassifier]
 	decider[*Matrix[float64]]
 	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
 	predictor[Array]
 	scorerXY
 	classesAttr
@@ -6609,14 +6626,13 @@ type AdaBoostClassifierParams struct {
 	Estimator    Opt[Estimator] `ml:"estimator"`     // The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: None.
 	NEstimators  Opt[int]       `ml:"n_estimators"`  // Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Default: 50.
 	LearningRate Opt[float64]   `ml:"learning_rate"` // Shrinks each member's weight; must be > 0. Default: 1.0.
-	Algorithm    Opt[string]    `ml:"algorithm"`     // Only SAMME is supported; 'SAMME.R' raises NotImplementedError. Default: 'SAMME'.
 	RandomState  Opt[Value]     `ml:"random_state"`  // Seed for the members' seeds. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]    `ml:"numeric_mode"`  // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]    `ml:"device"`        // Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of 'gpu', 'cpu'. Default: None.
 }
 
 func (e *AdaBoostClassifier) bind(m *Model) {
-	*e = AdaBoostClassifier{m, cloner[AdaBoostClassifier]{m}, decider[*Matrix[float64]]{m, adaBoostClassifierDecisionFunctionMethod}, probaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictProbaMethod}, predictor[Array]{m, adaBoostClassifierPredictMethod}, scorerXY{m, adaBoostClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = AdaBoostClassifier{m, cloner[AdaBoostClassifier]{m}, decider[*Matrix[float64]]{m, adaBoostClassifierDecisionFunctionMethod}, probaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictLogProbaMethod}, predictor[Array]{m, adaBoostClassifierPredictMethod}, scorerXY{m, adaBoostClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewAdaBoostClassifier = newOf[AdaBoostClassifier, AdaBoostClassifierParams](adaBoostClassifierInfo)
@@ -6630,6 +6646,39 @@ var adaBoostClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 func (e *AdaBoostClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(adaBoostClassifierFitMethod, x, y, opts)
 	return err
+}
+
+var adaBoostClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 43, takesY: false, noX: false, result: false}
+
+// StagedPredict: The predicted class of each row of X after each boosting round: column s is the
+// class the first s + 1 kept rounds predict, of shape (n_samples, rounds kept). Raises
+// NotFittedError before fit.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostClassifier) StagedPredict(x Array, opts ...CallOption) (Array, error) {
+	return modelOf(e).call(adaBoostClassifierStagedPredictMethod, x, nil, opts)
+}
+
+var adaBoostClassifierStagedPredictProbaMethod = &methodInfo{name: "staged_predict_proba", op: opPredict, fitOutput: 0, query: 44, takesY: false, noX: false, result: false}
+
+// StagedPredictProba: The class probabilities of each row of X after each boosting round, float64
+// of shape (n_samples, rounds kept x n_classes): round s's probabilities are columns s n_classes to
+// (s + 1) n_classes - 1. Raises NotFittedError before fit.
+//
+// StagedPredictProba returns the Python method staged_predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostClassifier) StagedPredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(adaBoostClassifierStagedPredictProbaMethod, x, nil, opts))
+}
+
+var adaBoostClassifierStagedDecisionFunctionMethod = &methodInfo{name: "staged_decision_function", op: opPredict, fitOutput: 0, query: 45, takesY: false, noX: false, result: false}
+
+// StagedDecisionFunction: The decision scores of each row of X after each boosting round, float64
+// of shape (n_samples, rounds kept x k), k 1 for two classes and n_classes for more: round s's
+// scores are columns s k to (s + 1) k - 1. Raises NotFittedError before fit.
+//
+// StagedDecisionFunction returns the Python method staged_decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostClassifier) StagedDecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(adaBoostClassifierStagedDecisionFunctionMethod, x, nil, opts))
 }
 
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
@@ -6647,18 +6696,29 @@ func (e *AdaBoostClassifier) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
+// Estimator returns the fitted attribute estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *AdaBoostClassifier) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights.
+func (e *AdaBoostClassifier) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "feature_importances_")
+}
+
 var adaBoostClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var adaBoostClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
 var adaBoostClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", params: paramsOf[AdaBoostClassifierParams], wrap: wrapAs[AdaBoostClassifier], fit: adaBoostClassifierFitMethod, methods: []*methodInfo{adaBoostClassifierFitMethod, adaBoostClassifierDecisionFunctionMethod, adaBoostClassifierPredictProbaMethod, adaBoostClassifierPredictMethod, adaBoostClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "fit_loop_"}}
+var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", params: paramsOf[AdaBoostClassifierParams], wrap: wrapAs[AdaBoostClassifier], fit: adaBoostClassifierFitMethod, methods: []*methodInfo{adaBoostClassifierFitMethod, adaBoostClassifierDecisionFunctionMethod, adaBoostClassifierPredictProbaMethod, adaBoostClassifierPredictLogProbaMethod, adaBoostClassifierStagedPredictMethod, adaBoostClassifierStagedPredictProbaMethod, adaBoostClassifierStagedDecisionFunctionMethod, adaBoostClassifierPredictMethod, adaBoostClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
 
 // AdaBoostRegressor is An AdaBoost regressor (AdaBoost.R2).
 //
 // Make it with NewAdaBoostRegressor; its parameters are the fields of AdaBoostRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAdaBoostRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAdaBoostRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAdaBoostRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAdaBoostRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, StagedPredict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AdaBoostRegressor struct {
 	*Model
 	cloner[AdaBoostRegressor]
@@ -6694,6 +6754,17 @@ func (e *AdaBoostRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+var adaBoostRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 43, takesY: false, noX: false, result: false}
+
+// StagedPredict: The prediction of each row of X after each boosting round: column s is the
+// weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises
+// NotFittedError before fit.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(adaBoostRegressorStagedPredictMethod, x, nil, opts))
+}
+
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *AdaBoostRegressor) EstimatorWeights() (Output, error) {
 	return attributeNested(modelOf(e), "estimator_weights_")
@@ -6709,10 +6780,20 @@ func (e *AdaBoostRegressor) Estimators() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimators_")
 }
 
+// Estimator returns the fitted attribute estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *AdaBoostRegressor) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights.
+func (e *AdaBoostRegressor) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "feature_importances_")
+}
+
 var adaBoostRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: paramsOf[AdaBoostRegressorParams], wrap: wrapAs[AdaBoostRegressor], fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "fit_loop_"}}
+var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: paramsOf[AdaBoostRegressorParams], wrap: wrapAs[AdaBoostRegressor], fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorStagedPredictMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
 
 // GridSearchCV is Exhaustive search over a parameter grid by cross-validation.
 //
@@ -8476,12 +8557,13 @@ var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", params: pa
 //
 // Make it with NewExtraTreesClassifier; its parameters are the fields of ExtraTreesClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreesClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreesClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreesClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreesClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-extratrees-1.
 //
-// The X of Fit, Predict, PredictProba, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExtraTreesClassifier struct {
 	*Model
 	cloner[ExtraTreesClassifier]
 	predictor[Array]
 	scorerXY
+	nOutputsScalar[int64]
 	nFeaturesInScalar[int64]
 	fitLoopAttr
 	classesAttr
@@ -8497,7 +8579,7 @@ type ExtraTreesClassifierParams struct {
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // scikit-learn's best-first growth: an int (at least 2) grows each tree to at most that many leaves, best impurity decrease first; None keeps depth-wise growth. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Minimum impurity decrease required to split. Default: 0.0.
 	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Sample rows with replacement for each tree. Default: False.
-	OobScore              Opt[bool]    `ml:"oob_score"`                // Only False is accepted; out-of-bag scoring is not implemented. Default: False.
+	OobScore              Opt[bool]    `ml:"oob_score"`                // Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`. Default: False.
 	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
@@ -8514,7 +8596,7 @@ type ExtraTreesClassifierParams struct {
 }
 
 func (e *ExtraTreesClassifier) bind(m *Model) {
-	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}}
+	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}}
 }
 
 var NewExtraTreesClassifier = newOf[ExtraTreesClassifier, ExtraTreesClassifierParams](extraTreesClassifierInfo)
@@ -8556,6 +8638,40 @@ var extraTreesClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, 
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(extraTreesClassifierApplyMethod, x, nil, opts))
+}
+
+var extraTreesClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in every tree: scikit-learn's indicator
+// matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`,
+// where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node columns each row passes, row after row.
+//   - n_nodes_ptr: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators +
+//     1 values).
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices, n_nodes_ptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreesClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(extraTreesClassifierDecisionPathMethod, x, nil, opts)
+}
+
+var extraTreesClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 91, takesY: false, noX: false, result: false}
+
+// PredictLogProba: The natural logarithm of predict_proba(X), float64 of the same shape; -inf where
+// a probability is exactly 0. Raises before fit.
+//
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictLogProbaOutputs`, which answers one array per output.
+func (e *ExtraTreesClassifier) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(extraTreesClassifierPredictLogProbaMethod, x, nil, opts))
+}
+
+// PredictLogProbaOutputs returns the Python method predict_log_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *ExtraTreesClassifier) PredictLogProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), extraTreesClassifierPredictLogProbaMethod, x, opts)
 }
 
 var extraTreesClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
@@ -8601,6 +8717,16 @@ func (e *ExtraTreesClassifier) PredictWithLeaves(x Array, opts ...CallOption) (r
 	return
 }
 
+// OobScore returns the fitted attribute oob_score_: Out-of-bag accuracy; present when `oob_score=True`.
+func (e *ExtraTreesClassifier) OobScore() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "oob_score_")
+}
+
+// OobDecisionFunction returns the fitted attribute oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+func (e *ExtraTreesClassifier) OobDecisionFunction() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "oob_decision_function_")
+}
+
 // NTrees returns the fitted attribute n_trees: Number of trees in the model.
 func (e *ExtraTreesClassifier) NTrees() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_trees")
@@ -8641,6 +8767,16 @@ func (e *ExtraTreesClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeClassifier with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeClassifier) per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *ExtraTreesClassifier) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted forest: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest.
+func (e *ExtraTreesClassifier) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "feature_importances_")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *ExtraTreesClassifier) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -8659,18 +8795,19 @@ func (e *ExtraTreesClassifier) NClassesPerOutput() ([]int64, error) {
 var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
+var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: paramsOf[ExtraTreesClassifierParams], wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierDecisionPathMethod, extraTreesClassifierPredictLogProbaMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"oob_score_", "oob_decision_function_", "n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "feature_importances_", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
 
 // ExtraTreesRegressor is Extra-trees regressor with scikit-learn's defaults.
 //
 // Make it with NewExtraTreesRegressor; its parameters are the fields of ExtraTreesRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreesRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreesRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreesRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreesRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-extratrees-1.
 //
-// The X of Fit, Predict, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExtraTreesRegressor struct {
 	*Model
 	cloner[ExtraTreesRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nOutputsScalar[int64]
 	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
@@ -8685,7 +8822,7 @@ type ExtraTreesRegressorParams struct {
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // scikit-learn's best-first growth: an int (at least 2) grows each tree to at most that many leaves, best impurity decrease first; None keeps depth-wise growth. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Minimum impurity decrease required to split. Default: 0.0.
 	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Sample rows with replacement for each tree. Default: False.
-	OobScore              Opt[bool]    `ml:"oob_score"`                // Only False is accepted; out-of-bag scoring is not implemented. Default: False.
+	OobScore              Opt[bool]    `ml:"oob_score"`                // Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`. Default: False.
 	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
@@ -8701,7 +8838,7 @@ type ExtraTreesRegressorParams struct {
 }
 
 func (e *ExtraTreesRegressor) bind(m *Model) {
-	*e = ExtraTreesRegressor{m, cloner[ExtraTreesRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreesRegressorPredictMethod}, scorerXY{m, extraTreesRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = ExtraTreesRegressor{m, cloner[ExtraTreesRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreesRegressorPredictMethod}, scorerXY{m, extraTreesRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewExtraTreesRegressor = newOf[ExtraTreesRegressor, ExtraTreesRegressorParams](extraTreesRegressorInfo)
@@ -8726,6 +8863,25 @@ var extraTreesRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, f
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(extraTreesRegressorApplyMethod, x, nil, opts))
+}
+
+var extraTreesRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in every tree: scikit-learn's indicator
+// matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`,
+// where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node columns each row passes, row after row.
+//   - n_nodes_ptr: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators +
+//     1 values).
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices, n_nodes_ptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreesRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(extraTreesRegressorDecisionPathMethod, x, nil, opts)
 }
 
 var extraTreesRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
@@ -8771,6 +8927,16 @@ func (e *ExtraTreesRegressor) PredictWithLeaves(x Array, opts ...CallOption) (r0
 	return
 }
 
+// OobScore returns the fitted attribute oob_score_: Out-of-bag R^2; present when `oob_score=True`.
+func (e *ExtraTreesRegressor) OobScore() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "oob_score_")
+}
+
+// OobPrediction returns the fitted attribute oob_prediction_: Out-of-bag predictions, float64; present when `oob_score=True`.
+func (e *ExtraTreesRegressor) OobPrediction() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "oob_prediction_")
+}
+
 // NTrees returns the fitted attribute n_trees: Number of trees in the model.
 func (e *ExtraTreesRegressor) NTrees() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_trees")
@@ -8811,6 +8977,16 @@ func (e *ExtraTreesRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeRegressor) per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *ExtraTreesRegressor) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted forest: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest.
+func (e *ExtraTreesRegressor) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "feature_importances_")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *ExtraTreesRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
@@ -8819,7 +8995,7 @@ func (e *ExtraTreesRegressor) InferenceEngine() (string, error) {
 var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_"}}
+var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", params: paramsOf[ExtraTreesRegressorParams], wrap: wrapAs[ExtraTreesRegressor], fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorDecisionPathMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"oob_score_", "oob_prediction_", "n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "feature_importances_", "n_features_in_", "fit_loop_", "inference_engine_"}}
 
 // RealSHT is Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
 //
@@ -11033,12 +11209,13 @@ var prophetForecasterInfo = &estimatorInfo{name: "ProphetForecaster", params: pa
 //
 // Make it with NewRandomForestClassifier; its parameters are the fields of RandomForestClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
-// The X of Fit, Predict, PredictProba, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomForestClassifier struct {
 	*Model
 	cloner[RandomForestClassifier]
 	predictor[Array]
 	scorerXY
+	nOutputsScalar[int64]
 	fitLoopAttr
 	nFeaturesInScalar[int64]
 	classesAttr
@@ -11073,12 +11250,9 @@ type RandomForestClassifierParams struct {
 	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
-type RandomForestClassifierFitArgs struct {
-	FeatureImportances Opt[bool] `ml:"feature_importances"` // Also compute `feature_importances_` during this fit. Default: False.
-}
 
 func (e *RandomForestClassifier) bind(m *Model) {
-	*e = RandomForestClassifier{m, cloner[RandomForestClassifier]{m}, predictor[Array]{m, randomForestClassifierPredictMethod}, scorerXY{m, randomForestClassifierScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
+	*e = RandomForestClassifier{m, cloner[RandomForestClassifier]{m}, predictor[Array]{m, randomForestClassifierPredictMethod}, scorerXY{m, randomForestClassifierScoreMethod}, nOutputsScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewRandomForestClassifier = newOf[RandomForestClassifier, RandomForestClassifierParams](randomForestClassifierInfo)
@@ -11086,12 +11260,9 @@ var RestoreRandomForestClassifier = restoreOf[RandomForestClassifier](randomFore
 var LoadRandomForestClassifier = loadOf[RandomForestClassifier](randomForestClassifierInfo)
 var LoadRandomForestClassifierFile = loadFileOf[RandomForestClassifier](randomForestClassifierInfo)
 
-var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomForestClassifierFitArgs]}
+var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Keyword options (Keyword(name, value)):
-//   - feature_importances: Also compute `feature_importances_` during this fit (default False).
-//
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(RandomForestClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(randomForestClassifierFitMethod, x, y, opts)
 	return err
@@ -11123,6 +11294,40 @@ var randomForestClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(randomForestClassifierApplyMethod, x, nil, opts))
+}
+
+var randomForestClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in every tree: scikit-learn's indicator
+// matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`,
+// where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node columns each row passes, row after row.
+//   - n_nodes_ptr: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators +
+//     1 values).
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices, n_nodes_ptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomForestClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomForestClassifierDecisionPathMethod, x, nil, opts)
+}
+
+var randomForestClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 91, takesY: false, noX: false, result: false}
+
+// PredictLogProba: The natural logarithm of predict_proba(X), float64 of the same shape; -inf where
+// a probability is exactly 0. Raises before fit.
+//
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictLogProbaOutputs`, which answers one array per output.
+func (e *RandomForestClassifier) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(randomForestClassifierPredictLogProbaMethod, x, nil, opts))
+}
+
+// PredictLogProbaOutputs returns the Python method predict_log_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *RandomForestClassifier) PredictLogProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), randomForestClassifierPredictLogProbaMethod, x, opts)
 }
 
 var randomForestClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
@@ -11208,12 +11413,17 @@ func (e *RandomForestClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *RandomForestClassifier) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *RandomForestClassifier) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
 }
 
-// FeatureImportances returns the fitted attribute feature_importances_: Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted forest, float32: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest.
 func (e *RandomForestClassifier) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
 }
@@ -11241,18 +11451,19 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
+var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", params: paramsOf[RandomForestClassifierParams], wrap: wrapAs[RandomForestClassifier], fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierDecisionPathMethod, randomForestClassifierPredictLogProbaMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
 // Make it with NewRandomForestRegressor; its parameters are the fields of RandomForestRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
-// The X of Fit, Predict, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomForestRegressor struct {
 	*Model
 	cloner[RandomForestRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nOutputsScalar[int64]
 	fitLoopAttr
 	nFeaturesInScalar[int64]
 }
@@ -11285,12 +11496,9 @@ type RandomForestRegressorParams struct {
 	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 	TreesPerShard         Opt[int]     `ml:"trees_per_shard"`          // With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1. Default: None.
 }
-type RandomForestRegressorFitArgs struct {
-	FeatureImportances Opt[bool] `ml:"feature_importances"` // Also compute `feature_importances_` during this fit. Default: False.
-}
 
 func (e *RandomForestRegressor) bind(m *Model) {
-	*e = RandomForestRegressor{m, cloner[RandomForestRegressor]{m}, predictor[*Matrix[float32]]{m, randomForestRegressorPredictMethod}, scorerXY{m, randomForestRegressorScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = RandomForestRegressor{m, cloner[RandomForestRegressor]{m}, predictor[*Matrix[float32]]{m, randomForestRegressorPredictMethod}, scorerXY{m, randomForestRegressorScoreMethod}, nOutputsScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRandomForestRegressor = newOf[RandomForestRegressor, RandomForestRegressorParams](randomForestRegressorInfo)
@@ -11298,12 +11506,9 @@ var RestoreRandomForestRegressor = restoreOf[RandomForestRegressor](randomForest
 var LoadRandomForestRegressor = loadOf[RandomForestRegressor](randomForestRegressorInfo)
 var LoadRandomForestRegressorFile = loadFileOf[RandomForestRegressor](randomForestRegressorInfo)
 
-var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomForestRegressorFitArgs]}
+var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Keyword options (Keyword(name, value)):
-//   - feature_importances: Also compute `feature_importances_` during this fit (default False).
-//
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(RandomForestRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(randomForestRegressorFitMethod, x, y, opts)
 	return err
@@ -11318,6 +11523,25 @@ var randomForestRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict,
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(randomForestRegressorApplyMethod, x, nil, opts))
+}
+
+var randomForestRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in every tree: scikit-learn's indicator
+// matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`,
+// where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node columns each row passes, row after row.
+//   - n_nodes_ptr: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators +
+//     1 values).
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices, n_nodes_ptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomForestRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomForestRegressorDecisionPathMethod, x, nil, opts)
 }
 
 var randomForestRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
@@ -11403,12 +11627,17 @@ func (e *RandomForestRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *RandomForestRegressor) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *RandomForestRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
 }
 
-// FeatureImportances returns the fitted attribute feature_importances_: Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted forest, float32: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest.
 func (e *RandomForestRegressor) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
 }
@@ -11426,7 +11655,7 @@ func (e *RandomForestRegressor) OobPrediction() (*Matrix[float64], error) {
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", params: paramsOf[RandomForestRegressorParams], wrap: wrapAs[RandomForestRegressor], fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorDecisionPathMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"n_trees", "model_sha256", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
 
 // GradientBoosting is Gradient-boosted decision trees with CatBoost's GPU defaults.
 //
@@ -11480,7 +11709,7 @@ type GradientBoostingParams struct {
 	MaxLeaves                  Opt[int]     `ml:"max_leaves"`                    // The Lossguide leaf budget (CatBoost's default 31, cap 65536). Default: None.
 	MinDataInLeaf              Opt[int]     `ml:"min_data_in_leaf"`              // A leaf with at most this many rows is terminal. Default: 1.
 	MinSplitGain               Opt[float64] `ml:"min_split_gain"`                // Strict lower bound on a split's improvement in the selected score. Default: None.
-	MinChildHessian            Opt[float64] `ml:"min_child_hessian"`             // Minimum weighted Hessian sum in each candidate child. Default: None.
+	MinChildHessian            Opt[float64] `ml:"min_child_hessian"`             // Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only. Default: None.
 	FeatureFraction            Opt[float64] `ml:"feature_fraction"`              // Per-tree numeric feature subsampling in (0, 1]. Default: 1.0.
 	FeatureBorderType          Opt[string]  `ml:"feature_border_type"`           // How numeric borders are chosen. One of 'GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'. Default: 'GreedyLogSum'.
 	BoostingType               Opt[string]  `ml:"boosting_type"`                 // None under SymmetricTree is CatBoost's data-dependent GPU default. One of 'Plain', 'Ordered'. Default: None.
@@ -11644,16 +11873,17 @@ var gradientBoostingPredictProbaMethod = &methodInfo{name: "predict_proba", op: 
 
 var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", params: paramsOf[GradientBoostingParams], wrap: wrapAs[GradientBoosting], fit: gradientBoostingFitMethod, methods: []*methodInfo{gradientBoostingFitMethod, gradientBoostingPredictMethod, gradientBoostingPredictProbaMethod, gradientBoostingPredictClassesMethod, gradientBoostingGetTreeLeafCountsMethod, gradientBoostingGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_", "approx_dim_", "n_classes_", "n_trees", "model_sha256"}}
 
-// GradientBoostingClassifier is Binary gradient-boosted tree classifier with a scikit-learn interface.
+// GradientBoostingClassifier is Gradient-boosted tree classifier for two or more classes, with scikit-learn's parameters.
 //
-// Make it with NewGradientBoostingClassifier; its parameters are the fields of GradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
+// Make it with NewGradientBoostingClassifier; its parameters are the fields of GradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, PredictLogProba, DecisionFunction, StagedPredict, StagedPredictProba, StagedDecisionFunction, Apply, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GradientBoostingClassifier struct {
 	*Model
 	cloner[GradientBoostingClassifier]
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
+	logProbaPredictor[*Matrix[float32]]
 	decider[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -11662,56 +11892,36 @@ type GradientBoostingClassifier struct {
 	fitLoopAttr
 }
 type GradientBoostingClassifierParams struct {
-	NEstimators               Opt[int]     `ml:"n_estimators"`                // As in GradientBoosting. Default: None.
-	MaxDepth                  Opt[int]     `ml:"max_depth"`                   // As in GradientBoosting. Default: 6.
-	LearningRate              Opt[float64] `ml:"learning_rate"`               // As in GradientBoosting. Default: None.
-	L2LeafReg                 Opt[float64] `ml:"l2_leaf_reg"`                 // As in GradientBoosting. Default: None.
-	BorderCount               Opt[int]     `ml:"border_count"`                // As in GradientBoosting. Default: 128.
-	RandomState               Opt[Value]   `ml:"random_state"`                // As in GradientBoosting. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
-	LeafEstimationMethod      Opt[string]  `ml:"leaf_estimation_method"`      // As in GradientBoosting. One of 'Gradient', 'Newton', 'Exact', 'Simple'. Default: None.
-	LeafEstimationIterations  Opt[int]     `ml:"leaf_estimation_iterations"`  // As in GradientBoosting. Default: None.
-	BootstrapType             Opt[string]  `ml:"bootstrap_type"`              // As in GradientBoosting. One of 'Bayesian', 'Bernoulli', 'Poisson', 'No'. Default: None.
-	BaggingTemperature        Opt[float64] `ml:"bagging_temperature"`         // As in GradientBoosting. Default: 1.0.
-	Subsample                 Opt[float64] `ml:"subsample"`                   // As in GradientBoosting. Default: None.
-	OdType                    Opt[string]  `ml:"od_type"`                     // As in GradientBoosting. Default: None.
-	OdPvalue                  Opt[float64] `ml:"od_pvalue"`                   // As in GradientBoosting. Default: None.
-	OdWait                    Opt[int]     `ml:"od_wait"`                     // As in GradientBoosting. Default: None.
-	UseBestModel              Opt[bool]    `ml:"use_best_model"`              // As in GradientBoosting. Default: None.
-	BestModelMinTrees         Opt[int]     `ml:"best_model_min_trees"`        // As in GradientBoosting. Default: 1.
-	ScoreFunction             Opt[string]  `ml:"score_function"`              // As in GradientBoosting. One of 'Cosine', 'L2', 'NewtonCosine', 'NewtonL2'. Default: None.
-	NanMode                   Opt[string]  `ml:"nan_mode"`                    // As in GradientBoosting. One of 'Min', 'Max', 'Forbidden'. Default: 'Min'.
-	RandomStrength            Opt[float64] `ml:"random_strength"`             // As in GradientBoosting. Default: None.
-	UsePointwiseSearcher      Opt[bool]    `ml:"use_pointwise_searcher"`      // As in GradientBoosting. Default: False.
-	BoostFromAverage          Opt[bool]    `ml:"boost_from_average"`          // As in GradientBoosting. Default: None.
-	BorderBuildMaxSamples     Opt[int]     `ml:"border_build_max_samples"`    // As in GradientBoosting. Default: 200000.
-	ClassWeights              Opt[Value]   `ml:"class_weights"`               // As in GradientBoosting. Default: None.
-	GrowPolicy                Opt[string]  `ml:"grow_policy"`                 // As in GradientBoosting. One of 'SymmetricTree', 'Depthwise', 'Lossguide'. Default: None.
-	MaxLeaves                 Opt[int]     `ml:"max_leaves"`                  // As in GradientBoosting. Default: None.
-	MinDataInLeaf             Opt[int]     `ml:"min_data_in_leaf"`            // As in GradientBoosting. Default: 1.
-	MinSplitGain              Opt[float64] `ml:"min_split_gain"`              // As in GradientBoosting. Default: None.
-	MinChildHessian           Opt[float64] `ml:"min_child_hessian"`           // As in GradientBoosting. Default: None.
-	FeatureFraction           Opt[float64] `ml:"feature_fraction"`            // As in GradientBoosting. Default: 1.0.
-	FeatureBorderType         Opt[string]  `ml:"feature_border_type"`         // As in GradientBoosting. One of 'GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'. Default: 'GreedyLogSum'.
-	BoostingType              Opt[string]  `ml:"boosting_type"`               // As in GradientBoosting. One of 'Plain', 'Ordered'. Default: None.
-	FoldLenMultiplier         Opt[float64] `ml:"fold_len_multiplier"`         // As in GradientBoosting. Default: 2.0.
-	FoldPermutationBlock      Opt[int]     `ml:"fold_permutation_block"`      // As in GradientBoosting. Default: None.
-	MonotoneConstraints       Opt[Value]   `ml:"monotone_constraints"`        // As in GradientBoosting. Default: None.
-	InteractionConstraints    Opt[Value]   `ml:"interaction_constraints"`     // As in GradientBoosting. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
-	RegAlpha                  Opt[float64] `ml:"reg_alpha"`                   // As in GradientBoosting. Default: None.
-	MaxDeltaStep              Opt[float64] `ml:"max_delta_step"`              // As in GradientBoosting. Default: None.
-	ScalePosWeight            Opt[float64] `ml:"scale_pos_weight"`            // As in GradientBoosting (the classifier only). Default: None.
-	MonotoneConstraintsMethod Opt[string]  `ml:"monotone_constraints_method"` // As in GradientBoosting. One of 'basic'. Default: 'basic'.
-	MonotonePenalty           Opt[float64] `ml:"monotone_penalty"`            // As in GradientBoosting. Default: 0.0.
-	NumericMode               Opt[string]  `ml:"numeric_mode"`                // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device                    Opt[string]  `ml:"device"`                      // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-	Devices                   Opt[Value]   `ml:"devices"`                     // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Loss                  Opt[string]  `ml:"loss"`                     // 'log_loss', the binomial or multinomial deviance. 'exponential' (AdaBoost's loss) is refused: the kernels have no exponential loss. Default: 'log_loss'.
+	LearningRate          Opt[float64] `ml:"learning_rate"`            // Shrinks the contribution of each tree. Default: 0.1.
+	NEstimators           Opt[int]     `ml:"n_estimators"`             // The number of boosting stages. Default: 100.
+	Subsample             Opt[float64] `ml:"subsample"`                // The fraction of rows used to fit each tree; below 1.0 this is stochastic gradient boosting. Each row is kept with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows. Default: 1.0.
+	Criterion             Opt[string]  `ml:"criterion"`                // Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of 'deprecated', 'friedman_mse', 'squared_error'. Default: 'deprecated'.
+	MinSamplesSplit       Opt[Value]   `ml:"min_samples_split"`        // The minimum number of rows a node needs to be split. Only the count form is taken; a fraction of the rows is refused. With more than two classes the trees are symmetric and only 2 is taken. Default: 2.
+	MinSamplesLeaf        Opt[Value]   `ml:"min_samples_leaf"`         // The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). Only the count form is taken; a fraction of the rows is refused. With more than two classes the trees are symmetric and only 1 is taken. Default: 1.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The minimum summed sample weight of a leaf, as a fraction of the total weight; with min_samples_leaf the larger of the two bounds holds. With more than two classes only 0.0 is taken. Default: 0.0.
+	MaxDepth              Opt[int]     `ml:"max_depth"`                // The maximum depth of each tree. None is taken as 16, the deepest tree built. Default: 3.
+	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Only 0.0 is accepted. Default: 0.0.
+	Init                  Opt[string]  `ml:"init"`                     // None starts every row at the log-odds of the class frequencies (two classes) or at zero (more classes); 'zero' starts at zero. One of 'zero'. Default: None.
+	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: None.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. With more than two classes the trees are symmetric and only None is taken. Default: None.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
+	ValidationFraction    Opt[float64] `ml:"validation_fraction"`      // The fraction of the training rows set aside, stratified by class, to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: 0.1.
+	NIterNoChange         Opt[int]     `ml:"n_iter_no_change"`         // Stop early on the validation loss: a stage whose validation loss plus tol is not below any of the last n_iter_no_change accepted losses ends the fit (scikit-learn's rule); None never stops early. The fitted model keeps every tree it grew, the last included. Default: None.
+	Tol                   Opt[float64] `ml:"tol"`                      // Early stopping's tolerance: with n_iter_no_change set, a stage counts as an improvement when its validation loss plus tol is below one of the last n_iter_no_change accepted losses, and the fit stops at the first stage that is not. Without n_iter_no_change it has no effect. Default: 0.0001.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GradientBoostingClassifierFitArgs struct {
-	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels. Default: None.
+	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Its labels must be among the training labels. Default: None.
 }
 
 func (e *GradientBoostingClassifier) bind(m *Model) {
-	*e = GradientBoostingClassifier{m, cloner[GradientBoostingClassifier]{m}, predictor[Array]{m, gradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictProbaMethod}, decider[*Matrix[float32]]{m, gradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, gradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
+	*e = GradientBoostingClassifier{m, cloner[GradientBoostingClassifier]{m}, predictor[Array]{m, gradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictLogProbaMethod}, decider[*Matrix[float32]]{m, gradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, gradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoostingClassifier = newOf[GradientBoostingClassifier, GradientBoostingClassifierParams](gradientBoostingClassifierInfo)
@@ -11722,8 +11932,10 @@ var LoadGradientBoostingClassifierFile = loadFileOf[GradientBoostingClassifier](
 var gradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingClassifierFitArgs]}
 
 // Keyword options (Keyword(name, value)):
-//   - eval_set: Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector
-//     and use_best_model; its labels must be among the training labels (default None).
+//   - eval_set: Held-out (X_eval, y_eval), or a list of one such pair, an extension of
+//     scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides
+//     early stopping in place of the validation_fraction split, and its loss after each iteration
+//     is test_loss_curve_. Its labels must be among the training labels (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(GradientBoostingClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
@@ -11731,32 +11943,105 @@ func (e *GradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+var gradientBoostingClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
+
+// StagedPredict: The predicted class of each row of X after each boosting stage: for every k from 1
+// to n_estimators, the class the first k trees predict, of shape (n_samples, n_estimators, 1). A
+// fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - staged: The predicted class after each stage, rows x stages.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingClassifier) StagedPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
+	return answerAs[*Matrix[int32]](modelOf(e).call(gradientBoostingClassifierStagedPredictMethod, x, nil, opts))
+}
+
+var gradientBoostingClassifierStagedPredictProbaMethod = &methodInfo{name: "staged_predict_proba", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: false}
+
+// StagedPredictProba: The class probabilities of each row of X after each boosting stage, float32
+// of shape (n_samples, n_estimators, n_classes): stage k is predict_proba of the first k trees. A
+// fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - staged: The probabilities after each stage, rows x (stages x classes).
+//
+// StagedPredictProba returns the Python method staged_predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingClassifier) StagedPredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(gradientBoostingClassifierStagedPredictProbaMethod, x, nil, opts))
+}
+
+var gradientBoostingClassifierStagedDecisionFunctionMethod = &methodInfo{name: "staged_decision_function", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: false, result: false}
+
+// StagedDecisionFunction: The raw scores of each row of X after each boosting stage, float32 of
+// shape (n_samples, n_estimators, k), k 1 for two classes and n_classes for more: stage k is
+// decision_function of the first k trees. A fit that stopped early has fewer stages
+// (n_estimators_). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - staged: The raw scores after each stage, rows x (stages x k).
+//
+// StagedDecisionFunction returns the Python method staged_decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingClassifier) StagedDecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(gradientBoostingClassifierStagedDecisionFunctionMethod, x, nil, opts))
+}
+
+var gradientBoostingClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: false}
+
+// Apply: The leaf each row of X reaches in every tree of estimators_: the node number in that tree,
+// float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes
+// for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees
+// (n_estimators_). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - leaves: The leaf node of each row in each tree, rows x (n_estimators x K).
+//
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingClassifier) Apply(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(gradientBoostingClassifierApplyMethod, x, nil, opts))
+}
+
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
 func (e *GradientBoostingClassifier) FeatureImportances() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "feature_importances_")
 }
 
-// BestIteration returns the fitted attribute best_iteration_: As on GradientBoosting. Positions are 0-based; a negative one is none.
-func (e *GradientBoostingClassifier) BestIteration() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "best_iteration_")
+// NEstimators returns the fitted attribute n_estimators_: The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit.
+func (e *GradientBoostingClassifier) NEstimators() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_estimators_")
 }
 
-// StoppedEarly returns the fitted attribute stopped_early_: As on GradientBoosting.
-func (e *GradientBoostingClassifier) StoppedEarly() (bool, error) {
-	return attributeBool(modelOf(e), "stopped_early_")
+// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: Always 1: each stage grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class).
+func (e *GradientBoostingClassifier) NTreesPerIteration() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees_per_iteration_")
 }
 
-// LearningRate returns the fitted attribute learning_rate_: As on GradientBoosting.
-func (e *GradientBoostingClassifier) LearningRate() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "learning_rate_")
+// OobImprovement returns the fitted attribute oob_improvement_: With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise.
+func (e *GradientBoostingClassifier) OobImprovement() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "oob_improvement_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: As on GradientBoosting.
-func (e *GradientBoostingClassifier) LossCurve() ([]float64, error) {
-	return attributeVector[float64](modelOf(e), "loss_curve_")
+// OobScores returns the fitted attribute oob_scores_: With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise.
+func (e *GradientBoostingClassifier) OobScores() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "oob_scores_")
 }
 
-// TestLossCurve returns the fitted attribute test_loss_curve_: As on GradientBoosting.
+// OobScore returns the fitted attribute oob_score_: With subsample < 1: the last value of oob_scores_. Absent otherwise.
+func (e *GradientBoostingClassifier) OobScore() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "oob_score_")
+}
+
+// TrainScore returns the fitted attribute train_score_: The training loss after each stage in scikit-learn's units: the binomial deviance (twice the mean log loss) for two classes, the multinomial log loss for more, over every training row (scikit-learn uses the in-bag rows when subsample < 1).
+func (e *GradientBoostingClassifier) TrainScore() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "train_score_")
+}
+
+// MaxFeatures returns the fitted attribute max_features_: The number of features each tree could split on, max_features resolved against the fitted data.
+func (e *GradientBoostingClassifier) MaxFeatures() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "max_features_")
+}
+
+// TestLossCurve returns the fitted attribute test_loss_curve_: The loss on the fit's eval_set (or on the validation_fraction rows with n_iter_no_change) after each stage; None when there was none.
 func (e *GradientBoostingClassifier) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "test_loss_curve_")
 }
@@ -11766,23 +12051,34 @@ func (e *GradientBoostingClassifier) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
-// ModelAttr returns the fitted attribute model_: As on GradientBoosting.
+// ModelAttr returns the fitted attribute model_: The fitted model text.
 func (e *GradientBoostingClassifier) ModelAttr() (string, error) {
 	return attributeText(modelOf(e), "model_")
 }
 
+// Estimators returns the fitted attribute estimators_: The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *GradientBoostingClassifier) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
+// Init returns the fitted attribute init_: The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score (the log-odds of the class frequencies for two classes, 0 for more classes or init='zero'). scikit-learn holds a DummyClassifier here; this library has none. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *GradientBoostingClassifier) Init() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("init_")
+}
+
 var gradientBoostingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var gradientBoostingClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 3, takesY: false, noX: false, result: false}
 var gradientBoostingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var gradientBoostingClassifierInfo = &estimatorInfo{name: "GradientBoostingClassifier", params: paramsOf[GradientBoostingClassifierParams], wrap: wrapAs[GradientBoostingClassifier], fit: gradientBoostingClassifierFitMethod, methods: []*methodInfo{gradientBoostingClassifierFitMethod, gradientBoostingClassifierPredictMethod, gradientBoostingClassifierPredictProbaMethod, gradientBoostingClassifierDecisionFunctionMethod, gradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"}}
+var gradientBoostingClassifierInfo = &estimatorInfo{name: "GradientBoostingClassifier", params: paramsOf[GradientBoostingClassifierParams], wrap: wrapAs[GradientBoostingClassifier], fit: gradientBoostingClassifierFitMethod, methods: []*methodInfo{gradientBoostingClassifierFitMethod, gradientBoostingClassifierPredictMethod, gradientBoostingClassifierPredictProbaMethod, gradientBoostingClassifierPredictLogProbaMethod, gradientBoostingClassifierDecisionFunctionMethod, gradientBoostingClassifierStagedPredictMethod, gradientBoostingClassifierStagedPredictProbaMethod, gradientBoostingClassifierStagedDecisionFunctionMethod, gradientBoostingClassifierApplyMethod, gradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "feature_importances_", "n_estimators_", "n_trees_per_iteration_", "oob_improvement_", "oob_scores_", "oob_score_", "train_score_", "max_features_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_", "estimators_", "init_"}}
 
-// GradientBoostingRegressor is Gradient-boosted tree regressor with a scikit-learn interface.
+// GradientBoostingRegressor is Gradient-boosted tree regressor with scikit-learn's parameters.
 //
-// Make it with NewGradientBoostingRegressor; its parameters are the fields of GradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
+// Make it with NewGradientBoostingRegressor; its parameters are the fields of GradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 //
-// The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, StagedPredict, Apply, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GradientBoostingRegressor struct {
 	*Model
 	cloner[GradientBoostingRegressor]
@@ -11792,52 +12088,33 @@ type GradientBoostingRegressor struct {
 	fitLoopAttr
 }
 type GradientBoostingRegressorParams struct {
-	NEstimators               Opt[int]     `ml:"n_estimators"`                // As in GradientBoosting. Default: None.
-	MaxDepth                  Opt[int]     `ml:"max_depth"`                   // As in GradientBoosting. Default: 6.
-	LearningRate              Opt[float64] `ml:"learning_rate"`               // As in GradientBoosting. Default: None.
-	L2LeafReg                 Opt[float64] `ml:"l2_leaf_reg"`                 // As in GradientBoosting. Default: None.
-	BorderCount               Opt[int]     `ml:"border_count"`                // As in GradientBoosting. Default: 128.
-	RandomState               Opt[Value]   `ml:"random_state"`                // As in GradientBoosting. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
-	LeafEstimationMethod      Opt[string]  `ml:"leaf_estimation_method"`      // As in GradientBoosting. One of 'Gradient', 'Newton', 'Exact', 'Simple'. Default: None.
-	LeafEstimationIterations  Opt[int]     `ml:"leaf_estimation_iterations"`  // As in GradientBoosting. Default: None.
-	BootstrapType             Opt[string]  `ml:"bootstrap_type"`              // As in GradientBoosting. One of 'Bayesian', 'Bernoulli', 'Poisson', 'No'. Default: None.
-	BaggingTemperature        Opt[float64] `ml:"bagging_temperature"`         // As in GradientBoosting. Default: 1.0.
-	Subsample                 Opt[float64] `ml:"subsample"`                   // As in GradientBoosting. Default: None.
-	OdType                    Opt[string]  `ml:"od_type"`                     // As in GradientBoosting. Default: None.
-	OdPvalue                  Opt[float64] `ml:"od_pvalue"`                   // As in GradientBoosting. Default: None.
-	OdWait                    Opt[int]     `ml:"od_wait"`                     // As in GradientBoosting. Default: None.
-	UseBestModel              Opt[bool]    `ml:"use_best_model"`              // As in GradientBoosting. Default: None.
-	BestModelMinTrees         Opt[int]     `ml:"best_model_min_trees"`        // As in GradientBoosting. Default: 1.
-	ScoreFunction             Opt[string]  `ml:"score_function"`              // As in GradientBoosting. One of 'Cosine', 'L2', 'NewtonCosine', 'NewtonL2'. Default: None.
-	NanMode                   Opt[string]  `ml:"nan_mode"`                    // As in GradientBoosting. One of 'Min', 'Max', 'Forbidden'. Default: 'Min'.
-	RandomStrength            Opt[float64] `ml:"random_strength"`             // As in GradientBoosting. Default: None.
-	UsePointwiseSearcher      Opt[bool]    `ml:"use_pointwise_searcher"`      // As in GradientBoosting. Default: False.
-	BoostFromAverage          Opt[bool]    `ml:"boost_from_average"`          // As in GradientBoosting. Default: None.
-	BorderBuildMaxSamples     Opt[int]     `ml:"border_build_max_samples"`    // As in GradientBoosting. Default: 200000.
-	ClassWeights              Opt[Value]   `ml:"class_weights"`               // Raises NotImplementedError. Default: None.
-	GrowPolicy                Opt[string]  `ml:"grow_policy"`                 // As in GradientBoosting. One of 'SymmetricTree', 'Depthwise', 'Lossguide'. Default: None.
-	MaxLeaves                 Opt[int]     `ml:"max_leaves"`                  // As in GradientBoosting. Default: None.
-	MinDataInLeaf             Opt[int]     `ml:"min_data_in_leaf"`            // As in GradientBoosting. Default: 1.
-	MinSplitGain              Opt[float64] `ml:"min_split_gain"`              // As in GradientBoosting. Default: None.
-	MinChildHessian           Opt[float64] `ml:"min_child_hessian"`           // As in GradientBoosting. Default: None.
-	FeatureFraction           Opt[float64] `ml:"feature_fraction"`            // As in GradientBoosting. Default: 1.0.
-	FeatureBorderType         Opt[string]  `ml:"feature_border_type"`         // As in GradientBoosting. One of 'GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'. Default: 'GreedyLogSum'.
-	BoostingType              Opt[string]  `ml:"boosting_type"`               // As in GradientBoosting. One of 'Plain', 'Ordered'. Default: None.
-	FoldLenMultiplier         Opt[float64] `ml:"fold_len_multiplier"`         // As in GradientBoosting. Default: 2.0.
-	FoldPermutationBlock      Opt[int]     `ml:"fold_permutation_block"`      // As in GradientBoosting. Default: None.
-	MonotoneConstraints       Opt[Value]   `ml:"monotone_constraints"`        // As in GradientBoosting. Default: None.
-	InteractionConstraints    Opt[Value]   `ml:"interaction_constraints"`     // As in GradientBoosting. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
-	RegAlpha                  Opt[float64] `ml:"reg_alpha"`                   // As in GradientBoosting. Default: None.
-	MaxDeltaStep              Opt[float64] `ml:"max_delta_step"`              // As in GradientBoosting. Default: None.
-	ScalePosWeight            Opt[float64] `ml:"scale_pos_weight"`            // As in GradientBoosting (the classifier only). Default: None.
-	MonotoneConstraintsMethod Opt[string]  `ml:"monotone_constraints_method"` // As in GradientBoosting. One of 'basic'. Default: 'basic'.
-	MonotonePenalty           Opt[float64] `ml:"monotone_penalty"`            // As in GradientBoosting. Default: 0.0.
-	NumericMode               Opt[string]  `ml:"numeric_mode"`                // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
-	Device                    Opt[string]  `ml:"device"`                      // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
-	Devices                   Opt[Value]   `ml:"devices"`                     // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Loss                  Opt[string]  `ml:"loss"`                     // 'squared_error', 'absolute_error' or 'quantile' (at alpha). 'huber' is refused: scikit-learn's Huber threshold is re-estimated every stage as the alpha-quantile of the residuals, which the kernels do not do (GradientBoosting(loss='Huber', loss_delta=) takes a fixed threshold). Default: 'squared_error'.
+	LearningRate          Opt[float64] `ml:"learning_rate"`            // Shrinks the contribution of each tree. Default: 0.1.
+	NEstimators           Opt[int]     `ml:"n_estimators"`             // The number of boosting stages. Default: 100.
+	Subsample             Opt[float64] `ml:"subsample"`                // The fraction of rows used to fit each tree; below 1.0 this is stochastic gradient boosting. Each row is kept with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows. Default: 1.0.
+	Criterion             Opt[string]  `ml:"criterion"`                // Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients. One of 'deprecated', 'friedman_mse', 'squared_error'. Default: 'deprecated'.
+	MinSamplesSplit       Opt[Value]   `ml:"min_samples_split"`        // The minimum number of rows a node needs to be split. Only the count form is taken; a fraction of the rows is refused. Default: 2.
+	MinSamplesLeaf        Opt[Value]   `ml:"min_samples_leaf"`         // The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given), for every loss. Only the count form is taken; a fraction of the rows is refused. Default: 1.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The minimum summed sample weight of a leaf, as a fraction of the total weight; with min_samples_leaf the larger of the two bounds holds. With more than two classes only 0.0 is taken. Default: 0.0.
+	MaxDepth              Opt[int]     `ml:"max_depth"`                // The maximum depth of each tree. None is taken as 16, the deepest tree built. Default: 3.
+	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Only 0.0 is accepted. Default: 0.0.
+	Init                  Opt[string]  `ml:"init"`                     // None starts every row at the loss's optimal constant (the mean, the median or the alpha-quantile of y); 'zero' starts at zero. One of 'zero'. Default: None.
+	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: None.
+	Alpha                 Opt[float64] `ml:"alpha"`                    // The quantile of loss='quantile'; read by no other loss. Default: 0.9.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. Default: None.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
+	ValidationFraction    Opt[float64] `ml:"validation_fraction"`      // The fraction of the training rows set aside at random to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: 0.1.
+	NIterNoChange         Opt[int]     `ml:"n_iter_no_change"`         // Stop early on the validation loss: a stage whose validation loss plus tol is not below any of the last n_iter_no_change accepted losses ends the fit (scikit-learn's rule); None never stops early. The fitted model keeps every tree it grew, the last included. Default: None.
+	Tol                   Opt[float64] `ml:"tol"`                      // Early stopping's tolerance: with n_iter_no_change set, a stage counts as an improvement when its validation loss plus tol is below one of the last n_iter_no_change accepted losses, and the fit stops at the first stage that is not. Without n_iter_no_change it has no effect. Default: 0.0001.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                  // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 type GradientBoostingRegressorFitArgs struct {
-	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model. Default: None.
+	EvalSet Opt[Value] `ml:"eval_set"` // Held-out (X_eval, y_eval), or a list of one such pair, an extension of scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides early stopping in place of the validation_fraction split, and its loss after each iteration is test_loss_curve_. Default: None.
 }
 
 func (e *GradientBoostingRegressor) bind(m *Model) {
@@ -11852,8 +12129,10 @@ var LoadGradientBoostingRegressorFile = loadFileOf[GradientBoostingRegressor](gr
 var gradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingRegressorFitArgs]}
 
 // Keyword options (Keyword(name, value)):
-//   - eval_set: Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector
-//     and use_best_model (default None).
+//   - eval_set: Held-out (X_eval, y_eval), or a list of one such pair, an extension of
+//     scikit-learn's fit (the form XGBoost and LightGBM take): with n_iter_no_change it decides
+//     early stopping in place of the validation_fraction split, and its loss after each iteration
+//     is test_loss_curve_ (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(GradientBoostingRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -11861,32 +12140,76 @@ func (e *GradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+var gradientBoostingRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
+
+// StagedPredict: The prediction for each row of X after each boosting stage: for every k from 1 to
+// n_estimators, the value the first k trees predict, float32 of shape (n_samples, n_estimators, 1).
+// A fit that stopped early has fewer stages (n_estimators_). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - staged: The prediction after each stage, rows x stages.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(gradientBoostingRegressorStagedPredictMethod, x, nil, opts))
+}
+
+var gradientBoostingRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: false}
+
+// Apply: The leaf each row of X reaches in every tree of estimators_: the node number in that tree,
+// float64 of shape (n_samples, n_estimators, K), K 1 for two classes or a regressor and n_classes
+// for more (the last class's one-leaf tree gives 0). A fit that stopped early has fewer trees
+// (n_estimators_). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - leaves: The leaf node of each row in each tree, rows x (n_estimators x K).
+//
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingRegressor) Apply(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(gradientBoostingRegressorApplyMethod, x, nil, opts))
+}
+
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
 func (e *GradientBoostingRegressor) FeatureImportances() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "feature_importances_")
 }
 
-// BestIteration returns the fitted attribute best_iteration_: As on GradientBoosting. Positions are 0-based; a negative one is none.
-func (e *GradientBoostingRegressor) BestIteration() (int64, error) {
-	return attributeScalar[int64](modelOf(e), "best_iteration_")
+// NEstimators returns the fitted attribute n_estimators_: The number of boosting stages fitted: n_estimators, or fewer when early stopping ended the fit.
+func (e *GradientBoostingRegressor) NEstimators() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_estimators_")
 }
 
-// StoppedEarly returns the fitted attribute stopped_early_: As on GradientBoosting.
-func (e *GradientBoostingRegressor) StoppedEarly() (bool, error) {
-	return attributeBool(modelOf(e), "stopped_early_")
+// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: Always 1: each stage grows one tree.
+func (e *GradientBoostingRegressor) NTreesPerIteration() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees_per_iteration_")
 }
 
-// LearningRate returns the fitted attribute learning_rate_: As on GradientBoosting.
-func (e *GradientBoostingRegressor) LearningRate() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "learning_rate_")
+// OobImprovement returns the fitted attribute oob_improvement_: With subsample < 1: the improvement in loss on the out-of-bag rows of each stage, relative to the previous stage (the initial prediction for the first), as scikit-learn computes it. Absent otherwise.
+func (e *GradientBoostingRegressor) OobImprovement() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "oob_improvement_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: As on GradientBoosting.
-func (e *GradientBoostingRegressor) LossCurve() ([]float64, error) {
-	return attributeVector[float64](modelOf(e), "loss_curve_")
+// OobScores returns the fitted attribute oob_scores_: With subsample < 1: the loss on the out-of-bag rows of each stage. Absent otherwise.
+func (e *GradientBoostingRegressor) OobScores() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "oob_scores_")
 }
 
-// TestLossCurve returns the fitted attribute test_loss_curve_: As on GradientBoosting.
+// OobScore returns the fitted attribute oob_score_: With subsample < 1: the last value of oob_scores_. Absent otherwise.
+func (e *GradientBoostingRegressor) OobScore() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "oob_score_")
+}
+
+// TrainScore returns the fitted attribute train_score_: The training loss after each stage in scikit-learn's units: the mean squared error for loss='squared_error', the mean absolute error, or the mean quantile loss, over every training row (scikit-learn uses the in-bag rows when subsample < 1).
+func (e *GradientBoostingRegressor) TrainScore() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "train_score_")
+}
+
+// MaxFeatures returns the fitted attribute max_features_: The number of features each tree could split on, max_features resolved against the fitted data.
+func (e *GradientBoostingRegressor) MaxFeatures() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "max_features_")
+}
+
+// TestLossCurve returns the fitted attribute test_loss_curve_: The loss on the fit's eval_set (or on the validation_fraction rows with n_iter_no_change) after each stage; None when there was none.
 func (e *GradientBoostingRegressor) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "test_loss_curve_")
 }
@@ -11896,15 +12219,285 @@ func (e *GradientBoostingRegressor) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
-// ModelAttr returns the fitted attribute model_: As on GradientBoosting.
+// ModelAttr returns the fitted attribute model_: The fitted model text.
 func (e *GradientBoostingRegressor) ModelAttr() (string, error) {
 	return attributeText(modelOf(e), "model_")
+}
+
+// Estimators returns the fitted attribute estimators_: The fitted trees, one DecisionTreeRegressor per stage, each predicting the value its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *GradientBoostingRegressor) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
+// Init returns the fitted attribute init_: The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a DummyRegressor here; this library has none. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *GradientBoostingRegressor) Init() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("init_")
 }
 
 var gradientBoostingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var gradientBoostingRegressorInfo = &estimatorInfo{name: "GradientBoostingRegressor", params: paramsOf[GradientBoostingRegressorParams], wrap: wrapAs[GradientBoostingRegressor], fit: gradientBoostingRegressorFitMethod, methods: []*methodInfo{gradientBoostingRegressorFitMethod, gradientBoostingRegressorPredictMethod, gradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"}}
+var gradientBoostingRegressorInfo = &estimatorInfo{name: "GradientBoostingRegressor", params: paramsOf[GradientBoostingRegressorParams], wrap: wrapAs[GradientBoostingRegressor], fit: gradientBoostingRegressorFitMethod, methods: []*methodInfo{gradientBoostingRegressorFitMethod, gradientBoostingRegressorPredictMethod, gradientBoostingRegressorStagedPredictMethod, gradientBoostingRegressorApplyMethod, gradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "feature_importances_", "n_estimators_", "n_trees_per_iteration_", "oob_improvement_", "oob_scores_", "oob_score_", "train_score_", "max_features_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_", "estimators_", "init_"}}
+
+// HistGradientBoostingClassifier is Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features.
+//
+// Make it with NewHistGradientBoostingClassifier; its parameters are the fields of HistGradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HistGradientBoostingClassifier (no LoadHistGradientBoostingClassifier): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, PredictProba, DecisionFunction, StagedPredict, StagedPredictProba, StagedDecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type HistGradientBoostingClassifier struct {
+	*Model
+	cloner[HistGradientBoostingClassifier]
+	predictor[Array]
+	probaPredictor[*Matrix[float32]]
+	decider[*Matrix[float32]]
+	scorerXY
+	nFeaturesInScalar[int64]
+	nClassesScalar[int64]
+	classesAttr
+	nIterScalar[int64]
+}
+type HistGradientBoostingClassifierParams struct {
+	Loss                Opt[string]           `ml:"loss"`                 // 'log_loss', the binomial or multinomial deviance. Default: 'log_loss'.
+	LearningRate        Opt[float64]          `ml:"learning_rate"`        // The learning rate, the shrinkage of each tree's leaf values. Default: 0.1.
+	MaxIter             Opt[int]              `ml:"max_iter"`             // The most boosting iterations, one tree each (with more than two classes one tree holding a value per class). Default: 100.
+	MaxLeafNodes        Opt[int]              `ml:"max_leaf_nodes"`       // The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth). Default: 31.
+	MaxDepth            Opt[int]              `ml:"max_depth"`            // The most edges from a tree's root to a leaf; None is 16, the deepest tree built. Default: None.
+	MinSamplesLeaf      Opt[int]              `ml:"min_samples_leaf"`     // The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken. Default: 20.
+	L2Regularization    Opt[float64]          `ml:"l2_regularization"`    // The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: 0.0.
+	MaxFeatures         Opt[float64]          `ml:"max_features"`         // The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Default: 1.0.
+	MaxBins             Opt[int]              `ml:"max_bins"`             // The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: 255.
+	CategoricalFeatures Opt[Value]            `ml:"categorical_features"` // 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: 'from_dtype'.
+	MonotonicCst        Opt[*Matrix[float64]] `ml:"monotonic_cst"`        // One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: None.
+	InteractionCst      Opt[Value]            `ml:"interaction_cst"`      // Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
+	WarmStart           Opt[bool]             `ml:"warm_start"`           // Only False is accepted; there is no incremental fit. Default: False.
+	EarlyStopping       Opt[Value]            `ml:"early_stopping"`       // 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: 'auto'.
+	Scoring             Opt[string]           `ml:"scoring"`              // Only 'loss' is taken: early stopping reads the validation rows' loss. Default: 'loss'.
+	ValidationFraction  Opt[Value]            `ml:"validation_fraction"`  // The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val. Default: 0.1.
+	NIterNoChange       Opt[int]              `ml:"n_iter_no_change"`     // Early stopping: the fit stops when none of the last n_iter_no_change validation scores beats the score n_iter_no_change + 1 back by more than tol (scikit-learn's rule; the score before the first tree is not recorded, so a fit stops at most one iteration later than scikit-learn's). Default: 10.
+	Tol                 Opt[float64]          `ml:"tol"`                  // The least improvement of the validation score that counts in early stopping. Default: 1e-07.
+	Verbose             Opt[int]              `ml:"verbose"`              // Only 0 is accepted. Default: 0.
+	RandomState         Opt[Value]            `ml:"random_state"`         // The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	ClassWeight         Opt[Value]            `ml:"class_weight"`         // Only None is taken; give the per-row weights to fit(sample_weight=...). Default: None.
+	NumericMode         Opt[string]           `ml:"numeric_mode"`         // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device              Opt[string]           `ml:"device"`               // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+}
+type HistGradientBoostingClassifierFitArgs struct {
+	XVal            Opt[*Matrix[float64]] `ml:"X_val"`             // Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_. Default: None.
+	YVal            Opt[*Matrix[float64]] `ml:"y_val"`             // The targets of X_val. Default: None.
+	SampleWeightVal Opt[*Matrix[float64]] `ml:"sample_weight_val"` // Refused: the validation loss is unweighted here. Default: None.
+}
+
+func (e *HistGradientBoostingClassifier) bind(m *Model) {
+	*e = HistGradientBoostingClassifier{m, cloner[HistGradientBoostingClassifier]{m}, predictor[Array]{m, histGradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, histGradientBoostingClassifierPredictProbaMethod}, decider[*Matrix[float32]]{m, histGradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, histGradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, nIterScalar[int64]{m}}
+}
+
+var NewHistGradientBoostingClassifier = newOf[HistGradientBoostingClassifier, HistGradientBoostingClassifierParams](histGradientBoostingClassifierInfo)
+var RestoreHistGradientBoostingClassifier = restoreOf[HistGradientBoostingClassifier](histGradientBoostingClassifierInfo)
+
+var histGradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HistGradientBoostingClassifierFitArgs]}
+
+// Keyword options (Keyword(name, value)):
+//   - X_val: Held-out rows for early stopping, in place of the validation_fraction split
+//     (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_ (default
+//     None).
+//   - y_val: The targets of X_val (default None).
+//   - sample_weight_val: Refused: the validation loss is unweighted here (default None).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(HistGradientBoostingClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(histGradientBoostingClassifierFitMethod, x, y, opts)
+	return err
+}
+
+var histGradientBoostingClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
+
+// StagedPredict: The predicted class of each row of X after each iteration, of shape (n_samples,
+// max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError
+// before fit.
+//
+// Outputs:
+//   - staged: The predicted class after each iteration, rows x iterations.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingClassifier) StagedPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
+	return answerAs[*Matrix[int32]](modelOf(e).call(histGradientBoostingClassifierStagedPredictMethod, x, nil, opts))
+}
+
+var histGradientBoostingClassifierStagedPredictProbaMethod = &methodInfo{name: "staged_predict_proba", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: false}
+
+// StagedPredictProba: The class probabilities of each row of X after each iteration, float32 of
+// shape (n_samples, max_iter, n_classes). A fit that stopped early has fewer iterations (n_iter_).
+// Raises NotFittedError before fit.
+//
+// Outputs:
+//   - staged: The probabilities after each iteration.
+//
+// StagedPredictProba returns the Python method staged_predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingClassifier) StagedPredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(histGradientBoostingClassifierStagedPredictProbaMethod, x, nil, opts))
+}
+
+var histGradientBoostingClassifierStagedDecisionFunctionMethod = &methodInfo{name: "staged_decision_function", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: false, result: false}
+
+// StagedDecisionFunction: The raw scores of each row of X after each iteration, float32 of shape
+// (n_samples, max_iter, k), k 1 for two classes and n_classes for more. A fit that stopped early
+// has fewer iterations (n_iter_). Raises NotFittedError before fit.
+//
+// Outputs:
+//   - staged: The raw scores after each iteration.
+//
+// StagedDecisionFunction returns the Python method staged_decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingClassifier) StagedDecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(histGradientBoostingClassifierStagedDecisionFunctionMethod, x, nil, opts))
+}
+
+// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: Always 1: each iteration grows one tree, with one leaf value per class when there are more than two classes (scikit-learn grows one tree per class).
+func (e *HistGradientBoostingClassifier) NTreesPerIteration() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees_per_iteration_")
+}
+
+// DoEarlyStopping returns the fitted attribute do_early_stopping_: Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows).
+func (e *HistGradientBoostingClassifier) DoEarlyStopping() (bool, error) {
+	return attributeBool(modelOf(e), "do_early_stopping_")
+}
+
+// TrainScore returns the fitted attribute train_score_: The score of the training rows after each iteration, the negative loss (the log loss), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+func (e *HistGradientBoostingClassifier) TrainScore() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "train_score_")
+}
+
+// ValidationScore returns the fitted attribute validation_score_: The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+func (e *HistGradientBoostingClassifier) ValidationScore() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "validation_score_")
+}
+
+// IsCategorical returns the fitted attribute is_categorical_: None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). Always Python's None: nil.
+func (e *HistGradientBoostingClassifier) IsCategorical() (Array, error) { return nil, nil }
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *HistGradientBoostingClassifier) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+var histGradientBoostingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var histGradientBoostingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var histGradientBoostingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var histGradientBoostingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var histGradientBoostingClassifierInfo = &estimatorInfo{name: "HistGradientBoostingClassifier", params: paramsOf[HistGradientBoostingClassifierParams], wrap: wrapAs[HistGradientBoostingClassifier], fit: histGradientBoostingClassifierFitMethod, methods: []*methodInfo{histGradientBoostingClassifierFitMethod, histGradientBoostingClassifierPredictMethod, histGradientBoostingClassifierPredictProbaMethod, histGradientBoostingClassifierDecisionFunctionMethod, histGradientBoostingClassifierStagedPredictMethod, histGradientBoostingClassifierStagedPredictProbaMethod, histGradientBoostingClassifierStagedDecisionFunctionMethod, histGradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_"}}
+
+// HistGradientBoostingRegressor is Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
+//
+// Make it with NewHistGradientBoostingRegressor; its parameters are the fields of HistGradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve HistGradientBoostingRegressor (no LoadHistGradientBoostingRegressor): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Fit, Predict, StagedPredict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type HistGradientBoostingRegressor struct {
+	*Model
+	cloner[HistGradientBoostingRegressor]
+	predictor[*Matrix[float32]]
+	scorerXY
+	nFeaturesInScalar[int64]
+	nIterScalar[int64]
+}
+type HistGradientBoostingRegressorParams struct {
+	Loss                Opt[string]           `ml:"loss"`                 // 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at a raw score of 0, where scikit-learn starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance. Default: 'squared_error'.
+	Quantile            Opt[float64]          `ml:"quantile"`             // The quantile of loss='quantile', required by it; levels strictly between 0 and 1 are built. Default: None.
+	LearningRate        Opt[float64]          `ml:"learning_rate"`        // The learning rate, the shrinkage of each tree's leaf values. Default: 0.1.
+	MaxIter             Opt[int]              `ml:"max_iter"`             // The most boosting iterations, one tree each (with more than two classes one tree holding a value per class). Default: 100.
+	MaxLeafNodes        Opt[int]              `ml:"max_leaf_nodes"`       // The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth). Default: 31.
+	MaxDepth            Opt[int]              `ml:"max_depth"`            // The most edges from a tree's root to a leaf; None is 16, the deepest tree built. Default: None.
+	MinSamplesLeaf      Opt[int]              `ml:"min_samples_leaf"`     // The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken. Default: 20.
+	L2Regularization    Opt[float64]          `ml:"l2_regularization"`    // The L2 penalty on the leaf values (the learner's l2_leaf_reg). Default: 0.0.
+	MaxFeatures         Opt[float64]          `ml:"max_features"`         // The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split. Default: 1.0.
+	MaxBins             Opt[int]              `ml:"max_bins"`             // The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own. Default: 255.
+	CategoricalFeatures Opt[Value]            `ml:"categorical_features"` // 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories. Default: 'from_dtype'.
+	MonotonicCst        Opt[*Matrix[float64]] `ml:"monotonic_cst"`        // One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names). Default: None.
+	InteractionCst      Opt[Value]            `ml:"interaction_cst"`      // Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
+	WarmStart           Opt[bool]             `ml:"warm_start"`           // Only False is accepted; there is no incremental fit. Default: False.
+	EarlyStopping       Opt[Value]            `ml:"early_stopping"`       // 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: 'auto'.
+	Scoring             Opt[string]           `ml:"scoring"`              // Only 'loss' is taken: early stopping reads the validation rows' loss. Default: 'loss'.
+	ValidationFraction  Opt[Value]            `ml:"validation_fraction"`  // The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val. Default: 0.1.
+	NIterNoChange       Opt[int]              `ml:"n_iter_no_change"`     // Early stopping: the fit stops when none of the last n_iter_no_change validation scores beats the score n_iter_no_change + 1 back by more than tol (scikit-learn's rule; the score before the first tree is not recorded, so a fit stops at most one iteration later than scikit-learn's). Default: 10.
+	Tol                 Opt[float64]          `ml:"tol"`                  // The least improvement of the validation score that counts in early stopping. Default: 1e-07.
+	Verbose             Opt[int]              `ml:"verbose"`              // Only 0 is accepted. Default: 0.
+	RandomState         Opt[Value]            `ml:"random_state"`         // The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode         Opt[string]           `ml:"numeric_mode"`         // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device              Opt[string]           `ml:"device"`               // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+}
+type HistGradientBoostingRegressorFitArgs struct {
+	XVal            Opt[*Matrix[float64]] `ml:"X_val"`             // Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_. Default: None.
+	YVal            Opt[*Matrix[float64]] `ml:"y_val"`             // The targets of X_val. Default: None.
+	SampleWeightVal Opt[*Matrix[float64]] `ml:"sample_weight_val"` // Refused: the validation loss is unweighted here. Default: None.
+}
+
+func (e *HistGradientBoostingRegressor) bind(m *Model) {
+	*e = HistGradientBoostingRegressor{m, cloner[HistGradientBoostingRegressor]{m}, predictor[*Matrix[float32]]{m, histGradientBoostingRegressorPredictMethod}, scorerXY{m, histGradientBoostingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
+}
+
+var NewHistGradientBoostingRegressor = newOf[HistGradientBoostingRegressor, HistGradientBoostingRegressorParams](histGradientBoostingRegressorInfo)
+var RestoreHistGradientBoostingRegressor = restoreOf[HistGradientBoostingRegressor](histGradientBoostingRegressorInfo)
+
+var histGradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HistGradientBoostingRegressorFitArgs]}
+
+// Keyword options (Keyword(name, value)):
+//   - X_val: Held-out rows for early stopping, in place of the validation_fraction split
+//     (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_ (default
+//     None).
+//   - y_val: The targets of X_val (default None).
+//   - sample_weight_val: Refused: the validation loss is unweighted here (default None).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(HistGradientBoostingRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(histGradientBoostingRegressorFitMethod, x, y, opts)
+	return err
+}
+
+var histGradientBoostingRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
+
+// StagedPredict: The prediction for each row of X after each iteration, float32 of shape
+// (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises
+// NotFittedError before fit.
+//
+// Outputs:
+//   - staged: The prediction after each iteration, rows x iterations.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(histGradientBoostingRegressorStagedPredictMethod, x, nil, opts))
+}
+
+// NTreesPerIteration returns the fitted attribute n_trees_per_iteration_: Always 1: each iteration grows one tree.
+func (e *HistGradientBoostingRegressor) NTreesPerIteration() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_trees_per_iteration_")
+}
+
+// DoEarlyStopping returns the fitted attribute do_early_stopping_: Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows).
+func (e *HistGradientBoostingRegressor) DoEarlyStopping() (bool, error) {
+	return attributeBool(modelOf(e), "do_early_stopping_")
+}
+
+// TrainScore returns the fitted attribute train_score_: The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+func (e *HistGradientBoostingRegressor) TrainScore() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "train_score_")
+}
+
+// ValidationScore returns the fitted attribute validation_score_: The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+func (e *HistGradientBoostingRegressor) ValidationScore() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "validation_score_")
+}
+
+// IsCategorical returns the fitted attribute is_categorical_: None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X). Always Python's None: nil.
+func (e *HistGradientBoostingRegressor) IsCategorical() (Array, error) { return nil, nil }
+
+// NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
+func (e *HistGradientBoostingRegressor) NumericMode() (string, error) {
+	return attributeText(modelOf(e), "numeric_mode_")
+}
+
+var histGradientBoostingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var histGradientBoostingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var histGradientBoostingRegressorInfo = &estimatorInfo{name: "HistGradientBoostingRegressor", params: paramsOf[HistGradientBoostingRegressorParams], wrap: wrapAs[HistGradientBoostingRegressor], fit: histGradientBoostingRegressorFitMethod, methods: []*methodInfo{histGradientBoostingRegressorFitMethod, histGradientBoostingRegressorPredictMethod, histGradientBoostingRegressorStagedPredictMethod, histGradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_"}}
 
 // OrderedRMSE is Ordered-boosting RMSE regressor with an explicit row permutation.
 //
@@ -14148,7 +14741,7 @@ type IsolationForestParams struct {
 	RandomState   Opt[Value]  `ml:"random_state"`  // Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	WarmStart     Opt[bool]   `ml:"warm_start"`    // Only False is accepted. Default: False.
 	NJobs         Opt[Value]  `ml:"n_jobs"`        // Only None is accepted. Default: None.
-	Verbose       Opt[bool]   `ml:"verbose"`       // Only False is accepted. Default: False.
+	Verbose       Opt[int]    `ml:"verbose"`       // Only 0 is accepted: no progress is printed. Default: 0.
 	OutputType    Opt[Value]  `ml:"output_type"`   // Only None is accepted. Default: None.
 	NumericMode   Opt[string] `ml:"numeric_mode"`  // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device        Opt[string] `ml:"device"`        // Where the model is fitted and scores. One of 'gpu', 'cpu'. Default: None.
@@ -14168,12 +14761,28 @@ var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0,
 
 // Fit: Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and
 // set offset_, the contamination percentile of the training scores (-0.5 when contamination is
-// 'auto'). Takes no y and no sample weights. Returns the estimator.
+// 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a
+// given one raises: the trees are grown unweighted. Returns the estimator.
 //
-// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(isolationForestFitMethod, x, nil, opts)
 	return err
+}
+
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read; not available on a model loaded from a file. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *IsolationForest) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
+// Estimators returns the fitted attribute estimators_: The isolation trees, one fitted DecisionTreeRegressor per tree, whose apply and decision_path follow the tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[i]]); their node values are 0. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *IsolationForest) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
+// EstimatorsFeatures returns the fitted attribute estimators_features_: The features each tree splits on, in increasing order, one int array per tree. Regenerated from the seed with the fit's own draw at the read; not available on a model loaded from a file. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *IsolationForest) EstimatorsFeatures() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_features_")
 }
 
 // Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
@@ -14216,7 +14825,7 @@ var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function
 var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isolationForestFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-var isolationForestInfo = &estimatorInfo{name: "IsolationForest", params: paramsOf[IsolationForestParams], wrap: wrapAs[IsolationForest], fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
+var isolationForestInfo = &estimatorInfo{name: "IsolationForest", params: paramsOf[IsolationForestParams], wrap: wrapAs[IsolationForest], fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"estimators_samples_", "estimators_", "estimators_features_", "_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
 
 // Nystroem is Approximate a kernel map with the Nystroem method.
 //
@@ -52307,7 +52916,7 @@ type SpectralClusteringParams struct {
 	NComponents    Opt[int]     `ml:"n_components"`    // Dimension of the embedding; None follows n_clusters. Default: None.
 	RandomState    Opt[Value]   `ml:"random_state"`    // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NInit          Opt[int]     `ml:"n_init"`          // Restarts of the k-means label assignment. Default: 10.
-	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf' affinity; 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read). Default: 1.0.
+	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read). Default: 1.0.
 	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'rbf'.
 	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // Neighbors of the 'nearest_neighbors' graph. Default: 10.
 	EigenTol       Opt[Value]   `ml:"eigen_tol"`       // Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of 'auto'. Default: 'auto'.
@@ -56467,12 +57076,13 @@ var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", para
 //
 // Make it with NewDecisionTreeClassifier; its parameters are the fields of DecisionTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
-// The X of Fit, Predict, PredictProba, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeClassifier struct {
 	*Model
 	cloner[DecisionTreeClassifier]
 	predictor[Array]
 	scorerXY
+	nOutputsScalar[int64]
 	nFeaturesInScalar[int64]
 	classesAttr
 	fitLoopAttr
@@ -56496,9 +57106,12 @@ type DecisionTreeClassifierParams struct {
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 }
+type DecisionTreeClassifierFitArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
 
 func (e *DecisionTreeClassifier) bind(m *Model) {
-	*e = DecisionTreeClassifier{m, cloner[DecisionTreeClassifier]{m}, predictor[Array]{m, decisionTreeClassifierPredictMethod}, scorerXY{m, decisionTreeClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
+	*e = DecisionTreeClassifier{m, cloner[DecisionTreeClassifier]{m}, predictor[Array]{m, decisionTreeClassifierPredictMethod}, scorerXY{m, decisionTreeClassifierScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
 var NewDecisionTreeClassifier = newOf[DecisionTreeClassifier, DecisionTreeClassifierParams](decisionTreeClassifierInfo)
@@ -56506,9 +57119,13 @@ var RestoreDecisionTreeClassifier = restoreOf[DecisionTreeClassifier](decisionTr
 var LoadDecisionTreeClassifier = loadOf[DecisionTreeClassifier](decisionTreeClassifierInfo)
 var LoadDecisionTreeClassifierFile = loadFileOf[DecisionTreeClassifier](decisionTreeClassifierInfo)
 
-var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[DecisionTreeClassifierFitArgs]}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X and y are always checked (default
+//     True).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(DecisionTreeClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(decisionTreeClassifierFitMethod, x, y, opts)
 	return err
@@ -56538,6 +57155,38 @@ var decisionTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(decisionTreeClassifierApplyMethod, x, nil, opts))
+}
+
+var decisionTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
+// matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
+// j) is 1 when row i passes node j. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node ids each row passes, row after row, root first.
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DecisionTreeClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(decisionTreeClassifierDecisionPathMethod, x, nil, opts)
+}
+
+var decisionTreeClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 91, takesY: false, noX: false, result: false}
+
+// PredictLogProba: The natural logarithm of predict_proba(X), float64 of the same shape; -inf where
+// a probability is exactly 0. Raises before fit.
+//
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictLogProbaOutputs`, which answers one array per output.
+func (e *DecisionTreeClassifier) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(decisionTreeClassifierPredictLogProbaMethod, x, nil, opts))
+}
+
+// PredictLogProbaOutputs returns the Python method predict_log_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *DecisionTreeClassifier) PredictLogProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), decisionTreeClassifierPredictLogProbaMethod, x, opts)
 }
 
 var decisionTreeClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
@@ -56600,6 +57249,11 @@ func (e *DecisionTreeClassifier) GetNLeaves(opts ...CallOption) (int64, error) {
 	return scalarAs[int64](modelOf(e).callDynamic(decisionTreeClassifierGetNLeavesMethod, nil, nil, opts))
 }
 
+// Tree returns the fitted attribute tree_: The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns), impurity (gini, or entropy in bits, by criterion), n_node_samples and weighted_n_node_samples, then node_count and max_depth. Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DecisionTreeClassifier) Tree() (Output, error) {
+	return attributeNested(modelOf(e), "tree_")
+}
+
 // Offsets returns the fitted attribute _offsets: The tree's first node and its end (2 values, int32).
 func (e *DecisionTreeClassifier) Offsets() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_offsets")
@@ -56630,6 +57284,11 @@ func (e *DecisionTreeClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random'.
+func (e *DecisionTreeClassifier) MaxFeatures() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "max_features_")
+}
+
 // NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
 func (e *DecisionTreeClassifier) NClasses() ([]int64, error) {
 	return attributeVector[int64](modelOf(e), "n_classes_")
@@ -56645,36 +57304,27 @@ func (e *DecisionTreeClassifier) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
 }
 
-// FeatureImportances returns the fitted attribute feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.
 func (e *DecisionTreeClassifier) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
-}
-
-// OobScore returns the fitted attribute oob_score_: Out-of-bag score (a DecisionTree has none).
-func (e *DecisionTreeClassifier) OobScore() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "oob_score_")
-}
-
-// OobDecisionFunction returns the fitted attribute oob_decision_function_: Out-of-bag class probabilities (a DecisionTree has none).
-func (e *DecisionTreeClassifier) OobDecisionFunction() (*Matrix[float64], error) {
-	return attributeAs[float64](modelOf(e), "oob_decision_function_")
 }
 
 var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"}}
+var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", params: paramsOf[DecisionTreeClassifierParams], wrap: wrapAs[DecisionTreeClassifier], fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierDecisionPathMethod, decisionTreeClassifierPredictLogProbaMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod, decisionTreeClassifierGetDepthMethod, decisionTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //
 // Make it with NewDecisionTreeRegressor; its parameters are the fields of DecisionTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
-// The X of Fit, Predict, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeRegressor struct {
 	*Model
 	cloner[DecisionTreeRegressor]
 	predictor[*Matrix[float32]]
 	scorerXY
+	nOutputsScalar[int64]
 	nFeaturesInScalar[int64]
 	fitLoopAttr
 }
@@ -56696,9 +57346,12 @@ type DecisionTreeRegressorParams struct {
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 }
+type DecisionTreeRegressorFitArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
 
 func (e *DecisionTreeRegressor) bind(m *Model) {
-	*e = DecisionTreeRegressor{m, cloner[DecisionTreeRegressor]{m}, predictor[*Matrix[float32]]{m, decisionTreeRegressorPredictMethod}, scorerXY{m, decisionTreeRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = DecisionTreeRegressor{m, cloner[DecisionTreeRegressor]{m}, predictor[*Matrix[float32]]{m, decisionTreeRegressorPredictMethod}, scorerXY{m, decisionTreeRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewDecisionTreeRegressor = newOf[DecisionTreeRegressor, DecisionTreeRegressorParams](decisionTreeRegressorInfo)
@@ -56706,9 +57359,13 @@ var RestoreDecisionTreeRegressor = restoreOf[DecisionTreeRegressor](decisionTree
 var LoadDecisionTreeRegressor = loadOf[DecisionTreeRegressor](decisionTreeRegressorInfo)
 var LoadDecisionTreeRegressorFile = loadFileOf[DecisionTreeRegressor](decisionTreeRegressorInfo)
 
-var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[DecisionTreeRegressorFitArgs]}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X and y are always checked (default
+//     True).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(DecisionTreeRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(decisionTreeRegressorFitMethod, x, y, opts)
 	return err
@@ -56722,6 +57379,23 @@ var decisionTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict,
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(decisionTreeRegressorApplyMethod, x, nil, opts))
+}
+
+var decisionTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
+// matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
+// j) is 1 when row i passes node j. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node ids each row passes, row after row, root first.
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DecisionTreeRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(decisionTreeRegressorDecisionPathMethod, x, nil, opts)
 }
 
 var decisionTreeRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
@@ -56783,6 +57457,11 @@ func (e *DecisionTreeRegressor) GetNLeaves(opts ...CallOption) (int64, error) {
 	return scalarAs[int64](modelOf(e).callDynamic(decisionTreeRegressorGetNLeavesMethod, nil, nil, opts))
 }
 
+// Tree returns the fitted attribute tree_: The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y), impurity (the squared error; for criterion poisson, gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DecisionTreeRegressor) Tree() (Output, error) {
+	return attributeNested(modelOf(e), "tree_")
+}
+
 // Offsets returns the fitted attribute _offsets: The tree's first node and its end (2 values, int32).
 func (e *DecisionTreeRegressor) Offsets() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_offsets")
@@ -56813,42 +57492,38 @@ func (e *DecisionTreeRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random'.
+func (e *DecisionTreeRegressor) MaxFeatures() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "max_features_")
+}
+
 // InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
 func (e *DecisionTreeRegressor) InferenceEngine() (string, error) {
 	return attributeText(modelOf(e), "inference_engine_")
 }
 
-// FeatureImportances returns the fitted attribute feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.
 func (e *DecisionTreeRegressor) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "feature_importances_")
-}
-
-// OobScore returns the fitted attribute oob_score_: Out-of-bag score (a DecisionTree has none).
-func (e *DecisionTreeRegressor) OobScore() (float64, error) {
-	return attributeScalar[float64](modelOf(e), "oob_score_")
-}
-
-// OobPrediction returns the fitted attribute oob_prediction_: Out-of-bag predictions (a DecisionTree has none).
-func (e *DecisionTreeRegressor) OobPrediction() ([]float64, error) {
-	return attributeVector[float64](modelOf(e), "oob_prediction_")
 }
 
 var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_"}}
+var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", params: paramsOf[DecisionTreeRegressorParams], wrap: wrapAs[DecisionTreeRegressor], fit: decisionTreeRegressorFitMethod, methods: []*methodInfo{decisionTreeRegressorFitMethod, decisionTreeRegressorPredictMethod, decisionTreeRegressorScoreMethod, decisionTreeRegressorApplyMethod, decisionTreeRegressorDecisionPathMethod, decisionTreeRegressorStagedPredictMethod, decisionTreeRegressorPredictWithLeavesMethod, decisionTreeRegressorGetDepthMethod, decisionTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
 
 // RandomTreesEmbedding is An unsupervised embedding by totally random trees.
 //
 // Make it with NewRandomTreesEmbedding; its parameters are the fields of RandomTreesEmbeddingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomTreesEmbedding checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomTreesEmbedding makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RandomTreesEmbedding (no LoadRandomTreesEmbedding): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's RandomTreesEmbeddingGetFeatureNamesOutArgs.
 //
-// The X of Fit, Transform, FitTransform, Apply may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Transform, FitTransform, Apply, DecisionPath may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomTreesEmbedding struct {
 	*Model
 	cloner[RandomTreesEmbedding]
 	transformer[*Matrix[float64]]
 	namer
 	nFeaturesInScalar[int64]
+	nOutputsScalar[int64]
 }
 type RandomTreesEmbeddingParams struct {
 	NEstimators           Opt[int]     `ml:"n_estimators"`             // Number of trees. Default: 100.
@@ -56858,7 +57533,7 @@ type RandomTreesEmbeddingParams struct {
 	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // Stored for scikit-learn compatibility; not used by the fit. Default: 0.0.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
-	SparseOutput          Opt[bool]    `ml:"sparse_output"`            // Only False is accepted: the embedding is a dense float64 array. Default: False.
+	SparseOutput          Opt[bool]    `ml:"sparse_output"`            // Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array. Default: False.
 	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
@@ -56871,7 +57546,7 @@ type RandomTreesEmbeddingGetFeatureNamesOutArgs struct {
 }
 
 func (e *RandomTreesEmbedding) bind(m *Model) {
-	*e = RandomTreesEmbedding{m, cloner[RandomTreesEmbedding]{m}, transformer[*Matrix[float64]]{m, randomTreesEmbeddingTransformMethod}, namer{m, randomTreesEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RandomTreesEmbedding{m, cloner[RandomTreesEmbedding]{m}, transformer[*Matrix[float64]]{m, randomTreesEmbeddingTransformMethod}, namer{m, randomTreesEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}}
 }
 
 var NewRandomTreesEmbedding = newOf[RandomTreesEmbedding, RandomTreesEmbeddingParams](randomTreesEmbeddingInfo)
@@ -56904,6 +57579,25 @@ var randomTreesEmbeddingApplyMethod = &methodInfo{name: "apply", op: opPredict, 
 // Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	return answerAs[*Matrix[int64]](modelOf(e).call(randomTreesEmbeddingApplyMethod, x, nil, opts))
+}
+
+var randomTreesEmbeddingDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in every tree: scikit-learn's indicator
+// matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`,
+// where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node columns each row passes, row after row.
+//   - n_nodes_ptr: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators +
+//     1 values).
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices, n_nodes_ptr), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomTreesEmbedding) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(randomTreesEmbeddingDecisionPathMethod, x, nil, opts)
 }
 
 // NTrees returns the fitted attribute n_trees_: Number of trees.
@@ -56946,6 +57640,11 @@ func (e *RandomTreesEmbedding) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
+// Estimators returns the fitted attribute estimators_: The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (scikit-learn's ExtraTreeRegressor) per tree of the embedding's forest. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *RandomTreesEmbedding) Estimators() ([]Estimator, error) {
+	return modelOf(e).TypedEstimators("estimators_")
+}
+
 // NodeCol returns the fitted attribute _node_col: Each node's output column in the embedding (int32).
 func (e *RandomTreesEmbedding) NodeCol() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_node_col")
@@ -56964,7 +57663,7 @@ func (e *RandomTreesEmbedding) Forest() ([]Estimator, error) {
 var randomTreesEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomTreesEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RandomTreesEmbeddingGetFeatureNamesOutArgs]}
 
-var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", params: paramsOf[RandomTreesEmbeddingParams], wrap: wrapAs[RandomTreesEmbedding], fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "_node_col", "_tree_base", "forest_"}}
+var randomTreesEmbeddingInfo = &estimatorInfo{name: "RandomTreesEmbedding", params: paramsOf[RandomTreesEmbeddingParams], wrap: wrapAs[RandomTreesEmbedding], fit: randomTreesEmbeddingFitMethod, methods: []*methodInfo{randomTreesEmbeddingFitMethod, randomTreesEmbeddingTransformMethod, randomTreesEmbeddingFitTransformMethod, randomTreesEmbeddingApplyMethod, randomTreesEmbeddingDecisionPathMethod, randomTreesEmbeddingGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_trees_", "n_output_features_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "estimators_", "_node_col", "_tree_base", "forest_"}}
 
 // TSNE is t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 //
@@ -62070,6 +62769,8 @@ var estimatorInfos = []*estimatorInfo{
 	gradientBoostingInfo,
 	gradientBoostingClassifierInfo,
 	gradientBoostingRegressorInfo,
+	histGradientBoostingClassifierInfo,
+	histGradientBoostingRegressorInfo,
 	orderedRMSEInfo,
 	experimentalTwoLevelFeatureFreqInfo,
 	variogramModelInfo,

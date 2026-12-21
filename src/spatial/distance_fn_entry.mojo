@@ -32,19 +32,31 @@ zero diagonal; scikit-learn checks finiteness, SciPy does not).
   9   metrics.pairwise_distances_argmin(X, Y, *, axis, metric, metric_kwargs, w, V, VI)    (m,) int64
   10  metrics.pairwise_distances_argmin_min(X, Y, *, axis, metric, metric_kwargs, w, V, VI) (m,) int64, (m,) float32
   11  metrics.pairwise_distances_chunked(X, Y, *, reduce_func, metric, n_jobs, working_memory, ...)   the row blocks
+  12  metrics.pairwise_kernels(X, Y, metric, *, filter_params, n_jobs, gamma, degree, coef0)    (m, n) float32
+  13  metrics.pairwise.linear_kernel(X, Y, dense_output)            14 polynomial_kernel(X, Y, degree, gamma, coef0)
+  15  metrics.pairwise.sigmoid_kernel(X, Y, gamma, coef0)           16 rbf_kernel(X, Y, gamma)
+  17  metrics.pairwise.laplacian_kernel(X, Y, gamma)                18 cosine_similarity(X, Y, dense_output)
+  19  metrics.pairwise.additive_chi2_kernel(X, Y)                   20 chi2_kernel(X, Y, gamma)
+  21  metrics.pairwise.paired_distances(X, Y, *, metric)            (m,) float32
+  22  metrics.pairwise.paired_euclidean_distances(X, Y)  23 paired_manhattan_distances(X, Y)  24 paired_cosine_distances(X, Y)
+(ops 12-24: lane w530-t4. Every kernel value is kernel_methods/kernel_cells.mojo `pair_kernel`, the body the estimators'
+kernel matrices call, itself on distance_cells.mojo; every paired distance is distance_cells.mojo's row body for the pair
+(X[i], Y[i]).)
 
 THE REQUEST (descriptor; every word borrowed until return):
   addresses (DISTANCE_FN_ADDRESSES = 10): 0 X (XA; squareform's input in its own dtype and rank), 1 Y (XB; 0: None),
     2 w (float32 [d]; 0: None), 3 V (float32 [d]; 0: None), 4 VI (float32 [d, d]; 0: None), 5 out (float64, written in
     place; 0: None, a RESULT is minted), 6 X_norm_squared, 7 Y_norm_squared (accepted, never read: the distances are
     computed by difference), 8 metric_kwargs' numbers, 9 their keys (chr(31)-joined text; S-DICT)
-  ints (DISTANCE_FN_INTS = 36): 0 m (rows of X), 1 d (columns of X), 2 n (rows of Y; 0 absent), 3 e (columns of Y),
-    4 metric (distance_cells.mojo PD_*; PD_PRECOMPUTED -1), 5 squared, 6 axis, 7 force (0 'no', 1 'tomatrix',
+  ints (DISTANCE_FN_INTS = 40): 0 m (rows of X), 1 d (columns of X), 2 n (rows of Y; 0 absent), 3 e (columns of Y),
+    4 metric (distance_cells.mojo PD_*; PD_PRECOMPUTED -1; pairwise_kernels: kernel_cells.mojo PK_*, -1 'precomputed';
+    paired_distances: PD_EUCLIDEAN, PD_CITYBLOCK or PD_COSINE), 5 squared, 6 axis, 7 force (0 'no', 1 'tomatrix',
     2 'tovector'), 8 checks, 9 X's rank, 10..17 X's extents, 18 ensure_all_finite (0 False, 1 True, 2 'allow-nan'),
     19 X's dtype code (core/member_dtypes.mojo), 20 p given (1) or None (0), 21 missing_values given (1) or its NaN,
     22 working_memory given, 23 out's rank, 24..31 out's extents, 32 Y's dtype code, 33 metric_kwargs' count,
-    34 metric_kwargs' key bytes, 35 reduce_func given (refused)
-  floats (DISTANCE_FN_FLOATS = 4): 0 p, 1 missing_values, 2 working_memory (MiB), 3 unused
+    34 metric_kwargs' key bytes, 35 reduce_func given (refused), 36 gamma given (1) or None (0), 37 degree given
+    (pairwise_kernels' keyword; the named polynomial_kernel always gives it), 38 coef0 given (likewise), 39 filter_params
+  floats (DISTANCE_FN_FLOATS = 6): 0 p, 1 missing_values, 2 working_memory (MiB), 3 gamma, 4 degree, 5 coef0
   result: the handle of the RESULT minted here, 0 when `out` was given
 
 THE COLUMNS: `distance_fn_v1[DEVICE]` (the route row names the instance of its column; a host build never elaborates
@@ -80,7 +92,12 @@ from neighbors.impl.distance.detail.distance_cells import (
     PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE, PD_CORRELATION, PD_CANBERRA,
     PD_BRAYCURTIS, PD_JENSENSHANNON, PD_SEUCLIDEAN, PD_MAHALANOBIS, PD_HAMMING, PD_JACCARD, PD_DICE,
     PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH, PD_YULE, PD_HAVERSINE, PD_NAN_EUCLIDEAN, PD_METRIC_COUNT,
-    PD_PRECOMPUTED,
+    PD_PRECOMPUTED, sqeuclidean_rows, cityblock_rows, paired_cosine_rows,
+)
+# lane w530-t4: the one pairwise kernel body (scikit-learn's metrics.pairwise kernels)
+from kernel_methods.kernel_cells import (
+    pair_kernel, PK_LINEAR, PK_POLYNOMIAL, PK_POLYNOMIAL_REAL, PK_SIGMOID, PK_RBF, PK_LAPLACIAN, PK_COSINE, PK_CHI2,
+    PK_ADDITIVE_CHI2, PK_KIND_COUNT, PK_MAX_INT_DEGREE,
 )
 # SciPy's default VI: the covariance family's own fit program (one body with EmpiricalCovariance's precision_)
 from covariance.fn_entry import cov_fn_plan
@@ -110,11 +127,26 @@ comptime DISTANCE_FN_NAN_EUCLIDEAN = 8
 comptime DISTANCE_FN_ARGMIN = 9
 comptime DISTANCE_FN_ARGMIN_MIN = 10
 comptime DISTANCE_FN_CHUNKED = 11
-comptime DISTANCE_FN_OPERATION_COUNT = 12
-comptime DISTANCE_FN_OPERATIONS = "0 cdist -;1 pdist -;2 squareform -;3 pairwise_distances -;4 euclidean_distances -;5 manhattan_distances -;6 cosine_distances -;7 haversine_distances -;8 nan_euclidean_distances -;9 pairwise_distances_argmin -;10 pairwise_distances_argmin_min -;11 pairwise_distances_chunked -"
+# lane w530-t4: scikit-learn's pairwise kernels and paired distances on the same table (the one kernel body
+# kernel_methods/kernel_cells.mojo on the one distance body; the admission, layouts and launches shared below)
+comptime DISTANCE_FN_PAIRWISE_KERNELS = 12
+comptime DISTANCE_FN_LINEAR_KERNEL = 13
+comptime DISTANCE_FN_POLYNOMIAL_KERNEL = 14
+comptime DISTANCE_FN_SIGMOID_KERNEL = 15
+comptime DISTANCE_FN_RBF_KERNEL = 16
+comptime DISTANCE_FN_LAPLACIAN_KERNEL = 17
+comptime DISTANCE_FN_COSINE_SIMILARITY = 18
+comptime DISTANCE_FN_ADDITIVE_CHI2_KERNEL = 19
+comptime DISTANCE_FN_CHI2_KERNEL = 20
+comptime DISTANCE_FN_PAIRED = 21
+comptime DISTANCE_FN_PAIRED_EUCLIDEAN = 22
+comptime DISTANCE_FN_PAIRED_MANHATTAN = 23
+comptime DISTANCE_FN_PAIRED_COSINE = 24
+comptime DISTANCE_FN_OPERATION_COUNT = 25
+comptime DISTANCE_FN_OPERATIONS = "0 cdist -;1 pdist -;2 squareform -;3 pairwise_distances -;4 euclidean_distances -;5 manhattan_distances -;6 cosine_distances -;7 haversine_distances -;8 nan_euclidean_distances -;9 pairwise_distances_argmin -;10 pairwise_distances_argmin_min -;11 pairwise_distances_chunked -;12 pairwise_kernels -;13 linear_kernel -;14 polynomial_kernel -;15 sigmoid_kernel -;16 rbf_kernel -;17 laplacian_kernel -;18 cosine_similarity -;19 additive_chi2_kernel -;20 chi2_kernel -;21 paired_distances -;22 paired_euclidean_distances -;23 paired_manhattan_distances -;24 paired_cosine_distances -"
 comptime DISTANCE_FN_ADDRESSES = 10
-comptime DISTANCE_FN_INTS = 36
-comptime DISTANCE_FN_FLOATS = 4
+comptime DISTANCE_FN_INTS = 40
+comptime DISTANCE_FN_FLOATS = 6
 
 # the request's words (module note)
 comptime _A_X = 0
@@ -147,9 +179,18 @@ comptime _I_YDTYPE = 32
 comptime _I_KW_COUNT = 33
 comptime _I_KW_BYTES = 34
 comptime _I_REDUCE = 35
+comptime _I_GGIVEN = 36
+comptime _I_DGIVEN = 37
+comptime _I_CGIVEN = 38
+comptime _I_FILTER = 39
 comptime _F_P = 0
 comptime _F_MV = 1
 comptime _F_WM = 2
+comptime _F_GAMMA = 3
+comptime _F_DEGREE = 4
+comptime _F_COEF0 = 5
+#: pairwise_kernels' metric word for 'precomputed' (the PK_* codes are the kernels)
+comptime _PK_PRECOMPUTED = -1
 
 # the output layouts
 comptime _MODE_FULL = 0       # out[i, j] = d(X_i, Y_j), m x n
@@ -1306,6 +1347,458 @@ def _sq_zero(src: Int, dtype: Int, a: Int) -> Bool:
     return DPtr(unsafe_from_address=src).unsafe_load(a) == Float32(0)
 
 
+# ------------------------------------------------------------------------------------------------ the kernels (w530-t4)
+@fieldwise_init
+struct _KPlan(ImplicitlyCopyable, Movable):
+    """One kernel matrix: the float32 rows (addresses), the layout (sym: Y is X, the upper triangle computed once and
+    mirrored, the diagonal computed) and the kernel's values, decided once by the admission."""
+    var x: Int
+    var y: Int
+    var m: Int
+    var n: Int
+    var k: Int
+    var sym: Bool
+    var gamma: Float32
+    var coef0: Float32
+    var degree: Int
+    var degree_f: Float32
+    var whole: Bool
+    var odd: Bool
+
+
+@always_inline
+def _kpair_at[KIND: Int](
+    i: Int, j: Int, o: DPtr, x: DPtr, y: DPtr, m: Int, n: Int, k: Int, sym: Bool,
+    gamma: Float32, coef0: Float32, degree: Int, degree_f: Float32, whole: Bool, odd: Bool,
+):
+    """Cell (i, j): kernel_cells.mojo `pair_kernel`, written where the layout keeps it (the host row and the device
+    thread both call this). Every kernel is symmetric in its two rows word for word (a commuted product, a negated
+    difference squared or taken absolutely, a commuted sum), so the mirrored cell is the computed one."""
+    if not sym:
+        o.unsafe_store(i * n + j, pair_kernel[KIND](x, i * k, y, j * k, k, gamma, coef0, degree, degree_f, whole, odd))
+    elif j >= i:
+        var v = pair_kernel[KIND](x, i * k, x, j * k, k, gamma, coef0, degree, degree_f, whole, odd)
+        o.unsafe_store(i * m + j, v)
+        if j != i:
+            o.unsafe_store(j * m + i, v)
+
+
+def _kpair_kernel[KIND: Int](
+    o: DPtr, x: DPtr, y: DPtr, m_in: Int64, n_in: Int64, k_in: Int64, sym_in: Int32,
+    gamma: Float32, coef0: Float32, degree_in: Int32, degree_f: Float32, whole_in: Int32, odd_in: Int32,
+):
+    """One thread per cell (i, j): m x n cells, m x m when Y is X (a thread below the diagonal does nothing)."""
+    var m = Int(m_in)
+    var n = Int(n_in)
+    var sym = sym_in != 0
+    var cols = m if sym else n
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= m * cols:
+        return
+    var i = t // cols
+    var j = t - i * cols
+    _kpair_at[KIND](i, j, o, x, y, m, n, Int(k_in), sym, gamma, coef0, Int(degree_in), degree_f, whole_in != 0,
+                    odd_in != 0)
+
+
+def _host_kernels[KIND: Int](kp: _KPlan, dst: Int) raises:
+    """The CPU column: every row of the kernel matrix a task across the host's cores (`_kpair_at` per cell)."""
+    var x = DPtr(unsafe_from_address=kp.x)
+    var y = DPtr(unsafe_from_address=kp.y)
+    var o = DPtr(unsafe_from_address=dst)
+    var m = kp.m
+    var n = kp.n
+    var k = kp.k
+    var sym = kp.sym
+    var gamma = kp.gamma
+    var coef0 = kp.coef0
+    var degree = kp.degree
+    var degree_f = kp.degree_f
+    var whole = kp.whole
+    var odd = kp.odd
+    var cols = m if sym else n
+
+    def row(i: Int) {imm x, imm y, imm o, imm m, imm n, imm k, imm sym, imm gamma, imm coef0, imm degree,
+                     imm degree_f, imm whole, imm odd, imm cols}:
+        var j0 = i if sym else 0
+        for j in range(j0, cols):
+            _kpair_at[KIND](i, j, o, x, y, m, n, k, sym, gamma, coef0, degree, degree_f, whole, odd)
+
+    host_parallelize(row, m, m * cols * (k if k > 0 else 1))
+
+
+def _device_kernels[KIND: Int](kp: _KPlan, dst: Int) raises:
+    """A GPU column: X (and Y) uploaded once, one kernel launch, the matrix downloaded once into `dst`."""
+    var ctx = _dist_ctx()
+    var cols = kp.m if kp.sym else kp.n
+    var cells = kp.m * cols
+    var dx = _up(ctx, kp.x, kp.m * kp.k)
+    var dy = _up(ctx, 0 if kp.sym else kp.y, 0 if kp.sym else kp.n * kp.k)
+    var dout = ctx.enqueue_create_buffer[DType.float32](cells if cells > 0 else 1)
+    if cells > 0:
+        ctx.enqueue_function[_kpair_kernel[KIND]](
+            dout.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), Int64(kp.m), Int64(kp.n), Int64(kp.k),
+            Int32(1 if kp.sym else 0), kp.gamma, kp.coef0, Int32(kp.degree), kp.degree_f,
+            Int32(1 if kp.whole else 0), Int32(1 if kp.odd else 0),
+            grid_dim=_grid(cells), block_dim=_TPB,
+        )
+        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
+    ctx.synchronize()
+    _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
+    _ = dy^
+    _ = dout^
+
+
+def _kernels_of[DEVICE: Bool, KIND: Int](kp: _KPlan, dst: Int) raises:
+    comptime if DEVICE:
+        _device_kernels[KIND](kp, dst)
+    else:
+        _host_kernels[KIND](kp, dst)
+
+
+def _run_kernels[DEVICE: Bool](kind: Int, kp: _KPlan, dst: Int) raises:
+    """The kernel's compile-time instance, chosen once per call (one kernel per kind: AGENTS.md part 6)."""
+    if kind == PK_LINEAR:
+        _kernels_of[DEVICE, PK_LINEAR](kp, dst)
+    elif kind == PK_POLYNOMIAL:
+        _kernels_of[DEVICE, PK_POLYNOMIAL](kp, dst)
+    elif kind == PK_POLYNOMIAL_REAL:
+        _kernels_of[DEVICE, PK_POLYNOMIAL_REAL](kp, dst)
+    elif kind == PK_SIGMOID:
+        _kernels_of[DEVICE, PK_SIGMOID](kp, dst)
+    elif kind == PK_RBF:
+        _kernels_of[DEVICE, PK_RBF](kp, dst)
+    elif kind == PK_LAPLACIAN:
+        _kernels_of[DEVICE, PK_LAPLACIAN](kp, dst)
+    elif kind == PK_COSINE:
+        _kernels_of[DEVICE, PK_COSINE](kp, dst)
+    elif kind == PK_CHI2:
+        _kernels_of[DEVICE, PK_CHI2](kp, dst)
+    elif kind == PK_ADDITIVE_CHI2:
+        _kernels_of[DEVICE, PK_ADDITIVE_CHI2](kp, dst)
+    else:
+        raise Error("RuntimeError: mojolearn distance entry: unknown kernel code " + String(kind))
+
+
+def _kname(kind: Int) -> String:
+    """scikit-learn's function of the kernel (its parameter refusals name it, as pairwise_kernels' do)."""
+    if kind == PK_LINEAR:
+        return "linear_kernel"
+    if kind == PK_POLYNOMIAL:
+        return "polynomial_kernel"
+    if kind == PK_SIGMOID:
+        return "sigmoid_kernel"
+    if kind == PK_RBF:
+        return "rbf_kernel"
+    if kind == PK_LAPLACIAN:
+        return "laplacian_kernel"
+    if kind == PK_COSINE:
+        return "cosine_similarity"
+    if kind == PK_CHI2:
+        return "chi2_kernel"
+    return "additive_chi2_kernel"
+
+
+def _op_kind(op: Int, q: _I) -> Int:
+    """The kernel an operation computes (pairwise_kernels: its metric word)."""
+    if op == DISTANCE_FN_PAIRWISE_KERNELS:
+        return q[_I_METRIC]
+    return _named_kind(op)
+
+
+def _named_kind(op: Int) -> Int:
+    """The kernel of a named kernel function (ops 13-20)."""
+    if op == DISTANCE_FN_LINEAR_KERNEL:
+        return PK_LINEAR
+    if op == DISTANCE_FN_POLYNOMIAL_KERNEL:
+        return PK_POLYNOMIAL
+    if op == DISTANCE_FN_SIGMOID_KERNEL:
+        return PK_SIGMOID
+    if op == DISTANCE_FN_RBF_KERNEL:
+        return PK_RBF
+    if op == DISTANCE_FN_LAPLACIAN_KERNEL:
+        return PK_LAPLACIAN
+    if op == DISTANCE_FN_COSINE_SIMILARITY:
+        return PK_COSINE
+    if op == DISTANCE_FN_ADDITIVE_CHI2_KERNEL:
+        return PK_ADDITIVE_CHI2
+    if op == DISTANCE_FN_CHI2_KERNEL:
+        return PK_CHI2
+    return -2  # not a named kernel (the caller refuses it)
+
+
+def _num(v: Float64) -> String:
+    """A parameter's value in a refusal (Python's repr of a float)."""
+    if v != v:
+        return "nan"
+    if v == bitcast[DType.float64](UInt64(0x7FF0000000000000)):
+        return "inf"
+    if v == -bitcast[DType.float64](UInt64(0x7FF0000000000000)):
+        return "-inf"
+    return String(v)
+
+
+def _is_whole(d: Float64) -> Bool:
+    """d is a whole number (every float64 at or above 2^52 in magnitude is)."""
+    if d >= 4503599627370496.0 or d <= -4503599627370496.0:
+        return True
+    return Float64(Int(d)) == d
+
+
+def _is_odd(d: Float64) -> Bool:
+    """A whole d is odd (every float64 at or above 2^53 in magnitude is even)."""
+    if d >= 9007199254740992.0 or d <= -9007199254740992.0:
+        return False
+    return Int(d) % 2 != 0
+
+
+def _min_shape(rows: Int, cols: Int) raises:
+    """check_array's minimums inside check_pairwise_arrays (at least one sample and one feature), in its words."""
+    if rows < 1:
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(" + String(rows) + ", " + String(cols)
+                    + ")) while a minimum of 1 is required by check_pairwise_arrays.")
+    if cols < 1:
+        raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(rows) + ", " + String(cols)
+                    + ")) while a minimum of 1 is required by check_pairwise_arrays.")
+
+
+def _nonnegative_check(addr: Int, count: Int, name: String) raises:
+    """additive_chi2_kernel's 'X contains negative values.' (one parallel pass over the words, admission)."""
+    if addr == 0 or count <= 0:
+        return
+    var px = DPtr(unsafe_from_address=addr)
+    var chunk = 65536
+    var tasks = (count + chunk - 1) // chunk
+    var flags = List[Int32](length=tasks, fill=Int32(0))
+    var pf = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(c: Int) {imm px, imm pf, imm count, imm chunk}:
+        var lo = c * chunk
+        var hi = min(count, lo + chunk)
+        for t in range(lo, hi):
+            if px.unsafe_load(t) < Float32(0):
+                pf.unsafe_store(c, Int32(1))
+
+    host_parallelize(scan, tasks, count)
+    for c in range(tasks):  # driver-loop: over the scan's tasks (one per 65536 words), not over elements
+        if flags[c] != 0:
+            raise Error("ValueError: " + name + " contains negative values.")
+
+
+def _kprecomputed(a: _I, q: _I) raises -> Int:
+    """pairwise_kernels(metric='precomputed'): X itself (its words copied once), after scikit-learn's
+    check_pairwise_arrays(X, Y, precomputed=True): finite, and X.shape[1] the rows of Y (of X itself when Y is None,
+    so X is square)."""
+    var m = q[_I_M]
+    var k = q[_I_D]
+    var has_y = a[_A_Y] != 0
+    var n_idx = q[_I_N] if has_y else m
+    _finite_check(a[_A_X], m * k, 1, "X")
+    if has_y:
+        _finite_check(a[_A_Y], q[_I_N] * q[_I_E], 1, "Y")
+    if k != n_idx:
+        raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(m) + ", "
+                    + String(k) + ") for " + String(n_idx) + " indexed.")
+    var field = _f32_field(String("K"), 2, m, k)
+    if m * k > 0:
+        unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())),
+                      src=DPtr(unsafe_from_address=a[_A_X]), count=m * k)
+    var fields = List[ResultArray]()
+    fields.append(field^)
+    return result_mint(-1, fields^)
+
+
+def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -> Int:
+    """pairwise_kernels and the eight named kernels: the admission (scikit-learn's check_pairwise_arrays, its
+    parameter constraints in its words, pairwise_kernels' keyword filter), the values read once (gamma's default 1 /
+    n_features, chi2's 1; the polynomial degree's form), then one layout of one kernel by the one body."""
+    if op == DISTANCE_FN_PAIRWISE_KERNELS and q[_I_METRIC] == _PK_PRECOMPUTED:
+        return _kprecomputed(a, q)
+    var kind = _op_kind(op, q)
+    if kind < 0 or kind >= PK_KIND_COUNT or kind == PK_POLYNOMIAL_REAL:
+        raise Error("RuntimeError: " + who + ": unknown kernel code " + String(kind))
+    var fname = _kname(kind)
+    var poly = kind == PK_POLYNOMIAL
+    var takes_gamma = kind != PK_LINEAR and kind != PK_COSINE and kind != PK_ADDITIVE_CHI2
+    var takes_coef0 = poly or kind == PK_SIGMOID
+    var named = op != DISTANCE_FN_PAIRWISE_KERNELS
+    # pairwise_kernels passes its keywords to the kernel function: one it does not take is refused (the Python call's
+    # words), unless filter_params drops it (scikit-learn's KERNEL_PARAMS)
+    if not named and q[_I_FILTER] == 0:
+        if q[_I_GGIVEN] != 0 and not takes_gamma:
+            raise Error("TypeError: got an unexpected keyword argument 'gamma'")
+        if q[_I_DGIVEN] != 0 and not poly:
+            raise Error("TypeError: got an unexpected keyword argument 'degree'")
+        if q[_I_CGIVEN] != 0 and not takes_coef0:
+            raise Error("TypeError: got an unexpected keyword argument 'coef0'")
+    var m = q[_I_M]
+    var k = q[_I_D]
+    var has_y = a[_A_Y] != 0
+    var n = q[_I_N] if has_y else m
+    _min_shape(m, k)
+    if has_y:
+        _min_shape(n, q[_I_E])
+        if q[_I_E] != k:
+            raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
+                        + " while Y.shape[1] == " + String(q[_I_E]))
+    _finite_check(a[_A_X], m * k, 1, "X")
+    if has_y:
+        _finite_check(a[_A_Y], n * k, 1, "Y")
+    if kind == PK_CHI2 or kind == PK_ADDITIVE_CHI2:
+        _nonnegative_check(a[_A_X], m * k, "X")
+        if has_y:
+            _nonnegative_check(a[_A_Y], n * k, "Y")
+    # gamma: None is 1 / n_features (chi2: 1.0, not None-able), read once; scikit-learn's Python float 1.0 / k, the
+    # float32 the kernel then multiplies by (NumPy's cast of a Python scalar into a float32 array)
+    var gamma = Float32(1.0 / Float64(k))
+    if kind == PK_CHI2:
+        gamma = Float32(1.0)
+    if takes_gamma and q[_I_GGIVEN] != 0:
+        var g = f[_F_GAMMA]
+        var open_low = kind == PK_LAPLACIAN or kind == PK_CHI2
+        # scikit-learn's Interval(Real, 0, None, ...) excludes inf as well (its upper bound is open; audit w530-t4a)
+        var g_inf = g == bitcast[DType.float64](UInt64(0x7FF0000000000000))
+        if g != g or g < 0.0 or g_inf or (open_low and g == 0.0):
+            var rng = String("(0, inf)") if open_low else String("[0, inf)")
+            var tail = String("") if kind == PK_CHI2 else String(" or None")
+            raise Error("ValueError: The 'gamma' parameter of " + fname + " must be a float in the range " + rng
+                        + tail + ". Got " + _num(g) + " instead.")
+        gamma = Float32(g)
+    # coef0: any real (scikit-learn's Interval(Real, None, None)); 1 by default
+    var coef0 = Float32(1.0)
+    if takes_coef0 and (named or q[_I_CGIVEN] != 0):
+        var c0 = f[_F_COEF0]
+        # scikit-learn's Interval(Real, None, None, closed='neither'): NaN and both infinities refused (audit w530-t4a)
+        var c0_inf = c0 == bitcast[DType.float64](UInt64(0x7FF0000000000000)) or c0 == bitcast[DType.float64](
+            UInt64(0xFFF0000000000000))
+        if c0 != c0 or c0_inf:
+            raise Error("ValueError: The 'coef0' parameter of " + fname
+                        + " must be a float in the range (-inf, inf). Got " + _num(c0) + " instead.")
+        coef0 = Float32(c0)
+    # degree: a real >= 1 (3 by default); a whole degree up to PK_MAX_INT_DEGREE is the repeated product, any other
+    # the portable power (kernel_cells.mojo poly_real_cell)
+    var degree = 0
+    var degree_f = Float32(0)
+    var whole = False
+    var odd = False
+    if poly:
+        var dv = Float64(3.0)
+        if named or q[_I_DGIVEN] != 0:
+            dv = f[_F_DEGREE]
+        # scikit-learn's Interval(Real, 1, None, closed='left'): NaN, below 1 and inf refused in its words (audit
+        # w530-t4a: inf had words of our own)
+        if dv != dv or dv < 1.0 or dv == bitcast[DType.float64](UInt64(0x7FF0000000000000)):
+            raise Error("ValueError: The 'degree' parameter of polynomial_kernel must be a float in the range [1, inf). "
+                        + "Got " + _num(dv) + " instead.")
+        whole = _is_whole(dv)
+        if whole and dv <= Float64(PK_MAX_INT_DEGREE):
+            degree = Int(dv)
+        else:
+            kind = PK_POLYNOMIAL_REAL
+            degree_f = Float32(dv)
+            odd = whole and _is_odd(dv)
+    # the kernel's scalar operands flushed ONCE here (a float32 gamma below the smallest normal reads as 0 on every
+    # column), never per cell: kernel_cells.mojo's epilogues multiply them as given (audit w530-t4a)
+    gamma = ftz(gamma)
+    coef0 = ftz(coef0)
+    var kp = _KPlan(a[_A_X], a[_A_Y] if has_y else a[_A_X], m, n, k, not has_y, gamma, coef0, degree, degree_f, whole,
+                    odd)
+    var field = _f32_field(String("K"), 2, m, n)
+    _run_kernels[DEVICE](kind, kp, Int(field.data.unsafe_ptr()))
+    var fields = List[ResultArray]()
+    fields.append(field^)
+    return result_mint(-1, fields^)
+
+
+# ------------------------------------------------------------------------------------------------ the paired distances
+@always_inline
+def _paired_cell[METRIC: Int](x: DPtr, y: DPtr, off: Int, k: Int) -> Float32:
+    """The distance of the pair (X[i], Y[i]) (rows at the same offset): distance_cells.mojo's row bodies, euclidean
+    the root of `sqeuclidean_rows` (scikit-learn's row_norms(X - Y)), manhattan `cityblock_rows`, cosine
+    `paired_cosine_rows` (its 0.5 ||normalize(x) - normalize(y)||^2)."""
+    comptime if METRIC == PD_EUCLIDEAN:
+        return ftz(identical_sqrt(sqeuclidean_rows(x, off, y, off, k)))
+    elif METRIC == PD_CITYBLOCK:
+        return cityblock_rows[False](x, off, y, off, k, x)
+    else:
+        return paired_cosine_rows(x, off, y, off, k)
+
+
+def _paired_kernel[METRIC: Int](o: DPtr, x: DPtr, y: DPtr, m_in: Int64, k_in: Int64):
+    """One thread per pair (row i of X and of Y)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(m_in):
+        o.unsafe_store(i, _paired_cell[METRIC](x, y, i * Int(k_in), Int(k_in)))
+
+
+def _paired_of[DEVICE: Bool, METRIC: Int](x: Int, y: Int, m: Int, k: Int, dst: Int) raises:
+    """The m pair distances into `dst` on this column: a task per pair across the host's cores, or the rows uploaded
+    once, one launch, the vector downloaded once."""
+    comptime if DEVICE:
+        var ctx = _dist_ctx()
+        var dx = _up(ctx, x, m * k)
+        var dy = _up(ctx, y, m * k)
+        var dout = ctx.enqueue_create_buffer[DType.float32](m if m > 0 else 1)
+        if m > 0:
+            ctx.enqueue_function[_paired_kernel[METRIC]](dout.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(),
+                                                        Int64(m), Int64(k), grid_dim=_grid(m), block_dim=_TPB)
+            ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
+        ctx.synchronize()
+        _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
+        _ = dy^
+        _ = dout^
+    else:
+        var px = DPtr(unsafe_from_address=x)
+        var py = DPtr(unsafe_from_address=y)
+        var po = DPtr(unsafe_from_address=dst)
+
+        def one(i: Int) {imm px, imm py, imm po, imm k}:
+            po.unsafe_store(i, _paired_cell[METRIC](px, py, i * k, k))
+
+        host_parallelize(one, m, m * (k if k > 0 else 1))
+
+
+def _paired[DEVICE: Bool](op: Int, a: _I, q: _I, who: String) raises -> Int:
+    """paired_distances and its three named forms: scikit-learn's check_paired_arrays (check_pairwise_arrays, then
+    one shape), in its words, then the pair distances by the one distance body."""
+    var metric = q[_I_METRIC]
+    if op == DISTANCE_FN_PAIRED_EUCLIDEAN:
+        metric = PD_EUCLIDEAN
+    elif op == DISTANCE_FN_PAIRED_MANHATTAN:
+        metric = PD_CITYBLOCK
+    elif op == DISTANCE_FN_PAIRED_COSINE:
+        metric = PD_COSINE
+    if metric != PD_EUCLIDEAN and metric != PD_CITYBLOCK and metric != PD_COSINE:
+        raise Error("RuntimeError: " + who + ": unknown paired metric code " + String(metric))
+    if a[_A_Y] == 0:
+        raise Error("RuntimeError: " + who + ": the request layout differs (no second array)")
+    var m = q[_I_M]
+    var k = q[_I_D]
+    var n = q[_I_N]
+    var e = q[_I_E]
+    _min_shape(m, k)
+    _min_shape(n, e)
+    if e != k:
+        raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
+                    + " while Y.shape[1] == " + String(e))
+    _finite_check(a[_A_X], m * k, 1, "X")
+    _finite_check(a[_A_Y], n * e, 1, "Y")
+    if n != m:
+        raise Error("ValueError: X and Y should be of same shape. They were respectively (" + String(m) + ", "
+                    + String(k) + ") and (" + String(n) + ", " + String(e) + ") long.")
+    var field = _f32_field(String("distances"), 1, m, 0)
+    var dst = Int(field.data.unsafe_ptr())
+    if metric == PD_EUCLIDEAN:
+        _paired_of[DEVICE, PD_EUCLIDEAN](a[_A_X], a[_A_Y], m, k, dst)
+    elif metric == PD_CITYBLOCK:
+        _paired_of[DEVICE, PD_CITYBLOCK](a[_A_X], a[_A_Y], m, k, dst)
+    else:
+        _paired_of[DEVICE, PD_COSINE](a[_A_X], a[_A_Y], m, k, dst)
+    var fields = List[ResultArray]()
+    fields.append(field^)
+    return result_mint(-1, fields^)
+
+
 # ------------------------------------------------------------------------------------------------ the entry
 def _who(op: Int) -> String:
     if op == DISTANCE_FN_CDIST:
@@ -1330,7 +1823,19 @@ def _who(op: Int) -> String:
         return "mojolearn.metrics.pairwise_distances_argmin"
     if op == DISTANCE_FN_ARGMIN_MIN:
         return "mojolearn.metrics.pairwise_distances_argmin_min"
-    return "mojolearn.metrics.pairwise_distances_chunked"
+    if op == DISTANCE_FN_CHUNKED:
+        return "mojolearn.metrics.pairwise_distances_chunked"
+    if op == DISTANCE_FN_PAIRWISE_KERNELS:
+        return "mojolearn.metrics.pairwise_kernels"
+    if op == DISTANCE_FN_PAIRED:
+        return "mojolearn.metrics.pairwise.paired_distances"
+    if op == DISTANCE_FN_PAIRED_EUCLIDEAN:
+        return "mojolearn.metrics.pairwise.paired_euclidean_distances"
+    if op == DISTANCE_FN_PAIRED_MANHATTAN:
+        return "mojolearn.metrics.pairwise.paired_manhattan_distances"
+    if op == DISTANCE_FN_PAIRED_COSINE:
+        return "mojolearn.metrics.pairwise.paired_cosine_distances"
+    return "mojolearn.metrics.pairwise." + _kname(_named_kind(op))
 
 
 def _operation[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P) raises -> Int:
@@ -1339,6 +1844,10 @@ def _operation[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P) raises -> Int:
         return _squareform[DEVICE](a, q)
     if a[_A_X] == 0 and q[_I_M] * q[_I_D] > 0:
         raise Error("RuntimeError: " + who + ": the request layout differs (no first array)")
+    if op >= DISTANCE_FN_PAIRWISE_KERNELS and op <= DISTANCE_FN_CHI2_KERNEL:
+        return _kernels[DEVICE](op, a, q, f, who)
+    if op >= DISTANCE_FN_PAIRED:
+        return _paired[DEVICE](op, a, q, who)
     if op == DISTANCE_FN_ARGMIN or op == DISTANCE_FN_ARGMIN_MIN:
         return _argmin[DEVICE](op, a, q, f, who)
     if op == DISTANCE_FN_CHUNKED:

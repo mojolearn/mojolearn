@@ -42,7 +42,8 @@ def ortho_rotation_dev_run(
     var R = k.upload(mat_eye(ncol))
     var var_ = 0.0
     if max_iter > 0:
-        # `polar_dev`'s steps, its two scalar reads folded across iterations
+        # `polar_dev`'s steps, its two scalar reads folded across iterations (the eigen-decomposition form of the
+        # polar factor: x_decomp/rotation.mojo `polar` states why it departs from linalg.polar's SVD body)
         var A0 = _polar_input(k, C, R, nrow, vm)
         var m = k.word(k.reduce(A0, SEL_MAXABS))
         for it in range(max_iter):  # driver-loop: over rotation iterations (max_iter)

@@ -1,20 +1,17 @@
-diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
---- a/cluster/plus_plus_cells.mojo
-+++ b/cluster/plus_plus_cells.mojo
-@@ -76,7 +76,15 @@
- def sq_dist_rows(a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
-     """Squared euclidean distance of row `i` of `a` to row `j` of `b` (rows of `d` features): distance_cells.mojo
-     `sqeuclidean_rows`, by difference, features ascending."""
--    return sqeuclidean_rows(a, i * d, b, j * d, d)
-+    var acc = sqeuclidean_rows(a, i * d, b, j * d, d)
+diff --git a/neighbors/impl/distance/detail/distance_cells.mojo b/neighbors/impl/distance/detail/distance_cells.mojo
+index 12a76aec88..29996a1d92 100644
+--- a/neighbors/impl/distance/detail/distance_cells.mojo
++++ b/neighbors/impl/distance/detail/distance_cells.mojo
+@@ -232,6 +232,12 @@ def sqeuclidean_rows(x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
+     var acc = Float32(0)
+     for f in range(k):
+         acc = l2_unexp_core(acc, ftz(x.unsafe_load(xo + f)), ftz(y.unsafe_load(yo + f)))
 +    from std.sys import is_defined
-+    from std.memory import bitcast
-+    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-gpu (lane vdv-sabotage; recut onto the one distance body by lane w530-t3): the result one ulp up, the GPU bindings only
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-gpu (lane vdv-sabotage; recut onto the one distance body by lane w530-t3, onto sqeuclidean_rows itself by lane w530-t4 when the wrapper sq_dist_rows went): the result one ulp up, the GPU bindings only
 +        var h = acc
 +        if abs(h) >= Float32(1.17549435e-38) and h - h == Float32(0):
 +            return bitcast[DType.float32](bitcast[DType.uint32](h) + UInt32(1))
 +        return h
-+    return acc
+     return acc
  
  
- @always_inline

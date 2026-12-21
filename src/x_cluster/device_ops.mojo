@@ -26,7 +26,8 @@ from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN, lib_smem_page_fits
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_sqrt
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # lane w530-t3: the one distance body
 
-from cluster.plus_plus_cells import sq_dist_rows, sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
+from cluster.plus_plus_cells import sqdist_cell  # lane w520-s3a: the cluster leaf (was x_cluster/bodies.mojo)
+from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t4: the body, not the deleted wrapper
 from x_cluster.kpp_device import (
     sqdist_enqueue, gather_rows_enqueue, ff_fold_enqueue, kpp_pot0_enqueue, kpp_draw_search_enqueue, kpp_choose_enqueue,
     KppWork,
@@ -307,7 +308,7 @@ def _meanshift_kernel(
 # seed: istella 10K x 220 with bin seeding is 18 seeds, so 18 threads ran
 # the whole fit (M4: 10.1 s of the 10.9 s fit; sklearn 1.7 s). Here a
 # block takes a seed: per tile of MST_T rows every thread tests its rows
-# against the bandwidth (`sq_dist_rows`' chain on the center, which lives
+# against the bandwidth (`sqeuclidean_rows`' chain on the center, which lives
 # in threadgroup memory), then thread f folds feature f over the tile's
 # rows within the bandwidth, ascending, as `meanshift_seed` does; thread 0
 # runs the quotients, the shift and the stop test in feature order. Every
@@ -3633,7 +3634,7 @@ def _dist_sel_kernel(a: FPtr, n: Int32, c: FPtr, d: Int32, lab: IPtr, j: Int32, 
     if t < Int(n):
         var l = Int(lab[t])
         if Int(j) < 0 or l == Int(j):
-            dst[t] = sq_dist_rows(a, t, c, l, Int(d))
+            dst[t] = sqeuclidean_rows(a, t * Int(d), c, l * Int(d), Int(d))
         else:
             dst[t] = Float32(0)
 
@@ -3801,17 +3802,17 @@ def _mb_assign_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, c: FPtr, k: Int3
                       dst: FPtr):
     """One thread a batch row t (lane/neural-pass133): copies row idx[t] of
     `src` to row t of `dst`, then `nearest_row`'s loop on it (the same
-    `sq_dist_rows` words, the lowest index on a tie)."""
+    `sqeuclidean_rows` words, the lowest index on a tie)."""
     var t = _tid()
     if t < Int(m):
         var dd = Int(d)
         var r = Int(idx[t])
         for f in range(dd):
             dst[t * dd + f] = src[r * dd + f]
-        var best = sq_dist_rows(dst, t, c, 0, dd)
+        var best = sqeuclidean_rows(dst, t * dd, c, 0, dd)
         var bi = 0
         for j in range(1, Int(k)):
-            var v = sq_dist_rows(dst, t, c, j, dd)
+            var v = sqeuclidean_rows(dst, t * dd, c, j * dd, dd)
             if v < best:
                 best = v
                 bi = j

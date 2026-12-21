@@ -5,19 +5,191 @@
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
 
+namespace Mojolearn.Neuralops
+
+/-- The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight. Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `linLWeight` (F32), `linRWeight` (F32). Python's `neuralops.sage_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_lin_l_weight, grad_lin_l_bias, grad_lin_r_weight). -/
+def sageConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (linLWeight : NDArray) (linRWeight : NDArray) (bias : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 400 "neuralops.sage_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("lin_l_weight", (Option.some linLWeight)), ("lin_r_weight", (Option.some linRWeight))]) (Runtime.given #[("bias", bias), ("device", device)] kwargs)
+
+/-- Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `weight` (F32), `attSrc` (F32), `attDst` (F32), `bias` (F32, optional). Python's `neuralops.gat_conv`; returns its output. -/
+def gatConv (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (attSrc : NDArray) (attDst : NDArray) (bias : Option NDArray := Option.none) (heads : Arg := .unset) (concat : Arg := .unset) (negativeSlope : Arg := .unset) (addSelfLoops : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 401 "neuralops.gat_conv" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight)), ("att_src", (Option.some attSrc)), ("att_dst", (Option.some attDst))]) "bias" bias) (Runtime.given #[("heads", heads), ("concat", concat), ("negative_slope", negativeSlope), ("add_self_loops", addSelfLoops), ("device", device)] kwargs)
+
+/-- The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False). Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight` (F32), `attSrc` (F32), `attDst` (F32). Python's `neuralops.gat_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight, grad_att_src, grad_att_dst, grad_bias). -/
+def gatConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (attSrc : NDArray) (attDst : NDArray) (bias : Arg := .unset) (heads : Arg := .unset) (concat : Arg := .unset) (negativeSlope : Arg := .unset) (addSelfLoops : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 402 "neuralops.gat_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight)), ("att_src", (Option.some attSrc)), ("att_dst", (Option.some attDst))]) (Runtime.given #[("bias", bias), ("heads", heads), ("concat", concat), ("negative_slope", negativeSlope), ("add_self_loops", addSelfLoops), ("device", device)] kwargs)
+
+/-- The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron). Arrays: `x` (F32), `edgeIndex` (I32), `weight1` (F32), `bias1` (F32), `weight2` (F32), `bias2` (F32). Python's `neuralops.gin_conv`; returns its output. -/
+def ginConv (x : NDArray) (edgeIndex : NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (bias2 : NDArray) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 403 "neuralops.gin_conv" (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2)), ("bias2", (Option.some bias2))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
+
+/-- The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2. Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight1` (F32), `bias1` (F32), `weight2` (F32). Python's `neuralops.gin_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2). -/
+def ginConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 404 "neuralops.gin_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
+
+/-- The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout). Arrays: `graph` (named arrays, I32/I64), `params` (named arrays, F32/F64/I32/I64). Python's `neuralops.mpnn`; returns its output. -/
+def mpnn (graph : Array (String × NDArray)) (params : Array (String × NDArray)) (steps : Arg := .unset) (processingSteps : Arg := .unset) (aggr : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 405 "neuralops.mpnn" (#[] ++ Runtime.listNamed "graph" graph ++ Runtime.listNamed "params" params) (Runtime.given #[("steps", steps), ("processing_steps", processingSteps), ("aggr", aggr), ("device", device)] kwargs)
+
+/-- The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict). Arrays: `gradOut` (F32), `graph` (named arrays, I32/I64), `params` (named arrays, F32/F64/I32/I64). Python's `neuralops.mpnn_backward`; returns its output. -/
+def mpnnBackward (gradOut : NDArray) (graph : Array (String × NDArray)) (params : Array (String × NDArray)) (steps : Arg := .unset) (processingSteps : Arg := .unset) (aggr : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 406 "neuralops.mpnn_backward" (#[("grad_out", (Option.some gradOut))] ++ Runtime.listNamed "graph" graph ++ Runtime.listNamed "params" params) (Runtime.given #[("steps", steps), ("processing_steps", processingSteps), ("aggr", aggr), ("device", device)] kwargs)
+
+/-- The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv). Arrays: `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv1d`; returns its output. -/
+def spectralConv1d (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 407 "neuralops.spectral_conv1d" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- The gradients of spectral_conv1d: grad_x, grad_weight. Arrays: `gradOut` (F32), `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv1d_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight). -/
+def spectralConv1dBackward (gradOut : NDArray) (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 408 "neuralops.spectral_conv1d_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv). Arrays: `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv2d`; returns its output. -/
+def spectralConv2d (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 409 "neuralops.spectral_conv2d" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- The gradients of spectral_conv2d: grad_x, grad_weight. Arrays: `gradOut` (F32), `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv2d_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight). -/
+def spectralConv2dBackward (gradOut : NDArray) (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 410 "neuralops.spectral_conv2d_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias. Arrays: `u` (F32), `y` (F32), `branchWeights` (a list of arrays, F32/F64/I32/I64), `branchBiases` (a list of arrays, F32/F64/I32/I64), `trunkWeights` (a list of arrays, F32/F64/I32/I64), `trunkBiases` (a list of arrays, F32/F64/I32/I64). Python's `neuralops.deeponet`; returns its output. -/
+def deeponet (u : NDArray) (y : NDArray) (branchWeights : Array NDArray) (branchBiases : Array NDArray) (trunkWeights : Array NDArray) (trunkBiases : Array NDArray) (bias : Arg := .unset) (activation : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 411 "neuralops.deeponet" (#[("u", (Option.some u)), ("y", (Option.some y))] ++ branchWeights.map (fun a => ("branch_weights", Option.some a)) ++ branchBiases.map (fun a => ("branch_biases", Option.some a)) ++ trunkWeights.map (fun a => ("trunk_weights", Option.some a)) ++ trunkBiases.map (fun a => ("trunk_biases", Option.some a))) (Runtime.given #[("bias", bias), ("activation", activation), ("device", device)] kwargs)
+
+/-- The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient. Arrays: `gradOut` (F32), `u` (F32), `y` (F32), `branchWeights` (a list of arrays, F32/F64/I32/I64), `branchBiases` (a list of arrays, F32/F64/I32/I64), `trunkWeights` (a list of arrays, F32/F64/I32/I64), `trunkBiases` (a list of arrays, F32/F64/I32/I64). Python's `neuralops.deeponet_backward`; returns its output (several: `Value.fields` by name: branch_weights, branch_biases, trunk_weights, trunk_biases, grad_bias). -/
+def deeponetBackward (gradOut : NDArray) (u : NDArray) (y : NDArray) (branchWeights : Array NDArray) (branchBiases : Array NDArray) (trunkWeights : Array NDArray) (trunkBiases : Array NDArray) (bias : Arg := .unset) (activation : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 412 "neuralops.deeponet_backward" (#[("grad_out", (Option.some gradOut)), ("u", (Option.some u)), ("y", (Option.some y))] ++ branchWeights.map (fun a => ("branch_weights", Option.some a)) ++ branchBiases.map (fun a => ("branch_biases", Option.some a)) ++ trunkWeights.map (fun a => ("trunk_weights", Option.some a)) ++ trunkBiases.map (fun a => ("trunk_biases", Option.some a))) (Runtime.given #[("bias", bias), ("activation", activation), ("device", device)] kwargs)
+
+end Mojolearn.Neuralops
+
+namespace Mojolearn.Exporters.Onnx
+
+/-- Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic. Python's `exporters.onnx.write`; returns its output. -/
+def write (estimator : Arg) (path : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 413 "exporters.onnx.write" (#[]) (Runtime.given #[("estimator", estimator), ("path", path)] kwargs)
+
+end Mojolearn.Exporters.Onnx
+
+namespace Mojolearn
+
+/-- Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods. Python's `import_model`; returns its output. -/
+def importModel (source : Arg) (shapes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 414 "import_model" (#[]) (Runtime.given #[("source", source), ("shapes", shapes), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+end Mojolearn
+
+namespace Mojolearn.Importers
+
+/-- The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts. Python's `importers.supported_ops`; returns its output (several: `Value.fields` by name: op, subset, count). -/
+def supportedOps (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 415 "importers.supported_ops" (#[]) kwargs
+
+end Mojolearn.Importers
+
+namespace Mojolearn.Importers.Onnx
+
+/-- Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers. Python's `importers.onnx.read`; returns its output. -/
+def read (path : Arg) (binding : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 416 "importers.onnx.read" (#[]) (Runtime.given #[("path", path), ("binding", binding)] kwargs)
+
+end Mojolearn.Importers.Onnx
+
+namespace Mojolearn.Ops
+
+/-- Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees. Arrays: `inputs` (a list of arrays, F32/F64/F16/I32/I64/U8). Python's `ops.gradcheck`; returns its output (several: `Value.fields` by name: passed, report). -/
+def gradcheck (forward : Arg) (backward : Arg) (inputs : Array NDArray) (saved : Arg := .unset) (outputs : Arg := .unset) (expected : Arg := .unset) (eps : Arg := .unset) (atol : Arg := .unset) (rtol : Arg := .unset) (seed : Arg := .unset) (raiseException : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 417 "ops.gradcheck" (#[] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("forward", forward), ("backward", backward), ("saved", saved), ("outputs", outputs), ("expected", expected), ("eps", eps), ("atol", atol), ("rtol", rtol), ("seed", seed), ("raise_exception", raiseException), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict). Python's `ops.BatchSource.seal`; returns its output. Its core name is `ops.BatchSource.seal`. -/
+def BatchSourceSeal (path : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 418 "ops.BatchSource.seal" (#[]) (Runtime.given #[("path", path)] kwargs)
+
+end Mojolearn.Ops
+
+namespace Mojolearn.Training
+
+/-- Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False. Arrays: `a` (F32), `weight` (F32). Python's `training.linear_forward`; returns its output. -/
+def linearForward (a : NDArray) (weight : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 419 "training.linear_forward" (#[("a", (Option.some a)), ("weight", (Option.some weight))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Gradients (da, dweight) of linear_forward. Arrays: `dc` (F32), `a` (F32), `weight` (F32). Python's `training.linear_backward`; returns its output (several: `Value.fields` by name: da, dweight). -/
+def linearBackward (dc : NDArray) (a : NDArray) (weight : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 420 "training.linear_backward" (#[("dc", (Option.some dc)), ("a", (Option.some a)), ("weight", (Option.some weight))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps). Arrays: `x` (F32), `weight` (F32). Python's `training.rms_norm_forward`; returns its output. -/
+def rmsNormForward (x : NDArray) (weight : NDArray) (eps : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 421 "training.rms_norm_forward" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Gradients (dx, dweight) of rms_norm_forward. Arrays: `dy` (F32), `x` (F32), `weight` (F32). Python's `training.rms_norm_backward`; returns its output (several: `Value.fields` by name: dx, dweight). -/
+def rmsNormBackward (dy : NDArray) (x : NDArray) (weight : NDArray) (eps : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 422 "training.rms_norm_backward" (#[("dy", (Option.some dy)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Embedding lookup: weight[ids]. Arrays: `weight` (F32), `ids` (I32). Python's `training.embedding_forward`; returns its output. -/
+def embeddingForward (weight : NDArray) (ids : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 423 "training.embedding_forward" (#[("weight", (Option.some weight)), ("ids", (Option.some ids))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order. Arrays: `dy` (F32), `ids` (I32). Python's `training.embedding_backward`; returns its output. -/
+def embeddingBackward (dy : NDArray) (ids : NDArray) (vocab : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 424 "training.embedding_backward" (#[("dy", (Option.some dy)), ("ids", (Option.some ids))]) (Runtime.given #[("vocab", vocab), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch. Python's `training.accumulation_is_aligned`; returns its output. -/
+def accumulationIsAligned (tokens : Arg) (accumulationSteps : Arg) (numericMode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 425 "training.accumulation_is_aligned" (#[]) (Runtime.given #[("tokens", tokens), ("accumulation_steps", accumulationSteps), ("numeric_mode", numericMode)] kwargs)
+
+/-- Combine microbatch gradients into one by a balanced tree in ascending microbatch order. Arrays: `microbatchGrads` (named arrays, F32/I32/I64). Python's `training.accumulate_grads`; returns its output. -/
+def accumulateGrads (microbatchGrads : Array (String × NDArray)) (tokens : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 426 "training.accumulate_grads" (#[] ++ Runtime.listNamed "microbatch_grads" microbatchGrads) (Runtime.given #[("tokens", tokens), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients. Arrays: `hidden` (F32), `weight` (F32), `targets` (I32). Python's `training.chunked_lm_head_loss`; returns its output (several: `Value.fields` by name: loss, d_hidden, d_weight). -/
+def chunkedLmHeadLoss (hidden : NDArray) (weight : NDArray) (targets : NDArray) (returnGrad : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 427 "training.chunked_lm_head_loss" (#[("hidden", (Option.some hidden)), ("weight", (Option.some weight)), ("targets", (Option.some targets))]) (Runtime.given #[("return_grad", returnGrad), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order. Arrays: `inputs` (a list of arrays, F32/I32/I64), `weight1` (F32), `bias1` (F32), `weight2` (F32), `bias2` (F32). Python's `training.mlp_inference_sessions`; returns its output. -/
+def mlpInferenceSessions (inputs : Array NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (bias2 : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 428 "training.mlp_inference_sessions" (#[("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2)), ("bias2", (Option.some bias2))] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- residual + dropout(values) as one explicit layer. Arrays: `values` (F32), `residual` (F32). Python's `training.residual_dropout`; returns its output. -/
+def residualDropout (values : NDArray) (residual : NDArray) (p : Arg := .unset) (seed : Arg := .unset) (stream : Arg := .unset) (offset : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 429 "training.residual_dropout" (#[("values", (Option.some values)), ("residual", (Option.some residual))]) (Runtime.given #[("p", p), ("seed", seed), ("stream", stream), ("offset", offset), ("device", device)] kwargs)
+
+/-- (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset. Arrays: `gradient` (F32). Python's `training.residual_dropout_backward`; returns its output (several: `Value.fields` by name: d_values, d_residual). -/
+def residualDropoutBackward (gradient : NDArray) (p : Arg := .unset) (seed : Arg := .unset) (stream : Arg := .unset) (offset : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 430 "training.residual_dropout_backward" (#[("gradient", (Option.some gradient))]) (Runtime.given #[("p", p), ("seed", seed), ("stream", stream), ("offset", offset), ("device", device)] kwargs)
+
+end Mojolearn.Training
+
+namespace Mojolearn
+
+/-- Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned. Arrays: `grads` (a list of arrays, F32/I32/I64). Python's `clip_grad_norm_`; returns its output. -/
+def clipGradNorm_ (grads : Array NDArray) (maxNorm : Arg) (normType : Arg := .unset) (errorIfNonfinite : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (foreach : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 431 "clip_grad_norm_" (#[] ++ grads.map (fun a => ("grads", Option.some a))) (Runtime.given #[("max_norm", maxNorm), ("norm_type", normType), ("error_if_nonfinite", errorIfNonfinite), ("numeric_mode", numericMode), ("device", device), ("foreach", foreach)] kwargs)
+
+/-- Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. Arrays: `logits` (F32), `targets` (I32), `weight` (F32, optional). Python's `cross_entropy`; returns its output (several: `Value.fields` by name: loss, dlogits). -/
+def crossEntropy (logits : NDArray) (targets : NDArray) (ignoreIndex : Arg := .unset) (reduction : Arg := .unset) (labelSmoothing : Arg := .unset) (numItems : Arg := .unset) (returnGrad : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (weight : Option NDArray := Option.none) (sizeAverage : Arg := .unset) (reduce : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 432 "cross_entropy" (Runtime.pushOptionalArray (#[("logits", (Option.some logits)), ("targets", (Option.some targets))]) "weight" weight) (Runtime.given #[("ignore_index", ignoreIndex), ("reduction", reduction), ("label_smoothing", labelSmoothing), ("num_items", numItems), ("return_grad", returnGrad), ("numeric_mode", numericMode), ("device", device), ("size_average", sizeAverage), ("reduce", reduce)] kwargs)
+
+/-- Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm. Arrays: `x` (F32), `weight` (F32, optional), `bias` (F32, optional). Python's `layer_norm_forward`; returns its output. -/
+def layerNormForward (x : NDArray) (normalizedShape : Arg := .unset) (weight : Option NDArray := Option.none) (bias : Option NDArray := Option.none) (eps : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 433 "layer_norm_forward" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "weight" weight) "bias" bias) (Runtime.given #[("normalized_shape", normalizedShape), ("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias. Arrays: `dy` (F32), `x` (F32), `weight` (F32, optional), `bias` (F32, optional). Python's `layer_norm_backward`; returns its output (several: `Value.fields` by name: dx, dweight, dbias). -/
+def layerNormBackward (dy : NDArray) (x : NDArray) (normalizedShape : Arg := .unset) (weight : Option NDArray := Option.none) (bias : Option NDArray := Option.none) (eps : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 434 "layer_norm_backward" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("dy", (Option.some dy)), ("x", (Option.some x))]) "weight" weight) "bias" bias) (Runtime.given #[("normalized_shape", normalizedShape), ("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+end Mojolearn
+
 namespace Mojolearn.Optimize
 
 /-- The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults). Arrays: `P` (F32), `q` (F32), `A` (F32, optional), `l` (F32, optional), `u` (F32, optional). Python's `optimize.solve_qp`; returns its output (several: `Value.fields` by name: x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate, digest_, training_digest_, info_digest_, info_training_digest_). `digest_`: the digest text (`Value.text`) of x, y, status_val, obj_val. `training_digest_`: the digest text (`Value.text`) of iter, pri_res, dua_res, rho_estimate. `info_digest_`: the digest text (`Value.text`) of status_val, obj_val. `info_training_digest_`: the digest text (`Value.text`) of iter, pri_res, dua_res, rho_estimate. -/
 def solveQp (P : NDArray) (q : NDArray) (A : Option NDArray := Option.none) (l : Option NDArray := Option.none) (u : Option NDArray := Option.none) (rho : Arg := .unset) (sigma : Arg := .unset) (alpha : Arg := .unset) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (epsPrimInf : Arg := .unset) (epsDualInf : Arg := .unset) (maxIter : Arg := .unset) (scaling : Arg := .unset) (adaptiveRho : Arg := .unset) (adaptiveRhoInterval : Arg := .unset) (adaptiveRhoTolerance : Arg := .unset) (checkTermination : Arg := .unset) (polish : Arg := .unset) (verbose : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 400 "optimize.solve_qp" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("P", (Option.some P)), ("q", (Option.some q))]) "A" A) "l" l) "u" u) (Runtime.given #[("rho", rho), ("sigma", sigma), ("alpha", alpha), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("eps_prim_inf", epsPrimInf), ("eps_dual_inf", epsDualInf), ("max_iter", maxIter), ("scaling", scaling), ("adaptive_rho", adaptiveRho), ("adaptive_rho_interval", adaptiveRhoInterval), ("adaptive_rho_tolerance", adaptiveRhoTolerance), ("check_termination", checkTermination), ("polish", polish), ("verbose", verbose), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 435 "optimize.solve_qp" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("P", (Option.some P)), ("q", (Option.some q))]) "A" A) "l" l) "u" u) (Runtime.given #[("rho", rho), ("sigma", sigma), ("alpha", alpha), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("eps_prim_inf", epsPrimInf), ("eps_dual_inf", epsDualInf), ("max_iter", maxIter), ("scaling", scaling), ("adaptive_rho", adaptiveRho), ("adaptive_rho_interval", adaptiveRhoInterval), ("adaptive_rho_tolerance", adaptiveRhoTolerance), ("check_termination", checkTermination), ("polish", polish), ("verbose", verbose), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP). Arrays: `c` (F64), `AUb` (F64, optional), `bUb` (F64, optional), `AEq` (F64, optional), `bEq` (F64, optional), `bounds` (F64, optional). Python's `optimize.linprog`; returns its output (several: `Value.fields` by name: x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals, digest_, training_digest_). `digest_`: the digest text (`Value.text`) of x, fun, slack, con, status, success, ineqlin_marginals, eqlin_marginals. `training_digest_`: the digest text (`Value.text`) of nit, message. -/
 def linprog (c : NDArray) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (AEq : Option NDArray := Option.none) (bEq : Option NDArray := Option.none) (bounds : Option NDArray := Option.none) (method : Arg := .unset) (callback : Arg := .unset) (options : Arg := .unset) (x0 : Arg := .unset) (integrality : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 401 "optimize.linprog" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "A_ub" AUb) "b_ub" bUb) "A_eq" AEq) "b_eq" bEq) "bounds" bounds) (Runtime.given #[("method", method), ("callback", callback), ("options", options), ("x0", x0), ("integrality", integrality), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 436 "optimize.linprog" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "A_ub" AUb) "b_ub" bUb) "A_eq" AEq) "b_eq" bEq) "bounds" bounds) (Runtime.given #[("method", method), ("callback", callback), ("options", options), ("x0", x0), ("integrality", integrality), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize). Arrays: `x0` (F32), `args0` (F32, optional), `args1` (F32, optional), `bounds` (F32, optional), `constraints` (F32, optional), `userObjectiveIntWords` (I64, optional), `userObjectiveFloatWords` (F32, optional), `userObjectiveParameters` (F32, optional). Python's `optimize.minimize`; returns its output (several: `Value.fields` by name: x, jac, fun, status, success, message, nit, nfev, digest_, training_digest_). `digest_`: the digest text (`Value.text`) of x, fun, status, success, jac. `training_digest_`: the digest text (`Value.text`) of nit, nfev, message. -/
 def minimize («fun» : Arg) (x0 : NDArray) (args0 : Option NDArray := Option.none) (args1 : Option NDArray := Option.none) (args2 : Arg := .unset) (method : Arg := .unset) (jac : Arg := .unset) (bounds : Option NDArray := Option.none) (tol : Arg := .unset) (options : Arg := .unset) (constraints : Option NDArray := Option.none) (userObjective : Arg := .unset) (userObjectiveIntWords : Option NDArray := Option.none) (userObjectiveFloatWords : Option NDArray := Option.none) (userObjectiveParameters : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 402 "optimize.minimize" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x0", (Option.some x0))]) "args_0" args0) "args_1" args1) "bounds" bounds) "constraints" constraints) "user_objective_int_words" userObjectiveIntWords) "user_objective_float_words" userObjectiveFloatWords) "user_objective_parameters" userObjectiveParameters) (Runtime.given #[("fun", «fun»), ("args_2", args2), ("method", method), ("jac", jac), ("tol", tol), ("options", options), ("user_objective", userObjective), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 437 "optimize.minimize" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x0", (Option.some x0))]) "args_0" args0) "args_1" args1) "bounds" bounds) "constraints" constraints) "user_objective_int_words" userObjectiveIntWords) "user_objective_float_words" userObjectiveFloatWords) "user_objective_parameters" userObjectiveParameters) (Runtime.given #[("fun", «fun»), ("args_2", args2), ("method", method), ("jac", jac), ("tol", tol), ("options", options), ("user_objective", userObjective), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Optimize
 
@@ -25,7 +197,7 @@ namespace Mojolearn.ParallelTraining
 
 /-- Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard. Arrays: `parts` (a list of arrays, F32). Python's `parallel_training.ordered_sum_gradients`; returns its output. -/
 def orderedSumGradients (parts : Array NDArray) (device : Arg := .unset) (shardTensors : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 403 "parallel_training.ordered_sum_gradients" (#[] ++ parts.map (fun a => ("parts", Option.some a))) (Runtime.given #[("device", device), ("shard_tensors", shardTensors)] kwargs)
+  Runtime.function 438 "parallel_training.ordered_sum_gradients" (#[] ++ parts.map (fun a => ("parts", Option.some a))) (Runtime.given #[("device", device), ("shard_tensors", shardTensors)] kwargs)
 
 end Mojolearn.ParallelTraining
 
@@ -33,31 +205,31 @@ namespace Mojolearn.Pde
 
 /-- The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). Arrays: `u0` (F32). Python's `pde.heat`; returns its output. -/
 def heat (u0 : NDArray) (diffusivity : Arg) (dt : Arg) (steps : Arg) (dx : Arg := .unset) (bc : Arg := .unset) (bcValue : Arg := .unset) (method : Arg := .unset) (iterations : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 404 "pde.heat" (#[("u0", (Option.some u0))]) (Runtime.given #[("diffusivity", diffusivity), ("dt", dt), ("steps", steps), ("dx", dx), ("bc", bc), ("bc_value", bcValue), ("method", method), ("iterations", iterations), ("device", device)] kwargs)
+  Runtime.function 439 "pde.heat" (#[("u0", (Option.some u0))]) (Runtime.given #[("diffusivity", diffusivity), ("dt", dt), ("steps", steps), ("dx", dx), ("bc", bc), ("bc_value", bcValue), ("method", method), ("iterations", iterations), ("device", device)] kwargs)
 
 /-- The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). Arrays: `u0` (F32). Python's `pde.advection`; returns its output. -/
 def advection (u0 : NDArray) (velocity : Arg) (dt : Arg) (steps : Arg) (dx : Arg := .unset) (bc : Arg := .unset) (bcValue : Arg := .unset) (scheme : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 405 "pde.advection" (#[("u0", (Option.some u0))]) (Runtime.given #[("velocity", velocity), ("dt", dt), ("steps", steps), ("dx", dx), ("bc", bc), ("bc_value", bcValue), ("scheme", scheme), ("device", device)] kwargs)
+  Runtime.function 440 "pde.advection" (#[("u0", (Option.some u0))]) (Runtime.given #[("velocity", velocity), ("dt", dt), ("steps", steps), ("dx", dx), ("bc", bc), ("bc_value", bcValue), ("scheme", scheme), ("device", device)] kwargs)
 
 /-- The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme. Arrays: `u0` (F32), `v0` (F32, optional). Python's `pde.wave`; returns its output. -/
 def wave (u0 : NDArray) (speed : Arg) (dt : Arg) (steps : Arg) (dx : Arg := .unset) (v0 : Option NDArray := Option.none) (bc : Arg := .unset) (bcValue : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 406 "pde.wave" (Runtime.pushOptionalArray (#[("u0", (Option.some u0))]) "v0" v0) (Runtime.given #[("speed", speed), ("dt", dt), ("steps", steps), ("dx", dx), ("bc", bc), ("bc_value", bcValue), ("device", device)] kwargs)
+  Runtime.function 441 "pde.wave" (Runtime.pushOptionalArray (#[("u0", (Option.some u0))]) "v0" v0) (Runtime.given #[("speed", speed), ("dt", dt), ("steps", steps), ("dx", dx), ("bc", bc), ("bc_value", bcValue), ("device", device)] kwargs)
 
 /-- The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step. Arrays: `h` (F32), `hu` (F32), `hv` (F32). Python's `pde.shallow_water`; returns its output (several: `Value.fields` by name: h, hu, hv, t). -/
 def shallowWater (h : NDArray) (hu : NDArray) (hv : NDArray) (steps : Arg) (dt : Arg := .unset) (cfl : Arg := .unset) (dx : Arg := .unset) (dy : Arg := .unset) (grav : Arg := .unset) (bc : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 407 "pde.shallow_water" (#[("h", (Option.some h)), ("hu", (Option.some hu)), ("hv", (Option.some hv))]) (Runtime.given #[("steps", steps), ("dt", dt), ("cfl", cfl), ("dx", dx), ("dy", dy), ("grav", grav), ("bc", bc), ("device", device)] kwargs)
+  Runtime.function 442 "pde.shallow_water" (#[("h", (Option.some h)), ("hu", (Option.some hu)), ("hv", (Option.some hv))]) (Runtime.given #[("steps", steps), ("dt", dt), ("cfl", cfl), ("dx", dx), ("dy", dy), ("grav", grav), ("bc", bc), ("device", device)] kwargs)
 
 /-- Poisson's equation laplacian(u) = f on the periodic box by the discrete Fourier transform (the zero-mean solution). Arrays: `f` (F32). Python's `pde.spectral_poisson`; returns its output. -/
 def spectralPoisson (f : NDArray) (length : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 408 "pde.spectral_poisson" (#[("f", (Option.some f))]) (Runtime.given #[("length", length), ("device", device)] kwargs)
+  Runtime.function 443 "pde.spectral_poisson" (#[("f", (Option.some f))]) (Runtime.given #[("length", length), ("device", device)] kwargs)
 
 /-- The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t). Arrays: `u0` (F32). Python's `pde.spectral_heat`; returns its output. -/
 def spectralHeat (u0 : NDArray) (diffusivity : Arg) (t : Arg) (length : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 409 "pde.spectral_heat" (#[("u0", (Option.some u0))]) (Runtime.given #[("diffusivity", diffusivity), ("t", t), ("length", length), ("device", device)] kwargs)
+  Runtime.function 444 "pde.spectral_heat" (#[("u0", (Option.some u0))]) (Runtime.given #[("diffusivity", diffusivity), ("t", t), ("length", length), ("device", device)] kwargs)
 
 /-- The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by the two-thirds rule. Arrays: `u0` (F32). Python's `pde.spectral_burgers`; returns its output. -/
 def spectralBurgers (u0 : NDArray) (viscosity : Arg) (dt : Arg) (steps : Arg) (length : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 410 "pde.spectral_burgers" (#[("u0", (Option.some u0))]) (Runtime.given #[("viscosity", viscosity), ("dt", dt), ("steps", steps), ("length", length), ("device", device)] kwargs)
+  Runtime.function 445 "pde.spectral_burgers" (#[("u0", (Option.some u0))]) (Runtime.given #[("viscosity", viscosity), ("dt", dt), ("steps", steps), ("length", length), ("device", device)] kwargs)
 
 end Mojolearn.Pde
 
@@ -65,19 +237,19 @@ namespace Mojolearn.Pharmacometrics
 
 /-- Simulate compartment amounts from NONMEM-style dosing and observation records. Arrays: `time` (F32), `amt` (F32, optional), `id` (I64, optional), `evid` (I32, optional), `cmt` (I32, optional), `rate` (F32, optional), `ii` (F32, optional), `ss` (I32, optional), `addl` (I32, optional), `params` (F32, optional), `rateMatrix` (F32, optional), `bioavailability` (F32, optional), `lag` (F32, optional), `modeledRate` (F32, optional), `modeledDuration` (F32, optional), `initial` (F32, optional), `termsParts` (the record of terms's parts by name: term_shapes, term_indices, term_values). Python's `pharmacometrics.simulate`; returns its output (several: `Value.fields` by name: amounts, subject_starts, nfev, njev, nlu, nsteps). -/
 def simulate (time : NDArray) (amt : Option NDArray := Option.none) (id : Option NDArray := Option.none) (evid : Option NDArray := Option.none) (cmt : Option NDArray := Option.none) (rate : Option NDArray := Option.none) (ii : Option NDArray := Option.none) (ss : Option NDArray := Option.none) (addl : Option NDArray := Option.none) (model : Arg := .unset) (route : Arg := .unset) (params : Option NDArray := Option.none) (rateMatrix : Option NDArray := Option.none) (terms : Arg := .unset) (method : Arg := .unset) (bioavailability : Option NDArray := Option.none) (lag : Option NDArray := Option.none) (modeledRate : Option NDArray := Option.none) (modeledDuration : Option NDArray := Option.none) (initial : Option NDArray := Option.none) (rtol : Arg := .unset) (atol : Arg := .unset) (maxStep : Arg := .unset) (firstStep : Arg := .unset) (denseOutput : Arg := .unset) (maxSteps : Arg := .unset) (ssRtol : Arg := .unset) (ssAtol : Arg := .unset) (maxSsIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (termsParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 411 "pharmacometrics.simulate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("time", (Option.some time))]) "amt" amt) "id" id) "evid" evid) "cmt" cmt) "rate" rate) "ii" ii) "ss" ss) "addl" addl) "params" params) "rate_matrix" rateMatrix) "bioavailability" bioavailability) "lag" lag) "modeled_rate" modeledRate) "modeled_duration" modeledDuration) "initial" initial ++ Runtime.parts termsParts) (Runtime.given #[("model", model), ("route", route), ("terms", terms), ("method", method), ("rtol", rtol), ("atol", atol), ("max_step", maxStep), ("first_step", firstStep), ("dense_output", denseOutput), ("max_steps", maxSteps), ("ss_rtol", ssRtol), ("ss_atol", ssAtol), ("max_ss_iter", maxSsIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 446 "pharmacometrics.simulate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("time", (Option.some time))]) "amt" amt) "id" id) "evid" evid) "cmt" cmt) "rate" rate) "ii" ii) "ss" ss) "addl" addl) "params" params) "rate_matrix" rateMatrix) "bioavailability" bioavailability) "lag" lag) "modeled_rate" modeledRate) "modeled_duration" modeledDuration) "initial" initial ++ Runtime.parts termsParts) (Runtime.given #[("model", model), ("route", route), ("terms", terms), ("method", method), ("rtol", rtol), ("atol", atol), ("max_step", maxStep), ("first_step", firstStep), ("dense_output", denseOutput), ("max_steps", maxSteps), ("ss_rtol", ssRtol), ("ss_atol", ssAtol), ("max_ss_iter", maxSsIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Visual predictive check: observed and simulated percentiles by time bin. Arrays: `time` (F32), `observed` (F32), `simulated` (F32), `stratify` (I32, optional), `pred` (F32, optional). Python's `pharmacometrics.vpc`; returns its output (several: `Value.fields` by name: bin_edges, bin_count, bin_mid, obs_quantiles, sim_quantiles, sim_quantiles_ci, obs_blq_fraction, sim_blq_fraction_ci, pred_bin_median, pi, ci). -/
 def vpc (time : NDArray) (observed : NDArray) (simulated : NDArray) (bins : Arg := .unset) (stratify : Option NDArray := Option.none) (pi : Arg := .unset) (ci : Arg := .unset) (predCorr : Arg := .unset) (pred : Option NDArray := Option.none) (predCorrLowerBnd : Arg := .unset) (lloq : Arg := .unset) (uloq : Arg := .unset) (binMid : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 412 "pharmacometrics.vpc" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("time", (Option.some time)), ("observed", (Option.some observed)), ("simulated", (Option.some simulated))]) "stratify" stratify) "pred" pred) (Runtime.given #[("bins", bins), ("pi", pi), ("ci", ci), ("pred_corr", predCorr), ("pred_corr_lower_bnd", predCorrLowerBnd), ("lloq", lloq), ("uloq", uloq), ("bin_mid", binMid), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 447 "pharmacometrics.vpc" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("time", (Option.some time)), ("observed", (Option.some observed)), ("simulated", (Option.some simulated))]) "stratify" stratify) "pred" pred) (Runtime.given #[("bins", bins), ("pi", pi), ("ci", ci), ("pred_corr", predCorr), ("pred_corr_lower_bnd", predCorrLowerBnd), ("lloq", lloq), ("uloq", uloq), ("bin_mid", binMid), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Normalised prediction distribution errors (NPDE) and discrepancies (NPD). Arrays: `observed` (F32), `simulated` (F32), `ids` (I32). Python's `pharmacometrics.npde`; returns its output (several: `Value.fields` by name: npde, npd, pde, pd, npde_tests, npd_tests). -/
 def npde (observed : NDArray) (simulated : NDArray) (ids : NDArray) (decorrMethod : Arg := .unset) (lloq : Arg := .unset) (censMethod : Arg := .unset) (ties : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 413 "pharmacometrics.npde" (#[("observed", (Option.some observed)), ("simulated", (Option.some simulated)), ("ids", (Option.some ids))]) (Runtime.given #[("decorr_method", decorrMethod), ("lloq", lloq), ("cens_method", censMethod), ("ties", ties), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 448 "pharmacometrics.npde" (#[("observed", (Option.some observed)), ("simulated", (Option.some simulated)), ("ids", (Option.some ids))]) (Runtime.given #[("decorr_method", decorrMethod), ("lloq", lloq), ("cens_method", censMethod), ("ties", ties), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text. Python's `pharmacometrics.read_nmtran`; returns its output. -/
 def readNmtran (controlStream : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 414 "pharmacometrics.read_nmtran" (#[]) (Runtime.given #[("control_stream", controlStream)] kwargs)
+  Runtime.function 449 "pharmacometrics.read_nmtran" (#[]) (Runtime.given #[("control_stream", controlStream)] kwargs)
 
 end Mojolearn.Pharmacometrics
 
@@ -85,19 +257,19 @@ namespace Mojolearn.Pharmadev
 
 /-- Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters). Arrays: `conc` (F32), `time` (F32), `subject` (I64, optional), `dose` (F32, optional), `duration` (F32, optional). Python's `pharmadev.nca`; returns its output (several: `Value.fields` by name: cmax, tmax, tlast, clast_obs, auclast, aumclast, lambda_z, r_squared, adj_r_squared, lambda_z_intercept, lambda_z_time_first, span_ratio, half_life, clast_pred, aucinf_obs, aucinf_pred, aucpext_obs, aucpext_pred, aumcinf_obs, aumcinf_pred, mrt_obs, cl_obs, vz_obs, vss_obs, lambda_z_n_points, subject). -/
 def nca (conc : NDArray) (time : NDArray) (subject : Option NDArray := Option.none) (dose : Option NDArray := Option.none) (route : Arg := .unset) (duration : Option NDArray := Option.none) (aucMethod : Arg := .unset) (minHlPoints : Arg := .unset) (adjRSquaredFactor : Arg := .unset) (allowTmaxInHalfLife : Arg := .unset) (firstTmax : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 415 "pharmadev.nca" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("conc", (Option.some conc)), ("time", (Option.some time))]) "subject" subject) "dose" dose) "duration" duration) (Runtime.given #[("route", route), ("auc_method", aucMethod), ("min_hl_points", minHlPoints), ("adj_r_squared_factor", adjRSquaredFactor), ("allow_tmax_in_half_life", allowTmaxInHalfLife), ("first_tmax", firstTmax), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 450 "pharmadev.nca" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("conc", (Option.some conc)), ("time", (Option.some time))]) "subject" subject) "dose" dose) "duration" duration) (Runtime.given #[("route", route), ("auc_method", aucMethod), ("min_hl_points", minHlPoints), ("adj_r_squared_factor", adjRSquaredFactor), ("allow_tmax_in_half_life", allowTmaxInHalfLife), ("first_tmax", firstTmax), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel). Arrays: `test` (F64), `reference` (F64), `sequence` (I32, optional). Python's `pharmadev.bioequivalence`; returns its output (several: `Value.fields` by name: point_estimate, ci_lower, ci_upper, p_lower, p_upper, p_value, log_difference, se, df, mse, cv, bioequivalent). -/
 def bioequivalence (test : NDArray) (reference : NDArray) (sequence : Option NDArray := Option.none) (design : Arg := .unset) (alpha : Arg := .unset) (theta1 : Arg := .unset) (theta2 : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 416 "pharmadev.bioequivalence" (Runtime.pushOptionalArray (#[("test", (Option.some test)), ("reference", (Option.some reference))]) "sequence" sequence) (Runtime.given #[("design", design), ("alpha", alpha), ("theta1", theta1), ("theta2", theta2), ("device", device)] kwargs)
+  Runtime.function 451 "pharmadev.bioequivalence" (Runtime.pushOptionalArray (#[("test", (Option.some test)), ("reference", (Option.some reference))]) "sequence" sequence) (Runtime.given #[("design", design), ("alpha", alpha), ("theta1", theta1), ("theta2", theta2), ("device", device)] kwargs)
 
 /-- Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models). Arrays: `dose` (F32), `response` (F32), `curveid` (I64, optional), `weights` (F32, optional), `start` (F32, optional). Python's `pharmadev.drm`; returns its output (several: `Value.fields` by name: coefficients, standard_errors, rss, sigma, status, n_iter, df, converged, curveid). -/
 def drm (dose : NDArray) (response : NDArray) (curveid : Option NDArray := Option.none) (fct : Arg := .unset) (weights : Option NDArray := Option.none) (start : Option NDArray := Option.none) (maxIt : Arg := .unset) (relTol : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 417 "pharmadev.drm" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("dose", (Option.some dose)), ("response", (Option.some response))]) "curveid" curveid) "weights" weights) "start" start) (Runtime.given #[("fct", fct), ("max_it", maxIt), ("rel_tol", relTol), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 452 "pharmadev.drm" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("dose", (Option.some dose)), ("response", (Option.some response))]) "curveid" curveid) "weights" weights) "start" start) (Runtime.given #[("fct", fct), ("max_it", maxIt), ("rel_tol", relTol), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records. Arrays: `time` (F32), `amt` (F32, optional), `id` (I64, optional), `evid` (I32, optional), `cmt` (I32, optional), `rate` (F32, optional), `ii` (F32, optional), `ss` (I32, optional), `addl` (I32, optional), `volumes` (F32, optional), `flows` (F32, optional), `partitionCoefficients` (F32, optional), `bloodToPlasma` (F32, optional), `fractionUnbound` (F32, optional), `hepaticClint` (F32, optional), `renalClearance` (F32, optional), `ka` (F32, optional), `vmax` (F32, optional), `km` (F32, optional), `bioavailability` (F32, optional), `lag` (F32, optional), `initial` (F32, optional). Python's `pharmadev.pbpk_simulate`; returns its output (several: `Value.fields` by name: amounts, concentrations, nfev, njev, nlu, nsteps, subject). -/
 def pbpkSimulate (time : NDArray) (amt : Option NDArray := Option.none) (id : Option NDArray := Option.none) (evid : Option NDArray := Option.none) (cmt : Option NDArray := Option.none) (rate : Option NDArray := Option.none) (ii : Option NDArray := Option.none) (ss : Option NDArray := Option.none) (addl : Option NDArray := Option.none) (volumes : Option NDArray := Option.none) (flows : Option NDArray := Option.none) (partitionCoefficients : Option NDArray := Option.none) (bloodToPlasma : Option NDArray := Option.none) (fractionUnbound : Option NDArray := Option.none) (hepaticClint : Option NDArray := Option.none) (renalClearance : Option NDArray := Option.none) (ka : Option NDArray := Option.none) (vmax : Option NDArray := Option.none) (km : Option NDArray := Option.none) (bioavailability : Option NDArray := Option.none) (lag : Option NDArray := Option.none) (initial : Option NDArray := Option.none) (method : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (maxStep : Arg := .unset) (firstStep : Arg := .unset) (denseOutput : Arg := .unset) (maxSteps : Arg := .unset) (ssRtol : Arg := .unset) (ssAtol : Arg := .unset) (maxSsIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 418 "pharmadev.pbpk_simulate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("time", (Option.some time))]) "amt" amt) "id" id) "evid" evid) "cmt" cmt) "rate" rate) "ii" ii) "ss" ss) "addl" addl) "volumes" volumes) "flows" flows) "partition_coefficients" partitionCoefficients) "blood_to_plasma" bloodToPlasma) "fraction_unbound" fractionUnbound) "hepatic_clint" hepaticClint) "renal_clearance" renalClearance) "ka" ka) "vmax" vmax) "km" km) "bioavailability" bioavailability) "lag" lag) "initial" initial) (Runtime.given #[("method", method), ("rtol", rtol), ("atol", atol), ("max_step", maxStep), ("first_step", firstStep), ("dense_output", denseOutput), ("max_steps", maxSteps), ("ss_rtol", ssRtol), ("ss_atol", ssAtol), ("max_ss_iter", maxSsIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 453 "pharmadev.pbpk_simulate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("time", (Option.some time))]) "amt" amt) "id" id) "evid" evid) "cmt" cmt) "rate" rate) "ii" ii) "ss" ss) "addl" addl) "volumes" volumes) "flows" flows) "partition_coefficients" partitionCoefficients) "blood_to_plasma" bloodToPlasma) "fraction_unbound" fractionUnbound) "hepatic_clint" hepaticClint) "renal_clearance" renalClearance) "ka" ka) "vmax" vmax) "km" km) "bioavailability" bioavailability) "lag" lag) "initial" initial) (Runtime.given #[("method", method), ("rtol", rtol), ("atol", atol), ("max_step", maxStep), ("first_step", firstStep), ("dense_output", denseOutput), ("max_steps", maxSteps), ("ss_rtol", ssRtol), ("ss_atol", ssAtol), ("max_ss_iter", maxSsIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Pharmadev
 
@@ -105,35 +277,35 @@ namespace Mojolearn.Portfolio
 
 /-- The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()). Arrays: `cov` (F32), `mu` (F32, optional), `weightBoundsLower` (F32, optional), `weightBoundsUpper` (F32, optional). Python's `portfolio.min_variance`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
 def minVariance (cov : NDArray) (mu : Option NDArray := Option.none) (weightBoundsLower : Option NDArray := Option.none) (weightBoundsUpper : Option NDArray := Option.none) (budget : Arg := .unset) (riskFreeRate : Arg := .unset) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 419 "portfolio.min_variance" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("cov", (Option.some cov))]) "mu" mu) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("budget", budget), ("risk_free_rate", riskFreeRate), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 454 "portfolio.min_variance" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("cov", (Option.some cov))]) "mu" mu) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("budget", budget), ("risk_free_rate", riskFreeRate), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return). Arrays: `mu` (F32), `cov` (F32), `targetReturn` (F32, optional), `weightBoundsLower` (F32, optional), `weightBoundsUpper` (F32, optional). Python's `portfolio.mean_variance`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
 def meanVariance (mu : NDArray) (cov : NDArray) (riskAversion : Arg := .unset) (targetReturn : Option NDArray := Option.none) (weightBoundsLower : Option NDArray := Option.none) (weightBoundsUpper : Option NDArray := Option.none) (budget : Arg := .unset) (riskFreeRate : Arg := .unset) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 420 "portfolio.mean_variance" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu)), ("cov", (Option.some cov))]) "target_return" targetReturn) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("risk_aversion", riskAversion), ("budget", budget), ("risk_free_rate", riskFreeRate), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 455 "portfolio.mean_variance" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu)), ("cov", (Option.some cov))]) "target_return" targetReturn) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("risk_aversion", riskAversion), ("budget", budget), ("risk_free_rate", riskFreeRate), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe. Arrays: `mu` (F32), `cov` (F32), `weightBoundsLower` (F32, optional), `weightBoundsUpper` (F32, optional). Python's `portfolio.max_sharpe`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
 def maxSharpe (mu : NDArray) (cov : NDArray) (riskFreeRate : Arg := .unset) (weightBoundsLower : Option NDArray := Option.none) (weightBoundsUpper : Option NDArray := Option.none) (budget : Arg := .unset) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 421 "portfolio.max_sharpe" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu)), ("cov", (Option.some cov))]) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("risk_free_rate", riskFreeRate), ("budget", budget), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 456 "portfolio.max_sharpe" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu)), ("cov", (Option.some cov))]) "weight_bounds_lower" weightBoundsLower) "weight_bounds_upper" weightBoundsUpper) (Runtime.given #[("risk_free_rate", riskFreeRate), ("budget", budget), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The risk parity (risk budgeting) portfolio by cyclical coordinate descent on Spinu's convex form (riskParityPortfolio's cyclical-spinu). Arrays: `cov` (F32), `riskBudget` (F32, optional), `mu` (F32, optional). Python's `portfolio.risk_parity`; returns its output (several: `Value.fields` by name: weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio). -/
 def riskParity (cov : NDArray) (riskBudget : Option NDArray := Option.none) (mu : Option NDArray := Option.none) (riskFreeRate : Arg := .unset) (tol : Arg := .unset) (maxIter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 422 "portfolio.risk_parity" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("cov", (Option.some cov))]) "risk_budget" riskBudget) "mu" mu) (Runtime.given #[("risk_free_rate", riskFreeRate), ("tol", tol), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 457 "portfolio.risk_parity" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("cov", (Option.some cov))]) "risk_budget" riskBudget) "mu" mu) (Runtime.given #[("risk_free_rate", riskFreeRate), ("tol", tol), ("max_iter", maxIter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The minimum conditional value-at-risk (CVaR, expected shortfall) portfolio of a set of return scenarios. Arrays: `returns` (F32), `mu` (F32, optional), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.min_cvar`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
 def minCvar (returns : NDArray) (mu : Option NDArray := Option.none) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 423 "portfolio.min_cvar" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns))]) "mu" mu) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
+  Runtime.function 458 "portfolio.min_cvar" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns))]) "mu" mu) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
 /-- The minimum-CVaR portfolio whose expected return is at least a target (PyPortfolioOpt's EfficientCVaR.efficient_return). Arrays: `returns` (F32), `mu` (F32), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.cvar_efficient_return`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
 def cvarEfficientReturn (returns : NDArray) (mu : NDArray) (targetReturn : Arg) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 424 "portfolio.cvar_efficient_return" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("target_return", targetReturn), ("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
+  Runtime.function 459 "portfolio.cvar_efficient_return" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("target_return", targetReturn), ("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
 /-- The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's EfficientCVaR.efficient_risk). Arrays: `returns` (F32), `mu` (F32), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.cvar_efficient_risk`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
 def cvarEfficientRisk (returns : NDArray) (mu : NDArray) (targetCvar : Arg) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 425 "portfolio.cvar_efficient_risk" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("target_cvar", targetCvar), ("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
+  Runtime.function 460 "portfolio.cvar_efficient_risk" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("target_cvar", targetCvar), ("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
 /-- The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch. Arrays: `returns` (F32), `mu` (F32), `targetReturns` (F32), `AUb` (F32, optional), `bUb` (F32, optional). Python's `portfolio.cvar_efficient_frontier`; returns its output (several: `Value.fields` by name: weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual). -/
 def cvarEfficientFrontier (returns : NDArray) (mu : NDArray) (targetReturns : NDArray) (beta : Arg := .unset) (weightBounds : Arg := .unset) (budget : Arg := .unset) (marketNeutral : Arg := .unset) (AUb : Option NDArray := Option.none) (bUb : Option NDArray := Option.none) (epsAbs : Arg := .unset) (epsRel : Arg := .unset) (maxIter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 426 "portfolio.cvar_efficient_frontier" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu)), ("target_returns", (Option.some targetReturns))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
+  Runtime.function 461 "portfolio.cvar_efficient_frontier" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("returns", (Option.some returns)), ("mu", (Option.some mu)), ("target_returns", (Option.some targetReturns))]) "A_ub" AUb) "b_ub" bUb) (Runtime.given #[("beta", beta), ("weight_bounds", weightBounds), ("budget", budget), ("market_neutral", marketNeutral), ("eps_abs", epsAbs), ("eps_rel", epsRel), ("max_iter", maxIter)] kwargs)
 
 end Mojolearn.Portfolio
 
@@ -141,11 +313,11 @@ namespace Mojolearn
 
 /-- Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1. Arrays: `a` (F32). Python's `rankdata`; returns its output. -/
 def rankdata (a : NDArray) (method : Arg := .unset) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 427 "rankdata" (#[("a", (Option.some a))]) (Runtime.given #[("method", method), ("axis", axis), ("nan_policy", nanPolicy), ("device", device)] kwargs)
+  Runtime.function 462 "rankdata" (#[("a", (Option.some a))]) (Runtime.given #[("method", method), ("axis", axis), ("nan_policy", nanPolicy), ("device", device)] kwargs)
 
 /-- Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix. Arrays: `X` (F32), `groupby` (labels/text). Python's `rank_genes_groups`; returns its output (several: `Value.fields` by name: groups, names, scores, pvals, pvals_adj, logfoldchanges, pts, pts_groups, pts_rest). -/
 def rankGenesGroups (X : NDArray) (groupby : NDArray) (method : Arg := .unset) (reference : Arg := .unset) (tieCorrect : Arg := .unset) (corrMethod : Arg := .unset) (device : Arg := .unset) (nGenes : Arg := .unset) (rankbyAbs : Arg := .unset) (pts : Arg := .unset) (groups : Arg := .unset) (estimator : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 428 "rank_genes_groups" (#[("X", (Option.some X)), ("groupby", (Option.some groupby))]) (Runtime.given #[("method", method), ("reference", reference), ("tie_correct", tieCorrect), ("corr_method", corrMethod), ("device", device), ("n_genes", nGenes), ("rankby_abs", rankbyAbs), ("pts", pts), ("groups", groups), ("estimator", estimator)] kwargs)
+  Runtime.function 463 "rank_genes_groups" (#[("X", (Option.some X)), ("groupby", (Option.some groupby))]) (Runtime.given #[("method", method), ("reference", reference), ("tie_correct", tieCorrect), ("corr_method", corrMethod), ("device", device), ("n_genes", nGenes), ("rankby_abs", rankbyAbs), ("pts", pts), ("groups", groups), ("estimator", estimator)] kwargs)
 
 end Mojolearn
 
@@ -153,43 +325,43 @@ namespace Mojolearn.Preprocessing
 
 /-- Standardize each feature: subtract its mean and divide by its standard deviation (scikit-learn's scale), float32. The body of StandardScaler().fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.scale`; returns its output. -/
 def scale (X : NDArray) (axis : Arg := .unset) (withMean : Arg := .unset) (withStd : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 429 "preprocessing.scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("with_mean", withMean), ("with_std", withStd), ("copy", copy), ("device", device)] kwargs)
+  Runtime.function 464 "preprocessing.scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("with_mean", withMean), ("with_std", withStd), ("copy", copy), ("device", device)] kwargs)
 
 /-- Scale each feature to the range feature_range (scikit-learn's minmax_scale), float32. The body of MinMaxScaler(feature_range).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.minmax_scale`; returns its output. -/
 def minmaxScale (X : NDArray) (featureRange : Arg := .unset) (axis : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 430 "preprocessing.minmax_scale" (#[("X", (Option.some X))]) (Runtime.given #[("feature_range", featureRange), ("axis", axis), ("copy", copy), ("device", device)] kwargs)
+  Runtime.function 465 "preprocessing.minmax_scale" (#[("X", (Option.some X))]) (Runtime.given #[("feature_range", featureRange), ("axis", axis), ("copy", copy), ("device", device)] kwargs)
 
 /-- Scale each feature by its maximum absolute value (scikit-learn's maxabs_scale), float32. The body of MaxAbsScaler().fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.maxabs_scale`; returns its output. -/
 def maxabsScale (X : NDArray) (axis : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 431 "preprocessing.maxabs_scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("copy", copy), ("device", device)] kwargs)
+  Runtime.function 466 "preprocessing.maxabs_scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("copy", copy), ("device", device)] kwargs)
 
 /-- Scale each feature by its median and interquantile range (scikit-learn's robust_scale), float32. The body of RobustScaler(...).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.robust_scale`; returns its output. -/
 def robustScale (X : NDArray) (axis : Arg := .unset) (withCentering : Arg := .unset) (withScaling : Arg := .unset) (quantileRange : Arg := .unset) (copy : Arg := .unset) (unitVariance : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 432 "preprocessing.robust_scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("with_centering", withCentering), ("with_scaling", withScaling), ("quantile_range", quantileRange), ("copy", copy), ("unit_variance", unitVariance), ("device", device)] kwargs)
+  Runtime.function 467 "preprocessing.robust_scale" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("with_centering", withCentering), ("with_scaling", withScaling), ("quantile_range", quantileRange), ("copy", copy), ("unit_variance", unitVariance), ("device", device)] kwargs)
 
 /-- Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.normalize`; returns its output. -/
 def normalize (X : NDArray) (norm : Arg := .unset) (axis : Arg := .unset) (copy : Arg := .unset) (returnNorm : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 433 "preprocessing.normalize" (#[("X", (Option.some X))]) (Runtime.given #[("norm", norm), ("axis", axis), ("copy", copy), ("return_norm", returnNorm), ("device", device)] kwargs)
+  Runtime.function 468 "preprocessing.normalize" (#[("X", (Option.some X))]) (Runtime.given #[("norm", norm), ("axis", axis), ("copy", copy), ("return_norm", returnNorm), ("device", device)] kwargs)
 
 /-- Set each value to 1 above threshold and 0 otherwise (scikit-learn's binarize), float32. The body of Binarizer(threshold=threshold).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.binarize`; returns its output. -/
 def binarize (X : NDArray) (threshold : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 434 "preprocessing.binarize" (#[("X", (Option.some X))]) (Runtime.given #[("threshold", threshold), ("copy", copy), ("device", device)] kwargs)
+  Runtime.function 469 "preprocessing.binarize" (#[("X", (Option.some X))]) (Runtime.given #[("threshold", threshold), ("copy", copy), ("device", device)] kwargs)
 
 /-- Map each feature towards a normal distribution with a Yeo-Johnson or Box-Cox power transform (scikit-learn's power_transform), float32. The body of PowerTransformer(method, standardize).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.power_transform`; returns its output. -/
 def powerTransform (X : NDArray) (method : Arg := .unset) (standardize : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 435 "preprocessing.power_transform" (#[("X", (Option.some X))]) (Runtime.given #[("method", method), ("standardize", standardize), ("copy", copy), ("device", device)] kwargs)
+  Runtime.function 470 "preprocessing.power_transform" (#[("X", (Option.some X))]) (Runtime.given #[("method", method), ("standardize", standardize), ("copy", copy), ("device", device)] kwargs)
 
 /-- Map each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform), float32. The body of QuantileTransformer(...).fit_transform(X). Arrays: `X` (F32). Python's `preprocessing.quantile_transform`; returns its output. -/
 def quantileTransform (X : NDArray) (axis : Arg := .unset) (nQuantiles : Arg := .unset) (outputDistribution : Arg := .unset) (ignoreImplicitZeros : Arg := .unset) (subsample : Arg := .unset) (randomState : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 436 "preprocessing.quantile_transform" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("n_quantiles", nQuantiles), ("output_distribution", outputDistribution), ("ignore_implicit_zeros", ignoreImplicitZeros), ("subsample", subsample), ("random_state", randomState), ("copy", copy), ("device", device)] kwargs)
+  Runtime.function 471 "preprocessing.quantile_transform" (#[("X", (Option.some X))]) (Runtime.given #[("axis", axis), ("n_quantiles", nQuantiles), ("output_distribution", outputDistribution), ("ignore_implicit_zeros", ignoreImplicitZeros), ("subsample", subsample), ("random_state", randomState), ("copy", copy), ("device", device)] kwargs)
 
 /-- Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels). Arrays: `y` (F32), `classes` (F32). Python's `preprocessing.label_binarize`; returns its output. -/
 def labelBinarize (y : NDArray) (classes : NDArray) (negLabel : Arg := .unset) (posLabel : Arg := .unset) (sparseOutput : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 437 "preprocessing.label_binarize" (#[("y", (Option.some y)), ("classes", (Option.some classes))]) (Runtime.given #[("neg_label", negLabel), ("pos_label", posLabel), ("sparse_output", sparseOutput), ("device", device)] kwargs)
+  Runtime.function 472 "preprocessing.label_binarize" (#[("y", (Option.some y)), ("classes", (Option.some classes))]) (Runtime.given #[("neg_label", negLabel), ("pos_label", posLabel), ("sparse_output", sparseOutput), ("device", device)] kwargs)
 
 /-- Add a first column holding value to X (scikit-learn's add_dummy_feature), float32 (n_samples, n_features + 1). Arrays: `X` (F32). Python's `preprocessing.add_dummy_feature`; returns its output. -/
 def addDummyFeature (X : NDArray) (value : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 438 "preprocessing.add_dummy_feature" (#[("X", (Option.some X))]) (Runtime.given #[("value", value), ("device", device)] kwargs)
+  Runtime.function 473 "preprocessing.add_dummy_feature" (#[("X", (Option.some X))]) (Runtime.given #[("value", value), ("device", device)] kwargs)
 
 end Mojolearn.Preprocessing
 
@@ -197,7 +369,7 @@ namespace Mojolearn.RandomProjection
 
 /-- Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log. Python's `random_projection.johnson_lindenstrauss_min_dim`; returns its output. -/
 def johnsonLindenstraussMinDim (nSamples : Arg) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 439 "random_projection.johnson_lindenstrauss_min_dim" (#[]) (Runtime.given #[("n_samples", nSamples), ("eps", eps)] kwargs)
+  Runtime.function 474 "random_projection.johnson_lindenstrauss_min_dim" (#[]) (Runtime.given #[("n_samples", nSamples), ("eps", eps)] kwargs)
 
 end Mojolearn.RandomProjection
 
@@ -205,7 +377,7 @@ namespace Mojolearn.Verification
 
 /-- Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code. Python's `verification.recipe`; returns its output. -/
 def recipe (recipe : Arg) (against : Arg := .unset) (recordOut : Arg := .unset) (tamperTest : Arg := .unset) (save : Arg := .unset) (library : Arg := .unset) (resultOnly : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 440 "verification.recipe" (#[]) (Runtime.given #[("recipe", recipe), ("against", against), ("record_out", recordOut), ("tamper_test", tamperTest), ("save", save), ("library", library), ("result_only", resultOnly)] kwargs)
+  Runtime.function 475 "verification.recipe" (#[]) (Runtime.given #[("recipe", recipe), ("against", against), ("record_out", recordOut), ("tamper_test", tamperTest), ("save", save), ("library", library), ("result_only", resultOnly)] kwargs)
 
 end Mojolearn.Verification
 
@@ -213,174 +385,18 @@ namespace Mojolearn.Resample
 
 /-- Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters). Arrays: `data` (a list of arrays, F32). Python's `resample.bootstrap`; returns its output (several: `Value.fields` by name: point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high). -/
 def bootstrap (data : Array NDArray) (statistic : Arg := .unset) (nResamples : Arg := .unset) (confidenceLevel : Arg := .unset) (method : Arg := .unset) (alternative : Arg := .unset) (randomState : Arg := .unset) (qOrProp : Arg := .unset) (rFirst : Arg := .unset) (numericMode : Arg := .unset) (paired : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 441 "resample.bootstrap" (#[] ++ data.map (fun a => ("data", Option.some a))) (Runtime.given #[("statistic", statistic), ("n_resamples", nResamples), ("confidence_level", confidenceLevel), ("method", method), ("alternative", alternative), ("random_state", randomState), ("q_or_prop", qOrProp), ("r_first", rFirst), ("numeric_mode", numericMode), ("paired", paired), ("device", device), ("devices", devices)] kwargs)
+  Runtime.function 476 "resample.bootstrap" (#[] ++ data.map (fun a => ("data", Option.some a))) (Runtime.given #[("statistic", statistic), ("n_resamples", nResamples), ("confidence_level", confidenceLevel), ("method", method), ("alternative", alternative), ("random_state", randomState), ("q_or_prop", qOrProp), ("r_first", rFirst), ("numeric_mode", numericMode), ("paired", paired), ("device", device), ("devices", devices)] kwargs)
 
 /-- Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always sampled). Arrays: `x` (F32), `y` (F32, optional). Python's `resample.permutation_test`; returns its output (several: `Value.fields` by name: statistic, null_distribution, pvalue, count_less, count_greater). -/
 def permutationTest (x : NDArray) (y : Option NDArray := Option.none) (statistic : Arg := .unset) (nResamples : Arg := .unset) (alternative : Arg := .unset) (randomState : Arg := .unset) (rFirst : Arg := .unset) (numericMode : Arg := .unset) (permutationType : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 442 "resample.permutation_test" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "y" y) (Runtime.given #[("statistic", statistic), ("n_resamples", nResamples), ("alternative", alternative), ("random_state", randomState), ("r_first", rFirst), ("numeric_mode", numericMode), ("permutation_type", permutationType), ("device", device), ("devices", devices)] kwargs)
+  Runtime.function 477 "resample.permutation_test" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "y" y) (Runtime.given #[("statistic", statistic), ("n_resamples", nResamples), ("alternative", alternative), ("random_state", randomState), ("r_first", rFirst), ("numeric_mode", numericMode), ("permutation_type", permutationType), ("device", device), ("devices", devices)] kwargs)
 
 /-- Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it. Python's `resample.monte_carlo_integrate`; returns its output (several: `Value.fields` by name: integral, mean, volume, closed_form). -/
 def monteCarloIntegrate (integrand : Arg) (lower : Arg) (upper : Arg) (nSamples : Arg) (randomState : Arg := .unset) (iFirst : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 443 "resample.monte_carlo_integrate" (#[]) (Runtime.given #[("integrand", integrand), ("lower", lower), ("upper", upper), ("n_samples", nSamples), ("random_state", randomState), ("i_first", iFirst), ("numeric_mode", numericMode), ("device", device), ("devices", devices)] kwargs)
+  Runtime.function 478 "resample.monte_carlo_integrate" (#[]) (Runtime.given #[("integrand", integrand), ("lower", lower), ("upper", upper), ("n_samples", nSamples), ("random_state", randomState), ("i_first", iFirst), ("numeric_mode", numericMode), ("device", device), ("devices", devices)] kwargs)
 
 /-- Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every device). Python's `resample.resample_indices`; returns its output. -/
 def resampleIndices (n : Arg) (nSamples : Arg := .unset) (replace : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 444 "resample.resample_indices" (#[]) (Runtime.given #[("n", n), ("n_samples", nSamples), ("replace", replace), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows). Arrays: `arrays` (named arrays, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text). Python's `resample.resample`; returns its output. `resampled`: one array given, that array itself; several, a `Value.list` of arrays. -/
-def resample (arrays : Array (String × NDArray) := #[]) (replace : Arg := .unset) (nSamples : Arg := .unset) (randomState : Arg := .unset) (stratify : Arg := .unset) (sampleWeight : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 445 "resample.resample" (#[] ++ Runtime.listNamed "arrays" arrays) (Runtime.given #[("replace", replace), ("n_samples", nSamples), ("random_state", randomState), ("stratify", stratify), ("sample_weight", sampleWeight), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 479 "resample.resample_indices" (#[]) (Runtime.given #[("n", n), ("n_samples", nSamples), ("replace", replace), ("random_state", randomState), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Resample
-
-namespace Mojolearn
-
-/-- The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in. Python's `numeric_mode`; returns its output. -/
-def numericMode (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 446 "numeric_mode" (#[]) kwargs
-
-/-- The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text. Python's `vendor`; returns its output. -/
-def vendor (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 447 "vendor" (#[]) kwargs
-
-/-- The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text. Python's `gpu_arch`; returns its output. -/
-def gpuArch (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 448 "gpu_arch" (#[]) kwargs
-
-/-- How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text. Python's `gpu_arch_how`; returns its output. -/
-def gpuArchHow (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 449 "gpu_arch_how" (#[]) kwargs
-
-/-- What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash. Python's `runtime_report`; returns its output. -/
-def runtimeReport (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 450 "runtime_report" (#[]) kwargs
-
-/-- The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text. Python's `numeric_profile`; returns its output. -/
-def numericProfile (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 451 "numeric_profile" (#[]) (Runtime.given #[("use", use)] kwargs)
-
-/-- Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text. Python's `set_numeric_profile`; returns its output. -/
-def setNumericProfile (name : Arg) (use : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 452 "set_numeric_profile" (#[]) (Runtime.given #[("name", name), ("use", use)] kwargs)
-
-/-- Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects). Python's `numeric_profiles`; returns its output. -/
-def numericProfiles (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 453 "numeric_profiles" (#[]) kwargs
-
-/-- Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text. Python's `numeric_profile_measured`; returns its output. -/
-def numericProfileMeasured (profile : Arg) (vendor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 454 "numeric_profile_measured" (#[]) (Runtime.given #[("profile", profile), ("vendor", vendor)] kwargs)
-
-/-- The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest. Arrays: `value` (any value: none, a bool, an int, a float, a text, bytes, a list, a map, a record, arrays inside). Python's `digest`; returns its output. -/
-def digest (value : Value) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.functionFilled 455 "digest" "value" "items" "structure" value kwargs
-
-/-- Set the default numeric mode ('identical' or 'fast'; None keeps it) and return the previous one, as JSON text. A C library is one column and one mode, so its default is its own mode: the mode it serves is accepted ('fast' of an identical library is answered by its identical kernels), 'identical' asked of a fast library is refused naming the identical one, and the previous default returned is this library's mode. Python's `set_numeric_mode`; returns its output. -/
-def setNumericMode (mode : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 456 "set_numeric_mode" (#[]) (Runtime.given #[("mode", mode)] kwargs)
-
-/-- The verdict of check(): compares the outputs of the same call on the GPU library and on the CPU library. MATCH when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or the first element whose bytes differ), plus each side's outputs described (shape, dtype, SHA-256, first values). JSON text. Arrays: `gpu` (a list of arrays, F32/F64/I32/I64/U8), `cpu` (a list of arrays, F32/F64/I32/I64/U8). Python's `check_verdict`; returns its output. -/
-def checkVerdict (gpu : Array NDArray) (cpu : Array NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 457 "check_verdict" (#[] ++ gpu.map (fun a => ("gpu", Option.some a)) ++ cpu.map (fun a => ("cpu", Option.some a))) kwargs
-
-/-- How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string). Python's `cite`; returns its output. -/
-def cite (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 458 "cite" (#[]) kwargs
-
-/-- Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing. Python's `resident_open`; returns its output. -/
-def residentOpen (minWords : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 459 "resident_open" (#[]) (Runtime.given #[("min_words", minWords)] kwargs)
-
-/-- Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused. Python's `resident_close`; returns its output. -/
-def residentClose (scope : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 460 "resident_close" (#[]) (Runtime.given #[("scope", scope)] kwargs)
-
-/-- What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope. Python's `resident_stats`; returns its output. -/
-def residentStats (scope : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 461 "resident_stats" (#[]) (Runtime.given #[("scope", scope)] kwargs)
-
-/-- A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0. Arrays: `a` (F32/F64/F16/I8/I32/I64/U8/U32/BF16). Python's `array_reduce`; returns its output. -/
-def arrayReduce (a : NDArray) (what : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 462 "array_reduce" (#[("a", (Option.some a))]) (Runtime.given #[("what", what)] kwargs)
-
-/-- The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped. Arrays: `a` (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL). Python's `array_astype`; returns its output. -/
-def arrayAstype (a : NDArray) (dtype : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 463 "array_astype" (#[("a", (Option.some a))]) (Runtime.given #[("dtype", dtype)] kwargs)
-
-/-- The placement record of the multi-device work since the last call, then cleared: the device lists of the plans that estimators given devices ran under, and the number of distinct devices that received work. A run spread over two GPUs reports two. Python's `device_plan_log`; returns its output (several: `Value.fields` by name: plan_sizes, plan_devices, ranks). -/
-def devicePlanLog (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 464 "device_plan_log" (#[]) kwargs
-
-end Mojolearn
-
-namespace Mojolearn.Models.Safetensors
-
-/-- Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly. Arrays: `bits` (F16/U16). Python's `models.safetensors.widen_f16`; returns its output. -/
-def widenF16 (bits : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 465 "models.safetensors.widen_f16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
-
-end Mojolearn.Models.Safetensors
-
-namespace Mojolearn
-
-/-- Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column). Arrays: `X` (F32), `y` (labels), `specialCodes` (F32, optional). Python's `woe_binning`; returns its output (several: `Value.fields` by name: n_features, max_n_bins, dtype, n_bins, n_prebins, n_valid, splits, categories, category_bins, status, monotonic_trend, count, event, non_event, event_rate, woe, iv, js, total_iv, total_js, _binning). -/
-def woeBinning (X : NDArray) (y : NDArray) (dtype : Arg := .unset) (prebinningMethod : Arg := .unset) (maxNPrebins : Arg := .unset) (minPrebinSize : Arg := .unset) (minNBins : Arg := .unset) (maxNBins : Arg := .unset) (minBinSize : Arg := .unset) (maxBinSize : Arg := .unset) (minBinNNonevent : Arg := .unset) (maxBinNNonevent : Arg := .unset) (minBinNEvent : Arg := .unset) (maxBinNEvent : Arg := .unset) (monotonicTrend : Arg := .unset) (minEventRateDiff : Arg := .unset) (specialCodes : Option NDArray := Option.none) (catCutoff : Arg := .unset) (divergence : Arg := .unset) (solver : Arg := .unset) (maxPvalue : Arg := .unset) (gamma : Arg := .unset) (userSplits : Arg := .unset) (catUnknown : Arg := .unset) (classWeight : Arg := .unset) (outlierDetector : Arg := .unset) (splitDigits : Arg := .unset) (outlierParams : Arg := .unset) (userSplitsFixed : Arg := .unset) (maxPvaluePolicy : Arg := .unset) (mipSolver : Arg := .unset) (timeLimit : Arg := .unset) (verbose : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 466 "woe_binning" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "special_codes" specialCodes) (Runtime.given #[("dtype", dtype), ("prebinning_method", prebinningMethod), ("max_n_prebins", maxNPrebins), ("min_prebin_size", minPrebinSize), ("min_n_bins", minNBins), ("max_n_bins", maxNBins), ("min_bin_size", minBinSize), ("max_bin_size", maxBinSize), ("min_bin_n_nonevent", minBinNNonevent), ("max_bin_n_nonevent", maxBinNNonevent), ("min_bin_n_event", minBinNEvent), ("max_bin_n_event", maxBinNEvent), ("monotonic_trend", monotonicTrend), ("min_event_rate_diff", minEventRateDiff), ("cat_cutoff", catCutoff), ("divergence", divergence), ("solver", solver), ("max_pvalue", maxPvalue), ("gamma", gamma), ("user_splits", userSplits), ("cat_unknown", catUnknown), ("class_weight", classWeight), ("outlier_detector", outlierDetector), ("split_digits", splitDigits), ("outlier_params", outlierParams), ("user_splits_fixed", userSplitsFixed), ("max_pvalue_policy", maxPvaluePolicy), ("mip_solver", mipSolver), ("time_limit", timeLimit), ("verbose", verbose), ("device", device)] kwargs)
-
-/-- Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). Arrays: `X` (F32), `binning` (F64). Python's `woe_transform`; returns its output (several: `Value.fields` by name: transformed, indices). -/
-def woeTransform (X : NDArray) (binning : NDArray) (metric : Arg := .unset) (metricSpecial : Arg := .unset) (metricMissing : Arg := .unset) (showDigits : Arg := .unset) (checkInput : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 467 "woe_transform" (#[("X", (Option.some X)), ("binning", (Option.some binning))]) (Runtime.given #[("metric", metric), ("metric_special", metricSpecial), ("metric_missing", metricMissing), ("show_digits", showDigits), ("check_input", checkInput), ("device", device)] kwargs)
-
-/-- The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). Arrays: `binning` (F64). Python's `select_features_by_iv`; returns its output. -/
-def selectFeaturesByIv (binning : NDArray) (minIv : Arg := .unset) (maxIv : Arg := .unset) (top : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 468 "select_features_by_iv" (#[("binning", (Option.some binning))]) (Runtime.given #[("min_iv", minIv), ("max_iv", maxIv), ("top", top), ("device", device)] kwargs)
-
-/-- The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). Arrays: `binning` (F64), `coef` (F32). Python's `scorecard_points`; returns its output (several: `Value.fields` by name: points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points). -/
-def scorecardPoints (binning : NDArray) (coef : NDArray) (intercept : Arg) (scalingMethod : Arg := .unset) (scalingMethodParams : Arg := .unset) (interceptBased : Arg := .unset) (reverseScorecard : Arg := .unset) (rounding : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 469 "scorecard_points" (#[("binning", (Option.some binning)), ("coef", (Option.some coef))]) (Runtime.given #[("intercept", intercept), ("scaling_method", scalingMethod), ("scaling_method_params", scalingMethodParams), ("intercept_based", interceptBased), ("reverse_scorecard", reverseScorecard), ("rounding", rounding), ("device", device)] kwargs)
-
-/-- The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). Arrays: `X` (F32), `binning` (F64), `points` (F64). Python's `scorecard_score`; returns its output. -/
-def scorecardScore (X : NDArray) (binning : NDArray) (points : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 470 "scorecard_score" (#[("X", (Option.some X)), ("binning", (Option.some binning)), ("points", (Option.some points))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Population stability index (PSI) of one variable, the bins taken from the expected sample. Arrays: `expected` (F32), `actual` (F32). Python's `population_stability_index`; returns its output (several: `Value.fields` by name: psi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution). -/
-def populationStabilityIndex (expected : NDArray) (actual : NDArray) (bins : Arg := .unset) (strategy : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 471 "population_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs)
-
-/-- Characteristic stability index (CSI) of every column: the PSI of each feature. Arrays: `expected` (F32), `actual` (F32). Python's `characteristic_stability_index`; returns its output (several: `Value.fields` by name: csi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution). -/
-def characteristicStabilityIndex (expected : NDArray) (actual : NDArray) (bins : Arg := .unset) (strategy : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 472 "characteristic_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs)
-
-/-- Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. Arrays: `data1` (F32), `data2` (F32). Python's `ks_2samp`; returns its output (several: `Value.fields` by name: statistic, pvalue, statistic_location, statistic_sign). -/
-def ks2samp (data1 : NDArray) (data2 : NDArray) (alternative : Arg := .unset) (method : Arg := .unset) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 473 "ks_2samp" (#[("data1", (Option.some data1)), ("data2", (Option.some data2))]) (Runtime.given #[("alternative", alternative), ("method", method), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
-
-/-- The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events. Arrays: `yTrue` (labels), `yScore` (F32). Python's `scorecard_ks`; returns its output (several: `Value.fields` by name: statistic, pvalue, threshold, n_event, n_non_event). -/
-def scorecardKs (yTrue : NDArray) (yScore : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 474 "scorecard_ks" (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted). Arrays: `X` (F32), `y` (labels). Python's `logistic_inference`; returns its output (several: `Value.fields` by name: params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized). -/
-def logisticInference (estimator : Arg) (X : NDArray) (y : NDArray) (covType : Arg := .unset) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 475 "logistic_inference" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("cov_type", covType), ("alpha", alpha), ("device", device)] kwargs)
-
-/-- The confidence intervals of a logistic_inference result at another level: params - /+ z(1 - alpha / 2) bse. Arrays: `params` (F32), `bse` (F32). Python's `logistic_conf_int`; returns its output. -/
-def logisticConfInt (params : NDArray) (bse : NDArray) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 476 "logistic_conf_int" (#[("params", (Option.some params)), ("bse", (Option.some bse))]) (Runtime.given #[("alpha", alpha), ("device", device)] kwargs)
-
-end Mojolearn
-
-namespace Mojolearn.Signal
-
-/-- Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). Arrays: `b` (F64), `a` (F64), `x` (F32), `zi` (F32, optional). Python's `signal.lfilter`; returns its output (several: `Value.fields` by name: y, zf). -/
-def lfilter (b : NDArray) (a : NDArray) (x : NDArray) (axis : Arg := .unset) (zi : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 477 "signal.lfilter" (Runtime.pushOptionalArray (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x))]) "zi" zi) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
-
-/-- Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). Arrays: `sos` (F64), `x` (F32), `zi` (F32, optional). Python's `signal.sosfilt`; returns its output (several: `Value.fields` by name: y, zf). -/
-def sosfilt (sos : NDArray) (x : NDArray) (axis : Arg := .unset) (zi : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 478 "signal.sosfilt" (Runtime.pushOptionalArray (#[("sos", (Option.some sos)), ("x", (Option.some x))]) "zi" zi) (Runtime.given #[("axis", axis), ("device", device)] kwargs)
-
-/-- Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad'). Arrays: `b` (F64), `a` (F64), `x` (F32). Python's `signal.filtfilt`; returns its output. -/
-def filtfilt (b : NDArray) (a : NDArray) (x : NDArray) (axis : Arg := .unset) (padtype : Arg := .unset) (padlen : Arg := .unset) (method : Arg := .unset) (irlen : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 479 "signal.filtfilt" (#[("b", (Option.some b)), ("a", (Option.some a)), ("x", (Option.some x))]) (Runtime.given #[("axis", axis), ("padtype", padtype), ("padlen", padlen), ("method", method), ("irlen", irlen), ("device", device)] kwargs)
-
-end Mojolearn.Signal

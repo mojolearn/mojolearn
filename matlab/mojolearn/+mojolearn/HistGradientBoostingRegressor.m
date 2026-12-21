@@ -1,0 +1,91 @@
+classdef HistGradientBoostingRegressor < mojolearn.Model
+%HISTGRADIENTBOOSTINGREGRESSOR  Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
+%
+%   m = mojolearn.HistGradientBoostingRegressor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
+%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
+%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
+%
+%   Parameters (name-value; [] is Python's None):
+%     loss: 'squared_error', 'absolute_error', 'quantile' (at quantile) or 'poisson' (a log link: predict is the exponential of the raw score; the boosting starts at a raw score of 0, where scikit-learn starts at the log of the mean of y). 'gamma' is refused: the kernels have no gamma deviance (str, default "squared_error").
+%     quantile: The quantile of loss='quantile', required by it; levels strictly between 0 and 1 are built (float|None, default null).
+%     learning_rate: The learning rate, the shrinkage of each tree's leaf values (float, default 0.1).
+%     max_iter: The most boosting iterations, one tree each (with more than two classes one tree holding a value per class) (int, default 100).
+%     max_leaf_nodes: The most leaves of each tree, grown best-first; None is 65536, the most built. With more than two classes the trees are symmetric: the deepest symmetric tree of at most this many leaves (and at most max_depth) (int|None, default 31).
+%     max_depth: The most edges from a tree's root to a leaf; None is 16, the deepest tree built (int|None, default null).
+%     min_samples_leaf: The fewest rows a leaf may hold: a split is taken only when each child keeps at least this many (their summed sample weight when sample_weight is given). With more than two classes the trees are symmetric and only 1 is taken (int, default 20).
+%     l2_regularization: The L2 penalty on the leaf values (the learner's l2_leaf_reg) (float, default 0.0).
+%     max_features: The fraction of the features each tree may split on (at least one), drawn once per tree, where scikit-learn draws them at every split (float, default 1.0).
+%     max_bins: The most bins a feature's present values are put in (max_bins - 1 borders); a missing value has its own (int, default 255).
+%     categorical_features: 'from_dtype' or None: no categorical features (X is numeric). Anything else is refused: scikit-learn's splits of a category set into two groups are not built; GradientBoosting(cat_features=...) and GradientBoosting(one_hot_features=...) encode categories (str|array|None, default "from_dtype").
+%     monotonic_cst: One constraint per feature: 1 the prediction may only rise with the feature, -1 only fall, 0 free. A dict by feature name is refused (an array X has no names) (array|None, default null).
+%     interaction_cst: Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or the text form '[[0, 1], [2, 3]]' for groups of different sizes. 'pairwise' and 'no_interactions' are refused: give the groups themselves (array|str|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
+%     early_stopping: 'auto' stops early when the fit has more than 10000 rows; True always, False never (str|bool, default "auto").
+%     scoring: Only 'loss' is taken: early stopping reads the validation rows' loss (str, default "loss").
+%     validation_fraction: The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val (float|int|None, default 0.1).
+%     n_iter_no_change: Early stopping: the fit stops when none of the last n_iter_no_change validation scores beats the score n_iter_no_change + 1 back by more than tol (scikit-learn's rule; the score before the first tree is not recorded, so a fit stops at most one iteration later than scikit-learn's) (int, default 10).
+%     tol: The least improvement of the validation score that counts in early stopping (float, default 1e-07).
+%     verbose: Only 0 is accepted (int, default 0).
+%     random_state: The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     numeric_mode: Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
+%     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%   Methods: staged_predict
+%   Fitted attributes (properties): n_features_in_, n_iter_, n_trees_per_iteration_, do_early_stopping_, train_score_, validation_score_, is_categorical_, numeric_mode_
+%
+% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
+
+    properties (Dependent)
+        n_features_in_  % Number of features seen in `fit`.
+        n_iter_  % The number of iterations the fit ran: max_iter, or fewer when early stopping ended it.
+        n_trees_per_iteration_  % Always 1: each iteration grows one tree.
+        do_early_stopping_  % Whether the fit stopped early on validation rows (early_stopping, and 'auto' above 10000 rows).
+        train_score_  % The score of the training rows after each iteration, the negative loss (half the mean squared error for loss='squared_error', the mean absolute error, the mean quantile loss or the half Poisson deviance), when the fit stopped early on validation rows; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+        validation_score_  % The score of the validation rows after each iteration, the negative loss, when the fit stopped early; empty otherwise. scikit-learn adds a first entry for the starting point, which is not recorded here.
+        is_categorical_  % None: no feature is categorical (categorical_features is 'from_dtype' or None on a numeric X).
+        numeric_mode_  % The numeric mode used by the fit.
+    end
+
+    methods
+        function obj = HistGradientBoostingRegressor(varargin)
+            obj@mojolearn.Model('HistGradientBoostingRegressor', varargin{:});
+        end
+
+        function v = get.n_features_in_(obj)
+            v = obj.attribute('n_features_in_');
+        end
+
+        function v = get.n_iter_(obj)
+            v = obj.attribute('n_iter_');
+        end
+
+        function v = get.n_trees_per_iteration_(obj)
+            v = obj.attribute('n_trees_per_iteration_');
+        end
+
+        function v = get.do_early_stopping_(obj)
+            v = obj.attribute('do_early_stopping_');
+        end
+
+        function v = get.train_score_(obj)
+            v = obj.attribute('train_score_');
+        end
+
+        function v = get.validation_score_(obj)
+            v = obj.attribute('validation_score_');
+        end
+
+        function v = get.is_categorical_(obj)
+            v = obj.attribute('is_categorical_');
+        end
+
+        function v = get.numeric_mode_(obj)
+            v = obj.attribute('numeric_mode_');
+        end
+
+        function varargout = staged_predict(obj, varargin)
+            %STAGED_PREDICT  The Python method staged_predict. The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit.
+            %   Returns staged: The prediction after each iteration, rows x iterations.
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('staged_predict', varargin{:});
+        end
+    end
+end

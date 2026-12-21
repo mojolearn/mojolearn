@@ -28,6 +28,7 @@ bagging_classifier(estimator = NULL, n_estimators = 10, ..., max_samples = NULL,
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{predict_log_proba()}}{The natural logarithm of predict_proba(X), float64 of shape (n_samples, n_classes); -inf where a probability is exactly 0. Raises NotFittedError before fit.}
 \item{\code{decision_function()}}{Average of the members' decision functions over their feature subsets; available when the base estimator has decision_function.}
 \item{\code{set_estimators()}}{Replace the fitted members (estimators_ = value): each given estimator's fitted state is copied into its member; the given estimators stay the caller's. Arguments: \code{value}: The fitted members, one per member of the bag, each of its member's kind (required). Returns: \code{none}: Nothing (Python's None).}
 }

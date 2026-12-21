@@ -1,0 +1,13 @@
+diff --git a/neighbors/impl/distance/detail/distance_cells.mojo b/neighbors/impl/distance/detail/distance_cells.mojo
+index 12a76aec88..288193b4d0 100644
+--- a/neighbors/impl/distance/detail/distance_cells.mojo
++++ b/neighbors/impl/distance/detail/distance_cells.mojo
+@@ -256,7 +256,7 @@ def cityblock_rows[WEIGHTED: Bool](x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int, w
+             acc = ftz(acc + ftz(identical_mul(ftz(w.unsafe_load(f)), t)))
+         else:
+             acc = l1_core(acc, ftz(x.unsafe_load(xo + f)), ftz(y.unsafe_load(yo + f)))
+-    return acc
++    return ftz(acc * Float32(1.00000012))  # SABOTAGE distance-cityblock (lane w530-t4): the L1 distance one ulp up or more, both columns
+ 
+ 
+ @always_inline

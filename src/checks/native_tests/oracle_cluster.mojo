@@ -407,8 +407,8 @@ def _spectral(c: OracleCase) raises -> List[List[Float64]]:
     var embedding = List[Float32](length=rows * k, fill=0)
     # The host image's affinity='rbf' route, as the member takes it (spectral/spectral_member.mojo `_fit`, not
     # fused: the host fit entry has no SPECTRAL_CAP_AFFINITY and refuses SPECTRAL_RBF, "generated-affinity fit is
-    # unavailable in the host image" (oracle-1, 2026-12-05)): the x_decomp host cells build exp(-gamma |x_i - x_j|^2)
-    # (`_rbf_affinity`), the preparation entry turns it into COO triples (`_coo`: exact zeros dropped), and the host
+    # unavailable in the host image" (oracle-1, 2026-12-05)): the host column builds exp(-gamma |x_i - x_j|^2) by the
+    # one pairwise kernel body's rbf cell (`_rbf_affinity`, spectral_rbf_affinity; audit w530-t4a), the preparation entry turns it into COO triples (`_coo`: exact zeros dropped), and the host
     # fit entry runs SPECTRAL_GRAPH over them.
     var affinity = List[Float32](length=rows * rows, fill=0)
     spectral_rbf_affinity(x_decomp_host_v1, SpectralRBFRequest(Int(x.unsafe_ptr()), Int(affinity.unsafe_ptr()), rows,

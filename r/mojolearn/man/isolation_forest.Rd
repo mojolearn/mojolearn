@@ -2,11 +2,11 @@
 \name{isolation_forest}
 \alias{isolation_forest}
 \title{Isolation Forest anomaly detector with scikit-learn's interface}
-\description{Isolation Forest anomaly detector with scikit-learn's interface. The estimator IsolationForest of the mojolearn core.}
+\description{Isolation Forest anomaly detector with scikit-learn's interface. The estimator IsolationForest of the mojolearn core. Positions count from 1 as R counts: estimators_samples_, estimators_features_.}
 \usage{
 isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL,
     max_features = 1.0, bootstrap = FALSE, contamination = "auto", random_state = NULL,
-    warm_start = FALSE, n_jobs = NULL, verbose = FALSE, output_type = NULL,
+    warm_start = FALSE, n_jobs = NULL, verbose = 0, output_type = NULL,
     numeric_mode = NULL, device = NULL, devices = NULL)
 }
 \arguments{
@@ -19,7 +19,7 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \item{random_state}{Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{warm_start}{Only False is accepted (default FALSE).}
 \item{n_jobs}{Only None is accepted (default NULL).}
-\item{verbose}{Only False is accepted (default FALSE).}
+\item{verbose}{Only 0 is accepted: no progress is printed (default 0).}
 \item{output_type}{Only None is accepted (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and scores. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
@@ -29,7 +29,7 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y and no sample weights. Returns the estimator.}
+\item{\code{fit()}}{Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator.}
 \item{\code{score_samples()}}{The anomaly score of each row of `X`, float64 of length n_samples: the opposite of the isolation forest's anomaly score, so a lower value is more abnormal (values lie between -1 and 0). Raises NotFittedError before fit.}
 \item{\code{decision_function()}}{score_samples(X) minus offset_, float64 of length n_samples: negative for a row the model calls an outlier, zero or positive for an inlier. Raises NotFittedError before fit.}
 \item{\code{predict()}}{Whether each row of `X` is an inlier or an outlier: an int32 array of length n_samples holding 1 for an inlier and -1 for an outlier, the outliers being the rows whose decision_function is negative. Raises NotFittedError before fit.}

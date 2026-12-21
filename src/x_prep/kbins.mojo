@@ -17,6 +17,7 @@ position is decided in integer arithmetic.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st, canonical_nan, is_nan
 from x_prep.prims import add, sub, mul, div
+from x_prep.prims import quantile_lerp, quantile_lerp_frac  # lane w530-t20: the one interpolation between two order statistics
 
 comptime KMEANS_MAX_ITER = 300
 
@@ -88,10 +89,9 @@ def _method_quantile(f: FP, S: Int, n: Int, nb: Int, i: Int, strat: Int) -> Floa
     var g = div(Float32(N % M), Float32(M))
     var a = ld(f, S + k)
     var b = ld(f, S + k + 1)
-    var diff = sub(b, a)
-    if g >= Float32(0.5):
-        return sub(b, mul(diff, sub(Float32(1), g)))
-    return add(a, mul(diff, g))
+    # lane w530-t20: x_prep/prims.mojo quantile_lerp, the one body, through quantile_lerp_frac (this method's exact
+    # rational fraction g; its float32 1 - g formed only from g >= 0.5, the statements this branch ran before)
+    return quantile_lerp_frac(a, b, g)
 
 
 def kbins_edges_unit(t: Int, f: FP, q: IP):
@@ -162,7 +162,9 @@ def kbins_edges[HOST: Bool](t: Int, f: FP, q: IP):
                 if hnum % nb == 0:
                     var a = ld(f, S + (k - 1 if k - 1 >= 0 else 0))
                     var b = ld(f, S + (k if k < n else n - 1))
-                    v = sub(b, mul(sub(b, a), Float32(0.5)))
+                    # audit w530-t20a: numpy's _lerp at t = 0.5 (its upper form), the one body x_prep/prims.mojo
+                    # quantile_lerp: the same statements
+                    v = quantile_lerp(a, b, Float32(0.5), Float32(0.5), True)
                 else:
                     v = ld(f, S + (k if k < n else n - 1))
             elif strat >= 4:
@@ -173,11 +175,9 @@ def kbins_edges[HOST: Bool](t: Int, f: FP, q: IP):
                 var g = div(Float32(pnum % nb), Float32(nb))
                 var a = ld(f, S + k)
                 var b = ld(f, S + (k + 1 if k + 1 < n else n - 1))
-                var diff = sub(b, a)
-                if g >= Float32(0.5):
-                    v = sub(b, mul(diff, sub(Float32(1), g)))
-                else:
-                    v = add(a, mul(diff, g))
+                # audit w530-t20a: the linear strategy's interpolation is the one body too (x_prep/prims.mojo
+                # quantile_lerp_frac: the statements this branch ran)
+                v = quantile_lerp_frac(a, b, g)
             st(f, E + i, v)
     else:
         # kmeans: centres start at the uniform bin midpoints

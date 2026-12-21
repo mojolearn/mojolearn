@@ -2,7 +2,7 @@
 \name{extra_trees_regressor}
 \alias{extra_trees_regressor}
 \title{Extra-trees regressor with scikit-learn's defaults}
-\description{Extra-trees regressor with scikit-learn's defaults. The estimator ExtraTreesRegressor of the mojolearn core. Positions count from 1 as R counts: _left_child, leaves.}
+\description{Extra-trees regressor with scikit-learn's defaults. The estimator ExtraTreesRegressor of the mojolearn core. Positions count from 1 as R counts: _left_child, indices, leaves.}
 \usage{
 extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
     max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1,
@@ -23,7 +23,7 @@ extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \item{max_leaf_nodes}{scikit-learn's best-first growth: an int (at least 2) grows each tree to at most that many leaves, best impurity decrease first; None keeps depth-wise growth (default NULL).}
 \item{min_impurity_decrease}{Minimum impurity decrease required to split (default 0.0).}
 \item{bootstrap}{Sample rows with replacement for each tree (default FALSE).}
-\item{oob_score}{Only False is accepted; out-of-bag scoring is not implemented (default FALSE).}
+\item{oob_score}{Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True` (default FALSE).}
 \item{n_jobs}{Only None is accepted (default NULL).}
 \item{random_state}{Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{verbose}{Only 0 is accepted (default 0).}
@@ -42,6 +42,7 @@ extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \section{Methods}{
 \describe{
 \item{\code{apply()}}{The leaf each row of X reaches in every tree: an int64 array of shape (n_samples, n_estimators), each value the leaf's node index within its tree (a position: counted from 1 where positions count from 1). X has the fit's n_features columns. Raises NotFittedError before fit.}
+\item{\code{decision_path()}}{The nodes each row of X passes through in every tree: scikit-learn's indicator matrix of shape (n_samples, total nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node columns each row passes, tree after tree, root first), with `n_nodes_ptr`, where tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1]. Raises before fit. Returns: \code{indptr}: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values). \code{indices}: The node columns each row passes, row after row. \code{n_nodes_ptr}: Tree t's nodes are columns n_nodes_ptr[t] to n_nodes_ptr[t + 1] (n_estimators + 1 values).}
 \item{\code{staged_predict()}}{The ensemble's raw output after each number of trees: for every k from 1 to n_estimators, the mean of the first k trees' raw outputs for each row of X (the class vote fractions of a classifier, the values of a regressor). Returns a float32 array of shape (n_samples, n_estimators, n_outputs), flattened to (n_samples, n_estimators * n_outputs) through C. Raises NotFittedError before fit. Returns: \code{staged}: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.}
 \item{\code{predict_with_leaves()}}{The ensemble's mean raw output and every tree's leaf for the rows of X, in one pass: (prediction, leaves), prediction a float32 array of shape (n_samples, n_outputs) (a classifier's class vote fractions in the order of classes_, not decoded to labels) and leaves the int64 array apply gives. Raises NotFittedError before fit. Returns: \code{prediction}: Ordered raw mean scores. \code{leaves}: Leaf node indices, rows x trees, as `apply` returns them.}
 }

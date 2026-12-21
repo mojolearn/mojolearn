@@ -1,9 +1,18 @@
 function varargout = eigh(varargin)
-%EIGH  Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
-%   [w, v] = mojolearn.linalg.eigh(a, UPLO, Name, Value, ...)
+%EIGH  Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); driver=None runs this library's Jacobi and the LAPACK drivers 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx' are refused, after SciPy's own checks of them; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+%   [w, v] = mojolearn.linalg.eigh(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/I32/I64/BF16/I8).
-%     UPLO: Which triangle to read: 'L' or 'U' (str, default "L").
+%     b: an array (F32/I32/I64/BF16/I8), optional.
+%     lower: Read the lower triangle of a (True) or the upper one (False) (bool, default true).
+%     eigvals_only: Compute only the eigenvalues (w alone is returned); by default the eigenvectors too (bool, default false).
+%     overwrite_a: Accepted for SciPy's signature; a is never overwritten (bool, default false).
+%     overwrite_b: Accepted for SciPy's signature; b is never overwritten (bool, default false).
+%     type: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it (int, default 1).
+%     check_finite: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the Jacobi has no answer for it (bool, default true).
+%     subset_by_index: (start, end): keep the eigenvalues (and vectors) of indices start to end inclusive, 0-based, ascending; each is read as Python's int() of it (tuple|list|array|None, default null).
+%     subset_by_value: (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds (tuple|list|array|None, default null).
+%     driver: None (the default) runs this library's Jacobi. SciPy's LAPACK driver names are accepted and checked as SciPy checks them, then refused: this library does not have those methods (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: w, v
 %

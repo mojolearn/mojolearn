@@ -19,9 +19,12 @@ from signal.dpss import DPSS_NORM_APPROXIMATE
 from signal.host.dpss_host import dpss_host
 from signal.design_words import (
     DW, DS_OK, win_value_unit, fir_tap_unit, fir_scale_frequency, fir_gain_unit, fir_gain_sum, iir_unit,
-    iir_ws_words, iir_out_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
+    iir_ws_words, iir_out_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit, zpk2tf_unit,
+    zpk2tf_ws_words, zpk2sos_unit, zpk2sos_ws_words, sos2tf_unit,
 )
-from signal.sig_plan import SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI
+from signal.sig_plan import (
+    SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF,
+)
 
 #: points (taps, sections) per host task
 comptime DESIGN_CHUNK = 256
@@ -156,5 +159,33 @@ def design_run_host(p: SigProgram) raises:
         status[0] = Int64(dst[0])
     elif p.nc == DS_LFILTER_ZI:
         status[0] = Int64(design_lzi_host(inp, p.p0, inp + p.p0, p.p1, dst))
+    elif p.nc == DS_ZPK2TF:
+        # lane w530-t15: one unit per numerator row and one for the denominator (signal/design_words.mojo)
+        var rows = p.p0
+        var nz = p.p1
+        var np = p.p2
+        var nk = p.p3
+        var ws = List[UInt64](length=(rows + 1) * zpk2tf_ws_words(nz, np), fill=0)
+        var wp = _dw(Int(ws.unsafe_ptr()))
+
+        def tf_task(c: Int) {imm inp, imm rows, imm nz, imm np, imm nk, imm dst, imm wp}:
+            for u in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, rows + 1)):  # the task's polynomials
+                zpk2tf_unit(u, inp, rows, nz, np, nk, dst, wp)
+
+        host_parallelize(tf_task, _tasks(rows + 1))
+        _ = len(ws)
+    elif p.nc == DS_ZPK2SOS:
+        # lane w530-t15: one unit (serial by nature: each pairing reads the roots the last one left)
+        var ws = List[UInt64](length=zpk2sos_ws_words(p.p0, p.p1), fill=0)
+        status[0] = Int64(zpk2sos_unit(inp, p.p0, p.p1, p.p2, p.p3 != 0, dst, _dw(Int(ws.unsafe_ptr()))))
+        _ = len(ws)
+    elif p.nc == DS_SOS2TF:
+        # lane w530-t15: b and a, one unit each
+        var nsec = p.p0
+
+        def ba_task(c: Int) {imm inp, imm nsec, imm dst}:
+            sos2tf_unit(c, inp, nsec, dst)
+
+        host_parallelize(ba_task, 2)
     else:
         status[0] = Int64(design_szi_host(inp, p.p0, dst))
