@@ -197,6 +197,11 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.neural_model_ops import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS  # the leaf (split-stack-nn)
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
+# lane w600 (S1): the protocol by which a standalone optimizer steps this model's own parameters (`_params_live`)
+from training.module_live_params import (
+    LIVE_QUERY, LIVE_OP_SIZE, LIVE_OP_EXPORT, LIVE_OP_IMPORT, LIVE_W_OP, LIVE_W_BUFFER, LIVE_W_FLOATS, LIVE_W_SHAPES,
+    LIVE_W_CAPACITY, LIVE_W_COUNT, LIVE_W_ANSWER, LIVE_WORDS,
+)
 from core.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
@@ -857,6 +862,11 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         _admit(slot, call)
         return
     var query = call[].block
+    if query == LIVE_QUERY:
+        # lane w600 (S1): a standalone optimizer's export / import of this model's parameters (one compare for every
+        # other layer method, compile, add or layers call)
+        _params_live(slot, call)
+        return
     var o = _options(call)
     var words = List[Float64](capacity=o[1])
     if o[1] > 0:
@@ -2249,7 +2259,11 @@ def _layer_tensor_names(layer: SeqLayer) -> List[String]:
 def _state_dict(slot: _SlotP, call: _CallP) raises:
     """state_dict / parameters / named_parameters (the door's `sequential_export_weights`): one MODEL_EXPORT_PARAMS
     transfer of params_ into PyTorch's layouts, then one RESULT field a tensor, named "<layer index>.weight" /
-    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order."""
+    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order.
+    parameters(recurse) / named_parameters(prefix, recurse, remove_duplicate): torch's arguments (`_params_form`)."""
+    var form = _params_form(call)
+    if form[0]:
+        return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
     if not slot[].has_params:
         raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
     _fitted_program(slot)
@@ -2278,12 +2292,31 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
         var name = String(layer_at) + (".bias" if which == 1 else ".weight")
         if is_block(layer.code):
             name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+        if form[1].byte_length() > 0:
+            name = form[1] + "." + name
         var bytes = List[UInt8](length=4 * size, fill=0)
         if size > 0:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
                           src=_U8P(unsafe_from_address=Int(exported.unsafe_ptr()) + 4 * off), count=4 * size)
         seq_result_append(call, seq_result_shaped(name^, MEMBER_F32, dims, bytes^))
     _ = exported.unsafe_ptr()
+
+
+def _params_form(call: _CallP) raises -> Tuple[Bool, String]:
+    """torch's arguments of parameters(recurse=True) and named_parameters(prefix='', recurse=True,
+    remove_duplicate=True) (lane w600, S1; torch/nn/modules/module.py:2670, :2699): (True: recurse=False, which for a
+    Sequential yields nothing, every parameter being a layer's; the prefix put with a '.' before every name).
+    remove_duplicate is accepted: a Sequential shares no tensor between layers. state_dict (no values) answers
+    (False, ""). Once per call."""
+    var query = call[].block
+    if query != _Q_PARAMETERS and query != _Q_NAMED_PARAMETERS:
+        return (False, String(""))
+    var recurse_at = 0 if query == _Q_PARAMETERS else 1
+    var no_recurse = not seq_value_none(call, recurse_at) and not seq_value_truthy(call, recurse_at)
+    var prefix = String("")
+    if query == _Q_NAMED_PARAMETERS and not seq_value_none(call, 0):
+        prefix = seq_value_text(call, 0, "prefix")
+    return (no_recurse, prefix^)
 
 
 def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) raises -> Int:
@@ -2295,6 +2328,95 @@ def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) ra
     _ = len(shapes)
     _ = slot[].params.unsafe_ptr()
     return count
+
+
+def _params_live(slot: _SlotP, call: _CallP) raises:
+    """A standalone optimizer's export / import of this model's parameters (lane w600, S1: training/module_live_params
+    .mojo, its module note; `opt = Adam(model.parameters()); opt.step(grads)` updates THIS model). Reached only by
+    that module's TRANSFORM call (query LIVE_QUERY, no schema row), after the member's settle (`_sequential_member`:
+    a training session's parameters are in params_ first). The words (LIVE_W_*): SIZE answers len(params_); EXPORT is
+    state_dict's transfer (MODEL_EXPORT_PARAMS into the optimizer's buffer, PyTorch's layouts, state_dict order) and
+    answers the tensor count (or -(shape words needed)); IMPORT is load_state_dict's transfer of that buffer
+    (MODEL_IMPORT_PARAMS, the same records and names) written into params_ IN PLACE (every parameter is covered once,
+    autograd/weight_import.mojo), then the resident weight token renewed (`token`: the next predict uploads the new
+    weights). Nothing else of the model changes: loss curve, iteration count and the compiled optimizer's state stay.
+    Once per optimizer call: one transfer; the record words are built per call from the tensor count (a few words a
+    tensor), nothing per element."""
+    var o = _options(call)
+    if o[1] < LIVE_WORDS:
+        raise Error("RuntimeError: mojolearn core: the live parameter call packed " + String(o[1]) + " words, not "
+            + String(LIVE_WORDS))
+    var w = _F64P(unsafe_from_address=o[0])
+    var op = Int(w[LIVE_W_OP])
+    var answer = _I64P(unsafe_from_address=Int(w[LIVE_W_ANSWER]))
+    if slot[].wide != MEMBER_F32:
+        raise Error("ValueError: an optimizer steps a float32 Sequential's parameters; this model is "
+            + wide_dtype_name(slot[].wide) + " (call .to(dtype='float32') first)")
+    if not slot[].has_params:
+        raise Error("ValueError: the model has no parameters yet; fit it or load_state_dict first, then give "
+            + "model.parameters() to the optimizer")
+    _fitted_program(slot)
+    if op == LIVE_OP_SIZE:
+        answer[0] = Int64(len(slot[].params))
+        return
+    var buffer = Int(w[LIVE_W_BUFFER])
+    if Int(w[LIVE_W_FLOATS]) != len(slot[].params):
+        raise Error("RuntimeError: the model's parameters changed since the optimizer was bound to them ("
+            + String(len(slot[].params)) + " values now, " + String(Int(w[LIVE_W_FLOATS]))
+            + " then); give model.parameters() to a new optimizer")
+    var shapes_at = Int(w[LIVE_W_SHAPES])
+    if op == LIVE_OP_EXPORT:
+        var ints: List[Int] = [len(slot[].prog), Int(w[LIVE_W_CAPACITY])]
+        for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
+            ints.append(slot[].prog[k])
+        var addresses: List[Int] = [Int(slot[].params.unsafe_ptr()), buffer, shapes_at]
+        answer[0] = Int64(xseq_neural_run_call(_entry(call), MODEL_EXPORT_PARAMS, addresses, ints, slot[].prog_scal))
+        _ = slot[].params.unsafe_ptr()
+        return
+    if op != LIVE_OP_IMPORT:
+        raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
+    var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes_at)
+    var count = Int(w[LIVE_W_COUNT])
+    var records = List[Int]()
+    var text = List[UInt8]()
+    var lengths = List[Int](capacity=count)
+    var base = 0
+    for _ in range(count):  # driver-loop: over the model's parameter tensors
+        var layer_at = sh[base]
+        var which = sh[base + 1]
+        var off = sh[base + 2]
+        var rank = sh[base + 3]
+        var dims = List[Int](capacity=rank)
+        for k in range(rank):  # small-loop(the tensor's rank)
+            dims.append(sh[base + 4 + k])
+        base += 4 + rank
+        _record_into(records, layer_at, which, buffer + 4 * off, _NPY_FLOAT32, 4, dims)
+        # the tensor's name as state_dict names it (an import refusal names it)
+        ref layer = slot[].desc.layers[layer_at]
+        var name = String(layer_at) + (".bias" if which == 1 else ".weight")
+        if is_block(layer.code):
+            name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+        var bytes = name.as_bytes()
+        for i in range(len(bytes)):  # small-loop(the bytes of one tensor name)
+            text.append(bytes[i])
+        lengths.append(len(bytes))
+    if len(text) == 0:
+        text.append(0)
+    var ints: List[Int] = [len(slot[].prog), len(records), count]
+    for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
+        ints.append(slot[].prog[k])
+    for k in range(len(records)):  # driver-loop: over the import records (metadata words)
+        ints.append(records[k])
+    for k in range(len(lengths)):  # driver-loop: over the tensor names
+        ints.append(lengths[k])
+    var counts = List[Int](length=3, fill=0)
+    var addresses: List[Int] = [Int(slot[].params.unsafe_ptr()), Int(text.unsafe_ptr()), Int(counts.unsafe_ptr())]
+    _ = xseq_neural_run_call(_entry(call), MODEL_IMPORT_PARAMS, addresses, ints, slot[].prog_scal)
+    _ = len(text)
+    _ = len(counts)
+    _ = slot[].params.unsafe_ptr()
+    slot[].token = seq_resident_token()
+    answer[0] = Int64(0)
 
 
 def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
@@ -4686,7 +4808,11 @@ def _wide_export_index(slot: _SlotP, call: _CallP, mut exported: List[Float32], 
 
 def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
     """state_dict / parameters / named_parameters of a float64 / float16 model: `_state_dict`'s names, shapes and
-    PyTorch layouts (the float32 export's layout map, `_wide_export_index`), the tensors in the model's dtype."""
+    PyTorch layouts (the float32 export's layout map, `_wide_export_index`), the tensors in the model's dtype;
+    parameters / named_parameters take torch's arguments as `_state_dict` does (`_params_form`)."""
+    var form = _params_form(call)
+    if form[0]:
+        return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
     if not slot[].has_params:
         raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
     _fitted_program(slot)
@@ -4711,6 +4837,8 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
         var name = String(layer_at) + (".bias" if which == 1 else ".weight")
         if is_block(layer.code):
             name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+        if form[1].byte_length() > 0:
+            name = form[1] + "." + name
         var bytes = List[UInt8](length=item * size, fill=0)
         # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's), across the host's
         # workers (lane audit-wide: a serial per-word copy before)
