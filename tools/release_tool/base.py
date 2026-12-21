@@ -64,7 +64,7 @@ GATE_JOB = "tools/ops/capi_gpu_gate_job.sh"
 # (cpu-arm64-macos), all of which the step cpu-runners runs (tools/release_tool/cpu_runners.py)
 COLUMN_STEP = dict({w: ("build-linux" if row["runs"] == "box" else "cpu-runners")
                     for w, row in CW.RT.CPU_COLUMNS.items()}, metal="smoke-macos", cuda="gate-nvidia", hip="gate-amd")
-COLUMNS = {word: (COLUMN_STEP[word], library) for word, (_target, library) in CW.RT.verify_columns().items()}
+COLUMNS = {word: (COLUMN_STEP[word], library) for word, (_target, library) in CW.RT.release_columns().items()}
 # the libraries a vendor's gate machine loads (release_targets.gate_libraries): FIRST the `identical` library of its own
 # GPU (the one the installed package must choose there with no MOJOLEARN_LIB_NAME: the L40S is sm_89), then the vendor's
 # verified library when it is another, and LAST the vendor's one `fast` library (NVIDIA's is sm_80's, on the L40S too;
