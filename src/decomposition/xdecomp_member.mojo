@@ -420,7 +420,7 @@ comptime XDECOMP_KIND_LLE = 17
 comptime XDECOMP_LLE_PARAM_COUNT = 15    # [12 .. 14] the helper image (lane mf-nbr6)
 comptime XDECOMP_LLE_HELPER_WORD = 12
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
-comptime XDECOMP_MDS_PARAM_COUNT = 14
+comptime XDECOMP_MDS_PARAM_COUNT = 15  # word 14: store_history (lane w530-t11b; the fit's option words hold init)
 comptime XDECOMP_KIND_CMDS = 19          # lane typed-core-L5, wave 5 (ClassicalMDS: its door's `_cmds_fit`, moved)
 comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: AlternatingLeastSquares (audit lane A5, wave 5 second run): bindings/als_native_door.mojo `als_fit` / `als_query`
@@ -3922,6 +3922,11 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
     plan.seed = Int(slot[].words[11])
     plan.max_iter = Int(slot[].words[12])
     plan.eps = slot[].words[13]
+    # store_history (lane w530-t11b): NEW word 14, read once per fit (after `_fit_mani_begin`'s clear); one row
+    # [stress] a SMACOF iteration of every start (max_iter rows a start), each start closed by end_group, the start
+    # column added after the solve (finish_groups)
+    plan.history = _history_begin(slot, slot[].words[14] != 0.0, 1,
+                                  max(plan.max_iter, 1) * max(plan.restarts, 1))
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
@@ -3930,6 +3935,8 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         var features = run.c(m)
         var dis = mds_dissimilarity_run(run, k, m, plan)
         var got = mds_fit_run(run, k, dis, plan)
+        if plan.history != 0:
+            slot[].history.finish_groups(0)  # the start column (0-based), once per fit that asked
         var em = got[0]
         var nc = run.c(em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -4045,10 +4052,16 @@ def _export_mani(slot: _Slot, call: _Call) raises:
     var count = _mani_count(slot)
     _mani_ready(slot)
     var block = call[].block
+    # lane w530-t11b: MDS's kept history (store_history) is the walk's last block, after the matrices
+    var held = count + 1 + history_walk_count(slot[].history)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > count:
+        if block < 0 or block >= held:
             raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
-        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (
+            MEMBER_BLOCK_HISTORY if block == count + 1 else XDECOMP_BLOCK_COMPONENTS + block - 1)
+    if block == MEMBER_BLOCK_HISTORY:
+        _export_history(slot, call, held)
+        return
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + count:
@@ -4061,7 +4074,7 @@ def _export_mani(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(slot[].handles[i], rows, cols)
             call[].dst.home = MEMBER_HOME_DEVICE
             call[].block = block
-            call[].out_cols = count + 1
+            call[].out_cols = held
             return
         if len(slot[].blocks[i]) == 0 and slot[].handles[i] >= 0:
             _mani_download(slot, call, i)
@@ -4072,7 +4085,7 @@ def _export_mani(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = count + 1
+    call[].out_cols = held
 
 
 def _import_mani(slot: _Slot, call: _Call) raises:
@@ -4085,7 +4098,9 @@ def _import_mani(slot: _Slot, call: _Call) raises:
         for _ in range(count):  # driver-loop: the kind's fitted matrices
             slot[].blocks.append(List[Float32]())
     var block = call[].block
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_HISTORY:
+        history_import(slot[].history, call)  # MDS's saved history, the walk's last block (lane w530-t11b)
+    elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != wanted:
             raise Error("member ABI: the " + estimator + " scalars block is " + String(wanted) + " host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
@@ -5042,7 +5057,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 raise Error("member ABI: a LocallyLinearEmbedding member takes fifteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_MDS):
             if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
-                raise Error("member ABI: an MDS member takes fourteen parameters")
+                raise Error("member ABI: an MDS member takes fifteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_CMDS):
             if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
                 raise Error("member ABI: a ClassicalMDS member takes seven parameters")

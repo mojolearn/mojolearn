@@ -1321,8 +1321,8 @@
       "kind": 18,
       "role": "transformer",
       "doc": "Multidimensional scaling by SMACOF.",
-      "signature": ["n_components", "*", "metric_mds", "n_init", "init", "max_iter", "verbose", "eps", "n_jobs", "random_state", "metric", "metric_params", "normalized_stress", "numeric_mode", "device"],
-      "words": 14,
+      "signature": ["n_components", "*", "metric_mds", "n_init", "init", "max_iter", "verbose", "eps", "n_jobs", "random_state", "metric", "metric_params", "normalized_stress", "store_history", "numeric_mode", "device"],
+      "words": 15,
       "fixed": {"0": 18.0},
       "route_words": {"1": "a route word (pass 2's route row)", "2": "a route word", "3": "a route word"},
       "params": [
@@ -1374,6 +1374,9 @@
         {"name": "eps", "type": "number", "default": 1e-06, "pack": {"word": 13},
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "float", "doc": "Relative stress tolerance."},
+        {"name": "store_history", "type": "truthy", "default": false, "pack": {"word": 14}, "kind_texts": ["", "", "", "", ""],
+         "note": "lane w530-t11b (task T11): NEW word 14 (not a fit option: the fit's option words hold init), read once per fit by decomposition/xdecomp_member.mojo `_fit_mds`; the SMACOF loops' HIST variants (x_decomp/mds.mojo host, x_decomp/mds_dev.mojo's criterion hist kernel writing a device buffer read with the start's one stress read)",
+         "stage": "fit_xy", "value": "bool", "doc": "A Mojolearn parameter scikit-learn does not have: when True, fit keeps each SMACOF iteration's stress in `history_`. With False (the default) nothing is kept and the fit does no extra work."},
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
@@ -1394,6 +1397,9 @@
         {"name": "dissimilarity_matrix_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Pairwise dissimilarities of the training rows."},
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "stress_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Final value of the stress."},
+        {"name": "history_", "block": "HISTORY", "none_when_empty": true, "shape": "[i,k]", "dtype": "F64",
+         "note": "lane w530-t11b (task T11): core/member_history.mojo; the stress each SMACOF iteration computes (x_decomp/mds.mojo host, x_decomp/mds_dev.mojo device buffer read once per start), each start closed by end_group and given the start column (finish_groups); saved with the model",
+         "doc": "With `store_history=True`, one row per SMACOF iteration of every start (`n_init` starts, in order; one when `init` is given) and two columns: the raw stress the iteration reached (half the summed squared differences, the value the stopping test compares) and the start's index. `stress_` is the best start's final stress, normalized when `normalized_stress` is set. None when `store_history` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane P3-M-XDEC: the last scalar word (decomposition/xdecomp_member.mojo `_mani_scalars`: four head words, (rows, cols) of the two matrices, then n_iter_)", "doc": "Number of iterations of the best start."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
