@@ -93,6 +93,7 @@ from core.member_state_table import MEMBER_STATE_LIBRARY
 comptime META_ADMIT_SERVED = ("VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, "
     + "OneVsRestClassifier, CalibratedClassifierCV, MultiOutputClassifier, MultiOutputRegressor, BaggingClassifier, "
     + "BaggingRegressor, AdaBoostClassifier, AdaBoostRegressor, GridSearchCV, RandomizedSearchCV, RFE, "
+    + "SelectFromModel, RFECV, SequentialFeatureSelector, "
     + "IterativeImputer, LogisticRegressionPropensityModel, IPWEstimator, DRLearner, NearestNeighborMatch, SLearner, "
     + "TLearner, XLearner, Pipeline, FeatureUnion, ColumnTransformer, TransformedTargetRegressor")
 

@@ -116,6 +116,7 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
     meta_columns_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_
+    META_BLOCK_RFE_TAIL,  # lane w550-a2: RFECV's cv_results_
 )
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
 from core.meta_words import META_UNION, META_COLUMNS  # lane w25-pipeline: named_transformers(_), transformers_
@@ -257,6 +258,40 @@ def _i64_field(var name: String, values: List[Int]) -> ResultArray:
         for b in range(8):  # small-loop(one int64's bytes, little-endian)
             data.append(UInt8((bits >> UInt64(8 * b)) & 255))
     return ResultArray(name^, MEMBER_I64, 1, len(values), 0, data^)
+
+
+def _f64_row(var name: String, src: MutPointer[Float64, MutUntrackedOrigin], count: Int) -> ResultArray:
+    """One float64 field of `count` words read from `src` (little-endian bytes, as `_i64_field`)."""
+    var data = List[UInt8](capacity=8 * count)
+    for i in range(count):  # driver-loop: over one field's values (once per read)
+        var bits = bitcast[DType.uint64](src[i])
+        for b in range(8):  # small-loop(one float64's bytes, little-endian)
+            data.append(UInt8((bits >> UInt64(8 * b)) & 255))
+    return ResultArray(name^, MEMBER_F64, 1, count, 0, data^)
+
+
+def _rfecv_results(view: MemberMatrix) raises -> List[ResultArray]:
+    """RFECV's cv_results_ (scikit-learn's dict, lane w550-a2) from the tail [F, P, P counts, F x P scores, P means,
+    P deviations]: mean_test_score, std_test_score, split<i>_test_score for each fold, n_features (int64), each over
+    the P feature counts in ascending order. Once per read."""
+    var count = view.rows * view.cols
+    if count < 2 or view.dtype != MEMBER_F64:
+        raise Error("AttributeError: this estimator has no attribute 'cv_results_' (it is an RFECV's)")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)
+    var folds = Int(w[0])
+    var points = Int(w[1])
+    if folds < 0 or points < 0 or count != 2 + points * (folds + 3):
+        raise Error("RuntimeError: mojolearn core: an RFECV's cross-validation table is malformed")
+    var fields = List[ResultArray]()
+    fields.append(_f64_row(String("mean_test_score"), w + 2 + points + folds * points, points))
+    fields.append(_f64_row(String("std_test_score"), w + 2 + points + folds * points + points, points))
+    for f in range(folds):  # driver-loop: over the folds (one field each)
+        fields.append(_f64_row("split" + String(f) + "_test_score", w + 2 + points + f * points, points))
+    var counts = List[Int](capacity=points)
+    for q in range(points):  # driver-loop: over the feature counts
+        counts.append(Int(w[2 + q]))
+    fields.append(_i64_field(String("n_features"), counts))
+    return fields^
 
 
 def _handles_result(var name: String, handles: List[Int], families: List[Int]) -> List[ResultArray]:
@@ -512,6 +547,9 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)
             return _handles_result(String("estimator_"), handles, families)
+        if name == "cv_results_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
+            # lane w550-a2: RFECV's cv_results_ from the state's tail (ensemble/ensemble_member.mojo `_rfecv_tail`)
+            return _rfecv_results(_export_view(entry[].plan, entry[].state, META_BLOCK_RFE_TAIL))
         if kind == META_TTR and (name == "regressor_" or (name == "transformer_" and len(view.states) > 1)):
             # lane w25-pipeline: TransformedTargetRegressor's fitted regressor (plan 0) and transformer (plan 1)
             var at = 0 if name == "regressor_" else 1
