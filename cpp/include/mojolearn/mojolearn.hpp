@@ -1913,6 +1913,49 @@ public:
         return v;
     }
 
+    /// AN ARRAY OF ANY SHAPE AND ELEMENT TYPE (lane w560-array-params): `data` its elements in C (row-major) order,
+    /// `shape` its extents (rank 1 .. 8, product data.size()), T float, double, an int8 .. int64 or uint8 .. uint64, or
+    /// bool. DESCRIBED to the core (MOJOLEARN_VALUE_STRIDED: an integer type as INTEGERS, a float one as ARRAY), so its
+    /// true shape and element type reach the parameter: one that reads them takes any rank (RandomStream's array
+    /// parameters broadcast as NumPy's; choice answers in a's own element type), any other refuses a rank above 2 in its
+    /// words. The value holds one copy of the elements' bytes; it is never lent.
+    template <typename T>
+    static Value shaped(const std::vector<T> &data, std::vector<std::int64_t> shape) {
+        static_assert(std::is_arithmetic<T>::value, "mojolearn: a shaped value holds numbers or bools");
+        std::int64_t count = 1;
+        for (std::int64_t e : shape) count *= e;  // driver-loop: over the axes (at most 8)
+        if (shape.empty() || shape.size() > 8 || count != static_cast<std::int64_t>(data.size())) {
+            throw Error("ValueError: mojolearn: " + std::to_string(data.size()) +
+                        " elements are not an array of the given shape (rank 1 .. 8)");
+        }
+        std::int64_t dtype;
+        bool ints = true;
+        if (std::is_same<T, float>::value) { dtype = MOJOLEARN_DTYPE_F32; ints = false; }
+        else if (std::is_same<T, double>::value) { dtype = MOJOLEARN_DTYPE_F64; ints = false; }
+        else if (std::is_same<T, bool>::value) dtype = MOJOLEARN_DTYPE_BOOL;
+        else if (std::is_signed<T>::value)
+            dtype = sizeof(T) == 1 ? MOJOLEARN_DTYPE_I8 : sizeof(T) == 2 ? MOJOLEARN_DTYPE_I16
+                  : sizeof(T) == 4 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_I64;
+        else
+            dtype = sizeof(T) == 1 ? MOJOLEARN_DTYPE_U8 : sizeof(T) == 2 ? MOJOLEARN_DTYPE_U16
+                  : sizeof(T) == 4 ? MOJOLEARN_DTYPE_U32 : MOJOLEARN_DTYPE_U64;
+        Value v;
+        v.kind_ = (ints ? MOJOLEARN_VALUE_INTEGERS : MOJOLEARN_VALUE_ARRAY) | MOJOLEARN_VALUE_STRIDED;
+        v.integer_ = count;
+        v.number_ = shape.size() >= 2 ? static_cast<double>(shape.back()) : 0.0;
+        auto bytes = std::make_shared<std::vector<unsigned char>>(data.size() * sizeof(T));
+        if (!data.empty()) {
+            for (std::size_t k = 0; k < data.size(); ++k) {  // driver-loop: one copy of the elements' bytes
+                const T x = data[k];
+                std::memcpy(bytes->data() + k * sizeof(T), &x, sizeof(T));
+            }
+        }
+        v.shaped_bytes_ = std::move(bytes);
+        v.shaped_shape_ = std::move(shape);
+        v.shaped_dtype_ = dtype;
+        return v;
+    }
+
     /// A CALLABLE (MOJOLEARN_VALUE_CALLABLE, ABI 11): a function of the caller's where Python takes a callable, passed
     /// by its description only (`repr`). The core never calls back into a language: it refuses the value in the
     /// parameter's own words, naming the native alternative (capi/mojolearn_core.h MOJOLEARN_VALUE_CALLABLE).
@@ -2288,6 +2331,10 @@ private:
     std::shared_ptr<const std::vector<std::int64_t>> exact_;
     // lane forms-a (ABI 15, Value::float32): a described float32 array's SHARED buffer (the core may write it in place)
     std::shared_ptr<std::vector<float>> f32_;
+    // lane w560-array-params (Value::shaped): an array of any shape and element type, its bytes, extents and dtype word
+    std::shared_ptr<std::vector<unsigned char>> shaped_bytes_;
+    std::vector<std::int64_t> shaped_shape_;
+    std::int64_t shaped_dtype_ = -1;
     // lane adapters-thin (row 6): a TREE's arrays (its ARRAY nodes' items, viewed), in index order
     std::vector<Input> items_;
 };
@@ -2396,7 +2443,16 @@ public:
         texts_.push_back(v.has_text_ ? v.text_.c_str() : nullptr);
         // an INTEGERS value's tuples[i] points at its int64 elements (capi/mojolearn_core.h MOJOLEARN_VALUE_INTEGERS:
         // the C type of `tuples` is double**, the words are read as int64 by the core); an ARRAY's at its shared doubles
-        if (v.kind_ == (MOJOLEARN_VALUE_ARRAY | MOJOLEARN_VALUE_STRIDED) && v.f32_) {
+        if (v.shaped_bytes_) {
+            // lane w560-array-params (Value::shaped): tuples[i] is one mojolearn_strided of the value's shape and
+            // element type over its bytes, held by this pack for the call (the value keeps the bytes); never lent
+            auto d = std::make_shared<mojolearn_strided>(detail::describe(
+                v.shaped_bytes_->empty() ? nullptr : v.shaped_bytes_->data(), v.shaped_dtype_,
+                static_cast<int>(v.shaped_shape_.size()), v.shaped_shape_.data()));
+            tuples_.push_back(reinterpret_cast<const double *>(d.get()));
+            descs_.push_back(std::move(d));
+            shaped_.push_back(v.shaped_bytes_);
+        } else if (v.kind_ == (MOJOLEARN_VALUE_ARRAY | MOJOLEARN_VALUE_STRIDED) && v.f32_) {
             // lane forms-a (ABI 15, Value::float32): tuples[i] is one mojolearn_strided over the shared float32 buffer
             // (row-major; a vector rank 1), held by this pack for the call; a lending pack LENDS it (the core decides
             // view or copy) and keeps a share of the buffer for the model
@@ -2484,6 +2540,8 @@ private:
     std::vector<std::shared_ptr<mojolearn_strided>> descs_;
     // the TREE forms of texts holding a NUL byte (add), held for the call (shared: a Pack stays copyable)
     std::vector<std::shared_ptr<const Value>> held_;
+    // lane w560-array-params: the bytes of the shaped values the descriptors point at, held for the call
+    std::vector<std::shared_ptr<std::vector<unsigned char>>> shaped_;
 };
 
 /// One field of a generated params struct P (lane thin6-g1, decided item 7): its Python name and the member.

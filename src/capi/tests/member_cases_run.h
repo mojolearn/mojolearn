@@ -235,7 +235,9 @@ static int64_t mc_dtype_code(const char *word) {
         {"C128", MOJOLEARN_DTYPE_C128}, {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"BOOL", MOJOLEARN_DTYPE_BOOL},
         /* 2026-12-15: every word of DTYPES (models.safetensors.widen_f16's F16 input was "a dtype this runner does not
            know"): F16 written from its values as half bits (cr_f16_bits), DATETIME_NS as int64 words */
-        {"F16", MOJOLEARN_DTYPE_F16}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};
+        {"F16", MOJOLEARN_DTYPE_F16}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS},
+        /* lane w560-array-params: the 2-byte integers (a shaped value's element type; mc_store writes them) */
+        {"I16", MOJOLEARN_DTYPE_I16}, {"U16", MOJOLEARN_DTYPE_U16}};
     for (size_t k = 0; word && k < sizeof table / sizeof table[0]; k++)
         if (!strcmp(word, table[k].word)) return table[k].code;
     return -1;
@@ -594,6 +596,61 @@ static void mc_value_tree(mc_case *c, int64_t e, cr_values *v, int64_t j, const 
     h[j] = w;
 }
 
+static void mc_store(unsigned char *b, int64_t dtype, int64_t i, double d, int64_t w);
+
+/* lane w560-array-params: an array / integers value's "shape" (its extents, rank 1 .. 8, axis 0 first) and "dtype"
+   (a dtype word; default F64 for an array, I64 for integers): its elements (the record's list `elements`, in C order)
+   in a buffer of that element type, kept by the case, and ONE mojolearn_strided descriptor over them in tuples[j]
+   with MOJOLEARN_VALUE_STRIDED or-ed into its kind, as an adapter passes a caller's array of any rank and element
+   type. 1 when the value has a shape, 0 when it has none (passed as before), -1 printed on a problem. Layout only. */
+static int mc_shaped_value(mc_case *c, int64_t e, cr_values *v, int64_t j, int64_t code, int64_t elements) {
+    const cr_record *r = c->r;
+    int64_t sh = cr_get(r, e, "shape");
+    if (sh < 0) return 0;
+    const char *word = cr_str(r, cr_get(r, e, "dtype"));
+    int64_t dtype = word ? mc_dtype_code(word)
+                         : (code == MOJOLEARN_VALUE_INTEGERS ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64);
+    int64_t rank = cr_len(r, sh), size = mc_element_bytes(dtype), count = 1;
+    if (rank < 1 || rank > 8 || size == 0 || dtype == MOJOLEARN_DTYPE_TEXT || dtype == MOJOLEARN_DTYPE_BF16 ||
+        dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) {
+        mc_fail(c, "value %s: shape is 1 .. 8 extents and dtype a real, integer or bool word", v->keys[j]);
+        return -1;
+    }
+    int64_t extent[8] = {0};
+    for (int64_t k = 0; k < rank; k++) {  /* the axes (at most 8) */
+        extent[k] = cr_integer(r, cr_at(r, sh, k));
+        if (extent[k] < 0) {
+            mc_fail(c, "value %s: a negative extent", v->keys[j]);
+            return -1;
+        }
+        count *= extent[k];
+    }
+    if (count != cr_len(r, elements)) {
+        mc_fail(c, "value %s: shape holds %lld elements, the value gives %lld", v->keys[j], (long long)count,
+                (long long)cr_len(r, elements));
+        return -1;
+    }
+    unsigned char *buf = (unsigned char *)mc_kept(&c->keep, cr_alloc((size_t)(count > 0 ? count : 1), (size_t)size));
+    int64_t i = 0;
+    for (int64_t x = cr_first(r, elements); x >= 0; x = cr_after(r, elements, x), i++)
+        mc_store(buf, dtype, i, cr_number(r, x), cr_integer(r, x));
+    mojolearn_strided *d = (mojolearn_strided *)mc_kept(&c->keep, cr_alloc(1, sizeof(mojolearn_strided)));
+    memset(d, 0, sizeof *d);
+    d->data = buf;
+    d->dtype = dtype;
+    d->rank = rank;
+    int64_t *words = (int64_t *)(void *)d;  /* words 6 .. 13 the extents, 14 .. 21 the byte strides (the header) */
+    for (int64_t k = rank - 1, step = size; k >= 0; k--) {  /* C order */
+        words[6 + k] = extent[k];
+        words[14 + k] = step;
+        step *= extent[k];
+    }
+    v->tuples[j] = (const double *)(const void *)d;
+    v->kinds[j] |= MOJOLEARN_VALUE_STRIDED;
+    v->integers[j] = count;
+    return 1;
+}
+
 /* the record's values as the C API's six arrays plus (version 2) the handles column (*handles: NULL when no value
    needs one: an estimator list, tensor ids). Kept by the case. -1: a kind or a ref this runner cannot pass. */
 static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *const **handles) {
@@ -689,6 +746,7 @@ static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *co
             v->tuples[j] = d;
             v->integers[j] = i;
             v->numbers[j] = (double)cr_integer(r, cr_get(r, e, "cols"));
+            if (mc_shaped_value(c, e, v, j, code, t) < 0) return -1;  /* (lane w560-array-params: a stated shape) */
             continue;
         }
         if (code == MOJOLEARN_VALUE_ESTIMATOR) {
@@ -712,6 +770,7 @@ static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *co
             for (int64_t x = cr_first(r, t); x >= 0; x = cr_after(r, t, x)) d[i++] = cr_integer(r, x);
             v->tuples[j] = (const double *)(const void *)d; /* MOJOLEARN_VALUE_INTEGERS: the int64 elements */
             v->integers[j] = i;
+            if (mc_shaped_value(c, e, v, j, code, t) < 0) return -1;  /* (lane w560-array-params: a stated shape) */
         } else if (code == MOJOLEARN_VALUE_TEXTS) {
             int64_t t = cr_get(r, e, "texts"), bytes = 0, i = 0;
             for (int64_t x = cr_first(r, t); x >= 0; x = cr_after(r, t, x)) bytes += (int64_t)strlen(mc_text(c, cr_str(r, x))) + 1;
@@ -741,6 +800,9 @@ static void mc_store(unsigned char *b, int64_t dtype, int64_t i, double d, int64
     case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_DATETIME_NS: memcpy(b + 8 * i, &w, 8); break;
     case MOJOLEARN_DTYPE_BF16: { uint16_t v = (uint16_t)w; memcpy(b + 2 * i, &v, 2); break; }
     case MOJOLEARN_DTYPE_I8: b[i] = (unsigned char)(int8_t)w; break;
+    /* lane w560-array-params: the 2-byte integers (they fell to the 1-byte default) */
+    case MOJOLEARN_DTYPE_I16: { int16_t v = (int16_t)w; memcpy(b + 2 * i, &v, 2); break; }
+    case MOJOLEARN_DTYPE_U16: { uint16_t v = (uint16_t)w; memcpy(b + 2 * i, &v, 2); break; }
     default: b[i] = (unsigned char)w; break; /* U8, BOOL */
     }
 }
@@ -2655,7 +2717,10 @@ static int mc_word_known(const char *word) {
         "table",
         /* a TEXT array's values given as bytes (mc_text_hex), and an integer array lent with
            MOJOLEARN_STRIDED_INT_NA (mc_strided_word) */
-        "text_hex", "int_na"};
+        "text_hex", "int_na",
+        /* lane w560-array-params: an array / integers call value of a stated shape and element type, one strided
+           descriptor (mc_shaped_value) */
+        "shaped_value"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

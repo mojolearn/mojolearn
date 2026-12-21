@@ -1537,12 +1537,27 @@ static int64_t ml_value_rows(const mxArray *v, const int64_t *shaped, const char
 static int ml_value_described(const mxArray *v, const int64_t *shaped, const char *key, int64_t kind, ml_named *out,
                               int64_t i) {
     int64_t cols = 0;
-    int64_t m = ml_value_rows(v, shaped, key, &cols);
+    mwSize nd = mxGetNumberOfDimensions(v);
+    int64_t m = (nd > 2 && nd <= 8 && shaped == NULL) ? 0 : ml_value_rows(v, shaped, key, &cols);
     int64_t dt = ml_class_dtype(mxGetClassID(v));
     /* (lane adopt-r-matlab, core-forms B5: a logical too, its bytes MOJOLEARN_DTYPE_BOOL: the core reads a bool array) */
     if (dt < 0) return 0;
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
     int matrix = cols > 0;
+    if (nd > 2 && nd <= 8 && shaped == NULL) {
+        /* lane w560-array-params: an N-D MATLAB array (rank 3 .. 8) described with ITS shape, column-major, so the
+         * parameter receives its true rank and element type (one that reads them takes any rank; any other refuses a
+         * rank above 2 in its words); a matrix and a vector as below */
+        const mwSize *dims = mxGetDimensions(v);
+        int64_t ext_n[8] = {0};
+        for (mwSize a = 0; a < nd; a++) ext_n[a] = (int64_t)dims[a];  /* driver-loop: over the axes (at most 8) */
+        ml_strided_col(st, mxGetData(v), dt, (int)nd, ext_n, mxGetElementSize(v));
+        out->kinds[i] = kind | MOJOLEARN_VALUE_STRIDED;
+        out->tuples[i] = (const double *)(const void *)st;
+        out->numbers[i] = (double)dims[1];
+        out->integers[i] = (int64_t)mxGetNumberOfElements(v);
+        return 1;
+    }
     int64_t ext[2] = {matrix ? m : (int64_t)mxGetNumberOfElements(v), cols};
     ml_strided_col(st, mxGetData(v), dt, matrix ? 2 : 1, ext, mxGetElementSize(v));
     out->kinds[i] = kind | MOJOLEARN_VALUE_STRIDED;

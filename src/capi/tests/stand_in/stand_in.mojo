@@ -976,6 +976,14 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
                 out += " sum=" + _number(s)
     elif kind == H_VALUE_INTEGERS or kind == H_VALUE_DATETIMES:
         out += " count=" + String(integer)
+        if tuple != 0 and (flags & H_VALUE_STRIDED) != 0:
+            # lane w560-array-params: a described integer array's own element type and SHAPE (any rank), as the
+            # record shows a described ARRAY's, so a forms case sees a 3-D or an int32 array arrive as it was held
+            var ext = List[Int](length=8, fill=0)
+            var strides = List[Int](length=8, fill=0)
+            var r = _strided_parts(tuple, ext, strides)
+            out += " strided=1 dtype=" + _dtype_word_name(_word(tuple, 1)) + _shape_text(r, ext)
+            out += _summary(_word(tuple, 0), _word(tuple, 1), r, ext, strides, False)
         if tuple != 0 and (flags & H_VALUE_STRIDED) == 0:
             out += " items="
             for k in range(integer):  # small-loop(the integers of one value)

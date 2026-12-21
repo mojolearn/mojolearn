@@ -1046,6 +1046,11 @@ type Value struct {
 	// bools: lane wiring-rows (ABI 15, BoolMatrix): an INTEGERS value whose 0 / 1 elements are a boolean mask; its kind word
 	// carries MOJOLEARN_VALUE_BOOLS (TotalCountNormalizer's columns tells a mask from indices by it)
 	bools bool
+	// shape / shaped / shapedDtype: lane w560-array-params (runtime_forms.go ArrayOf): an array of any shape and element
+	// type DESCRIBED over the caller's slice (its first element at shaped); nil shape for every other value
+	shape       []int64
+	shaped      unsafe.Pointer
+	shapedDtype int64
 }
 
 // the kinds of a nested value before it is laid out as ONE TREE value (pack): never sent as they are
@@ -1750,7 +1755,28 @@ func pack(keys []string, values []Value) (*packed, error) {
 			p.pin.Pin(d)
 			p.descs = append(p.descs, d)
 			p.tuples[i] = (*C.double)(unsafe.Pointer(d))
+		case valueShapedIntsKind:
+			// lane w560-array-params (ArrayOf, an integer element type): tuples[i] is one mojolearn_strided of the
+			// value's shape over the caller's slice, both pinned for the call
+			d := v.shapedDescriptor()
+			if v.shaped != nil {
+				p.pin.Pin(v.shaped)
+			}
+			p.pin.Pin(d)
+			p.descs = append(p.descs, d)
+			p.tuples[i] = (*C.double)(unsafe.Pointer(d))
 		case valueF32Kind:
+			if v.shape != nil {
+				// lane w560-array-params (ArrayOf, a float element type): its shape and element type, described
+				d := v.shapedDescriptor()
+				if v.shaped != nil {
+					p.pin.Pin(v.shaped)
+				}
+				p.pin.Pin(d)
+				p.descs = append(p.descs, d)
+				p.tuples[i] = (*C.double)(unsafe.Pointer(d))
+				break
+			}
 			// lane forms-a (ABI 15, Float32Value): tuples[i] is one mojolearn_strided over the caller's float32 slice,
 			// both pinned for the call (a construction's lend pins the slice for the state's life)
 			d := v.f32Descriptor()

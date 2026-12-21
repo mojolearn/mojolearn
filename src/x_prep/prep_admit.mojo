@@ -48,6 +48,7 @@ from core.prep_kinds import (
     PREP_KIND_ROBUST, PREP_KIND_MAXABS, PREP_KIND_NORMALIZER, PREP_KIND_KBINS, PREP_KIND_TARGET,
     PREP_KIND_SC_SCALE, PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG, PREP_KIND_LABEL, SELECT_KIND_KBEST,
 )
+from core.prep_kinds import select_kind_univariate  # lane w550-a2: the univariate selectors' rows check too
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -141,7 +142,7 @@ def prep_host_admit_data(family: Int, kind: Int, operation: Int, x: MemberMatrix
     call, in its words (module note). `y` rows 0: not given. `fitted_covariates`: RegressOut's n_covariates_ at a
     transform (-1: a fit, or not known)."""
     if family == MEMBER_FAMILY_SELECT:
-        if kind == SELECT_KIND_KBEST and operation == MEMBER_OP_FIT and y.rows > 0 and y.rows != x.rows:
+        if select_kind_univariate(kind) and operation == MEMBER_OP_FIT and y.rows > 0 and y.rows != x.rows:
             raise Error(String(PREP_ADMIT_SELECT_ROWS_TEXT))
         return
     if family != MEMBER_FAMILY_PREP:

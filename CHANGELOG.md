@@ -348,6 +348,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `libmojolearn_core_sm_80_fast` is the `fast` library of every GPU of compute capability 8.0 or newer, and the
   native `libmojolearn_core_sm_89_identical` serves `identical` on sm_89 beside the portable sm_80 one; the Linux
   libraries ship stripped of their unneeded symbols.
+- **Array parameters keep their shape and element type.** An array given to a parameter (not the X and y data) reaches
+  it with its own number of dimensions and element type, from every language (Go `ArrayOf`, Rust `Value::shaped`,
+  C++ `Value::shaped`, Mojo `Value.shaped`, a Julia or MATLAB array of any rank, NumPy, R and Lean arrays as they are).
+  A parameter that takes a vector or a matrix refuses an array of three or more dimensions with "<parameter> must
+  have 1 or 2 dimensions, got <n>"; before, such an array was read as a matrix without a word. A parameter that takes
+  a vector (a list of values) refuses an array of several rows and several columns with "<parameter> must be
+  1-dimensional (a vector), got an array of shape (<rows>, <cols>)"; before, it was read flat. A single row or a single
+  column is still read as its values.
 - **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
   `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
   functions of every package, with the command line's exit codes and evidence documents.
@@ -366,6 +374,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Estimators
 
+- **Every feature selector of scikit-learn.** `feature_selection` adds `SelectPercentile`, `SelectFpr`, `SelectFdr`,
+  `SelectFwe` and `GenericUnivariateSelect`, which score the columns as `SelectKBest` does and keep them by their own
+  rule (`SelectFdr` by scikit-learn's Benjamini-Hochberg step-up cut), and
+  `SelectFromModel`, `RFECV` and `SequentialFeatureSelector`, which select by a fitted estimator's importances, by
+  recursive elimination with the count chosen by cross-validation, and by a greedy cross-validated search. The score
+  function is named as text; each selector saves and loads as a model file.
 - **Forests grow best-first.** `max_leaf_nodes` of the random forest and extra-trees classifiers and regressors limits a
   tree's leaves, splitting the node that most reduces impurity first.
 - **Multi-output forests.** A forest fits a `y` with several columns, on the CPU and on the GPU.
@@ -427,10 +441,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   share one stream. Bagging and AdaBoost set their members' seeds from their own `random_state`, as scikit-learn does.
 - **More NumPy Generator draws on `RandomStream`.** `beta`, `binomial`, `poisson`, `dirichlet`, `multivariate_normal`
   (`method='svd'`, `'eigh'` or `'cholesky'`, `check_valid` with NumPy's warning), `choice` (with `replace`, `p`, `axis`,
-  `shuffle`), `standard_t` and `lognormal`, with NumPy's names, signatures, broadcasting of scalar, vector or matrix
-  parameters and refusal words. Each draw gives the same values on the CPU and on Apple, NVIDIA and AMD GPUs for one
+  `shuffle`), `standard_t` and `lognormal`, with NumPy's names, signatures, broadcasting of parameters of any number of
+  dimensions and refusal words. Each draw gives the same values on the CPU and on Apple, NVIDIA and AMD GPUs for one
   seed; the stream is Mojolearn's own, so the values follow NumPy's distributions, not its numbers. Draws are float32;
-  `binomial`'s `n` and `poisson`'s `lam` are at most 2**24; `choice` of an array returns its entries as float64.
+  `binomial`'s `n` and `poisson`'s `lam` are at most 2**24; `choice` of an array of any number of dimensions returns
+  its entries in the array's own element type, as NumPy does (integer, bool, float32 and float64 arrays), and tests
+  that `p` sums to one within NumPy's tolerance for `p`'s element type. `choice`'s `axis` and `multivariate_normal`'s
+  `tol` refuse a string, as NumPy does.
   The gamma, Poisson and Dirichlet sampling inside scVI's predictive counts, LatentDirichletAllocation's start, the
   hidden Markov models' random start, the Monte Carlo VaR's Student t scenarios and the t and Clayton copulas' samples
   now run the same samplers, so their draws change.
