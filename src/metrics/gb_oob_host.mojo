@@ -89,12 +89,12 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
 
 
 def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                      subsample: Float32, alpha: UInt64, baseline: Float32, out: Int) raises:
+                      subsample: Float32, alpha: UInt64, baseline: Float32, dst: Int) raises:
     """`out` = stages + 1 float64 words: the initial prediction's loss over stage 0's out-of-bag rows, then each
     stage's loss over its own out-of-bag rows (metrics/gb_oob_body.mojo)."""
     var seeds = gb_oob_seeds(seed)
     var flags = List[UInt8](length=max(n, 1), fill=UInt8(0))
-    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=out)
+    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for s in range(stages):  # driver-loop: over the stages (each stage's draw continues the previous one's seeds)
         _stage_draws(seeds, flags, n, subsample)
         if s == 0:

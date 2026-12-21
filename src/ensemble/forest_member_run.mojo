@@ -1843,7 +1843,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
 
 def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, x_rows: Int, y: Int,
             row_major: Bool,
-            rows: Int, cols: Int, out: Int, score: Int, tree_start: Int) raises:
+            rows: Int, cols: Int, dst: Int, score: Int, tree_start: Int) raises:
     """ExtraTrees(bootstrap=True, oob_score=True)'s oob_decision_function_ / oob_prediction_ and oob_score_ (lane
     w520-s4a): one XT_FOREST_ET_OOB glue call over the fit's flat forest, row-major X and y (int32 codes or float32),
     on the glue's device or its host column: the ExtraTrees draws regenerated from the seed into in-bag masks, then
@@ -1861,7 +1861,7 @@ def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         slot[].ints[_ET_P_MAX_SAMPLES])
     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
         Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
-    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x_rows, y, out, score, slot[].trees, slot[].outputs,
+    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x_rows, y, dst, score, slot[].trees, slot[].outputs,
         rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, sampled, row_major)
     if valid != rows:
         # scikit-learn's warning that some inputs have no out-of-bag estimate (the RF fit's RF_NOTICE_OOB_PARTIAL)

@@ -51,7 +51,7 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
 
 
 def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                        subsample: Float32, alpha: UInt64, baseline: Float32, out: Int) raises:
+                        subsample: Float32, alpha: UInt64, baseline: Float32, dst: Int) raises:
     """`gb_oob_curve_host` on the device: `out` the stages + 1 float64 means."""
     var ctx = process_ctx["MojolearnMetricsGbOobV1"]()
     var d_staged = ctx.enqueue_create_buffer[DType.float32](max(n * stages * dim, 1))
@@ -97,7 +97,7 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
     ctx.synchronize()
     if h_flags[0] != 0 or h_flags[1] != 0:
         raise Error("ValueError: the out-of-bag loss is not finite")
-    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=out)
+    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for k in range(stages + 1):  # small-loop(the curve's words: one division each)
         if h_words[2 * k + 1] == UInt64(0):
             raise Error("ValueError: a stage left no row out of its subsample, so it has no out-of-bag loss")

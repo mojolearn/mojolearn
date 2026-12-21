@@ -232,7 +232,7 @@ def forest_et_oob_sampled(rows: Int, max_samples: Int) -> Int:
 
 
 def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows: Int, cols: Int, classifier: Bool,
-                       y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, out: Int,
+                       y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, dst: Int,
                        score: Int) raises -> Int:
     """The pass on the host column: the masks (the draws split over the host workers by tree), then
     `rf_host_oob_masked` over row-major X. Answers the valid rows."""
@@ -256,9 +256,9 @@ def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows
     var valid: Int
     if classifier:
         valid = rf_host_oob_masked[True](forest[0], forest[1], forest[2], forest[3], forest[4], trees, outputs,
-            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, out, score)
+            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score)
     else:
         valid = rf_host_oob_masked[False](forest[0], forest[1], forest[2], forest[3], forest[4], trees, outputs,
-            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, out, score)
+            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score)
     _ = len(masks)
     return valid
