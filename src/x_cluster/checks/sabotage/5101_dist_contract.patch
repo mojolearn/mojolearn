@@ -1,5 +1,5 @@
 diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
-index 34343c51a8..49f66bda84 100644
+index 91eba1cdd9..2045228185 100644
 --- a/cluster/plus_plus_cells.mojo
 +++ b/cluster/plus_plus_cells.mojo
 @@ -27,7 +27,7 @@ leaf other groups import) runs the same words as the device:
@@ -8,7 +8,7 @@ index 34343c51a8..49f66bda84 100644
  """
 -from checks.numerics import ftz, identical_mul, identical_sqrt, identical_log64
 +from checks.numerics import identical_mul_add, ftz, identical_mul, identical_sqrt, identical_log64
- from x_decomp.ff import FF, ff_add, ff_div, ff_f32, two_prod
+ from x_decomp.ff import FF, ff_add, ff_div, ff_f32, ff_mul, two_prod
  from x_decomp.host_cells import host_cells
  from cluster.impl.detail.host_rng import HostRng
 @@ -75,7 +75,7 @@ def sq_dist_rows[REV: Bool = False](a: FPtr, i: Int, b: FPtr, j: Int, d: Int) ->
