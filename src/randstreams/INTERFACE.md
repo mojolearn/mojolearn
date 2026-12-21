@@ -196,8 +196,14 @@ The stream is this family's own: the distribution is the contract, never NumPy's
 | choice, no replace | first draws of `rs_permutation_walk` (no p); `rs_weighted_key` + stable sort (p) | Feistel; u32 draw j per entry |
 
 DECISIONS (every column the same rule): PTRS and BTRS accept or reject by the stated tests with the integer part of
-the count kept apart (exact counts), at most 64 attempts then the floor of the mean; the inversion arms stop at 1024
-terms or when the float32 sum stops growing. Counts are exact float32 integers: lam and n are at most 2^24 here.
+the count kept apart (exact counts; BTRS rejects a count outside [0, n] before its quick acceptance, Hormann's order),
+at most 64 attempts (each accepts with probability about 0.7 or more: the cap is reached with probability below
+1e-33) then the pinned value, floor(lam) for Poisson and the mode floor((n + 1) p') for binomial; the inversion arms
+stop at 1024 terms or when the float32 sum stops growing. The gamma (and so beta, standard_t, Dirichlet) takes
+Marsaglia and Tsang's squeeze before the logarithmic test, at most 256 attempts (never reached: each accepts with
+probability >= 0.951). Counts are exact float32 integers: lam and n are at most 2^24 here. A parameter array has at most
+two dimensions because the C interface's array value is a matrix: a deeper array reaches the member as its first axis
+by the rest (randstreams/stream_member.mojo, RANK).
 Hoisted once per call: gamma consts per shape element, Poisson consts per lam element, multivariate_normal's factor
 (x_decomp's host eigensolver or Cholesky, float32), choice's cumulative table and log weights.
 
