@@ -32,6 +32,7 @@ from x_linear.ridge import (
     ridge_w_part, ridge_wgram_part, ridge_wxty_part, ridge_err_part, t_ridge_solve_best, _loo_rows,
     _chol_trusted, BIG_ERR,
 )
+from x_linear.ridge import ridge_rhs_at, ridge_loo_slot, ridge_loo_mean  # lane w550-a3a: the multi-target leave-one-out
 
 comptime RG_TPB = 256
 comptime RS_TRUST = 0
@@ -143,11 +144,15 @@ def rw_gram_fin_kernel(n: Int32, d: Int32, t_n: Int32, gp: FP, fw: FP, wf: IP, w
     witness_end(wf, woff, nonce)
 
 
-def ra_factor_kernel(d: Int32, alpha: Float32, fw: FP, state: FP, tw: FP, wf: IP, woff: Int32, nonce: Int32):
+def ra_factor_kernel(d: Int32, t_n: Int32, alpha: Float32, fw: FP, state: FP, tw: FP, wf: IP, woff: Int32,
+                     nonce: Int32):
     """One block team: M = G + alpha I and its factor (d x d); the lead's
-    trust test and the right-hand solve (rhs = M^-1 X'y)."""
+    trust test and every target's right-hand solve (rhs_tt = M^-1 X'y_tt at
+    `ridge_rhs_at`: target 0 at rhs, the others after X'Y; lane w550-a3a,
+    one target as before)."""
     var dd = Int(d)
-    var o = _ridge_off(dd, 1)
+    var tn = Int(t_n)
+    var o = _ridge_off(dd, tn)
     var t = device_team(tw, 0, 3, 0)
     for c in range(t.tid, dd * dd, t.nt):
         var v = ld(fw, o[1] + c)
@@ -160,46 +165,66 @@ def ra_factor_kernel(d: Int32, alpha: Float32, fw: FP, state: FP, tw: FP, wf: IP
         var tr = _chol_trusted(ok, fw, o[2], o[1], dd, alpha)
         st(state, RS_TRUST, Float32(1) if tr else Float32(0))
         if tr:
-            copy(fw, o[3], fw, o[5], dd)
-            chol_solve(fw, o[2], dd, fw, o[3])
+            for tt in range(tn):  # driver-loop: over the targets (one factor for all)
+                var at = ridge_rhs_at(o[3], o[5] + dd * tn, dd, tt)
+                copy(fw, at, fw, o[5] + tt * dd, dd)
+                chol_solve(fw, o[2], dd, fw, at)
     witness_end(wf, woff, nonce)
 
 
-def ra_loo_kernel(x: FP, y: FP, n: Int32, d: Int32, sw: Int32, fi: Int32, lo: Int32, cnt: Int32, fw: FP,
+def ra_loo_kernel(x: FP, y: FP, n: Int32, d: Int32, t_n: Int32, sw: Int32, fi: Int32, lo: Int32, cnt: Int32, fw: FP,
                   state: FP, scr: FP, la: FP, lb: FP, wf: IP, woff: Int32, nonce: Int32):
-    """Thread per row of [lo, lo + cnt): its leave-one-out terms (its own d
-    words of scratch)."""
+    """Thread per row of [lo, lo + cnt): its leave-one-out terms of every
+    target (its own d words of scratch; `_loo_rows`, the host's body)."""
     var q = _gid()
     if q < Int(cnt) and ld(state, RS_TRUST) != Float32(0):
         var dd = Int(d)
         var nn = Int(n)
-        var o = _ridge_off(dd, 1)
+        var tn = Int(t_n)
+        var o = _ridge_off(dd, tn)
         var i = Int(lo) + q
-        _loo_rows(x, y, nn, dd, fw, o[4], o[0], o[3], scr + q * dd, o[2], sw != 0, fi != 0, nn,
-                  ld(state, RS_WSUM), la, lb, i, i + 1)
+        _loo_rows(x, y, nn, dd, fw, o[4], o[0], o[3], scr + q * dd, o[2], sw != 0, fi != 0, nn * tn,
+                  ld(state, RS_WSUM), la, lb, i, i + 1, tn, o[5] + dd * tn)
     witness_end(wf, woff, nonce)
 
 
-def ra_err_parts_kernel(n: Int32, la: FP, lb: FP, state: FP, ep: FP, wf: IP, woff: Int32, nonce: Int32):
+def ra_err_parts_kernel(n: Int32, t_n: Int32, la: FP, lb: FP, state: FP, ep: FP, wf: IP, woff: Int32, nonce: Int32):
+    """Thread per (target, block): target tt's block partial at ep[tt nb + b] (one target: ep[b], as before)."""
     var nn = Int(n)
-    var b = _gid()
-    if b < fold_blocks(nn) and ld(state, RS_TRUST) != Float32(0):
+    var nb = fold_blocks(nn)
+    var u = _gid()
+    if u < nb * Int(t_n) and ld(state, RS_TRUST) != Float32(0):
+        var tt = u // nb
+        var b = u - tt * nb
         var lo = b * FOLD_BLOCK
-        st(ep, b, ridge_err_part(la, lb, lo, min(FOLD_BLOCK, nn - lo)))
+        st(ep, u, ridge_err_part(la + tt * nn, lb + tt * nn, lo, min(FOLD_BLOCK, nn - lo)))
     witness_end(wf, woff, nonce)
 
 
-def ra_err_fin_kernel(nb: Int32, nf: Float32, a: Int32, slot: Int32, ep: FP, state: FP, res: FP,
-                      wf: IP, woff: Int32, nonce: Int32):
-    """One thread: alpha a's error (nb partials folded) and the first minimum."""
+def ra_err_fin_kernel(nb: Int32, nf: Float32, a: Int32, slot: Int32, d: Int32, t_n: Int32, a_n: Int32, ep: FP,
+                      state: FP, res: FP, wf: IP, woff: Int32, nonce: Int32):
+    """One thread: alpha a's error (each target's nb partials folded, the
+    host's chain; with T > 1 each target's error into its own word and their
+    mean the choice's) and the first minimum."""
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
         var ai = Int(a)
+        var tn = Int(t_n)
+        var nbb = Int(nb)
         if ld(state, RS_TRUST) == Float32(0):
             st(res, Int(slot), BIG_ERR)
+            if tn > 1:
+                for tt in range(tn):
+                    st(res, ridge_loo_slot(Int(d), tn, Int(a_n), tt, ai), BIG_ERR)
             if ai == 0:
                 st(state, RS_BERR, BIG_ERR)
         else:
-            var err = fd(fold_parts(ep, 0, Int(nb)), nf)
+            var err = Float32(0)
+            for tt in range(tn):
+                var e_t = fd(fold_parts(ep, tt * nbb, nbb), nf)
+                if tn > 1:
+                    st(res, ridge_loo_slot(Int(d), tn, Int(a_n), tt, ai), e_t)
+                err = e_t if tt == 0 else fa(err, e_t)
+            err = ridge_loo_mean(err, tn)
             st(res, Int(slot), err)
             if ai == 0 or err < ld(state, RS_BERR):  # DEVIATION 5005: the first minimum
                 st(state, RS_BEST, i2f(ai))
@@ -233,7 +258,10 @@ def ridge_fit_grid(
     var cells = d * (d + 1) // 2
     var hfp = fp.copy()
     var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(hfp), 1))
-    var dfw = ctx.enqueue_create_buffer[DType.float32](o[5] + d * t_n)
+    var loo = a_n > 1
+    # lane w550-a3a: a leave-one-out over T targets keeps the other targets' right-hand solves after X'Y
+    # (`ridge_rhs_at`); one target, or a plain fit: the words of before
+    var dfw = ctx.enqueue_create_buffer[DType.float32](o[5] + d * t_n + (d * (t_n - 1) if loo else 0))
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n_out, 1))
     var dstate = ctx.enqueue_create_buffer[DType.float32](RS_WORDS)
     var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
@@ -241,11 +269,10 @@ def ridge_fit_grid(
     var dgp = ctx.enqueue_create_buffer[DType.float32](max((cells + d * t_n) * nb, 1) if sw != 0 else 1)
     var dtscr = ctx.enqueue_create_buffer[DType.float32](max(t_n * d, 1))
     var slice = max(1, min(n, (1 << 24) // max(d, 1)))
-    var loo = a_n > 1
     var dscr = ctx.enqueue_create_buffer[DType.float32](max(slice * d, 1) if loo else 1)
-    var dla = ctx.enqueue_create_buffer[DType.float32](max(n, 1) if loo else 1)
-    var dlb = ctx.enqueue_create_buffer[DType.float32](max(n, 1) if loo else 1)
-    var dep = ctx.enqueue_create_buffer[DType.float32](max(nb, 1) if loo else 1)
+    var dla = ctx.enqueue_create_buffer[DType.float32](max(n * t_n, 1) if loo else 1)
+    var dlb = ctx.enqueue_create_buffer[DType.float32](max(n * t_n, 1) if loo else 1)
+    var dep = ctx.enqueue_create_buffer[DType.float32](max(nb * t_n, 1) if loo else 1)
     ctx.enqueue_copy(dst_buf=dfp, src_ptr=hfp.unsafe_ptr())
     var fwp = dfw.unsafe_ptr()
     var stp = dstate.unsafe_ptr()
@@ -255,7 +282,7 @@ def ridge_fit_grid(
     var g_g = _rb((cells + d * t_n) * nb)
     var g_f = _rb(cells + d * t_n)
     var nsl = (n + slice - 1) // slice
-    var g_a = 1 + nsl * _rb(slice) + _rb(nb) + 1
+    var g_a = 1 + nsl * _rb(slice) + _rb(nb * t_n) + 1
     var wit = Witness(ctx, max(g_w + g_m + g_g + g_f, g_a) + 2)
     var tl = mg_tiles(d, t_n)
     var tries = 0
@@ -303,22 +330,25 @@ def ridge_fit_grid(
         # in place (the best so far): a cut raises
         var nonce = wit.begin()
         var wo = 0
-        ctx.enqueue_function[ra_factor_kernel](Int32(d), hfp[a], fwp, stp, dtw.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                                               grid_dim=1, block_dim=LINEAR_TPB)
+        ctx.enqueue_function[ra_factor_kernel](Int32(d), Int32(t_n), hfp[a], fwp, stp, dtw.unsafe_ptr(), wit.p(),
+                                               Int32(wo), nonce, grid_dim=1, block_dim=LINEAR_TPB)
         wo += 1
         var lo = 0
         while lo < n:
             var cnt = min(slice, n - lo)
-            ctx.enqueue_function[ra_loo_kernel](xp, yp, Int32(n), Int32(d), Int32(sw), Int32(fi), Int32(lo), Int32(cnt), fwp,
-                                                stp, dscr.unsafe_ptr(), dla.unsafe_ptr(), dlb.unsafe_ptr(),
-                                                wit.p(), Int32(wo), nonce, grid_dim=_rb(cnt), block_dim=RG_TPB)
+            ctx.enqueue_function[ra_loo_kernel](xp, yp, Int32(n), Int32(d), Int32(t_n), Int32(sw), Int32(fi), Int32(lo),
+                                                Int32(cnt), fwp, stp, dscr.unsafe_ptr(), dla.unsafe_ptr(),
+                                                dlb.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=_rb(cnt),
+                                                block_dim=RG_TPB)
             wo += _rb(cnt)
             lo += cnt
-        ctx.enqueue_function[ra_err_parts_kernel](Int32(n), dla.unsafe_ptr(), dlb.unsafe_ptr(), stp, dep.unsafe_ptr(),
-                                                  wit.p(), Int32(wo), nonce, grid_dim=_rb(nb), block_dim=RG_TPB)
-        wo += _rb(nb)
-        ctx.enqueue_function[ra_err_fin_kernel](Int32(nb), nf, Int32(a), Int32(t_n * d + t_n + 2 + a), dep.unsafe_ptr(),
-                                                stp, dout.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=1)
+        ctx.enqueue_function[ra_err_parts_kernel](Int32(n), Int32(t_n), dla.unsafe_ptr(), dlb.unsafe_ptr(), stp,
+                                                  dep.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=_rb(nb * t_n),
+                                                  block_dim=RG_TPB)
+        wo += _rb(nb * t_n)
+        ctx.enqueue_function[ra_err_fin_kernel](Int32(nb), nf, Int32(a), Int32(t_n * d + t_n + 2 + a), Int32(d),
+                                                Int32(t_n), Int32(a_n), dep.unsafe_ptr(), stp, dout.unsafe_ptr(),
+                                                wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=1)
         wo += 1
         if not wit.ok(ctx, wo, "RidgeCV alpha"):
             wit.fail()
