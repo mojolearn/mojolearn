@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The function route row of lane w530-t2 (2026-12-20; core/function_route.mojo THE ROUTE ROWS): one entry table.
 
   mojolearn.special.tails.v1    core/special_tails_entry.mojo: scipy.special's distribution tails and
