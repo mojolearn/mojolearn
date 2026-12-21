@@ -1,13 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
-index 4dfec9b339..f52eee0970 100644
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -5015,7 +5015,7 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -6269,7 +6269,7 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int, x: Int, n: Int, cols: Int,
      _ = len(rows)  # read through its address by the RUN above
      if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
          raise Error("member ABI: a search's score answered no value")
--    call[].value = res.scorer_test[0][0][0]
-+    call[].value = -res.scorer_test[0][0][0]  # SABOTAGE faults-search-score-sign (lane parity-large-c, 2026-12-08): the refit scorer's value negated
-     call[].out_cols = 1
- 
- 
+-    return res.scorer_test[0][0][0]
++    return -res.scorer_test[0][0][0]  # SABOTAGE faults-search-score-sign (lane parity-large-c, 2026-12-08; recut by lane w550-a2 onto the body `_score_search` now calls): the refit scorer's value negated
+
+
+ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
