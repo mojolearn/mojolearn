@@ -2,7 +2,7 @@ diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
 index 87e8aa8058..9b0c1e2f44 100644
 --- a/x_neighbors/csgraph_run.mojo
 +++ b/x_neighbors/csgraph_run.mojo
-@@ -308,7 +308,7 @@ def csg_bfs_expand_node[PRED: Bool](
+@@ -314,7 +314,7 @@ def csg_bfs_expand_node[PRED: Bool](
          var v = Int(adj.unsafe_load(e))
          if lvl.unsafe_load(v) <= level:
              continue

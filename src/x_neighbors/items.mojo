@@ -37,7 +37,7 @@ from checks.numerics import (
 
 from std.memory import bitcast
 from core.row_cells import softmax_row_from_max_f32, sqdist_diff_cell
-from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_div
+from spectral.lap_cells import lap_degree, lap_sqrt_one, lap_scale_div
 from std.sys.info import is_gpu
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -1223,11 +1223,12 @@ def ls_clamp_item(t: Int, ld: FP, ystatic: FP, res: FP, count: Int, alpha: Float
 
 def col_degree_item(t: Int, a: FP, res: FP, n: Int):
     """The in-degree of node t for `ls_laplacian_deg_item`: column t of A (n x n, dense) through the Laplacian's one
-    body (spectral/lap_cells.mojo, lane w530-t7): the column's degree in THE degree order, the diagonal in the sum,
-    then taken out with the one flushed subtraction (SciPy's `m.sum(axis=0) - m.diagonal()`; the same cells as
-    `sparse.csgraph.laplacian` and the spectral family). Bits change against the old ascending chain over k != t."""
-    var d = lap_degree[DType.float32](a, t, n, n)
-    res.unsafe_store(t, lap_diag_value[DType.float32](d, a.unsafe_load(t * n + t)))
+    body (spectral/lap_cells.mojo, lane w530-t7): the column's degree in THE degree order with its diagonal read as
+    zero (scikit-learn's LabelSpreading: SciPy's normed Laplacian of the affinity, `np.fill_diagonal(m, 0)` then
+    `m.sum(axis=0)`; lap_cells' module note, THE DIAGONAL). Bits change against the old ascending chain over
+    k != t (the lane order); the diagonal is left out exactly as before."""
+    var d = lap_degree[DType.float32, True](a, t, n, n, t * n + t)
+    res.unsafe_store(t, d)
 
 
 # DEVIATION 5214 (row 128)

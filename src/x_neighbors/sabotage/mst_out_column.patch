@@ -2,7 +2,7 @@ diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
 index 87e8aa8058..5141642458 100644
 --- a/x_neighbors/csgraph_run.mojo
 +++ b/x_neighbors/csgraph_run.mojo
-@@ -521,7 +521,7 @@ def csg_mst_out_kernel(
+@@ -537,7 +537,7 @@ def csg_mst_out_kernel(
          var p = Int(perm.unsafe_load(e))
          var r = Int32(lo.unsafe_load(p))
          rows.unsafe_store(e, r)

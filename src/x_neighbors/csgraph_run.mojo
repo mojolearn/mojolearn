@@ -62,7 +62,7 @@ from core.transfer import transfer_upload_ptr, transfer_download_list
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from dbscan.impl.adjgraph.algo import exclusive_scan, scan_blocks_needed
 from x_decomp.graph_cells import sp_row, SP_NO_PRED
-from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_div, lap_normed_diag
+from spectral.lap_cells import lap_degree, lap_sqrt_one, lap_scale_div, lap_normed_diag
 from hierarchy.checks.edge_order import weight_order_key, triple_less, LINK_SAB_NONE
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
@@ -144,6 +144,14 @@ def csg_keep(w: Float32, drop_zero: Bool) -> Bool:
 
 
 @always_inline
+def csg_deg_weight(data: _F32P, has_data: Bool, e: Int, row: Int, col: Int) -> Float32:
+    """Entry e (at row, col) as its node's degree reads it: 0 on the diagonal, else `csg_weight`. The degree is
+    defined without the diagonal (SciPy's dense `fill_diagonal(m, 0)`, scikit-learn's LabelSpreading) and is
+    computed without it (spectral/lap_cells.mojo, THE DIAGONAL: no cancellation by a later subtraction)."""
+    return Float32(0) if row == col else csg_weight(data, has_data, e)
+
+
+@always_inline
 def csg_bad_columns(indptr: _I32P, indices: _I32P, u: Int, n: Int) -> Bool:
     """Row u holds a column outside [0, n)."""
     for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u's entries
@@ -206,42 +214,40 @@ def csg_arc_fill_node(
 @always_inline
 def csg_g_fill_node(
     u: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, tptr: _I32P, tent: _I32P, erow: _I32P,
-    symmetrized: Bool, gptr: _I32P, gidx: _I32P, gval: _F32P,
+    symmetrized: Bool, gptr: _I32P, gidx: _I32P, gval: _F32P, gdeg: _F32P,
 ):
     """The Laplacian's graph G, row u from gptr[u]: A's row u (every stored entry, its diagonal too), then with
-    `symmetrized` A^T's row u (SciPy's `csgraph + csgraph.T`, kept as two entries where both are stored)."""
+    `symmetrized` A^T's row u (SciPy's `csgraph + csgraph.T`, kept as two entries where both are stored); gdeg the
+    same values with the diagonal zeroed (`csg_deg_weight`: the out-degree's segment)."""
     var at = Int(gptr.unsafe_load(u))
     for e in range(Int(indptr.unsafe_load(u)), Int(indptr.unsafe_load(u + 1))):  # row u
         gidx.unsafe_store(at, indices.unsafe_load(e))
         gval.unsafe_store(at, csg_weight(data, has_data, e))
+        gdeg.unsafe_store(at, csg_deg_weight(data, has_data, e, u, Int(indices.unsafe_load(e))))
         at += 1
     if symmetrized:
         for k in range(Int(tptr.unsafe_load(u)), Int(tptr.unsafe_load(u + 1))):  # column u
             var e = Int(tent.unsafe_load(k))
             gidx.unsafe_store(at, erow.unsafe_load(e))
             gval.unsafe_store(at, csg_weight(data, has_data, e))
+            gdeg.unsafe_store(at, csg_deg_weight(data, has_data, e, u, Int(erow.unsafe_load(e))))
             at += 1
 
 
 @always_inline
 def csg_lap_node(
-    u: Int, gptr: _I32P, gidx: _I32P, gval: _F32P, dptr: _I32P, dval: _F32P, normed: Bool, w_out: _F32P,
+    u: Int, gptr: _I32P, gidx: _I32P, dptr: _I32P, dval: _F32P, normed: Bool, w_out: _F32P,
     s_out: _F32P, lcount: _I32P,
 ):
-    """Node u's degree (THE degree order over its degree segment dptr[u] .. dptr[u + 1] of dval: G's row u, or the
-    transpose's for the in-degree), its diagonal (G's (u, u) entries, a flushed chain in stored order), w[u] = degree
-    - diagonal, the scale s[u] (normed: sqrt with zero to one) and the length of L's row u (G's off-diagonal entries
-    plus one diagonal entry)."""
+    """Node u's degree w[u] (THE degree order over its degree segment dptr[u] .. dptr[u + 1] of dval: G's row u, or
+    the transpose's for the in-degree, each with its diagonal zeroed: `csg_deg_weight`), the scale s[u] (normed:
+    sqrt with zero to one) and the length of L's row u (G's off-diagonal entries plus one diagonal entry)."""
     var lo = Int(dptr.unsafe_load(u))
-    var degree = lap_degree[DType.float32](dval, lo, Int(dptr.unsafe_load(u + 1)) - lo, 1)
-    var diagonal = Float32(0)
+    var w = lap_degree[DType.float32](dval, lo, Int(dptr.unsafe_load(u + 1)) - lo, 1)
     var off = 0
     for e in range(Int(gptr.unsafe_load(u)), Int(gptr.unsafe_load(u + 1))):  # G's row u
-        if Int(gidx.unsafe_load(e)) == u:
-            diagonal = ftz(diagonal + ftz(gval.unsafe_load(e)))
-        else:
+        if Int(gidx.unsafe_load(e)) != u:
             off += 1
-    var w = lap_diag_value[DType.float32](degree, diagonal)
     w_out.unsafe_store(u, w)
     s_out.unsafe_store(u, lap_sqrt_one[DType.float32](w) if normed else w)
     lcount.unsafe_store(u, Int32(off + 1))
@@ -410,28 +416,38 @@ def csg_g_count_kernel(indptr: _I32P, tptr: _I32P, symmetrized: Int32, cnt: _I32
 
 def csg_g_fill_kernel(
     indptr: _I32P, indices: _I32P, data: _F32P, has_data: Int32, tptr: _I32P, tent: _I32P, erow: _I32P,
-    symmetrized: Int32, gptr: _I32P, gidx: _I32P, gval: _F32P, n: Int32,
+    symmetrized: Int32, gptr: _I32P, gidx: _I32P, gval: _F32P, gdeg: _F32P, n: Int32,
 ):
     var u = _gid()
     if u < Int(n):
         csg_g_fill_node(u, indptr, indices, data, has_data != 0, tptr, tent, erow, symmetrized != 0, gptr, gidx,
-                        gval)
+                        gval, gdeg)
 
 
-def csg_tval_kernel(data: _F32P, has_data: Int32, tent: _I32P, tval: _F32P, nnz: Int32):
-    """The transpose's values in its order (the in-degree's segments)."""
+def csg_tval_kernel(
+    data: _F32P, has_data: Int32, tent: _I32P, erow: _I32P, indices: _I32P, tval: _F32P, nnz: Int32,
+):
+    """The transpose's values in its order, the diagonal zeroed (the in-degree's segments: `csg_deg_weight`)."""
     var k = _gid()
     if k < Int(nnz):
-        tval.unsafe_store(k, csg_weight(data, has_data != 0, Int(tent.unsafe_load(k))))
+        var e = Int(tent.unsafe_load(k))
+        tval.unsafe_store(k, csg_deg_weight(data, has_data != 0, e, Int(erow.unsafe_load(e)),
+                                            Int(indices.unsafe_load(e))))
 
 
-def csg_lap_kernel(
-    gptr: _I32P, gidx: _I32P, gval: _F32P, dptr: _I32P, dval: _F32P, normed: Int32, w: _F32P, s: _F32P,
+def csg_lap_kernel[IN_DEGREE: Bool](
+    gptr: _I32P, gidx: _I32P, tptr: _I32P, dval: _F32P, normed: Int32, w: _F32P, s: _F32P,
     lcount: _I32P, n: Int32,
 ):
+    """Node u's degree and row length (`csg_lap_node`): the in-degree's segments are the transpose's (tptr, the
+    zeroed tval), else G's own rows (gptr, the zeroed gdeg). A compile-time choice: one buffer is never passed
+    twice to one launch."""
     var u = _gid()
     if u < Int(n):
-        csg_lap_node(u, gptr, gidx, gval, dptr, dval, normed != 0, w, s, lcount)
+        comptime if IN_DEGREE:
+            csg_lap_node(u, gptr, gidx, tptr, dval, normed != 0, w, s, lcount)
+        else:
+            csg_lap_node(u, gptr, gidx, gptr, dval, normed != 0, w, s, lcount)
 
 
 def csg_lap_fill_kernel(
@@ -814,38 +830,47 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
         var dp = _F32P(unsafe_from_address=g.data)
         var has_data = g.data != 0
         var gcount = List[Int32](length=max(n, 1), fill=Int32(0))
-        for u in range(n):  # the row lengths (two subtractions each)
+        var pgc = _ip(gcount)
+        var tpp = _ip(tptr)
+
+        def gcnt(u: Int) {imm ip, imm tpp, imm symmetrized, imm pgc}:
             var c = Int(ip.unsafe_load(u + 1)) - Int(ip.unsafe_load(u))
             if symmetrized:
-                c += Int(tptr[u + 1]) - Int(tptr[u])
-            gcount[u] = Int32(c)
+                c += Int(tpp.unsafe_load(u + 1)) - Int(tpp.unsafe_load(u))
+            pgc.unsafe_store(u, Int32(c))
+
+        host_items(gcnt, n, 2 * n)
         var gptr = _offsets(gcount, n)
         var gm = Int(gptr[n])
         var gidx = List[Int32](length=max(gm, 1), fill=Int32(0))
         var gval = List[Float32](length=max(gm, 1), fill=Float32(0))
+        var gdeg = List[Float32](length=max(gm, 1), fill=Float32(0))
         var tp = _ip(tptr)
         var te = _ip(tent)
         var er = _ip(erow)
         var pg = _ip(gptr)
         var pgi = _ip(gidx)
         var pgv = _fp(gval)
+        var pgd = _fp(gdeg)
 
         def gfill(u: Int) {imm ip, imm ix, imm dp, imm has_data, imm tp, imm te, imm er, imm symmetrized, imm pg,
-                           imm pgi, imm pgv}:
-            csg_g_fill_node(u, ip, ix, dp, has_data, tp, te, er, symmetrized, pg, pgi, pgv)
+                           imm pgi, imm pgv, imm pgd}:
+            csg_g_fill_node(u, ip, ix, dp, has_data, tp, te, er, symmetrized, pg, pgi, pgv, pgd)
 
         host_items(gfill, n, gm + n)
         # the degree segments: G's rows (out-degree, or the symmetrized graph), else the transpose's
         var tval = List[Float32](length=1, fill=Float32(0))
         var dptr = pg
-        var dval = pgv
+        var dval = pgd
         if not out_degree and not symmetrized:
             tval = List[Float32](length=max(g.nnz, 1), fill=Float32(0))
             var ptv = _fp(tval)
             var nnz = g.nnz
 
-            def tv(k: Int) {imm dp, imm has_data, imm te, imm ptv}:
-                ptv.unsafe_store(k, csg_weight(dp, has_data, Int(te.unsafe_load(k))))
+            def tv(k: Int) {imm dp, imm has_data, imm te, imm er, imm ix, imm ptv}:
+                var e = Int(te.unsafe_load(k))
+                ptv.unsafe_store(k, csg_deg_weight(dp, has_data, e, Int(er.unsafe_load(e)),
+                                                   Int(ix.unsafe_load(e))))
 
             host_items(tv, nnz, nnz)
             dptr = tp
@@ -857,8 +882,8 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
         var ps = _fp(s)
         var plc = _ip(lcount)
 
-        def lap(u: Int) {imm pg, imm pgi, imm pgv, imm dptr, imm dval, imm normed, imm pw, imm ps, imm plc}:
-            csg_lap_node(u, pg, pgi, pgv, dptr, dval, normed, pw, ps, plc)
+        def lap(u: Int) {imm pg, imm pgi, imm dptr, imm dval, imm normed, imm pw, imm ps, imm plc}:
+            csg_lap_node(u, pg, pgi, dptr, dval, normed, pw, ps, plc)
 
         host_items(lap, n, gm + 40 * n)
         res.indptr = _offsets(lcount, n)
@@ -879,6 +904,7 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
         _ = gptr^
         _ = gidx^
         _ = gval^
+        _ = gdeg^
         _ = tptr^
         _ = tent^
         _ = erow^
@@ -897,29 +923,30 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
         var gm = _dev_word(ctx, gptr, n)
         var gidx = ctx.enqueue_create_buffer[DType.int32](max(gm, 1))
         var gval = ctx.enqueue_create_buffer[DType.float32](max(gm, 1))
+        var gdeg = ctx.enqueue_create_buffer[DType.float32](max(gm, 1))
         ctx.enqueue_function[csg_g_fill_kernel](
             dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data, dg.tptr.unsafe_ptr(),
             dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), sy, gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
-            Int32(n), grid_dim=_blocks(n), block_dim=CSG_TPB)
+            gdeg.unsafe_ptr(), Int32(n), grid_dim=_blocks(n), block_dim=CSG_TPB)
         var tval = ctx.enqueue_create_buffer[DType.float32](max(g.nnz, 1))
         var in_degree = not out_degree and not symmetrized
         if in_degree and g.nnz > 0:
             ctx.enqueue_function[csg_tval_kernel](dg.data.unsafe_ptr(), dg.has_data, dg.tent.unsafe_ptr(),
-                                                  tval.unsafe_ptr(), Int32(g.nnz), grid_dim=_blocks(g.nnz),
-                                                  block_dim=CSG_TPB)
+                                                  dg.erow.unsafe_ptr(), dg.indices.unsafe_ptr(), tval.unsafe_ptr(),
+                                                  Int32(g.nnz), grid_dim=_blocks(g.nnz), block_dim=CSG_TPB)
         var w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         var s = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         var lcount = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
         if in_degree:
-            ctx.enqueue_function[csg_lap_kernel](gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
-                                                 dg.tptr.unsafe_ptr(), tval.unsafe_ptr(), nm, w.unsafe_ptr(),
-                                                 s.unsafe_ptr(), lcount.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
-                                                 block_dim=CSG_TPB)
+            ctx.enqueue_function[csg_lap_kernel[True]](gptr.unsafe_ptr(), gidx.unsafe_ptr(), dg.tptr.unsafe_ptr(),
+                                                       tval.unsafe_ptr(), nm, w.unsafe_ptr(), s.unsafe_ptr(),
+                                                       lcount.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
+                                                       block_dim=CSG_TPB)
         else:
-            ctx.enqueue_function[csg_lap_kernel](gptr.unsafe_ptr(), gidx.unsafe_ptr(), gval.unsafe_ptr(),
-                                                 gptr.unsafe_ptr(), gval.unsafe_ptr(), nm, w.unsafe_ptr(),
-                                                 s.unsafe_ptr(), lcount.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
-                                                 block_dim=CSG_TPB)
+            ctx.enqueue_function[csg_lap_kernel[False]](gptr.unsafe_ptr(), gidx.unsafe_ptr(), dg.tptr.unsafe_ptr(),
+                                                        gdeg.unsafe_ptr(), nm, w.unsafe_ptr(), s.unsafe_ptr(),
+                                                        lcount.unsafe_ptr(), Int32(n), grid_dim=_blocks(n),
+                                                        block_dim=CSG_TPB)
         var lptr = _dev_scan(ctx, lcount, n)
         var lm = _dev_word(ctx, lptr, n)
         var lidx = ctx.enqueue_create_buffer[DType.int32](max(lm, 1))
@@ -938,6 +965,7 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
         _ = gptr^
         _ = gidx^
         _ = gval^
+        _ = gdeg^
         _ = tval^
         _ = w^
         _ = s^

@@ -16,9 +16,16 @@ THE DEGREE (`lap_degree`): the flushed sum from +0.0 of a node's stored weights.
 identical build) it is the lane order of spectral/spmv_order.mojo: SPMV_LANES strided chains, lane l summing
 elements l, l + SPMV_LANES, ..., each through `degree_strided_sum`'s flushed add, then the fixed pairwise tree
 (`degree_lanes_kernel`'s fold, one thread here: the same adds in the same order); otherwise the ascending chain. A
-pure function of the segment's bits, the same on every column. The diagonal is in the sum; `lap_diag_value` takes it
-back out with one flushed subtraction (RAFT's COO arm `degrees[row] - value`, and SciPy's sparse arm
-`m.sum(axis) - m.diagonal()`).
+pure function of the segment's bits, the same on every column.
+
+THE DIAGONAL: two references, two forms, kept apart on purpose. RAFT's (the spectral family's reference) keeps the
+diagonal in the sum and `lap_diag_value` takes it back out with one flushed subtraction (`degrees[row] - value`).
+SciPy's dense `laplacian` and scikit-learn's LabelSpreading (`_build_graph`: SciPy's normed Laplacian of the
+affinity, whose dense arm first runs `np.fill_diagonal(m, 0)`) leave the diagonal OUT of the sum: `lap_degree`'s
+`SKIP` reads a dense column's diagonal as zero, and the public `sparse.csgraph.laplacian` zeroes every diagonal entry
+of its degree segments (x_neighbors/csgraph_run.mojo `csg_deg_weight`). The two are the same number in exact
+arithmetic; in float32 the subtraction cancels (an affinity whose diagonal is 1 and whose other weights sum below
+2**-24 would get the degree 0), so the forms that define the degree without the diagonal compute it without it.
 
 THE NORMALIZATION: `lap_sqrt_one` is sqrt (correctly rounded: `identical_sqrt`) with a zero sent to one (RAFT's
 `zero_to_one_functor`, SciPy's `np.where(isolated, 1, sqrt(w))`). Two references, two scalings, kept apart on purpose
@@ -47,15 +54,19 @@ def _flush[dt: DType](x: Scalar[dt]) -> Scalar[dt]:
 
 
 @always_inline
-def lap_degree[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], off: Int, count: Int, stride: Int) -> Scalar[dt]:
+def lap_degree[dt: DType, SKIP: Bool = False](
+    vals: MutPointer[Scalar[dt], MutAnyOrigin], off: Int, count: Int, stride: Int, skip: Int = -1
+) -> Scalar[dt]:
     """The degree of one node: its `count` weights vals[off], vals[off + stride], ... (a CSR row's segment: stride
     1; a dense matrix's column t: off t, stride n), summed in THE degree order (module note): each lane's chain is
-    spectral/spmv_order.mojo `degree_strided_sum` (the device lanes kernel's own call), then its pairwise tree."""
+    spectral/spmv_order.mojo `degree_strided_sum` (the device lanes kernel's own call), then its pairwise tree.
+    `SKIP`: vals[skip] (an absolute index: a dense column's diagonal) reads as zero (module note: THE DIAGONAL).
+    """
     var hi = off + count * stride
     comptime if IDN_LAP_DEGREE_LANES:
         var part = SIMD[dt, SPMV_LANES](0)  # one word per lane (a register vector: no allocation on any column)
         for l in range(SPMV_LANES):  # the lanes (fixed count), each one strided chain
-            part[l] = degree_strided_sum[dt](vals, off + l * stride, hi, SPMV_LANES * stride)
+            part[l] = degree_strided_sum[dt, SKIP](vals, off + l * stride, hi, SPMV_LANES * stride, skip)
         var w = SPMV_LANES // 2
         while w >= 1:  # the fixed pairwise tree of degree_lanes_kernel
             for l in range(w):
@@ -63,7 +74,7 @@ def lap_degree[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], off: Int, 
             w = w // 2
         return part[0]
     else:
-        return degree_strided_sum[dt](vals, off, hi, stride)
+        return degree_strided_sum[dt, SKIP](vals, off, hi, stride, skip)
 
 
 @always_inline
