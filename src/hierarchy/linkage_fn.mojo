@@ -53,7 +53,6 @@ comptime FCLUSTER_MONOCRIT = 3
 comptime FCLUSTER_MAXCLUST_MONOCRIT = 4
 
 
-
 def _method_name(method: Int) -> String:
     """SciPy's name of a linkage code (x_cluster/bodies.mojo LINK_*), for its refusal."""
     if method == LINK_WARD:
