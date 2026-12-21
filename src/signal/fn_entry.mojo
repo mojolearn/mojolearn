@@ -14,6 +14,14 @@ own sequence until the Python pass, which switches `x_signal_prepare`'s function
   0 lfilter  1 sosfilt  2 filtfilt  3 sosfiltfilt  4 upfirdn  5 resample_poly  6 get_window  7 firwin  8 butter
   9 cheby1  10 cheby2  11 lfilter_zi  12 sosfilt_zi  13 welch  14 periodogram  15 stft  16 istft  17 spectrogram
   18 csd  19 dwt  20 idwt  21 wavedec  22 waverec  23 cwt  24 cusum  25 online_changepoint_detection
+  (lane w530-t15) 26 detrend  27 convolve  28 correlate  29 zpk2tf  30 zpk2sos  31 sos2tf, and scipy.integrate's
+  32 trapezoid  33 cumulative_trapezoid  34 simpson (core/schema/functions/integrate.json: module `integrate`, this
+  table). Their request words: detrend data 0 (ints 0 .., cast float32), axis 36, type 46 (11 constant, 12 linear),
+  bp the list A (address 6, count 65); convolve / correlate in1 0 (ints 0 .., dtype 67), in2 1 (ints 9 .., dtype 69),
+  taken as given and cast here once, mode 52 (0 full, 1 same, 2 valid), method 39 (0 auto, 1 direct, 2 fft); zpk2tf /
+  zpk2sos z 0 (dtype 67), p 1 (dtype 69), taken as given (complex128 or real), k the list A, zpk2sos pairing 39 (-1
+  None, ZP_*), analog 57; sos2tf sos 4 (float64); the integrals y 0 (float64), x 1 (float64, optional), dx float 0,
+  axis 36, cumulative_trapezoid's initial float 4 (its absent-value flag int 77).
 
 C FORMS OF PYTHON VALUES (audit P3-F4: the settled forms; core/schema/functions/signal.json says the same):
   - a window: ONE value whose KIND decides, as Python's `type(window)` decides in the door (bindings/signal_door.mojo
@@ -71,6 +79,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
     FnArray, FnF32, fn_array, fn_as_f32, fn_numbers, fn_table_call, fn_shape_text, fn_text, fn_given, fn_word_int,
     FnResult, fn_result_alloc, fn_own_addresses, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I64, FN_C64, FN_C128,
+    FN_I32, fn_is_integer,
 )
 from core.member_schema_text import schema_parse_float
 from core.d64_words import dv
@@ -84,7 +93,13 @@ from signal.sig_plan import (
     SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_BOCPD,
     SIG_STFT_COMPLEX, SIG_STFT_PSD, SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
+    SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF, welch_centre,
+    welch_sxx,
 )
+from signal.sig_body import TREND_CHUNK
+from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON
+from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slots
+from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
     WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER, WIN_EXPONENTIAL,
     WIN_BOXCAR,
@@ -101,8 +116,8 @@ from signal.sig_decide import (
 )
 
 comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
-comptime SIGNAL_FN_OPERATION_COUNT = 26
-comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -"
+comptime SIGNAL_FN_OPERATION_COUNT = 35
+comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -;26 detrend -;27 convolve -;28 correlate -;29 zpk2tf -;30 zpk2sos -;31 sos2tf -;32 trapezoid -;33 cumulative_trapezoid -;34 simpson -"
 comptime SIGNAL_FN_ADDRESSES = 12
 comptime SIGNAL_FN_INTS = 80
 comptime SIGNAL_FN_FLOATS = 14
@@ -163,6 +178,12 @@ comptime _Q_WIDTH_GIVEN = 76
 comptime _Q_CVAL_GIVEN = 77
 comptime _Q_WIN_FORM = 78
 comptime _Q_PZ_FORM = 79
+#: lane w530-t15: the dtypes of convolve / correlate's in1, in2 and zpk2tf / zpk2sos's z, p (dtype_pack; arrays taken
+#: as given), the convolution's mode (spectrogram's mode word), method and zpk2sos's pairing (word 39)
+comptime _Q_DT1 = 67
+comptime _Q_DT2 = 69
+comptime _Q_CONV_MODE = 52
+comptime _Q_PAIRING = 39
 comptime _F_FS = 0
 comptime _F_WIDTH = 1
 comptime _F_RP = 2
@@ -204,6 +225,15 @@ comptime _OP_WAVEREC = 22
 comptime _OP_CWT = 23
 comptime _OP_CUSUM = 24
 comptime _OP_BOCPD = 25
+comptime _OP_DETREND = 26
+comptime _OP_CONVOLVE = 27
+comptime _OP_CORRELATE = 28
+comptime _OP_ZPK2TF = 29
+comptime _OP_ZPK2SOS = 30
+comptime _OP_SOS2TF = 31
+comptime _OP_TRAPEZOID = 32
+comptime _OP_CUMTRAPZ = 33
+comptime _OP_SIMPSON = 34
 
 #: firwin's pass_zero names: the spelling form's codes in int 53, read only when its form word (int 79) is 1. Audit
 #: P3-F4: the lane packed the names as -1000001 .. -1000004 in the int slot itself, so a caller giving
@@ -1614,6 +1644,520 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     _run(a, job)
 
 
+# ---------------------------------------------------------------- lane w530-t15: detrend, convolve, correlate, the
+# conversions zpk2tf / zpk2sos / sos2tf, and scipy.integrate's trapezoid / cumulative_trapezoid / simpson. Each a
+# program of the column's table (signal/sig_plan.mojo DETREND, CONV, FFTCONV, INTEGRATE, DESIGN), the request read
+# once here; nothing per element on the host.
+
+
+def _heap_sort(mut v: List[Int]):
+    """v ascending (a heap sort: O(k log k) over a parameter's list, no allocation)."""
+    var n = len(v)
+    var start = n // 2 - 1
+    while start >= 0:  # driver-loop: heapify
+        _sift(v, start, n)
+        start -= 1
+    var end = n - 1
+    while end > 0:  # driver-loop: the sorted tail
+        var t = v[0]
+        v[0] = v[end]
+        v[end] = t
+        _sift(v, 0, end)
+        end -= 1
+
+
+def _sift(mut v: List[Int], root_in: Int, n: Int):
+    var root = root_in
+    while 2 * root + 1 < n:  # driver-loop: the sift down
+        var child = 2 * root + 1
+        if child + 1 < n and v[child] < v[child + 1]:
+            child += 1
+        if v[root] >= v[child]:
+            return
+        var t = v[root]
+        v[root] = v[child]
+        v[child] = t
+        root = child
+
+
+def _detrend_fn(a: FnIntPtr, q: FnIntPtr) raises:
+    """`detrend` -> ret (field 0, float32, data's shape): the pieces from the breakpoints (type 'linear'; one piece
+    for 'constant'), their centre / S and run tables, one DETREND program."""
+    var fname = String("detrend")
+    var linear = q[_Q_DETREND] == 12
+    var x = fn_array(a, q, _A_X, _Q_X, -1)
+    var axis = _axis(q[_Q_AXIS], x.rank())
+    var sig = _Sig(x.address, x.dims.copy(), axis)
+    var n = sig.n
+    var bounds = List[Int]()
+    bounds.append(0)
+    bounds.append(n)
+    if linear:
+        var bp = fn_numbers(a[_A_LA], q[_Q_NA])
+        for i in range(len(bp)):  # small-loop(the breakpoints: a parameter's values)
+            var v = bp[i]
+            if not (v == v) or v > Float64(9.0e18) or v < Float64(-9.0e18) or Float64(Int(v)) != v:
+                raise Error("TypeError: mojolearn.signal.detrend: breakpoints are integer indices into data, got "
+                            + String(v))
+            var b = Int(v)
+            if b > n:
+                raise Error("ValueError: Breakpoints must be less than length of data along given axis.")
+            if b < 0:
+                raise Error("ValueError: mojolearn.signal.detrend: breakpoints are indices from 0, got " + String(b))
+            bounds.append(b)
+        _heap_sort(bounds)
+    var starts = List[Int]()
+    for i in range(len(bounds)):  # small-loop(the sorted breakpoints: numpy.unique)
+        if i == 0 or bounds[i] != bounds[i - 1]:
+            starts.append(bounds[i])
+    var y = _out(a, 0, sig.dims.copy())
+    if sig.outer * sig.inner * n == 0:
+        return  # an empty array: SciPy returns it as it is
+    var pieces = len(starts) - 1
+    var tables = List[Int32](length=2 * (pieces + 1), fill=Int32(0))
+    var cs = List[Float32](length=2 * pieces, fill=Float32(0))
+    var runs = 0
+    for p in range(pieces):  # small-loop(the pieces)
+        var count = starts[p + 1] - starts[p]
+        tables[p] = Int32(starts[p])
+        tables[pieces + 1 + p] = Int32(runs)
+        runs += (count + TREND_CHUNK - 1) // TREND_CHUNK
+        cs[2 * p] = welch_centre(count)
+        cs[2 * p + 1] = welch_sxx(count)
+    tables[pieces] = Int32(n)
+    tables[2 * pieces + 1] = Int32(runs)
+    var job = _filter_job(SIG_OP_DETREND, sig, y, n, pieces)
+    job.words[12] = Int64(SIG_DETREND_LINEAR if linear else SIG_DETREND_CONSTANT)
+    job.words[13] = Int64(runs)
+    _set_tables(job, cs^, List[Float32](), List[Float32]())
+    job.words[4] = Int64(Int(tables.unsafe_ptr()))
+    _run(a, job)
+    _ = len(tables)  # read by RUN
+
+
+def _fast_len(target: Int) -> Int:
+    """The smallest 2^a 3^b 5^c >= target (scipy.fft.next_fast_len(target, real=True): the FFT family's native
+    radices)."""
+    var best = 1
+    while best < target:  # driver-loop: the first power of two at or past the target
+        best *= 2
+    var p5 = 1
+    while p5 < 2 * target:  # driver-loop: over the powers of five
+        var p35 = p5
+        while p35 < 2 * target:  # driver-loop: over the powers of three
+            var v = p35
+            while v < target:  # driver-loop: over the powers of two
+                v *= 2
+            if v < best:
+                best = v
+            p35 *= 3
+        p5 *= 5
+    return best
+
+
+def _fft_faster(s1: List[Int], s2: List[Int], mode: Int) -> Bool:
+    """scipy.signal's _fftconv_faster(x, h, mode) over the shapes (x = s1, h = s2; _conv_ops' operation counts and
+    the tuned constants), in pinned float64 so every host decides the same way."""
+    var r = len(s1)
+    var p1 = 1
+    var p2 = 1
+    var po = 1
+    var pf = 1
+    for d in range(r):  # small-loop(the axes)
+        p1 *= s1[d]
+        p2 *= s2[d]
+        var o = s1[d] + s2[d] - 1 if mode == 0 else (abs(s1[d] - s2[d]) + 1 if mode == 2 else s1[d])
+        po *= o
+        pf *= s1[d] + s2[d] - 1
+    var direct: Float64
+    if r == 1:
+        var a1 = s1[0]
+        var a2 = s2[0]
+        if mode == 0:
+            direct = Float64(a1 * a2)
+        elif mode == 2:
+            direct = Float64((a2 - a1 + 1) * a1) if a2 >= a1 else Float64((a1 - a2 + 1) * a2)
+        else:
+            direct = Float64(a1 * a2) if a1 < a2 else Float64(a1 * a2 - (a2 // 2) * ((a2 + 1) // 2))
+    elif mode == 1:
+        direct = Float64(p1 * p2)
+    else:
+        direct = Float64(min(p1, p2) * po)
+    var nn = Float64(pf)
+    var fft_ops = identical_mul64(identical_mul64(Float64(3), nn), identical_log64(nn))
+    var c_fft: Float64
+    var c_direct: Float64
+    var offset = Float64(-1e-3) if r == 1 else Float64(-1e-4)
+    if r == 1:
+        if mode == 2:
+            c_fft = 1.89095737e-9
+            c_direct = 2.1364985e-10
+        elif mode == 0:
+            c_fft = 1.7649070e-9
+            c_direct = 2.1414831e-10
+        elif p2 <= p1:
+            c_fft = 3.2646654e-9
+            c_direct = 2.8478277e-10
+        else:
+            c_fft = 3.21635404e-9
+            c_direct = 1.1773253e-8
+            offset = -1e-5
+    elif mode == 2:
+        c_fft = 1.85927e-9
+        c_direct = 2.11242e-8
+    elif mode == 0:
+        c_fft = 1.99817e-9
+        c_direct = 1.66174e-8
+    else:
+        c_fft = 2.04735e-9
+        c_direct = 1.55367e-8
+    return identical_mul64(c_fft, fft_ops) < identical_mul64(c_direct, direct) + offset
+
+
+def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
+    """`convolve` / `correlate` -> out (field 0, float32): the geometry of the mode, the method (SciPy's choice rule
+    for 'auto'), one CONV or FFTCONV program."""
+    var fname = String("correlate") if corr else String("convolve")
+    var x1 = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
+    var x2 = fn_array(a, q, _A_Y, _Q_Y, _Q_DT2)
+    var r = x1.rank()
+    if r != x2.rank():
+        raise Error("ValueError: in1 and in2 should have the same dimensionality" if corr
+                    else "ValueError: volume and kernel should have the same dimensionality")
+    var mode = q[_Q_CONV_MODE]
+    var method = q[_Q_METHOD]
+    for d in range(r):  # small-loop(the axes)
+        if x1.dims[d] < 1 or x2.dims[d] < 1:
+            raise Error("ValueError: mojolearn.signal." + fname + ": in1 and in2 must not be empty (shapes "
+                        + fn_shape_text(x1.dims) + " and " + fn_shape_text(x2.dims) + ")")
+    var swap = False
+    if mode == 2 and r > 0:
+        var ok1 = True
+        var ok2 = True
+        for d in range(r):  # small-loop(the axes)
+            ok1 = ok1 and x1.dims[d] >= x2.dims[d]
+            ok2 = ok2 and x2.dims[d] >= x1.dims[d]
+        if not (ok1 or ok2):
+            raise Error("ValueError: For 'valid' mode, one must be at least as large as the other in every dimension")
+        swap = not ok1
+    var integers = fn_is_integer(x1.dtype) and fn_is_integer(x2.dtype)
+    var use_fft = method == 2
+    if method == 0 and r > 0:
+        # scipy.signal.choose_conv_method: integer (or bool) input goes 'direct' here (SciPy checks the values'
+        # magnitude for that; a float32 sum is exact for moderate integers either way), else the operation-count rule
+        if not (fn_is_integer(x1.dtype) or fn_is_integer(x2.dtype)):
+            use_fft = _fft_faster(x2.dims, x1.dims, mode) if swap else _fft_faster(x1.dims, x2.dims, mode)
+    if r == 0:
+        use_fft = False  # two scalars: SciPy returns their product
+    var g = List[Int64](length=1 + 5 * r, fill=Int64(0))
+    g[0] = Int64(r)
+    var out_dims = List[Int]()
+    var fft_words = 1
+    for d in range(r):  # small-loop(the axes)
+        var s1 = x1.dims[d]
+        var s2 = x2.dims[d]
+        var od: Int
+        var start: Int
+        if mode == 0:
+            od = s1 + s2 - 1
+            start = 0
+        elif mode == 1:
+            od = s1
+            start = (s2 - 1) // 2
+        else:
+            od = abs(s1 - s2) + 1
+            start = min(s1, s2) - 1
+        var fd = _fast_len(s1 + s2 - 1)
+        fft_words *= fd
+        g[1 + d] = Int64(s1)
+        g[1 + r + d] = Int64(s2)
+        g[1 + 2 * r + d] = Int64(od)
+        g[1 + 3 * r + d] = Int64(start)
+        g[1 + 4 * r + d] = Int64(fd)
+        out_dims.append(od)
+    if use_fft and 2 * fft_words > 2147483647:
+        raise Error("ValueError: mojolearn.signal." + fname + ": method='fft' needs more than 2**31 - 1 words; use "
+                    + "method='direct'")
+    var a1 = fn_as_f32(x1)
+    var a2 = fn_as_f32(x2)
+    var y = _out(a, 0, out_dims.copy())
+    var total = 1
+    for d in range(r):  # small-loop(the axes)
+        total *= out_dims[d]
+    var job = _Job()
+    job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    job.words[0] = Int64(SIG_OP_FFTCONV if use_fft else SIG_OP_CONV)
+    job.words[1] = Int64(a1.address)
+    job.words[2] = Int64(y)
+    job.words[3] = Int64(Int(g.unsafe_ptr()))
+    job.words[7] = Int64(1)
+    job.words[8] = Int64(1)
+    job.words[9] = Int64(x1.count())
+    job.words[10] = Int64(total)
+    job.words[11] = Int64(r)
+    job.words[12] = Int64(1 if corr else 0)
+    job.words[13] = Int64(x2.count())
+    job.words[14] = Int64(1 if (use_fft and integers) else 0)
+    job.words[22] = Int64(a2.address)
+    _run(a, job)
+    _ = len(g)  # read by RUN
+    _ = len(a1.held)
+    _ = len(a2.held)
+    if use_fft:
+        # SciPy's RuntimeWarning when the first output word is NaN or infinite (its exponent bits all ones)
+        var v0 = _F32P(unsafe_from_address=y)[0]
+        if (bitcast[DType.uint32](v0) & UInt32(0x7F800000)) == UInt32(0x7F800000):
+            _fields_at(a)[].notice(2, String("Use of fft convolution on input with NAN or inf results in NAN or inf "
+                                             + "output. Consider using method='direct' instead."))
+
+
+def _roots_in(x: FnArray, what: String, fname: String) raises -> List[Float64]:
+    """A root list (complex128 taken as given, or real: int / float) as (re, im) float64 words; a scalar is one root."""
+    var n = x.count()
+    var out = List[Float64](capacity=2 * max(n, 1))
+    if x.address == 0 or n == 0:
+        return out^
+    for i in range(n):  # small-loop(the roots: a filter's few dozen)
+        var re = Float64(0)
+        var im = Float64(0)
+        if x.dtype == FN_C128:
+            re = _F64P(unsafe_from_address=x.address)[2 * i]
+            im = _F64P(unsafe_from_address=x.address)[2 * i + 1]
+        elif x.dtype == FN_F64:
+            re = _F64P(unsafe_from_address=x.address)[i]
+        elif x.dtype == FN_F32:
+            re = Float64(_F32P(unsafe_from_address=x.address)[i])
+        elif x.dtype == FN_I64:
+            re = Float64(_I64P(unsafe_from_address=x.address)[i])
+        elif x.dtype == FN_I32:
+            re = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.address)[i])
+        else:
+            raise Error("TypeError: mojolearn.signal." + fname + ": " + what + " must be numbers (complex, float or "
+                        + "int), got dtype code " + String(x.dtype))
+        out.append(re)
+        out.append(im)
+    return out^
+
+
+def _zpk2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
+    """`zpk2tf` -> b (field 0), a (1): float64, or complex128 where the roots do not come in conjugate pairs (numpy.poly's
+    rule); z 1-D (b (len(z) + 1,)) or 2-D (one numerator per row, b (rows, len(z[0]) + 1))."""
+    var fname = String("zpk2tf")
+    var zx = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
+    var px = fn_array(a, q, _A_Y, _Q_Y, _Q_DT2)
+    if zx.rank() > 2 or px.rank() > 1:
+        raise Error("ValueError: mojolearn.signal.zpk2tf: z is 1-D (or 2-D: one set of zeros per row) and p 1-D, got "
+                    + fn_shape_text(zx.dims) + " and " + fn_shape_text(px.dims))
+    var rows = zx.dims[0] if zx.rank() == 2 else 1
+    var nz = zx.dims[1] if zx.rank() == 2 else zx.count()
+    var np = px.count()
+    var k = fn_numbers(a[_A_LA], q[_Q_NA])
+    if len(k) == 0:
+        raise Error("TypeError: mojolearn.signal.zpk2tf: k is required (a number, or one per row of z)")
+    if len(k) != 1 and (zx.rank() != 2 or len(k) != rows):
+        raise Error("ValueError: mojolearn.signal.zpk2tf: k has " + String(len(k)) + " values; give one, or one per "
+                    + "row of a 2-D z")
+    var input = _roots_in(zx, String("z"), fname)
+    var pw = _roots_in(px, String("p"), fname)
+    for i in range(len(pw)):  # small-loop(the poles' words)
+        input.append(pw[i])
+    for i in range(len(k)):  # small-loop(the gains)
+        input.append(k[i])
+    var count = (rows + 1) + 2 * rows * (nz + 1) + 2 * (np + 1)
+    var d = _design_program(DS_ZPK2TF, count)
+    d.words[12] = Int64(rows)
+    d.words[13] = Int64(nz)
+    d.words[14] = Int64(np)
+    d.words[15] = Int64(len(k))
+    _design_input(d, input^)
+    d.dst_words = List[UInt64](length=count, fill=0)
+    d.words[2] = Int64(Int(d.dst_words.unsafe_ptr()))
+    _design_run(a, d)
+    var w = d.dst_words.copy()
+    var b_cplx = False
+    for i in range(rows):  # small-loop(the rows' flags)
+        b_cplx = b_cplx or w[i] != 0
+    var a_cplx = w[rows] != 0
+    var r = _fields_at(a)
+    r[].dtypes[0] = FN_C128 if b_cplx else FN_F64
+    r[].dtypes[1] = FN_C128 if a_cplx else FN_F64
+    var b_shape = List[Int]()
+    if zx.rank() == 2:
+        b_shape.append(rows)
+    b_shape.append(nz + 1)
+    var bb = _F64P(unsafe_from_address=_out(a, 0, b_shape^))
+    var at = rows + 1
+    for i in range(rows * (nz + 1)):  # small-loop(b's coefficients: the door's PACK)
+        if b_cplx:
+            bb[2 * i] = dv(w[at + 2 * i])
+            bb[2 * i + 1] = dv(w[at + 2 * i + 1])
+        else:
+            bb[i] = dv(w[at + 2 * i])
+    at += 2 * rows * (nz + 1)
+    var ab = _F64P(unsafe_from_address=_out(a, 1, [np + 1]))
+    for i in range(np + 1):  # small-loop(a's coefficients)
+        if a_cplx:
+            ab[2 * i] = dv(w[at + 2 * i])
+            ab[2 * i + 1] = dv(w[at + 2 * i + 1])
+        else:
+            ab[i] = dv(w[at + 2 * i])
+
+
+def _zpk2sos_fn(a: FnIntPtr, q: FnIntPtr) raises:
+    """`zpk2sos` -> sos (field 0, float64 (n_sections, 6)): scipy.signal.zpk2sos's pairings and analog form."""
+    var fname = String("zpk2sos")
+    var zx = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
+    var px = fn_array(a, q, _A_Y, _Q_Y, _Q_DT2)
+    if zx.rank() > 1 or px.rank() > 1:
+        raise Error("ValueError: mojolearn.signal.zpk2sos: z and p are 1-D, got " + fn_shape_text(zx.dims) + " and "
+                    + fn_shape_text(px.dims))
+    var k = fn_numbers(a[_A_LA], q[_Q_NA])
+    if len(k) != 1:
+        raise Error("ValueError: mojolearn.signal.zpk2sos: k is one real number, got " + String(len(k)) + " values")
+    var analog = q[_Q_ANALOG] != 0
+    var pairing = q[_Q_PAIRING]
+    if pairing == -1:
+        pairing = ZP_MINIMAL if analog else ZP_NEAREST
+    if analog and pairing != ZP_MINIMAL:
+        raise Error("ValueError: for analog zpk2sos conversion, pairing must be \"minimal\"")
+    var nz = zx.count()
+    var np = px.count()
+    if pairing == ZP_MINIMAL and np < nz and nz + np > 0:
+        raise Error("ValueError: for analog zpk2sos conversion, must have len(p)>=len(z)")
+    var input = _roots_in(zx, String("z"), fname)
+    var pw = _roots_in(px, String("p"), fname)
+    for i in range(len(pw)):  # small-loop(the poles' words)
+        input.append(pw[i])
+    input.append(k[0])
+    var rr = zpk2sos_slots(nz, np)
+    var count = 1 + 6 * rr
+    var d = _design_program(DS_ZPK2SOS, count)
+    d.words[12] = Int64(nz)
+    d.words[13] = Int64(np)
+    d.words[14] = Int64(pairing)
+    d.words[15] = Int64(1 if analog else 0)
+    _design_input(d, input^)
+    d.dst_words = List[UInt64](length=count, fill=0)
+    d.words[2] = Int64(Int(d.dst_words.unsafe_ptr()))
+    _design_run(a, d)
+    var nsec = Int(d.dst_words[0])
+    var sos = _F64P(unsafe_from_address=_out(a, 0, [nsec, 6]))
+    for i in range(6 * nsec):  # small-loop(the sections' words: the door's PACK)
+        sos[i] = dv(d.dst_words[1 + i])
+
+
+def _sos2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
+    """`sos2tf` -> b (field 0), a (1), float64: the sections' polynomials multiplied in order."""
+    var s = fn_array(a, q, _A_B, _Q_B, -1)
+    if s.rank() != 2 or s.dims[1] != 6:
+        raise Error("ValueError: mojolearn.signal.sos2tf: sos must be shape (n_sections, 6), got "
+                    + fn_shape_text(s.dims))
+    var nsec = s.dims[0]
+    var count = 2 + 2 * (2 * nsec + 1)
+    var d = _design_program(DS_SOS2TF, count)
+    d.words[12] = Int64(nsec)
+    _design_input(d, fn_numbers(s.address, 6 * nsec))
+    d.dst_words = List[UInt64](length=count, fill=0)
+    d.words[2] = Int64(Int(d.dst_words.unsafe_ptr()))
+    _design_run(a, d)
+    var w = d.dst_words.copy()
+    for which in range(2):  # small-loop(b, then a)
+        var length = Int(w[which])
+        var dst = _F64P(unsafe_from_address=_out(a, which, [length]))
+        for i in range(length):  # small-loop(the coefficients: the door's PACK)
+            dst[i] = dv(w[2 + which * (2 * nsec + 1) + i])
+
+
+def _integrate_fn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, operation: Int) raises:
+    """`trapezoid` / `simpson` -> result (field 0, float64, y's shape less the axis: a scalar for 1-D y) and
+    `cumulative_trapezoid` -> res (float64, the axis n - 1 long, n with initial=0): THE X GEOMETRY, one INTEGRATE
+    program."""
+    var fname = String("trapezoid") if operation == _OP_TRAPEZOID else (
+        String("simpson") if operation == _OP_SIMPSON else String("cumulative_trapezoid"))
+    var cumulative = operation == _OP_CUMTRAPZ
+    var kind = INTEG_SIMPSON if operation == _OP_SIMPSON else INTEG_TRAPEZOID
+    var yx = fn_array(a, q, _A_X, _Q_X, -1)
+    var r = yx.rank()
+    var axis = _axis(q[_Q_AXIS], r)
+    var sig = _Sig(yx.address, yx.dims.copy(), axis)
+    var n = sig.n
+    var initial = False
+    if cumulative:
+        if n == 0:
+            raise Error("ValueError: At least one point is required along `axis`.")
+        if fn_given(q, _Q_CVAL_GIVEN):
+            if f[_F_CVAL] != Float64(0):
+                raise Error("ValueError: `initial` must be `None` or `0`.")
+            initial = True
+    if operation == _OP_SIMPSON and n == 0:
+        raise Error("ValueError: mojolearn.integrate.simpson: at least one point is required along axis")
+    var xx = fn_array(a, q, _A_Y, _Q_Y, -1)
+    var has_x = xx.address != 0
+    var g = List[Int64](length=3 + 2 * r, fill=Int64(0))
+    g[0] = Int64(r)
+    g[1] = Int64(axis)
+    for d in range(r):  # small-loop(the axes)
+        g[2 + d] = Int64(yx.dims[d])
+    if has_x:
+        var xr = xx.rank()
+        if xr == 1:
+            if xx.dims[0] != n:
+                raise Error("ValueError: If given, length of x along axis must be the same as y.")
+            g[2 + r + axis] = Int64(1)
+        else:
+            if xr != r and (cumulative or kind == INTEG_SIMPSON):
+                raise Error("ValueError: If given, shape of x must be 1-D or the same as y.")
+            if xr > r:
+                raise Error("ValueError: mojolearn.integrate." + fname + ": x of shape " + fn_shape_text(xx.dims)
+                            + " does not broadcast to y's shape " + fn_shape_text(yx.dims))
+            var stride = 1
+            var d = r - 1
+            while d >= 0:  # small-loop(the axes, last first: x right-aligned, numpy's broadcast)
+                var xd = d - (r - xr)
+                if xd >= 0:
+                    var ext = xx.dims[xd]
+                    if ext != yx.dims[d] and ext != 1:
+                        raise Error("ValueError: mojolearn.integrate." + fname + ": x of shape "
+                                    + fn_shape_text(xx.dims) + " does not broadcast to y's shape "
+                                    + fn_shape_text(yx.dims))
+                    if (cumulative or kind == INTEG_SIMPSON) and d == axis and ext != n:
+                        raise Error("ValueError: If given, length of x along axis must be the same as y.")
+                    g[2 + r + d] = Int64(stride if ext == yx.dims[d] else 0)
+                    stride *= ext
+                d -= 1
+        g[2 + 2 * r] = Int64(xx.count())
+    var out_dims = List[Int]()
+    var m = n - 1 + (1 if initial else 0)
+    for d in range(r):  # small-loop(the axes)
+        if d != axis:
+            out_dims.append(yx.dims[d])
+        elif cumulative:
+            out_dims.append(m)
+    var lines = sig.outer * sig.inner
+    var total = lines * (m if cumulative else 1)
+    var y = _out(a, 0, out_dims^)
+    if total == 0:
+        return  # an empty answer
+    var job = _Job()
+    job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    job.words[0] = Int64(SIG_OP_INTEGRATE)
+    job.words[1] = Int64(yx.address)
+    job.words[2] = Int64(y)
+    job.words[3] = Int64(Int(g.unsafe_ptr()))
+    job.words[7] = Int64(sig.outer)
+    job.words[8] = Int64(sig.inner)
+    job.words[9] = Int64(n)
+    job.words[10] = Int64(total)
+    job.words[11] = Int64(kind)
+    job.words[12] = Int64(1 if cumulative else 0)
+    job.words[13] = Int64(1 if initial else 0)
+    job.words[14] = Int64(1 if has_x else 0)
+    job.words[19] = bitcast[DType.int64](f[_F_FS])
+    job.words[22] = Int64(xx.address)
+    _run(a, job)
+    _ = len(g)  # read by RUN
+
+
 def _fields(operation: Int) -> FnResult:
     """The RESULT fields of `operation`: the schema's `"entry": true` outputs of the function, in its order (`which`
     indexes them; core/schema/functions/signal.json). wavedec declares its "coeffs_<i>" fields as it makes them."""
@@ -1662,6 +2206,26 @@ def _fields(operation: Int) -> FnResult:
     elif operation == _OP_BOCPD:
         names = [String("R"), String("maxes")]
         dtypes = [FN_F64, FN_I64]
+    elif operation == _OP_DETREND:
+        names = [String("ret")]
+        dtypes = [FN_F32]
+    elif operation == _OP_CONVOLVE or operation == _OP_CORRELATE:
+        names = [String("out")]
+        dtypes = [FN_F32]
+    elif operation == _OP_ZPK2TF or operation == _OP_SOS2TF:
+        # zpk2tf's dtypes are decided per call (float64, or complex128 for roots without conjugates: the schema's
+        # "entry" dtype); sos2tf's are float64
+        names = [String("b"), String("a")]
+        dtypes = [FN_F64, FN_F64]
+    elif operation == _OP_ZPK2SOS:
+        names = [String("sos")]
+        dtypes = [FN_F64]
+    elif operation == _OP_TRAPEZOID or operation == _OP_SIMPSON:
+        names = [String("result")]
+        dtypes = [FN_F64]
+    elif operation == _OP_CUMTRAPZ:
+        names = [String("res")]
+        dtypes = [FN_F64]
     return FnResult(names^, dtypes^)
 
 
@@ -1730,6 +2294,18 @@ def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _cusum(a, q, f)
         elif operation == _OP_BOCPD:
             _bocpd(a, q, f)
+        elif operation == _OP_DETREND:
+            _detrend_fn(a, q)
+        elif operation == _OP_CONVOLVE or operation == _OP_CORRELATE:
+            _conv_fn(a, q, operation == _OP_CORRELATE)
+        elif operation == _OP_ZPK2TF:
+            _zpk2tf_fn(a, q)
+        elif operation == _OP_ZPK2SOS:
+            _zpk2sos_fn(a, q)
+        elif operation == _OP_SOS2TF:
+            _sos2tf_fn(a, q)
+        elif operation == _OP_TRAPEZOID or operation == _OP_CUMTRAPZ or operation == _OP_SIMPSON:
+            _integrate_fn(a, q, f, operation)
         else:
             raise Error("RuntimeError: unknown signal function " + String(operation))
         _ = len(own)  # read through `a` above
