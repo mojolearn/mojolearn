@@ -1,0 +1,13 @@
+diff --git a/statespace/device.mojo b/statespace/device.mojo
+index 6601a445c1..372a6a7642 100644
+--- a/statespace/device.mojo
++++ b/statespace/device.mojo
+@@ -355,7 +355,7 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
+     if r.out_scov != 0:
+         transfer_download_f32_into[_SS_POOL](ctx, d_xs, nf * nt * m * m, f32_ptr(r.out_scov))
+     if r.out_gain != 0:
+-        transfer_download_f32_into[_SS_POOL](ctx, d_xk, nf * nt * n * m, f32_ptr(r.out_gain))
++        transfer_download_f32_into[_SS_POOL](ctx, d_xk, nf * nt * n * m - 1, f32_ptr(r.out_gain))  # SABOTAGE statespace-gain-gpu (task T10)
+     if x_pred:
+         transfer_download_f32_into[_SS_POOL](ctx, d_xpm, nf * (nt + 1) * n, f32_ptr(r.out_pmean))
+         transfer_download_f32_into[_SS_POOL](ctx, d_xpc, nf * (nt + 1) * n * n, f32_ptr(r.out_pcov))

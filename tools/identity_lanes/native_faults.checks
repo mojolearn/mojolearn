@@ -1760,3 +1760,20 @@ checks/native_tests/safe_input_import.mojo	tokenizer/sabotage/safe_input_added_f
 # signed difference of its bounds, which wraps (Int64 min .. max counts 0; both columns). Caught by test_safe_input_import
 # (hand case 24)
 checks/native_tests/safe_input_import.mojo	autograd/sabotage/safe_input_onnx_range_wrap.patch
+
+# ---- task T10 (2026-12-22): the Kalman filters' and the structural fit's intermediate results (statsmodels' names:
+# KalmanFilter / ExtendedKalmanFilter / UnscentedKalmanFilter.filter(return_innovations=, return_gain=,
+# return_loglik_terms=, return_predicted=); UnobservedComponents.fit(... , return_smoothed_disturbance=) and its
+# results' forecasts_error, resid, forecasts_error_cov, kalman_gain, predicted_state, predicted_state_cov, llf_obs,
+# smoothed_state_disturbance)
+# faults-statespace-kf-gain: statespace/kalman.mojo gain_t_from_sqrt drops L's diagonal from H P_p (the square-root
+# gain of the linear filters, the structural fit's filter and the square-root extended filter; both columns). Caught by
+# test_statespace_kalman (check 10: the scalar random walk's gains 1/2 and 3/5 by hand; check 11: G = F P_p H' S^-1)
+# C smoke: the member case kalman_intermediates_scalar (member_cases_kalman_intermediates.json) catches it too
+checks/native_tests/statespace_kalman.mojo	statespace/sabotage/kf_gain.patch
+# faults-statespace-uc-disturbance: statespace/structural.mojo _uc_disturbance_put subtracts F x_s,t from x_s,t, not
+# x_s,t+1 (both columns). Caught by test_statespace_kalman (check 12: the smoothed level's step)
+checks/native_tests/statespace_kalman.mojo	statespace/sabotage/uc_disturbance.patch
+# faults-statespace-gain-gpu: statespace/device.mojo downloads one gain word fewer (device only). Caught by
+# test_statespace_device_equals_host (the device's kalman_gain against the host column's, word for word)
+checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu.patch

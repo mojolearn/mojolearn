@@ -1,0 +1,13 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+index c84a22c0c0..bf396beb3a 100644
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -111,7 +111,7 @@ def _uc_disturbance_put[W: Int](b: Int, nt: Int, n: Int, flags: Int, period: Int
+             continue
+         var o = dst + (b * kpd + row) * nt
+         for t in range(nt - 1):  # the steps (independent: one dot each)
+-            o[t] = ssub(sm[(t + 1) * n + si], sadd(tdot[W](f + si * n, 1, sm + t * n, 1, n), sload(bo, si)))
++            o[t] = ssub(sm[t * n + si], sadd(tdot[W](f + si * n, 1, sm + t * n, 1, n), sload(bo, si)))  # SABOTAGE statespace-uc-disturbance (task T10)
+         if nt > 0:
+             o[nt - 1] = Float32(0.0)
+         row += 1
