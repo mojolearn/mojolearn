@@ -220,6 +220,9 @@ from x_linear.door_run import (
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
     xl_bayes_sigma_run,
 )
+# lane w550-a3a: the cross-validated forms' row sums on the route's column (x_linear/path_sums.mojo)
+from x_linear.door_run import xl_residue_run, xl_hits_run, xl_coded_xty_run
+from core.transport_abi import XP_DEV_PUT
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
 from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
@@ -1492,18 +1495,20 @@ def _lars_keep(slot: _SlotP, result: List[Float32], d: Int, cap: Int):
 # ------------------------------------------------------------- LarsCV, LassoLarsCV, LassoLarsIC (lane w550-a3)
 # scikit-learn 1.9.1 sklearn/linear_model/_least_angle.py LarsCV.fit (:1701), `_lars_path_residues` (:1402) and
 # LassoLarsIC.fit (:2228): each a composition of bodies the family already runs, on the estimator's column:
-#   the LARS fit (x_linear/lars.mojo `lars_fit`, ALGO_LARS; LARS_RECORD_B records each step's intercept), the decision
-#   (XL_OP_DECISION: X @ W' + b for a block of path steps), the ridge solve (ALGO_RIDGE at alpha 0: the least squares
-#   LassoLarsIC's noise variance reads). The host adds, over model structure only (the splits, the path's steps, the
-#   merged alpha grid), the sums of the squared residues in fixed row blocks with every product pinned
-#   (checks/numerics.mojo `identical_mul64`: x86-64 and Arm give one word), and the choice.
+#   the LARS fit (x_linear/lars.mojo `lars_fit`, ALGO_LARS; LARS_RECORD_B records each step's intercept), the residue
+#   sums of a block of path steps (XL_OP_RESIDUE, x_linear/path_sums.mojo: the decision, the residue and the sums of
+#   r_t^2 and r_t r_(t+1) in the family's blocked order, as kernels on a GPU column and the same bodies on the host's
+#   cores; only 2k sums come home), the ridge solve (ALGO_RIDGE at alpha 0: the least squares LassoLarsIC's noise
+#   variance reads). On a GPU column each split's rows are taken ON THE DEVICE from fold slots (`_CvRows`); the host
+#   works over model structure only (the splits, the path's steps, the merged alpha grid), every float64 product of
+#   the choice pinned (checks/numerics.mojo `identical_mul64`: x86-64 and Arm give one word). AUDIT (lane w550-a3a):
+#   the first form gathered every split's rows on the host and summed each path's downloaded n x steps predictions
+#   there, a host loop over rows inside a GPU fit (AGENTS.md "The GPU path").
 # Named difference: scikit-learn interpolates each test row's residue along the path, then squares and averages them;
 # the same quantity is formed from the residue sums of the two path steps around each grid alpha (the square of the
 # interpolated residue expanded: (1 - t)^2 S(u, u) + 2 t (1 - t) S(u, v) + t^2 S(v, v)), so no n x grid table is held.
 
-#: rows a task of the host's residue sums folds, ascending (fixed: the sums' order is the row blocks', never the cores)
-comptime _RES_BLOCK = 4096
-#: path steps one decision call scores (bounds the rows x steps prediction words a call holds)
+#: path steps one residue-sums call scores (bounds the rows x steps residue table the column holds)
 comptime _RES_STEPS = 16
 #: scikit-learn's df threshold `np.finfo(coef.dtype).eps` for float32 coefficients
 comptime _EPS32 = 1.1920928955078125e-07
@@ -1550,16 +1555,17 @@ def _path_steps(result: List[Float32], d: Int, cap: Int, mut alphas: List[Float6
 
 def _residue_sums(call: _CallP, x: Int, rows: Int, d: Int, y: Int, coefs: List[Float32], intercepts: List[Float32],
                   steps: Int, mut s0: List[Float64], mut s1: List[Float64]) raises:
-    """S0[s] = sum_i r_is^2 and S1[s] = sum_i r_is r_i(s+1) over the `rows` rows at X word `x` and targets `y`, with
-    r_is = x_i . w_s + b_s - y_i: the predictions by the decision body on this column (XL_OP_DECISION over
-    _RES_STEPS steps a call, plus the next step for S1), the sums on the host by fixed row blocks folded in block
-    order, every product pinned. Once per path (a split's test rows, or LassoLarsIC's training rows)."""
+    """S0[s] = sum_i r_is^2 and S1[s] = sum_i r_is r_i(s+1) over the `rows` rows at X word `x` and targets `y` (host
+    words, or fold X words on a GPU column), r_is = x_i . w_s + b_s - y_i: XL_OP_RESIDUE on this column over
+    _RES_STEPS steps a call plus the next step for S1 (x_linear/path_sums.mojo: the residue table and its blocked sums
+    stay on the device; 2k float32 sums come home). Once per path (a split's test rows, or LassoLarsIC's rows); the
+    host loops here run over the path's steps (model structure)."""
     s0 = List[Float64](length=max(steps, 1), fill=0.0)
     s1 = List[Float64](length=max(steps, 1), fill=0.0)
     if rows == 0 or steps == 0:
         return
     var start = 0
-    while start < steps:  # driver-loop: over the path's steps, _RES_STEPS a decision call
+    while start < steps:  # driver-loop: over the path's steps, _RES_STEPS a residue-sums call
         var last = min(steps, start + _RES_STEPS)
         var k = min(steps, last + 1) - start
         var block = List[Float32](length=k * (d + 1), fill=0.0)
@@ -1567,39 +1573,12 @@ def _residue_sums(call: _CallP, x: Int, rows: Int, d: Int, y: Int, coefs: List[F
             for j in range(d):  # small-loop(one step's coefficients)
                 block[t * (d + 1) + j] = coefs[(start + t) * d + j]
             block[t * (d + 1) + d] = intercepts[start + t]
-        var pred = List[Float32](length=rows * k, fill=0.0)
-        xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, x, Int(block.unsafe_ptr()),
-            Int(pred.unsafe_ptr()), rows, d, k, LINK_IDENTITY, False, 0, 0, 0, 0))
-        var width = last - start
-        var tasks = (rows + _RES_BLOCK - 1) // _RES_BLOCK
-        var parts = List[Float64](length=max(tasks * 2 * width, 1), fill=0.0)
-        var pp = Int(parts.unsafe_ptr())
-        var pr = Int(pred.unsafe_ptr())
-        var has_next = last < steps
-
-        def task(b: Int) {imm pp, imm pr, imm y, imm rows, imm k, imm width, imm has_next}:
-            var part = _F64P(unsafe_from_address=pp) + b * 2 * width
-            var p = _F32P(unsafe_from_address=pr)
-            var target = _F32P(unsafe_from_address=y)
-            var lo = b * _RES_BLOCK
-            var hi = min(rows, lo + _RES_BLOCK)
-            for i in range(lo, hi):  # this block's rows, ascending
-                var yi = Float64(target[i])
-                for t in range(width):
-                    var r = Float64(p[i * k + t]) - yi
-                    part[2 * t] = part[2 * t] + identical_mul64(r, r)
-                    if t + 1 < k and (t + 1 < width or has_next):
-                        var r2 = Float64(p[i * k + t + 1]) - yi
-                        part[2 * t + 1] = part[2 * t + 1] + identical_mul64(r, r2)
-
-        host_parallelize(task, tasks)
-        for b in range(tasks):  # driver-loop: over the row blocks, in order (the fixed fold of the sums)
-            for t in range(width):  # small-loop(the call's steps)
-                s0[start + t] = s0[start + t] + parts[b * 2 * width + 2 * t]
-                s1[start + t] = s1[start + t] + parts[b * 2 * width + 2 * t + 1]
-        _ = len(pred)
+        var sums = List[Float32](length=2 * k, fill=0.0)
+        xl_residue_run(call[].route.entry.call, x, Int(block.unsafe_ptr()), y, rows, d, k, Int(sums.unsafe_ptr()))
+        for t in range(last - start):  # small-loop(the call's steps: S0, and S1 where a next step was scored)
+            s0[start + t] = Float64(sums[t])
+            s1[start + t] = Float64(sums[k + t]) if t + 1 < k else 0.0
         _ = len(block)
-        _ = len(parts)
         start = last
 
 
@@ -1654,17 +1633,124 @@ def _gather_rows(call: _CallP, src: Int, rows: Int, count: Int, width: Int, mut 
     return Int(held.unsafe_ptr())
 
 
-def _take_x(call: _CallP, rows: Int, count: Int, mut held: List[Float32], mut slot: Int) raises -> Int:
-    """The X rows `rows` (int64, `count` of them) as the X word the x_linear entries read: the host gather, or for a
-    fold slot X (a GPU route's resident X, THE FOLD X WORD) a take on the device into a fresh slot of the route's x_prep
-    store (`slot` its id, freed by `_free_x`), as RidgeCV's split path takes its rows (x_linear/door_run.mojo)."""
+struct _CvRows(Movable):
+    """THE SPLIT ROWS of a cross-validated fit (lane w550-a3a; LarsCV, LassoLarsCV, RidgeClassifierCV). On a GPU column
+    (the caller lent X as a fold slot, or the route ships the x_prep store) X and the fit's target words live in fold
+    slots, each put ONCE per fit (X's own slot when lent), and every split's rows are taken ON THE DEVICE
+    (XP_DEV_TAKE_ROWS: the gather's bytes in the gather's order) into slots the x_linear entries read as fold X
+    words; the CPU column gathers on the host by the route's base helper table (that column's own rows). AUDIT: the
+    first form gathered every split's X and targets on the host on every column. `_cv_rows_close` frees what
+    `_cv_rows_open` put. The targets are one block of n words (y) or two ([codes n | row weights n])."""
+    var device: Bool
+    var x_src: Int
+    var x_put: Bool
+    var y_src: Int
+    var y_at: Int
+    var blocks: Int
+
+    def __init__(out self):
+        self.device = False
+        self.x_src = -1
+        self.x_put = False
+        self.y_src = -1
+        self.y_at = 0
+        self.blocks = 1
+
+
+def _put_words(call: _CallP, src: Int, words: Int) raises -> Int:
+    """`words` host words at `src` into a fresh slot of the route's x_prep store (one upload); its id."""
+    var source: List[Int] = [src]
+    var counts: List[Int] = [words]
+    return xp_transport_call(member_fold_store(call), XP_DEV_PUT, source, counts)
+
+
+def _take_words(call: _CallP, src_slot: Int, rows: Int, row_words: Int, count: Int) raises -> Int:
+    """`count` rows (int64 indices at `rows`) of `row_words` words of slot `src_slot`, taken on the device into a
+    fresh slot (its id; `_free_x` frees it)."""
+    var source: List[Int] = [rows]
+    var counts: List[Int] = [src_slot, row_words, count]
+    return xp_transport_call(member_fold_store(call), XP_DEV_TAKE_ROWS, source, counts)
+
+
+def _cv_rows_open(call: _CallP, y_at: Int, blocks: Int, estimator: String) raises -> _CvRows:
+    """The fit's split rows (see `_CvRows`): on a GPU column X put once (unless lent as a slot) and the `blocks` x n
+    target words at `y_at` put once. Once per fit."""
+    var rows = _CvRows()
+    rows.y_at = y_at
+    rows.blocks = blocks
+    var n = call[].x.rows
+    if call[].x.data < 0 or member_fold_store_ready(call):
+        rows.device = True
+        if call[].x.data < 0:
+            rows.x_src = fold_x_slot(call[].x.data)
+        else:
+            rows.x_src = _put_words(call, call[].x.data, n * call[].x.cols)
+            rows.x_put = True
+        try:
+            rows.y_src = _put_words(call, y_at, blocks * n)
+        except problem:
+            if rows.x_put:
+                _free_x(call, rows.x_src)
+            raise problem^
+    elif not call[].route.has_fourth:
+        raise Error("member ABI: " + estimator + "'s cv needs the route's helper table (fourth)")
+    return rows^
+
+
+def _cv_rows_close(call: _CallP, rows: _CvRows) raises:
+    """Free the slots `_cv_rows_open` put (X only when it put it). Once per fit."""
+    if rows.x_put:
+        _free_x(call, rows.x_src)
+    if rows.y_src >= 0:
+        _free_x(call, rows.y_src)
+
+
+def _cv_take_x(call: _CallP, rows: _CvRows, idx: Int, count: Int, mut held: List[Float32], mut slot: Int) raises -> Int:
+    """The X rows `idx` (int64, `count` of them) as the X word the x_linear entries read: a device take (`slot` its id,
+    freed by `_free_x`) on a GPU column, the host gather into `held` on the CPU column."""
     var d = call[].x.cols
-    if call[].x.data < 0:
-        var source: List[Int] = [rows]
-        var counts: List[Int] = [fold_x_slot(call[].x.data), d, count]
-        slot = xp_transport_call(member_fold_store(call), XP_DEV_TAKE_ROWS, source, counts)
+    if rows.device:
+        slot = _take_words(call, rows.x_src, idx, d, count)
         return fold_x_word(slot)
-    return _gather_rows(call, call[].x.data, rows, count, d, held)
+    return _gather_rows(call, call[].x.data, idx, count, d, held)
+
+
+def _cv_take_y(call: _CallP, rows: _CvRows, idx: Int, count: Int, both: Bool, mut held: List[Float32],
+               mut index: List[Int64], mut slot: Int) raises -> Int:
+    """The target words of rows `idx`: the first block's (y, or the codes), or with `both` the two blocks' [first |
+    second] of the rows (the codes, then the row weights: ALGO_RIDGE's codes request). A device take on a GPU column
+    (with `both` over the index list [idx | idx + n] written into `index`: index bookkeeping, split across the host's
+    cores as `_kfold_sides` writes its sides), the host gathers on the CPU column. Returns the words' address or fold
+    X word."""
+    var n = call[].x.rows
+    var two = both and rows.blocks == 2
+    if rows.device:
+        if not two:
+            slot = _take_words(call, rows.y_src, idx, 1, count)
+            return fold_x_word(slot)
+        index = List[Int64](length=max(2 * count, 1), fill=Int64(0))
+        var dst = Int(index.unsafe_ptr())
+        var tasks = host_predict_task_count_work(count, count)
+        var chunk = host_predict_chunk(count, tasks)
+
+        def fill(task: Int) {imm dst, imm idx, imm count, imm chunk, imm n}:
+            var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=idx)
+            var out_rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+            for i in range(task * chunk, min(count, (task + 1) * chunk)):  # this task's index block
+                out_rows[i] = src[i]
+                out_rows[count + i] = src[i] + Int64(n)
+
+        if count > 0:
+            host_parallelize(fill, tasks)
+        slot = _take_words(call, rows.y_src, dst, 1, 2 * count)
+        return fold_x_word(slot)
+    held = List[Float32](length=max((2 if two else 1) * count, 1), fill=0.0)
+    if count > 0:
+        base_gather_rows_bytes(call[].route.fourth, rows.y_at, Int(held.unsafe_ptr()), idx, n, count, 4)
+        if two:
+            base_gather_rows_bytes(call[].route.fourth, rows.y_at + 4 * n, Int(held.unsafe_ptr()) + 4 * count, idx, n,
+                                   count, 4)
+    return Int(held.unsafe_ptr())
 
 
 def _free_x(call: _CallP, slot: Int) raises:
@@ -1715,8 +1801,6 @@ def _lars_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
     if max_iter < 0:
         raise Error("ValueError: The 'max_iter' parameter of " + estimator + " must be an int in the range [0, inf). Got "
             + String(max_iter) + " instead.")
-    if call[].x.data >= 0 and not call[].route.has_fourth:
-        raise Error("member ABI: " + estimator + "'s cv needs the route's helper table (fourth)")
     var sides = MselSides()
     var words = _regressor_splits(slot, call, p[3], n, estimator, sides)
     var k = len(words.train)
@@ -1725,26 +1809,33 @@ def _lars_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
     var fold_s0 = List[List[Float64]]()
     var fold_s1 = List[List[Float64]]()
     var fold_rows = List[Int]()
+    # the split rows: X and y put once on a GPU column, each split taken on the device (`_CvRows`)
+    var cv_rows = _cv_rows_open(call, call[].y.data, 1, estimator)
+    var failure = String("")
     for s in range(k):  # driver-loop: over the cv splits (each its own path on this column)
         var n_tr = words.train_sizes[s]
         var n_te = words.test_sizes[s]
         if n_tr == 0 or n_te == 0:
-            raise Error("mojolearn " + estimator + ": every cv split needs training and test rows")
+            failure = "mojolearn " + estimator + ": every cv split needs training and test rows"
+            break
         var x_tr_held = List[Float32]()
         var x_te_held = List[Float32]()
-        var tr_slot = -1
-        var te_slot = -1
         var y_tr = List[Float32]()
         var y_te = List[Float32]()
-        var failure = String("")
+        var no_index = List[Int64]()
+        # the split's slots on a GPU column (-1: none): X train, X test, y train, y test
+        var xtr_slot = -1
+        var xte_slot = -1
+        var ytr_slot = -1
+        var yte_slot = -1
         var alphas = List[Float64]()
         var s0 = List[Float64]()
         var s1 = List[Float64]()
         try:
-            var x_tr = _take_x(call, words.train[s], n_tr, x_tr_held, tr_slot)
-            var x_te = _take_x(call, words.test[s], n_te, x_te_held, te_slot)
-            var y_tr_at = _gather_rows(call, call[].y.data, words.train[s], n_tr, 1, y_tr)
-            var y_te_at = _gather_rows(call, call[].y.data, words.test[s], n_te, 1, y_te)
+            var x_tr = _cv_take_x(call, cv_rows, words.train[s], n_tr, x_tr_held, xtr_slot)
+            var x_te = _cv_take_x(call, cv_rows, words.test[s], n_te, x_te_held, xte_slot)
+            var y_tr_at = _cv_take_y(call, cv_rows, words.train[s], n_tr, False, y_tr, no_index, ytr_slot)
+            var y_te_at = _cv_take_y(call, cv_rows, words.test[s], n_te, False, y_te, no_index, yte_slot)
             var result = _lars_path_request(call, x_tr, n_tr, d, y_tr_at, max_iter, intercept, lasso, positive, 0.0,
                                             True)
             var coefs = List[Float32]()
@@ -1753,22 +1844,31 @@ def _lars_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
             _residue_sums(call, x_te, n_te, d, y_te_at, coefs, bs, len(alphas), s0, s1)
         except problem:
             failure = String(problem)
-        try:
-            _free_x(call, tr_slot)
-            _free_x(call, te_slot)
-        except free_problem:
-            if failure.byte_length() == 0:
-                failure = "RuntimeError: " + estimator + ": a split's device rows were not freed: " + String(free_problem)
+        var slots: List[Int] = [xtr_slot, xte_slot, ytr_slot, yte_slot]
+        for t in range(4):  # small-loop(the split's four slots)
+            try:
+                _free_x(call, slots[t])
+            except free_problem:
+                if failure.byte_length() == 0:
+                    failure = "RuntimeError: " + estimator + ": a split's device rows were not freed: " + String(
+                        free_problem)
         _ = len(x_tr_held)
         _ = len(x_te_held)
         _ = len(y_tr)
         _ = len(y_te)
         if failure.byte_length() > 0:
-            raise Error(failure)
+            break
         fold_alphas.append(alphas^)
         fold_s0.append(s0^)
         fold_s1.append(s1^)
         fold_rows.append(n_te)
+    try:
+        _cv_rows_close(call, cv_rows)
+    except close_problem:
+        if failure.byte_length() == 0:
+            failure = "RuntimeError: " + estimator + ": the fit's device rows were not freed: " + String(close_problem)
+    if failure.byte_length() > 0:
+        raise Error(failure)
     _ = len(sides.train)  # the split words address its rows
     # the merged grid: np.unique of every split's alphas (sorted, distinct), then every stride-th
     var merged = List[Float64]()
