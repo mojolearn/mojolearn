@@ -37,7 +37,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_FAMILY_QUERY, MemberCall, MemberMatrix,
 )
-from core.member_state_entry import member_state_find
+from core.member_state_entry import member_state_find, MemberStatePtr
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue
@@ -165,7 +165,8 @@ struct MselScorerPrepared(Movable):
     """A scorer resolved against a fitted estimator once (lane w550-a7: the three steps of `msel_scorer_call_run`
     apart, so permutation_importance scores many blocks of one estimator call): the metric's row (its weights for `n`
     rows), the label words its refusals print, the positive word, and the estimator's method (its op, its family query
-    or -1, its class and method names for the words)."""
+    or -1, its class and method names for the words) and the estimator's state entry, found once (audit w550-a7a: the
+    answer step reads it here, so the split adds no second table lookup to `msel_scorer_call_run`)."""
     var row: MselScorer
     var label_words: List[String]
     var positive: Int
@@ -173,9 +174,11 @@ struct MselScorerPrepared(Movable):
     var query: Int
     var estimator_name: String
     var method_name: String
+    var entry: MemberStatePtr
 
     def __init__(out self, var row: MselScorer, var label_words: List[String], positive: Int, op: Int, query: Int,
-                 var estimator_name: String, var method_name: String):
+                 var estimator_name: String, var method_name: String, entry: MemberStatePtr):
+        self.entry = entry
         self.row = row
         self.label_words = label_words^
         self.positive = positive
@@ -194,7 +197,7 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
     call (`msel_scorer_answer`), the metric (`msel_scorer_value_of`)."""
     var prepared = msel_scorer_prepare(scorer, name, estimator, n, y_cols, weights)
     var kept = List[ResultArray]()
-    msel_scorer_answer(prepared, estimator, x, n, d, kept)
+    msel_scorer_answer(prepared, x, n, d, kept)
     ref answer = kept[0]
     if answer.rows != n:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
@@ -313,15 +316,15 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
             row.kernel = EntryRef(seam_metrics_r2_device(), 0)
     row.kernel_ok = True
     return MselScorerPrepared(row, label_words^, positive, e.methods[m].op, e.methods[m].query, e.name.copy(),
-                              method_name^)
+                              method_name^, entry)
 
 
-def msel_scorer_answer(prepared: MselScorerPrepared, estimator: Int, x: Int, n: Int, d: Int,
-                       mut kept: List[ResultArray]) raises:
+def msel_scorer_answer(prepared: MselScorerPrepared, x: Int, n: Int, d: Int, mut kept: List[ResultArray]) raises:
     """THE ESTIMATOR'S OWN CALL (`msel_scorer_call_run`'s second step; member_host_call_result: the C library's named
     call, outputs kept by the core) of the prepared method over the n x d float32 rows at `x`: its outputs in `kept`
-    (the first is the response). Once per call (permutation_importance: once per batch of blocks)."""
-    var entry = member_state_find(estimator)
+    (the first is the response). The estimator is the one `msel_scorer_prepare` found (its entry, read once). Once per
+    call (permutation_importance: once per batch of blocks)."""
+    var entry = prepared.entry
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = MemberMatrix(x, n, d, MEMBER_F32)
     call.flags = 0

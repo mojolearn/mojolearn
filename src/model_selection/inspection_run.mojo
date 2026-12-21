@@ -357,7 +357,7 @@ def _named_scores(prepared: MselScorerPrepared, estimator: Int, x: Int, count: I
     blocks, then the metric per block against y (m float32 words at `ys_at`)."""
     var out = List[Float64](capacity=count)
     var kept = List[ResultArray]()
-    msel_scorer_answer(prepared, estimator, x, count * m, d, kept)
+    msel_scorer_answer(prepared, x, count * m, d, kept)
     ref answer = kept[0]
     if answer.rows != count * m:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(count * m)
