@@ -1,0 +1,13 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+index 7906375366..25470d6a54 100644
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1420,7 +1420,7 @@ def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
+         var pv = kit.ptr(sv)
+         for i in range(rows_vt):  # small-loop(Vh's rows: the n signs of a full Vh, once per call)
+             pv[i] = pu[i] if i < k else po[i]
+-    u = kit.ew(OP_MUL, u, su)
++    u = kit.ew(OP_MUL, u, kit.ew(OP_MUL, su, kit.constant(-1.0)))  # SABOTAGE svd-flip-u-negated (lane w530-t13): U's columns take the opposite sign, Vh keeps the rule's
+     vt = kit.ew(OP_MUL, vt, sv)
+ 
+ 
