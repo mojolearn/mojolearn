@@ -281,6 +281,8 @@ def meta_class_format(name: String) -> String:
             or name == "MultiOutputClassifier" or name == "MultiOutputRegressor" or name == "BaggingClassifier"
             or name == "BaggingRegressor" or name == "AdaBoostClassifier" or name == "AdaBoostRegressor"
             or name == "GridSearchCV" or name == "RandomizedSearchCV" or name == "RFE"
+            # lane w550-a2: the feature selectors on the RFE kind (its walk: the estimator, the selection and its tail)
+            or name == "SelectFromModel" or name == "RFECV" or name == "SequentialFeatureSelector"
             # lane w28-compose: the halving searches are the search kind (their tail rides in its words)
             or name == "HalvingGridSearchCV" or name == "HalvingRandomSearchCV"
             # lane w28-compose: the compositions are META kinds of the same walk (their nested states, their words)
