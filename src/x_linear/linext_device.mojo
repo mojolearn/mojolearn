@@ -280,25 +280,27 @@ struct LxDevice(LxColumn):
         self.tn = tn
         self.has_w = sw != 0
 
+    # The buffers' own typed pointers, handed to the kernels as they are (x_linear/ridge_grid.mojo's form: never a
+    # pointer made from an integer address, which reads zeros on an Apple GPU; tools/ops/check_metal_pointers.py)
     @always_inline
     def _f(self) -> FP:
-        return FP(unsafe_from_address=Int(self.df.unsafe_ptr()))
+        return self.df.unsafe_ptr()
 
     @always_inline
     def _i(self) -> IP:
-        return IP(unsafe_from_address=Int(self.di.unsafe_ptr()))
+        return self.di.unsafe_ptr()
 
     @always_inline
     def _xp(self) -> FP:
-        return FP(unsafe_from_address=Int(self.dx.unsafe_ptr()))
+        return self.dx.unsafe_ptr()
 
     @always_inline
     def _yp(self) -> FP:
-        return FP(unsafe_from_address=Int(self.dy.unsafe_ptr()))
+        return self.dy.unsafe_ptr()
 
     @always_inline
     def _wp(self) -> FP:
-        return FP(unsafe_from_address=Int(self.dw.unsafe_ptr()))
+        return self.dw.unsafe_ptr()
 
     def begin(mut self, words: Int, iwords: Int) raises:
         self.df = self.ctx.enqueue_create_buffer[DType.float32](max(words, 1))
@@ -365,7 +367,7 @@ struct LxDevice(LxColumn):
         var tw = team_work(self.n, 1, 0)
         var ts = self.ctx.enqueue_create_buffer[DType.float32](max(problems * tw, 1))
         self.ctx.enqueue_memset(ts, Float32(0))
-        var tsp = FP(unsafe_from_address=Int(ts.unsafe_ptr()))
+        var tsp: FP = ts.unsafe_ptr()
         self.ctx.enqueue_function[lx_mt_kernel](
             self._xp(), self._yp(), self._wp(), Int32(Int(self.has_w)), self._f(), self._i(), Int32(desc), tsp,
             Int32(tw), Int32(self.n), Int32(d), Int32(tn), Int32(sb),
@@ -378,7 +380,7 @@ struct LxDevice(LxColumn):
         var units = self.n * tn
         var dout = self.ctx.enqueue_create_buffer[DType.float32](max(units, 1))
         self.ctx.enqueue_function[lx_predict_kernel](
-            self._xp(), self._f(), FP(unsafe_from_address=Int(dout.unsafe_ptr())), Int32(d), Int32(tn), Int32(coef),
+            self._xp(), self._f(), dout.unsafe_ptr(), Int32(d), Int32(tn), Int32(coef),
             Int32(intercept), Int32(units), grid_dim=_grid(units), block_dim=LX_TPB)
         if units > 0:
             self.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst),
@@ -424,7 +426,7 @@ struct LxDevice(LxColumn):
     def count_le(mut self, src: Int, count: Int, center: Float32, absdev: Bool, key: UInt32) raises -> Int:
         var chunks = max((count + LX_DCOUNT_CHUNK - 1) // LX_DCOUNT_CHUNK, 1)
         var parts = self.ctx.enqueue_create_buffer[DType.int32](chunks + 1)
-        var pp = IP(unsafe_from_address=Int(parts.unsafe_ptr()))
+        var pp: IP = parts.unsafe_ptr()
         self.ctx.enqueue_function[lx_count_kernel](
             self._f(), self._yp(), Int32(src), pp, Int32(count), center, Int32(Int(absdev)), key, Int32(chunks), grid_dim=_grid(chunks),
             block_dim=LX_TPB)
