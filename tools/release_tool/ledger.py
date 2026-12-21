@@ -20,8 +20,8 @@ from release_core_columns import word as _door_word
 def word(column):
     """The admit word of COLUMN (an admit word or a release.py name): a CPU column of tools/ops/release_targets.py
     CPU_COLUMNS is its own word (cpu-arm64-macos is run by the release step cpu-runners, never by a door of
-    tools/release_core_columns.py, whose COLUMNS hold the reference column and one per vendor: audit w525a, so that file,
-    in every column's carry key, did not change for it); every other word as release_core_columns.word says."""
+    tools/release_core_columns.py, whose COLUMNS hold the reference column and one per vendor: audit w525a, so that
+    file, in every column's carry key, did not change for it); every other word as release_core_columns.word says."""
     return column if RT.is_cpu_column(column) else _door_word(column)
 
 

@@ -76,8 +76,8 @@ def read_column(column, path, version):
                                                                                  version))
     if (doc.get("selection") or {}).get("tamper"):
         raise Refused("core_verify_admit: %s=%s is a tampered run" % (column, path))
-    # (lane w525) the CPU columns of tools/ops/release_targets.py CPU_COLUMNS (cpu, cpu-arm64-macos) are each of the host
-    # library; every other column is a GPU's
+    # (lane w525) the CPU columns of tools/ops/release_targets.py CPU_COLUMNS (cpu, cpu-arm64-macos) are each of the
+    # host library; every other column is a GPU's
     cpu = release_targets.is_cpu_column(column)
     if cpu and prov.get("device_code") != 1:
         raise Refused("core_verify_admit: %s=%s is not of a CPU column (device_code %r)" % (

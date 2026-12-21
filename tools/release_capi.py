@@ -169,8 +169,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     which the sealed macOS package exists): for each CPU column of tools/ops/release_targets.py
                     CPU_COLUMNS run on GitHub (cpu-arm64-macos: the macOS package's CPU library on Apple Arm macOS, on
                     GitHub's free standard runner of the wheel's platform tag floor, macos-15 or macos-26; the standard
-                    labels only), .github/workflows/cpu-column.yml dispatched once on the freeze branch with the checks commit,
-                    the gate-inputs tag and the sealed package's name and sha256; it takes that package by its digest,
+                    labels only), .github/workflows/cpu-column.yml dispatched once on the freeze branch with the checks
+                    commit, the gate-inputs tag and the sealed package's name and sha256; it takes that package by its
+                    digest,
                     installs it and runs tools/ops/core_verify_column.sh --target host over its CPU library and its
                     models, every verify test against the references recorded from the x86-64 Linux column (no
                     --allow-owed, no record), the units planned from the runner's own memory, the busy cores in its
@@ -390,9 +391,9 @@ PARALLEL PLAN (the order the steps now run, lane w505):
       -> admit -> publish -> published -> crates -> record (main moves here) -> the channels by hand.
 THE ARM CPU COLUMN'S TRUE ORDER (audit w525a): it runs the SEALED macOS package, which exists only once candidate has
 sealed it on the gate-inputs tag (candidate needs the audit: both platforms' wheels and the verify smoke). So it starts
-right after candidate and cannot overlap the x86 column, which build-linux runs before any seal; it overlaps everything
-after: the GPU gates (submitted at stage-linux, still on their boxes), toolbox and this Mac's Apple column. Nothing waits
-on it but admit, which admits every column together, and so publish.
+right after candidate and cannot overlap the x86 column, which build-linux runs before any seal; it overlaps
+everything after: the GPU gates (submitted at stage-linux, still on their boxes), toolbox and this Mac's Apple column.
+Nothing waits on it but admit, which admits every column together, and so publish.
 build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac), the toolbox (GitHub) and the two gates (their
 boxes) are independent once their inputs exist: the gates need only stage-linux, so one run submits build-linux, then
 (on its rerun, green) both gate jobs and the Apple build, and goes on while they work; a run never waits on a box job, a

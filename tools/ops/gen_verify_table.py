@@ -4074,8 +4074,8 @@ def read_explained(path):
 
 
 def report_machine_refusal(report_path):
-    """"" unless the evidence document REPORT_PATH says (its `machine`, written by tools/ops/core_verify_merge.py) that it
-    ran on a machine other than the reference CPU column's (tools/ops/release_targets.py CPU_COLUMNS[REFERENCE_COLUMN]:
+    """"" unless the evidence document REPORT_PATH says (its `machine`, written by tools/ops/core_verify_merge.py)
+    that it ran on a machine other than the reference CPU column's (release_targets.CPU_COLUMNS[REFERENCE_COLUMN]:
     Linux x86_64); then why it is never recorded, in words (audit w525a). A report that says no machine (the smoke's
     lines, one `verify --json-out` process) is judged by the rest of the rules, as before."""
     try:

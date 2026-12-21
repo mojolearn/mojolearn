@@ -3346,10 +3346,10 @@ What is here:
   what was not copied here (logs, the wheels, the references file, box job results) by path or storage tag plus
   sha256.
 - `core-verify/`: each device column's core verify evidence document (`cpu`, the CPU library on x86-64 Linux, which
-  the references are recorded from; `cpu-arm64-macos`, the macOS package's CPU library on Apple Arm; `metal`, `cuda`,
-  `hip`; one cell per lane with its outcome, digest, reference and wall time, and the provenance of the library and
-  device it ran on), the admission that every lane has one digest across the columns that ran it, the ledger over those records,
-  and a summary of the references compiled into every library.
+  the references are recorded from; `cpu-arm64-macos`, the macOS package's CPU library on Apple Arm macOS; `metal`,
+  `cuda`, `hip`; one cell per lane with its outcome, digest, reference and wall time, and the provenance of the library
+  and device it ran on), the admission that every lane has one digest across the columns that ran it, the ledger over
+  those records, and a summary of the references compiled into every library.
 - `steps.json`: every step of the release and its recorded result.
 - `audit.json`, `SHA256SUMS`, `publish/`: the wheel audit, the candidate's sums and the byte check of what PyPI
   serves after publishing, when they are here.

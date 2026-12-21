@@ -397,10 +397,9 @@ def rows(release):
     for c in (c for c, (src, _lib) in RC.COLUMNS.items() if src == "cpu-runners"):
         n = _cells(release.rel / "reports" / ("%s.json" % c))
         took = (release.state.get("carried") or {}).get(c)
+        said = (("%d tests" % n) if n else "", ("%s CARRIED " % c + _from(took)) if took else "")
         one("GITHUB", "identical verify %s (the CPU library on %s, a free GitHub runner)" % (
-            c, RC.CW.RT.column_machine(c)), "cpu-runners",
-            extra="; ".join(x for x in (("%d tests" % n) if n else "", ("%s CARRIED " % c + _from(took)) if took else "")
-                            if x))
+            c, RC.CW.RT.column_machine(c)), "cpu-runners", extra="; ".join(x for x in said if x))
     one("ALL", "one verification across %s" % ", ".join(RC.COLUMNS), "admit")
     one("PUBLISH", "PyPI", "publish", asked=asked_publish)
     one("PUBLISH", "check of the published packages", "published", asked=asked_publish)

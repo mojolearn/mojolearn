@@ -67,9 +67,10 @@ def machine_refusal(column, machine):
                   if (SYSTEMS.get(r["platform"], r["platform"]), r["arch"]) == tuple(machine)), "")
     if column == RT.REFERENCE_COLUMN:
         return ("the %s column records the references, and it is the CPU library on %s only (%s %s); this machine is "
-                "%s %s. References are never recorded from another machine: a CPU whose digest differs from the x86 "
-                "reference is a bug to fix in code (AGENTS.md \"Two CPU architectures at the release\"). %s The GPU-only "
-                "lanes are recorded from two GPU vendors that agree (tools/ops/gen_verify_table.py --record-gpu-only)" % (
+                "%s %s. References are never recorded from another machine: a CPU whose digest differs from the "
+                "x86 reference is a bug to fix in code (AGENTS.md \"Two CPU architectures at the release\"). %s The "
+                "GPU-only lanes are recorded from two GPU vendors that agree "
+                "(tools/ops/gen_verify_table.py --record-gpu-only)" % (
                     column, RT.column_machine(column), want[0], want[1], machine[0], machine[1],
                     ("Here run the label %s*: it checks against the recorded references and records none." % other)
                     if other else "No CPU column runs on this machine."))

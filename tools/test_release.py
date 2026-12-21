@@ -129,9 +129,9 @@ def test_the_ledger_passes_when_every_column_and_the_admission_pass(tmp_path):
 
 
 def test_the_arm_cpu_column_is_a_cpu_column_checked_against_the_same_digests(tmp_path):
-    """(lane w525; AGENTS.md "Two CPU architectures at the release") the Arm CPU column's document is of the host library
-    (vendor cpu): its ledger row passes; a document of a GPU column under its word is blocked; and a lane whose Arm
-    digest is not the x86 one is NOT ADMITTED, named, never taken as a reference."""
+    """(lane w525; AGENTS.md "Two CPU architectures at the release") the Arm CPU column's document is of the host
+    library (vendor cpu): its ledger row passes; a document of a GPU column under its word is blocked; and a lane whose
+    Arm digest is not the x86 one is NOT ADMITTED, named, never taken as a reference."""
     arm = "cpu-arm64-macos"
     assert CC.RT.release_columns()[arm] == ("host", "mojolearn_core") and arm not in CC.COLUMNS   # (audit w525a)
     row = CC.evidence_row(arm, put(tmp_path / "a.json", evidence(arm)), VERSION)

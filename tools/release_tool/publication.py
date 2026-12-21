@@ -177,7 +177,7 @@ class Publication:
                 raise Failed("the sealed candidate %s is not what was sealed: %s" % (
                     self.candidate_tag, "; ".join(broken[:6])))
             return self.publish_channels(target)
-        # (lane w525) cpu-runners: the Arm CPU column on GitHub's runner (admit already wants its evidence; said by name)
+        # (lane w525) cpu-runners: the Arm CPU column on GitHub's runner (admit already wants its evidence; by name)
         for s in ("audit", "smoke-macos", "candidate", "toolbox", "cpu-runners", "gate-nvidia", "gate-amd", "admit"):
             if not self.done(s):
                 raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
