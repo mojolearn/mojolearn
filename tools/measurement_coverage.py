@@ -456,6 +456,28 @@ API_NOT_MEASURED = (
                                     "timed on its own lane; no compute of its own"),
     ("mojolearn.TransformedTargetRegressor", "a composition container: the target transform and the regressor's "
                                              "fit, each timed on its own lane; no compute of its own"),
+    # lane w550-a7 (2026-12-20): the new meta-estimators fit and ask clones of their base estimator, each the base's
+    # own lane; what they add between the members' calls is a per-row vote, code or threshold on the host, no kernel
+    ("mojolearn.OneVsOneClassifier", "a meta-estimator: one clone of its base per class pair, each the base's own "
+                                     "lane; the vote adds no kernel"),
+    ("mojolearn.OutputCodeClassifier", "a meta-estimator: one clone of its base per code column, each the base's "
+                                       "own lane; the nearest code adds no kernel"),
+    ("mojolearn.ClassifierChain", "a meta-estimator: one clone of its base per output along the chain, each the "
+                                  "base's own lane; no compute of its own"),
+    ("mojolearn.RegressorChain", "a meta-estimator: one clone of its base per output along the chain, each the "
+                                 "base's own lane; no compute of its own"),
+    ("mojolearn.SelfTrainingClassifier", "a meta-estimator: its base's fits and predict_proba over the rounds, each "
+                                         "the base's own lane; no compute of its own"),
+    ("mojolearn.FixedThresholdClassifier", "a meta-estimator: its base's fit and scores, the base's own lane; the "
+                                           "threshold compare adds no kernel"),
+    ("mojolearn.TunedThresholdClassifierCV", "a meta-estimator: its base's fold fits and scores, the base's own lane, "
+                                             "and the scorer's metric per candidate threshold (its own lane)"),
+    ("mojolearn.FrozenEstimator", "a container of an already fitted estimator: every call is that estimator's own "
+                                  "lane; fit does nothing"),
+    ("mojolearn.inspection.permutation_importance", "a fitted estimator's batched predicts and the scorer's metric "
+                                                    "per shuffled block, each timed on its own lane"),
+    ("mojolearn.inspection.partial_dependence", "a fitted estimator's batched predicts over the grid, its own lane; "
+                                                "the average adds no kernel"),
     # lane w36-tools (2026-12-12): the composition containers' constructor functions (Pipeline / FeatureUnion /
     # ColumnTransformer with generated step names); the container they return is the n/a row above
     ("mojolearn.make_pipeline", "constructs a Pipeline (the composition container above); no compute"),
