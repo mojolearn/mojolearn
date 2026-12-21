@@ -49,10 +49,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `series_per_shard`) as constructor parameters: `RandomForestClassifier(devices=[0, 1]).fit(X, y)` in place of
   `parallel_ensemble.fit_forest(...)`. `bootstrap`, `permutation_test`, `monte_carlo_integrate` and `cross_val_score`
   take `devices=`. The modules `parallel_classical`, `parallel_forecasting`, `parallel_gaussian_process`,
-  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone (`parallel_ensemble` keeps
-  `ParallelForestPredictor`); `device_plan_log` is at the top level. The answers are the one-device
-  answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a fitted model's next call; an estimator
-  inside a `Pipeline` or a search keeps its devices; a CPU install runs the ordinary fit.
+  `parallel_graph`, `parallel_model_selection` and `parallel_preprocessing` are gone; `device_plan_log` is at the top
+  level. The answers are the one-device answers; `sample_weight` is honoured; `set_params(devices=...)` applies to a
+  fitted model's next call; an estimator inside a `Pipeline` or a search keeps its devices; a CPU install runs the
+  ordinary fit.
+- **The multi-GPU holder classes are `devices` too.** `ParallelForestPredictor`, `ParallelQueries`,
+  `ReferenceShardedNeighbors`, `DistributedIVFIndex` and `ParallelCausalLM` are gone, with the modules
+  `parallel_ensemble`, `parallel_neighbors`, `parallel_neighbors_reference`, `parallel_ivf` and
+  `models.parallel_causal_lm`. The forests' `predict` and `predict_proba` spread their groves over their `devices`
+  (with `inference_engine='parallel_groves'`); `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor` and
+  `KernelDensity` take `devices` and `rows_per_shard` for their queries, and the k-NN estimators
+  `reference_rows_per_shard` to split their fitted rows; `IVFIndex(devices=...)` splits its stored rows for search;
+  `CausalLM(..., devices=...)` and `CausalLM.load(..., devices=...)` place one layer on each listed device. The
+  per-device copies, blocks and index parts are made once per fit and reused by every later call.
 
 ### Numerics
 
