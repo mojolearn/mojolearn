@@ -37,8 +37,8 @@ index bdce060fc6..89ac5246e9 100644
          return
      var i = t // cols
      var j = t - i * cols
--    inout_k.unsafe_store(t, cosine_similarity_finish(inout_k.unsafe_load(t), norm_a.unsafe_load(i), norm_b.unsafe_load(j)))
-+    inout_k.unsafe_store(t, ftz(cosine_similarity_finish(inout_k.unsafe_load(t), norm_a.unsafe_load(i), norm_b.unsafe_load(j)) * Float32(1.0000001)))  # SABOTAGE device-only (recut by lane w530-t4): each cosine cell one ulp high
- 
- 
- # ===========================================================================
+-    inout_k.unsafe_store(t, cosine_similarity_roots(inout_k.unsafe_load(t), norm_a.unsafe_load(i), norm_b.unsafe_load(j)))
++    inout_k.unsafe_store(t, ftz(cosine_similarity_roots(inout_k.unsafe_load(t), norm_a.unsafe_load(i), norm_b.unsafe_load(j)) * Float32(1.0000001)))  # SABOTAGE device-only (recut by lane w530-t4, audit w530-t4a): each cosine cell one ulp high
+
+
+ def cosine_rows_kernel(

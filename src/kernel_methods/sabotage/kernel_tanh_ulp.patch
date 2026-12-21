@@ -1,13 +1,12 @@
 diff --git a/kernel_methods/kernel_cells.mojo b/kernel_methods/kernel_cells.mojo
-index 4dca9a13f6..4b41d14fe0 100644
 --- a/kernel_methods/kernel_cells.mojo
 +++ b/kernel_methods/kernel_cells.mojo
-@@ -130,7 +130,7 @@ def tanh_epilogue_cell(dot: Float32, gain: Float32, offset: Float32) -> Float32:
-     """`tanh(gain * dot + offset)` (`tanh_kernel_nopad`, `kernel_matrices.cu:66-72`; scikit-learn's sigmoid_kernel):
-     ftz(identical_tanh(ftz(fma(gain, ftz(dot), offset))))."""
-     var t = ftz(identical_mul_add(gain, ftz(dot), offset))
+@@ -146,7 +146,7 @@ def tanh_epilogue_cell[DOT_FLUSHED: Bool = False](dot: Float32, gain: Float32, offset: Float32) -> Float32:
+     comptime if not DOT_FLUSHED:
+         x = ftz(dot)
+     var t = ftz(identical_mul_add(gain, x, offset))
 -    return ftz(identical_tanh(t))
-+    return ftz(ftz(identical_tanh(t)) * Float32(1.00000012))  # SABOTAGE kernel-tanh (lane w530-t4): the sigmoid kernel one ulp up or more, both columns
- 
- 
++    return ftz(ftz(identical_tanh(t)) * Float32(1.00000012))  # SABOTAGE kernel-tanh (lane w530-t4; recut by audit w530-t4a): the sigmoid kernel one ulp up or more, both columns
+
+
  @always_inline
