@@ -50,10 +50,9 @@ comptime SELECT_MODE_K_BEST = 1
 comptime SELECT_MODE_FPR = 2
 comptime SELECT_MODE_FDR = 3
 comptime SELECT_MODE_FWE = 4
-#: SelectFromModel's threshold kinds (the admission resolves None to one of these: model_selection/meta_admit_select.mojo)
-comptime SELECT_THRESHOLD_NUMBER = 0
-comptime SELECT_THRESHOLD_MEAN = 1
-comptime SELECT_THRESHOLD_MEDIAN = 2
+#: SelectFromModel's threshold kinds: the words leaf x_prep/rfe_fit_words.mojo's (the admission resolves None to one of
+#: them, model_selection/meta_admit_select.mojo, naming them there without this module)
+from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
 
 #: numpy's finfo(float32).min, `_clean_nans`' word for a NaN score
 comptime _F32_LOWEST = Float32(-3.4028234663852886e38)

@@ -24,6 +24,11 @@ comptime RFE_MODE_RFE = 0
 comptime RFE_MODE_FROM_MODEL = 1
 comptime RFE_MODE_CV = 2
 comptime RFE_MODE_SEQUENTIAL = 3
+#: SelectFromModel's threshold kinds (`RfeFitPlan.threshold_kind`; words, here so the admission names them without the
+#: rule's module, x_prep/select_rule.mojo, which imports them back): a number, or scale times the mean / the median
+comptime SELECT_THRESHOLD_NUMBER = 0
+comptime SELECT_THRESHOLD_MEAN = 1
+comptime SELECT_THRESHOLD_MEDIAN = 2
 
 
 struct RfeFitPlan(Movable):

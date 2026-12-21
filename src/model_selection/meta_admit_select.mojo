@@ -102,7 +102,7 @@ from ensemble.ensemble_member import meta_plan_release  # lane w35-core: THE IMP
 # lane w550-a2: SelectFromModel, RFECV and SequentialFeatureSelector on the RFE kind (their tail words, the rule words)
 from ensemble.ensemble_member import META_SFS_AUTO, META_SFS_COUNT, META_SFS_FRACTION
 from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV, RFE_MODE_SEQUENTIAL
-from x_prep.select_rule import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
+from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
 from core.member_schema_text import schema_parse_float
 from core.meta_iterimp_words import (
     II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_STORE, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
