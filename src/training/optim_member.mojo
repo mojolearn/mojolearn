@@ -875,17 +875,22 @@ def _module_word(kind: Int) -> Int:
     return 12  # the sequence optimizers: after LAMB's last word 11
 
 
-def _new_module(mut slot: OptimSlot, w: _Words):
+def _new_module(mut slot: OptimSlot, w: _Words) raises:
     """The construction's `module` (lane w600a): the models' C handles kept (`module_live_bind`; the construction holds
     them, the schema's "keep"), their layouts read at the bind. The list's words (core/member_schema.mojo, the
     ESTIMATOR_LIST state_words pack): word `at` the count n, then each handle's low32 and high32. Once per
-    construction."""
+    construction. Lane w605a: SGD / Adam / AdamW take at most 120 models (their words 16 .. 255; word 256 is
+    `groups`), refused in words beyond (the count word itself is never overwritten)."""
     var at = _module_word(slot.kind)
     if at < 0:
         return
     var n = w.int_word(at, 0)
     if n < 1:
         return
+    if _torch(slot.kind) and at + 1 + 2 * n > _GROUPS_WORD:
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot.kind) + ": module takes at most "
+            + String((_GROUPS_WORD - at - 1) // 2) + " models, got " + String(n) + "; group them in fewer "
+            + "optimizers (one optimizer over several models packs their tensors in one update)")
     var handles = List[Int](capacity=n)
     for i in range(n):  # small-loop(the models given: one to a few)
         handles.append(w.int_word(at + 1 + 2 * i, 0) + (w.int_word(at + 2 + 2 * i, 0) << 32))
