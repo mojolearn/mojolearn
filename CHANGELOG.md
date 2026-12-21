@@ -15,6 +15,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`fit_status_`** of `SVC`, `SVR` and `OneClassSVM` is 1 when the solver stopped at `max_iter`, as scikit-learn's.
 - **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
 
+### Single-cell front-ends
+
+- **`adapters.single_cell.name_positions`** takes a boolean `mask` (NumPy bool, R logical, Julia `Bool`) as well as
+  uint8 0 / 1; an R logical mask holding NA is refused (it was read as 0 with a warning).
+- **`gr.spatial_autocorr`** on a SingleCellExperiment and on AnnData: the frame's columns are named by the core, in
+  the same order in every language.
+- **SingleCellExperiment front-end**: an optional statistic the fit did not make (for example
+  `highly_variable_nbatches` without batches) is no longer written into `rowData` as an empty column; nothing is
+  written, as the AnnData front-end does.
+- **Docs**: an imported program's run on CUDA or ROCm tensors and MAX GPU buffers stays on the GPU and copies each
+  input and output once there (it was described as copy-free); PyTorch models are run by exporting them to ONNX and
+  importing the file; Apple MPS tensors are refused by `run_torch` (copy them with `.cpu()`).
+
 ### Packages
 
 - **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
