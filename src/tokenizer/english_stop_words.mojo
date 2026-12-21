@@ -3,8 +3,12 @@
 """scikit-learn's English stop list (`sklearn.feature_extraction.text.ENGLISH_STOP_WORDS`, sklearn/feature_extraction/
 _stop_words.py of scikit-learn 1.9.1, BSD-3-Clause, the scikit-learn developers; taken there from the Glasgow
 Information Retrieval Group's list): the 318 words, sorted, one space between, as DATA the vectorizers read for
-`stop_words='english'` (lane w550-a17). Compiled in as the Unicode tables are (the core has no package file reader;
-2.6 kB); the licence notice is this comment. Copied word for word; a change of scikit-learn's list is a change here."""
+`stop_words='english'` (lane w550-a17). Compiled in as the Unicode tables are, and NOT a package file (audit
+w550-a17a, against the decision that bundled data are package files): it is a constant of the algorithm, like a
+table, not a dataset a user loads; it is 2.6 kB; and a package file would make CountVectorizer(stop_words='english')
+fail on any install whose models directory is missing, through a lookup (core/verify_scratch.mojo
+`verify_models_path`) that is verify's. Checked against the installed scikit-learn 1.9.1 `_stop_words.py`: the same
+318 words, byte for byte. The licence notice is this comment. A change of scikit-learn's list is a change here."""
 
 comptime ENGLISH_STOP_WORD_COUNT = 318
 comptime ENGLISH_STOP_WORDS_TEXT = (
