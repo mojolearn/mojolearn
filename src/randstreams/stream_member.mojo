@@ -33,7 +33,8 @@ outputs a RESULT (export blocks read right after the call):
                 (12 the seed query of core/seed_stream_words.mojo, no method)
                 13 beta  16 dirichlet  17 multivariate_normal  19 standard_t  20 lognormal -> values (FAMILY)
                 14 binomial  15 poisson -> values (FAMILY+2, int64); 18 choice -> values (FAMILY+8: int64 indices, or
-                an array a's entries as float64); each with its shape (FAMILY+1) (lane w530-t18)
+                an array a's entries in a's own element type, lane w560-array-params); each with its shape (FAMILY+1)
+                (lane w530-t18)
   Sobol, Halton 0 random  1 random_base2 (Sobol)  -> points (FAMILY+6, n x d float32)
                 2 reset  3 fast_forward -> num_generated (FAMILY+7, int64)
 `values` is the draw row-major whatever its shape; `shape` the dimensions of `size` (empty for size=None, whose one
@@ -60,7 +61,7 @@ of its estimators calls THIS library's member entry on this store's state (core/
 take this one word.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnRandStreamMemberStoreV5` (core/member_store.mojo): a second C library in the process has its own store and
+process slot by name, `MojolearnRandStreamMemberStoreV6` (core/member_store.mojo): a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). Nothing here publishes a
 member entry. The bodies it calls are the Python images' too; they keep no state but the device context slot of the
 GPU image (randstreams/device.mojo `_RS_DEVCTX_SLOT`, one per binding name: the C library's GPU column compiles its
@@ -220,11 +221,14 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var words64: List[UInt64]
     var choice_words: Bool
     var notices: List[Float64]
+    # lane w560-array-params: the element type choice's last answer of an array a is written in (a's own)
+    var choice_dtype: Int
 
     def __init__(out self):
         self.turn_lock = List[Int64](length=1, fill=Int64(0))
         self.words64 = List[UInt64]()
         self.choice_words = False
+        self.choice_dtype = MEMBER_F64
         self.notices = List[Float64]()
         self.kind = 0
         self.seed = 0
@@ -245,8 +249,9 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
 # RandStreamStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's state is freed after the unlock). V3: the store became MemberStoreTable[RandStreamSlot] (generation / live
 # moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`. V5 (lane
-# w530-t18): the state gained `words64`, `choice_words` and `notices`.
-comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV5", 5, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
+# w530-t18): the state gained `words64`, `choice_words` and `notices`. V6 (lane w560-array-params): the state gained
+# `choice_dtype`.
+comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV6", 6, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 
@@ -639,7 +644,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(state_at + 24, 1, 1, MEMBER_I64)
     elif block == RS_BLOCK_CHOICE:
         if slot[].choice_words:
-            call[].dst = MemberMatrix(Int(slot[].words64.unsafe_ptr()), 1, len(slot[].words64), MEMBER_F64)
+            # (lane w560-array-params) in a's own element type (`_choice_narrow` wrote the words in it; the codes of
+            # the one dtype table are MEMBER_*'s)
+            call[].dst = MemberMatrix(Int(slot[].words64.unsafe_ptr()), 1, len(slot[].words64), slot[].choice_dtype)
         else:
             call[].dst = MemberMatrix(Int(slot[].ints.unsafe_ptr()), 1, len(slot[].ints), MEMBER_I64)
     elif block == MEMBER_BLOCK_NOTICES:
@@ -803,12 +810,89 @@ comptime RS_O_MVN_RANK_COV = 14
 #: float32 resolution floor of the positive-semidefinite test (module note at `_mvn_factor`): 64 ulps of the largest
 #: covariance entry
 comptime RS_MVN_ULPS = Float32(64.0 * 1.1920928955078125e-07)
-#: the atol of choice's sum-to-one test: sqrt(float32 eps), the atol NumPy takes for a float32 p (max(sqrt(eps64),
-#: sqrt(eps of p's dtype))). The C interface hands p over as float64 words with no element dtype (the schema's array
-#: value), so the dtype NumPy reads is not known here; this family draws in float32 throughout, and a float32 p summed
-#: in float64 misses 1 by more than sqrt(float64 eps) (1.5e-8) at a few hundred entries, which NumPy accepts (audit
-#: w530-t18a: it was sqrt(float64 eps), refusing every float32 p of that size)
-comptime RS_CHOICE_ATOL = 3.4526698300124393e-04
+#: the atol of choice's sum-to-one test, NumPy's max(sqrt(eps64), sqrt(eps of p's dtype)) for a floating p, else
+#: sqrt(eps64) (numpy/random/_generator.pyx Generator.choice). Lane w560-array-params: p's element type now arrives
+#: (its dtype word), so the tolerance is NumPy's for it: float64 (and a list, an integer array) sqrt(2**-52), float32
+#: sqrt(2**-23), float16 sqrt(2**-10), bfloat16 sqrt(2**-7). (Audit w530-t18a took float32's for every p, the dtype
+#: being unknown here: a float64 p off by 1e-6 was accepted, which NumPy refuses.)
+comptime RS_CHOICE_ATOL_F64 = 1.4901161193847656e-08
+comptime RS_CHOICE_ATOL_F32 = 3.4526698300124393e-04
+comptime RS_CHOICE_ATOL_F16 = 3.125e-02
+comptime RS_CHOICE_ATOL_BF16 = 8.838834764831845e-02
+
+
+def _choice_atol(dtype: Int) -> Float64:
+    """NumPy's sum-to-one tolerance for a p of element type `dtype` (RS_CHOICE_ATOL_*)."""
+    if dtype == RS_DT_F32:
+        return RS_CHOICE_ATOL_F32
+    if dtype == RS_DT_F16:
+        return RS_CHOICE_ATOL_F16
+    if dtype == RS_DT_BF16:
+        return RS_CHOICE_ATOL_BF16
+    return RS_CHOICE_ATOL_F64
+
+
+def _dtype_name(dtype: Int) -> String:
+    """NumPy's name of an element type of the one dtype table, for a refusal."""
+    if dtype == RS_DT_F16:
+        return String("float16")
+    if dtype == RS_DT_BF16:
+        return String("bfloat16")
+    if dtype == 11:
+        return String("complex64")
+    if dtype == 12:
+        return String("complex128")
+    if dtype == 20 or dtype == 15:
+        return String("datetime64")
+    if dtype == 23:
+        return String("timedelta64")
+    return String("dtype code ") + String(dtype)
+
+
+def _choice_bytes(dtype: Int) -> Int:
+    """The bytes of one answer element of choice for an array `a` of element type `dtype` (its own dtype, NumPy's):
+    8 int64 / uint64 / float64, 4 int32 / uint32 / float32 / R's 4-byte logical, 2 int16 / uint16, 1 int8 / uint8 /
+    bool; 0 a type this family does not answer in (refused in words)."""
+    if dtype == RS_DT_F64 or dtype == 3 or dtype == 19:
+        return 8
+    if dtype == RS_DT_F32 or dtype == 2 or dtype == 9 or dtype == 22:
+        return 4
+    if dtype == 17 or dtype == 18:
+        return 2
+    if dtype == 4 or dtype == 10 or dtype == 16:
+        return 1
+    return 0
+
+
+def _choice_narrow(mut words: List[UInt64], dtype: Int):
+    """choice's gathered words (an integer `a`'s int64 bits, a float one's float64 bits) narrowed IN PLACE to `a`'s
+    own element type (lane w560-array-params; NumPy's choice answers in a's dtype): element k is written at byte
+    k x size, which never passes byte 8k it reads from, so one forward pass is safe. float32: the float64 rounded back
+    (exact: it was a float32's value); an integer type: its low bytes (the value fits: it was one of a's). Once per
+    call, over the answer's elements."""
+    var size = _choice_bytes(dtype)
+    if size == 8:
+        return
+    var n = len(words)
+    var base = Int(words.unsafe_ptr())
+    var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=base)
+    if dtype == RS_DT_F32:
+        var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=base)
+        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+            dst[k] = Float32(bitcast[DType.float64](src[k]))
+    elif size == 4:
+        var dst = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=base)
+        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+            dst[k] = UInt32(src[k] & UInt64(0xFFFFFFFF))
+    elif size == 2:
+        var dst = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=base)
+        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+            dst[k] = UInt16(src[k] & UInt64(0xFFFF))
+    elif size == 1:
+        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base)
+        for k in range(n):  # driver-loop: over the answer's elements, once per call (in place, forward)
+            dst[k] = UInt8(src[k] & UInt64(0xFF))
+    _ = len(words)
 
 
 struct _Tail(Movable):
@@ -1378,26 +1462,32 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     p, the bisection of NumPy's cumulative table (cumsum, divided by its last entry); without replace and p, the first
     draws of the stream's permutation of [0, pop) (a uniform sample in random order: shuffle=False gives the same, a
     speed hint NumPy makes no promise of order for); without replace with p, the exponential race (rs_weighted_key),
-    NumPy's successive weighted draw. An int a answers the indices (int64); an array a its entries along `axis`, as
-    float64 (NumPy keeps a's dtype: an integer array comes back as float64 here). WHY float64 (audit w530-t18a): the C
-    interface's array value is a float64 matrix (core/member_schema_types.mojo SCHEMA_VALUE_ARRAY), and the schema's
-    count_tail pack (core/member_schema.mojo `_array_pack`) writes its elements as float64 words with no element dtype,
-    so a's own dtype never reaches this member; the entries are taken as their 64-bit words, exact for every float64
-    and for every integer up to 2**53. Two limits from the same form: probabilities are resolved to float32's 2**-24
-    (the table's bisection takes one float32 uniform), and the sum-to-one test uses float32's atol
-    (RS_CHOICE_ATOL)."""
+    NumPy's successive weighted draw. An int a answers the indices (int64); an array a (of any rank) its entries along
+    `axis`, in a's OWN element type, as NumPy does (lane w560-array-params; audit w530-t18a's float64 answer came from
+    the C value carrying no element type): a's row sends its element type (its dtype word) and an integer or bool a's
+    elements as their int64 bits, so the gather moves a's words unchanged and `_choice_narrow` writes them in a's type
+    (int8 .. int64, uint8 .. uint64, bool, float32, float64); float16, bfloat16 and complex a are refused in words.
+    Probabilities are resolved to float32's 2**-24 (the table's bisection takes one float32 uniform); the sum-to-one
+    test takes NumPy's tolerance for p's element type (`_choice_atol`)."""
     var who = String("RandomStream.choice")
     var o = _begin(slot, call, who, "a")
-    var counts: List[Int] = [2, 5, 8]
+    var counts: List[Int] = [2, RS_O_CHOICE_RANK_A, 5, 8, RS_O_CHOICE_RANK_P]
     var tail = _Tail(o, counts)
     var a_form = Int(o.word(0, 0.0))
-    var a = _arg(o, tail, 0, False, 0.0, who, "a")
+    var a_words = List[UInt64]()
+    var a = _arg_typed(o, tail, 0, False, 0.0, who, "a", RS_O_CHOICE_RANK_A, RS_O_CHOICE_DTYPE_A, a_words)
+    var a_dtype = Int(o.word(RS_O_CHOICE_DTYPE_A, Float64(RS_DT_F64)))
+    if a_form == RS_FORM_ARRAY and _choice_bytes(a_dtype) == 0:
+        raise Error("TypeError: " + who + ": a of dtype " + _dtype_name(a_dtype) + " is not sampled here; give an "
+                    + "integer, bool, float32 or float64 array")
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 4, 5, dims)
     var p_given = Int(o.word(7, 0.0)) == RS_FORM_ARRAY
     var p = rs_scalar_arg(0.0)
+    var p_words = List[UInt64]()
     if p_given:
-        p = _arg(o, tail, 7, False, 0.0, who, "p")
+        p = _arg_typed(o, tail, 7, False, 0.0, who, "p", RS_O_CHOICE_RANK_P, RS_O_CHOICE_DTYPE_P, p_words)
+    var p_atol = _choice_atol(Int(o.word(RS_O_CHOICE_DTYPE_P, Float64(RS_DT_F64))))
     var replace = o.word(RS_O_CHOICE_REPLACE, 1.0) != 0.0
     var axis = Int(o.word(RS_O_CHOICE_AXIS, 0.0))
     var m = rs_count_of(dims, who) if sized else 1
@@ -1413,14 +1503,13 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
         var ax = axis + a.rank if axis < 0 else axis
         if ax < 0 or ax >= a.rank:
             raise Error("IndexError: tuple index out of range")
-        if a.rank == 1:
-            pop = a.cols
-        elif ax == 0:
-            pop = a.rows
-            inner = a.cols
-        else:
-            pop = a.cols
-            outer = a.rows
+        # (lane w560-array-params: any rank) the axes before `axis` are the outer blocks, those after it the inner
+        for k in range(a.rank):  # driver-loop: over a's rank (at most eight)
+            if k < ax:
+                outer *= a.extents[k]
+            elif k > ax:
+                inner *= a.extents[k]
+        pop = a.extents[ax]
         axis = ax
         if pop == 0 and m != 0:
             raise Error("ValueError: a cannot be empty unless no samples are taken")
@@ -1447,7 +1536,7 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
                 raise Error("ValueError: Probabilities are not non-negative")
             if p.values[k] > 0.0:
                 positive += 1
-        if abs(total - 1.0) > RS_CHOICE_ATOL:
+        if abs(total - 1.0) > p_atol:
             raise Error("ValueError: Probabilities do not sum to 1. See Notes section of docstring for more "
                         + "information.")
     if not replace:
@@ -1494,23 +1583,27 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     q.outi = Int(slot[].ints.unsafe_ptr())
     var shape = List[Int]()
     if is_array:
-        q.gather = List[UInt64](capacity=a.count())
-        for k in range(a.count()):  # driver-loop: over a's entries, once per call (their float64 bits)
-            q.gather.append(bitcast[DType.uint64](a.values[k]))
+        # a's words as the row sent them (an integer a's int64 bits, a float one's float64 bits), moved unchanged by
+        # the gather (lane w560-array-params: was each entry's float64 bits)
+        q.gather = a_words^
         q.outer = outer
         q.inner = inner
         q.pop = UInt64(pop)
         slot[].words64 = List[UInt64](unsafe_uninit_length=outer * m * inner)
         q.outw = Int(slot[].words64.unsafe_ptr())
-        if a.rank == 2 and axis == 1:
-            shape.append(a.rows)
+        # NumPy's a.take(idx, axis): a's axes before `axis`, the size's, then a's axes after it
+        for k in range(axis):  # driver-loop: over a's leading axes
+            shape.append(a.extents[k])
         for k in range(len(dims)):  # driver-loop: over the size's rank
             shape.append(dims[k])
-        if a.rank == 2 and axis == 0:
-            shape.append(a.cols)
+        for k in range(axis + 1, a.rank):  # driver-loop: over a's trailing axes
+            shape.append(a.extents[k])
     else:
         shape = dims.copy()
     slot[].choice_words = is_array
+    slot[].choice_dtype = a_dtype if is_array else RS_DT_F64
     if m > 0 and pop > 0:
         _rsd_run(q)
+    if is_array:
+        _choice_narrow(slot[].words64, a_dtype)
     _shape_of(slot[], shape)
