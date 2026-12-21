@@ -544,6 +544,134 @@ def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j
     y.unsafe_store(line * n_out + j, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
 
 
+# ---------------------------------------------------------------- convolve, correlate (scipy.signal; lane w530-t15)
+# ONE BODY for the N-d convolution of the public convolve / correlate (method 'direct') and cwt's numpy.convolve
+# (`_cwt_conv`, the 1-D line form, the same term in the same order). The full result of in1 (extents s1) and in2 (s2)
+# has extents s1 + s2 - 1; word k of it is
+#     sum over the kernel positions m with 0 <= m <= s2 - 1 and 0 <= k - m <= s1 - 1 of in1[k - m] g[m]
+# taken in g's C order ascending (`conv_term` from +0), g = in2 (convolve) or in2 reversed on every axis
+# (correlate: g[m] = in2[s2 - 1 - m], so correlate(a, b) is convolve(a, b reversed) word for word). A mode is a
+# window of the full result: per axis the output's extent and the full index of its first word (signal/fn_entry.mojo
+# `_conv_geometry`: full 0; same (s2 - 1) // 2; valid min(s1, s2) - 1). THE GEOMETRY (Int64 words, made once per call):
+#   [0] r (0 .. 8), [1 ..] s1, [1 + r ..] s2, [1 + 2 r ..] the output's extents, [1 + 3 r ..] the starts,
+#   [1 + 4 r ..] the FFT method's padded extents f (method 'fft' only)
+# METHOD 'fft' (scipy.signal.fftconvolve's sequence over the FFT family's passes, x_fft/fft_body.mojo): both inputs
+# zero-padded to f (each extent the smallest 2^a 3^b 5^c >= s1 + s2 - 1), the real pass along the last axis then the
+# complex passes along the others, the spectra multiplied word by word (`fftconv_mul_point`), the inverse passes (the
+# last one complex-to-real, times 1 / prod(f)), the window of the mode cut out (`fftconv_crop_point`, rounded half to
+# even when both inputs were integers, as SciPy rounds). Its words differ from 'direct' in rounding only, and are the
+# same on every column.
+
+#: The largest rank of a convolution (the C interface's array rank bound).
+comptime CONV_RANK_MAX = 8
+comptime SigLPtr = MutPointer[Int64, MutAnyOrigin]
+
+
+@always_inline
+def conv_term(acc: Float32, xv: Float32, gv: Float32) -> Float32:
+    """One term of a convolution sum: acc + x g, the product pinned, both flushed."""
+    return ftz(acc + sig_mul(xv, gv))
+
+
+@always_inline
+def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
+    """Output word o (C order over the output's extents) of the convolution of the module note: the kernel positions
+    that meet a sample, ascending in g's C order, from +0. Rank 0 is the product a[0] k[0]."""
+    var r = Int(g.unsafe_load(0))
+    var lo = Array[Int, CONV_RANK_MAX](fill=0)
+    var hi = Array[Int, CONV_RANK_MAX](fill=0)
+    var full = Array[Int, CONV_RANK_MAX](fill=0)
+    var m = Array[Int, CONV_RANK_MAX](fill=0)
+    var rest = o
+    var d = r - 1
+    while d >= 0:  # driver-loop: over the axes (at most 8), the last one fastest
+        var od = Int(g.unsafe_load(1 + 2 * r + d))
+        var q = rest % od
+        rest = rest // od
+        var kd = q + Int(g.unsafe_load(1 + 3 * r + d))
+        var s1 = Int(g.unsafe_load(1 + d))
+        var s2 = Int(g.unsafe_load(1 + r + d))
+        lo[d] = max(0, kd - s1 + 1)
+        hi[d] = min(s2 - 1, kd)
+        if lo[d] > hi[d]:
+            return Float32(0)
+        full[d] = kd
+        m[d] = lo[d]
+        d -= 1
+    var acc = Float32(0)
+    while True:  # the kernel positions of the box, g's C order ascending
+        var ia = 0
+        var ik = 0
+        var sa = 1
+        var sk = 1
+        var e = r - 1
+        while e >= 0:  # driver-loop: over the axes (at most 8)
+            var s1 = Int(g.unsafe_load(1 + e))
+            var s2 = Int(g.unsafe_load(1 + r + e))
+            ia += (full[e] - m[e]) * sa
+            ik += ((s2 - 1 - m[e]) if flip else m[e]) * sk
+            sa *= s1
+            sk *= s2
+            e -= 1
+        acc = conv_term(acc, ftz(a.unsafe_load(ia)), ftz(k.unsafe_load(ik)))
+        var c = r - 1
+        while c >= 0:  # the odometer's carry, last axis fastest
+            m[c] += 1
+            if m[c] <= hi[c]:
+                break
+            m[c] = lo[c]
+            c -= 1
+        if c < 0:
+            break
+    return acc
+
+
+@always_inline
+def fftconv_mul_point(sa: SigPtr, sb: SigPtr, dst: SigPtr, i: Int):
+    """Spectrum word i of fftconvolve: (ar + i ai)(br + i bi) = (ar br - ai bi) + i (ar bi + ai br), every product
+    pinned."""
+    var ar = ftz(sa.unsafe_load(2 * i))
+    var ai = ftz(sa.unsafe_load(2 * i + 1))
+    var br = ftz(sb.unsafe_load(2 * i))
+    var bi = ftz(sb.unsafe_load(2 * i + 1))
+    dst.unsafe_store(2 * i, ftz(sig_mul(ar, br) - sig_mul(ai, bi)))
+    dst.unsafe_store(2 * i + 1, ftz(sig_mul(ar, bi) + sig_mul(ai, br)))
+
+
+@always_inline
+def round_half_even(v: Float32) -> Float32:
+    """numpy.round of a float32: the nearest integer, a tie to the even one (|v| >= 2^23 is already an integer)."""
+    var av = v if v >= Float32(0) else -v
+    if not (av < Float32(8388608)):
+        return v
+    var f = Float32(Int(av))  # av < 2^23: the integer part, exact
+    var rem = ftz(av - f)
+    var r = f
+    if rem > Float32(0.5) or (rem == Float32(0.5) and (Int(f) & 1) == 1):
+        r = ftz(f + Float32(1))
+    return r if v >= Float32(0) else -r
+
+
+@always_inline
+def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, rounded: Bool, o: Int):
+    """Output word o of fftconvolve's mode: the full result's word at the output's position plus the starts, read in
+    the padded array of extents f (C order); rounded half to even when `rounded`."""
+    var r = Int(g.unsafe_load(0))
+    var rest = o
+    var at = 0
+    var stride = 1
+    var d = r - 1
+    while d >= 0:  # driver-loop: over the axes (at most 8), the last one fastest
+        var od = Int(g.unsafe_load(1 + 2 * r + d))
+        var q = rest % od
+        rest = rest // od
+        at += (q + Int(g.unsafe_load(1 + 3 * r + d))) * stride
+        stride *= Int(g.unsafe_load(1 + 4 * r + d))
+        d -= 1
+    var v = ftz(src.unsafe_load(at))
+    dst.unsafe_store(o, round_half_even(v) if rounded else v)
+
+
 # ---------------------------------------------------------------- wavelets (pywt's dwt / idwt / cwt)
 
 comptime SIG_EXT_ZERO = 0
@@ -624,12 +752,13 @@ def idwt_point(ca: SigPtr, cd: SigPtr, rlo: SigPtr, rhi: SigPtr, flen: Int, line
 
 @always_inline
 def _cwt_conv(x: SigPtr, f: SigPtr, m_len: Int, line: Int, m: Int, n: Int, inner: Int) -> Float32:
-    """numpy.convolve(x, f) at m: sum_k x_{m-k} f_k over the overlap, k ascending."""
+    """numpy.convolve(x, f) at m: sum_k x_{m-k} f_k over the overlap, k ascending: `conv_term` in the order of
+    `conv_point` (the public convolve's 1-D words; lane w530-t15 folded the copy of its term that lived here)."""
     var acc = Float32(0)
     var k_lo = max(0, m - n + 1)
     var k_hi = min(m_len - 1, m)
     for k in range(k_lo, k_hi + 1):  # the overlap, ascending
-        acc = ftz(acc + sig_mul(sig_x(x, line, m - k, n, inner), ftz(f.unsafe_load(k))))
+        acc = conv_term(acc, sig_x(x, line, m - k, n, inner), ftz(f.unsafe_load(k)))
     return acc
 
 
