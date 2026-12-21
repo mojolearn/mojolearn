@@ -13,7 +13,6 @@
       "dims": {"n": null, "p": {"int": 2}, "r": null, "two": null},
       "dim_params": {"r": {"int": 5, "fallback": null}, "two": {"int": 24, "fallback": null}},
       "fixed": [{"int": 24, "value": 2}],
-      "texts": [{"param": "statistic", "address": 12, "length": {"int": 28}}],
       "aux_counts": [{"address": 13, "count": {"int": 29}}],
       "arrays": [
         {"name": "data", "role": "data", "list": true, "same_rows": false, "min_items": 1, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn bootstrap: each sample in data must be 1-D (a sample of more dimensions is not batched along axis here: give each 1-D sample), got {got}-D", "doc": "A sequence of samples, each a 1-D array of at least two observations: one sample for 'mean', 'std', 'quantile' and 'trimmed_mean'; two for 'pearson' (paired=True, the same length) and 'diff_means' (paired or not). Non-finite values are refused."},
@@ -57,7 +56,6 @@
       "result_object": true, "result_class": {"name": "PermutationTestResult"},
       "dims": {"n": null, "r": null},
       "dim_params": {"r": {"int": 5, "fallback": null}},
-      "texts": [{"param": "statistic", "address": 12, "length": {"int": 28}}],
       "aux_counts": [{"address": 13, "count": {"int": 29}}],
       "arrays": [
         {"name": "data", "role": "data", "list": true, "same_rows": false, "min_items": 1, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn permutation_test: each sample in data must be 1-D (a sample of more dimensions is not batched along axis here: give each 1-D sample), got {got}-D", "doc": "A sequence of samples, each a 1-D array: two for permutation_type='independent'; one ('mean', the sign flip) or two of the same length ('diff_means') for 'samples'. Non-finite values are refused."}
