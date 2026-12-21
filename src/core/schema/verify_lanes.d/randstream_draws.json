@@ -75,11 +75,5 @@
    "expect": {"values": [5, 6, 7, 8], "atol": 0}},
   {"lane": "identity.random-stream-draws.size-3d-refused", "profile": "identity", "note": "lane w560-array-params: uniform(size=a float array of shape (1, 1, 2)): size's row reads a list, not a shape (no rank_word), so an array of three dimensions is refused in the admission's words (core/member_schema.mojo `_rank_refused`); before, it was read as the list (2, 3) without a word", "estimator": "RandomStream", "construct": {"seed": 0}, "fit": false,
    "call": {"method": "uniform", "keywords": {"size": {"array": [[[2.0, 3.0]]]}}, "input": "none"},
-   "expect_refusal": "size must have 1 or 2 dimensions, got 3"},
-  {"lane": "identity.random-stream-draws.choice-axis-str-refused", "profile": "identity", "note": "lane w560-array-params: choice([1.0, 2.0], axis='0'): NumPy's a.shape[axis] refuses a str (was parsed as 0)", "estimator": "RandomStream", "construct": {"seed": 0}, "fit": false,
-   "call": {"method": "choice", "keywords": {"a": [1.0, 2.0], "axis": "0"}, "input": "none"},
-   "expect_refusal": "tuple indices must be integers or slices, not str"},
-  {"lane": "identity.random-stream-draws.mvn-tol-str-refused", "profile": "identity", "note": "lane w560-array-params: multivariate_normal([0.0], [[1.0]], tol='1e-8'): NumPy's allclose refuses a str tol (was parsed as 1e-8)", "estimator": "RandomStream", "construct": {"seed": 0}, "fit": false,
-   "call": {"method": "multivariate_normal", "keywords": {"mean": [0.0], "cov": {"array": [[1.0]]}, "tol": "1e-8"}, "input": "none"},
-   "expect_refusal": "did not contain a loop with signature matching types"}
+   "expect_refusal": "size must have 1 or 2 dimensions, got 3"}
  ]}

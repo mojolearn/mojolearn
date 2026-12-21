@@ -30,6 +30,22 @@
    "calls": [
      {"method": "uniform", "values": [{"key": "size", "kind": "array", "tuple": [2.0, 3.0], "cols": 0, "shape": [1, 1, 2], "dtype": "F64"}],
       "refusal": {"contains": "size must have 1 or 2 dimensions, got 3"}}
+   ]},
+  {"name": "w560_choice_axis_str_refused",
+   "fixture": "RandomStream(0).choice([1.0, 2.0], axis='0'): NumPy's a.shape[axis] refuses a str, 'tuple indices must be integers or slices, not str' (before: the str was parsed as 0 and the call answered)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "choice", "values": [{"key": "a", "kind": "numbers", "tuple": [1.0, 2.0]}, {"key": "axis", "kind": "str", "text": "0"}],
+      "refusal": {"text": "TypeError: tuple indices must be integers or slices, not str"}}
+   ]},
+  {"name": "w560_mvn_tol_str_refused",
+   "fixture": "RandomStream(0).multivariate_normal([0.0], [[1.0]], tol='1e-8'): NumPy's allclose(rtol=tol, atol=tol) multiplies by the str and refuses it in NumPy 2's ufunc words (before: the str was parsed as 1e-8)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "multivariate_normal", "values": [{"key": "mean", "kind": "numbers", "tuple": [0.0]},
+                                                  {"key": "cov", "kind": "array", "tuple": [1.0], "cols": 1},
+                                                  {"key": "tol", "kind": "str", "text": "1e-8"}],
+      "refusal": {"contains": "did not contain a loop with signature matching types"}}
    ]}
  ]
 }
