@@ -752,6 +752,12 @@ def randstream_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
 # per call the option words read once, one pass over each parameter's elements (the checks, the float32 rounding and
 # the hoisted consts, on the host cores where a parameter can be large), the output buffer, one RsDraw; nothing per
 # element here.
+# RANK (audit w530-t18a): a parameter array is a scalar, a vector or a matrix because the C interface's array value is
+# one: its count and columns words are all that reach this member. An array of three or more dimensions is NOT
+# refused here, because nothing of its rank arrives: capi/mojolearn_core_capi.mojo `_strided_value` takes a float array
+# of rank 3 .. 8 as the matrix (its first axis, the rest flattened), the X_STEPS form the forecasters read. Refusing
+# it in NumPy's terms needs that rank carried to the member (a word of the value the packer writes beside cols_word):
+# a change of the shared core named in the audit's report, not made in this family.
 
 comptime RS_Q_BETA = 13
 comptime RS_Q_BINOMIAL = 14
