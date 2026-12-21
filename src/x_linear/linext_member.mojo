@@ -188,7 +188,7 @@ def _new(call: _Call) raises:
             if not (v >= 0.0 and v <= 1.0):
                 raise Error("ValueError: The 'l1_ratio' parameter of " + name
                     + " must be a float in the range [0.0, 1.0] or an array-like. Got " + String(v) + " instead.")
-            if v == 0.0:
+            if v == 0.0 and source[9] == 0.0:
                 # scikit-learn's _alpha_grid: alpha_max divides by l1_ratio
                 raise Error("ValueError: Automatic alpha grid generation is not supported for l1_ratio=0. Please "
                     + "supply a grid by providing your estimator with the appropriate `alphas=` argument.")
@@ -270,10 +270,14 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
         var steps = Int(w[2])
         if steps < 0:
             steps = min(max(Int(Float64(d) * 0.1), 5), d)  # scikit-learn's max_iter None
-        steps = min(steps, d)
+        if steps == 0:
+            # scikit-learn: orthogonal_mp(n_nonzero_coefs=max_iter) of each fold refuses no atom
+            raise Error("ValueError: The number of atoms must be positive")
+        if steps > d:
+            raise Error("ValueError: The number of atoms cannot be more than the number of features")
         var folds = 0
         var roles = _folds_of(call, w[3], n, estimator, folds)
-        return omp_cv_on(col, n, d, w[1] != 0.0, folds, roles, max(steps, 1))
+        return omp_cv_on(col, n, d, w[1] != 0.0, folds, roles, steps)
     if kind == LX_KIND_MTEN or kind == LX_KIND_MTLASSO:
         return mt_fit_on(col, n, d, tn, w[3] != 0.0, w[1], w[2], Int(w[4]), w[5])
     if kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV:
