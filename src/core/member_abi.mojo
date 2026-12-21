@@ -771,6 +771,10 @@ comptime MEMBER_X_COO = 288230376151711744
 #: (filter, step): KalmanFilter's (n_filters, T, n, n)). Above it the rule is unchanged (> 0 rank 3, 0 rank 2, -1 rank
 #: 1, -2 rank 0)
 comptime MEMBER_STEPS_RANK4_BASE = -3
+#: task T10 (2026-12-22): a rank-4 field whose trailing axes are NOT square (a filter's gains per (filter, step):
+#: KalmanFilter's (n_filters, T, n, m)) says its third axis a too: steps = MEMBER_STEPS_RANK4_BASE - (T + a *
+#: MEMBER_STEPS_RANK4_SPAN), the field (rows, T, a, cols / (T a)); a = 0 is the square form above, unchanged
+comptime MEMBER_STEPS_RANK4_SPAN = 16777216
 
 
 @always_inline
