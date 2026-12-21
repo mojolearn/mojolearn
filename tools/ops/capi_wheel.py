@@ -112,7 +112,7 @@ CONSOLE_SCRIPTS = "[console_scripts]\nmojolearn = mojolearn_diagnostics:main\n"
 # the package's data files (mojolearn/models/: the three pretrained networks the public verify runs, each with its
 # notice; lane w526, 2026-12-21: MobileNet V3 Small, about 10.4 MB, and BERT-Tiny, about 18 MB, beside MNIST-12,
 # 26 KB). ONE COPY of each: in the wheel that carries the package's files only (mojolearn-core on Linux, which every
-# vendor wheel requires, so a vendor install has them; mojolearn on macOS; a vendor wheel carrying one is refused below),
+# vendor wheel requires, so a vendor install has them; mojolearn on macOS; a vendor wheel carrying one is refused),
 # read by the core at run time from the directory the Python adapter hands it (MOJOLEARN_MODELS_DIR, set to
 # mojolearn/models at load: python_capi/mojolearn_capi/_runtime.py `_load`; a GPU set unpacked into a cache directory
 # has no models beside it), else <lib>/../models (core/verify_scratch.mojo `verify_models_path`), never compiled into a
