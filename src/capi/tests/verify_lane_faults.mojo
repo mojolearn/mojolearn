@@ -82,20 +82,19 @@ def test_devices_fits() raises:
     # not apply and the ordinary fit runs), so the arms of the drivers' code say `# column: gpu`; the two forecasters'
     # lanes run on the CPU column too (their ordinary fits there: coverage-c-hw-fit-last-point's lane)
     # (lane w520-d2a: the fit-only lanes of SVC, GaussianProcessRegressor, GaussianMixture, Cholesky, ARIMA and
-    # ExponentialSmoothing were folded into the lane that makes the same fit before its digested call; those lanes are
-    # named here. The weighted binary LogisticRegression and the nested Pipeline lane joined)
+    # ExponentialSmoothing are riders of the lane that makes the same fit; selected by name, a rider runs whole, as the
+    # lane it is. The weighted binary LogisticRegression and the nested Pipeline lane joined)
     comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-        _matched(String("distributed.driver_arima_predict"))
-        _matched(String("distributed.driver_exponential_smoothing_forecast"))
+        _matched(String("distributed.driver_arima_fit"))
+        _matched(String("distributed.driver_exponential_smoothing_fit"))
     else:
         var names: List[String] = [
             "distributed.driver_logistic", "distributed.driver_logistic_binary", "distributed.driver_gram_ridge",
             "distributed.driver_gram_tsvd", "distributed.driver_tsqr_ols", "distributed.driver_kmeans",
-            "distributed.driver_coordinate_descent", "distributed.driver_svm_predict",
-            "distributed.driver_gaussian_process_predict", "distributed.driver_dbscan",
-            "distributed.driver_gaussian_mixture_predict", "distributed.driver_hdbscan",
-            "distributed.driver_cholesky_solve", "distributed.driver_kernel_ridge", "distributed.driver_arima_predict",
-            "distributed.driver_exponential_smoothing_forecast", "distributed.driver_nested_pipeline"]
+            "distributed.driver_coordinate_descent", "distributed.driver_svm", "distributed.driver_gaussian_process",
+            "distributed.driver_dbscan", "distributed.driver_gaussian_mixture", "distributed.driver_hdbscan",
+            "distributed.driver_cholesky", "distributed.driver_kernel_ridge", "distributed.driver_arima_fit",
+            "distributed.driver_exponential_smoothing_fit", "distributed.driver_nested_pipeline"]
         for i in range(len(names)):  # small-loop(the seventeen lanes, one run each)
             _matched(names[i])
 

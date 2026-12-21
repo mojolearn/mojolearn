@@ -939,15 +939,14 @@ checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_csr_starts.patc
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_twin_busy.patch
 # faults-p1b2-cut: parallel/parallel_drive.mojo par_cut ends the last range one unit early; fit_gaussian_process_classifier's
 # class ranges (its last binary fit is never made). Check: "par_cut(., 5, 2)". C smoke: none since lane w520-d2 deleted
-# the function's case file (the verify lane distributed.driver_gpc_predict, whose fit is three classes over the devices
-# (lane w520-d2a folded the fit-only lane distributed.driver_gpc into it), catches it on a GPU library: the join lacks a
-# fit, the import refuses or the probabilities move).
+# the function's case file (the verify lane distributed.driver_gpc, three classes over the devices, a rider of
+# distributed.driver_gpc_predict's one fit since lane w520-d2a, catches it on a GPU library: the join lacks a fit, the
+# import refuses or the digest moves).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_cut.patch
 # faults-p1b2-halves: parallel/parallel_drive.mojo par_halves puts a range's second half one word early; fit_arima's series
 # join over several devices (fx_, retcode_, bic_). Check: "par_halves([1, 2 | 10, 20] then [3 | 30])". C smoke: none on
-# one device (the join runs over several devices only: the verify lanes distributed.driver_arima_predict and
-# _arima_forecast, whose fits are the series split, under the multi-driver check's two ranks; lane w520-d2a folded the
-# fit-only lane distributed.driver_arima_fit into them).
+# one device (the join runs over several devices only: the verify lane distributed.driver_arima_fit, a rider of
+# distributed.driver_arima_predict's one fit since lane w520-d2a, under the multi-driver check's two ranks).
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_halves.patch
 
 # ---- nn-graph (lane nn-graph, 2026-12-07): GCNConv, SAGEConv, MoEBlock, Embedding in core (C library family 64 kinds 12/13/15/16)
@@ -1398,18 +1397,17 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	#
 # estimators' `devices`; rebased by lane w520-d2a): parallel/parallel_devices_entry.mojo:238 `_plain_fit` reads X one
 # row short (the supervised fits then refuse the y length, the others fit fewer rows); every cooperative fit through
 # the drivers' entry, one device or several: the lanes distributed.driver_logistic, _logistic_binary, _gram_ridge,
-# _gram_tsvd, _tsqr_ols, _kmeans, _coordinate_descent, _svm_predict, _gaussian_process_predict, _dbscan,
-# _gaussian_mixture_predict, _hdbscan, _cholesky_solve, _kernel_ridge, _nested_pipeline (a GPU library only: the CPU
-# library runs the ordinary fit)
+# _gram_tsvd, _tsqr_ols, _kmeans, _coordinate_descent, _svm, _gaussian_process, _dbscan, _gaussian_mixture, _hdbscan,
+# _cholesky, _kernel_ridge, _nested_pipeline (a GPU library only: the CPU library runs the ordinary fit)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_parallel_x_last_row.patch	# column: gpu
 # coverage-c-arima-series-short (re-aimed by lane w520-d2; rebased by lane w520-d2a): parallel/parallel_devices_shard.mojo:750
-# ARIMA's series split reads every series one observation short; distributed.driver_arima_predict and
-# _arima_forecast, whose fits are that split (a GPU library only)
+# ARIMA's series split reads every series one observation short; distributed.driver_arima_fit (a rider of
+# distributed.driver_arima_predict's one fit; a GPU library only)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_arima_series_short.patch	# column: gpu
 # coverage-c-hw-fit-last-point: holtwinters/tsa_hw_run.mojo:57 the Holt-Winters fit without each series' last point;
-# ExponentialSmoothing.fit (lane distributed.driver_exponential_smoothing_forecast: its ordinary fit and forecast on the
-# CPU column; lane w520-d2a folded the fit-only lane distributed.driver_exponential_smoothing_fit, which was
-# parallel_classical.fit_exponential_smoothing's lane, into it)
+# ExponentialSmoothing.fit (lane distributed.driver_exponential_smoothing_fit: its ordinary fit on the CPU column, a
+# rider of distributed.driver_exponential_smoothing_forecast's one fit since lane w520-d2a; was
+# parallel_classical.fit_exponential_smoothing's lane)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_hw_fit_last_point.patch	# column: cpu
 # coverage-c-require-identical-inverted: gemm/linalg_fn_entry.mojo:546 the identical build refuses; linalg.require_identical
 capi/tests/verify_lane_faults.mojo	gemm/sabotage/c_require_identical_inverted.patch	# column: cpu

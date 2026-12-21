@@ -272,7 +272,8 @@ def test_every_split_row_four_names_has_a_lane_over_it():
     riders = [d["lane"] for d in forest["digests"]]
     assert riders == ["distributed.driver_isolation_forest_score"]
     assert forest["digests"][0]["call"]["method"] == "score_samples"
-    # (lane w520-d2a, item 6) no lane here repeats another's fit with the same inputs before its digested call
+    # (lane w520-d2a, item 6) no lane here repeats another's fit with the same inputs before its digested call: a
+    # second digest of one fit is a rider of the lane that makes it
     fits = {}
     for name, lane in lanes.items():
         if "calls" not in lane or "estimator" not in lane:
@@ -288,10 +289,19 @@ def test_every_split_row_four_names_has_a_lane_over_it():
             # a lane whose one call is the digested fit would repeat the fit another lane makes before its call
             fit_only = [n for n in names if len(lanes[n]["calls"]) == 1]
             assert not fit_only, names
-    for gone in ("distributed.driver_svm", "distributed.driver_gaussian_process", "distributed.driver_gaussian_mixture",
-                 "distributed.driver_cholesky", "distributed.driver_gpc", "distributed.driver_arima_fit",
-                 "distributed.driver_exponential_smoothing_fit"):
-        assert gone not in lanes, gone
+    # the seven fitted-state digests of the deleted fit-only tests ride the one fit of the test that makes it (lane
+    # w520-d2a: a multi-call owner's rider, "digest_call" 0, under its old name)
+    riders = {d["lane"]: (owner, d) for owner, lane in lanes.items() for d in lane.get("digests") or []}
+    for rider, owner in (("distributed.driver_svm", "distributed.driver_svm_predict"),
+                         ("distributed.driver_gaussian_process", "distributed.driver_gaussian_process_predict"),
+                         ("distributed.driver_gaussian_mixture", "distributed.driver_gaussian_mixture_predict"),
+                         ("distributed.driver_cholesky", "distributed.driver_cholesky_solve"),
+                         ("distributed.driver_gpc", "distributed.driver_gpc_predict"),
+                         ("distributed.driver_arima_fit", "distributed.driver_arima_predict"),
+                         ("distributed.driver_exponential_smoothing_fit",
+                          "distributed.driver_exponential_smoothing_forecast")):
+        assert rider not in lanes and riders[rider][0] == owner, rider
+        assert riders[rider][1]["digest_call"] == 0 and lanes[owner]["calls"][0]["method"] == "fit", rider
     # the nested estimator's devices: a Pipeline step (item 2)
     nested = lanes["distributed.driver_nested_pipeline"]
     assert nested["estimator"] == "Pipeline" and nested["make"][1]["construct"]["devices"] == [0]
