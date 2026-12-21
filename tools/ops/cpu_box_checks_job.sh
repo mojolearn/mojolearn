@@ -22,7 +22,7 @@
 # TIER `compile` (tools/cpu_central.sh check <sha> compile): the library units only, every unit's compiler log kept
 # (THE UNIT LOGS below), then STOP: no selection, no check program, no adapter, no verify smoke, no evidence-table
 # update. Its summary lists every failed unit with its first error. This is what a red integration branch gets.
-# SERIAL BY NATURE (AGENTS.md hard rule): one library unit is ONE compiler process at one thread (`mojo build -j 1`,
+# SERIAL BY NATURE (AGENTS.md hard rule): one library unit is ONE compiler process at one thread (`-j 1`,
 # AGENTS.md "One compiler thread per unit"); the units, the fast libraries and the check programs run side by side.
 # The tail of a library build is its longest unit alone (series 989 s, nnseq 669 s, stats 547 s in cpc1-0001) and is
 # filled by the check programs that do not wait on it and by the fast libraries' units (in `main` and `compile`).
@@ -631,7 +631,7 @@ keep_unit_logs() {
 }
 export -f keep_unit_logs
 # lib_units_built: the units the host library build of this job compiled (its `capi_split: <unit> rc=` lines)
-lib_units_built() { sed -n 's/^capi_split: \([a-z0-9_][a-z0-9_]*\)  *rc=-\{0,1\}[0-9].*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u; }
+lib_units_built() { awk '$1 == "capi_split:" && $2 ~ /^[a-z0-9_]+$/ && $3 ~ /^rc=-?[0-9]+$/ {print $2}' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u; }
 # stop_fast_units <reason>: STOPPED WHEN THE HOST LIBRARY IS RED (above FAST_STOPPED). Once per job: every queued fast
 # unit leaves the queue and every running one is stopped with every process under it (each process stopped before its
 # children are listed, so none forks a new one meanwhile; then all killed): its subshell writes no rc, the scheduler
@@ -674,7 +674,8 @@ stop_fast_units() {
 lib_red_scan() {
     local failed u mods tmp
     [ "$LIB_QUEUED" = 1 ] || return 0
-    failed=$(sed -n 's/^capi_split: \([a-z0-9_][a-z0-9_]*\)  *rc=\([1-9][0-9]*\|-[0-9][0-9]*\) .*/\1/p' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u | tr '\n' ' ')
+    # (awk, not sed: `\|` alternation is GNU sed only, and BSD sed read no failed unit: audit w590a)
+    failed=$(awk '$1 == "capi_split:" && $2 ~ /^[a-z0-9_]+$/ && $3 ~ /^rc=-?[0-9]+$/ && $3 != "rc=0" {print $2}' "$RES/logs/lib-cpu.log" 2> /dev/null | sort -u | tr '\n' ' ')
     if [ -z "$failed" ]; then
         [ "${1:-}" = end ] && [ ! -f "$LIB_RED_FILE" ] || return 0
         echo "the library (unit lib-cpu) did not build (rc ${2:-?}) before any unit failed (logs/lib-cpu.log)" > "$LIB_RED_FILE.tmp"
