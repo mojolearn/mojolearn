@@ -197,7 +197,7 @@ def _f_count_unit(b: Int, n: Int, dd: F32Ptr, ee: F32Ptr, plan: I32Ptr, vlh: Flo
     var lo = td_count_item(dd + b * n, ee + b * n, n, vlh, vll, k)
     var hi = td_count_item(dd + b * n, ee + b * n, n, vuh, vul, k)
     plan[b * TD_PLAN + 2] = Int32(lo)
-    plan[b * TD_PLAN + 3] = Int32(hi - lo)
+    plan[b * TD_PLAN + 3] = Int32(max(hi - lo, 0))  # (audit w530-t8a: a rounded count is never negative)
 
 
 @always_inline
@@ -284,7 +284,7 @@ def _d_count_unit(b: Int, n: Int, d: T64W, e: T64W, plan: I32Ptr, vl: UInt64, vu
     var lo = t64_sturm(d + b * n, e + b * n, n, t64_ldexp(vl, k), pv)
     var hi = t64_sturm(d + b * n, e + b * n, n, t64_ldexp(vu, k), pv)
     plan[b * TD_PLAN + 2] = Int32(lo)
-    plan[b * TD_PLAN + 3] = Int32(hi - lo)
+    plan[b * TD_PLAN + 3] = Int32(max(hi - lo, 0))  # (audit w530-t8a: a rounded count is never negative)
 
 
 @always_inline
