@@ -642,7 +642,14 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_cross_val_score`: the carrier over the tool's cv, its one table's test scores. With `devices` given on a
     GPU library: the folds spread over the devices (`_cross_val_score_devices`, lane w520-d2)."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if a[_A_DEVICES] != 0 and q[_I_DEVICES] > 0:
+        if a[_A_DEVICES] != 0 and q[_I_DEVICES] == 1:
+            # lane w520-d2a (ONE DEVICE, core/member_devices.mojo `_one_device`): one device is the ordinary call
+            # below, instruction for instruction (no fold driver). Device 0 only: another single device is refused
+            var one = _F64P(unsafe_from_address=a[_A_DEVICES])[0]
+            if one != 0.0:
+                raise Error("ValueError: devices=[" + String(Int(one)) + "] names one device other than 0; one "
+                    + "device runs on device 0: pass devices=None (or [0]), or list several devices")
+        elif a[_A_DEVICES] != 0 and q[_I_DEVICES] > 1:
             if max(q[25], 1) != 1:
                 # lane w520-d2a (item 4): the fold driver gathers one target column per row; a y of several columns
                 # ran on one device while the caller named several. Refused in words

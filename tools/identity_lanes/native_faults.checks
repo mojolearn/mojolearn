@@ -1396,7 +1396,8 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	#
 # coverage-c-parallel-x-last-row (re-aimed by lane w520-d2, 2026-12-20: the parallel_classical functions became the
 # estimators' `devices`; rebased by lane w520-d2a): parallel/parallel_devices_entry.mojo:238 `_plain_fit` reads X one
 # row short (the supervised fits then refuse the y length, the others fit fewer rows); every cooperative fit through
-# the drivers' entry, one device or several: the lanes distributed.driver_logistic, _logistic_binary, _gram_ridge,
+# the drivers' entry (two devices or more: each lane's multi-driver check, whose two-rank run then differs from the
+# one-device run, which takes the ordinary path since lane w520-d2a): the lanes distributed.driver_logistic, _logistic_binary, _gram_ridge,
 # _gram_tsvd, _tsqr_ols, _kmeans, _coordinate_descent, _svm, _gaussian_process, _dbscan, _gaussian_mixture, _hdbscan,
 # _cholesky, _kernel_ridge, _nested_pipeline (a GPU library only: the CPU library runs the ordinary fit)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_parallel_x_last_row.patch	# column: gpu

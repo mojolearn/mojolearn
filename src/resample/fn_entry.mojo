@@ -544,6 +544,13 @@ def _devices_enter(words: Int, count: Int) raises -> Bool:
             # (0,), or device 0 once per rank on the thread of the verify's multi-driver check
             if not plan_one_gpu_admits(devices):
                 raise Error(PLAN_VENDOR_REFUSAL)
+        if len(devices) == 1:
+            # lane w520-d2a (ONE DEVICE, core/member_devices.mojo `_one_device`): one device binds no plan; the run is
+            # the devices=None run, instruction for instruction. Device 0 only: another single device is refused
+            if devices[0] != 0:
+                raise Error("ValueError: devices=[" + String(devices[0]) + "] names one device other than 0; one "
+                    + "device runs on device 0: pass devices=None (or [0]), or list several devices")
+            return False
         device_plan_enter(devices, DEVICE_PLAN_WORKER)
         return True
 

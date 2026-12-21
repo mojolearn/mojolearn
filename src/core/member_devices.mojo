@@ -19,6 +19,11 @@ set_params) and when set_params changes them (core/member_host_params.mojo), int
 load and one compare, no scan, no string compare. (The w520-d2 form scanned the named values with a string compare per
 value on EVERY call, predict in a loop included.)
 
+ONE DEVICE (`_one_device`): a list of one device, 0, resolves to no `devices`: the ordinary path, the same instructions
+as devices=None, so its answer is the devices=None answer by construction; another single device is refused in words.
+Only two devices or more reach the drivers (and the verify's multi-driver check, which rewrites a test's [0] to two
+ranks, is what runs them against the one-device digest).
+
 WHICH `devices`. Only a class whose `devices` param is an int list that packs nothing (SCHEMA_INT_LIST, SCHEMA_PACK_NONE)
 has the drivers' `devices`. The classes that already had a `devices` of their own read it themselves and are not
 routed: the neural sessions (an ignored param), cross_vendor's trainer (a hook packing word 10), the Parallel* /
@@ -247,7 +252,8 @@ def member_devices_resolve(mut record: MemberSchemaRecord) raises:
     if member_devices_class(record.index):
         own = _given_words(record.keys, record.values)
     if len(record.nested_index) == 0:
-        record.devices = own^
+        if not _one_device(own, record.name):  # (one device: the ordinary path, `_one_device`)
+            record.devices = own^
         return
     var found = List[Float64]()
     var found_name = String("")
@@ -272,11 +278,27 @@ def member_devices_resolve(mut record: MemberSchemaRecord) raises:
         if len(found) > 0 and not _same(own, found):
             raise Error("ValueError: " + record.name + "(devices=" + _listed(own) + "): its nested " + found_name
                 + " names devices=" + _listed(found) + "; give both the same devices, or one of them None")
-        record.devices = own^
+        if not _one_device(own, record.name):
+            record.devices = own^
         return
-    if len(found) > 0:
+    if len(found) > 0 and not _one_device(found, record.name):
         record.devices = found^
         record.devices_nested = True
+
+
+def _one_device(words: List[Float64], holder: String) raises -> Bool:
+    """ONE DEVICE (lane w520-d2a): a list of one device is not a placement over devices: the record keeps no `devices`,
+    so every fit and call of the state takes the ORDINARY path, the same instructions as devices=None (no drivers'
+    entry, no plan bound), and its answer is the devices=None answer by construction. That device is the library's
+    own, 0; another single device is refused in words rather than ignored (the ordinary path runs on device 0).
+    True for a list of one device; False for several (or none)."""
+    if len(words) != 1:
+        return False
+    if words[0] != 0.0:
+        raise Error("ValueError: " + holder + ": devices=" + _listed(words) + " names one device other than 0; one "
+            + "device runs the ordinary fit on device 0: pass devices=None (or [0]), or list several devices to "
+            + "spread the work over them")
+    return True
 
 
 # ---- the entry

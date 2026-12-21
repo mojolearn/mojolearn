@@ -24,7 +24,8 @@ labels = model.predict(X_test)
 svc = mojolearn.SVC(kernel="rbf", devices=[0, 1, 2, 3]).fit(X, y)
 ```
 
-- `devices=None`, the default, runs on one GPU. A list of one GPU runs the ordinary fit on that GPU.
+- `devices=None`, the default, runs on one GPU. `devices=[0]` is the same call as `devices=None`; another single
+  device is refused.
 - A CPU-only install does not read `devices`: the ordinary fit runs.
 - `set_params(devices=[0, 1])` on a fitted model applies at once: its next `predict`, `transform` or `score` runs
   on the new devices, and the fit is kept.

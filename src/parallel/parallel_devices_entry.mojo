@@ -33,9 +33,10 @@ its ordinary call, on one device):
     RBFSampler's transform, the scalers' transform and inverse_transform and the classifier's predict / predict_proba
     (row blocks), the forecasters' fits over several series and their predict / forecast (series ranges).
 
-ONE DEVICE (lane w520-d2a, item 8): a list of one device runs the estimator's own fit or call with that one device's
-plan bound (core/device_plan.mojo: the owner loops read one rank, on that device), with no shard driver, no copy and
-no mode refusal: the ordinary path, on the device named. THE NESTED PLAN (item 2): a meta-estimator whose nested
+ONE DEVICE (lane w520-d2a, item 8) never reaches this entry: a list of one device (device 0) resolves to no `devices`
+(core/member_devices.mojo `_one_device`), so the estimator's fit and calls take the ordinary path, the same
+instructions as devices=None, no plan bound: the same answer by construction. Every request here has two devices or
+more. THE NESTED PLAN (item 2): a meta-estimator whose nested
 estimators named devices (core/member_devices.mojo `devices_nested`) runs its own fit and calls with their plan bound,
 so every nested fit and call it makes on its thread reads it.
 
@@ -563,12 +564,10 @@ def parallel_devices_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         var form = _IP(unsafe_from_address=pp)[0]
         var entry = MemberStatePtr(unsafe_from_address=r[].state)
         var devices = _devices(entry[].record.devices)
-        ref name = entry[].record.name
-        if len(devices) == 1 or entry[].record.devices_nested:
-            # ONE DEVICE: the ordinary path with that device's plan bound; THE NESTED PLAN: the meta-estimator's own
-            # path with its nested estimators' plan bound (module note)
-            var families = _nested_families(entry) if entry[].record.devices_nested else _one_device_families(name)
-            _coop(entry, r, form, devices, families, not entry[].record.devices_nested and _member_reads_devices(name))
+        if entry[].record.devices_nested:
+            # THE NESTED PLAN: the meta-estimator's own path with its nested estimators' plan bound (module note). (ONE
+            # DEVICE never reaches this entry: core/member_devices.mojo `_one_device` resolves it to no devices)
+            _coop(entry, r, form, devices, _nested_families(entry), False)
         elif form == MEMBER_DEVICES_FIT:
             _fit(entry, r, devices)
         elif form == MEMBER_DEVICES_FIT_RESULT:
