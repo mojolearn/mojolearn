@@ -45,6 +45,9 @@ comptime LINKAGE_METRIC_EUCLIDEAN = -1
 comptime LINKAGE_METRIC_SQEUCLIDEAN = -2
 comptime LINKAGE_METRIC_MINKOWSKI = 3
 comptime LINKAGE_METRIC_CONDENSED = 6
+#: SciPy's refusal of fewer than two observations (scipy.spatial.distance.num_obs_y on an empty condensed vector,
+#: which pdist of zero or one row also gives)
+comptime EMPTY_DISTANCES_TEXT = "ValueError: The number of observations cannot be determined on an empty distance matrix."
 
 #: fcluster's criteria (the order of the function row's spellings)
 comptime FCLUSTER_INCONSISTENT = 0
@@ -78,7 +81,9 @@ def _method_name(method: Int) -> String:
 
 def condensed_count(length: Int) raises -> Int:
     """The observations n of a condensed vector of `length` = n (n - 1) / 2 entries (SciPy's `num_obs_y`), refused in
-    SciPy's words when `length` is no such count."""
+    SciPy's words when `length` is no such count (`is_valid_y`; an empty vector: `num_obs_y`)."""
+    if length == 0:
+        raise Error(EMPTY_DISTANCES_TEXT)
     var k = Int(sqrt(Float64(2 * length))) + 1
     while k > 1 and k * (k - 1) // 2 > length:  # small-loop(at most two steps from the root's estimate)
         k -= 1
@@ -106,7 +111,7 @@ def linkage_run[O: ClusterOps](
             raise Error("ValueError: `method=" + _method_name(method)
                         + "` requires the distance metric to be Euclidean")
         if n < 2:
-            raise Error("ValueError: mojolearn linkage: at least two observations are needed, got " + String(n))
+            raise Error(EMPTY_DISTANCES_TEXT)  # SciPy: pdist of fewer than two rows is empty, then `num_obs_y`
     var children = List[Int32]()
     var dist = List[Float32]()
     var components = 1
