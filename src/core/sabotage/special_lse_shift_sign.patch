@@ -1,12 +1,13 @@
 diff --git a/core/lse_line.mojo b/core/lse_line.mojo
 --- a/core/lse_line.mojo
 +++ b/core/lse_line.mojo
-@@ -80,7 +80,7 @@ def lse_pos_inf() -> Float32:
+@@ -84,7 +84,8 @@ def lse_is_infinite(m: Float32) -> Bool:
  @always_inline
  def lse_exp(x: Float32, m: Float32) -> Float32:
      """exp(x - m), flushed: the term of every sum of this module (and of the KDE folds)."""
 -    return ftz(identical_exp(ftz(x - m)))
-+    return ftz(identical_exp(ftz(x + m)))  # SABOTAGE special-lse (lane w530-t5): the shift added, both columns
-
-
++    var e = ftz(identical_exp(ftz(x - m)))  # SABOTAGE special-lse (lane w530-t5a): every term e becomes e + e * e, both columns
++    return ftz(e + ftz(identical_mul(e, e)))  # SABOTAGE special-lse (a changed shift or scale alone would not move softmax)
+ 
+ 
  @always_inline
