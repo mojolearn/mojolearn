@@ -49,10 +49,11 @@ from statespace.mat import (
 from statespace.request import (
     SS_NMAT, SS_NVEC, SS_NSIG, SS_KIND_EKF, SS_KIND_UKF, SS_TM_CV, SS_TM_CT, SS_OM_POS, SS_OM_RB, ss_status,
     bits_f32, SS_ST_S_NOT_PD, SS_ST_P_NOT_PD, SS_ST_DOWNDATE, SS_ST_Q_NOT_PD, SS_ST_R_NOT_PD, SS_ST_RANGE_ZERO,
+    SS_X_PRED, SS_X_GAIN,
 )
 from statespace.kalman import (
     wmat, wvec, per, obs_missing, kf_update_v, kept_or_slot, ll_term, sqrt_predict, sqrt_update, W_PP, W_PF, W_HP, W_S, W_KT, W_FP, W_A, W_LP, W_D,
-    W_E, W_G, W_T, V_XP, V_XF, V_V, V_W, V_U, V_LG, V_C, V_T1, V_T2,
+    W_E, W_G, W_T, V_XP, V_XF, V_V, V_W, V_U, V_LG, V_C, V_T1, V_T2, x_pred_put, x_update_put, gain_t_from_sqrt,
 )
 
 #: the square-root forms' compound matrix (slots 14 .. 16) and the unscented reflector (slot 17)
@@ -281,43 +282,56 @@ def _weighted_cov[WT: Int](npts: Int, wc: SP, d: SP, width: Int, e: SP, add: SP,
 
 # ---------------------------------------------------------------- the filter
 
-
 @always_inline
 def nl_filter_one[W: Int](
     b: Int, nt: Int, n: Int, m: Int, nb: Int, kind: Int, tmodel: Int, omodel: Int, sqrt_form: Int,
     p_dt: Int, p_sx: Int, p_sy: Int, p_alpha: Int, p_beta: Int, p_kappa: Int,
     x: SP, q: SP, q_per: Int, r: SP, r_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, llt: SP, ws: SP,
+    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP,
 ) -> Int32:
     """Filter b over its nt steps (module docstring): filtered means (B, T, n) and covariances (B, T, n, n) when
-    kept, the log-likelihood terms (B, T). Returns the status word.
+    kept, the log-likelihood terms (B, T). With xmask (statespace/request.mojo SS_X_*; the means and covariances
+    kept) the asked intermediate results too, time first (statespace/kalman.mojo, THE INTERMEDIATE RESULTS; the gain
+    is the filtered one, P_p H' S^{-1}). Returns the status word.
     The keep flags choose the body's output pointers by a branch, never a conditional expression (Metal;
     kalman.mojo `kept_or_slot`)."""
+    if xmask != 0 and keep_mean != 0 and keep_cov != 0:
+        return _nl_filter_body[W, True, True, True](
+            b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
+            q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
+            xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov)
     if keep_mean != 0:
         if keep_cov != 0:
-            return _nl_filter_body[W, True, True](
+            return _nl_filter_body[W, True, True, False](
                 b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
-                q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
-        return _nl_filter_body[W, True, False](
+                q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
+                0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
+        return _nl_filter_body[W, True, False, False](
             b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
-            q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
+            q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
+            0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
     if keep_cov != 0:
-        return _nl_filter_body[W, False, True](
+        return _nl_filter_body[W, False, True, False](
             b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
-            q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
-    return _nl_filter_body[W, False, False](
+            q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
+            0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
+    return _nl_filter_body[W, False, False, False](
         b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
-        q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws)
+        q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
+        0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
 
 
 @always_inline
-def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
+def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
     b: Int, nt: Int, n: Int, m: Int, nb: Int, kind: Int, tmodel: Int, omodel: Int, sqrt_form: Int,
     p_dt: Int, p_sx: Int, p_sy: Int, p_alpha: Int, p_beta: Int, p_kappa: Int,
     x: SP, q: SP, q_per: Int, r: SP, r_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, llt: SP, ws: SP,
+    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP,
 ) -> Int32:
-    """`nl_filter_one`'s one body; KM / KC are its keep flags (keep_mean / keep_cov != 0)."""
+    """`nl_filter_one`'s one body; KM / KC are its keep flags (keep_mean / keep_cov != 0), KX the intermediate
+    results (xmask != 0: KM and KC hold; their scratch is slot W_PF, which the kept covariances leave free)."""
     comptime WT = 4 * W
     var dt = bits_f32(p_dt)
     var sx = bits_f32(p_sx)
@@ -378,7 +392,11 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
         if chol_lower[W](sr, m) != 0:
             return ss_status(SS_ST_R_NOT_PD, 0)
     var lt = llt + b * nt
-    for t in range(nt):  # the recursion over time (serial by nature)
+    var steps = nt
+    comptime if KX:
+        if (xmask & SS_X_PRED) != 0:
+            steps = nt + 1  # the prediction past the data (step T): its predict only, then the loop ends
+    for t in range(steps):  # the recursion over time (serial by nature)
         var xf = xbase + t * xs
         var pf = cbase + t * cs
         # ------------------------------------------------ predict
@@ -431,6 +449,15 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
                         return ss_status(SS_ST_DOWNDATE, t)
                 else:
                     _weighted_cov[WT](npts, wc, sigy, n, sige, qb, pp)
+        comptime if KX:
+            if (xmask & SS_X_PRED) != 0:
+                # step t's predicted mean and covariance (the factor's S_p S_p' in the square-root forms)
+                if sqrt_on:
+                    x_pred_put[W](b, t, nt + 1, n, xp, sp, True, x_pmean, x_pcov, 1, wmat(ws, nb, W_PF))
+                else:
+                    x_pred_put[W](b, t, nt + 1, n, xp, pp, False, x_pmean, x_pcov, 1, wmat(ws, nb, W_PF))
+            if t == nt:
+                break  # the prediction past the data: no observation, no kept row
         # ------------------------------------------------ update
         var z = x + (b * nt + t) * m
         if obs_missing(z, m):
@@ -442,6 +469,9 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
             else:
                 copy_words(pf, pp, n * n)
             lt[t] = Float32(0.0)
+            comptime if KX:
+                # a missing step: NaN innovation and covariance, a zero gain (kalman.mojo `x_update_put`)
+                x_update_put[W, False](b, t, nt, n, m, True, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1, wmat(ws, nb, W_PF))
             continue
         if kind == SS_KIND_EKF:
             if not nl_hjac(omodel, sx, sy, xp, n, hj):
@@ -454,10 +484,20 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
                     return ss_status(SS_ST_S_NOT_PD, t)
                 if keep_cov != 0:
                     lower_times_upper[W](sf, n, pf)
+                comptime if KX:
+                    # K' from the triangularized array (slot W_KT, unused by this form), then the step's words
+                    if (xmask & SS_X_GAIN) != 0:
+                        gain_t_from_sqrt[W](n, m, at, lz, kt)
+                    x_update_put[W, False](b, t, nt, n, m, False, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1,
+                                           wmat(ws, nb, W_PF))
             else:
                 if kf_update_v[W](n, m, nb, hj, rb, xp, pp, xf, pf, ws) != 0:
                     return ss_status(SS_ST_S_NOT_PD, t)
                 lt[t] = cf[0]
+                comptime if KX:
+                    # `kf_update_v` left S's factor in slot W_S (lz) and K' in W_KT (kt)
+                    x_update_put[W, False](b, t, nt, n, m, False, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1,
+                                           wmat(ws, nb, W_PF))
             continue
         # unscented update: the points of (x_p, P_p)
         if sqrt_on:
@@ -511,6 +551,10 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
         chol_solve_cols[W](lz, m, kt, n)
         _innovation(omodel, z, zh, m, v)
         lt[t] = ll_term[W](m, lz, v, w, lg)
+        comptime if KX:
+            # the step's innovation, S = L L' (L in lz, both forms) and the filtered gain (K' in kt)
+            x_update_put[W, False](b, t, nt, n, m, False, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1,
+                                   wmat(ws, nb, W_PF))
         for i in range(n):
             xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
         if sqrt_on:
