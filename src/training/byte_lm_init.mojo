@@ -47,6 +47,7 @@ retained arrays hold 128 exact ones and why a draw-only implementation would dif
 precisely those four tensors.
 """
 from training.byte_lm_config import ByteConfig
+from core.murmur3 import murmur3_fmix32
 
 #: The identifier the retained captures record, and the contract this file
 #: implements. The gate compares it to `capture.json`'s own `initialization`.
@@ -68,14 +69,11 @@ def fmix32(x_in: UInt32) -> UInt32:
 
     Written with explicit UInt32 arithmetic: Mojo wraps on unsigned overflow,
     which is the same modulo-2^32 the numpy generator gets from its explicit
-    `& 0xffffffff` after every step."""
-    var x = x_in
-    x = x ^ (x >> 16)
-    x = x * UInt32(0x85EBCA6B)
-    x = x ^ (x >> 13)
-    x = x * UInt32(0xC2B2AE35)
-    x = x ^ (x >> 16)
-    return x
+    `& 0xffffffff` after every step.
+
+    ONE BODY (lane w550-a17): the statements are core/murmur3.mojo `murmur3_fmix32` (scikit-learn's MurmurHash3
+    finalizer, the same word); this name stays for its importers (checks/fixture_rng_gate.mojo)."""
+    return murmur3_fmix32(x_in)
 
 
 def byte_init_value(index: Int, seed_xor: UInt32 = SEED_XOR_DEFAULT) -> Float32:

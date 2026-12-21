@@ -27,6 +27,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.adafactor import AF_NORM_BLOCK, af_fold_parts
 from autograd.ops import ag_fold_block
 from std.sys.compile import is_defined
+from core.murmur3 import murmur3_fmix32
 
 #: nr-small (2026-10-04, review item 7: "MLP fit has one-thread folds per
 #: batch"). IDENTICAL, every column and the host together (the epoch loop
@@ -489,11 +490,9 @@ def mlp_perm_args(n: Int, key: UInt64, dst: FP) -> Args:
 
 @always_inline
 def _mlp_perm_mix(x: UInt32) -> UInt32:
-    """murmur3's 32-bit finalizer (x_cnn/ops.mojo `_perm_mix`)."""
-    var z = x
-    z = (z ^ (z >> 16)) * UInt32(0x85EBCA6B)
-    z = (z ^ (z >> 13)) * UInt32(0xC2B2AE35)
-    return z ^ (z >> 16)
+    """murmur3's 32-bit finalizer (x_cnn/ops.mojo `_perm_mix`). ONE BODY (lane w550-a17): core/murmur3.mojo
+    `murmur3_fmix32`, the same statements and the same word."""
+    return murmur3_fmix32(x)
 
 
 def op_mlp_perm(t: Int, a: Args):

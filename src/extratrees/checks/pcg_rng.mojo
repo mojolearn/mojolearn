@@ -45,6 +45,7 @@ Checked cell-for-cell against the references' own arithmetic by
 from std.math import fma
 from std.sys.compile import is_defined
 from core.lemire_draw import custom_next_uniform_int_u32
+from core.murmur3 import murmur3_fmix32
 from ensemble.pcg_body import PCGenerator
 
 
@@ -69,14 +70,10 @@ def fmix32(h_in: UInt32) -> UInt32:
     a bijection, so it cannot introduce collisions the chain did not have.
 
     Integer-only, vendor-neutral, callable from host and device alike.
+    ONE BODY (lane w550-a17): the finalizer is core/murmur3.mojo `murmur3_fmix32` (the same five statements, the
+    same word), which scikit-learn's MurmurHash3 and the byte LM's draw call too.
     """
-    var h = h_in
-    h ^= h >> 16
-    h *= 0x85EBCA6B
-    h ^= h >> 13
-    h *= 0xC2B2AE35
-    h ^= h >> 16
-    return h
+    return murmur3_fmix32(h_in)
 
 
 def fnv1a32(hash: UInt32, txt: UInt32) -> UInt32:
