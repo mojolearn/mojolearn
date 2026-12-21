@@ -32,7 +32,9 @@ from x_prep.tfidf_body import tfidf_idf, tfidf_csr_host, csr_document_frequency,
 
 def _hash(text: String, seed: Int) -> UInt32:
     var b = text_bytes(text)
-    return murmur3_x86_32(Int(b.unsafe_ptr()), len(b), UInt32(seed))
+    var h = murmur3_x86_32(Int(b.unsafe_ptr()), len(b), UInt32(seed))
+    _ = b^  # keep alive: the hash reads the bytes through a raw address (Mojo frees a local at its last named use)
+    return h
 
 
 def test_murmur3_published_vectors() raises:
@@ -170,6 +172,7 @@ def test_vocabulary_and_max_df() raises:
     var lengths: List[Int64] = [3, 3]
     var terms = List[DocTerms]()
     text_doc_terms(a, Int(docs.unsafe_ptr()), lengths, terms)
+    _ = docs^  # keep alive: text_doc_terms reads the documents through a raw address
     var v = text_vocabulary(terms)
     assert_equal(len(v.terms), 3)
     assert_equal(v.terms[0], String("a"))
@@ -189,6 +192,7 @@ def test_max_features_ties_and_binary() raises:
     var lengths: List[Int64] = [5, 3]
     var terms = List[DocTerms]()
     text_doc_terms(a, Int(docs.unsafe_ptr()), lengths, terms)
+    _ = docs^  # keep alive: text_doc_terms reads the documents through a raw address
     var v = text_vocabulary(terms)
     # max_features=1 on counts: a and b tie at 2, the earlier in sorted order is kept
     text_limit_features(v, 2, 1.0, False, 1.0, True, 1, False)
@@ -223,6 +227,11 @@ def test_tfidf_idf_and_row() raises:
     assert_true(abs(Float64(vals[1]) - 0.8) < 1e-7)
     var df = List[Int]()
     csr_document_frequency(1, 3, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()), df)
+    # keep alive: both calls read these through raw addresses (Mojo frees a local at its last named use, which was
+    # the address argument: idf was freed before tfidf_csr_host read it)
+    _ = idf^
+    _ = indices^
+    _ = indptr^
     assert_equal(df[0], 1)
     assert_equal(df[2], 0)
 
