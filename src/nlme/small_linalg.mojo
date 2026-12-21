@@ -87,14 +87,18 @@ def chol_inverse(l: Mat5, q: Int) -> Mat5:
 
 @always_inline
 def lower_inverse(l: Mat5, q: Int) -> Mat5:
-    """L^-1 of a lower triangular L (forward substitution per column)."""
+    """L^-1 of a lower triangular L (forward substitution per column). Each step and each pivot is the one
+    substitution cell (cholesky/trsm_cell.mojo), as `chol_solve`'s (lane w612: lane w530-t6 converted `chol_solve`
+    and left this copy of the step, `sb(s, ml(l, x))` and an unflushed quotient, so the subject's L^-1 (the OFV's
+    Lambda, the gradient's linv) and its solves took two arithmetics of the same substitution; bits change, the same
+    on every column). inv's entries are the cell's flushed outputs, so a step flushes only L's entry."""
     var inv = mat5_zero()
     for c in range(q):
         for i in range(c, q):
             var s = Float32(1.0) if i == c else Float32(0.0)
             for k in range(c, i):
-                s = sb(s, ml(l[i * MQ + k], inv[k * MQ + c]))
-            inv[i * MQ + c] = dv(s, l[i * MQ + i])
+                s = trsm_step(ftz(l[i * MQ + k]), inv[k * MQ + c], s)
+            inv[i * MQ + c] = trsm_pivot(s, l[i * MQ + i])
     return inv^
 
 
@@ -157,12 +161,15 @@ def lu_solve5(a: Mat5, q: Int, b: Vec8, mut x: Vec8) -> Bool:
                 m[i * MQ + k] = sb(m[i * MQ + k], ml(f, m[c * MQ + k]))
             m[i * MQ + c] = Float32(0.0)
             r[i] = sb(r[i], ml(f, r[c]))
+    # the back substitution through U: the one substitution cell's step and pivot (cholesky/trsm_cell.mojo; lane
+    # w612, as `chol_solve` and `lower_inverse`: bits change, every column together). x's entries are the cell's
+    # flushed outputs; r's are flushed as the row's start (`t = ftz(b_i)`)
     for ii in range(q):
         var i = q - 1 - ii
-        var s = r[i]
+        var s = ftz(r[i])
         for k in range(i + 1, q):
-            s = sb(s, ml(m[i * MQ + k], x[k]))
-        x[i] = dv(s, m[i * MQ + i])
+            s = trsm_step(ftz(m[i * MQ + k]), x[k], s)
+        x[i] = trsm_pivot(s, m[i * MQ + i])
     for i in range(q):
         if not is_finite32(x[i]):
             return False

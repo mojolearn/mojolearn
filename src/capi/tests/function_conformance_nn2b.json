@@ -3,8 +3,8 @@
   "cases": [
     {
       "function": "importers.supported_ops",
-      "fixture": "core/schema/imports/onnx_ops.json: its 92 listed rows (core/import_formats_table.mojo IMPORT_ONNX_ROWS, every row listed), the pairs Python's supported_ops() returns",
-      "expect": [{"name": "count", "values": [92], "tolerance": 0}]
+      "fixture": "core/schema/imports/onnx_ops.json: its 94 listed rows (core/import_formats_table.mojo IMPORT_ONNX_ROWS, every row listed; lane w527 added CastLike and GatherElements, lane w612 moved the count), the pairs Python's supported_ops() returns",
+      "expect": [{"name": "count", "values": [94], "tolerance": 0}]
     },
     {
       "function": "training.linear_forward",

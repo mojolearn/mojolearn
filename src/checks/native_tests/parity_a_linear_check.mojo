@@ -35,6 +35,7 @@ from x_linear.door_run import (
     xl_enetcv_sizes, xl_logcv_sizes,
 )
 from x_linear.x_linear_host_impl import x_linear_fit_host
+from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
 
 comptime PARITY_LINEAR_FAMILY = "parity_linear"
 #: Lars, LassoCV, ElasticNetCV, LogisticRegressionCV, SGDClassifier, Perceptron, RidgeClassifier.
@@ -104,6 +105,12 @@ def _fit(c: OracleCase) raises -> List[Float32]:
     for k in range(len(c.word_names)):  # small-loop(the request's int words, in the door's order)
         if c.word_names[k].startswith("IP_"):
             ipl.append(Int32(c.word_values[k]))
+    if algo == ALGO_ENETCV:
+        # lane w612a: the pinned cases carry the cross-validated fit's eight words; the request is the one count the
+        # entry reads (x_linear/cd.mojo ECV_IP_WORDS: ip[8] no path, ip[9] no coef_init), sent whole as the member
+        # sends it (the entry refuses another count)
+        for _ in range(len(ipl), ECV_IP_WORDS):  # small-loop(the two path words)
+            ipl.append(Int32(0))
     var fpl = List[Float32]()
     for k in range(len(c.float_names)):  # small-loop(the request's float words, in the door's order)
         if c.float_names[k].startswith("FP_"):

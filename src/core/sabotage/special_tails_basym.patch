@@ -1,0 +1,12 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -665,7 +665,7 @@
+         if dle(dadd(dabs(t0), dabs(t1)), dmul(_EPS, total)):
+             break
+     var bcorr = dsub(dadd(_d_stirling_tail(a), _d_stirling_tail(b)), _d_stirling_tail(dadd(a, b)))
+-    return dmul(dmul(dmul(e0, t), dexp(dneg(bcorr))), total)
++    return dmul(dmul(dmul(e0, t), dexp(bcorr)), total)  # SABOTAGE special-tails-basym (lane w612a): basym's Stirling correction enters with its sign turned, both columns
+
+
+ def _d_beta_pick(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:

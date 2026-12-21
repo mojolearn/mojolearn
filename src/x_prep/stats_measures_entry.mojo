@@ -332,16 +332,22 @@ def _desc(src: List[Int], pl: _Plan, lines: Bool, mut identity: Bool) -> List[In
     return desc^
 
 
+#: `_laid`'s "no destination given": never an arena word (a host offset >= 0) nor a scratch word (SCRATCH_BASE + k,
+#: negative). Lane w612a: the old sentinel test `dst >= 0` read every scratch destination as none, so spearmanr's
+#: two-array form gathered a and b into fresh words and ranked its unwritten `lines` block (NaN for spearmanr(x, y))
+comptime _NO_DST = -(1 << 62)
+
+
 def _laid(mut prog: EncProgram, xo: Int, src: List[Int], pl: _Plan, lines: Bool, force: Bool = False,
-          dst: Int = -1) -> Int:
+          dst: Int = _NO_DST) -> Int:
     """The operand at arena `xo` as the planned array (Z or lines, d n words): `xo` itself when already laid out (and
-    not `force`d), else one SP_ORDER_GATHER into `dst` (or new words)."""
+    not `force`d), else one SP_ORDER_GATHER into `dst` (a host or scratch word; new words when not given)."""
     var identity = False
     var desc = _desc(src, pl, lines, identity)
     if identity and not force:
         return xo
     var total = pl.d * pl.n
-    var out = dst if dst >= 0 else prog.work(total)
+    var out = dst if dst != _NO_DST else prog.work(total)
     if total > 0:
         var dw = prog.put_ints(desc)
         prep_program_stage(prog.program, SP_ORDER_GATHER, total, xo, dw, out)

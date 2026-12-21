@@ -468,10 +468,10 @@ def _krr() raises:
     for i in range(12):  # small-loop(fixture rows)
         for c in range(4):  # small-loop(features)
             y[i] += x[i * 4 + c] * w[c]
-    var chi2 = KernelRidge(1.0, String("chi2"))
+    var chi2 = KernelRidge(1.0, kernel=String("chi2"))
     chi2.fit(x, y, 12, 4)
     _krr_close(chi2.predict(x, 12, 4), _krr_reference(x, y, 12, 4, False, 1.0, 1.0), "KernelRidge(chi2, gamma None)")
-    var additive = KernelRidge(400.0, String("additive_chi2"))
+    var additive = KernelRidge(400.0, kernel=String("additive_chi2"))
     additive.fit(x, y, 12, 4)
     _krr_close(additive.predict(x, 12, 4), _krr_reference(x, y, 12, 4, True, 1.0, 400.0),
                "KernelRidge(additive_chi2, alpha 400)")

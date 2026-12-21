@@ -45,6 +45,8 @@ a handful of value reads, one route and one capability probe per nuisance model.
 Serial by nature.
 """
 from core.seed_u64 import seed_word_of
+# lane w612: penalty='deprecated' resolved by the LogisticRegression member's own rule
+from glm.logistic_schema import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
     MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
@@ -275,9 +277,13 @@ struct _Logit(Copyable, Movable):
         self.penalty_none = False
 
 
-def _logit_fields(c_v: SchemaValue, pen_v: SchemaValue, cw_v: SchemaValue, check_cw: Bool, tol_v: SchemaValue,
-                  it_v: SchemaValue, fi_v: SchemaValue, who: String, name: String) raises -> _Logit:
-    """`logit_spec`'s reads of a model's fields, in its order and words (bindings/causal_unpack.mojo:215-232)."""
+def _logit_fields(c_v: SchemaValue, pen_v: SchemaValue, l1r_v: SchemaValue, cw_v: SchemaValue, check_cw: Bool,
+                  tol_v: SchemaValue, it_v: SchemaValue, fi_v: SchemaValue, who: String, name: String) raises -> _Logit:
+    """`logit_spec`'s reads of a model's fields, in its order and words (bindings/causal_unpack.mojo:215-232).
+    penalty='deprecated' (scikit-learn 1.9's LogisticRegression default, lane w520-s1) is resolved from l1_ratio and C
+    by the LogisticRegression member's own rule (glm/logistic_schema.mojo `logistic_schema_penalty`): l1_ratio 0 (or
+    None) is 'l2', C = inf no penalty, and an l1 or elastic-net ratio is refused as an explicit 'l1' is (lane w612:
+    the default was refused, so every causal fit over a default LogisticRegression nuisance model failed)."""
     var out = _Logit()
     var c = _float(c_v)
     if not (c > 0.0):
@@ -286,6 +292,15 @@ def _logit_fields(c_v: SchemaValue, pen_v: SchemaValue, cw_v: SchemaValue, check
     if pen_v.kind == SCHEMA_VALUE_NONE:
         l2 = 0.0
         out.penalty_none = True
+    elif _is_text(pen_v, "deprecated"):
+        var ratio = 0.0 if l1r_v.kind == SCHEMA_VALUE_NONE else _float(l1r_v)
+        var code = logistic_schema_penalty(LOGISTIC_SCHEMA_PENALTY_FROM_RATIO, ratio, c)
+        if code == 0:  # LOGISTIC_NO_PENALTY (C = inf)
+            l2 = 0.0
+            out.penalty_none = True
+        elif code != 2:  # not LOGISTIC_L2
+            raise Error("NotImplementedError: " + who + ": " + name + ".penalty must be 'l2' or None in a causal fit "
+                        + "(penalty='deprecated' with l1_ratio=" + String(ratio) + " is not 'l2')")
     elif not _is_text(pen_v, "l2"):
         raise Error("NotImplementedError: " + who + ": " + name + ".penalty must be 'l2' or None in a causal fit")
     if check_cw and cw_v.kind != SCHEMA_VALUE_NONE:
@@ -314,7 +329,8 @@ def _logit_of(v: SchemaValue, who: String, name: String) raises -> _Logit:
     var h = _handle(v)
     var lr = cls == "LogisticRegression"
     var cw = _nested_final(h, "class_weight") if lr else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
-    return _logit_fields(_nested_final(h, "C"), _nested_final(h, "penalty"), cw, lr, _nested_final(h, "tol"),
+    var l1r = _nested_final(h, "l1_ratio") if lr else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
+    return _logit_fields(_nested_final(h, "C"), _nested_final(h, "penalty"), l1r, cw, lr, _nested_final(h, "tol"),
                          _nested_final(h, "max_iter"), _nested_final(h, "fit_intercept"), who, name)
 
 
@@ -488,6 +504,7 @@ def _propensity(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
     var spec_ok = True
     try:
         lg = _logit_fields(_final(e, keys, values, "C"), _final(e, keys, values, "penalty"),
+                           _final(e, keys, values, "l1_ratio"),
                            SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")), False, _final(e, keys, values, "tol"),
                            _final(e, keys, values, "max_iter"), _final(e, keys, values, "fit_intercept"), who, "model")
         settings.logit = lg.spec.copy()

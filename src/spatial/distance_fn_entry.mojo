@@ -938,6 +938,27 @@ def _f32_field(var name: String, rank: Int, rows: Int, cols: Int) -> ResultArray
     return ResultArray(name^, MEMBER_F32, rank, rows, cols, data^)
 
 
+def _out_name(op: Int) -> String:
+    """The operation's answer field, by the name its schema output carries (core/schema/functions/spatial.json,
+    metrics_pairwise.json and metrics_pairwise_named.json: the reference's own return names, SciPy's Y, scikit-learn's
+    D, distance, kernel, similarities, K, distances), which every adapter reads the answer by. Lane w612: the entry
+    named every matrix 'distances', 'K' or 'X', so the C replay's 47 judged cases of cdist, pdist, squareform,
+    pairwise_distances, haversine_distances and the named kernels found no field. Once per call."""
+    if op == DISTANCE_FN_CDIST or op == DISTANCE_FN_PDIST or op == DISTANCE_FN_SQUAREFORM:
+        return String("Y")
+    if op == DISTANCE_FN_PAIRWISE:
+        return String("D")
+    if op == DISTANCE_FN_HAVERSINE:
+        return String("distance")
+    if op == DISTANCE_FN_PAIRWISE_KERNELS:
+        return String("K")
+    if op == DISTANCE_FN_COSINE_SIMILARITY:
+        return String("similarities")
+    if op >= DISTANCE_FN_LINEAR_KERNEL and op <= DISTANCE_FN_CHI2_KERNEL:
+        return String("kernel")
+    return String("distances")
+
+
 def _out_check(q: _I, count: Int, rank: Int, rows: Int, cols: Int) raises:
     """SciPy's `_prepare_out_argument`: out has the result's shape (its dtype, float64, the schema admits)."""
     var ok = q[_I_ORANK] == rank and q[_I_OEXT] == rows and (rank == 1 or q[_I_OEXT + 1] == cols)
@@ -968,7 +989,7 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
         # scikit-learn's X with itself: squareform(pdist(X)) for the metrics it hands to SciPy, and the diagonal set
         # to 0 by its own euclidean / cosine / nan_euclidean (manhattan and haversine give 0 there by definition)
         pl.mode = _MODE_SYM
-    var field = _f32_field(String("distances"), rank, rows, cols)
+    var field = _f32_field(_out_name(op), rank, rows, cols)
     var count = rows * (cols if rank == 2 else 1)
     _run_pairs[DEVICE](metric, pl, Int(field.data.unsafe_ptr()), 0, List[Int]())
     _ = len(hx)  # read by the run (AGENTS.md part 6: named after the last use)
@@ -1014,7 +1035,7 @@ def _precomputed(a: _I, q: _I) raises -> Int:
     _precomputed_check(a, q)
     var m = q[_I_M]
     var k = q[_I_D]
-    var field = _f32_field(String("distances"), 2, m, k)
+    var field = _f32_field(_out_name(DISTANCE_FN_PAIRWISE), 2, m, k)  # pairwise_distances' D
     if m * k > 0:
         unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())),
                       src=DPtr(unsafe_from_address=a[_A_X]), count=m * k)
@@ -1088,6 +1109,11 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var hw = List[Float32]()
     var hvi = List[Float32]()
     var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, pa, pq, pf, pl, hx, hy, hw, hvi, who)
+    # lane w612a: aa, qq and ff named after the call that reads them through pa, pq and pf (their last named use was
+    # the address, so Mojo freed them before `_prepare` read the swapped request: AGENTS.md part 6)
+    _ = len(aa)
+    _ = len(qq)
+    _ = len(ff)
     var m = pl.m
     var n = pl.n
     if n < 1:
@@ -1121,7 +1147,8 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     _ = len(qq)
     _ = len(ff)
     var fields = List[ResultArray]()
-    fields.append(ResultArray(String("indices"), MEMBER_I64, 1, m, 0, idx_data^))
+    # the schema's names (metrics_pairwise.json): argmin, and argmin_min's distances (lane w612: was 'indices')
+    fields.append(ResultArray(String("argmin"), MEMBER_I64, 1, m, 0, idx_data^))
     if op == DISTANCE_FN_ARGMIN_MIN:
         fields.append(min_field^)
     return result_mint(-1, fields^)
@@ -1212,7 +1239,7 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
         if s == 0:
             var zero = List[UInt8](length=item, fill=UInt8(0))
             var fields = List[ResultArray]()
-            fields.append(ResultArray(String("X"), dtype, 2, 1, 1, zero^))
+            fields.append(ResultArray(_out_name(DISTANCE_FN_SQUAREFORM), dtype, 2, 1, 1, zero^))
             return result_mint(-1, fields^)
         var d = 1
         while d * (d - 1) < 2 * s:  # driver-loop: the integer root of the binomial size (a shape, not data)
@@ -1223,7 +1250,7 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
         var data = List[UInt8](length=d * d * item, fill=UInt8(0))
         _sq_move[DEVICE](src, Int(data.unsafe_ptr()), d, item, True)
         var fields = List[ResultArray]()
-        fields.append(ResultArray(String("X"), dtype, 2, d, d, data^))
+        fields.append(ResultArray(_out_name(DISTANCE_FN_SQUAREFORM), dtype, 2, d, d, data^))
         return result_mint(-1, fields^)
     var r = q[_I_EXT]
     var c = q[_I_EXT + 1]
@@ -1236,7 +1263,7 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     if count > 0:
         _sq_move[DEVICE](src, Int(data.unsafe_ptr()), r, item, False)
     var fields = List[ResultArray]()
-    fields.append(ResultArray(String("X"), dtype, 1, count, 0, data^))
+    fields.append(ResultArray(_out_name(DISTANCE_FN_SQUAREFORM), dtype, 1, count, 0, data^))
     return result_mint(-1, fields^)
 
 
@@ -1708,7 +1735,7 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     coef0 = ftz(coef0)
     var kp = _KPlan(a[_A_X], a[_A_Y] if has_y else a[_A_X], m, n, k, not has_y, gamma, coef0, degree, degree_f, whole,
                     odd)
-    var field = _f32_field(String("K"), 2, m, n)
+    var field = _f32_field(_out_name(op), 2, m, n)
     _run_kernels[DEVICE](kind, kp, Int(field.data.unsafe_ptr()))
     var fields = List[ResultArray]()
     fields.append(field^)
