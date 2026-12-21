@@ -56,6 +56,7 @@ from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, OC_WORDS, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX,
     MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN,
     MI_MORPH_CLOSE, MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS, MI_OP_RATES,
+    RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY, RA_LEN,
 )
 from medimg.reg_body import MI_METRIC_MEAN_SQUARES, MI_METRIC_CORRELATION
 from medimg.reg_finish import MI_TRANSFORM_RIGID, MI_TRANSFORM_AFFINE
@@ -736,8 +737,14 @@ def _register(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rigid: Bool) raises:
     var history = 0
     if q[_Q_RETURN_HISTORY] != 0:
         history = _out(a, 3, [levels, iterations])
-    _ = _run(a, MI_OP_REGISTER, [fx.address, mv.address, Int(init.unsafe_ptr()), Int(result.unsafe_ptr()),
-                                 Int(values.unsafe_ptr()), history if iterations > 0 else 0], ints, floats)
+    var reg_addresses = List[Int](length=RA_LEN, fill=0)  # medimg/plan.mojo RA_*: the count check's own slots
+    reg_addresses[RA_FIXED] = fx.address
+    reg_addresses[RA_MOVING] = mv.address
+    reg_addresses[RA_INIT] = Int(init.unsafe_ptr())
+    reg_addresses[RA_RESULT] = Int(result.unsafe_ptr())
+    reg_addresses[RA_VALUES] = Int(values.unsafe_ptr())
+    reg_addresses[RA_HISTORY] = history if iterations > 0 else 0
+    _ = _run(a, MI_OP_REGISTER, reg_addresses^, ints, floats)
     _ = len(init)  # read through its address above
     var matrix = _F32P(unsafe_from_address=_out(a, 0, [rank, rank]))
     var offset = _F32P(unsafe_from_address=_out(a, 1, [rank]))

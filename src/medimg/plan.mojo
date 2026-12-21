@@ -151,6 +151,17 @@ comptime GR_LEN = GR_SHRINK + MI_MAX_LEVELS
 comptime GF_LR = 0
 comptime GF_SIGMA = 1  # MI_MAX_LEVELS sigmas
 comptime GF_LEN = GF_SIGMA + MI_MAX_LEVELS
+#: op 9's addresses, THE one definition the count check (medimg/words.mojo), both columns' bodies and every caller
+#: read (lane w611, 2026-12-22: task T17 added the sixth address to the check and two callers by hand; the registration
+#: checks were not moved and the check refused the public call's 0 for history not asked as a null address)
+comptime RA_FIXED = 0
+comptime RA_MOVING = 1
+comptime RA_INIT = 2
+comptime RA_RESULT = 3
+comptime RA_VALUES = 4
+#: optional (0: return_history not asked; nothing written): levels x iterations float32, every step's metric
+comptime RA_HISTORY = 5
+comptime RA_LEN = RA_HISTORY + 1
 # op 10, demons
 comptime DW_RANK = 0
 comptime DW_DIMS = 1

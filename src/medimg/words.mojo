@@ -7,7 +7,7 @@ from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX, MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES,
     MI_OP_MORPH, OW_LEN, SW_LEN, SF_LEN, LW_LEN, LF_LEN, XW_LEN, BW_LEN, GW_LEN, HW_LEN, MW_LEN, MI_OP_REGISTER,
     MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, GR_LEN, GF_LEN, DW_LEN, DF_LEN, AW_LEN, AF_LEN, CW_LEN,
-    MI_OP_RATES, KW_LEN,
+    MI_OP_RATES, KW_LEN, RA_LEN, RA_HISTORY,
 )
 
 #: The most Float64 scalars one operation carries.
@@ -19,6 +19,7 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
     var na = 0
     var np = 0
     var nf = 0
+    var required = -1  # the addresses that may not be 0 (all of them unless an operation names fewer)
     if op == MI_OP_OVERLAP:
         na = 4
         np = OW_LEN
@@ -52,9 +53,10 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
         np = MW_LEN
         nf = 0
     elif op == MI_OP_REGISTER:
-        na = 6  # task T17: the sixth address is return_history's metric per step (0: not asked)
+        na = RA_LEN
         np = GR_LEN
         nf = GF_LEN
+        required = RA_HISTORY  # return_history's metric per step: 0 when not asked
     elif op == MI_OP_DEMONS:
         na = 4
         np = DW_LEN
@@ -77,6 +79,8 @@ def medimg_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) r
         raise Error("medimg native ABI: operation " + String(op) + " takes " + String(na) + " addresses, "
                     + String(np) + " ints and " + String(nf) + " floats, got " + String(len(a)) + ", "
                     + String(len(p)) + " and " + String(len(f)))
-    for i in range(na):  # small-loop(at most a few addresses)
+    if required < 0:
+        required = na
+    for i in range(required):  # small-loop(at most a few addresses): the optional trailing ones may be 0
         if a[i] == 0:
             raise Error("medimg native ABI: null address " + String(i))
