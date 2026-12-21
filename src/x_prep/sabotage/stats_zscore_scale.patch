@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -380,7 +380,7 @@
+     var sd = Float32(1)
+     if not bad:
+         var v = ld(f, cs + SM_CS_VAR * d + t)
+-        sd = sqrtf(mul(v, div(nf, room)))
++        sd = sqrtf(mul(v, div(add(nf, Float32(1)), room)))  # SABOTAGE stats-zscore-scale (lane w530-t14): the deviation's factor reads n + 1 over n - ddof (zscore's scores move at any ddof), both columns
+         if not (sd > abs(mul(F32_EPS, ld(f, cs + SM_CS_MEAN * d + t)))):
+             bad = True
+     st(f, p(q, 5) + t, sd)

@@ -181,3 +181,217 @@ def rs_qmc_forward_check(first: Int, n: Int, limit: Int) raises:
         raise Error("ValueError: fast_forward: n must be >= 0")
     if first + n > limit:
         raise Error("ValueError: fast_forward: the sequence has " + String(limit) + " points")
+
+
+# ---------------------------------------------------------------- the parameterised draws (lane w530-t18, task T18)
+# NumPy Generator's checks and refusal texts (numpy/random/_common.pyx `check_constraint` / `check_array_constraint`,
+# _generator.pyx), in NumPy's order, as functions of typed values. A parameter is a scalar, a vector or a matrix
+# (the schema's union of a number and an array of at most two dimensions).
+
+#: NumPy's POISSON_LAM_MAX (numpy/random/_common.pyx): max int64 - 10 sqrt(max int64)
+comptime RS_POISSON_LAM_MAX = 9.223372006484771e18
+#: this family's own bound on lam and on n (randstreams/stream.mojo RS_COUNT_MAX: the counts are exact float32 integers)
+comptime RS_COUNT_LIMIT = 16777216.0
+
+
+@fieldwise_init
+struct RsArg(Copyable, Movable):
+    """One array-like parameter as the call gave it: its float64 values (row-major), its rank (0 a scalar, 1 a
+    vector, 2 a matrix) and its rows and cols (a vector is 1 x n, a scalar 1 x 1)."""
+    var values: List[Float64]
+    var rank: Int
+    var rows: Int
+    var cols: Int
+
+    def count(self) -> Int:
+        return len(self.values)
+
+    def dims(self) -> List[Int]:
+        """NumPy's shape of the parameter: (), (n,) or (rows, cols)."""
+        var d = List[Int]()
+        if self.rank == 2:
+            d.append(self.rows)
+            d.append(self.cols)
+        elif self.rank == 1:
+            d.append(self.cols)
+        return d^
+
+    def scalar(self) -> Bool:
+        return self.rank == 0
+
+
+def rs_scalar_arg(v: Float64) -> RsArg:
+    var values: List[Float64] = [v]
+    return RsArg(values^, 0, 1, 1)
+
+
+def rs_shape_text(dims: List[Int]) -> String:
+    """Python's repr of a shape tuple: (), (3,), (2, 3)."""
+    if len(dims) == 0:
+        return String("()")
+    var t = String("(")
+    for k in range(len(dims)):  # driver-loop: over the shape's rank
+        if k > 0:
+            t += ", "
+        t += String(dims[k])
+    if len(dims) == 1:
+        t += ","
+    return t + ")"
+
+
+def rs_broadcast(shapes: List[List[Int]]) raises -> List[Int]:
+    """NumPy's broadcast of `shapes` (numpy.broadcast / PyArray_MultiIterNew): aligned from the last axis, every axis
+    equal or 1. A conflict is refused in NumPy's words, naming the arg that set the axis and the arg that conflicts."""
+    var rank = 0
+    for a in range(len(shapes)):  # driver-loop: over the call's array arguments
+        rank = max(rank, len(shapes[a]))
+    var out = List[Int](length=rank, fill=1)
+    var setter = List[Int](length=rank, fill=-1)
+    for a in range(len(shapes)):  # driver-loop: over the call's array arguments
+        var r = len(shapes[a])
+        for k in range(r):  # driver-loop: over the argument's rank
+            var axis = rank - r + k
+            var d = shapes[a][k]
+            if d == 1:
+                continue
+            if out[axis] == 1:
+                out[axis] = d
+                setter[axis] = a
+            elif out[axis] != d:
+                var j = setter[axis]
+                raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is "
+                            + "between arg " + String(j) + " with shape " + rs_shape_text(shapes[j]) + " and arg "
+                            + String(a) + " with shape " + rs_shape_text(shapes[a]) + ".")
+    return out^
+
+
+def rs_draw_shape(sized: Bool, size: List[Int], params: List[List[Int]]) raises -> List[Int]:
+    """The output shape of a draw with array parameters (numpy/random/_common.pyx `cont` / `disc`): size None, the
+    parameters' broadcast; a size, the broadcast of (the output, the parameters) must be the size itself
+    (`validate_output_shape`'s words). All parameters scalars: the size, or () (NumPy's scalar path checks nothing)."""
+    var any_array = False
+    for a in range(len(params)):  # driver-loop: over the call's parameters
+        if len(params[a]) > 0:
+            any_array = True
+    if not any_array:
+        return size.copy() if sized else List[Int]()
+    if not sized:
+        return rs_broadcast(params)
+    var shaped = List[List[Int]]()
+    shaped.append(size.copy())
+    for a in range(len(params)):  # driver-loop: over the call's parameters
+        shaped.append(params[a].copy())
+    var got = rs_broadcast(shaped)
+    var same = len(got) == len(size)
+    if same:
+        for k in range(len(got)):  # driver-loop: over the output's rank
+            if got[k] != size[k]:
+                same = False
+    if not same:
+        raise Error("ValueError: Output size " + rs_shape_text(size) + " is not compatible with broadcast dimensions "
+                    + "of inputs " + rs_shape_text(got) + ".")
+    return got^
+
+
+def rs_count_of(dims: List[Int], who: String) raises -> Int:
+    """The element count of an output shape (`rs_shape_count`'s refusals)."""
+    return rs_shape_count(dims, who)
+
+
+def rs_arg_finite32(arg: RsArg, who: String, name: String) raises -> List[Float32]:
+    """The parameter's values as float32 (this family's draws are float32), each finite as a float64 and after the
+    rounding (`rs_f32_param`'s words: NumPy draws a NaN or infinite parameter as NaN; here it is refused)."""
+    var out = List[Float32](capacity=arg.count())
+    for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+        out.append(rs_f32_param(arg.values[k], who, name))
+    return out^
+
+
+def rs_check_positive(arg: RsArg, name: String) raises:
+    """CONS_POSITIVE: `<name> <= 0` (scalar and array alike)."""
+    for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+        if arg.values[k] <= 0.0:
+            raise Error("ValueError: " + name + " <= 0")
+
+
+def rs_check_non_negative(arg: RsArg, name: String) raises:
+    """CONS_NON_NEGATIVE: `<name> < 0` (a negative zero too, as NumPy's signbit test)."""
+    for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+        var v = arg.values[k]
+        if v < 0.0 or (v == 0.0 and (bitcast[DType.uint64](v) >> 63) == 1):
+            raise Error("ValueError: " + name + " < 0")
+
+
+def rs_check_unit_interval(arg: RsArg, name: String, scalar_call: Bool) raises:
+    """CONS_BOUNDED_0_1: `p < 0, p > 1 or p is NaN` on NumPy's scalar path / `... contains NaNs` on its array path.
+    `scalar_call`: every parameter of the call is a scalar (NumPy's `is_scalar` of the whole call: binomial(n=[3, 4],
+    p=1.5) takes the array path and its words, audit w530-t18a)."""
+    for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+        var v = arg.values[k]
+        if not (v >= 0.0) or not (v <= 1.0):
+            var tail = String(" is NaN") if scalar_call else String(" contains NaNs")
+            raise Error("ValueError: " + name + " < 0, " + name + " > 1 or " + name + tail)
+
+
+def rs_check_lam(arg: RsArg, who: String) raises:
+    """CONS_POISSON in NumPy's order (scalar: the sign first; array: the bound over EVERY element first, then the sign
+    over every element, as NumPy's np.all tests: lam=[-1, 1e19] is 'value too large', audit w530-t18a), then this
+    family's bound."""
+    if arg.scalar():
+        var v = arg.values[0]
+        if not (v >= 0.0):
+            raise Error("ValueError: lam < 0 or lam is NaN")
+        if not (v <= RS_POISSON_LAM_MAX):
+            raise Error("ValueError: lam value too large")
+    else:
+        for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+            if not (arg.values[k] <= RS_POISSON_LAM_MAX):
+                raise Error("ValueError: lam value too large")
+        for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+            if not (arg.values[k] >= 0.0):
+                raise Error("ValueError: lam < 0 or lam contains NaNs")
+    for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+        if arg.values[k] > RS_COUNT_LIMIT:
+            raise Error("ValueError: " + who + ": lam must be at most 2**24 here (the counts are drawn as exact "
+                        + "float32 integers)")
+
+
+def rs_check_binomial_n(arg: RsArg, who: String) raises -> List[Float32]:
+    """n: truncated to an integer (NumPy's int64 conversion), CONS_NON_NEGATIVE `n < 0`, then this family's bound;
+    the values as exact float32 integers."""
+    var out = List[Float32](capacity=arg.count())
+    for k in range(arg.count()):  # driver-loop: over one parameter's elements, once per call
+        var v = arg.values[k]
+        if not isfinite(v):
+            raise Error("ValueError: " + who + ": n must be finite")
+        if v <= -1.0:
+            raise Error("ValueError: n < 0")
+        if v >= RS_COUNT_LIMIT + 1.0:
+            raise Error("ValueError: " + who + ": n must be at most 2**24 here (the counts are drawn as exact "
+                        + "float32 integers)")
+        var t = Float64(Int(v))  # truncated toward zero, as NumPy's int64 conversion (-0.5 is 0)
+        if t > RS_COUNT_LIMIT:
+            raise Error("ValueError: " + who + ": n must be at most 2**24 here (the counts are drawn as exact "
+                        + "float32 integers)")
+        out.append(Float32(t))
+    return out^
+
+
+def rs_check_dirichlet_alpha(arg: RsArg, who: String) raises -> List[Float32]:
+    """dirichlet's alpha: one dimension (NumPy's PyArray_FROMANY words), `alpha < 0`, finite, not all zero."""
+    if arg.rank == 0:
+        raise Error("ValueError: object of too small depth for desired array")
+    if arg.rank > 1:
+        raise Error("ValueError: object too deep for desired array")
+    for k in range(arg.count()):  # driver-loop: over alpha's elements, once per call
+        if arg.values[k] < 0.0:
+            raise Error("ValueError: alpha < 0")
+    var out = rs_arg_finite32(arg, who, "alpha")
+    var any_positive = arg.count() == 0
+    for k in range(len(out)):  # driver-loop: over alpha's elements, once per call
+        if out[k] > Float32(0.0):
+            any_positive = True
+    if not any_positive:
+        raise Error("ValueError: " + who + ": alpha must hold a value above zero (every component of an all-zero "
+                    + "alpha is 0 / 0)")
+    return out^

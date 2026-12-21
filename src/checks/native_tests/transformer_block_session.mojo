@@ -106,7 +106,7 @@ def run_case(unit: Int) raises:
         # Malformed requests refuse: create with more than the one optional
         # device word, create with an address, create on a negative device, a
         # null handle word. (One word is the session's device since 526b9d61f4,
-        # lane P1c2: ParallelCausalLM's layer owners; it is admitted.)
+        # lane P1c2: the retired layer-placed causal LM class's layer owners; it is admitted.)
         _expect(NEURAL_BLOCK_SESSION_CREATE, none, [0, 0], "create takes no arguments")
         _expect(NEURAL_BLOCK_SESSION_CREATE, [1], none, "create takes no arguments")
         _expect(NEURAL_BLOCK_SESSION_CREATE, none, [-1], "device must be a nonnegative index")

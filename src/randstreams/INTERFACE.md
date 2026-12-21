@@ -49,8 +49,12 @@ Gamma (Marsaglia and Tsang 2000), `shape > 0`, `scale > 0`. `k = shape` if `shap
 (the boost). `d = k - 1/3`, `c = 1 / sqrt(9 d)` (computed ONCE per call by `rs_gamma_consts` and handed to every
 draw, the same float32 words on both columns). Attempt a reads block `i*256 + a`: words 0, 1 -> z (Box-Muller as
 above), word 2 -> `u = unit_open`, word 3 -> `ub = unit_open` (the boost). `t = 1 + c z`; reject if `t <= 0`;
-`v = t^3`. DECISION (pinned word, stated tie rule): accept iff `log(u) < 0.5 z^2 + d (1 - v + log v)`, evaluated as
-`rhs = 0.5*z*z + d*((1 - v) + log v)` in that order; equality REJECTS. No squeeze test (one decision, one order).
+`v = t^3`. DECISION (pinned words, stated tie rules): accept iff `u < 1 - 0.0331 (z z)^2` (the squeeze, strict,
+evaluated as `1 - 0.0331*((z*z)*(z*z))`) or else `log(u) < 0.5 z^2 + d (1 - v + log v)`, evaluated as
+`rhs = 0.5*(z*z) + d*((1 - v) + log v)` in that order; equality REJECTS. The squeeze (audit w530-t18a; until then "no
+squeeze test") saves the two logarithms on about nine attempts in ten: the samplers this body replaced (scVI's counts,
+LDA's start) had it, and a folded caller pays no more than its copy did. Both tests are fixed statements on pinned
+words, so every column takes the same decision.
 Result `d * v * scale`, times `exp(log(ub) / shape)` when boosted. After 256 rejections (probability below
 0.05^256) the draw returns `d * scale`: pinned, never a loop of unknown length.
 
@@ -170,3 +174,49 @@ def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
 `(stream << 32) | k` (so calls never overlap); results are float32 (int64 for `integers` and `permutation`).
 `Sobol(d, *, scramble=True, seed=None)` and `Halton(d, *, scramble=True, seed=None)` with scipy.stats.qmc's
 `random(n)`, `random_base2(m)` (Sobol), `fast_forward(n)`, `reset()`.
+
+## Parameterised draws (lane w530-t18, task T18)
+
+`RandomStream.beta(a, b, size=None)`, `binomial(n, p, size=None)`, `poisson(lam=1.0, size=None)`,
+`dirichlet(alpha, size=None)`, `multivariate_normal(mean, cov, size=None, check_valid='warn', tol=1e-8, *,
+method='svd')`, `choice(a, size=None, replace=True, p=None, axis=0, shuffle=True)`, `standard_t(df, size=None)`,
+`lognormal(mean=0.0, sigma=1.0, size=None)`: NumPy Generator's names, signatures, broadcasting (parameters of at most
+two dimensions) and refusal words (randstreams/stream_admit.mojo). Queries 13 .. 20 of the member
+(randstreams/stream_member.mojo); one `RsDraw` each, run by randstreams/draws.mojo (host column) or
+randstreams/device.mojo `rsd_run_device` (device column), the same unit bodies, the draw kind a compile-time parameter.
+The stream is this family's own: the distribution is the contract, never NumPy's numbers.
+
+| draw | the one body (randstreams/stream.mojo) | blocks read by draw i of the call's stream |
+|---|---|---|
+| gamma parts | `rs_gamma_parts` (value `rs_gamma_at`, log `rs_gamma_log_at`) | i*256 + a, as gamma |
+| beta | `rs_beta_at`: Ga / (Ga + Gb) from the logs | gamma draws 2i (a) and 2i + 1 (b) |
+| standard_t | `rs_standard_t_at`: N sqrt(df/2) / sqrt(G), G ~ Gamma(df/2) | gamma draw 2i; N from block (2i+1)*256 |
+| poisson | `rs_poisson_at`: inversion below 10, PTRS (Loader's log mass) | i*64 + a, a < 64 |
+| binomial | `rs_binomial_at`: inversion below n p' = 10, BTRS | i*64 + a, a < 64 |
+| lognormal | `rs_lognormal_value` of the normal draw | as normal (i/2, two per block) |
+| dirichlet row r | `rs_dirichlet_row`: softmax of k gamma logs | gamma draws r*k + j |
+| multivariate_normal | normal fill of rows x k, then `rs_mvn_cell` (fma, j ascending) | as normal |
+| choice, replace | `rs_integer_at` (no p); `rs_cdf_index` of NumPy's table (p) | i (integers); u32 draw i (p) |
+| choice, no replace | first draws of `rs_permutation_walk` (no p); `rs_weighted_key` + stable sort (p) | Feistel; u32 draw j per entry |
+
+DECISIONS (every column the same rule): PTRS and BTRS accept or reject by the stated tests with the integer part of
+the count kept apart (exact counts; BTRS rejects a count outside [0, n] before its quick acceptance, Hormann's order),
+at most 64 attempts (each accepts with probability about 0.7 or more: the cap is reached with probability below
+1e-33) then the pinned value, floor(lam) for Poisson and the mode floor((n + 1) p') for binomial; the inversion arms
+stop at 1024 terms or when the float32 sum stops growing. The gamma (and so beta, standard_t, Dirichlet) takes
+Marsaglia and Tsang's squeeze before the logarithmic test, at most 256 attempts (never reached: each accepts with
+probability >= 0.951). Counts are exact float32 integers: lam and n are at most 2^24 here. A parameter array has at most
+two dimensions because the C interface's array value is a matrix: a deeper array reaches the member as its first axis
+by the rest (randstreams/stream_member.mojo, RANK).
+Hoisted once per call: gamma consts per shape element, Poisson consts per lam element, multivariate_normal's factor
+(x_decomp's host eigensolver or Cholesky, float32), choice's cumulative table and log weights.
+
+## Folded sites (lane w530-t18)
+
+The library sites that drew these distributions with private copies now call the bodies above:
+`autograd/special_fn.mojo` spf_gamma_draw and spf_poisson_draw (scVI's predictive counts), `x_decomp/cells.mojo`
+gamma_cell (LatentDirichletAllocation's random start), `seqmc/hmm_em.mojo` _dirichlet_draw (the HMM's random start),
+`mcrisk/sampling.mojo` mc_gamma (the Monte Carlo Student t scenarios and the copulas' mixing draws: gamma draw 0 of
+the (seed, purpose, unit) stream; folded by audit w530-t18a, its callers' own draws start at index 1024).
+Kept, a different operation: `gbdt/gpu_util/kernel/random_gen.mojo` next_poisson_f (CatBoost's own Poisson bootstrap
+on its multiply-with-carry stream, Gaussian above 20). The per-site record is in the lane's evidence file.

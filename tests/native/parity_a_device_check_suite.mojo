@@ -322,7 +322,7 @@ def _function_device_words() raises:
     arrays.append(FunctionArray.f32(a.copy(), 4, 0))
     arrays.append(FunctionArray.f32(b.copy(), 4, 0))
     var akeys: List[String] = ["a", "b"]
-    var problem = call_refusal(String("ttest_ind"), one_key("device"), one_value(named_text("tpu")), akeys, arrays)
+    var problem = call_refusal(String("stats.ttest_ind"), one_key("device"), one_value(named_text("tpu")), akeys, arrays)
     expect_words(problem, "device must be 'gpu', 'cpu' or None, got 'tpu'", "ttest_ind(device='tpu')")
     # vario_estimate over 1-D positions (pos [1, 5]), a field and two bins: otherwise admitted
     var pos: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0]

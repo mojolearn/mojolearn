@@ -1,0 +1,9 @@
+{
+  "source": "lane w530-t16 (2026-12-20; w522 task T16, w523-result.md row sort_graph_by_row_values): the conformance case of neighbors.sort_graph_by_row_values (core/schema/functions/neighbors.json), inline. Audit w530-t16a: scikit-learn's function takes a sparse matrix only (sklearn/neighbors/_base.py:188-195, validate_params {'graph': ['sparse matrix']}), so a dense array is refused, which this file's dense case states; the answers on sparse graphs (CSR and CSC, scikit-learn's documented example and the ties worked by hand) are member cases with sparse arrays (capi/tests/member_cases_w530_t16.json, the function calls) and the function's verify test (core/schema/verify_lanes.d/G6a.json identity.fn-neighbors-sort-graph-by-row-values, a CSR array).",
+  "note": "Function cases carry dense arrays only (tools/ops/gen_function_schema.py CASE_ARRAY_KEYS); a sparse graph is passed by a member case's \"sparse\" array or a verify lane's \"csr\" array.",
+  "cases": [
+    {"function": "neighbors.sort_graph_by_row_values", "fixture": "scikit-learn's validate_params: the graph must be a sparse matrix; a dense array (here the 3 x 3 matrix of scikit-learn's docstring example, [[0, 3, 1], [3, 0, 2], [1, 2, 0]], given dense) is refused in scikit-learn's InvalidParameterError words (a ValueError), its array shown by its shape",
+     "arrays": [{"key": "graph", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 3.0, 1.0, 3.0, 0.0, 2.0, 1.0, 2.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: The 'graph' parameter of sort_graph_by_row_values must be a sparse matrix. Got a dense array of shape (3, 3) instead."}
+  ]
+}

@@ -10,10 +10,12 @@
       "kind": 0,
       "role": "transformer",
       "doc": "Kernel density estimation.",
-      "signature": ["*", "bandwidth", "algorithm", "kernel", "metric", "atol", "rtol", "breadth_first", "leaf_size", "metric_params", "numeric_mode", "device"],
+      "signature": ["*", "bandwidth", "algorithm", "kernel", "metric", "atol", "rtol", "breadth_first", "leaf_size", "metric_params", "numeric_mode", "device", "devices", "rows_per_shard"],
       "words": 4,
       "fixed": {"0": 0.0},
       "params": [
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread score_samples over: the query rows go to the devices in blocks of rows_per_shard rows, block r to device r mod the device count, each device answering from its own copy of the fit (made once per fit and reused by every later call). None runs on one device. The fit is the one-device fit, and the answers are the one-device answers. A CPU library does not read it.", "note": "lane w540-p4 (NO_DUPLICATES P4, 2026-12-20): replaces the retired parallel query holder(KernelDensity, ...).query(method='score_samples'); no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the driver is parallel/parallel_devices_kept.mojo `devices_neighbors_call`"},
+        {"name": "rows_per_shard", "type": "number", "default": null, "truncate": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: rows_per_shard must be a positive integer"}, "kind_texts": ["", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", ""], "stage": "construct", "value": "int|None", "doc": "With devices given: the query rows each device answers at a time; None: 128.", "note": "lane w540-p4 (NO_DUPLICATES P4): the retired parallel query holder' rows_per_shard, a keyword of the estimator beside devices"},
         {
           "name": "bandwidth",
           "type": "union",

@@ -1,13 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE CROSS_VENDOR FAMILY'S TRAINER KINDS (lane P1c2, 2026-12-07; p1c-RESULT.md "the follow-up design", taken):
-`ParallelByteLanguageModelTrainer` (kind 4) and `cross_vendor.Worker` (kind 3) of bindings/mojolearn/
-parallel_training.py and bindings/mojolearn/cross_vendor.py as states of the C library, with no Python object and no
-table a Python image publishes. core/cross_vendor_member.mojo owns the family's store and its entry; it calls the
-functions here with the cell of the state (`CrossSlot.cell`, the address of a heap cell made here) and with the
-nested family-77 states it resolved itself (a Worker's BatchFeed, LearningRateTable and trainer): this file imports
-nothing of the member, so the two modules form no cycle.
+# TOMBSTONE: ParallelByteLanguageModelTrainer (NO_DUPLICATES P4: merged into LanguageModelTrainer(devices=), its cell kept here) deleted 2026-12-20 by lane/w540-p4@2e19b39666; code recoverable at d0395fab68.
+# Restore: git apply ~/mojolearn-evidence/w540-p4/PARALLEL_HOLDERS_AND_BYTE_TRAINER.patch onto lane/w540-p4@2e19b39666 (the orchestrator moves it to the patch store); record in docs/TOMBSTONES.md.
+"""THE TRAINING CELL OF LanguageModelTrainer(devices=) AND THE CROSS_VENDOR FAMILY'S WORKER (lane P1c2, 2026-12-07;
+p1c-RESULT.md "the follow-up design", taken): the multi-device trainer of bindings/mojolearn/parallel_training.py and
+`cross_vendor.Worker` (kind 3) of bindings/mojolearn/cross_vendor.py as states of the C library, with no Python object
+and no table a Python image publishes. LANE w540-p4 (NO_DUPLICATES P4, 2026-12-20): the class
+the retired multi-device byte LM trainer class (CROSS_VENDOR kind 4) is gone, with no alias: its cell is now held by a
+LanguageModelTrainer made with `devices` (training/byte_lm_member.mojo `LmTrainerCell.parallel`, built once from the
+trainer's own state at its construction, freed with it), reached through training/byte_parallel_entry.mojo; the
+base trainer's train_step, state_dict, export_gradients and close call the caller-buffer forms
+`cross_trainer_step_into`, `cross_trainer_state_into`, `cross_trainer_gradients_into` and query 55, and the
+trainer's devices-only methods are the queries below. core/cross_vendor_member.mojo owns the Worker's store and its
+entry; a Worker's `trainer` is a LanguageModelTrainer state whose cell it asks through
+training/seam_byte_lm_state.mojo `byte_lm_parallel_cell`. This file imports nothing of either member, so no cycle.
 
 ONE BODY. The trainer is the door's (bindings/parallel_byte_native_door.mojo) RUN: the typed session
 `ParallelByteSession` and every `parallel_session_*` operation of core/parallel_byte_native_run.mojo, executed through
@@ -15,8 +22,9 @@ the schedule descriptor table `byte_lm_schedule_v1` (training/byte_lm_door_run.m
 `ByteScheduleSession` it opens: the same entry the GPU byte-LM image exports to the door, so the same kernels and the
 same bits. Only the door's Python UNPACK / PACK is replaced: the state comes from a LanguageModelTrainer state of this
 library (lane LM2's family 71: the C form of `LanguageModelTrainer.state_dict()` is the trainer itself, read once at
-construction) or from a parallel checkpoint file (the C form of `checkpoint()`'s dict), and the answers are RESULT
-fields instead of dicts and Arrays. The Worker is the door's RUN too: core/cross_vendor_native_run.mojo
+construction; lane w540-p4: the parallel checkpoint file of the old class's `checkpoint()` and its `from_checkpoint`
+are gone, the base trainer's own checkpoints serve), and the answers are RESULT fields or the caller's buffers
+instead of dicts and Arrays. The Worker is the door's RUN too: core/cross_vendor_native_run.mojo
 `cross_worker_begin` / `_hello` / `_receive` / `_command` / `_reply` / `_host_fold_with` / `_end` over
 core/cross_vendor_socket_run.mojo's sockets; its commit PACK (the event, the configured expectation's refusal, the
 checkpoint archive and the log line) is written here in the door's order and words (`cross_vendor_commit`).
@@ -39,12 +47,11 @@ step runs the devices as the session schedules them. Nothing here re-places stat
 QUERIES (admit methods, grammar C59: op PREDICT, `call.flags` = MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN,
 `call.block` the query, `call.values` the finals, the array block and the dst block the caller's words; every output
 a RESULT field appended to `call.result_sink`, or written into the caller's dst where the method declares it):
-  trainer  40 train_step(shards)                 losses, completed_steps, logical_shards, reduction
-           41 train_step_from(batches, steps)    the same
-           42 state_dict(rank)                   state (JSON text), parameters, m, v, flags
-           43 export_raw(rank)                   parameters, m, v, flags (dsts: written in place, `into`)
+  trainer  (lane w540-p4: the queries of LanguageModelTrainer(devices=) that only the devices serve; 40 train_step,
+           42 state_dict(rank), 43 export_raw(rank), 45 export_gradients(rank) and 54 checkpoint are gone with the
+           class: the base trainer's train_step / state_dict / export_gradients / export_checkpoint serve them, and
+           train_step_from (41) gathers its shards here, `cross_trainer_gather`, then steps as train_step)
            44 set_lr(lr)                         lr
-           45 export_gradients(rank)             gradients (dst: in place)
            46 shard_gradient(ids)                loss, gradient
            47 apply_gradient(total)              completed_steps
            48 fold_reset(prefix)                 (none)
@@ -53,15 +60,13 @@ a RESULT field appended to `call.result_sink`, or written into the caller's dst 
            51 fold_export()                      total (dst: in place)
            52 optimizer_ownership()              ownership (rows x fields, int64), fields (TEXT)
            53 model_ownership()                  the same
-           54 checkpoint(path)                   (none: the file)
            55 close()                            (none)
   worker   60 run()                              committed
            61 drain_events()                     the events since the last drain (module note of the schema)
-EXPORT (MEMBER_BLOCK_SCALARS): trainer [step_, logical_shards, pool_optimizer, schedule, n_total, n_tensors,
-has_device_fold]; worker [committed, shard count, chained, retain_gradients]. has_device_fold opens the session as
-the door's property does (an export of word 6 opens it; the others read words only). rt4r2-rest (2026-12-08): the
-fitted digest's private blocks _parameters, _m, _v, _flags, _lr (a trainer's, and a Worker's through its trainer) are
-`cross_trainer_weights`: state_dict(0)'s gather, once per committed step, never opening a session.
+EXPORT (MEMBER_BLOCK_SCALARS): worker [committed, shard count, chained, retain_gradients] (lane w540-p4: the retired
+class's trainer SCALARS and has_device_fold are gone; LanguageModelTrainer(devices=) reads its own). rt4r2-rest
+(2026-12-08): the fitted digest's private blocks _parameters, _m, _v, _flags, _lr of a Worker's trainer are
+`cross_trainer_weights`: state_dict's gather, once per committed step, never opening a session.
 
 CARE (one row per entry in p1c2-RESULT.md): construction copies the state once (the door copies it into its admitted
 Arrays once); a step is the cell's pointer, the shard addresses refilled IN PLACE in a kept list (the door built a new
@@ -154,15 +159,12 @@ from core.byte_lm_schedule_cell_words import (
 
 # ---- the kinds of this file (core/cross_vendor_member.mojo kinds 0-2 are the member's own)
 comptime CROSS_KIND_WORKER = 3
-comptime CROSS_KIND_TRAINER = 4
+# (kind 4, the retired multi-device byte LM trainer class: retired by lane w540-p4, NO_DUPLICATES P4; never reuse the number)
 
-# ---- trainer queries
-comptime PT_Q_TRAIN_STEP = 40
+# ---- the training cell's queries (LanguageModelTrainer(devices=)'s devices-only methods; 40, 42, 43, 45 and 54
+# retired with the class by lane w540-p4)
 comptime PT_Q_TRAIN_STEP_FROM = 41
-comptime PT_Q_STATE_DICT = 42
-comptime PT_Q_EXPORT_RAW = 43
 comptime PT_Q_SET_LR = 44
-comptime PT_Q_EXPORT_GRADIENTS = 45
 comptime PT_Q_SHARD_GRADIENT = 46
 comptime PT_Q_APPLY_GRADIENT = 47
 comptime PT_Q_FOLD_RESET = 48
@@ -171,13 +173,11 @@ comptime PT_Q_FOLD_ADD = 50
 comptime PT_Q_FOLD_EXPORT = 51
 comptime PT_Q_OPTIMIZER_OWNERSHIP = 52
 comptime PT_Q_MODEL_OWNERSHIP = 53
-comptime PT_Q_CHECKPOINT = 54
 comptime PT_Q_CLOSE = 55
 # ---- worker queries
 comptime WK_Q_RUN = 60
 comptime WK_Q_DRAIN = 61
 
-comptime PARALLEL_CHECKPOINT_SCHEMA = "mojolearn.parallel-byte-lm.v1"
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -366,7 +366,7 @@ def _put_bytes_text(call: _CallPtr, name: String, bytes: List[UInt8]) raises:
     _ = len(held)
 
 
-# ================================================================ ParallelByteLanguageModelTrainer (kind 4)
+# ================================================================ the training cell of LanguageModelTrainer(devices=)
 
 
 def _schedule_release_none(address: Int) abi("C") -> NoneType:
@@ -434,7 +434,7 @@ comptime CrossTrainerPtr = MutPointer[CrossTrainerCell, MutUntrackedOrigin]
 
 def cross_trainer(address: Int) raises -> CrossTrainerPtr:
     if address == 0:
-        raise Error("RuntimeError: mojolearn core: a ParallelByteLanguageModelTrainer state holds no trainer")
+        raise Error("RuntimeError: mojolearn core: this LanguageModelTrainer holds no devices training cell")
     return CrossTrainerPtr(unsafe_from_address=address)
 
 
@@ -615,51 +615,15 @@ def _publish(c: CrossTrainerPtr):
         c[].session.lr_stale = False
 
 
-def _export_into(c: CrossTrainerPtr, call: _CallPtr, rank: Int, gradients: Bool) raises -> List[Int]:
-    """The door's `_parallel_export` (:858-888): the targets (the caller's dsts when given, `into`; else the cell's
-    kept buffers, sized once), the session opened, one export. The four (or one) target addresses."""
-    var n = c[].session.n_total
-    var nt = c[].session.n_tensors
-    var targets = List[Int]()
-    if gradients:
-        var given = _dst(call, 0, n, False)
-        if given == 0:
-            if len(c[].gradient) != n:
-                c[].gradient = List[Float32](length=n, fill=0.0)
-            given = Int(c[].gradient.unsafe_ptr())
-        targets.append(given)
-    else:
-        for k in range(4):  # small-loop(the four state arrays)
-            var given = _dst(call, k, nt if k == 3 else n, k == 3)
-            if given == 0:
-                if k == 3:
-                    if len(c[].export_flags) != nt:
-                        c[].export_flags = List[Int32](length=nt, fill=0)
-                    given = Int(c[].export_flags.unsafe_ptr())
-                elif k == 0:
-                    if len(c[].export_p) != n:
-                        c[].export_p = List[Float32](length=n, fill=0.0)
-                    given = Int(c[].export_p.unsafe_ptr())
-                elif k == 1:
-                    if len(c[].export_m) != n:
-                        c[].export_m = List[Float32](length=n, fill=0.0)
-                    given = Int(c[].export_m.unsafe_ptr())
-                else:
-                    if len(c[].export_v) != n:
-                        c[].export_v = List[Float32](length=n, fill=0.0)
-                    given = Int(c[].export_v.unsafe_ptr())
-            targets.append(given)
-    # rt4r2-rest: the kept buffers may now hold another rank's export: the digest's gather re-exports (one store)
-    c[].digest_step = -1
-    cross_trainer_open(c)
-    parallel_session_export(c[].session, rank, gradients, targets)
-    return targets^
+# (lane w540-p4: `_export_into`, the old class's state_dict / export_raw / export_gradients(rank, into=) targets, is
+# gone with them: the base trainer's exports write into its own blocks, `cross_trainer_state_into` /
+# `cross_trainer_gradients_into`)
 
 
 def cross_trainer_weights(address: Int, which: Int) raises -> MemberMatrix:
     """The trainer's state as the fitted digest reads it (rt4r2-rest, 2026-12-08; core/member_digest.mojo): `which` 0
     parameters, 1 m, 2 v (float32[n_total]), 3 flags (int32[n_tensors]), 4 lr (the float32 rate as float64, the
-    rate the next step reads). The SAME gather state_dict(0) does (`_export_into`: one `parallel_session_export` of
+    rate the next step reads). The SAME gather state_dict(0) does (`cross_trainer_state_into`: one `parallel_session_export` of
     rank 0 into the cell's kept buffers), made once per committed step and reused by the other words of one digest
     read (`digest_step`); never on a step. A trainer whose session is not open yet answers its host arrays (the state
     the open would upload: no export, no session opened here, ever); a closed or lost trainer has no state and
@@ -668,7 +632,7 @@ def cross_trainer_weights(address: Int, which: Int) raises -> MemberMatrix:
     var n = c[].session.n_total
     var nt = c[].session.n_tensors
     if c[].session.closed or c[].session.lost:
-        raise Error("AttributeError: this ParallelByteLanguageModelTrainer is closed or lost: it holds no state")
+        raise Error("AttributeError: this LanguageModelTrainer's devices session is closed or lost: it holds no state")
     if which == 4:
         c[].digest_lr[0] = Float64(Float32(c[].session.scalars[PARALLEL_SCALAR_LR]))
         return MemberMatrix(Int(c[].digest_lr.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -676,7 +640,7 @@ def cross_trainer_weights(address: Int, which: Int) raises -> MemberMatrix:
         # not open: the admitted host arrays are the state (cross_trainer_open uploads exactly these)
         if (len(c[].meta.parameters) != n or len(c[].meta.m) != n or len(c[].meta.v) != n
                 or len(c[].meta.flags) != nt):
-            raise Error("AttributeError: this ParallelByteLanguageModelTrainer holds no host state to read")
+            raise Error("AttributeError: this LanguageModelTrainer's devices session holds no host state to read")
         if which == 3:
             return MemberMatrix(Int(c[].meta.flags.unsafe_ptr()), 1, nt, MEMBER_I32)
         if which == 0:
@@ -705,35 +669,6 @@ def cross_trainer_weights(address: Int, which: Int) raises -> MemberMatrix:
     if which == 2:
         return MemberMatrix(Int(c[].export_v.unsafe_ptr()), 1, n, MEMBER_F32)
     return MemberMatrix(Int(c[].export_flags.unsafe_ptr()), 1, nt, MEMBER_I32)
-
-
-def _put_state_arrays(c: CrossTrainerPtr, call: _CallPtr, targets: List[Int]) raises:
-    """The four exported arrays as RESULT fields (only those not written into a caller's dst)."""
-    var n = c[].session.n_total
-    var names = [String("parameters"), String("m"), String("v"), String("flags")]
-    for k in range(4):  # small-loop(the four state arrays)
-        var given = call[].dsts != 0 and k < call[].dst_count and _IntP(unsafe_from_address=call[].dsts)[k] != 0
-        if not given:
-            var count = c[].session.n_tensors if k == 3 else n
-            _put(call, names[k], MemberMatrix(targets[k], 1, count, MEMBER_I32 if k == 3 else MEMBER_F32), 1)
-
-
-def _step_result(c: CrossTrainerPtr, call: _CallPtr) raises:
-    """One committed step over the shard addresses in `c.shard_addresses` (the door's `parallel_byte_step_shards`
-    :909-944): the session opened, the step, the result, then the commit (a result that cannot be built rolls the
-    session back to the step before)."""
-    var count = c[].session.logical_shards
-    cross_trainer_open(c)
-    var before = parallel_session_step_begin(c[].session, c[].shard_addresses, c[].losses)
-    try:
-        _put(call, "losses", MemberMatrix(Int(c[].losses.unsafe_ptr()), 1, count, MEMBER_F64), 1)
-        _put_i64(call, "completed_steps", before + 1)
-        _put_i64(call, "logical_shards", count)
-        _put_text(call, "reduction", "ordered_sum")
-    except error:
-        parallel_session_rollback(c[].session, before)
-        raise error^
-    parallel_session_step_commit(c[].session, before)
 
 
 def _ownership(c: CrossTrainerPtr, call: _CallPtr, model: Bool) raises:
@@ -780,10 +715,13 @@ def _ownership(c: CrossTrainerPtr, call: _CallPtr, model: Bool) raises:
     _ = len(fields)
 
 
-def _gather_from(c: CrossTrainerPtr, call: _CallPtr) raises:
-    """train_step_from(batches, steps) (bindings/lm_corpus_public_native_door.mojo `_batch_parallel_step` :355-383):
-    each shard is `batches.ids(steps[k])`, gathered once into the kept staging buffer (no per-shard copy), then one
-    step. `batches` is a TokenBatches state of this library (lane LM1's family 70)."""
+def cross_trainer_gather(address: Int, call: _CallPtr) raises -> Int:
+    """train_step_from(batches, steps)'s gather (bindings/lm_corpus_public_native_door.mojo `_batch_parallel_step`
+    :355-383): each shard is `batches.ids(steps[k])`, gathered once into the kept staging buffer (no per-shard copy),
+    in shard order: the rows (logical_shards * batch, length + 1) `cross_trainer_step_into` steps on. `batches` is a
+    TokenBatches state of this library (lane LM1's family 70). The staging buffer's address (the cell keeps it until
+    its next gather). Lane w540-p4: the step is the base trainer's (training/byte_lm_member.mojo), one loss."""
+    var c = cross_trainer(address)
     var b = _final(call, 0)
     if b[].kind != SCHEMA_VALUE_ESTIMATOR or len(b[].handles) < 1:
         raise Error("TypeError: train_step_from: batches must be a TokenBatches")
@@ -814,149 +752,25 @@ def _gather_from(c: CrossTrainerPtr, call: _CallPtr) raises:
         c[].staging = List[Int32](length=count * cells, fill=0)
     var base = Int(c[].staging.unsafe_ptr())
     lm_batch_steps_run(request, c[].steps, base)
-    c[].shard_addresses.clear()
-    for k in range(count):  # small-loop(one staged buffer per logical shard)
-        c[].shard_addresses.append(base + k * cells * 4)
-    _step_result(c, call)
+    return base
 
 
-def cross_trainer_checkpoint_text(c: CrossTrainerPtr, p: Int, m: Int, v: Int, flags: Int) raises -> List[UInt8]:
-    """`checkpoint()`'s dict as canonical JSON (keys sorted, as the door's state JSON): logical_shards, reduction,
-    schema, and the state with its four arrays as the JSON checkpoint's hex descriptors."""
-    _publish(c)
-    var text = List[UInt8]()
-    var head = String("{\"logical_shards\":") + String(c[].session.logical_shards) + ",\"reduction\":\"ordered_sum\""
-    head += ",\"schema\":\"" + String(PARALLEL_CHECKPOINT_SCHEMA) + "\",\"state\":"
-    var view = head.as_bytes()
-    for i in range(len(view)):  # small-loop(the envelope's head bytes)
-        text.append(view[i])
-    var state = byte_state_text(c[].meta, c[].shape, True, p, m, v, flags)
-    for i in range(len(state)):  # cpu-route: one copy of the state text into the file's bytes, once per checkpoint
-        text.append(state[i])
-    text.append(UInt8(125))
-    text.append(UInt8(10))
-    return text^
-
-
-def _is_json_object_text(text: String) -> Bool:
-    """True when the text's first byte that is not a blank (space, tab, CR, LF) is '{': a checkpoint given as its JSON
-    text rather than a file's path (lane parity29)."""
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(the leading blanks of one text, once per restore)
-        var b = view[i]
-        if b == UInt8(123):
-            return True
-        if b != UInt8(32) and b != UInt8(9) and b != UInt8(10) and b != UInt8(13):
-            return False
-    return False
-
-
-def cross_trainer_from_checkpoint(path: String, devices: List[Int], pool_given: Bool, pool_value: Bool,
-                                  schedule: Int) raises -> Int:
-    """`ParallelByteLanguageModelTrainer.from_checkpoint(checkpoint, devices, pool_optimizer, schedule)` (the door's
-    :1061-1072) of a checkpoint FILE (the C form of the dict `checkpoint()` returns): the contract (schema,
-    reduction), the state's whole admission (the codec's `byte_state_unpack`, as a JSON checkpoint's), then the
-    constructor with the checkpoint's logical_shards. Lane parity29: `path` may also be the checkpoint ITSELF, the JSON
-    text `checkpoint()` answers (Python's dict, which its adapter sends as that text): a text whose first non-blank
-    byte is '{' is parsed as given, any other is a file's path."""
-    var raw = List[UInt8]()
-    if _is_json_object_text(path):
-        var view = path.as_bytes()
-        raw = List[UInt8](capacity=len(view))
-        for i in range(len(view)):  # cpu-route: one copy of the checkpoint text, once per restore
-            raw.append(view[i])
-    else:
-        var size = corpus_run_file_size(path)
-        raw = List[UInt8](length=size + 1, fill=UInt8(0))
-        var failure = ByteCheckpointWriteFailure()
-        var got = byte_file_read(path, Int(raw.unsafe_ptr()), size + 1, failure)
-        raw.resize(got, UInt8(0))
-    var doc = JsonDoc()
-    var root = -1
-    try:
-        root = json_parse(doc, raw)
-    except:
-        raise Error("ValueError: unsupported parallel checkpoint contract")
-    if (json_kind(doc, root) != JSON_OBJECT or json_string(doc, json_member(doc, root, "schema")) != PARALLEL_CHECKPOINT_SCHEMA
-            or json_string(doc, json_member(doc, root, "reduction")) != "ordered_sum"):
-        raise Error("ValueError: unsupported parallel checkpoint contract")
-    var shards_node = json_member(doc, root, "logical_shards")
-    if json_kind(doc, shards_node) != JSON_NUMBER:
-        raise Error("ValueError: logical_shards must be an integer")
-    var shards = json_number_int(doc, shards_node)
-    var payload = json_member(doc, root, "state")
-    if json_kind(doc, payload) != JSON_OBJECT:
-        raise Error("ValueError: Byte-LM state must be a dict")
-    var described = byte_shape_of_doc(doc, payload)
-    try:
-        training_byte_shape_validate(described.d, described.chunked)
-    except error:
-        raise byte_value_error(error)
-    var total = described.n_total()
-    var tensors = described.n_tensors()
-    var p = _decoded_array(doc, payload, "parameters", False, total)
-    var m = _decoded_array(doc, payload, "m", False, total)
-    var v = _decoded_array(doc, payload, "v", False, total)
-    var f = _decoded_array(doc, payload, "flags", True, tensors)
-    byte_state_fields_check(doc, payload, True)
-    var data = byte_state_from_doc(doc, payload, MEMBER_ROUTE_MODE, Int(p.unsafe_ptr()), Int(m.unsafe_ptr()),
-                                   Int(v.unsafe_ptr()), Int(f.unsafe_ptr()), total, total, total, tensors)
-    _ = len(p)
-    _ = len(m)
-    _ = len(v)
-    _ = len(f)
-    return cross_trainer_new(data^, devices, shards, pool_given, pool_value, schedule)
+# (lane w540-p4: `cross_trainer_checkpoint_text` and `cross_trainer_from_checkpoint`, the old class's checkpoint()
+# envelope {schema 'mojolearn.parallel-byte-lm.v1', logical_shards, reduction, state} and its restore, are gone with
+# it: LanguageModelTrainer(devices=)'s export_checkpoint writes the base trainer's JSON checkpoint of the one model and
+# LanguageModelTrainer.from_checkpoint(path, devices=..., logical_shards=...) restores it onto the devices)
 
 
 def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:
-    """A trainer method (module note): the door's `parallel_byte_call` operation of the same name."""
+    """A devices-only method of LanguageModelTrainer(devices=) (module note): the door's `parallel_byte_call`
+    operation of the same name. (train_step_from's gather is `cross_trainer_gather`; its step is the base trainer's.)"""
     var c = cross_trainer(address)
     var n = c[].session.n_total
-    if query == PT_Q_TRAIN_STEP:
-        # train_step(shards): one rank-3 int32 block (logical_shards, batch, length + 1), each shard read in place
-        var a = _array(call, 0)
-        var count = c[].session.logical_shards
-        if a.data != 0 and a.rank == 3 and a.extent(0) != count:
-            raise Error("ValueError: logical shard count mismatch")
-        var dims: List[Int] = [count, c[].session.dims[0], c[].session.dims[1] + 1]
-        var base = _input(a, dims, True)
-        var cells = dims[1] * dims[2]
-        c[].shard_addresses.clear()
-        for k in range(count):  # small-loop(one shard address per logical shard, refilled in place)
-            c[].shard_addresses.append(base + k * cells * 4)
-        _step_result(c, call)
-    elif query == PT_Q_TRAIN_STEP_FROM:
-        _gather_from(c, call)
-    elif query == PT_Q_STATE_DICT:
-        var rank = _final_int(call, 0, "rank", 0, 2147483647)
-        var targets = _export_into(c, call, rank, False)
-        _publish(c)
-        try:
-            parallel_require_finite_f32(targets[0], n)
-            parallel_require_finite_f32(targets[1], n)
-            parallel_require_finite_f32(targets[2], n)
-            parallel_require_nonnegative_f32(targets[2], n)
-            parallel_require_binary_i32(targets[3], c[].session.n_tensors)
-        except error:
-            raise _classed(error)
-        _put_bytes_text(call, "state", byte_state_text(c[].meta, c[].shape, False, 0, 0, 0, 0))
-        _put_state_arrays(c, call, targets)
-    elif query == PT_Q_EXPORT_RAW:
-        var rank = _final_int(call, 0, "rank", 0, 2147483647)
-        var targets = _export_into(c, call, rank, False)
-        _put_state_arrays(c, call, targets)
-    elif query == PT_Q_SET_LR:
+    if query == PT_Q_SET_LR:
         var lr = _f32_admit(_final(call, 0)[].number, "lr")
         parallel_session_set_lr(c[].session, lr)
         _publish(c)
         _put_f64(call, "lr", Float64(lr))
-    elif query == PT_Q_EXPORT_GRADIENTS:
-        var rank = _final_int(call, 0, "rank", 0, 2147483647)
-        var targets = _export_into(c, call, rank, True)
-        # (audit-par) the kept buffer was the target exactly when no dst was given: one admission of the dst (was a
-        # second `_dst` check after the export)
-        if targets[0] == Int(c[].gradient.unsafe_ptr()):
-            _put(call, "gradients", MemberMatrix(targets[0], 1, n, MEMBER_F32), 1)
     elif query == PT_Q_SHARD_GRADIENT or query == PT_Q_SHARD_GRADIENT_FOLD:
         var fold = query == PT_Q_SHARD_GRADIENT_FOLD
         var dims: List[Int] = [c[].session.dims[0], c[].session.dims[1] + 1]
@@ -1010,42 +824,101 @@ def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:
         _ownership(c, call, False)
     elif query == PT_Q_MODEL_OWNERSHIP:
         _ownership(c, call, True)
-    elif query == PT_Q_CHECKPOINT:
-        var path = _final(call, 0)
-        if path[].kind != SCHEMA_VALUE_TEXT and path[].kind != SCHEMA_VALUE_NONE:
-            raise Error("TypeError: path must be a str")
-        var targets = _export_into(c, call, 0, False)
-        var text = cross_trainer_checkpoint_text(c, targets[0], targets[1], targets[2], targets[3])
-        if path[].kind == SCHEMA_VALUE_NONE:
-            # lane parity29: Python's checkpoint() RETURNS the dict: its canonical JSON text as the RESULT's
-            # `checkpoint` field (the adapter decodes it, layout); a path writes the same text to the file (the C form)
-            _put_bytes_text(call, "checkpoint", text)
-        else:
-            byte_json_checkpoint_write_path(path[].text, text)
-        _ = len(text)
     elif query == PT_Q_CLOSE:
         var was_open = c[].session.handle != 0
         var failure = parallel_session_close(c[].session)
         if was_open and failure.byte_length() > 0:
             raise _classed(Error(failure))
     else:
-        raise Error("NotImplementedError: ParallelByteLanguageModelTrainer has no method " + String(query))
+        raise Error("NotImplementedError: LanguageModelTrainer(devices=) has no method " + String(query))
 
 
-def cross_trainer_scalars(address: Int, mut words: List[Float64], open_fold: Bool) raises:
-    """MEMBER_BLOCK_SCALARS (module note); word 6 (has_device_fold) opens the session as the door's property does,
-    only when `open_fold` (the export of that attribute)."""
+# ---- the LanguageModelTrainer(devices=) forms (lane w540-p4, NO_DUPLICATES P4: the class
+# the retired multi-device byte LM trainer class became the base trainer's `devices`; training/byte_parallel_entry.mojo calls these for
+# the LmByte member through training/seam_byte_parallel.mojo). Each writes into the caller's buffers and makes no
+# RESULT field: the LmByte member answers through its own export blocks.
+
+
+def cross_trainer_step_into(address: Int, ids: Int, losses: Int) raises -> Int:
+    """ONE COMMITTED STEP of the base trainer's train_step(ids) with devices: `ids` the int32 rows (logical_shards *
+    batch, length + 1), row-major, read in place; shard k is rows [k * batch, (k + 1) * batch) (contiguous, equal
+    sizes: the session's shape fixes each shard's batch). The session opened, the step, the commit (a refused step
+    rolls back). Each shard's loss is written into the caller's float64 words at `losses` (logical_shards of them), in
+    shard order. Returns the committed step count."""
     var c = cross_trainer(address)
-    words.resize(7, 0.0)
-    words[0] = Float64(c[].session.completed)
-    words[1] = Float64(c[].session.logical_shards)
-    words[2] = 1.0 if c[].session.pool_optimizer else 0.0
-    words[3] = Float64(c[].session.schedule)
-    words[4] = Float64(c[].session.n_total)
-    words[5] = Float64(c[].session.n_tensors)
-    if open_fold:
-        cross_trainer_open(c)
-        words[6] = 1.0 if c[].session.schedule == PARALLEL_REPLICA else 0.0
+    var count = c[].session.logical_shards
+    var cells = c[].session.dims[0] * (c[].session.dims[1] + 1)
+    c[].shard_addresses.clear()
+    for k in range(count):  # small-loop(one shard address per logical shard, refilled in place)
+        c[].shard_addresses.append(ids + k * cells * 4)
+    cross_trainer_open(c)
+    var before = parallel_session_step_begin(c[].session, c[].shard_addresses, c[].losses)
+    try:
+        for k in range(count):  # small-loop(the step's logical shards: one loss each)
+            _F64P(unsafe_from_address=losses)[k] = c[].losses[k]
+    except error:
+        parallel_session_rollback(c[].session, before)
+        raise error^
+    parallel_session_step_commit(c[].session, before)
+    _publish(c)
+    return before + 1
+
+
+def cross_trainer_state_into(address: Int, p: Int, m: Int, v: Int, flags: Int) raises -> List[UInt8]:
+    """The base trainer's state_dict() with devices: THE ONE MODEL's state (rank 0: every replica holds the same model
+    after a committed step; the per-replica form `rank=` of the old class is gone) exported into the caller's buffers
+    (float32[n_total] three times, int32[n_tensors]), the door's finite / nonnegative / binary checks, and the
+    metadata as canonical JSON text (answered)."""
+    var c = cross_trainer(address)
+    var n = c[].session.n_total
+    cross_trainer_open(c)
+    c[].digest_step = -1
+    var targets: List[Int] = [p, m, v, flags]
+    parallel_session_export(c[].session, 0, False, targets)
+    _publish(c)
+    try:
+        parallel_require_finite_f32(p, n)
+        parallel_require_finite_f32(m, n)
+        parallel_require_finite_f32(v, n)
+        parallel_require_nonnegative_f32(v, n)
+        parallel_require_binary_i32(flags, c[].session.n_tensors)
+    except error:
+        raise _classed(error)
+    return byte_state_text(c[].meta, c[].shape, False, 0, 0, 0, 0)
+
+
+def cross_trainer_gradients_into(address: Int, dst: Int) raises:
+    """The base trainer's export_gradients() with devices: THE REDUCED GRADIENT the last committed step applied (the
+    ordered sum of the logical shards' gradients, rank 0; the per-device form `rank=` of the old class is gone) into
+    the caller's float32[n_total] words."""
+    var c = cross_trainer(address)
+    cross_trainer_open(c)
+    c[].digest_step = -1
+    var targets: List[Int] = [dst]
+    parallel_session_export(c[].session, 0, True, targets)
+
+
+def cross_trainer_info(address: Int, which: Int) raises -> Int:
+    """One word of the trainer: 0 logical_shards, 1 the batch of one shard, 2 the committed step, 3 n_total, 4 the
+    schedule, 5 whether the session is closed or lost (1)."""
+    var c = cross_trainer(address)
+    if which == 0:
+        return c[].session.logical_shards
+    if which == 1:
+        return c[].session.dims[0]
+    if which == 2:
+        return c[].session.completed
+    if which == 3:
+        return c[].session.n_total
+    if which == 4:
+        return c[].session.schedule
+    return 1 if (c[].session.closed or c[].session.lost) else 0
+
+
+# (lane w540-p4: `cross_trainer_scalars`, the old class's SCALARS block (step_, logical_shards, pool_optimizer as
+# resolved, schedule, n_total, n_tensors, has_device_fold), is gone with it: LanguageModelTrainer's step_ reads the
+# cell's committed step (`cross_trainer_info`); logical_shards, pool_optimizer, schedule and devices are its params;
+# has_device_fold is dropped (docs/TOMBSTONES.md))
 
 
 # ================================================================ Worker (kind 3)

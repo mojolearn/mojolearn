@@ -60,6 +60,7 @@ distance, and with it the whole graph, differs.
 
 
 from std.sys.compile import is_defined
+from std.memory import unsafe_memcpy  # lane w530-t16: the MST copies of gen_min_span_tree
 from core.host_parallel import host_parallelize
 
 from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
@@ -1230,9 +1231,14 @@ def hdbh_fit(
     cluster_selection_epsilon: Float32,
     metric: Int,
     graph: Int = HDBH_GRAPH_AUTO,
+    mst_from: Int = 0,
+    mst_to: Int = 0,
+    mst_distance: Int = 0,
 ) raises -> HdbscanHostFit:
     """`hdbscan_fit_host` then `fit_hdbscan`, in their order. `graph` as
-    `build_mr_linkage`'s (DEVIATION 1620)."""
+    `build_mr_linkage`'s (DEVIATION 1620). `mst_*` as `fit_hdbscan`'s (lane
+    w530-t16, gen_min_span_tree; 0: not asked): the sorted, oriented MST the
+    dendrogram reads (`lo`, `hi`, `w` below) copied into the caller's words."""
     if m < 2:
         raise Error("hdbscan_fit_host needs n_rows >= 2, got " + String(m))
     if n < 1:
@@ -1321,6 +1327,14 @@ def hdbh_fit(
             hi.append(edge_hi(mst.src[i], mst.dst[i]))
             w.append(mst.weights[i])
 
+    if mst_from != 0 and n_edges > 0:
+        # lane w530-t16 (gen_min_span_tree): the MST as the fit holds it, three copies
+        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_from), src=lo.unsafe_ptr(),
+                      count=n_edges)
+        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mst_to), src=hi.unsafe_ptr(),
+                      count=n_edges)
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mst_distance),
+                      src=w.unsafe_ptr(), count=n_edges)
     var dendro = hdbh_dendrogram(lo, hi, w, n_edges)
     var tree = hdbh_condense(
         dendro.children, dendro.deltas, dendro.sizes, min_cluster_size, m

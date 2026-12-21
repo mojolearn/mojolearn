@@ -393,7 +393,7 @@ def test_round2_exog_goes_as_given():
 def test_core_containers_are_read_nested():
     # thin5-g1 (after thin4-core D1 e): the core writes records / named / ragged / rows_tuple nested for every language;
     # Go reads them through its one nested reader (Output, attributeNested), no flat read
-    for container in ("records", "named", "ragged", "rows_tuple"):
+    for container in ("named", "ragged", "rows_tuple"):  # ("records" retired: audit w540-p4a)
         attrs = [{"name": "last_state", "container": container, "item_keys": ["a", "b"], "dtype": "F64", "rank": 1,
                   "shape": "[2]", "doc": "S."}]
         text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]

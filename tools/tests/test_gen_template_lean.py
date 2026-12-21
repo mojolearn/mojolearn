@@ -355,13 +355,11 @@ def test_core_containers_are_read_as_any_attribute():
     attrs = [{"name": "scores_", "shape": "[f,m]", "doc": "S.", "container": "labels_dict", "keys_from": "classes_"},
              {"name": "parameter_shapes", "shape": "[s]", "doc": "P.", "container": "ragged", "item_types": ["int"],
               "keys_from": "_parameter_shape_ends"},
-             {"name": "last_shards_", "shape": "[m,3]", "doc": "L.", "container": "records",
-              "item_keys": ["start", "end", "device"]},
              {"name": "last_state", "shape": "[c,d]", "doc": "N.", "container": "named",
               "item_keys": ["z", "step_size"]},
              {"name": "pairs_", "shape": "[r,2]", "doc": "R.", "container": "rows_tuple"}]
     text, _ = offered_text(estimator([fit(), method("predict")], attrs))
-    for name in ("scores_", "parameter_shapes", "last_shards_", "last_state", "pairs_"):
+    for name in ("scores_", "parameter_shapes", "last_state", "pairs_"):  # ("records" retired: audit w540-p4a)
         assert '(m : Toy) : IO Value := Runtime.attr m.model "%s"\n' % name in text
     assert "Runtime.contain " not in text
 

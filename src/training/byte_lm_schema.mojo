@@ -10,16 +10,18 @@ Float64 word, as BYTES: one copy, no per-value conversion in the member).
   byte_lm_trainer_tails_hook     (param `data_schedule` of LanguageModelTrainer) the door's `byte_lm_construct`
                                  after its scalar checks: the shape (a LanguageModelConfig handle or None), the
                                  parameters (a float32 vector of shape.n_total), the data schedule (a nonempty JSON
-                                 object TEXT: walked, canonical, its vocabulary against the shape's); words 8 .. 10 and
-                                 the three tails after word 10
+                                 object TEXT: walked, canonical, its vocabulary against the shape's); words 8 .. 11 and
+                                 the tails after word 14 (lane w540-p4: `devices` last, its count in word 11; words 12
+                                 .. 14 logical_shards, pool_optimizer and schedule are the reader's packs)
   byte_lm_inference_tails_hook   (param `parameters` of LanguageModelTrainer.for_inference) the old door's
                                  `byte_lm_host_inference_construct`: the shape, then the parameters; words 3 .. 4 and the
                                  two tails after word 4
   byte_lm_source_hook            (param `path` / `encoded` of the named constructors from_checkpoint,
                                  from_checkpoint_binary, from_checkpoint_bytes and for_inference_from_checkpoint,
                                  grammar C56 / C58): the path's UTF-8 text (or the checkpoint's bytes), its byte count in
-                                 word 10 (trainer) / 4 (inference) and the bytes after word 10 / 4; the file is read and
-                                 admitted whole by the member's NEW
+                                 word 10 (trainer) / 4 (inference) and the bytes after word 14 / 4 (the trainer's
+                                 `devices` after them, its count in word 11); the file is read and admitted whole by the
+                                 member's NEW
   byte_lm_late_option_hook       (lane lm2b; params `resident` of the trainer's restores, `threaded` / `threads` of
                                  for_inference_from_checkpoint) packs them unrefused: the member refuses them
                                  after the file is read, the door's order
@@ -36,7 +38,7 @@ test is the core's parallel scan).
 from std.memory import unsafe_memcpy
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
-    SCHEMA_VALUE_BYTES, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_BYTES, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NUMBERS,
 )
 from core.member_schema_text import schema_param_index, schema_word_put, schema_hook_refuse
 from core.member_lent import lent_len, lent_f64_ptr
@@ -48,7 +50,10 @@ from training.byte_lm_checkpoint_codec import ByteShape, byte_shape_default, byt
 comptime _LM_FAMILY = 71
 comptime _CONFIG_KIND = 2
 comptime _SPEC_WORDS = 11
-comptime _TRAINER_WORDS = 11
+#: lane w540-p4 (NO_DUPLICATES P4): 11 -> 15 (training/byte_lm_member.mojo LM_TRAINER_WORDS: [11] the device count,
+#: [12] logical_shards, [13] pool_optimizer, [14] schedule; the device indices after every other tail)
+comptime _TRAINER_WORDS = 15
+comptime _DEVICES_WORD = 11
 comptime _INFERENCE_WORDS = 5
 comptime _BYTE_JSON_LIMIT = 2097152
 
@@ -143,6 +148,31 @@ def _append_bytes(mut words: List[Float64], bytes: List[UInt8]):
     _ = len(bytes)
 
 
+def _devices_words(e: SchemaEstimator, finals: List[SchemaValue], validate: Bool,
+                   mut ok: Bool) raises -> List[Float64]:
+    """(lane w540-p4) The trainer's `devices` (a param the hooks read, as `shape`): None -> none; a nonempty list of
+    whole nonnegative numbers -> those, one word each (distinctness is the training cell's check, in its words);
+    anything else refused in words (never ignored). Once per pack."""
+    var out = List[Float64]()
+    var d = schema_param_index(e, "devices")
+    if d < 0 or d >= len(finals) or finals[d].kind == SCHEMA_VALUE_NONE:
+        return out^
+    ref value = finals[d]
+    var count = len(value.exact) if len(value.exact) > 0 else len(value.numbers)
+    if value.kind != SCHEMA_VALUE_NUMBERS or count == 0:
+        _ = schema_hook_refuse(validate, "TypeError: devices must be a tuple or list of device indices")
+        ok = False
+        return out^
+    for i in range(count):  # small-loop(the trainer's device indices, once per pack)
+        var number = Float64(value.exact[i]) if len(value.exact) > 0 else value.numbers[i]
+        if number != number or number < 0.0 or Float64(Int(number)) != number:
+            _ = schema_hook_refuse(validate, "ValueError: devices must be distinct nonnegative integer indices")
+            ok = False
+            return List[Float64]()
+        out.append(number)
+    return out^
+
+
 def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                                validate: Bool) raises:
     """LanguageModelTrainer's tails (module note): word 8 the shape's spec word count (0 None, else 11), word
@@ -178,15 +208,21 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
     except error:
         _ = schema_hook_refuse(validate, String(error))
         return
+    var devices = _devices_words(e, finals, validate, ok)
+    if not ok:
+        return
     _grow(words, _TRAINER_WORDS)
     schema_word_put(words, 8, Float64(len(spec)))
     schema_word_put(words, 9, -1.0 if awaiting else Float64(len(parameters)))
     schema_word_put(words, 10, Float64(schedule.byte_length()))
-    words.resize(_TRAINER_WORDS, 0.0)  # the tails start at word 11, whatever an earlier pack of this hook left
+    schema_word_put(words, _DEVICES_WORD, Float64(len(devices)))
+    words.resize(_TRAINER_WORDS, 0.0)  # the tails start at word 15, whatever an earlier pack of this hook left
     for i in range(len(spec)):  # small-loop(the spec's words)
         words.append(spec[i])
     member_words_append_f32(words, Int(parameters.unsafe_ptr()), len(parameters))
     member_words_append_text(words, schedule)
+    for i in range(len(devices)):  # small-loop(lane w540-p4: the device indices, the last tail)
+        words.append(devices[i])
     _ = len(parameters)
 
 
@@ -278,10 +314,22 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
             if trainer and value.kind != SCHEMA_VALUE_NONE else "TypeError: expected str, bytes or os.PathLike "
             + "object, not NoneType")
         return
+    var devices = List[Float64]()
+    if trainer:
+        # lane w540-p4: the trainer's restores take `devices` as its constructor does (word 11, then the indices after
+        # the source)
+        var ok = True
+        devices = _devices_words(e, finals, validate, ok)
+        if not ok:
+            return
     _grow(words, first)
     schema_word_put(words, count_word, Float64(len(bytes)))
+    if trainer:
+        schema_word_put(words, _DEVICES_WORD, Float64(len(devices)))
     words.resize(first, 0.0)
     _append_bytes(words, bytes)
+    for i in range(len(devices)):  # small-loop(the device indices, the last tail)
+        words.append(devices[i])
 
 
 def byte_lm_late_option_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

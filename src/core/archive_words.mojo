@@ -70,7 +70,7 @@ def archive_tag_family(tag: String) -> Int:
         return MEMBER_FAMILY_NEIGHBORS
     if tag == "mojolearn-svc-1" or tag == "mojolearn-svr-1":
         return MEMBER_FAMILY_KERNEL_SVM
-    if tag == "mojolearn-umap-1":
+    if tag == "mojolearn-umap-1" or tag == "mojolearn-umap-2":  # audit w530-t16a: -2 keeps the graph record
         return MEMBER_FAMILY_MANIFOLD
     if tag == "mojolearn-gbdt-1":
         return MEMBER_FAMILY_GBDT
@@ -80,7 +80,8 @@ def archive_tag_family(tag: String) -> Int:
         return MEMBER_FAMILY_GP
     if tag == "mojolearn-holtwinters-1":
         return MEMBER_FAMILY_FORECAST_X
-    if tag == "mojolearn-hdbscan-2" or tag == "mojolearn-hdbscan-3":  # lane w520-s3a: -3 keeps store_centers
+    # lane w520-s3a: -3 keeps store_centers; audit w530-t16a: -4 keeps gen_min_span_tree's tree
+    if tag == "mojolearn-hdbscan-2" or tag == "mojolearn-hdbscan-3" or tag == "mojolearn-hdbscan-4":
         return MEMBER_FAMILY_HDBSCAN
     if tag == "mojolearn-embedding-1":
         return MEMBER_FAMILY_NN_LAYER

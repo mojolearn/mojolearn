@@ -262,7 +262,7 @@ def test_round2_method_keys():
 def test_core_containers_are_read_nested():
     # thin5-g1 (after thin4-core D1 e): the core writes records / named / ragged / rows_tuple nested for every language;
     # Rust reads them through its one nested reader (FunctionOutput, attribute_nested), no flat read
-    for container in ("records", "named", "ragged", "rows_tuple"):
+    for container in ("named", "ragged", "rows_tuple"):  # ("records" retired: audit w540-p4a)
         a = {"name": "last_state", "container": container, "item_keys": ["a"], "dtype": "F64", "rank": 1,
              "shape": "[1]", "doc": "S."}
         ap = rs.plan.attribute_plan(a)
@@ -489,7 +489,7 @@ def test_two_core_names_are_told_apart_by_the_core_name():
 
 def test_a_core_name_keeps_its_name_beside_the_runtime_helpers():
     # audit left-rust (orchestrator's decision): Session's close, save_state; CausalLM's vendor_used and
-    # numeric_mode_used; DistributedIVFIndex's devices keep the core's name: the runtime's helpers are release,
+    # numeric_mode_used; the retired distributed IVF holder's devices keep the core's name: the runtime's helpers are release,
     # to_saved_state, runtime_vendor, runtime_numeric_mode, kernel_devices
     names = ["close", "save_state", "vendor_used", "numeric_mode_used", "devices", "modes"]
     text = text_of(estimator([fit()] + [method(n) for n in names]))
