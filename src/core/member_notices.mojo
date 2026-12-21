@@ -152,10 +152,10 @@ comptime MEMBER_NOTICE_HOST_STEP = 26
 #: you are sure you want to proceed regardless, set 'check_inverse=False'" (sklearn/compose/_target.py
 #: `_fit_transformer`). a, b unused.
 comptime MEMBER_NOTICE_TTR_INVERSE = 27
-#: RandomStream.multivariate_normal (lane w530-t18; randstreams/stream_member.mojo `_mvn`) with check_valid='warn':
-#: the covariance failed NumPy's positive-semidefinite test (numpy/random/_generator.pyx multivariate_normal); NumPy's
-#: RuntimeWarning "covariance is not symmetric positive-semidefinite.". A TRANSFORM notice: the state's notices are
-#: its last call's. a, b unused.
+#: RandomStream.multivariate_normal (lane w530-t18; randstreams/stream_member.mojo `_mvn_factor`) with
+#: check_valid='warn': the covariance failed NumPy's positive-semidefinite test (numpy/random/_generator.pyx
+#: multivariate_normal); NumPy's RuntimeWarning "covariance is not symmetric positive-semidefinite.". A TRANSFORM
+#: notice: the state's notices are its last call's (every call but the seed query clears them). a, b unused.
 comptime MEMBER_NOTICE_MVN_NOT_PSD = 28
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
