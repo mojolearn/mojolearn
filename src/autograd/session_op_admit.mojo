@@ -2284,6 +2284,18 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
                 raise Error("ValueError: cross_entropy: label_smoothing must be in [0, 1], got " + String(ce_smooth))
             ce_options = (ce_smooth > Float32(0) or not a.nil(class_at) or (ce_ignore and not soft)
                           or (soft and ints[0] == 3))
+            # lane w601a: class codes with no smoothing and no position weight (the DEFAULT call, ignore_index=-100,
+            # and torch's per-class weight) stay on the fused code 28 (Tape.cross_entropy_classes: one row launch,
+            # the fold, one one-word step; ignore and weight read once here). Its words: ints [reduction, ignore
+            # given, ignore_index, class weight given], handles [logits, codes, (class weight)]. Smoothing,
+            # probabilities and the position weight keep the general bodies below.
+            if not soft and ce_smooth == Float32(0) and a.nil(weight):
+                ce_options = False
+                ints.append(1 if ce_ignore else 0)
+                ints.append(a.integer(4, "ignore_index") if ce_ignore else 0)
+                ints.append(0 if a.nil(class_at) else 1)
+                if not a.nil(class_at):
+                    hs.append(a.integer(class_at, "weight", 1))
         if ce_options:
             var red_word = ints[0]
             ints.clear()
