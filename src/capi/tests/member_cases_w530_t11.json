@@ -40,12 +40,12 @@
      {"attribute": "history_", "expect": [{"shape": [1, 3]}, {"values": [1.0, 0.0, 4.0], "tolerance": 0, "dtype": "F64"}]}
    ]},
   {"name": "pagerank_history_two_cycle",
-   "fixture": "worked by hand (lane w530-t11b): PageRank(store_history=True) on the two-node cycle A = [[0, 1], [1, 0]] from the uniform start [0.5, 0.5]: the first power iteration gives 0.85 x 0.5 + 0.15 / 2 = 0.5 for both nodes, so |x' - x| sums to 0, below n * tol, and it stops. One row [0]",
+   "fixture": "worked by hand (lane w530-t11b): PageRank(store_history=True) on the two-node cycle A = [[0, 1], [1, 0]] from the uniform start [0.5, 0.5]: the first power iteration gives 0.85 x 0.5 + 0.15 / 2 = 0.5 for both nodes, so |x' - x| sums to 0, below n * tol, and it stops. One row [0]. EXACT in float32 (x_neighbors/graph_par.mojo `pr_step_csr`): every column has one cell of weight 1 / outdegree = 1, so acc = fma(0.5, 1, 0) = 0.5 and inner = fma(dangling 0, 0.5, 0.5) = 0.5; the teleport is (1 - 0.85f) x 0.5 = 0.149999976158142089843750 x 0.5 = 0.074999988079071044921875 (both steps exact); fma(0.85f = 0.85000002384185791015625, 0.5, teleport) = 0.425000011920928955078125 + 0.074999988079071044921875 = 0.5 exactly (the one rounding has nothing to round). So x' = [0.5, 0.5] bit for bit, the summed change is +0.0 and pagerank_ is exactly [0.5, 0.5]: tolerance 0",
    "estimator": "PageRank", "construct": [{"param": "store_history", "kind": "bool", "value": true}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0]}]},
-     {"attribute": "history_", "expect": [{"shape": [1, 1]}, {"values": [0.0], "tolerance": 1e-6, "dtype": "F64"}]},
-     {"attribute": "pagerank_", "expect": [{"values": [0.5, 0.5], "tolerance": 1e-6}]}
+     {"attribute": "history_", "expect": [{"shape": [1, 1]}, {"values": [0.0], "tolerance": 0, "dtype": "F64"}]},
+     {"attribute": "pagerank_", "expect": [{"values": [0.5, 0.5], "tolerance": 0}]}
    ]},
   {"name": "nmf_history_absent_by_default",
    "fixture": "worked by hand (lane w530-t11b): NMF without store_history keeps nothing: the raw read of history_ is the empty block, 0 rows x 1 (presented as None); the default fit pays nothing",
