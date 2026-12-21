@@ -146,6 +146,26 @@ from training.cross_vendor_words import cross_vendor_text  # lane untangle-nn: t
 from training.module_live_params import (
     ModuleLive, module_live_bind, module_live_ready, module_live_view, module_live_done, LIVE_F32_INOUT,
 )
+# lane w605: the step where the parameters live (in the model's library, on every column)
+from training.module_live_params import (
+    module_live_open, module_live_open_first, module_live_request, module_live_flag, module_live_grad,
+    module_live_add_runs, module_live_add_range, module_live_add_tensors, module_live_add_state, module_live_scalar,
+    module_live_send, module_live_settle, module_live_done_others,
+)
+from sequence.module_params_words import (
+    LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN, LIVE_PHASE_STATE_GET,
+    LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_OPT, LIVE_FORM_LAMB, LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST,
+    LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_NEGATE, LS_T,
+    LS_LAMB_FLAGS, LF_MAX_NORM, LF_INV_SCALE, LF_FORM, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
+)
+from sequence.recurrent import OptConfig, OptState, opt_scalars  # the host scalars of op_opt's step (opt_step's)
+from sequence.lamb_core import lamb_bias  # LAMB's bias corrections (lamb_resident_step's)
+from training.optimizer_native_api import OptimizerAccumulateCall, OPT_NATIVE_ACCUMULATE
+from autograd.amp_scaler import amp_scaler_inv_scale, amp_scaler_device_begin, amp_scaler_device_found
+from core.device_route import VENDOR_METAL as _VENDOR_METAL
+#: capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE), restated as
+#: autograd/session_op_admit.mojo restates it (that module is not in this unit's closure)
+comptime _LAYOUT_DEVICE = 16384
 from core.member_dtypes import member_dtype_bytes  # lane w600a: a gradient vector's item size, cut into views
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
@@ -1159,6 +1179,7 @@ def _registry(mut g: TorchGroup, arr: _Arrays, name: String) raises:
 
 def _close(slot: _SlotPtr):
     """Release the tables' slots this optimizer opened (the door's finalize / `optimizer_owner_close`). Never raises."""
+    _live_release(slot)  # lane w605: a bound optimizer's block in the model's library (nothing otherwise)
     if slot[].worker.joined:
         # lane dist-optim: a joined optimizer freed mid-run drops its connection (the Coordinator refuses the group)
         optimizer_worker_close(slot[].worker)
@@ -1508,6 +1529,7 @@ def _io_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 
 def _download_moments(slot: _SlotPtr, gi: Int) raises:
     """`_sync_host`: the slot's state into the host mirrors when they are stale (one download)."""
+    _live_state_down(slot)  # lane w605: a bound optimizer's state from its block in the model's library (one read)
     ref g = slot[].groups[gi]
     if not (g.handle >= 0 and not g.host_fresh):
         _host_moments(g)
@@ -1925,6 +1947,7 @@ def _seq_sync(slot: _SlotPtr) raises:
     (sequence/opt_public_device.mojo `seq_optimizer_state_device`) takes three slot addresses per handle, 0 for a slot
     not kept, as the old door's padded `seq_slots` gave them: one handle of two or three slots, or Adafactor's one
     handle per tensor of [row_var or variance, col_var (0 for a vector), 0]. The host entry reads none of them."""
+    _live_state_down(slot)  # lane w605: a bound optimizer's state from its block in the model's library (one read)
     slot[].a.clear()
     slot[].p.clear()
     slot[].f.clear()
@@ -2610,6 +2633,11 @@ def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if query == Q_GS_UNSCALE:
         var o = _scaler_optimizer(v, 0)
+        if o[1][].live.handle != 0 and not o[1][].amsgrad and _live_device_grads(arr):
+            # lane w605: device gradients of a bound optimizer, unscaled where they live
+            _live_scaler_unscale(slot, o[1], o[0], call)
+            return
+        _refuse_device_arrays(call, o[1][].kind, "unscale_")  # lane w605: host words only below
         _scaler_grads(slot, arr, 0, "GradScaler.unscale_")
         amp_scaler_unscale(slot[].scaler, o[0], slot[].gs_grads, slot[].gs_counts)
         return
@@ -2626,9 +2654,15 @@ def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
             J = len(opt[].sizes)
         if opt[].live.handle != 0:
             # lane w600 (S1), w600a: an optimizer constructed over a Sequential: the block holds the model's gradient
-            # vector only (the adapter keeps no params); the views of the model's storage go in front of its views
-            _scaler_live_step(slot, opt, o[0], call)
+            # vector only (the adapter keeps no params); lane w605: its step where the parameters live (the fast
+            # library's amsgrad keeps w600a's views)
+            if opt[].amsgrad:
+                _refuse_device_arrays(call, opt[].kind, "step")
+                _scaler_live_step(slot, opt, o[0], call)
+            else:
+                _live_scaler_step(slot, opt, o[0], call)
             return
+        _refuse_device_arrays(call, opt[].kind, "step")  # lane w605: an optimizer bound to arrays reads host words
         if arr.count != 2 * J:
             raise Error("ValueError: GradScaler.step: " + String(arr.count - J) + " gradients for " + String(J)
                         + " parameter tensors")
@@ -2755,7 +2789,11 @@ def _ar_digest(slot: _SlotPtr, arr: _Arrays, J: Int, t: Int) -> String:
 
 def _step_reduced(slot: _SlotPtr, call: _CallPtr, J: Int, base: Int) raises:
     """This optimizer's `step(grads, max_norm)` with grads = the reduced gradient at `base` (flat, registry order):
-    the call's array block is swapped for (params, the gradient's slices) for the step and restored after it."""
+    the call's array block is swapped for (params, the gradient's slices) for the step and restored after it. Lane
+    w605: a bound optimizer's step runs where its parameters live (`_live_reduced`; the fast amsgrad keeps views)."""
+    if slot[].live.handle != 0 and not slot[].amsgrad:
+        _live_reduced(slot, call, base)
+        return
     var arr = _Arrays(call)
     slot[].ar_addr.clear()
     slot[].ar_ranks.clear()
@@ -3121,6 +3159,615 @@ def _scaler_live_step(slot: _SlotPtr, opt: _SlotPtr, handle: Int, call: _CallPtr
         module_live_done(opt[].live, name)
 
 
+# ---------------------------------------------------------------- lane w605: the step where the parameters live
+# (training/module_live_params.mojo THE STEP WHERE THE PARAMETERS LIVE; sequence/module_params_words.mojo THE STEP IN
+# THE MODEL'S OWN LIBRARY). Every column: the update runs in the model's library (sequence/model_live_step.mojo, the
+# compiled fit's kernels), the state in its block. Per step: one member call of the first model (and an OPEN of each
+# other model), the request's kept lists refilled in place, no allocation after the first step, no transfer here.
+
+
+@always_inline
+def _live_form_of(kind: Int) -> Int:
+    if kind == OPTIM_LAMB:
+        return LIVE_FORM_LAMB
+    if kind == OPTIM_ADAFACTOR:
+        return LIVE_FORM_ADAFACTOR
+    return LIVE_FORM_OPT
+
+
+@always_inline
+def _live_slots_of(kind: Int) -> Int:
+    """The block's state slots: the torch trio's exp_avg (SGD's momentum buffer) and exp_avg_sq; the element-wise
+    sequence optimizers' three slots; LAMB's two; Adafactor's rows and columns (S1, S2)."""
+    if _torch(kind) or kind == OPTIM_LAMB or kind == OPTIM_ADAFACTOR:
+        return 3
+    return 7
+
+
+@always_inline
+def _live_device_form(query: Int) -> Bool:
+    """The methods the step in the model's library serves (lane w605): the steps, the gradients' and the
+    parameters' moves. step_all_reduce and join keep the views (training/module_live_params.mojo VIEW), their step the
+    one below (`_step_reduced`)."""
+    return (query == Q_STEP or query == Q_STEP_DEVICE or query == Q_STEP_ACCUMULATED or query == Q_PARAMS_TO_DEVICE
+            or query == Q_PARAMS_TO_HOST or query == Q_GRADS_TO_DEVICE or query == Q_GRADS_TO_HOST)
+
+
+def _live_shapes(slot: _SlotPtr, mut rows: List[Int], mut cols: List[Int]):
+    """Each tensor's rows and columns (Adafactor's factors; LAMB reads only the offsets): the sequence registry's
+    shapes, read at bind over the model's native layout (rank 1: the vector's length and 0)."""
+    rows.clear()
+    cols.clear()
+    var s = 0
+    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (their shape words)
+        var rank = slot[].ranks[i]
+        rows.append(slot[].shapes[s] if rank >= 1 else 1)
+        cols.append(slot[].shapes[s + 1] if rank == 2 else 0)
+        s += rank
+
+
+def _live_head(slot: _SlotPtr, phase: Int, grad: Int):
+    """The request's head, its model words and the packing runs (and, for LAMB and Adafactor, their tensors after
+    the caller's ranges: `_live_tensors`)."""
+    ref live = slot[].live
+    module_live_request(live, phase, Int(slot), _live_form_of(slot[].kind), grad, _live_slots_of(slot[].kind))
+    module_live_add_runs(live)
+
+
+def _live_tensors(slot: _SlotPtr):
+    """LAMB's and Adafactor's tensors section (after the ranges: none for them)."""
+    var kind = slot[].kind
+    if kind != OPTIM_LAMB and kind != OPTIM_ADAFACTOR:
+        return
+    _live_shapes(slot, slot[].gs_grads, slot[].gs_counts)  # the GradScaler lists of a non-scaler: free scratch
+    module_live_add_tensors(slot[].live, slot[].gs_grads, slot[].gs_counts)
+
+
+def _live_state_entries(slot: _SlotPtr) raises:
+    """The state entries of a STATE_PUT / STATE_GET: the host words of every slot of the optimizer's state, at their
+    offsets in the block (packed order)."""
+    ref live = slot[].live
+    var kind = slot[].kind
+    if _torch(kind):
+        for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (a range each)
+            _host_moments(slot[].groups[gi])
+            ref g = slot[].groups[gi]
+            var lo = live.packed_at[g.first]
+            module_live_add_state(live, 0, lo, g.n_total, Int(g.m.unsafe_ptr()))
+            module_live_add_state(live, 1, lo, g.n_total, Int(g.v.unsafe_ptr()))
+        return
+    if kind == OPTIM_ADAFACTOR:
+        var row_at = 0
+        var col_at = 0
+        var s = 0
+        for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (a factor pair each)
+            var rank = slot[].ranks[i]
+            var rows = slot[].shapes[s] if rank >= 1 else 1
+            var cols = slot[].shapes[s + 1] if rank == 2 else 0
+            module_live_add_state(live, 0, row_at, rows, Int(slot[].slots[2 * i].unsafe_ptr()))
+            if cols > 0:
+                module_live_add_state(live, 1, col_at, cols, Int(slot[].slots[2 * i + 1].unsafe_ptr()))
+            row_at += rows
+            col_at += cols
+            s += rank
+        return
+    for k in range(len(slot[].slots)):  # small-loop(two or three state buffers)
+        module_live_add_state(live, k, 0, live.n_total, Int(slot[].slots[k].unsafe_ptr()))
+
+
+def _live_state(slot: _SlotPtr, put: Bool) raises:
+    """STATE_PUT (the host words into the block; the block is made by the first) or STATE_GET (the block's state into
+    the host words). Once at the first step, at a load, at a state read after steps: never per step."""
+    var name = optim_kind_name(slot[].kind)
+    _live_head(slot, LIVE_PHASE_STATE_PUT if put else LIVE_PHASE_STATE_GET, LIVE_GRAD_KEPT)
+    _live_tensors(slot)
+    _live_state_entries(slot)
+    module_live_send(slot[].live, name)
+    if put:
+        slot[].live.block_made = True
+        slot[].live.host_newer = False
+    slot[].live.block_fresh = False
+
+
+def _live_ready(slot: _SlotPtr) raises:
+    """The block made (its first STATE_PUT) or brought up to the host words a load wrote; nothing otherwise."""
+    if not slot[].live.block_made or slot[].live.host_newer:
+        _live_state(slot, True)
+
+
+def _live_state_down(slot: _SlotPtr) raises:
+    """A state read (state_dict, the state blocks, the digest's words): the block's state into the host words once
+    when a step ran since they were last read (one STATE_GET); nothing for an optimizer bound to arrays."""
+    if slot[].live.handle != 0 and slot[].live.block_made and slot[].live.block_fresh:
+        _live_state(slot, False)
+
+
+def _live_release(slot: _SlotPtr):
+    """The optimizer's block freed in the model's library (its free, or a rebind). Never raises (a model already
+    freed holds nothing of it: its library's block goes with the process, the store being by name)."""
+    if slot[].live.handle == 0 or not slot[].live.block_made:
+        return
+    try:
+        _live_head(slot, LIVE_PHASE_RELEASE, LIVE_GRAD_KEPT)
+        module_live_send(slot[].live, optim_kind_name(slot[].kind))
+    except:
+        pass
+    slot[].live.block_made = False
+
+
+def _live_grads(slot: _SlotPtr, arr: _Arrays, first: Int, writes: Bool, where: String) raises -> Int:
+    """The call's gradient arrays [first, first + M): ONE vector per model, in params_ order (Sequential.
+    loss_and_grads's), as a host float32 vector (read in place; float64 or an integer type converted once into a
+    kept scratch, unless the step writes the gradient: the clip or the GradScaler's unscale), or a device array of
+    this library's device (MOJOLEARN_LAYOUT_DEVICE: a CUDA / ROCm array on device 0, read in place; refused in words
+    on the CPU library, for a Metal array, another device or vendor, a stream word or a strided vector). Their
+    addresses into the request's model words; the home they share answered (LIVE_GRAD_HOST / _DEVICE)."""
+    ref live = slot[].live
+    var M = live.models()
+    var name = optim_kind_name(slot[].kind)
+    if arr.count - first != M:
+        raise Error("ValueError: mojolearn." + name + "." + where + ": an optimizer over " + String(M) + " models "
+            + "takes one gradient vector per model; got " + String(arr.count - first) + " arrays")
+    var home = -1
+    for m in range(M):  # driver-loop: over the optimizer's models (one gradient vector each)
+        var i = first + m
+        var word = Int(_I64P(unsafe_from_address=arr.dtypes)[i]) if arr.dtypes != 0 else MEMBER_F32
+        var device = (word & _LAYOUT_DEVICE) != 0
+        var mine = LIVE_GRAD_DEVICE if device else LIVE_GRAD_HOST
+        if home >= 0 and home != mine:
+            raise Error("ValueError: mojolearn." + name + "." + where + ": the gradients use different devices "
+                + "(some host arrays, some device arrays)")
+        home = mine
+        if arr.rank(i) != 1 or arr.elements(i) != live.n_params[m]:
+            raise Error("ValueError: mojolearn." + name + "." + where + ": an optimizer given model.parameters() "
+                + "takes each gradient as ONE flat vector of the model's " + String(live.n_params[m])
+                + " parameter values in params_ order, as Sequential.loss_and_grads returns it; got an array of "
+                + "shape " + _shape_text(arr, i))
+        if device:
+            module_live_grad(live, m, _live_device_address(arr, i, live.n_params[m], name + "." + where))
+            continue
+        if arr.dtype(i) == MEMBER_F32:
+            module_live_grad(live, m, arr.address(i))
+            continue
+        if writes:
+            raise Error("TypeError: mojolearn." + name + "." + where + ": grads[" + String(m) + "] is "
+                + _dtype_name(arr.dtype(i)) + " and this step writes the gradient in place (max_norm's clip or the "
+                + "GradScaler's unscale): give float32 gradients (an in-place update is never written into a "
+                + "converted copy)")
+        while len(slot[].cast) <= m:  # small-loop(the kept scratch lists, grown once)
+            slot[].cast.append(List[Float32]())
+        _cast_f32_into(arr, i, arr.elements(i), "gradient", slot[].cast[m])
+        module_live_grad(live, m, Int(slot[].cast[m].unsafe_ptr()))
+    return home
+
+
+def _live_device_address(arr: _Arrays, i: Int, n: Int, where: String) raises -> Int:
+    """A gradient given as a device array (capi/mojolearn_core.h mojolearn_device_array, 22 words at the array's
+    address): its device address, when it is a float32 C-ordered vector of n values on THIS library's device and
+    vendor, stream word 0 (the caller finished its writes). The words of autograd/session_op_admit.mojo
+    `device_input`, the one other reader of a device array."""
+    var d = _I64P(unsafe_from_address=arr.address(i))
+    var address = Int(d[0])
+    var code = Int(d[1])
+    var rank = Int(d[2])
+    var vendor = Int(d[3])
+    var ordinal = Int(d[4])
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("TypeError: mojolearn." + where + ": a device array cannot be read by this library, the CPU "
+            + "library (it reads host arrays only); copy the gradient to the host first (a PyTorch tensor: .cpu())")
+    if Int(d[5]) != 0:
+        raise Error("ValueError: mojolearn." + where + ": a device array's stream word must be 0 (the caller "
+            + "finishes its writes before the call)")
+    if vendor == _VENDOR_METAL:
+        raise Error("TypeError: mojolearn." + where + ": a Metal device array cannot be lent to the library; copy "
+            + "the gradient to the host first (.cpu())")
+    if vendor != MEMBER_ROUTE_VENDOR or ordinal != 0:
+        raise Error("TypeError: mojolearn." + where + ": the gradient is on another device (vendor " + String(vendor)
+            + ", device " + String(ordinal) + ") than the model's parameters (vendor " + String(MEMBER_ROUTE_VENDOR)
+            + ", device 0, this library's); move it there (.to('cuda:0')) or to the host (.cpu())")
+    if code != MEMBER_F32 or rank != 1 or Int(d[6]) != n:
+        raise Error("ValueError: mojolearn." + where + ": a device gradient must be a float32 vector of the model's "
+            + String(n) + " parameter values")
+    var stride = Int(d[14])
+    if stride != 0 and stride != 4:
+        raise Error("ValueError: mojolearn." + where + ": a device gradient must be contiguous (its stride is "
+            + String(stride) + " bytes)")
+    if address == 0:
+        raise Error("ValueError: mojolearn." + where + ": a device array's address is NULL")
+    return address
+
+
+def _live_torch_ranges(slot: _SlotPtr) raises:
+    """The torch trio's update ranges: each parameter group's packed words [lo, lo + n_total) with its op_opt kind
+    (SGD 0, Adam 1, AdamW 2: sequence/ops.mojo's codes are the member's), flags (nesterov), step word, rate (the
+    schedule's value at t + 1, torch's lr_at, or the group's lr) and the host scalars of step t + 1 from the group's
+    carried products (sequence/recurrent.mojo opt_scalars, one product a step; recomputed from step 1 once when a load
+    set t). The group's new count and products are committed by `_live_torch_commit` when the step ran."""
+    ref live = slot[].live
+    var G = len(slot[].groups)
+    if len(live.g_pwt) != G:
+        live.g_pw1 = List[Float32](length=G, fill=Float32(1.0))
+        live.g_pw2 = List[Float32](length=G, fill=Float32(1.0))
+        live.g_mu = List[Float32](length=G, fill=Float32(1.0))
+        live.g_pwt = List[Int](length=G, fill=0)
+    for gi in range(G):  # driver-loop: over parameter groups (a range each)
+        ref g = slot[].groups[gi]
+        ref h = g.hyper
+        var lr = h.lr
+        if slot[].has_sched:
+            var r = lr_spec_value(slot[].sched, g.t + 1)
+            if r.status != 0:
+                raise Error("ValueError: mojolearn optimizer: the learning-rate schedule refused step "
+                    + String(g.t + 1) + " (status " + String(r.status) + ")")
+            lr = Float64(r.value)
+        var sgd = h.kind == OPTIM_SGD
+        var cfg = OptConfig(h.kind, 1 if h.nesterov != 0 else 0, Float32(h.momentum if sgd else h.beta1),
+                            Float32(0.0 if sgd else h.beta2), Float32(h.eps), Float32(h.weight_decay),
+                            Float32(h.dampening if sgd else 0.0))
+        var st = OptState()
+        if live.g_pwt[gi] == g.t:
+            st.pw1 = live.g_pw1[gi]
+            st.pw2 = live.g_pw2[gi]
+            st.mu_prod = live.g_mu[gi]
+        else:
+            for k in range(1, g.t + 1):  # driver-loop: over the steps a load skipped (once, after the load)
+                _ = opt_scalars(cfg, st, k, Float32(lr))
+        var sc = opt_scalars(cfg, st, g.t + 1, Float32(lr))
+        # SGD's step word decides the momentum buffer's start (op_opt: buf = g at step 1): torch starts it at the
+        # first step that has none (buf_initialized 0), and continues it otherwise
+        var step_word = g.t + 1
+        if sgd:
+            step_word = 1 if g.init[0] == 0 else max(g.t + 1, 2)
+        var lo = live.packed_at[g.first]
+        module_live_add_range(live, lo, lo + g.n_total, h.kind, cfg.flags, step_word, Float64(Float32(lr)),
+                              Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), sc[0], sc[1], sc[2])
+        # the products of step t + 1, kept for the commit (this group's entries are not read again this call)
+        live.g_pw1[gi] = st.pw1
+        live.g_pw2[gi] = st.pw2
+        live.g_mu[gi] = st.mu_prod
+        live.g_pwt[gi] = -1  # committed to t + 1 by `_live_torch_commit`
+        slot[].lr_used = Float64(Float32(lr))
+
+
+def _live_torch_commit(slot: _SlotPtr, stepped: Bool):
+    """The groups' counts after the step (or, a GradScaler's skipped step, the products put back to their step)."""
+    ref live = slot[].live
+    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+        ref g = slot[].groups[gi]
+        if not stepped:
+            live.g_pwt[gi] = -1  # recomputed from step 1 at the next step (the products were advanced)
+            continue
+        g.t += 1
+        live.g_pwt[gi] = g.t
+        g.pristine = False
+        if g.hyper.kind == OPTIM_SGD and g.hyper.momentum != 0.0:
+            for j in range(len(g.init)):  # driver-loop: over the group's tensors (their momentum buffers now exist)
+                g.init[j] = Int32(1)
+    if stepped and slot[].has_sched and not slot[].grouped:
+        slot[].lr = slot[].lr_used
+        slot[].groups[0].hyper.lr = slot[].lr
+
+
+def _live_seq_lr(slot: _SlotPtr) raises -> Float64:
+    """A sequence optimizer's rate of step t + 1 (its schedule's value, read once, as `_seq_step`)."""
+    if slot[].has_sched:
+        if len(slot[].lr_word) != 1:
+            slot[].lr_word = List[Float32](length=1, fill=Float32(0))
+        var evaluation = optimizer_schedule_evaluation(slot[].sched_door, slot[].sched, Int(slot[].words[0]) + 1,
+                                                       False)
+        evaluation.fill(_F32P(unsafe_from_address=Int(slot[].lr_word.unsafe_ptr())))
+        slot[].lr = Float64(slot[].lr_word[0])
+    return slot[].lr
+
+
+def _live_seq_words(slot: _SlotPtr) raises -> Int:
+    """A sequence optimizer's step words (sequence/opt_public.mojo begin_step, LAMB's and the element-wise forms'
+    scalars) and form scalars into the request; the step's t. Nothing of the optimizer changes before the commit."""
+    ref live = slot[].live
+    var kind = slot[].kind
+    var t = Int(slot[].words[0]) + 1
+    var t0 = Int(slot[].words[1])
+    if t0 >= t:
+        # a rewound t: the carried scalars restart at 1.0 from step 0 (begin_step), here and at the commit
+        for k in range(len(slot[].sc)):  # small-loop(two or three carried scalars)
+            slot[].sc[k] = Float32(1.0)
+        slot[].words[1] = Int64(0)
+        t0 = 0
+    var lr = _live_seq_lr(slot)
+    if kind == OPTIM_ADAFACTOR or kind == OPTIM_LAMB:
+        # the form's scalars at LF_FORM: lr then the optimizer's five words (Adafactor: beta2_decay, eps0, eps1, d,
+        # weight_decay; LAMB: beta1, beta2, eps, weight_decay, max_grad_norm), LAMB's two bias corrections after
+        module_live_scalar(live, LF_FORM, lr)
+        for k in range(5):  # small-loop(the optimizer's five words)
+            module_live_scalar(live, LF_FORM + 1 + k, slot[].fp[k])
+        module_live_flag(live, LS_T, t)
+        if kind == OPTIM_ADAFACTOR:
+            module_live_flag(live, LS_NEGATE, 1 if Int(slot[].words[8]) != 0 else 0)
+            return t
+        var flags = Int(slot[].words[8])
+        var bias = lamb_bias(flags, t, t0, Float32(slot[].fp[0]), Float32(slot[].fp[1]),
+                             FP(unsafe_from_address=Int(slot[].sc.unsafe_ptr())), True)
+        module_live_scalar(live, LF_FORM + 6, Float64(bias[0]))
+        module_live_scalar(live, LF_FORM + 7, Float64(bias[1]))
+        module_live_flag(live, LS_LAMB_FLAGS, flags)
+        return t
+    var cfg = OptConfig(slot[].seq_kind, slot[].flags, Float32(slot[].fp[0]), Float32(slot[].fp[1]),
+                        Float32(slot[].fp[2]), Float32(slot[].fp[3]), Float32(slot[].fp[4]))
+    var st = OptState()
+    var k0 = 1
+    if t0 > 0:
+        st.pw1 = slot[].sc[0]
+        st.pw2 = slot[].sc[1]
+        st.mu_prod = slot[].sc[2]
+        k0 = t0 + 1
+    for k in range(k0, t):  # driver-loop: over steps the carried scalars missed (none in a run of steps)
+        _ = opt_scalars(cfg, st, k, Float32(lr))
+    var sc = opt_scalars(cfg, st, t, Float32(lr))
+    module_live_add_range(live, 0, live.n_total, slot[].seq_kind, slot[].flags, t, Float64(Float32(lr)),
+                          Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), sc[0], sc[1], sc[2])
+    # the products of step t, written into the optimizer's carried scalars at the commit (kept one-word lists)
+    if len(live.g_pw1) != 1:
+        live.g_pw1 = List[Float32](length=1, fill=Float32(1.0))
+        live.g_pw2 = List[Float32](length=1, fill=Float32(1.0))
+        live.g_mu = List[Float32](length=1, fill=Float32(1.0))
+    live.g_pw1[0] = st.pw1
+    live.g_pw2[0] = st.pw2
+    live.g_mu[0] = st.mu_prod
+    return t
+
+
+def _live_seq_commit(slot: _SlotPtr, t: Int):
+    """A sequence optimizer's words after the step (sequence/opt_public.mojo's step bodies' last statements)."""
+    var kind = slot[].kind
+    slot[].words[0] = Int64(t)
+    if kind == OPTIM_ADAFACTOR:
+        return
+    if kind == OPTIM_LAMB:
+        var flags = Int(slot[].words[8])
+        if (flags & 8) != 0:
+            var bias = lamb_bias(flags, t, Int(slot[].words[1]), Float32(slot[].fp[0]), Float32(slot[].fp[1]),
+                                 FP(unsafe_from_address=Int(slot[].sc.unsafe_ptr())), True)
+            slot[].sc[0] = bias[2]
+            slot[].sc[1] = bias[3]
+            slot[].words[1] = Int64(t)
+        return
+    slot[].sc[0] = slot[].live.g_pw1[0]
+    slot[].sc[1] = slot[].live.g_pw2[0]
+    slot[].sc[2] = slot[].live.g_mu[0]
+    slot[].words[1] = Int64(t)
+
+
+def _live_begin(slot: _SlotPtr, call: _CallPtr, phase: Int, grad: Int) raises:
+    """The registry bound at the first call (its views of the call's block, `_live_bind`), the block ready, every
+    other model opened, the request's head and runs (module note)."""
+    if not slot[].bound:
+        if not _live_bind(slot, call):
+            raise Error(_live_unbound_text(slot))
+    _live_ready(slot)
+    if slot[].live.models() > 1:
+        module_live_open(slot[].live, optim_kind_name(slot[].kind))
+    _live_head(slot, phase, grad)
+
+
+def _live_finish(slot: _SlotPtr, call: _CallPtr, max_norm: Float64, scaled: Bool, inv: Float32) raises -> Bool:
+    """The step's flags, ranges (or form scalars) and tensors, the request sent, the optimizer's words committed.
+    True when the step ran (False: the GradScaler's device unscale found a non-finite word and the step was
+    skipped). `total_norm` answered when max_norm clipped."""
+    ref live = slot[].live
+    var kind = slot[].kind
+    if max_norm > 0.0:
+        module_live_flag(live, LS_CLIP, 1)
+        module_live_flag(live, LS_WRITE_BACK, 1)
+        module_live_scalar(live, LF_MAX_NORM, max_norm)
+    if scaled:
+        module_live_flag(live, LS_SCALED, 1)
+        module_live_scalar(live, LF_INV_SCALE, Float64(inv))
+    var t = 0
+    if _torch(kind):
+        if slot[].groups[0].hyper.maximize:
+            module_live_flag(live, LS_NEGATE, 1)
+        _live_torch_ranges(slot)
+    else:
+        t = _live_seq_words(slot)
+    _live_tensors(slot)
+    module_live_send(live, optim_kind_name(kind))
+    var stepped = not (scaled and live.answer[LIVE_A_FOUND] != 0)
+    if _torch(kind):
+        _live_torch_commit(slot, stepped)
+    elif stepped:
+        _live_seq_commit(slot, t)
+    if stepped:
+        live.block_fresh = True
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            if live.models() > 1:
+                module_live_done_others(live, optim_kind_name(kind))
+    if max_norm > 0.0 and stepped:
+        slot[].total_norm = Float64(bitcast[DType.float32](UInt32(Int(live.answer[LIVE_A_NORM]) & 0xFFFFFFFF)))
+        slot[].clip_coef = Float64(bitcast[DType.float32](UInt32(Int(live.answer[LIVE_A_COEF]) & 0xFFFFFFFF)))
+        _put_f64(call, "total_norm", slot[].total_norm)
+    elif _torch(kind):
+        slot[].total_norm = _nan()
+        slot[].clip_coef = _nan()
+    return stepped
+
+
+def _live_max_norm(slot: _SlotPtr, v: _Vals, at: Int, query: Int) raises -> Float64:
+    """The step's max_norm (None: no clip), the torch trio's words; the sequence optimizers take none."""
+    if not _torch(slot[].kind) or v.nil(at):
+        return 0.0
+    var max_norm = v.real(at, "max_norm")
+    if not (max_norm > 0.0):
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query)
+            + ": max_norm must be > 0 or None, got " + String(max_norm) + "; None is how 'no clipping' is spelled")
+    return max_norm
+
+
+def _live_accumulate(slot: _SlotPtr, arr: _Arrays, v: _Vals) raises:
+    """step_accumulated's mean of the microbatch gradients (the torch trio's table, OPT_NATIVE_ACCUMULATE: the clause
+    9.2 balanced tree, its `tokens` weighting) into the kept per-model vectors `live.acc`; their addresses into the
+    request (a host gradient, uploaded once on a GPU column). The microbatch lists are microbatch-major, one vector a
+    model each."""
+    ref live = slot[].live
+    var M = live.models()
+    var name = optim_kind_name(slot[].kind)
+    if arr.count % M != 0:
+        raise Error("ValueError: mojolearn." + name + ".step_accumulated: the microbatch gradient lists must each "
+            + "hold one gradient vector per model")
+    var a_count = arr.count // M
+    if a_count != slot[].accumulation:
+        raise Error("ValueError: mojolearn." + name + ".step_accumulated: " + String(a_count) + " microbatch "
+            + "gradient lists for accumulation_steps=" + String(slot[].accumulation) + "; the count is part of the "
+            + "run's numerical specification; pass one gradient list per microbatch")
+    var tokens = -1
+    if not v.nil(0):
+        tokens = v.integer(0, "tokens")
+        if a_count > 1 and tokens < 1:
+            raise Error("ValueError: mojolearn.accumulate_grads: tokens must be >= 1")
+    while len(live.acc) < M:  # small-loop(the kept vectors, made once)
+        live.acc.append(List[Float32]())
+    var addresses = List[Int](capacity=arr.count)
+    var nbytes = List[Int](capacity=M)
+    var destinations = List[Int](capacity=M)
+    for m in range(M):  # driver-loop: over the optimizer's models
+        if len(live.acc[m]) != live.n_params[m]:
+            live.acc[m] = List[Float32](length=live.n_params[m], fill=Float32(0))
+        nbytes.append(4 * live.n_params[m])
+        destinations.append(Int(live.acc[m].unsafe_ptr()))
+    for i in range(arr.count):  # driver-loop: over the microbatch gradient vectors (their addresses)
+        var m = i % M
+        if not _f32_ok(arr, i) or arr.rank(i) != 1 or arr.elements(i) != live.n_params[m]:
+            raise Error("ValueError: mojolearn." + name + ".step_accumulated: each microbatch gradient is ONE flat "
+                + "float32 vector of the model's " + String(live.n_params[m]) + " parameter values")
+        addresses.append(arr.address(i))
+    var accumulate = List[OptimizerAccumulateCall]()
+    accumulate.append(OptimizerAccumulateCall(addresses^, nbytes^, destinations^, a_count, tokens))
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    slot[].a.append(Int(accumulate.unsafe_ptr()))
+    _ = _table(_opt_table(), slot, OPT_NATIVE_ACCUMULATE)
+    _ = accumulate^
+    for m in range(M):  # driver-loop: over the optimizer's models
+        module_live_grad(live, m, Int(live.acc[m].unsafe_ptr()))
+
+
+def _live_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    """A method of `_live_device_form` on an optimizer constructed over Sequentials (lane w605, module note)."""
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var name = optim_kind_name(slot[].kind)
+    ref live = slot[].live
+    if query == Q_PARAMS_TO_DEVICE or query == Q_PARAMS_TO_HOST:
+        if not slot[].bound:
+            if not _live_bind(slot, call):
+                raise Error(_live_unbound_text(slot))
+        if query == Q_PARAMS_TO_HOST:
+            module_live_settle(live, name)
+            return
+        # params_to_device(): every model's storage made ready where it lives (its session opened: the parameters
+        # uploaded once)
+        module_live_open_first(live, name)
+        module_live_open(live, name)
+        return
+    if query == Q_GRADS_TO_DEVICE or query == Q_GRADS_TO_HOST:
+        _live_begin(slot, call, LIVE_PHASE_GRADS_UP if query == Q_GRADS_TO_DEVICE else LIVE_PHASE_GRADS_DOWN,
+                    LIVE_GRAD_HOST)
+        var home = _live_grads(slot, arr, 0, query == Q_GRADS_TO_HOST, "grads_to_device" if query == Q_GRADS_TO_DEVICE
+                               else "grads_to_host")
+        if home != LIVE_GRAD_HOST:
+            raise Error("TypeError: mojolearn." + name + ": grads_to_device / grads_to_host move host arrays; give a "
+                + "device gradient to step() itself")
+        _live_tensors(slot)
+        module_live_send(live, name)
+        return
+    if slot[].grouped and query != Q_STEP:
+        raise Error("ValueError: an optimizer with parameter groups takes step(grads, max_norm) only "
+            + "(no step_device or accumulated step)")
+    var max_norm = _live_max_norm(slot, v, 1 if query == Q_STEP_ACCUMULATED else 0, query)
+    _live_begin(slot, call, LIVE_PHASE_STEP, LIVE_GRAD_HOST)
+    if query == Q_STEP_ACCUMULATED:
+        if not _torch(slot[].kind):
+            raise Error("member ABI: " + name + " has no method query " + String(query))
+        _live_accumulate(slot, arr, v)
+    elif query == Q_STEP_DEVICE and arr.count == 0:
+        module_live_flag(live, LS_GRAD, LIVE_GRAD_KEPT)  # grads_to_device's gradient, in the block
+    else:
+        module_live_flag(live, LS_GRAD, _live_grads(slot, arr, 0, max_norm > 0.0, _query_where(query)))
+    _ = _live_finish(slot, call, max_norm, False, Float32(1.0))
+
+
+def _live_scaler_step(slot: _SlotPtr, opt: _SlotPtr, handle: Int, call: _CallPtr) raises:
+    """GradScaler.step(optimizer, grads) of an optimizer constructed over Sequentials (lane w605): the gradient vectors
+    (one a model) unscaled where they are (host vectors by the scaler's own host body, in place, its flag known
+    here; device arrays by the same body in the model's library, its flag one word read back), then the optimizer's
+    step where the parameters live unless a word was not finite (torch's protocol and words, autograd/amp_scaler.mojo)."""
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var max_norm = _live_max_norm(opt, v, 0, Q_STEP)
+    _live_begin(opt, call, LIVE_PHASE_STEP, LIVE_GRAD_HOST)
+    var home = _live_grads(opt, arr, 0, True, "GradScaler.step")
+    module_live_flag(opt[].live, LS_GRAD, home)
+    if home == LIVE_GRAD_HOST:
+        _scaler_grads(slot, arr, 0, "GradScaler.step")
+        if amp_scaler_step_begin(slot[].scaler, handle, slot[].gs_grads, slot[].gs_counts):
+            _ = _live_finish(opt, call, max_norm, False, Float32(1.0))
+        amp_scaler_step_end(slot[].scaler, handle)
+        return
+    var stage = amp_scaler_device_begin(slot[].scaler, handle)
+    if stage == 3:
+        amp_scaler_step_end(slot[].scaler, handle)  # unscale_ found a non-finite word: the step is skipped
+        return
+    if stage == 1:
+        var stepped = _live_finish(opt, call, max_norm, True, amp_scaler_inv_scale(slot[].scaler))
+        amp_scaler_device_found(slot[].scaler, handle, not stepped)
+    else:
+        _ = _live_finish(opt, call, max_norm, False, Float32(1.0))
+    amp_scaler_step_end(slot[].scaler, handle)
+
+
+def _live_scaler_unscale(slot: _SlotPtr, opt: _SlotPtr, handle: Int, call: _CallPtr) raises:
+    """GradScaler.unscale_(optimizer, grads) of a bound optimizer given device gradients: the same body where they
+    live (the model's library), in place, the flag recorded (one word read back)."""
+    var arr = _Arrays(call)
+    _live_begin(opt, call, LIVE_PHASE_UNSCALE, LIVE_GRAD_DEVICE)
+    _ = _live_grads(opt, arr, 0, True, "GradScaler.unscale_")
+    module_live_scalar(opt[].live, LF_INV_SCALE, Float64(amp_scaler_inv_scale(slot[].scaler)))
+    _live_tensors(opt)
+    module_live_send(opt[].live, optim_kind_name(opt[].kind))
+    amp_scaler_device_found(slot[].scaler, handle, opt[].live.answer[LIVE_A_FOUND] != 0)
+
+
+def _refuse_device_arrays(call: _CallPtr, kind: Int, method: String) raises:
+    """lane w605: the C root admits a device array for a step's gradient (core/member_array_block.mojo
+    `member_array_device_method`) only an optimizer bound to a Sequential reads; one bound to arrays (or the fast
+    library's amsgrad, which keeps w600a's host views) refuses it in words (its table reads host words). One bit test
+    per array of the call; the words built only on a refusal (`method` is a literal)."""
+    var arr = _Arrays(call)
+    if arr.dtypes == 0:
+        return
+    for i in range(arr.count):  # small-loop(the call's arrays: one per parameter tensor)
+        if (Int(_I64P(unsafe_from_address=arr.dtypes)[i]) & _LAYOUT_DEVICE) != 0:
+            raise Error("TypeError: mojolearn." + optim_kind_name(kind) + "." + method + ": a device array is read "
+                + "only by an optimizer constructed over a model's parameters (module=model, Python: "
+                + "model.parameters()) without amsgrad; copy the gradient to the host first (a PyTorch tensor: "
+                + ".cpu())")
+
+
+def _live_device_grads(arr: _Arrays) -> Bool:
+    """The call's arrays are device arrays (their first one's word: `_live_grads` refuses a mix)."""
+    return arr.count > 0 and arr.dtypes != 0 and (Int(_I64P(unsafe_from_address=arr.dtypes)[0]) & _LAYOUT_DEVICE) != 0
+
+
+def _live_reduced(slot: _SlotPtr, call: _CallPtr, base: Int) raises:
+    """step_all_reduce's step of a bound optimizer: the reduced gradient at `base` (one host vector in registry order:
+    the block's packed order) stepped where the parameters live (LIVE_GRAD_PACKED: uploaded once on a GPU column)."""
+    var v = _Vals(call[].values, call[].value_count)
+    var max_norm = _live_max_norm(slot, v, 0, Q_STEP)
+    _live_begin(slot, call, LIVE_PHASE_STEP, LIVE_GRAD_PACKED)
+    module_live_grad(slot[].live, 0, base)
+    _ = _live_finish(slot, call, max_norm, False, Float32(1.0))
+
+
 def _refuse_parameter_copies(slot: _SlotPtr, call: _CallPtr) raises:
     """An optimizer bound to ARRAYS that are exactly the copies a Sequential's parameters() / named_parameters()
     handed out (sequence/param_copy_registry.mojo: their key over the float32 arrays in order) is refused in words:
@@ -3190,18 +3837,38 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         _set(slot, call, query)
         return
     if slot[].live.handle != 0:
-        # lane w600 (S1), w600a: constructed over a Sequential: the same body over views of the model's own storage
-        # (`_live_step`); any other method that reads the registry binds it first when the model had no parameters at
-        # construction. One Int compare for an optimizer bound to arrays
+        # lane w600 (S1), w600a: constructed over a Sequential; lane w605: its steps, the gradients' and the
+        # parameters' moves run where the parameters live (`_live_call`: the model's library, every column; the fast
+        # library's amsgrad, which op_opt has no update for, keeps the views of w600a); step_all_reduce and join keep
+        # the views, their step `_live_reduced`; any other method that reads the registry binds it first when the
+        # model had no parameters at construction. One Int compare for an optimizer bound to arrays
+        if _live_device_form(query) and not slot[].amsgrad:
+            _live_call(slot, call, query)
+            return
         if _live_query(query) or _live_grads_only(query):
+            if query == Q_STEP or query == Q_STEP_DEVICE:
+                _refuse_device_arrays(call, kind, "step")  # (amsgrad's host views)
             _live_step(slot, call, query)
             return
         if not slot[].bound and not _live_bind(slot, call):
             raise Error(_live_unbound_text(slot))
+        if query == Q_PARAM_DEVICE and not slot[].amsgrad:
+            raise Error("TypeError: mojolearn." + optim_kind_name(kind) + ".param_device: an optimizer given "
+                + "model.parameters() steps the model's own parameters where they live and holds no copy of them; "
+                + "read them from the model (Sequential.parameters(), named_parameters() or state_dict())")
     if query == Q_SET_STATE:
+        _live_state_down(slot)  # lane w605: the host words complete before a part of them is replaced
         _set_state(slot, call)
+        if slot[].live.handle != 0:
+            slot[].live.host_newer = True  # lane w605: the host words are the newest: put before the next step
         return
+    if query == Q_LOAD_STATE_DICT:
+        _live_state_down(slot)  # lane w605 (as above; nothing for an optimizer bound to arrays)
+    if query == Q_STEP or query == Q_STEP_DEVICE:
+        _refuse_device_arrays(call, kind, "step")  # lane w605
     _method_body(slot, call, query, kind)
+    if query == Q_LOAD_STATE_DICT and slot[].live.handle != 0:
+        slot[].live.host_newer = True  # lane w605: a load wrote the host words: put before the next step
 
 
 def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:

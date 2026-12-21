@@ -33,7 +33,7 @@ from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.admission_table import TABLE_X
 # lane caps-behind-c: a declared array given as a table of Arrow number columns (was refused in words)
 from core.arrow_table_plan import table_numeric_array
-from core.member_families import MEMBER_FAMILY_NN_SESSION
+from core.member_families import MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_NN_OPTIM
 # lane core11 (py-thin R3): a described entry admitted by the one admission
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
 from core.admission_array import admission_dtype_name  # a refusal names the dtype as numpy does
@@ -74,6 +74,12 @@ comptime _DTYPE_BOOL = 16
 #: `run` and `run_torch`). WIRING: a schema key on the array (gen_member_schema) would make this data; until then it is
 #: this one compare.
 comptime _DEVICE_RUN_QUERY = 2000
+#: lane w605: the optimizer queries whose gradient may be a device array (training/optim_member.mojo Q_STEP,
+#: Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP; restated: that module is not in the C root's closure)
+comptime _OPTIM_Q_STEP = 1
+comptime _OPTIM_Q_STEP_DEVICE = 11
+comptime _OPTIM_Q_GS_UNSCALE = 41
+comptime _OPTIM_Q_GS_STEP = 42
 
 
 def _array_word(at: Int, i: Int) -> Int64:
@@ -100,7 +106,13 @@ def _what(est: String, method: String) -> String:
 
 @always_inline
 def member_array_device_method(family: Int, query: Int) -> Bool:
-    """Whether the method reads a caller's device array (one compare, once per call that has an array block)."""
+    """Whether the method reads a caller's device array (one compare, once per call that has an array block). Lane
+    w605: the gradient of an optimizer bound to a Sequential's own parameters (`SGD(model.parameters())`): its step,
+    step_device, and GradScaler's unscale_ and step (training/optim_member.mojo `_live_grads` reads the array where it
+    is, on the model's device; an optimizer bound to arrays refuses one in words)."""
+    if family == MEMBER_FAMILY_NN_OPTIM:
+        return (query == _OPTIM_Q_STEP or query == _OPTIM_Q_STEP_DEVICE or query == _OPTIM_Q_GS_UNSCALE
+                or query == _OPTIM_Q_GS_STEP)
     return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
 
 

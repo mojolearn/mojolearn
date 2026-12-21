@@ -121,6 +121,14 @@ struct ModuleLive(Movable, Defaultable):
     var fl: List[Float64]         # its scalars (kept)
     var block_made: Bool          # the model library holds this optimizer's block
     var block_fresh: Bool         # the block's state is the newest (a step ran since the host words were read)
+    var host_newer: Bool          # the host words are the newest (a load_state_dict wrote them): put before a step
+    # the torch trio's carried host scalars per parameter group (beta1^t, beta2^t; sequence/recurrent.mojo OptState),
+    # and the step t they belong to (-1: none; recomputed once from step 1 when t was set by a load)
+    var g_pw1: List[Float32]
+    var g_pw2: List[Float32]
+    var g_mu: List[Float32]
+    var g_pwt: List[Int]
+    var acc: List[List[Float32]]  # step_accumulated's accumulated gradient, one vector a model (kept)
     var n_ranges: Int             # sections appended to `req` so far (module_live_add_*)
     var n_tensors: Int
     var n_states: Int
@@ -164,6 +172,12 @@ struct ModuleLive(Movable, Defaultable):
         self.fl = List[Float64]()
         self.block_made = False
         self.block_fresh = False
+        self.host_newer = False
+        self.g_pw1 = List[Float32]()
+        self.g_pw2 = List[Float32]()
+        self.g_mu = List[Float32]()
+        self.g_pwt = List[Int]()
+        self.acc = List[List[Float32]]()
         self.n_ranges = 0
         self.n_tensors = 0
         self.n_states = 0
@@ -326,6 +340,7 @@ def _live_packing(mut live: ModuleLive):
     live.params_at_open = List[Int](length=M, fill=0)
     live.block_made = False
     live.block_fresh = False
+    live.host_newer = False
 
 
 def module_live_open(mut live: ModuleLive, owner: String) raises:
@@ -340,6 +355,15 @@ def module_live_open(mut live: ModuleLive, owner: String) raises:
         live.owners[m] = Int(live.answer[LIVE_A_OWNER])
         live.tokens[m] = Int(live.answer[LIVE_A_TOKEN])
         live.params_at_open[m] = Int(live.answer[LIVE_A_PARAMS])
+
+
+def module_live_open_first(mut live: ModuleLive, owner: String) raises:
+    """lane w605: params_to_device(): the first model's LIVE_OP_OPEN (the others by `module_live_open`)."""
+    _call(live, 0, LIVE_OP_OPEN, owner)
+    _check_view(live, 0, owner)
+    live.owners[0] = Int(live.answer[LIVE_A_OWNER])
+    live.tokens[0] = Int(live.answer[LIVE_A_TOKEN])
+    live.params_at_open[0] = Int(live.answer[LIVE_A_PARAMS])
 
 
 def _check_view(live: ModuleLive, m: Int, owner: String) raises:
@@ -441,14 +465,8 @@ def module_live_add_state(mut live: ModuleLive, slot: Int, at: Int, count: Int, 
     live.req[LS_STATES] = Int64(live.n_states)
 
 
-def module_live_form_scalars(mut live: ModuleLive, values: List[Float64]):
-    """LAMB's or Adafactor's scalars at LF_FORM (the header's words after max_norm and the inverse scale)."""
-    for k in range(len(values)):  # small-loop(eight scalars at most)
-        live.fl[2 + k] = values[k]
-
-
 def module_live_scalar(mut live: ModuleLive, k: Int, value: Float64):
-    """Header scalar k of the request (LF_MAX_NORM, LF_INV_SCALE)."""
+    """Header scalar k of the request (LF_MAX_NORM, LF_INV_SCALE, LAMB's or Adafactor's at LF_FORM + i)."""
     live.fl[k] = value
 
 
