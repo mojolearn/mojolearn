@@ -1079,6 +1079,13 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var codes = f5_field("status", MEMBER_I32, one, False)
     var nits = f5_field("nit", MEMBER_I32, one, False)
     var nfevs = f5_field("nfev", MEMBER_I32, one, False)
+    # njev (lane w530-t11, task T11; scipy's OptimizeResult.njev): L-BFGS-B and SLSQP evaluate the gradient with the
+    # objective at every evaluation (optimize/min_body.mojo `_opt_lbfgs`, optimize/slsqp_body.mojo: each
+    # opt_objective call asks for g), so the gradient evaluations are the info row's evaluation count; absent for
+    # Nelder-Mead, which evaluates no gradient (scipy's has no njev there). One word a problem, copied in this PACK
+    var njevs = f5_field("njev", MEMBER_I32, one, False)
+    var njev_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(njevs))
+    var nfev_at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(nfevs))
     var oks = f5_field("success", MEMBER_U8, one, True)
     var ok_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(oks))
     var texts = List[String]()
@@ -1087,6 +1094,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var row = opt_min_info_row(at, t, lbfgs, slsqp, f5_addr(funs), f5_addr(codes), f5_addr(nits),
                                    f5_addr(nfevs))
         ok_at[t] = UInt8(1) if row.success else UInt8(0)
+        njev_at[t] = nfev_at[t]
         texts.append(opt_min_message(row.code, lbfgs, slsqp))
     _ = len(info)
     var fields = List[ResultArray]()
@@ -1099,6 +1107,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     fields.append(f5_text_field("message", texts, _rank(is_batch)))
     fields.append(nits^)
     fields.append(nfevs^)
+    if lbfgs:
+        fields.append(njevs^)
     f5_mint(fields^, result)
 
 
