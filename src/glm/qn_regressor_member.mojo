@@ -56,7 +56,8 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY, member_unsupported,
 )
-from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from glm.linear_score_run import member_r2_score
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready

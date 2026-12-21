@@ -14,7 +14,7 @@ from x_decomp.kit import (
 )
 from x_decomp.kit_device import DKit, DMat, lda_online_pass_dev
 from x_decomp.lda_fit import LDA_F64_EPS, LDA_FLT_MIN, LdaArgs, _OP_LGAMMA
-from core.member_history import history_at
+from core.fit_history import history_at
 from x_decomp.fast_gates import LDA_FUSED_SS
 # (the fused E-step, x_decomp/lda_fast.mojo, is fast-only: imported inside `_e_ss_dev`'s `comptime if LDA_FUSED_SS`
 # branch, never here)

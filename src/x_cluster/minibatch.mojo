@@ -31,7 +31,7 @@ from cluster.plus_plus_cells import FM_VAL, FOLD_CHUNK
 from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from x_cluster.ops import ClusterOps
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
-from core.member_history import history_at
+from core.fit_history import history_at
 
 
 # TOMBSTONE: MOJOLEARN_MINIBATCH_ONE_PASS (unmeasured opt-in arm, FAST: every center updated in one batch walk) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 4f3953bdbe.

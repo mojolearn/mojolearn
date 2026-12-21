@@ -25,7 +25,7 @@ from core.bounded_loop import LoopTimers
 from core.bounded_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_lap
 from core.step_gate import STEP_DONE, STEP_ITER, STEP_STOP_ITER
 from x_decomp.cells import F32Ptr, I32Ptr
-from core.member_history import history_at
+from core.fit_history import history_at
 from x_decomp.device import xd_ctx
 from x_decomp.kit import (
     Mat, OP_ADD, OP_DIV, OP_FMA, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye,

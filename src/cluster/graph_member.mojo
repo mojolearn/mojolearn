@@ -82,7 +82,8 @@ from core.member_families import MEMBER_FAMILY_GRAPH
 from core.member_abi import member_publish
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_HISTORY
-from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.native_descriptor_abi import NativeDescriptorError
