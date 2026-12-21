@@ -155,6 +155,7 @@ store's bookkeeping.
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from std.math import log, sqrt, log2
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
+from core.sparse_result import sparse_csr_result
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,

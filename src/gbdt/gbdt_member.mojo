@@ -129,7 +129,7 @@ from gbdt.fit_request import GbdtFitArgs, gbdt_string_at
 from gbdt.fit_calls import (
     xg_row_major, xg_model_dim, xg_fit, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
     xg_predict_multi, xg_sigmoid_pair, xg_binary, xg_feature_freq_fit, xg_ordered_fit, xg_importances, xg_slot_x,
-    xg_caps, xg_slot_nan, xg_slot_category_fit,
+    xg_caps, xg_slot_nan, xg_slot_category_fit, xg_gb_oob,
 )
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -183,7 +183,7 @@ from ensemble.forest_member_flags import fm_saved_words
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from metrics.metrics_entry_table import MR_R2, MR_GB_OOB
+from metrics.metrics_entry_table import MR_R2
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
@@ -3058,20 +3058,17 @@ comptime GB_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 32
 
 def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
     """The out-of-bag curve of a GradientBoosting fit with subsample < 1, once at its end: the staged raw predictions
-    over the fit's own rows (`_captured`, the route's gbdt entry), then MR_GB_OOB on the route's metrics entry
-    (`route.third`; metrics/gb_oob_body.mojo: each stage's subsample regenerated from the fit's seed by the fit's own
-    draw, the rows it left out scored in scikit-learn's units). Paid only by a fit that sets subsample < 1."""
-    var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the " + _name(slot[].kind) + " member's out-of-bag scores need the "
-            + "metrics entry on its route")
+    over the fit's own rows (`_captured`), then XG_GB_OOB, both on the route's gbdt entry (gbdt/gb_oob_body.mojo: each
+    stage's subsample regenerated from the fit's seed by the fit's own draw, the rows it left out scored in
+    scikit-learn's units). Paid only by a fit that sets subsample < 1."""
+    var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
     var stages = max(_sk_tree_count(slot), 1)
     var dim = slot[].dim
     var staged = List[Float32](length=max(rows * stages * dim, 1), fill=0.0)
     _ = _captured(slot, call, 0, _CAPTURE_STAGED, stages, Int(staged.unsafe_ptr()))
     var loss = slot[].config.loss
-    var code = 0  # metrics/gb_oob_body.mojo GB_OOB_SQUARED
+    var code = 0  # gbdt/gb_oob_body.mojo GB_OOB_SQUARED
     if loss == "MAE":
         code = 1
     elif loss == "Quantile":
@@ -3081,13 +3078,12 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
     elif loss == "MultiClass":
         code = 4
     var alpha = slot[].config.loss_alpha if slot[].config.loss_alpha >= 0.0 else 0.5
-    var out = List[Float64](length=stages + 1, fill=0.0)
+    var curve = List[Float64](length=stages + 1, fill=0.0)
     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
         Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha)),
         Int(bitcast[DType.uint32](Float32(slot[].bias)))]
-    var addresses: List[Int] = [Int(staged.unsafe_ptr()), y, w, Int(out.unsafe_ptr())]
-    _ = native_descriptor_call(route.third.call, MR_GB_OOB, addresses, words, List[Float64]())
-    slot[].oob = out^
+    _ = xg_gb_oob(entry, Int(staged.unsafe_ptr()), y, w, Int(curve.unsafe_ptr()), words)
+    slot[].oob = curve^
     _ = len(staged)  # read by the curve through its address
 
 

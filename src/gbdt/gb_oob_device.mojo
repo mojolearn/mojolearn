@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""MR_GB_OOB on the device (lane w520-s4a): metrics/gb_oob_body.mojo's curve. The staged raw predictions, y and the
+"""XG_GB_OOB on the device (lane w520-s4a): gbdt/gb_oob_body.mojo's curve. The staged raw predictions, y and the
 weights go up once; each stage's subsample is the fit's own launch (gbdt/gpu_util/kernel/bootstrap.mojo
 `launch_bootstrap`, Bernoulli, over a plane of ones, the seed buffer `create_bootstrap_seeds` made from the fit's seed
 carried from stage to stage: the plane holds the stage's in-bag flags); each stage's terms by `gb_oob_term`, their
-weighted sums exact (xtrees/oob.mojo's limb kernels); the stages + 1 means come down once. metrics/gb_oob_host.mojo
+weighted sums exact (xtrees/oob.mojo's limb kernels); the stages + 1 means come down once. gbdt/gb_oob_host.mojo
 is the host column."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
@@ -16,7 +16,7 @@ from xtrees.oob import E64_THREADS, limb_reduce_kernel, round_kernel
 from gbdt.gpu_util.kernel.bootstrap import (
     create_bootstrap_seeds, launch_bootstrap, bootstrap_grid_blocks, BOOTSTRAP_KERNEL_BERNOULLI,
 )
-from metrics.gb_oob_body import gb_oob_term
+from gbdt.gb_oob_body import gb_oob_term
 
 comptime _TPB = 256
 
@@ -53,7 +53,7 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
 def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
                         subsample: Float32, alpha: UInt64, baseline: Float32, dst: Int) raises:
     """`gb_oob_curve_host` on the device: `out` the stages + 1 float64 means."""
-    var ctx = process_ctx["MojolearnMetricsGbOobV1"]()
+    var ctx = process_ctx["MojolearnGbdtGbOobV1"]()
     var d_staged = ctx.enqueue_create_buffer[DType.float32](max(n * stages * dim, 1))
     var d_y = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var d_w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
