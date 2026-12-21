@@ -30,12 +30,13 @@ MEMBER_OP_NEW parameters (Float64 words):
   [7] ET max_samples as a fraction of the fit's rows (0.0: the slot holds it)
   [8] 1: the fast tier; [9] 1: the parallel_groves predict engine
   [10] 1: every fit also computes the feature importances, exported as
-      `MEMBER_BLOCK_FEATURE_IMPORTANCES`. The random forest and the
-      best-splitter tree schemas write 1 (scikit-learn computes them at every
-      fit; lane w520-s4); a caller that reads importances (recursive
-      elimination, selection from a model) sets it to 1 in `plan.params`
-      before `member_new`. RF layout only: the ExtraTrees fit computes none
-      (a 1 there is refused).
+      `MEMBER_BLOCK_FEATURE_IMPORTANCES`; a caller that reads importances
+      per tree (recursive elimination, selection from a model, a batched
+      Bagging) sets it to 1 in `plan.params` before `member_new`. RF layout
+      only (a 1 for the ExtraTrees layout is refused). The schemas write 0:
+      every fit keeps each node's split gain from its export and
+      feature_importances_ is folded from them at its first read (lane
+      w520-s4a, `_lazy_importances`), for either layout.
   [11] 1: every fit also computes the out-of-bag outputs (the estimator's
       `oob_score=True`: `oob_decision_function_` or `oob_prediction_`, and
       `oob_score_`), in the same fit body the estimator's own fit runs

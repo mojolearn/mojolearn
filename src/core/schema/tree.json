@@ -48,7 +48,7 @@
         "6": 0.0,
         "7": 0.0,
         "8": 0.0,
-        "10": 1.0,
+        "10": 0.0,
         "11": 0.0
       },
       "fixed_slots": {
@@ -535,7 +535,7 @@
         {"name": "n_classes_per_output_", "block": "FAMILY+23", "shape": "[o]", "dtype": "I64", "note": "lane trees-multioutput: ensemble/forest_member_run.mojo FM_BLOCK_CLASSES_PER_OUTPUT, each output's class count, int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by, as KNeighborsClassifier's and MultiOutputClassifier's attribute of the same name", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9); a splitter='random' tree's is its inner ExtraTrees estimator's 'auto' engine (see xtrees/tree_schema.mojo)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
-        {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "note": "lane w520-s4: every best-splitter fit computes them, as scikit-learn's (core/schema/tree.json fixed word 10; ensemble/forest_member_run.mojo FM_WORD_IMPORTANCES); a splitter='random' tree (the ExtraTrees layout, whose fit computes none) does not have the attribute", "doc": "The impurity-based feature importances of the fitted tree. Absent for splitter='random'."}
+        {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "note": "lane w520-s4a: computed at the first read from the split gains the fit's export keeps (ensemble/forest_member_run.mojo `_lazy_importances`), for either splitter; no fit pays for them (fixed word 10 stays 0)", "doc": "The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized."}
       ]
     },
     {
@@ -580,7 +580,7 @@
         "6": 0.0,
         "7": 0.0,
         "8": 0.0,
-        "10": 1.0,
+        "10": 0.0,
         "11": 0.0
       },
       "fixed_slots": {
@@ -1017,7 +1017,7 @@
         },
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (old door forest_fit_loop_pack)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9); a splitter='random' tree's is its inner ExtraTrees estimator's 'auto' engine (see xtrees/tree_schema.mojo)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
-        {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "note": "lane w520-s4: every best-splitter fit computes them, as scikit-learn's (core/schema/tree.json fixed word 10; ensemble/forest_member_run.mojo FM_WORD_IMPORTANCES); a splitter='random' tree (the ExtraTrees layout, whose fit computes none) does not have the attribute", "doc": "The impurity-based feature importances of the fitted tree. Absent for splitter='random'."}
+        {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "note": "lane w520-s4a: computed at the first read from the split gains the fit's export keeps (ensemble/forest_member_run.mojo `_lazy_importances`), for either splitter; no fit pays for them (fixed word 10 stays 0)", "doc": "The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized."}
       ]
     }
   ],

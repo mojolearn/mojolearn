@@ -57,7 +57,7 @@
         "6": 0.0,
         "7": 0.0,
         "8": 0.0,
-        "10": 1.0
+        "10": 0.0
       },
       "fixed_slots": {
         "0": 0,
@@ -700,7 +700,8 @@
           "block": "FEATURE_IMPORTANCES",
           "shape": "[d]",
           "dtype": "F32",
-          "doc": "The impurity-based feature importances of the fitted forest (computed at every fit, as scikit-learn's), float32."
+          "doc": "The impurity-based feature importances of the fitted forest, float32: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest.",
+          "note": "lane w520-s4a: computed at the first read from the split gains the fit's export keeps (ensemble/forest_member_run.mojo `_lazy_importances`), so no fit pays for them; fixed word 10 stays 0"
         },
         {
           "name": "n_classes_",
@@ -787,7 +788,7 @@
         "6": 0.0,
         "7": 0.0,
         "8": 0.0,
-        "10": 1.0
+        "10": 0.0
       },
       "fixed_slots": {
         "0": 0,
@@ -1393,7 +1394,8 @@
           "block": "FEATURE_IMPORTANCES",
           "shape": "[d]",
           "dtype": "F32",
-          "doc": "The impurity-based feature importances of the fitted forest (computed at every fit, as scikit-learn's), float32."
+          "doc": "The impurity-based feature importances of the fitted forest, float32: each split's gain times the rows it saw, summed per feature, normalized per tree and over the forest.",
+          "note": "lane w520-s4a: computed at the first read from the split gains the fit's export keeps (ensemble/forest_member_run.mojo `_lazy_importances`), so no fit pays for them; fixed word 10 stays 0"
         },
         {
           "name": "oob_score_",
