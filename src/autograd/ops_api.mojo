@@ -2037,10 +2037,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ops: linear takes an input, a weight and an optional bias")
             _need("linear", 2, 2, 1, ni, 0, nf)
             var act = _activation(ints[0])
+            # lane w601: an optional second word 1 = the weight is torch's (outputs, inputs) (Session.linear,
+            # read through the GEMM's strides, no copy); absent or 0 = (inputs, outputs) (the importer's Gemm
+            # after its one transpose at upload, scVI, the small MLP's capture); read once per call
+            var out_in = ni > 1 and ints[1] == 1
+            if ni > 1 and ints[1] != 0 and ints[1] != 1:
+                raise Error("ops: linear's layout word is 0 (inputs, outputs) or 1 (outputs, inputs)")
             if n == 3:
-                t = self.tape.linear(self.ex, x[0], x[1], Optional[Tensor](x[2]), act)
+                t = self.tape.linear(self.ex, x[0], x[1], Optional[Tensor](x[2]), act, weight_out_in=out_in)
             else:
-                t = self.tape.linear(self.ex, x[0], x[1], None, act)
+                t = self.tape.linear(self.ex, x[0], x[1], None, act, weight_out_in=out_in)
             var lx = self.tape.shape_of(x[0])
             if lx.ndim > 2:
                 # the last axis is the feature axis: x's leading dims + (outputs,)

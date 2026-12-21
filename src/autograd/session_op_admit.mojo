@@ -2079,6 +2079,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             elif act != "none":
                 raise Error("ValueError: activation must be None, 'relu', 'sigmoid', 'tanh' or 'softmax'")
             ints.append(activation)
+            # lane w601 (PyTorch alignment N1): the weight is torch's F.linear (outputs, inputs), read
+            # transposed through the GEMM's strides by OPS_LINEAR's layout word (no copy per call)
+            ints.append(1)
     elif op == _SOP_MAX_POOL2D and a.truthy(6):
         _pool_with_indices(s, session_h(a, 0), OPS_POOL_MAX2D, _pool_words(a, 2, True), sink)
         return True
