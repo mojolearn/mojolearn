@@ -6,8 +6,10 @@
 | Use | Names |
 |---|---|
 | Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15` |
-| Factorizations | `qr`, `eigh`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu_factor` |
-| Solves | `solve`, `lstsq`, `solve_triangular`, `cho_solve`, `lu_solve` |
+| Factorizations | `qr`, `eigh`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu_factor`, `polar` |
+| Solves | `solve`, `lstsq`, `solve_triangular`, `cho_solve`, `lu_solve`, `orthogonal_procrustes` |
+| Inverses and determinants | `inv`, `pinv`, `det`, `slogdet` |
+| Norms and conditioning | `norm`, `cond` |
 | Matrix exponential | `expm`, `expm_multiply` |
 
 ## Triangular and Cholesky solves
@@ -41,3 +43,55 @@ The computation is float32: float64 input is converted once and the result is fl
 positive definite raises `LinAlgError`, as in SciPy; so does an exactly zero diagonal in `solve_triangular`.
 `overwrite_a` and `overwrite_b` are accepted and never write your arrays. With `check_finite=False` the check for an
 infinity or NaN is skipped, as in SciPy.
+
+## Inverses, determinants and norms
+
+```python
+import numpy as np
+from mojolearn import linalg
+
+a = np.array([[1, 2], [3, 4]], dtype=np.float32)
+linalg.inv(a)                        # [[-2, 1], [1.5, -0.5]]
+linalg.det(a)                        # -2.0 (float64)
+sign, logabsdet = linalg.slogdet(a)  # -1.0, log 2
+B, rank = linalg.pinv(np.array([[1, 2], [2, 4]]), return_rank=True)   # [[0.04, 0.08], [0.08, 0.16]], 1
+
+linalg.norm([0.1, 0.2, 0.3, 0.7])    # sqrt(0.63)
+b = np.arange(9, dtype=np.float32).reshape(3, 3) - 4
+linalg.norm(b, 1)                    # 7.0, the largest column sum
+linalg.norm(b, axis=1)               # one 2-norm per row
+linalg.cond(b + np.eye(3), 'fro')
+u, p = linalg.polar(np.array([[1, -1], [2, 4]]))
+R, scale = linalg.orthogonal_procrustes(A, B)
+```
+
+`inv` is `solve` of the identity: the same LU factorization with partial pivoting and the same solve, so `inv(a) @ b`
+and `solve(a, b)` come from one body. Its `assume_a` reads only what SciPy reads (`'diagonal'`, `'upper triangular'`,
+`'lower triangular'`, or the symmetric matrix of one triangle with `'sym'` and `'her'`); for a symmetric
+positive-definite matrix use `cho_factor` and `cho_solve`. `det` and `slogdet` read the diagonal of `lu_factor`'s U
+and its row interchanges; `det` takes the product in float64, so it does not overflow where a float32 product would,
+and `slogdet` gives the sign and the log of the absolute value, which stay finite for any matrix (a singular one gives
+sign 0 and `-inf`). `inv`, `det`, `slogdet`, `pinv` and `orthogonal_procrustes` also take stacks of matrices of shape
+`(..., M, N)`.
+
+`pinv` drops every singular value at or below `atol + rtol * max(s)` (`rtol` defaults to `max(M, N)` times float32's
+machine epsilon), as SciPy does. `norm` takes numpy's orders: for vectors `None` or 2, 1, `inf`, `-inf`, 0 and any
+other power; for matrices `'fro'`, `'nuc'`, 2, -2, 1, -1, `inf` and `-inf`, over the last two axes or the pair you
+name. `cond` is numpy's condition number. `polar` and `orthogonal_procrustes` use `svd`'s factorization.
+
+## Sign conventions
+
+A factorization's signs are a free choice; in `mojolearn.linalg` they follow one rule, the same on every device and
+every route, so the same matrix always gives the same factors:
+
+* `svd`: each column of U has its largest-magnitude entry positive (the first on a tie), and the matching row of Vh
+  is signed with it; the rows of a full Vh beyond `min(M, N)` take their own largest entry positive. The singular
+  values are in descending order.
+* `qr`: R's diagonal is non-negative, Q's columns flipped with it (`mode='raw'` returns LAPACK's Householder factor
+  as it is). The default mode is numpy's, `'reduced'`.
+* `eigh`: eigenvalues ascending; each eigenvector's sign is fixed by one deterministic rule, the same on every device.
+
+Every sum in these functions is taken in one fixed order, and the sum of squares of `norm` is scaled by an exact
+power of two (so it neither overflows nor underflows), so `norm`, `cond` and the rest give the same bits on the CPU
+and on every GPU. The results are float32: float64 input is converted once. `det` alone returns float64, as SciPy's
+does.
