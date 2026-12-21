@@ -172,6 +172,9 @@
     "FrankCopula": [
       "mcrisk"
     ],
+    "FunctionTransformer": [
+      "preprocessing"
+    ],
     "GEE": [
       "mixedmodels"
     ],
@@ -288,6 +291,9 @@
     ],
     "KalmanFilter": [
       "statespace"
+    ],
+    "KernelCenterer": [
+      "preprocessing"
     ],
     "KernelDensity": [
       "density",
@@ -449,6 +455,9 @@
     ],
     "MiniBatchSparsePCA": [
       "decomposition"
+    ],
+    "MissingIndicator": [
+      "impute"
     ],
     "MixedGLM": [
       "mixedmodels"
