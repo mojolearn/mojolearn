@@ -36,7 +36,8 @@ CARE: a verification tool, once per call; files of a few kilobytes per lane. Not
 from std.os import mkdir, listdir
 from std.os.path import exists, isdir
 from core.core_verify import verify_lane_names, verify_lane_kind
-from core.verify_table import VERIFY_LANE_COUNT, VERIFY_TABLE_SCHEMA_HASH, verify_lane_expected
+# the index (lane w591: run-time data, core/verify_data.mojo; was the generated core/verify_table.mojo's constants)
+from core.verify_data import verify_index_lane_count, verify_table_schema_hash, verify_lane_expected
 from core.verify_documents import (
     run_selection, evidence_document, lane_input_bytes, EXIT_VERIFIED, EXIT_MISMATCH, EXIT_USAGE, EVIDENCE_FORMAT,
 )
@@ -179,7 +180,7 @@ def conformance_export(out_dir: String, from_document: String, force: Bool) rais
     var profile = json_add_object(doc)
     json_put(doc, profile, String("version"), json_add_string(doc, package_version()))
     json_put(doc, profile, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
-    json_put(doc, profile, String("table_schema_hash"), json_add_string(doc, String(VERIFY_TABLE_SCHEMA_HASH)))
+    json_put(doc, profile, String("table_schema_hash"), json_add_string(doc, String(verify_table_schema_hash())))
     json_put(doc, root, String("profile"), profile)
     var prov = json_member(ed, er, String("provenance"))
     var prov_bytes = List[UInt8]()
@@ -195,7 +196,8 @@ def conformance_export(out_dir: String, from_document: String, force: Bool) rais
     var cell_of = Dict[String, Int]()
     for j in range(json_count(ed, cells)):  # small-loop(the run's cells, once)
         cell_of[json_string(ed, json_member(ed, json_item(ed, cells, j), String("lane")))] = j
-    for k in range(VERIFY_LANE_COUNT):  # driver-loop: over the table's lanes (one input file each)
+    var lane_count = verify_index_lane_count()
+    for k in range(lane_count):  # driver-loop: over the table's lanes (one input file each)
         var name = lane_names[k].copy()
         var rel = String("inputs/") + _pad4(k) + "-" + _safe(name) + ".bin"
         var bytes = lane_input_bytes(k)
@@ -235,7 +237,7 @@ def conformance_export(out_dir: String, from_document: String, force: Bool) rais
         json_push(md, listed, f)
     json_put(md, mr, String("files"), listed)
     _write_bytes(out_dir + "/manifest.json", _doc_bytes(md, mr))
-    lines.append(String("EXPORTED: ") + out_dir + " (" + String(VERIFY_LANE_COUNT) + " lanes, "
+    lines.append(String("EXPORTED: ") + out_dir + " (" + String(lane_count) + " lanes, "
         + String(len(files)) + " files under manifest.json)")
     lines.append(String("RESULT: PASS. exit 0"))
     return _answer(lines, EXIT_VERIFIED)

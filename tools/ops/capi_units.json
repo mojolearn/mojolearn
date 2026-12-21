@@ -40,7 +40,6 @@
    "core/seam_host_forest.mojo": "capi/split/front/core/seam_host_forest.mojo",
    "core/seam_split.mojo": "capi/split/front/core/seam_split.mojo",
    "core/seam_seq_steps.mojo": "capi/split/front/core/seam_seq_steps.mojo",
-   "core/verify_lanes.mojo": "capi/split/front/core/verify_lanes.mojo",
    "core/seam_verify_evidence.mojo": "capi/split/front/core/seam_verify_evidence.mojo",
    "neighbors/seam_entries.mojo": "capi/split/front/neighbors/seam_entries.mojo",
    "neighbors/seam_knn.mojo": "capi/split/front/neighbors/seam_knn.mojo",

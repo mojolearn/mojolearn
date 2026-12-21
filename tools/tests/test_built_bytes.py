@@ -413,7 +413,7 @@ def test_the_keys_say_which_rows_run_in_the_built_library_and_the_rest_ignores_t
                     ("plain", {"kind": "check", "source": {"p.mojo": own}})]
         return check_fields
     blobs = {"src/capi/tests/capi_smoke.c": "r1", "src/core/verify_references/alpha.json": "ref1",
-             "src/core/verify_table_alpha.mojo": "tab1", "pixi.lock": "lock1", "pixi.toml": "toml1"}
+             "pixi.lock": "lock1", "pixi.toml": "toml1"}
     monkeypatch.setattr(VT, "tree_blobs", lambda repo, sha: dict(blobs))
     names = ["linked", "beside", "plain"]
 
@@ -447,6 +447,15 @@ def test_the_keys_say_which_rows_run_in_the_built_library_and_the_rest_ignores_t
                    {"pixi.lock": "lock2"}):
         _, moved = keyed("s1", {"alpha": "ka", "beta": "kb"}, {"front": "bf", "alpha": "ba", "beta": "bb"}, change)
         assert moved[("verify", "cpu/alpha")] != specs1[("verify", "cpu/alpha")], change
+    # lane w591: the unit's own verify DATA moved (its table file, its index slice or the fixtures: in no library's
+    # bytes): its verify rest moves, the other unit's does not
+    monkeypatch.setattr(VT, "verify_part", lambda repo, unit, sha=None: {"index": "-", "fixtures": "-",
+                                                                "table": "t2" if unit == "alpha" else "-"})
+    _, moved = keyed("s1", {"alpha": "ka", "beta": "kb"}, {"front": "bf", "alpha": "ba", "beta": "bb"})
+    assert moved[("verify", "cpu/alpha")] != specs1[("verify", "cpu/alpha")]
+    assert moved[("verify", "cpu/beta")] == specs1[("verify", "cpu/beta")]
+    monkeypatch.undo()
+    monkeypatch.setattr(VT, "tree_blobs", lambda repo, sha: dict(blobs))
     # without a known reach a unit's lanes may run in any unit: the whole library
     monkeypatch.setattr(ntc, "check_fields", fields("s1"))
     loose = {}

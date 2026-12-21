@@ -10,9 +10,11 @@ The verifier runs LANES. There is one lane per public estimator and one per publ
 case, plus lanes for the paths those do not reach (`src/core/schema/verify_lanes.d/`). Each lane runs a small fixed
 input on the loaded library's column and takes a digest: an estimator lane digests the fitted state, a call or
 function lane the result it returns. The digest is compared with the lane's one recorded reference, which is the
-same on every column in `identical` mode. The lanes, their inputs and the references are compiled into the library
-(`src/core/verify_table.mojo`, generated from `src/core/schema/` and `src/core/verify_references/`), so the verifier needs no
-download and no NumPy.
+same on every column in `identical` mode. The lanes, their inputs and the references ship in the package as data files
+beside its models (`verify_index.rows` and one `verify_table_<unit>.rows` per library unit, generated from
+`src/core/schema/` and `src/core/verify_references/`), read by the library when verify is asked; a release compiles
+the index's sha256 into the library, so tables changed after it are refused. The verifier needs no download and no
+NumPy.
 
 A pass covers the lanes and their inputs; it does not prove every input, parameter combination or GPU generation.
 References belong to one version: a version may change `identical` output bits, and then every column changes
@@ -110,7 +112,7 @@ which the release runs on GitHub's free Apple silicon runner and which records n
 ```sh
 pixi run capi-build                                          # the CPU library
 python3 tools/release_core_columns.py record cpu-<host> OUT     # x86-64 Linux only; references recorded from this run
-# commit src/core/verify_references/, src/core/verify_references.json and src/core/verify_table*.mojo
+# commit src/core/verify_references/, src/core/verify_references.json and python_capi/mojolearn_capi/models/verify_*.rows
 python3 tools/release_core_columns.py record nvidia-<gpu> OUT   # a GPU column, compared against them
 LIB_DIR=<the macOS package's lib> MODELS_DIR=<the macOS package's models> \
     python3 tools/release_core_columns.py record cpu-arm64-macos OUT   # Apple Arm macOS CPU, compared against them

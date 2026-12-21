@@ -10406,12 +10406,19 @@ def mojolearn_result_free(result: Int) abi("C") -> Int:
 # nothing (no existing entry reads these).
 
 
-#| /* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes). */
+#| /* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes); -1 when the package's verify tables
+#|  * cannot be read (missing or altered: the words in mojolearn_last_error). */
 #| int64_t mojolearn_verify_count(void);
 @export
 def mojolearn_verify_count() abi("C") -> Int:
-    """The number of verify lanes of this library (estimator lanes first, then function lanes)."""
-    return verify_lane_count()
+    """The number of verify lanes of this library (estimator lanes first, then function lanes); -1, with the refusal's
+    words as the last error, when the package's verify tables cannot be read (lane w591: they are run-time data,
+    core/verify_data.mojo)."""
+    try:
+        return verify_lane_count()
+    except error:
+        _ = _refused(String(error))
+        return -1
 
 
 #| /* Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first; buf NULL

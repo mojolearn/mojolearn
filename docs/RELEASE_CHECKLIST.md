@@ -87,8 +87,9 @@ one module, `tools/release_core_columns.py`.
 
 - The CPU column (`build-linux`): a lane it reports OWED (no recorded reference) or DIFFERS HOLDS the release: record
   the references from that evidence document (`python3 tools/ops/gen_verify_table.py --record <core-verify.json>`),
-  commit `src/core/verify_references.json` and `src/core/verify_table.mojo`, `--refreeze` (every library compiles the
-  references in, so they must be the frozen source's own CPU digests). Nothing is rented before it passes.
+  commit `src/core/verify_references.json` and the verify's data files (`python_capi/mojolearn_capi/models/verify_*.rows`),
+  `--refreeze` (the package ships the references and the release seals them, so they must be the frozen source's own
+  CPU digests). Nothing is rented before it passes.
 - The admission (`admit`): `tools/ops/core_verify_admit.py --version <v> --report cpu=... --report metal=... --report
   cuda=... --report hip=... --out admit.json` (format `mojolearn.core-verify-admit.v1`: every
   identical lane one digest across the columns that ran it). A difference is a bug to fix in code, never a reference

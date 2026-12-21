@@ -40,8 +40,6 @@ from autograd.function_rows_array_cum import fn_array_cum_route_serves, fn_array
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from tsa.archive_unit_series import archive_unit_series_answer
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_series import verify_series_answer
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -99,9 +97,6 @@ def _function_route(table_at: Int, route_at: Int) raises:
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was last of eight)
         _seam(aa, na, pp, np)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_series_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_series.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_SERIES, aa, na)

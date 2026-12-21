@@ -17,8 +17,6 @@ from core.split_unit_names import SPLIT_UNIT_KERNEL
 # (core/member_schema_rows_kernel.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
 from core.member_schema_rows_kernel import schema_rows_kernel
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_kernel import verify_kernel_answer
 from core.split_unit import SPLIT_OP_SEAM
 from kernel_methods.archive_unit_kernel import archive_unit_kernel_answer
 from kernel_methods.member_admit_kernel import member_admit_kernel_answer
@@ -49,9 +47,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             schema_rows_put(schema_rows_kernel(split_int(pp, np, 1)), aa, na)
             return
         raise split_not_here("kernel", "seam " + String(seam))
-    if operation == SPLIT_OP_VERIFY:
-        verify_kernel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_kernel.mojo)
-        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_KERNEL, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

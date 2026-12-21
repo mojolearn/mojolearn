@@ -68,9 +68,9 @@ from core.verify_types import (
     VERIFY_OUTCOME_REFUSED, VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX, VerifyLane,
     VerifyFixture,
 )
-from core.verify_table import (
-    VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, verify_lane_expected,
-)
+# the index (lane w591: run-time data, core/verify_data.mojo; was the generated core/verify_table.mojo's constants)
+from core.verify_data import verify_table_schema_hash, verify_index_lane_count, verify_lane_expected
+from core.verify_data import verify_data_digest, verify_data_seal_words  # audit w591a: the provenance's data words
 from core.verify_profiles import outcome_word
 # 2026-12-14: a lane's answer beside its digest outcome, and the answer tamper's run (`verify_tamper_test`)
 from core.verify_profiles import answer_word
@@ -93,7 +93,9 @@ from core.native_json_value import (
 
 comptime _WORDS = "mojolearn verify: "
 comptime EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
-comptime COMMITMENT_FORMAT = "mojolearn.core-verify-commitment.v1"
+#: v2 (audit w591a): the provenance's "verify_data" (the sha256 of the verify index read, which lists every table's)
+#: and "verify_seal" are in the commitment
+comptime COMMITMENT_FORMAT = "mojolearn.core-verify-commitment.v2"
 comptime CHALLENGE_FORMAT = "mojolearn.core-verify-challenge.v1"
 comptime CHECK_FIXTURE_FORMAT = "mojolearn.core-verify-fixtures.v1"
 #: AGENTS.md part 7: the public contract sentence, verbatim
@@ -225,7 +227,11 @@ def _provenance(mut doc: JsonDoc) raises -> Int:
     var node = json_add_object(doc)
     json_put(doc, node, String("version"), json_add_string(doc, package_version()))
     json_put(doc, node, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
-    json_put(doc, node, String("table_schema_hash"), json_add_string(doc, String(VERIFY_TABLE_SCHEMA_HASH)))
+    json_put(doc, node, String("table_schema_hash"), json_add_string(doc, String(verify_table_schema_hash())))
+    # audit w591a: the verify's data files this run read (the index's sha256: it lists every table's) and whether the
+    # release's seal matched them, so evidence of altered tables is not the repository's evidence of the release
+    json_put(doc, node, String("verify_data"), json_add_string(doc, verify_data_digest()))
+    json_put(doc, node, String("verify_seal"), json_add_string(doc, verify_data_seal_words()))
     json_put(doc, node, String("numeric_mode"), json_add_string(doc, member_used_mode_name(MEMBER_ROUTE_MODE)))
     json_put(doc, node, String("mode_code"), json_add_int(doc, MEMBER_ROUTE_MODE))
     json_put(doc, node, String("column"), json_add_string(doc, _column_word()))
@@ -809,7 +815,7 @@ def verify_cross_check(scope: String, lanes_text: String, library: String, as_js
         var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane, twice over)
         if asked.byte_length() == 0 and scope != "all" and scope != "quick":
             # the default scope: the first lanes of the table, up to _CROSS_DEFAULT_LANES (chosen before anything runs)
-            for k in range(min(VERIFY_LANE_COUNT, _CROSS_DEFAULT_LANES)):  # small-loop(the default scope's lanes)
+            for k in range(min(verify_index_lane_count(), _CROSS_DEFAULT_LANES)):  # small-loop(the default scope's lanes)
                 if k > 0:
                     asked += ","
                 asked += lane_names[k]
@@ -904,7 +910,8 @@ def commitment_of(doc: JsonDoc, root: Int) raises -> String:
     t += "nonce " + json_string(doc, json_member(doc, root, String("nonce"))) + "\n"
     t += "format " + json_string(doc, json_member(doc, root, String("format"))) + "\n"
     var prov: List[String] = [String("version"), String("schema_hash"), String("table_schema_hash"),
-                              String("numeric_mode"), String("column"), String("vendor"), String("platform")]
+                              String("numeric_mode"), String("column"), String("vendor"), String("platform"),
+                              String("verify_data"), String("verify_seal")]
     t += "provenance"
     for k in range(len(prov)):  # small-loop(the provenance words)
         t += " " + prov[k] + "=" + _prov_word(doc, root, prov[k])
@@ -1213,7 +1220,7 @@ def verify_report(as_json: Bool) raises -> String:
     var root = json_add_object(doc)
     json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-ledger"))
     json_put(doc, root, String("provenance"), _provenance(doc))
-    json_put(doc, root, String("table_matches_library"), json_add_bool(doc, VERIFY_TABLE_SCHEMA_HASH == SCHEMA_HASH))
+    json_put(doc, root, String("table_matches_library"), json_add_bool(doc, verify_table_schema_hash() == SCHEMA_HASH))
     json_put(doc, root, String("admission"), json_add_string(doc, String(
         "references are recorded only from an identical library of the CPU column, from a run of this schema, never "
         + "from a failing column (tools/ops/gen_verify_table.py --record; --new-version when a version changes the "
@@ -1225,7 +1232,7 @@ def verify_report(as_json: Bool) raises -> String:
     var n_owed = 0
     # sub-lane split-verify: names, kinds and references from the front's index (was: every lane built to read them)
     var names = verify_lane_names()
-    for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their references, nothing run)
+    for k in range(verify_index_lane_count()):  # small-loop(the table's lanes: their references, nothing run)
         var expected = verify_lane_expected(k)
         var row = json_add_object(doc)
         json_put(doc, row, String("lane"), json_add_string(doc, names[k]))
@@ -1245,8 +1252,10 @@ def verify_report(as_json: Bool) raises -> String:
         lines.append(text)
     else:
         lines.append(_env_line())
-        lines.append(String("verify table of schema ") + String(VERIFY_TABLE_SCHEMA_HASH) + (String(" (this library's)")
-                     if VERIFY_TABLE_SCHEMA_HASH == SCHEMA_HASH else String(" (NOT this library's: regenerate it)")))
+        var table_schema = verify_table_schema_hash()
+        lines.append(String("verify table of schema ") + String(table_schema) + (String(" (this library's)")
+                     if table_schema == SCHEMA_HASH else String(" (NOT this library's: regenerate it)")))
+        lines.append(String("verify tables: ") + verify_data_seal_words() + ", index sha256 " + verify_data_digest())
         lines.append(String(n_backed) + " lanes backed by a recorded reference, " + String(n_owed) + " OWED")
     return _answer(lines, EXIT_VERIFIED, text)
 
@@ -1261,7 +1270,7 @@ def verify_env(as_json: Bool) raises -> String:
     json_put(doc, root, String("provenance"), _provenance(doc))
     json_put(doc, root, String("mode_source"), json_add_string(doc, String(
         "this library's build: a core library is built for one numeric mode")))
-    json_put(doc, root, String("lanes"), json_add_int(doc, VERIFY_LANE_COUNT))
+    json_put(doc, root, String("lanes"), json_add_int(doc, verify_index_lane_count()))
     var text = _doc_text(doc, root)
     var lines = List[String]()
     if as_json:
@@ -1269,8 +1278,9 @@ def verify_env(as_json: Bool) raises -> String:
     else:
         lines.append(_env_line())
         lines.append(String("numeric mode established by: this library's build (one mode per core library)"))
-        lines.append(String("verify lanes: ") + String(VERIFY_LANE_COUNT) + " (table schema "
-            + String(VERIFY_TABLE_SCHEMA_HASH) + ")")
+        lines.append(String("verify lanes: ") + String(verify_index_lane_count()) + " (table schema "
+            + String(verify_table_schema_hash()) + ")")
+        lines.append(String("verify tables: ") + verify_data_seal_words() + ", index sha256 " + verify_data_digest())
     return _answer(lines, EXIT_VERIFIED, text)
 
 
@@ -1307,7 +1317,7 @@ def verify_check_fixture(expect_path: String, as_json: Bool) raises -> String:
     var names = List[String]()
     var hashes = List[String]()
     var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
-    for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their inputs hashed, nothing run)
+    for k in range(verify_index_lane_count()):  # small-loop(the table's lanes: their inputs hashed, nothing run)
         var name = lane_names[k].copy()
         var d = _lane_input_digest(k)
         all.update_text(name + " " + d + "\n")
@@ -1440,11 +1450,11 @@ def verify_identity(lanes_text: String, keep_path: String, repeats: Int, check_o
         except error:
             return _refusal_answer(error)
         var recorded = 0
-        for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their references)
+        for k in range(verify_index_lane_count()):  # small-loop(the table's lanes: their references)
             if verify_lane_expected(k).byte_length() > 0:  # the front's index (sub-lane split-verify)
                 recorded += 1
         lines.append(_env_line())
-        lines.append(String("verify table ready: ") + String(VERIFY_LANE_COUNT) + " lanes, " + String(recorded)
+        lines.append(String("verify table ready: ") + String(verify_index_lane_count()) + " lanes, " + String(recorded)
             + " with a recorded reference")
         return _answer(lines, EXIT_VERIFIED if recorded > 0 else EXIT_NO_REFERENCE, String(""))
     try:

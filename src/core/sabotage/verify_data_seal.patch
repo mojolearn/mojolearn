@@ -1,0 +1,11 @@
+--- a/core/verify_data.mojo
++++ b/core/verify_data.mojo
+@@ -312,7 +312,7 @@
+     var index_sha = _parse(index, where, "index", String("index"), itags, istarts, isizes)
+     # THE SEAL (audit w591a): a release compiled in the sha256 of the index it ships; the index lists every table's
+     # sha256, so a table altered with its header recomputed (and the index's list with it) is refused here
+-    if seal != String(VERIFY_UNSEALED) and index_sha != seal:
++    if False and seal != String(VERIFY_UNSEALED) and index_sha != seal:  # SABOTAGE verify-data-seal (audit w591a): the release seal not compared
+         raise _bad(where, "is not the index this release sealed: its sha256 is " + index_sha + ", the release's "
+             + seal + " (a verify table was changed after the release: reinstall the package)")
+     t.index_sha = index_sha.copy()

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""THE CORE VERIFY'S TABLE (lane CORE-VERIFY, 2026-12-06): core/verify_table.mojo from the conformance cases and the
-recorded references.
+"""THE CORE VERIFY'S TABLE (lane CORE-VERIFY, 2026-12-06): the verify's index and unit tables (data files beside the
+packaged models since lane w591, 2026-12-21; below, TABLES) from the conformance cases and the recorded references.
 
 The core verify (core/core_verify.mojo) runs one LANE per served estimator and one per public function with a
 succeeding conformance case, on the library's own column, takes each lane's digest by the core's digest and compares
 it with the lane's ONE recorded reference (in `identical` mode the same digest on every column). This generator writes
-everything the core needs for that, compiled into the core as core/member_schema_table.mojo is:
+everything the core needs for that, as data the core reads at run time (never compiled into a library: lane w591):
 
   lanes       from capi/tests/conformance.cases' member records (E, V, F; tools/ops/gen_member_schema.py: each
               estimator's conformance case, its fixture, construct values, fit form, fit keywords; lane VERIFY-COVER:
@@ -71,17 +71,27 @@ every such lane. A lane two columns disagree on, a lane answered WRONG, DIFFERS,
 or any other lane of those reports that is not MATCHED refuses the whole record: a cross-vendor disagreement is a bug
 to fix in code, never a reference. The CPU column is still recorded first, from the CPU report, for every lane it runs.
 
-TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the split C library):
-  core/verify_table.mojo         the FRONT'S INDEX: names, kinds, each lane's table and number in it, its reference,
-                                 an estimator lane's family, the coverage listing (no lane, no fixture, no family)
-  core/verify_table_<unit>.mojo  ONE TABLE PER UNIT of tools/ops/capi_units.json that holds families or function
+TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the split C library; lane w591, 2026-12-21:
+the index and the tables are DATA read at run time, AGENTS.md part 5 "Compilation and verification are untangled"):
+  python_capi/mojolearn_capi/models/verify_index.rows
+                                 the INDEX (tools/ops/verify_data.py, read by core/verify_data.mojo in the front at the
+                                 first verify call): names, kinds, each lane's table and number in it, its reference,
+                                 an estimator lane's family, rider owner and quick word, the coverage listing, the
+                                 conformance fixtures and each table file's sha256 (no lane, no family)
+  python_capi/mojolearn_capi/models/verify_table_<unit>.rows
+                                 ONE TABLE PER UNIT of tools/ops/capi_units.json that holds families or function
                                  tables: the lanes of that unit's families and entry tables (a lane no unit names goes
-                                 to FALLBACK_UNIT), without references, and `verify_<unit>_answer`. PACKED (lane
-                                 w55-fn-verify-tables, 2026-12-13): one packed row a lane (tools/ops/packed_rows.py)
-                                 made of the lane's statements (`lane_lines`: no longer compiled), not statements
+                                 to FALLBACK_UNIT), without references, PACKED (lane w55-fn-verify-tables, 2026-12-13:
+                                 one packed row a lane, tools/ops/packed_rows.py, made of the lane's statements
+                                 `lane_lines`), and the names its lanes reach (the verify row key's reach). Shipped in
+                                 every package beside the packaged models (tools/ops/capi_wheel.py PACKAGE_DATA); never
+                                 compiled: a test added, edited or recorded rebuilds no library and makes no native
+                                 check stale. (Were core/verify_table.mojo, core/verify_table_<unit>.mojo,
+                                 core/verify_fixtures.mojo, core/verify_lanes.mojo and its split form, compiled into
+                                 the front and every family unit: RETIRED_MOJO, removed when found.)
   core/verify_lane_decode.mojo   the ONE decoder of a lane's row (front only), generated from the same record layout
-                                 as the rows (core/verify_types.mojo through packed_rows.Layout)
-  core/verify_fixtures.mojo      the conformance fixtures (read by core/verify_run.mojo in the unit)
+                                 as the rows (core/verify_types.mojo through packed_rows.Layout): code, which changes
+                                 with the verify's record layout only, never with a test
   core/verify_coverage.tsv       lane verify-cover2: per estimator and function, the lanes that execute it and their
                                  arms (read by tools/ops/check_verify_coverage.py; data, not compiled)
   core/verify_expectations.tsv   (2026-12-14) per lane, what its run judges beside its digest: its case's stated
@@ -89,9 +99,8 @@ TABLES (sub-lane split-verify, 2026-12-08: the verify untangled by unit of the s
                                  properties the schema implies for its own call (`schema_expectations`), or none and
                                  why, and whether its expectations are independent of this library
                                  (`expectations_tsv_text`; data, not compiled)
-  core/verify_lanes.mojo         the single library's ask of a table (direct calls)
-  capi/split/front/core/verify_lanes.mojo   its split-build overlay (the unit's entry, SPLIT_OP_VERIFY)
---check compares every one of them, and refuses a core/verify_table_<unit>.mojo of a unit the map no longer has.
+--check compares every one of them, and refuses a table file of a unit the map no longer has and a retired .mojo
+table still in the tree.
 
 Serial by nature: three JSON files and the unit map read once and a few dozen text files written, about a second in
 all; a worker process would pay more in start-up and in reading the same JSON than the one table it writes.
@@ -121,18 +130,52 @@ RUNTIME_FUNCTIONS = SRC / "core" / "schema" / "functions" / "runtime.json"
 DIAGNOSTICS_FUNCTIONS = SRC / "core" / "schema" / "functions" / "diagnostics.json"  # lane w513 (`function_lanes`)
 REFERENCES = SRC / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
 REFERENCES_DIR = SRC / "core" / "verify_references"  # one file per unit: the references themselves
-TABLE = SRC / "core" / "verify_table.mojo"
-# sub-lane split-verify (2026-12-08): THE VERIFY BY UNIT. TABLE is the FRONT'S INDEX (names, kinds, each lane's table
-# and number in it, its reference, its estimator family, the coverage listing: no lane, no fixture); the lanes are
-# written ONE TABLE PER UNIT of the split C library's map (UNITS: the lanes of that unit's families and function tables),
-# core/verify_table_<unit>.mojo, each answering its lanes (`verify_<unit>_answer`, core/verify_run.mojo `verify_serve`);
-# the fixtures are FIXTURES_TABLE; LANES_SINGLE asks a table by a direct call (the single library) and LANES_SPLIT, the
-# split build's overlay of it, through the unit's entry (core/split_unit.mojo SPLIT_OP_VERIFY).
-FIXTURES_TABLE = SRC / "core" / "verify_fixtures.mojo"
-UNIT_TABLE = "core/verify_table_%s.mojo"
-LANES_SINGLE = SRC / "core" / "verify_lanes.mojo"
-LANES_SPLIT = SRC / "capi" / "split" / "front" / "core" / "verify_lanes.mojo"
+# sub-lane split-verify (2026-12-08): THE VERIFY BY UNIT; lane w591 (2026-12-21): AS DATA. INDEX_DATA is the index
+# (names, kinds, each lane's table and number in it, its reference, its estimator family, the coverage listing, the
+# fixtures: no lane); the lanes are written ONE TABLE PER UNIT of the split C library's map (UNITS: the lanes of that
+# unit's families and function tables), each a data file the front reads at run time (core/verify_data.mojo). No unit
+# answers a verify ask any more and nothing of the verify's tables is compiled.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verify_data as VD  # noqa: E402  (tools/ops: the one reader and writer of the format)
+INDEX_DATA = VD.MODELS / VD.INDEX_NAME
 UNITS = REPO / "tools" / "ops" / "capi_units.json"
+#: the generated .mojo forms the data files replaced (lane w591): removed by the plain run when found, refused by --check
+RETIRED_MOJO = (SRC / "core" / "verify_table.mojo", SRC / "core" / "verify_fixtures.mojo",
+                SRC / "core" / "verify_lanes.mojo", SRC / "capi" / "split" / "front" / "core" / "verify_lanes.mojo")
+RETIRED_TABLE_GLOB = "verify_table_*.mojo"  # under SRC / "core"
+#: THE SEAL (audit w591a, 2026-12-21; Andrew: "a person who rewrites a table and its header checksum cannot also
+#: rewrite [it] without changing the sealed release"): core/verify_seal.mojo, one comptime word compiled into the
+#: FRONT (imported by core/verify_data.mojo only): "unsealed" in development, the sha256 of the index's body in a
+#: release. The index lists every table's sha256, so the one word anchors every data file. Written with the index's
+#: sha256 by `--seal` (tools/release_tool/freeze.py step_freeze_version, at the freeze only); every other run keeps a
+#: seal that still equals the index's sha256 and writes "unsealed" otherwise (the first verify edit after a release),
+#: so a verify edit in development never needs a release step. tools/ops/capi_split.py keys the front without this
+#: module (KEY_SEAL_MODULE, with the version literal's proof): the word changes no unit's key and no verify row's.
+SEAL_MODULE = SRC / "core" / "verify_seal.mojo"
+SEAL_UNSEALED = "unsealed"
+_SEAL_LINE = re.compile(r'^comptime VERIFY_DATA_SEAL: StaticString = "([0-9a-f]{64}|unsealed)"$', re.M)
+
+
+def seal_text(index_sha, seal):
+    """core/verify_seal.mojo for the index whose body's sha256 is INDEX_SHA (SEAL_MODULE note)."""
+    current = None
+    if SEAL_MODULE.is_file():
+        m = _SEAL_LINE.search(SEAL_MODULE.read_text())
+        current = m.group(1) if m else None
+    word = index_sha if seal or current == index_sha else SEAL_UNSEALED
+    return "\n".join([
+        "# SPDX-License-Identifier: Apache-2.0",
+        "# GENERATED by tools/ops/gen_verify_table.py (with --seal at a release's freeze only); do not edit.",
+        '"""THE SEAL OF THE VERIFY\'S DATA FILES (audit w591a; tools/ops/gen_verify_table.py SEAL_MODULE): "unsealed"',
+        "in development, in a release the sha256 of the body of the index it ships (python_capi/mojolearn_capi/models/",
+        "verify_index.rows), which lists every table's sha256. Imported by core/verify_data.mojo ONLY (the front's verify",
+        "reader): verify refuses, in words naming both, an index that is not the sealed one; unsealed tables are",
+        'reported as development tables. One word, no state."""',
+        "",
+        'comptime VERIFY_DATA_SEAL: StaticString = "%s"' % word,
+        ""])
+
+
 FUNCTION_SCHEMA_DIR = SRC / "core" / "schema" / "functions"
 #: a function rows file's tables (tools/ops/capi_split.py TABLES_RE)
 ROUTE_TABLES_RE = re.compile(r'^comptime FN_\w+_ROUTE_TABLES\s*=\s*"([^"]*)"', re.M)
@@ -147,9 +190,6 @@ REFERENCE_WIDTH = 64
 FAMILY_WIDTH = 3
 #: lane w520-v1 (B3): a rider's owner, the lane number (5 digits) of the lane whose fit its call reads, '-----' none
 OWNER_WIDTH = 5
-
-#: lanes per generated dispatch function (keeps each function of the table a moderate size for the compiler)
-LANES_PER_BLOCK = 64
 
 #: the core's dtype codes of a function case array (capi/mojolearn_core.h MOJOLEARN_DTYPE_*; core/member_abi.mojo)
 DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11,
@@ -3062,7 +3102,7 @@ class LanePacking:
             "# GENERATED by tools/ops/gen_verify_table.py from core/verify_types.mojo (the records' fields, in their",
             "# declaration order) through tools/ops/packed_rows.py `Layout`; do not edit (rerun the generator).",
             '"""THE CORE VERIFY\'S LANE DECODER (lane w55-fn-verify-tables, 2026-12-13): a lane\'s PACKED ROW (a unit\'s',
-            "core/verify_table_<unit>.mojo, core/packed_rows.mojo's cells) read into the `VerifyLane` the run reads, field",
+            "verify_table_<unit>.rows, run-time data since lane w591; core/packed_rows.mojo's cells) read into the `VerifyLane` the run reads, field",
             "for field what the table's generated statements built before. A record is its constructor's cells, then",
             "(field number, value) pairs to its end mark; a field's number is its position among its struct's packed",
             "fields in core/verify_types.mojo, so a new field there changes this file and every row together (the stamp",
@@ -3093,27 +3133,6 @@ class LanePacking:
             '    return _lane(r, String(""))',
             ""]
         return "\n".join(out) + "\n"
-
-
-def fixture_lines(conformance, fixture_codes):
-    out = ["def verify_fixture(which: Int) raises -> VerifyFixture:",
-           '    """Conformance fixture `which` (tools/ops/gen_member_schema.py FIXTURES codes)."""']
-    for name, code in sorted(fixture_codes.items(), key=lambda kv: kv[1]):
-        f = conformance["fixtures"][name]
-
-        def typed(var, elem, values, conv):
-            if values:
-                return ["        var %s: List[%s] = [%s]" % (var, elem, ", ".join(conv(v) for v in values))]
-            return ["        var %s = List[%s]()" % (var, elem)]
-
-        out.append("    if which == %d:" % code)
-        out += typed("x", "Float32", f["x"], mojo_f32_literal)
-        out += typed("y", "Float32", f["y"], mojo_f32_literal)
-        out += typed("codes", "Int32", f["y_codes"], lambda v: str(int(v)))
-        out.append("        return VerifyFixture(String(%s), %d, %d, x^, y^, codes^, %d)" % (
-            mojo_string(name), f["rows"], f["cols"], f["classes"]))
-    out += ['    raise Error("RuntimeError: mojolearn core verify: no fixture " + String(which))', "", ""]
-    return out
 
 
 def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
@@ -3691,28 +3710,19 @@ def table_text(conformance, function_conformance, manifest, references, internal
     # sub-lane split-verify: each lane's table (its unit) and its number in it, and its estimator family
     units = verify_units(lane_manifest, lanes)
     files = {}
-    files[TABLE] = index_text(conformance, lanes, est, rows, units, cover)
     files[COVERAGE_TSV] = coverage_tsv_text(rows, cover, lanes)
     files[EXPECTATIONS_TSV] = expectations_tsv_text(lanes)  # 2026-12-14: what each lane judges beside its digest
-    files[FIXTURES_TABLE] = fixtures_text(conformance, fixture_codes)
-    # lane w55-fn-verify-tables: the unit tables are packed rows, read by the one generated decoder
+    # lane w55-fn-verify-tables: the unit tables are packed rows, read by the one generated decoder; lane w591: as
+    # DATA files beside the packaged models (bytes), the index last (it lists each table's sha256)
     packing = LanePacking()
+    table_sha = []
     for t, u in enumerate(units):
-        files[SRC / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t], packing)
+        data = unit_table_data(u, [l for l in lanes if l["table"] == t], packing, conformance["schema_hash"])
+        files[VD.MODELS / VD.table_name(u)] = data
+        table_sha.append((u, VD.body_sha(data)))
     files[LANE_DECODER] = packing.decoder_text()
-    files[LANES_SINGLE] = lanes_single_text(units)
-    files[LANES_SPLIT] = lanes_split_text(units)
+    files[INDEX_DATA] = index_data(conformance, lanes, est, rows, units, cover, fixture_codes, packing.stamp, table_sha)
     return files, lanes, rows, units
-
-
-GENERATED_HEAD = [
-    "# SPDX-License-Identifier: Apache-2.0",
-    # (lane cases-one, 2026-12-10: the input is the one case file; was capi/tests/conformance.json and
-    # function_conformance.json. Only this head changes in the tables.)
-    "# GENERATED by tools/ops/gen_verify_table.py from capi/tests/conformance.cases, capi/mojolearn_api.json,",
-    "# tools/ops/capi_units.json and core/verify_references/*.json; do not edit (rerun the generator; references only",
-    "# by its --record).",
-]
 
 
 def unit_word(unit):
@@ -3789,8 +3799,12 @@ def library_units():
     return [unit_word(u["unit"]) for u in doc["units"]]
 
 
-def index_text(conformance, lanes, est, rows, units, cover):
-    """core/verify_table.mojo: THE FRONT'S INDEX (core/core_verify.mojo reads it): no lane, no fixture."""
+def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layout, table_sha):
+    """THE INDEX (lane w591: python_capi/mojolearn_capi/models/verify_index.rows, read at run time by
+    core/verify_data.mojo; was core/verify_table.mojo, compiled into the front): the lanes in lane order (names, each
+    lane's table and number there, reference, estimator family, rider owner, quick word), the tables and the library's
+    units, the coverage listing, the conformance fixtures and each table file's sha256 (TABLE_SHA [(unit, sha256)]).
+    The same words as the old constants, one entry each (tools/ops/verify_data.py THE FORMAT)."""
     library = library_units()
     for u in units:
         if u not in library:
@@ -3810,90 +3824,32 @@ def index_text(conformance, lanes, est, rows, units, cover):
     # lane w526 (2026-12-21): the lanes `verify --quick` runs besides the first of each family (a verify lane's
     # "quick": true; MNIST-12, the models' one quick test), one character a lane
     quick = "".join("1" if l.get("quick") else "0" for l in lanes)
-    out = GENERATED_HEAD + [
-        '"""THE CORE VERIFY\'S INDEX (core/core_verify.mojo reads it; sub-lane split-verify): the lanes in lane order',
-        "(estimators, then functions): their names, the table that holds each lane's statements (one per unit of the",
-        "split C library's map: core/verify_table_<unit>.mojo) and its number there, its one recorded reference (OWED: none)",
-        "and an estimator lane's family; and the coverage listing. No lane and no fixture is here, and nothing imports a",
-        "family: the front of a split library compiles this index only. Constants and small readers: no state.",
-        '"""',
-        "",
-        "#: the schema these lanes were generated from (core/member_schema_table.mojo SCHEMA_HASH must equal it)",
-        "comptime VERIFY_TABLE_SCHEMA_HASH = %d" % conformance["schema_hash"],
-        "comptime VERIFY_LANE_COUNT = %d" % len(lanes),
-        "#: lanes 0 .. VERIFY_ESTIMATOR_LANES - 1 are estimator lanes, the rest function lanes",
-        "comptime VERIFY_ESTIMATOR_LANES = %d" % len(est),
-        "#: the lanes' names, one a line (an estimator's class name, a function's path)",
-        "comptime VERIFY_LANE_NAMES: StaticString = %s" % mojo_string("\n".join(names)),
-        "#: the tables, one a line, in table order (core/verify_lanes.mojo asks table t of unit t's line)",
-        "comptime VERIFY_TABLE_COUNT = %d" % len(units),
-        "comptime VERIFY_TABLE_UNITS: StaticString = %s" % mojo_string("\n".join(units)),
-        "#: every unit of the library's map (tools/ops/capi_units.json), one a line: a `units` selection may name any;",
-        "#: one with no table above (a stack unit) selects no lane",
-        "comptime VERIFY_LIBRARY_UNITS: StaticString = %s" % mojo_string("\n".join(library)),
-        "#: per lane %d digits: its table (2) and its number in that table (5)" % PLACE_WIDTH,
-        "comptime VERIFY_LANE_PLACES: StaticString = %s" % mojo_string(places),
-        "#: per lane %d characters: its recorded reference, all '-' when OWED" % REFERENCE_WIDTH,
-        "comptime VERIFY_LANE_REFERENCES: StaticString = %s" % mojo_string(references),
-        "#: per lane %d digits: an estimator lane's family (core/member_families.mojo), '---' none" % FAMILY_WIDTH,
-        "comptime VERIFY_LANE_FAMILIES: StaticString = %s" % mojo_string(families),
-        "#: lane w520-v1 (B3): per lane %d digits: a RIDER's owner (core/verify_run.mojo THE RIDERS: the lane" % (
-            OWNER_WIDTH),
-        "#: whose fit its digested call reads), '%s' for every other lane" % ("-" * OWNER_WIDTH),
-        "comptime VERIFY_LANE_OWNERS: StaticString = %s" % mojo_string(owners),
-        "#: lane w526: per lane one character, '1' when `verify --quick` runs it besides the first lane of each family",
-        "comptime VERIFY_LANE_QUICK: StaticString = %s" % mojo_string(quick),
-        "#: the coverage listing: one row per estimator and function of the manifest; FLAGS five digits a row (kind, lane,",
-        "#: fixture, digest, reference); WHY \"-\" when the row has a lane",
-        "comptime VERIFY_COVERAGE_COUNT = %d" % len(rows),
-        "comptime VERIFY_COVERAGE_NAMES: StaticString = %s" % mojo_string("\n".join(r[0] for r in rows)),
-        "comptime VERIFY_COVERAGE_FLAGS: StaticString = %s" % mojo_string("".join(
-            "%d%d%d%d%d" % r[1:6] for r in rows)),
-        "comptime VERIFY_COVERAGE_WHY: StaticString = %s" % mojo_string("\n".join(
-            (r[6] or "-").replace("\n", " ") for r in rows)),
-        "#: lane verify-cover2: per coverage row one line, the lanes that EXECUTE it (its own, and every lane whose makes,",
-        "#: calls, named constructors or answered states reach it; a lane expecting a refusal never), as lane numbers",
-        "#: joined by ','; \"-\": no lane executes it (tools/ops/verify_coverage_exempt.tsv says why)",
-        "comptime VERIFY_COVERAGE_BY: StaticString = %s" % mojo_string("\n".join(
-            ",".join(str(k) for k in runs) or "-" for runs, _refusals in cover)),
-        "", "",
-        "def _digits(text: StaticString, start: Int, width: Int) -> Int:",
-        '    """The decimal number of `width` digits at byte `start` of an index text; -1 when it holds a \'-\'."""',
-        "    var bytes = text.as_bytes()",
-        "    var value = 0",
-        "    for i in range(width):  # small-loop(the digits of one index word)",
-        "        var b = Int(bytes[start + i])",
-        "        if b < 48 or b > 57:",
-        "            return -1",
-        "        value = value * 10 + (b - 48)",
-        "    return value", "", "",
-        "def verify_lane_table(which: Int) -> Int:",
-        '    """The table (0 .. VERIFY_TABLE_COUNT - 1) holding lane `which` (checked 0 .. VERIFY_LANE_COUNT - 1)."""',
-        "    return _digits(VERIFY_LANE_PLACES, %d * which, 2)" % PLACE_WIDTH, "", "",
-        "def verify_lane_at(which: Int) -> Int:",
-        '    """Lane `which`\'s number in its table."""',
-        "    return _digits(VERIFY_LANE_PLACES, %d * which + 2, 5)" % PLACE_WIDTH, "", "",
-        "def verify_lane_family(which: Int) -> Int:",
-        '    """An estimator lane\'s family (the schema estimator it makes), -1 none."""',
-        "    return _digits(VERIFY_LANE_FAMILIES, %d * which, %d)" % (FAMILY_WIDTH, FAMILY_WIDTH), "", "",
-        "def verify_lane_owner(which: Int) -> Int:",
-        '    """Lane w520-v1 (B3): a rider lane\'s owner (the lane whose fit its digested call reads), -1 none."""',
-        "    return _digits(VERIFY_LANE_OWNERS, %d * which, %d)" % (OWNER_WIDTH, OWNER_WIDTH), "", "",
-        "def verify_lane_quick(which: Int) -> Bool:",
-        '    """Lane w526: whether `verify --quick` runs lane `which` besides the first lane of each family."""',
-        "    return _digits(VERIFY_LANE_QUICK, which, 1) == 1", "", "",
-        "def verify_lane_expected(which: Int) -> String:",
-        '    """Lane `which`\'s recorded reference ("": OWED). One small String a call (once per lane per run)."""',
-        "    var bytes = VERIFY_LANE_REFERENCES.as_bytes()",
-        "    var start = %d * which" % REFERENCE_WIDTH,
-        "    if bytes[start] == UInt8(ord(\"-\")):",
-        '        return String("")',
-        "    var text = List[UInt8](capacity=%d)" % REFERENCE_WIDTH,
-        "    for i in range(%d):  # small-loop(the hex digits of one reference)" % REFERENCE_WIDTH,
-        "        text.append(bytes[start + i])",
-        "    return String(StringSlice(unsafe_from_utf8=Span(text)))",
-        ""]
-    return "\n".join(out) + "\n"
+    entries = [
+        ("schema", str(conformance["schema_hash"])),  # core/member_schema_table.mojo SCHEMA_HASH must equal it
+        ("layout", str(layout)),  # core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT must equal it
+        ("lanes", str(len(lanes))),
+        ("estimators", str(len(est))),  # lanes 0 .. estimators - 1 are estimator lanes, the rest function lanes
+        ("names", "\n".join(names)),
+        ("tables", "\n".join(units)),  # the tables in table order
+        ("library", "\n".join(library)),  # every unit of the map: a `units` selection may name any
+        ("places", places),  # per lane PLACE_WIDTH digits: its table (2) and its number in that table (5)
+        ("references", references),  # per lane REFERENCE_WIDTH characters, all '-' when OWED
+        ("families", families),  # per lane FAMILY_WIDTH digits, '---' none
+        ("owners", owners),  # per lane OWNER_WIDTH digits: a rider's owner (core/verify_run.mojo THE RIDERS)
+        ("quick", quick),
+        # the coverage listing: one row per estimator and function of the manifest; FLAGS five digits a row (kind,
+        # lane, fixture, digest, reference); WHY "-" when the row has a lane; BY (lane verify-cover2) the lanes that
+        # EXECUTE the row, joined by ',', "-" none (tools/ops/verify_coverage_exempt.tsv says why)
+        ("coverage_count", str(len(rows))),
+        ("coverage_names", "\n".join(r[0] for r in rows)),
+        ("coverage_flags", "".join("%d%d%d%d%d" % r[1:6] for r in rows)),
+        ("coverage_why", "\n".join((r[6] or "-").replace("\n", " ") for r in rows)),
+        ("coverage_by", "\n".join(",".join(str(k) for k in runs) or "-" for runs, _refusals in cover)),
+        ("table_sha", "\n".join("%s %s" % (u, sha) for u, sha in table_sha)),
+        ("fixture_count", str(len(fixture_codes))),
+    ]
+    entries += fixture_entries(conformance, fixture_codes)
+    return VD.encode("index", "index", entries, conformance["schema_hash"])
 
 
 # (lane w55-fn-verify-tables, 2026-12-13: `_helper_lines`, the value builders each table carried (`_f64`, `_shape`,
@@ -3944,72 +3900,28 @@ def tree_value_nodes(v, where):
     return exact, numbers, texts
 
 
-def fixtures_text(conformance, fixture_codes):
-    """core/verify_fixtures.mojo: the conformance fixtures the lanes fit on (core/verify_run.mojo reads them)."""
-    out = GENERATED_HEAD + [
-        '"""THE CORE VERIFY\'S CONFORMANCE FIXTURES (core/verify_run.mojo reads them in the front, which runs every lane;',
-        "the units never do). Pure functions and constants: no state (each binary compiling this file in holds none).",
-        '"""',
-        "from core.verify_types import VerifyFixture",
-        "",
-        "comptime VERIFY_FIXTURE_COUNT = %d" % len(fixture_codes),
-        "", ""]
-    out += fixture_lines(conformance, fixture_codes)
-    return "\n".join(out) + "\n"
-
-
-#: the class names and function paths a table's lanes name, as tools/ops/capi_split.py reads them from the table's text
-#: (its TABLE_NAME_RE: a unit's verify key takes the closure of every unit a lane reaches)
-REACH_NAME_RE = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
-REACH_WIDTH = 116
-
-
-def reach_lines(names):
-    """THE REACH LINES of a packed table: comment lines holding `String("<name>")` for every name its lanes' statements
-    held as such a literal. tools/ops/capi_split.py `_reached_units` (the verify reuse key) reads a table's TEXT for
-    those literals to find the units its lanes reach; the statements are no longer in the table (they are packed
-    rows), so the same literals are written here, and that reader finds the same names with no change. A name too
-    many only widens a key (an extra unit reached: an extra rerun, never a stale verdict)."""
-    out = ["#: REACH LINES (read by tools/ops/capi_split.py TABLE_NAME_RE; tools/ops/gen_verify_table.py `reach_lines`):",
-           "#: the names this table's lanes hold as String literals in their statement form."]
-    line = "# reach:"
-    for name in names:
-        word = ' String("%s")' % name
-        if len(line) + len(word) > REACH_WIDTH and line != "# reach:":
-            out.append(line)
-            line = "# reach:"
-        line += word
-    if line != "# reach:":
-        out.append(line)
-    return out
-
-
-def packed_table_lines(function, groups, word, what, count_name):
-    """The Mojo lines of a table's packed groups ([(pool text, [row text])]): each group's pool and its rows as string
-    constants (`_P<g>`, `_R<k>`), the dispatch functions (LANES_PER_BLOCK rows a function, as the statement tables
-    were split) and `<function>(at)`, which answers row `at`'s PackedText or refuses a number outside the table."""
-    pr = packed_tools()[0]
+def fixture_entries(conformance, fixture_codes):
+    """The conformance fixtures the lanes fit on, one "fixture" entry each in code order (codes 0 .. n - 1:
+    tools/ops/gen_member_schema.py FIXTURES), read by core/verify_data.mojo `verify_fixture` (was
+    core/verify_fixtures.mojo, compiled into the front). Lane w591."""
+    codes = sorted(fixture_codes.items(), key=lambda kv: kv[1])
+    if [c for _n, c in codes] != list(range(len(codes))):
+        raise TableError("the fixture codes of tools/ops/gen_member_schema.py FIXTURES are not 0 .. %d" % (len(codes) - 1))
     out = []
-    group_of = []
-    for g, (pool_text, rows) in enumerate(groups):
-        out.append("comptime _P%d: StaticString = %s" % (g, pr.mojo_literal(pool_text)))
-        for row in rows:
-            out.append("comptime _R%d: StaticString = %s" % (len(group_of), pr.mojo_literal(row)))
-            group_of.append(g)
-    count = len(group_of)
-    blocks = [list(range(b, min(b + LANES_PER_BLOCK, count))) for b in range(0, count, LANES_PER_BLOCK)]
-    for b, block in enumerate(blocks):
-        out += ["", "", "def _rows_%d(at: Int) raises -> PackedText:" % b]
-        for k in block:
-            out += ["    if at == %d:" % k, "        return packed_text(_R%d, _P%d)" % (k, group_of[k])]
-        out.append("    raise verify_no_row(%s, %s, at, %s)" % (mojo_string(word), mojo_string(what), count_name))
-    out += ["", "", "def %s(at: Int) raises -> PackedText:" % function,
-            '    """Row `at` of this table: the addresses and byte counts of its row and of its group\'s pool (four words;',
-            '    nothing is decoded or allocated here)."""']
-    for b in range(len(blocks)):
-        out += ["    if at >= 0 and at < %d:" % min((b + 1) * LANES_PER_BLOCK, count), "        return _rows_%d(at)" % b]
-    out.append("    raise verify_no_row(%s, %s, at, %s)" % (mojo_string(word), mojo_string(what), count_name))
+    for name, _code in codes:
+        f = conformance["fixtures"][name]
+        for v in list(f["x"]) + list(f["y"]):
+            if not math.isfinite(float(v)):
+                raise TableError("fixture %s: an element %r is not finite" % (name, v))
+        out.append(("fixture", VD.fixture_entry(name, f["rows"], f["cols"], f["classes"], f["x"], f["y"],
+                                                f["y_codes"])))
     return out
+
+
+#: the class names and function paths a table's lanes name in their statement form (`lane_lines`): the table's "reach"
+#: entry, which tools/ops/capi_split.py `verify_keys` reads to find the units a unit's lanes reach (lane w591: was the
+#: REACH LINES, comment lines of the compiled table read by capi_split.py TABLE_NAME_RE)
+REACH_NAME_RE = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
 
 
 _FUNCTION_RUNS = {}
@@ -4030,10 +3942,11 @@ def function_runs():
     return _FUNCTION_RUNS
 
 
-def unit_table_text(unit, lanes, packing):
-    """core/verify_table_<unit>.mojo: the lanes of one unit as PACKED ROWS, numbered 0 .. n - 1 in the order of the
-    whole table, and the unit's answer to the front's ask (core/verify_ask.mojo THE REQUEST). A lane's reference is
-    the front's (its index): the table writes none, so recording references never rebuilds a unit."""
+def unit_table_data(unit, lanes, packing, schema=0):
+    """A unit's table (lane w591: python_capi/mojolearn_capi/models/verify_table_<unit>.rows, read at run time by
+    core/verify_data.mojo; was core/verify_table_<unit>.mojo, compiled into the unit): the lanes of one unit as PACKED
+    ROWS, numbered 0 .. n - 1 in the order of the whole table, each with its group's pool, and the names its lanes
+    reach. A lane's reference is the index's: the table holds none, so recording references never changes a table."""
     word = unit_word(unit)
     reach = {name for k, lane in enumerate(lanes)
              for name in REACH_NAME_RE.findall("\n".join(lane_lines(k, dict(lane, expected=""))))}
@@ -4041,95 +3954,15 @@ def unit_table_text(unit, lanes, packing):
     # preprocessing.scale runs StandardScaler), which no statement of the lane names
     runs = function_runs()
     reach |= {c for lane in lanes for c in runs.get(lane.get("function") or "", ())}
-    reach = sorted(reach)
     groups = packing.groups(lanes, word)
-    out = GENERATED_HEAD + [
-        '"""THE CORE VERIFY\'S LANES OF THE `%s` UNIT (sub-lane split-verify), PACKED (lane w55-fn-verify-tables,' % word,
-        "2026-12-13): the lanes of the unit's families and function tables (tools/ops/capi_units.json), each ONE packed row",
-        "(core/packed_rows.mojo; tools/ops/gen_verify_table.py `LanePacking`) beside its group's pool, and",
-        "`verify_%s_answer`, which the unit's root calls for SPLIT_OP_VERIFY and the single library's" % word,
-        "core/verify_lanes.mojo calls directly: it answers the asked row's four words (core/verify_ask.mojo). The front",
-        "decodes the row (core/verify_lane_decode.mojo) and runs the lane. Rows carry no reference (the front's index holds",
-        "them). Constants and one answer: no state (a second binary compiling this file in holds none).",
-        '"""',
-        "from core.packed_rows import PackedText, packed_text",
-        "from core.verify_ask import verify_ask_at, verify_put_packed, verify_no_row, verify_no_ask, VERIFY_ASK_LANE"]
-    out += [""] + reach_lines(reach) + [
-        "",
-        "#: the lanes of this table (the front's index numbers them 0 .. count - 1 here)",
-        "comptime VERIFY_%s_LANE_COUNT = %d" % (word.upper(), len(lanes)),
-        "#: the rows' layout (core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT: first in every row)",
-        "comptime VERIFY_%s_LANE_LAYOUT = %d" % (word.upper(), packing.stamp)]
-    out += packed_table_lines("verify_%s_row" % word, groups, word, "lane", "VERIFY_%s_LANE_COUNT" % word.upper())
-    out += ["", "",
-            "def verify_%s_answer(aa: Int, na: Int) raises:" % word,
-            '    """SPLIT_OP_VERIFY in this unit, and the single library\'s direct call (core/verify_ask.mojo THE REQUEST):',
-            "    the packed row asked for, into the request's PackedText; a row this table does not hold and an ask it does",
-            '    not answer are refused to the front in words. Once per ask."""',
-            "    var ask = verify_ask_at(aa, na)",
-            "    var op = ask[].op",
-            "    var at = ask[].at",
-            "    if op == VERIFY_ASK_LANE:",
-            "        verify_put_packed(aa, na, verify_%s_row(at))" % word,
-            "    else:",
-            "        raise verify_no_ask(%s, op)" % mojo_string(word),
-            ""]
-    return "\n".join(out) + "\n"
-
-
-def lanes_single_text(units):
-    """core/verify_lanes.mojo: the single library's ask of a table (a direct call of its answer)."""
-    out = GENERATED_HEAD + [
-        '"""THE VERIFY\'S ASK OF A LANE\'S TABLE, SINGLE LIBRARY (sub-lane split-verify; core/split_verify.mojo): the table\'s',
-        "answer called directly (no entry, no added cost beyond the call). A split build stages",
-        "capi/split/front/core/verify_lanes.mojo over this file: the same ask through the unit's entry (SPLIT_OP_VERIFY).",
-        "Once per lane per verify run.",
-        '"""']
-    for u in units:
-        out.append("from core.verify_table_%s import verify_%s_answer" % (u, u))
-    out += ["", "",
-            "def verify_lanes_answer(table: Int, addresses: List[Int]) raises:",
-            '    """Table `table`\'s answer to the ask at `addresses` (core/split_verify.mojo THE REQUEST)."""',
-            "    var aa = Int(addresses.unsafe_ptr())",
-            "    var na = len(addresses)"]
-    for t, u in enumerate(units):
-        out += ["    %s table == %d:" % ("if" if t == 0 else "elif", t), "        verify_%s_answer(aa, na)" % u]
-    out += ["    else:",
-            '        raise Error("RuntimeError: mojolearn core verify: no verify table " + String(table)',
-            '            + " (an internal error: the tables of this build disagree; please report it)")',
-            "    _ = len(addresses)  # read through `aa` by the table's answer",
-            ""]
-    return "\n".join(out) + "\n"
-
-
-def lanes_split_text(units):
-    """capi/split/front/core/verify_lanes.mojo: the split build's ask of a table (its unit's entry, SPLIT_OP_VERIFY)."""
-    out = GENERATED_HEAD + [
-        '"""core/verify_lanes.mojo IN A SPLIT BUILD (sub-lane split-verify; staged over it by tools/ops/capi_split.py,',
-        "tools/ops/capi_units.json \"overlay\"): the ask of a lane's table through the entry of the unit that holds it",
-        "(core/split_unit.mojo SPLIT_OP_VERIFY; the unit's root answers with its table's `verify_<unit>_answer`). One acquire",
-        "load and one indirect call per lane per verify run. Imports no table and no family.",
-        '"""',
-        "from core.entry_table import entry_ref_call",
-        "from core.split_unit import split_unit_entry, SPLIT_OP_VERIFY",
-        # wave55-cross (lane w55-layers, f0be8941be): the unit indexes are core/split_unit_names.mojo's (a table or
-        # family moving between units no longer changes a module this form imports); was core.split_unit_map
-        "from core.split_unit_names import ("]
-    out += ["    SPLIT_UNIT_%s," % u.upper() for u in units]
-    out += [")", "", "",
-            "def _unit_of(table: Int) raises -> Int:",
-            '    """The unit holding verify table `table` (the index\'s VERIFY_TABLE_UNITS order)."""']
-    for t, u in enumerate(units):
-        out += ["    if table == %d:" % t, "        return SPLIT_UNIT_%s" % u.upper()]
-    out += ['    raise Error("RuntimeError: mojolearn core verify: no verify table " + String(table)',
-            '        + " (an internal error: the tables of this build disagree; please report it)")', "", "",
-            "def verify_lanes_answer(table: Int, addresses: List[Int]) raises:",
-            '    """Table `table`\'s answer to the ask at `addresses`, asked of its unit."""',
-            "    var ints = List[Int]()",
-            "    var floats = List[Float64]()",
-            "    _ = entry_ref_call(split_unit_entry(_unit_of(table)), SPLIT_OP_VERIFY, addresses, ints, floats)",
-            ""]
-    return "\n".join(out) + "\n"
+    entries = [("unit", word), ("layout", str(packing.stamp)), ("lanes", str(len(lanes))),
+               ("reach", "\n".join(sorted(reach)))]
+    entries += [("pool", pool_text) for pool_text, _rows in groups]
+    for g, (_pool_text, group_rows) in enumerate(groups):
+        entries += [("row", "%d\n%s" % (g, row)) for row in group_rows]
+    if sum(len(r) for _p, r in groups) != len(lanes):
+        raise TableError("table %s: %d rows for %d lanes" % (word, sum(len(r) for _p, r in groups), len(lanes)))
+    return VD.encode("table", word, entries, schema)
 
 
 # ---- recording
@@ -4427,6 +4260,10 @@ def main():
                     help="the identical GPU columns' reports of at least two vendors: records the gpu_only lanes' "
                          "references, and only those, when every column reports the same digest")
     ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
+    ap.add_argument("--seal", action="store_true",
+                    help="THE RELEASE'S SEAL (tools/release_tool/freeze.py, at the freeze only): write the index's sha256 into "
+                         "core/verify_seal.mojo; without it the file keeps a seal equal to the index's sha256 and is "
+                         "otherwise unsealed")
     args = ap.parse_args()
     try:
         conformance, function_conformance = load_conformance()
@@ -4541,10 +4378,19 @@ def main():
     # verify-parts: every unit's reference file and the merged view, and no reference file of a unit the map no
     # longer has (its references are placed in the units' files first)
     files.update(ref_files)
-    stale = [p for p in sorted((SRC / "core").glob("verify_table_*.mojo")) if p not in files]
+    # audit w591a: THE SEAL (`seal_text`): the release's anchor of the data files, compiled into the front
+    files[SEAL_MODULE] = seal_text(VD.body_sha(files[INDEX_DATA]), args.seal)
+    # lane w591: the data tables of a unit the map no longer has, and the .mojo forms they replaced (RETIRED_MOJO)
+    stale = [p for p in sorted(VD.MODELS.glob(VD.TABLE_NAME % "*")) if p not in files]
+    stale += [p for p in sorted((SRC / "core").glob(RETIRED_TABLE_GLOB))] + [p for p in RETIRED_MOJO if p.exists()]
     if not args.record:
         stale += [p for p in sorted(REFERENCES_DIR.glob("*.json")) if p not in files]
-    differs = [p for p, text in files.items() if (p.read_text() if p.exists() else None) != text]
+
+    def on_disk(p, want):
+        if not p.exists():
+            return None
+        return p.read_bytes() if isinstance(want, bytes) else p.read_text()
+    differs = [p for p, text in files.items() if on_disk(p, text) != text]
     if args.check:
         if legacy:
             print("VERIFY REFERENCES core/verify_references.json is the one-file form: run python3 "
@@ -4553,20 +4399,24 @@ def main():
         if differs or stale:
             for p in differs:
                 print("VERIFY TABLE %s differs from its inputs: run python3 tools/ops/gen_verify_table.py" %
-                      p.relative_to(SRC))
+                      p.relative_to(REPO))
             for p in stale:
-                print("VERIFY TABLE %s is of no unit of tools/ops/capi_units.json: run python3 "
-                      "tools/ops/gen_verify_table.py" % p.relative_to(SRC))
+                print("VERIFY TABLE %s is of no unit of tools/ops/capi_units.json, or a retired compiled form: run "
+                      "python3 tools/ops/gen_verify_table.py" % p.relative_to(REPO))
             return 1
         print("gen_verify_table: %s; up to date" % summary)
         return 0
     for p in differs:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(files[p])
-        print("gen_verify_table: wrote %s" % p.relative_to(SRC))
+        if isinstance(files[p], bytes):
+            p.write_bytes(files[p])
+        else:
+            p.write_text(files[p])
+        print("gen_verify_table: wrote %s" % p.relative_to(REPO))
     for p in stale:
         p.unlink()
-        print("gen_verify_table: removed %s (no unit of tools/ops/capi_units.json)" % p.relative_to(SRC))
+        print("gen_verify_table: removed %s (no unit of tools/ops/capi_units.json, or a retired compiled form)"
+              % p.relative_to(REPO))
     print("gen_verify_table: %s" % summary)
     return 0
 

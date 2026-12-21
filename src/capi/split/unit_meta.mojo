@@ -27,8 +27,6 @@ from core.member_schema_rows_meta import schema_rows_meta
 # rows (core/function_schema_rows_meta.mojo, generated), answered twice per function per process (its plan's build)
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_meta import function_schema_rows_meta
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_meta import verify_meta_answer
 from core.split_unit_fn import split_put_function_route
 from ensemble.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
 from model_selection.member_route_rows_split import split_route_serves, split_route, split_route_refusal
@@ -233,9 +231,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     # operations asked once per process, verify lane or route); the others after it in their order
     if operation == SPLIT_OP_SEAM:
         _seam(aa, na, pp, np, result)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_meta_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_meta.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_META, aa, na)

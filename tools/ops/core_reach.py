@@ -405,9 +405,11 @@ def verify_key_inputs(m, tree: Path, roots: list[tuple[str, str]], closure_of: d
                       walked: dict[str, set[str]]) -> dict[str, dict]:
     """Per unit: the inputs of capi_split.verify_keys (the key tools/ops/check_tiers.py lib rebuilt by) that are not
     in the unit's closure, and the closure files the key's own walk never reads."""
-    front_skip = set(capi_split.KEY_FRONT_SKIP)
+    front_skip = set()
     if capi_split._version_skip_holds(tree):
         front_skip.add(capi_split.KEY_VERSION_MODULE)
+    if capi_split._seal_skip_holds(tree):  # audit w591a: the seal's one word (capi_split KEY_SEAL_MODULE)
+        front_skip.add(capi_split.KEY_SEAL_MODULE)
     front_keyed = walked.get("front", set()) - front_skip
     class_unit = capi_split._class_units(m)
     class_unit.update(capi_split._function_units(m, tree))
@@ -421,9 +423,11 @@ def verify_key_inputs(m, tree: Path, roots: list[tuple[str, str]], closure_of: d
             "front_files_outside": sorted(front_keyed - closure_of[name]),
             "reached_units": reached,
             "reached_files_outside": sorted(set().union(*[walked[o] for o in reached]) - closure_of[name] - front_keyed),
-            "other_inputs": ["core/verify_references/%s.json" % name]
-                            + ([] if "core/verify_table_%s.mojo" % name in closure_of[name]
-                               else ["core/verify_table_%s.mojo" % name])
+            # lane w591: the verify's own part is data in no closure (tools/ops/verify_data.py)
+            "other_inputs": ["core/verify_references/%s.json" % name,
+                             "python_capi/mojolearn_capi/models/" + capi_split.VD.table_name(name),
+                             "python_capi/mojolearn_capi/models/%s (the unit's slice and the fixtures)"
+                             % capi_split.VD.INDEX_NAME]
                             + list(LIBRARY_FREE_STEPS) + ["pixi.lock (whole: test packages too)"],
             "own_walk_misses": sorted(closure_of[name] - walked[name]),
             "key_misses": sorted(closure_of[name] - keyed),

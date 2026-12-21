@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE VERIFY'S DATA FILES (lane w591-verify-untangle, 2026-12-21; AGENTS.md part 5 "Compilation and verification are
+untangled"): the verify's index and its tables are DATA the front reads at run time, never code compiled into a
+product library. Before, every family unit compiled its generated table (core/verify_table_<unit>.mojo) and the front
+the index (core/verify_table.mojo) and the fixtures (core/verify_fixtures.mojo), so adding one verify test rebuilt
+the unit and the front and made every native check of both stale.
+
+This module is the ONE Python reader and writer of the format; core/verify_data.mojo is the one Mojo reader.
+tools/ops/gen_verify_table.py writes the files, tools/ops/capi_split.py `verify_keys` (the verify row keys),
+tools/ops/verdict_table.py, tools/release_changed.py, tools/ops/core_verify_merge.py and tools/ops/core_verify_column.sh
+read them through here. Stdlib only, nothing compiled.
+
+WHERE. The package's models directory (python_capi/mojolearn_capi/models/ in the checkout, mojolearn/models in the
+wheel, models/ beside lib/ in the native archive and the MATLAB toolbox): the core finds it as it finds the packaged
+models (core/verify_scratch.mojo `verify_models_path`), and tools/ops/capi_wheel.py PACKAGE_DATA ships every file
+`packaged_names` lists, so `python -m mojolearn verify` and every language's verify read them from the INSTALLED
+package.
+    verify_index.rows          the index: the lanes in lane order (names, each lane's table and number there, its
+                               reference, family, rider owner, quick word), the units, the coverage listing, the
+                               conformance fixtures and every table file's sha256
+    verify_table_<unit>.rows   one per unit that holds lanes: the decoder layout, the lane count, the names its lanes
+                               reach (the verify row key's reach), the pools and the packed rows
+
+THE FORMAT (version 2; audit w591a: version 1 had no schema word). One ASCII header line, then the body:
+    MOJOLEARN-VERIFY-DATA 2 <kind> <name> <schema> <sha256 of the body, 64 lowercase hex>\\n
+    body: entries, each "<tag> <byte count>\\n" then that many bytes then "\\n"
+<kind> is "index" or "table", <name> "index" or the unit, <schema> the schema hash the file was generated for (the
+library's SCHEMA_HASH: core/member_schema_hash.mojo). Tags are lower-case words; a tag may repeat ("pool", "row",
+"fixture": in order). The reader refuses, in words, a file whose header, sha256 or entries do not read; the core also
+refuses, naming both sides, a file of another format version or another schema, a table under another unit's name,
+a table whose sha256 is not the one the index lists, a layout that is not its decoder's, and in a SEALED release an
+index whose sha256 is not the one the release compiled in (core/verify_seal.mojo VERIFY_DATA_SEAL; module note THE
+SEAL in core/verify_data.mojo).
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import struct
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+MODELS = REPO / "python_capi" / "mojolearn_capi" / "models"
+MAGIC = b"MOJOLEARN-VERIFY-DATA"
+VERSION = 2
+INDEX_NAME = "verify_index.rows"
+TABLE_NAME = "verify_table_%s.rows"
+#: the package-data path of a file (tools/ops/capi_wheel.py PACKAGE_DATA: relative to the package's directory)
+PACKAGE_DIR = "models/"
+_TAG = re.compile(rb"[a-z_]+")
+
+
+class DataError(Exception):
+    """A verify data file that does not read (its words name the file and what is wrong)."""
+
+
+def table_name(unit: str) -> str:
+    return TABLE_NAME % unit
+
+
+def encode(kind: str, name: str, entries, schema: int = 0) -> bytes:
+    """A file's bytes from [(tag, bytes or str)] in order, generated for SCHEMA (the schema hash)."""
+    body = bytearray()
+    for tag, value in entries:
+        if not _TAG.fullmatch(tag.encode()):
+            raise DataError("verify data: the tag %r is not a lower-case word" % tag)
+        raw = value.encode("utf-8") if isinstance(value, str) else bytes(value)
+        body += b"%s %d\n" % (tag.encode(), len(raw)) + raw + b"\n"
+    head = b"%s %d %s %s %d %s\n" % (MAGIC, VERSION, kind.encode(), name.encode(), int(schema),
+                                     hashlib.sha256(bytes(body)).hexdigest().encode())
+    return head + bytes(body)
+
+
+def body_sha(data: bytes) -> str:
+    """The sha256 a file's header states for its body (what the index lists for a table)."""
+    return decode(data, "-")[2]
+
+
+def header_schema(data: bytes) -> int:
+    """The schema hash a file's header says it was generated for (after `decode` accepted it)."""
+    return int(data[:data.find(b"\n")].split(b" ")[4])
+
+
+def decode(data: bytes, where: str):
+    """(kind, name, sha256, [(tag, bytes)]) of a file's bytes; DataError in words when it does not read."""
+    end = data.find(b"\n")
+    if end < 0:
+        raise DataError("verify data %s: no header line" % where)
+    words = data[:end].split(b" ")
+    if len(words) < 2 or words[0] != MAGIC:
+        raise DataError("verify data %s: the header is not '%s %d <kind> <name> <schema> <sha256>'" % (
+            where, MAGIC.decode(), VERSION))
+    if words[1] != str(VERSION).encode():
+        raise DataError("verify data %s: of format version %s; these tools read version %d" % (
+            where, words[1].decode(errors="replace"), VERSION))
+    if len(words) != 6 or not words[4].isdigit():
+        raise DataError("verify data %s: the header is not '%s %d <kind> <name> <schema> <sha256>'" % (
+            where, MAGIC.decode(), VERSION))
+    body = data[end + 1:]
+    sha = words[5].decode()
+    if hashlib.sha256(body).hexdigest() != sha:
+        raise DataError("verify data %s: its body's sha256 is not the one its header states (the file was altered "
+                        "or cut short)" % where)
+    entries, at = [], 0
+    while at < len(body):
+        nl = body.find(b"\n", at)
+        head = body[at:nl].split(b" ") if nl >= 0 else []
+        if len(head) != 2 or not _TAG.fullmatch(head[0]) or not head[1].isdigit():
+            raise DataError("verify data %s: an entry header at byte %d does not read" % (where, at))
+        n = int(head[1])
+        start = nl + 1
+        if start + n + 1 > len(body) or body[start + n:start + n + 1] != b"\n":
+            raise DataError("verify data %s: the entry '%s' at byte %d runs past the file" % (
+                where, head[0].decode(), at))
+        entries.append((head[0].decode(), body[start:start + n]))
+        at = start + n + 1
+    return words[2].decode(), words[3].decode(), sha, entries
+
+
+def read(path: Path):
+    """decode() of the file at PATH."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as e:
+        raise DataError("verify data %s: %s" % (path, e))
+    return decode(data, str(path))
+
+
+def one(entries, tag: str, where: str) -> bytes:
+    found = [v for t, v in entries if t == tag]
+    if len(found) != 1:
+        raise DataError("verify data %s: %d '%s' entries (one expected)" % (where, len(found), tag))
+    return found[0]
+
+
+def lines(raw: bytes) -> list[str]:
+    text = raw.decode("utf-8")
+    return text.split("\n") if text else []
+
+
+# ---- the index and the tables as the tools read them
+
+def index(models: Path = MODELS) -> dict:
+    """The index's fields as Python values: schema, layout, lanes, estimators, names, tables (units in table order),
+    library, places [(table, at)], references [str or ""], families [int or -1], owners [int or -1], quick [bool],
+    table_sha {unit: sha256}."""
+    path = Path(models) / INDEX_NAME
+    try:
+        data = path.read_bytes()
+    except OSError as e:
+        raise DataError("verify data %s: %s" % (path, e))
+    return index_of(data, str(path))
+
+
+def index_of(data: bytes, where: str) -> dict:
+    """`index` of the index file's BYTES (read from a commit by tools/ops/verdict_table.py `verify_part`)."""
+    kind, _name, sha, entries = decode(data, where)
+    path = where
+    if kind != "index":
+        raise DataError("verify data %s: kind %s, not index" % (path, kind))
+    n = int(one(entries, "lanes", where))
+    places = one(entries, "places", where).decode()
+    refs = one(entries, "references", where).decode()
+    fams = one(entries, "families", where).decode()
+    owners = one(entries, "owners", where).decode()
+    quick = one(entries, "quick", where).decode()
+
+    def digits(text, k, w):
+        word = text[k * w:(k + 1) * w]
+        return int(word) if word.isdigit() else -1
+    out = {
+        "sha": sha,
+        "schema": int(one(entries, "schema", where)), "layout": int(one(entries, "layout", where)),
+        "lanes": n, "estimators": int(one(entries, "estimators", where)),
+        "names": lines(one(entries, "names", where)), "tables": lines(one(entries, "tables", where)),
+        "library": lines(one(entries, "library", where)),
+        "places": [(int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7])) for k in range(n)],
+        "references": [("" if refs[64 * k] == "-" else refs[64 * k:64 * k + 64]) for k in range(n)],
+        "families": [digits(fams, k, 3) for k in range(n)],
+        "owners": [digits(owners, k, 5) for k in range(n)],
+        "quick": [quick[k:k + 1] == "1" for k in range(n)],
+        "table_sha": dict(line.split(" ", 1) for line in lines(one(entries, "table_sha", where))),
+        "fixtures": [v for t, v in entries if t == "fixture"],
+    }
+    if len(out["names"]) != n:
+        raise DataError("verify data %s: %d names for %d lanes" % (path, len(out["names"]), n))
+    return out
+
+
+def table(unit: str, models: Path = MODELS) -> dict:
+    """A unit's table: sha (its body's), layout, lanes (its count), reach [names], pools, rows [(group, bytes)]."""
+    path = Path(models) / table_name(unit)
+    try:
+        data = path.read_bytes()
+    except OSError as e:
+        raise DataError("verify data %s: %s" % (path, e))
+    return table_of(data, unit, str(path))
+
+
+def table_of(data: bytes, unit: str, where: str) -> dict:
+    """`table` of a table file's BYTES (read from a commit by tools/ops/verdict_table.py `verify_part`)."""
+    kind, name, sha, entries = decode(data, where)
+    path = where
+    if kind != "table" or name != unit:
+        raise DataError("verify data %s: kind %s of %s, not the table of %s" % (path, kind, name, unit))
+    rows = []
+    for t, v in entries:
+        if t == "row":
+            nl = v.find(b"\n")
+            rows.append((int(v[:nl]), v[nl + 1:]))
+    return {"sha": sha, "layout": int(one(entries, "layout", where)), "lanes": int(one(entries, "lanes", where)),
+            "reach": lines(one(entries, "reach", where)), "pools": [v for t, v in entries if t == "pool"],
+            "rows": rows}
+
+
+def unit_lanes(models: Path = MODELS) -> dict[str, list[str]]:
+    """{unit: its lanes' names, in lane order} from the index (every lane in exactly one table)."""
+    ix = index(models)
+    out = {u: [] for u in ix["tables"]}
+    for k, (t, _at) in enumerate(ix["places"]):
+        out[ix["tables"][t]].append(ix["names"][k])
+    return out
+
+
+def unit_slice(ix: dict, unit: str) -> bytes:
+    """THE INDEX'S PART OF ONE UNIT (the verify row key, tools/ops/capi_split.py `verify_keys`): per lane of the unit's
+    table, in its table order, its name, number there, kind (estimator or function), family, rider owner (by NAME:
+    a lane number moves when a lane is added before it) and quick word. A test added to another unit moves none of it.
+    The references are keyed from the unit's own references file; the fixtures by `fixtures_sha`."""
+    if unit not in ix["tables"]:
+        return b"-"
+    t = ix["tables"].index(unit)
+    out = []
+    for k, (tk, at) in enumerate(ix["places"]):
+        if tk != t:
+            continue
+        owner = ix["owners"][k]
+        out.append("%d\t%s\t%d\t%d\t%s\t%d" % (at, ix["names"][k], 0 if k < ix["estimators"] else 1,
+                                                ix["families"][k], ix["names"][owner] if owner >= 0 else "-",
+                                                1 if ix["quick"][k] else 0))
+    return "\n".join(sorted(out)).encode()
+
+
+def fixtures_sha(ix: dict) -> str:
+    """sha256 over the conformance fixtures (every lane that fits one reads it: in every unit's row key)."""
+    h = hashlib.sha256()
+    for raw in ix["fixtures"]:
+        h.update(b"%d\n" % len(raw) + raw)
+    return h.hexdigest()
+
+
+def packaged_names(models: Path = MODELS) -> tuple[str, ...]:
+    """The package-data paths of the verify's files (tools/ops/capi_wheel.py PACKAGE_DATA): the index and every table
+    it lists. Only the index when it cannot be read (the packing then refuses the missing or unreadable file)."""
+    try:
+        tables = index(models)["tables"]
+    except DataError:
+        tables = []
+    return (PACKAGE_DIR + INDEX_NAME,) + tuple(PACKAGE_DIR + table_name(u) for u in tables)
+
+
+# ---- the fixtures (the index's "fixture" entries; core/verify_data.mojo `verify_fixture` reads the same text)
+
+def fixture_entry(name: str, rows: int, cols: int, classes: int, x, y, codes) -> str:
+    """One fixture: its name, rows, cols, classes, then X and y as float32 bit words (8 hex digits each: the value the
+    compiler made of the double, struct's round to nearest) and the class codes, one line each."""
+    if "\n" in name or " " in name:
+        raise DataError("verify data: the fixture name %r holds a space or a newline" % name)
+
+    def bits(values):
+        return " ".join("%08x" % struct.unpack("<I", struct.pack("<f", float(v)))[0] for v in values)
+    return "%s\n%d %d %d\n%s\n%s\n%s" % (name, rows, cols, classes, bits(x), bits(y),
+                                         " ".join(str(int(v)) for v in codes))
+
+
+# ---- THE EQUIVALENCE LISTING (audit w591a, 2026-12-21; Andrew: "all 4,087 existing verify lanes survive with their
+# inputs, expected results and checks"): one canonical line per lane, per table's reach, per fixture and per coverage
+# row, from the data files (`listing`) or from the retired compiled Mojo form at a commit (`listing_mojo`), so that
+#     python3 tools/ops/verify_data.py listing --mojo-at ae821a5aa3 > retired.txt
+#     python3 tools/ops/verify_data.py listing > data.txt
+#     diff retired.txt data.txt
+# is empty exactly when every lane kept its name, unit, number, kind, family, rider owner, quick word, expected digest
+# (its reference) and its whole statement (the packed row: its construction, inputs, calls and every check it states)
+# with its group's pool byte for byte, every table its reach, every fixture its values (float32 bit words) and the
+# coverage listing its rows. Both sides are generated from the same inputs when the commits' schema and conformance
+# files agree (the lane w591 diff changed none).
+
+def _lane_line(name, unit, at, kind, family, owner, quick, reference, row, pool):
+    return "lane\t%s\t%s\t%d\t%s\t%d\t%s\t%d\t%s\trow:%s:%d\tpool:%s" % (
+        name, unit, at, kind, family, owner, 1 if quick else 0, reference or "OWED",
+        hashlib.sha256(row).hexdigest(), len(row), hashlib.sha256(pool).hexdigest())
+
+
+def _f32_word(text: str) -> str:
+    return "%08x" % struct.unpack("<I", struct.pack("<f", float(text)))[0]
+
+
+def _fixture_line(name, rows, cols, classes, x_words, y_words, codes):
+    return "fixture\t%s\t%d %d %d\tx:%s\ty:%s\tcodes:%s" % (name, rows, cols, classes, " ".join(x_words),
+                                                            " ".join(y_words), " ".join(str(c) for c in codes))
+
+
+def _coverage_lines(names, flags, why, by):
+    return ["coverage\t%s\t%s\t%s\t%s" % (n, flags[5 * k:5 * k + 5], why[k], by[k]) for k, n in enumerate(names)]
+
+
+def listing(models: Path = MODELS) -> list[str]:
+    """THE EQUIVALENCE LISTING of the data files (module section above)."""
+    ix = index(models)
+    tables = {u: table(u, models) for u in ix["tables"]}
+    out = ["schema\t%d" % ix["schema"], "layout\t%d" % ix["layout"], "lanes\t%d" % ix["lanes"],
+           "estimators\t%d" % ix["estimators"]]
+    for k, name in enumerate(ix["names"]):
+        t, at = ix["places"][k]
+        unit = ix["tables"][t]
+        group, row = tables[unit]["rows"][at]
+        owner = ix["owners"][k]
+        out.append(_lane_line(name, unit, at, "estimator" if k < ix["estimators"] else "function",
+                              ix["families"][k], ix["names"][owner] if owner >= 0 else "-", ix["quick"][k],
+                              ix["references"][k], row, tables[unit]["pools"][group]))
+    for u in ix["tables"]:
+        out.append("reach\t%s\t%s" % (u, ",".join(sorted(tables[u]["reach"]))))
+    for raw in ix["fixtures"]:
+        parts = raw.decode().split("\n")
+        rows, cols, classes = (int(w) for w in parts[1].split(" "))
+        out.append(_fixture_line(parts[0], rows, cols, classes, parts[2].split() if parts[2] else [],
+                                 parts[3].split() if parts[3] else [], [int(w) for w in parts[4].split()]))
+    _k, _n, _s, entries = decode(Path(models, INDEX_NAME).read_bytes(), INDEX_NAME)
+    text = {t: v.decode() for t, v in entries if t.startswith("coverage_")}
+    out += _coverage_lines(lines(text["coverage_names"].encode()), text["coverage_flags"],
+                           text["coverage_why"].split("\n"), text["coverage_by"].split("\n"))
+    return out
+
+
+_MOJO_ESCAPE = re.compile(r'\\(x[0-9a-fA-F]{2}|.)')
+
+
+def _unescape(literal: str) -> str:
+    """The value of a Mojo string literal's body (tools/ops/packed_rows.py `_escaped`, gen_verify_table.py
+    `mojo_string`: backslash, quote, newline, tab, return, \\xNN)."""
+    def one(m):
+        c = m.group(1)
+        if c.startswith("x") and len(c) == 3:
+            return chr(int(c[1:], 16))
+        return {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}[c]
+    return _MOJO_ESCAPE.sub(one, literal)
+
+
+def _git_show(commit: str, rel: str) -> str:
+    import subprocess
+    r = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, rel)], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if r.returncode != 0:
+        raise DataError("verify data: %s is not at %s (%s)" % (rel, commit, r.stderr.decode(errors="replace").strip()))
+    return r.stdout.decode("utf-8")
+
+
+def _consts(text: str) -> dict:
+    out = {}
+    for m in re.finditer(r'^comptime (\w+)(?:: StaticString)? = (?:"((?:[^"\\]|\\.)*)"|(-?\d+))\s*$', text, re.M):
+        out[m.group(1)] = _unescape(m.group(2)) if m.group(2) is not None else int(m.group(3))
+    return out
+
+
+def listing_mojo(commit: str) -> list[str]:
+    """THE EQUIVALENCE LISTING of the retired compiled form at COMMIT: src/core/verify_table.mojo (the index),
+    src/core/verify_table_<unit>.mojo (each unit's packed rows `_R<k>` with their pools `_P<g>`, joined by its
+    `packed_text(_R<k>, _P<g>)` returns, and its reach lines) and src/core/verify_fixtures.mojo."""
+    c = _consts(_git_show(commit, "src/core/verify_table.mojo"))
+    names = c["VERIFY_LANE_NAMES"].split("\n")
+    units = c["VERIFY_TABLE_UNITS"].split("\n")
+    n, est = c["VERIFY_LANE_COUNT"], c["VERIFY_ESTIMATOR_LANES"]
+    places, refs = c["VERIFY_LANE_PLACES"], c["VERIFY_LANE_REFERENCES"]
+    fams, owners, quick = c["VERIFY_LANE_FAMILIES"], c["VERIFY_LANE_OWNERS"], c["VERIFY_LANE_QUICK"]
+    tables, layouts = {}, {}
+    for u in units:
+        text = _git_show(commit, "src/core/verify_table_%s.mojo" % u)
+        tc = _consts(text)
+        rows = {int(k[2:]): v for k, v in tc.items() if re.fullmatch(r"_R\d+", k)}
+        pools = {int(k[2:]): v for k, v in tc.items() if re.fullmatch(r"_P\d+", k)}
+        pool_of = {int(r): int(p) for r, p in re.findall(r"return packed_text\(_R(\d+), _P(\d+)\)", text)}
+        reach = sorted(set(re.findall(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)',
+                                      "\n".join(l for l in text.splitlines() if l.startswith("# reach:")))))
+        tables[u] = (rows, pools, pool_of, reach)
+        layouts[u] = tc["VERIFY_%s_LANE_LAYOUT" % u.upper()]
+
+    def digits(text, k, w):
+        word = text[k * w:(k + 1) * w]
+        return int(word) if word.isdigit() else -1
+    if len(set(layouts.values())) != 1:
+        raise DataError("verify data: the tables at %s are of %d layouts" % (commit, len(set(layouts.values()))))
+    out = ["schema\t%d" % c["VERIFY_TABLE_SCHEMA_HASH"], "layout\t%d" % layouts[units[0]], "lanes\t%d" % n,
+           "estimators\t%d" % est]
+    for k in range(n):
+        t, at = int(places[7 * k:7 * k + 2]), int(places[7 * k + 2:7 * k + 7])
+        rows, pools, pool_of, _reach = tables[units[t]]
+        owner = digits(owners, k, 5)
+        ref = refs[64 * k:64 * k + 64]
+        out.append(_lane_line(names[k], units[t], at, "estimator" if k < est else "function", digits(fams, k, 3),
+                              names[owner] if owner >= 0 else "-", quick[k:k + 1] == "1",
+                              "" if ref.startswith("-") else ref, rows[at].encode("utf-8"),
+                              pools[pool_of[at]].encode("utf-8")))
+    for u in units:
+        out.append("reach\t%s\t%s" % (u, ",".join(tables[u][3])))
+    fx = _git_show(commit, "src/core/verify_fixtures.mojo")
+    for block in re.split(r"\n    if which == \d+:\n", fx)[1:]:
+        def values(var):
+            m = re.search(r"var %s: List\[\w+\] = \[([^\]]*)\]" % var, block)
+            return [w.strip() for w in m.group(1).split(",")] if m else []
+        m = re.search(r'return VerifyFixture\(String\("((?:[^"\\]|\\.)*)"\), (\d+), (\d+), x\^, y\^, codes\^, (\d+)\)',
+                      block)
+        out.append(_fixture_line(_unescape(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)),
+                                 [_f32_word(v) for v in values("x")], [_f32_word(v) for v in values("y")],
+                                 [int(v) for v in values("codes")]))
+    out += _coverage_lines(c["VERIFY_COVERAGE_NAMES"].split("\n") if c["VERIFY_COVERAGE_NAMES"] else [],
+                           c["VERIFY_COVERAGE_FLAGS"], c["VERIFY_COVERAGE_WHY"].split("\n"),
+                           c["VERIFY_COVERAGE_BY"].split("\n"))
+    return out
+
+
+def main(argv=None) -> int:
+    """`verify_data.py units`: the units holding lanes, one a line; `verify_data.py lanes <unit>`: its lane count
+    (tools/ops/core_verify_column.sh); `verify_data.py listing [--mojo-at COMMIT]`: THE EQUIVALENCE LISTING of the data
+    files, or of the retired compiled Mojo form at COMMIT. Exit 2 with the reason when the index does not read."""
+    import sys
+    args = list(sys.argv[1:] if argv is None else argv)
+    try:
+        if args == ["units"]:
+            print("\n".join(index()["tables"]))
+            return 0
+        if len(args) == 2 and args[0] == "lanes":
+            print(len(unit_lanes().get(args[1], [])))
+            return 0
+        if args == ["listing"]:
+            print("\n".join(listing()))
+            return 0
+        if len(args) == 3 and args[:2] == ["listing", "--mojo-at"]:
+            print("\n".join(listing_mojo(args[2])))
+            return 0
+    except DataError as e:
+        print("verify_data: %s (run python3 tools/ops/gen_verify_table.py)" % e, file=sys.stderr)
+        return 2
+    print("usage: verify_data.py units | lanes <unit> | listing [--mojo-at COMMIT]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

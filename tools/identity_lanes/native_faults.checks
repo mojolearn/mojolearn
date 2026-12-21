@@ -2048,3 +2048,15 @@ capi/tests/verify_lane_faults.mojo	x_metrics/sabotage/c_bic_union.patch	# column
 # row 1's path has two steps, col_ind [1, 0] -> [1, -1]) and metrics.consensus_score (the second row's augmenting path
 # has two steps)
 capi/tests/verify_lane_faults.mojo	optimize/sabotage/assignment.patch	# column: cpu
+# audit w591a (2026-12-21): THE VERIFY'S DATA READER (core/verify_data.mojo `verify_tables_load`), each failure an
+# explicit refusal in words. Caught by checks/native_tests/verify_data_check.mojo: a missing table skipped as empty
+# (test_a_missing_table), the body's sha256 not compared (test_a_corrupted_table), another format version or schema
+# read (test_an_incompatible_table), another unit's table or an unlisted table read (test_a_substituted_table), the
+# release's seal not compared (test_a_flipped_reference). C smoke: capi/tests/smoke_verify.h (the count refused as -1)
+checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_missing_table.patch
+checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_body_sha.patch
+checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_version.patch
+checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_schema.patch
+checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_unit_name.patch
+checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_listed_sha.patch
+checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_seal.patch

@@ -97,6 +97,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
+import verify_data as VD  # noqa: E402  (lane w591: the verify's data files the package carries)
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
@@ -118,9 +119,13 @@ CONSOLE_SCRIPTS = "[console_scripts]\nmojolearn = mojolearn_diagnostics:main\n"
 # has no models beside it), else <lib>/../models (core/verify_scratch.mojo `verify_models_path`), never compiled into a
 # library; the native archive repackages the same bytes from the core wheel (tools/ops/native_archive.py
 # `model_files`). Every other non-Python file of the tree is refused by the audit
+# THE VERIFY'S TABLES (lane w591, 2026-12-21; AGENTS.md part 5 "Compilation and verification are untangled"): the
+# index and every unit's table are data files beside the models (tools/ops/verify_data.py `packaged_names`: the index
+# and the tables it lists), read by the core at run time from the same directory (core/verify_data.mojo), never
+# compiled into a library; they ride every place the models ride (this wheel, the native archive, the MATLAB toolbox)
 PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
                 "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
-                "models/bert_tiny.onnx", "models/BERT-NOTICE.txt")
+                "models/bert_tiny.onnx", "models/BERT-NOTICE.txt") + VD.packaged_names(ADAPTER / "models")
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"

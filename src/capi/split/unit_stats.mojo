@@ -53,8 +53,6 @@ from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
 # admission answer, cluster/member_admit_stats.mojo, is the cluster unit's since lane untangle2-meta)
 from nlme.state_ops_nlme import state_ops_nlme_answer
 from pkpd.seam_pkpd_answer import pkpd_seam_answer  # lane untangle2-map: the pkpd table for the linalg row (501)
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_stats import verify_stats_answer
 
 #: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
 comptime _KIND_NONE = -1
@@ -151,9 +149,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was last of eight)
         _seam(aa, na, pp, np)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_stats_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_stats.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_STATS, aa, na)

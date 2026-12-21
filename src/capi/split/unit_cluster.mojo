@@ -64,8 +64,6 @@ from core.split_unit import SPLIT_OP_SEAM
 from cluster.archive_unit_cluster import archive_unit_cluster_answer
 from cluster.member_admit_cluster import member_admit_cluster_answer
 from cluster.front_seam_answer import front_seam_cluster_answer  # lane untangle-front: the outlier-label block
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_cluster import verify_cluster_answer
 from core.split_unit import SEAM_SCHEMA_HOOK
 from core.split_hooks_cluster import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 
@@ -206,9 +204,6 @@ def _function_route(table_at: Int, route_at: Int) raises:
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per public call), before VERIFY and HELLO
         _seam(aa, na, pp, np)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_cluster_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_cluster.mojo)
         return
     if operation == SPLIT_OP_FN_ROUTE:  # lanes w520-s3a, w530-t9: the cluster and hierarchy function tables
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))

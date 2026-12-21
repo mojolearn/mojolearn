@@ -20,8 +20,6 @@ from core.member_schema_rows_lmcausal import schema_rows_lmcausal
 # rows (core/function_schema_rows_lmcausal.mojo, generated), answered twice per function per process (its plan's build)
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_lmcausal import function_schema_rows_lmcausal
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_lmcausal import verify_lmcausal_answer
 from core.split_unit_fn import split_put_function_route
 from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 from transformer.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
@@ -57,9 +55,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was fourth)
         _seam(aa, na, pp, np)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_lmcausal_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmcausal.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LMCAUSAL, aa, na)

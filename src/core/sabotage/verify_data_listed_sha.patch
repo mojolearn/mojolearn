@@ -1,0 +1,11 @@
+--- a/core/verify_data.mojo
++++ b/core/verify_data.mojo
+@@ -367,7 +367,7 @@
+         var tags = List[String]()
+         var starts = List[Int]()
+         var sizes = List[Int]()
+-        if _parse(bytes, file, "table", name, tags, starts, sizes) != listed:
++        if _parse(bytes, file, "table", name, tags, starts, sizes) != listed and False:  # SABOTAGE verify-data-listed-sha (audit w591a): a table the index does not list read
+             raise _bad(file, "is not the table the index lists (its sha256 differs): install the package's own files")
+         var lk = _find(tags, "layout", file)
+         if _number(bytes, starts[lk], sizes[lk], file) != VERIFY_LANE_LAYOUT:

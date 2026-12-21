@@ -1,0 +1,11 @@
+--- a/core/verify_data.mojo
++++ b/core/verify_data.mojo
+@@ -220,7 +220,7 @@
+             + ": install the package's own verify tables")
+     var sha = String(words[5])
+     _ = head.byte_length()
+-    if sha256_hex_addr(Int(bytes.unsafe_ptr()) + nl + 1, n - nl - 1) != sha:
++    if False and sha256_hex_addr(Int(bytes.unsafe_ptr()) + nl + 1, n - nl - 1) != sha:  # SABOTAGE verify-data-body-sha (audit w591a): the body is not checked
+         raise _bad(where, "was altered or cut short: its body's sha256 is not the one its header states")
+     var at = nl + 1
+     while at < n:  # small-loop(the file's entries, once per file per process)

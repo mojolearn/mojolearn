@@ -37,6 +37,15 @@ REACH = {
 }
 
 
+import verify_data as VD  # noqa: E402  (lane w591: the verify's data files)
+
+
+def _write_table(models, unit, reach, lanes=0):
+    """A unit's verify table data file (tools/ops/verify_data.py) naming REACH in its reach entry."""
+    (models / VD.table_name(unit)).write_bytes(VD.encode("table", unit, [
+        ("unit", unit), ("layout", "1"), ("lanes", str(lanes)), ("reach", "\n".join(reach))]))
+
+
 @pytest.fixture
 def tree(tmp_path, monkeypatch):
     """The sources the fake stage writes (mutable between keyings), and the checkout's inputs the key reads."""
@@ -45,11 +54,12 @@ def tree(tmp_path, monkeypatch):
     (src / "capi").mkdir(parents=True)
     (src / "capi" / "VERSION.txt").write_text(VERSION + "\n")
     (src / "core" / "verify_references").mkdir(parents=True)
+    models = tmp_path / "python_capi" / "mojolearn_capi" / "models"   # lane w591: the verify's data files
+    models.mkdir(parents=True)
     for u in UNITS:
         (src / "core" / "verify_references" / ("%s.json" % u)).write_text('{"lanes": {}}\n')
         # unit b's lanes build a nested KMeans: its verdict reaches unit a (capi_split._reached_units)
-        (src / "core" / ("verify_table_%s.mojo" % u)).write_text(
-            'var x = String("KMeans")\n' if u == "b" else "# no class\n")
+        _write_table(models, u, ["KMeans"] if u == "b" else [])
 
     def stage(m, dest):
         for rel, text in files.items():
@@ -157,6 +167,27 @@ def test_a_source_edit_that_compiles_to_the_same_bytes_changes_no_lane(tree, tmp
     assert plan["changed"] == ["c"] and "its key moved" in " ".join(plan["units"]["c"]["why"])
     plan = decide(build(tmp_path / "lib3", keys_of(), BYTES, helper=b"other owned math"), [prior])
     assert plan["changed"] == UNITS
+
+
+def test_a_verify_test_edit_runs_its_unit_only_and_moves_no_library(tree, tmp_path):
+    """lane w591 (AGENTS.md part 5 "Compilation and verification are untangled"): one test edited in unit a's table
+    (its data file; nothing compiled) moves a's key and its verify_part only, never a product key; every library is
+    the prior's bytes, yet a runs again (its data is in no library's bytes) and b and c are taken. A reference
+    recorded for c alone runs c alone."""
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys_of(), BYTES))
+    before = keys_of()
+    models = cs.verify_models()
+    _write_table(models, "a", ["Edited"])   # a name of no class: the reach is unchanged
+    after = keys_of()
+    assert [u for u in UNITS if after[u]["key"] != before[u]["key"]] == ["a"]
+    assert all(after[u]["product_key"] == before[u]["product_key"] for u in UNITS)
+    assert [u for u in UNITS if after[u]["verify_part"] != before[u]["verify_part"]] == ["a"]
+    plan = decide(build(tmp_path / "lib1", after, BYTES), [prior])
+    assert plan["changed"] == ["a"] and plan["unchanged"] == ["b", "c"]
+    assert "its verify data" in " ".join(plan["units"]["a"]["why"])
+    (cs.SRC / "core" / "verify_references" / "c.json").write_text('{"lanes": {"function:svd": "%s"}}\n' % ("ab" * 32))
+    plan = decide(build(tmp_path / "lib2", keys_of(), BYTES), [prior])
+    assert plan["changed"] == ["a", "c"] and plan["unchanged"] == ["b"]
 
 
 def test_a_removed_recorded_key_is_changed(tree, tmp_path):
@@ -551,7 +582,7 @@ def test_a_lane_calling_another_units_function_reaches_that_unit(tree, tmp_path,
         '    var lay = FunctionLayout(String("go"), String("fx.go"), String("t.c.v1"), 1, 0, 5, 30, 1)\n')
     (src / "x").mkdir(exist_ok=True)
     (src / "x" / "c_rows.mojo").write_text('comptime FN_C_ROUTE_TABLES = "t.c.v1"\n')
-    (src / "core" / "verify_table_a.mojo").write_text('var call_function = String("fx.go")\n')
+    _write_table(cs.verify_models(), "a", ["fx.go"])   # lane w591: the reach entry of a's table data
     m = {"units": [dict(u, function_rows=["x/c_rows.mojo"] if u["unit"] == "c" else []) for u in MAP["units"]]}
     keys = cs.verify_keys(m, "host", "identical")
     assert keys["a"]["reaches"] == ["c"]
@@ -644,11 +675,17 @@ def test_the_merge_takes_the_column_version_from_the_library(tmp_path, monkeypat
 
 
 def test_index_lanes_reads_the_generated_index(tmp_path):
-    (tmp_path / "core").mkdir()
-    (tmp_path / "core" / "verify_table.mojo").write_text(
-        'comptime VERIFY_LANE_NAMES: StaticString = "KMeans\\nPipeline\\nsvd"\n'
-        'comptime VERIFY_LANE_PLACES: StaticString = "000000001000000200000"\n'
-        'comptime VERIFY_TABLE_UNITS: StaticString = "a\\nb\\nc"\n')
-    assert R.index_lanes(tmp_path) == {"a": ["KMeans"], "b": ["Pipeline"], "c": ["svd"]}
-    (tmp_path / "core" / "verify_table.mojo").write_text("no index\n")
-    assert R.index_lanes(tmp_path) == {}
+    # lane w591: the index is a data file beside the packaged models of the tree whose src/ is given
+    src = tmp_path / "src"
+    src.mkdir()
+    models = tmp_path / "python_capi" / "mojolearn_capi" / "models"
+    models.mkdir(parents=True)
+    index = models / VD.INDEX_NAME
+    index.write_bytes(VD.encode("index", "index", [
+        ("schema", "1"), ("layout", "1"), ("lanes", "3"), ("estimators", "2"), ("names", "KMeans\nPipeline\nsvd"),
+        ("tables", "a\nb\nc"), ("library", "a\nb\nc"), ("places", "000000001000000200000"),
+        ("references", "-" * 192), ("families", "-" * 9), ("owners", "-" * 15), ("quick", "000"),
+        ("table_sha", "a %s\nb %s\nc %s" % ("0" * 64, "0" * 64, "0" * 64)), ("fixture_count", "0")]))
+    assert R.index_lanes(src) == {"a": ["KMeans"], "b": ["Pipeline"], "c": ["svd"]}
+    index.write_bytes(b"no index\n")
+    assert R.index_lanes(src) == {}

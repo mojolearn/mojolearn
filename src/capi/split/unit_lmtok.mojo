@@ -20,8 +20,6 @@ from core.member_schema_rows_lmtok import schema_rows_lmtok
 # rows (core/function_schema_rows_lmtok.mojo, generated), answered twice per function per process (its plan's build)
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_lmtok import function_schema_rows_lmtok
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_lmtok import verify_lmtok_answer
 from core.split_unit import SEAM_SCHEMA_HOOK
 from core.split_hooks_lmtok import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.split_unit_fn import split_put_function_route
@@ -47,8 +45,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                 return
             raise split_not_here("lmtok", "seam " + String(split_int(pp, np, 0)))
         split_put_result(result, tok_state_mint(split_int(pp, np, 1), split_int(pp, np, 2)))
-    elif operation == SPLIT_OP_VERIFY:
-        verify_lmtok_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmtok.mojo)
     elif operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LMTOK, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:

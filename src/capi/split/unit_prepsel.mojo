@@ -20,8 +20,6 @@ from core.member_schema_rows_prepsel import schema_rows_prepsel
 # the front and every other unit compiled directly; core/split_hooks_prepsel.mojo is generated into the split stage
 from core.split_unit import SEAM_SCHEMA_HOOK
 from core.split_hooks_prepsel import split_hooks_answer
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_prepsel import verify_prepsel_answer
 from core.split_unit import SPLIT_OP_SEAM
 from metricsfn.member_admit_prepsel import member_admit_prepsel_answer
 from metricsfn.front_seam_answer import front_seam_prepsel_answer  # lane untangle-front: TargetEncoder's cv (441-442)
@@ -43,9 +41,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             schema_rows_put(schema_rows_prepsel(split_int(pp, np, 1)), aa, na)
             return
         raise split_not_here("prepsel", "seam " + String(seam))
-    if operation == SPLIT_OP_VERIFY:
-        verify_prepsel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prepsel.mojo)
-        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_PREPSEL, aa, na)
         return

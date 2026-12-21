@@ -19,8 +19,6 @@ from core.split_unit_names import SPLIT_UNIT_NNLAYER
 # (core/member_schema_rows_nnlayer.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
 from core.member_schema_rows_nnlayer import schema_rows_nnlayer
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_nnlayer import verify_nnlayer_answer
 from core.split_hooks_nnlayer import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from sequence.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
 from x_cnn.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
@@ -121,8 +119,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                 schema_rows_put(schema_rows_nnlayer(split_int(pp, np, 1)), aa, na)
                 return
             raise split_not_here("nnlayer", "seam " + String(seam))
-    elif operation == SPLIT_OP_VERIFY:
-        verify_nnlayer_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnlayer.mojo)
     elif operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNLAYER, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

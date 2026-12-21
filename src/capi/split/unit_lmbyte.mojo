@@ -22,8 +22,6 @@ from core.member_schema_rows_lmbyte import schema_rows_lmbyte
 # rows (core/function_schema_rows_lmbyte.mojo, generated), answered twice per function per process (its plan's build)
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_lmbyte import function_schema_rows_lmbyte
-from core.split_unit import SPLIT_OP_VERIFY
-from core.verify_table_lmbyte import verify_lmbyte_answer
 from core.split_unit_fn import split_put_function_route
 from core.split_hooks_lmbyte import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from training.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
@@ -79,9 +77,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was fourth)
         _seam(aa, na, pp, np, result)
-        return
-    if operation == SPLIT_OP_VERIFY:
-        verify_lmbyte_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmbyte.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LMBYTE, aa, na)

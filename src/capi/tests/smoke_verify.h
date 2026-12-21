@@ -214,7 +214,9 @@ static int verify_strict(void) {
 
 static void verify_every_lane(void) {
     int64_t count = mojolearn_verify_count();
-    CHECK(count > 0, "mojolearn_verify_count answered %lld lanes", (long long)count);
+    /* (audit w591a) -1: the package's verify tables could not be read (missing, altered, of another release); the
+       library's words say which file and why */
+    CHECK(count > 0, "mojolearn_verify_count answered %lld lanes (%s)", (long long)count, count < 0 ? last_error() : "");
     printf("capi_smoke: verify column device %lld vendor %lld mode %lld schema %lld\n", (long long)column_device,
            (long long)column_vendor, (long long)column_mode, (long long)mojolearn_core_schema_hash());
     /* (rt-classical) CAPI_SMOKE_VERIFY_EACH=1: every lane run alone first, its name printed and flushed before it
