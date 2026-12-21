@@ -1,10 +1,11 @@
 diff --git a/x_prep/select_rule.mojo b/x_prep/select_rule.mojo
 --- a/x_prep/select_rule.mojo
 +++ b/x_prep/select_rule.mojo
-@@ -129,5 +129,5 @@ def _fdr_support(alpha: Float64, pvalues: List[Float32], d: Int, mut support: List[Float32]):
-     _ = len(none)
-     for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
-         var v = pvalues[j]
--        if v == v and q[j] <= alpha:
-+        if v == v and q[j] > alpha:  # SABOTAGE coverage-select-fdr-cut (lane w550-a2): the Benjamini-Hochberg cut reversed, both columns
-             support[j] = Float32(1)
+@@ -131,5 +131,5 @@ def _fdr_support(alpha: Float64, pvalues: List[Float32], d: Int, mut support: List[Float32]):
+     for i in range(m):  # driver-loop: over the sorted p-values (feature metadata, once per fit)
+         var p = Float64(ordered[i])
+-        if p <= identical_mul64(per_rank, Float64(i + 1)):
++        if p <= identical_mul64(per_rank, Float64(i)):  # SABOTAGE coverage-select-fdr-cut (lane w550-a2a): the Benjamini-Hochberg rank off by one, both columns
+             if not found or p > largest:
+                 largest = p
+             found = True
