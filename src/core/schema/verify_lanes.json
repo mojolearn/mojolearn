@@ -758,7 +758,7 @@
      ]},
 
     {"lane": "graph.gradient_accumulate", "profile": "graph", "old_case": "gradient_diagnostics (backward(accumulate=True); lane parity-large-c)",
-     "note": "graph.gradient_diagnostics' loss sum(x * x), backward, then backward(accumulate=True): grad(x) is 2 * 2x = [-16, 0, 12, -8] (the oracle). Tamper: x's first word.",
+     "note": "graph.gradient_diagnostics' loss sum(x * x), backward, then backward again (it adds to the stored gradient, as torch's; lane w601a: the accumulate= keyword is gone): grad(x) is 2 * 2x = [-16, 0, 12, -8] (the oracle). Tamper: x's first word.",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [-16.0, 0.0, 12.0, -8.0], "atol": 0.0},
      "calls": [
@@ -766,7 +766,7 @@
        {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$x"}], "as": "$sq"},
        {"method": "sum", "values": [{"key": "x", "ref": "$sq"}], "as": "$loss"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-       {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}, {"key": "accumulate", "kind": "bool", "integer": 1}]},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
        {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": true}
      ]},
 

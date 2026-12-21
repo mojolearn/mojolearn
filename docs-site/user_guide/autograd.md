@@ -118,8 +118,9 @@ The optimizers and schedules are the ones `Sequential` uses: the same model, dat
 options give the same weights, bit for bit. `optimizer_state` returns a parameter's state for a
 checkpoint and `load_optimizer_state` restores it. As in PyTorch, `backward` adds the new gradients to
 the stored ones: `zero_grad` (or `reset`, which also drops the graph) clears them before a step's
-backward, and calling `backward` for several losses before one step sums their gradients.
-`backward(loss, accumulate=False)` replaces the stored gradients instead.
+backward, and calling `backward` for several losses before one step sums their gradients. After
+`zero_grad()` reading a gradient raises until the next `backward` (PyTorch's `.grad` is `None`);
+`zero_grad(set_to_none=False)` sets the gradients to zeros instead.
 
 ## What is available
 

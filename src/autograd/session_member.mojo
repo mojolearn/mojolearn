@@ -900,18 +900,16 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         sink.value = Float64(s[].scalar(session_h(a, 0)))
         return
     if query == _SOP_BACKWARD:
-        # lane w601 (PyTorch alignment N3): (loss, *, create_graph=False, accumulate=None). The gradients ADD to
-        # the stored ones by default, as torch's .grad (zero_grad or reset clears them; a leaf with no stored
-        # gradient takes its first contribution in place, so single-backward code keeps its bits);
-        # accumulate=False replaces them. create_graph=True records the gradients, replacing the stored ones
-        # (the session's form of torch.autograd.grad); accumulate=True with it is refused. One read of two words
-        # per call (no loop)
+        # lane w601 (PyTorch alignment N3; lane w601a: torch's signature, the accumulate= keyword removed, no
+        # caller replaced through it: zero_grad() then backward() is that form): (loss, *, create_graph=False). The
+        # gradients ADD to the stored ones, as torch's .grad (zero_grad or reset clears them; a leaf with no stored
+        # gradient takes its first contribution in place, so single-backward code keeps its bits).
+        # create_graph=True records the gradients, replacing the stored ones (the session's form of
+        # torch.autograd.grad). One read of one word per call (no loop)
         if a.truthy(1):
-            if not a.nil(2) and a.truthy(2):
-                raise Error("ValueError: accumulate=True cannot be combined with create_graph=True")
             s[].backward_graph(a.integer(0, "loss", 1))
         else:
-            s[].backward(a.integer(0, "loss", 1), a.nil(2) or a.truthy(2))
+            s[].backward(a.integer(0, "loss", 1), True)
         return
     if query == _SOP_GRAD_TENSOR:
         sink.put_int(0, "result", s[].grad_handle(session_h(a, 0)))

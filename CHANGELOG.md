@@ -424,8 +424,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0, *, num_items=None, return_grad=False,
   numeric_mode=None, device=None)`; the arrays were `logits` and `targets`.
 - **`Session.backward` adds to the stored gradients**, as PyTorch's `backward` accumulates into `.grad`:
-  `backward(loss, *, create_graph=False, accumulate=None)`. Call `zero_grad()` (or `reset()`) before each step's
-  backward; `accumulate=False` replaces the stored gradients. A tensor with no stored gradient takes the new one as
+  `backward(loss, *, create_graph=False)`, PyTorch's signature (the `accumulate` keyword is gone: `zero_grad()` then
+  `backward` replaces). Call `zero_grad()` (or `reset()`) before each step's backward. A tensor with no stored
+  gradient takes the new one as
   it is, so code with one backward per step gives the same values. `zero_grad(set_to_none=True)` as PyTorch's;
   `set_to_none=False` sets the gradients to zeros.
 
