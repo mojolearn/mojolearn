@@ -780,7 +780,9 @@ def _devices_of(v: SchemaValue, mut slot: LmCausalSlot) raises:
         return
     var out = List[Int]()
     if v.kind != SCHEMA_VALUE_NUMBERS:
-        raise Error("ValueError: devices requires one nonnegative device index per layer")
+        # (audit w540-p4a: a value of another kind is the schema's kind_texts TypeError, core/schema/lm_causal.json;
+        # the lane raised ValueError here while the schema rows said TypeError)
+        raise Error("TypeError: devices requires one nonnegative device index per layer")
     var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
     for i in range(n):  # small-loop(one index per layer, once per construction)
         var value = Float64(v.exact[i]) if len(v.exact) > 0 else v.numbers[i]
