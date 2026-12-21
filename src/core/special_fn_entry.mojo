@@ -25,8 +25,11 @@ THE REQUEST (borrowed until return; SPECIAL_FN_ADDRESSES / _INTS / _FLOATS):
             out: its rank at 20, its extents at 21 .. 28, its dtype at 29
   floats    none
 THE RESULT WORD: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult) with one field "result" of the broadcast
-shape, float64 when any argument is float64 and float32 otherwise (NumPy's promotion; a float32 argument of a float64
-call is widened exactly, once); or 0 when `out` was given (the result is in the caller's buffer, which must have the
+shape, by NumPy 2's promotion (NEP 50): float64 when an argument of rank 1 or more is float64 (a float32 argument of a
+float64 call is widened exactly, once), float32 when every argument of rank 1 or more is float32 (a Python number, a
+rank-0 argument, does not widen it and is cast to float32 first, as NumPy casts it); in an all-scalar call float64
+when any argument is. The C interface does not tell a Python number from a NumPy rank-0 array, so a rank-0 float64
+NumPy array counts as a Python number (core/special_tails_entry.mojo: the same rule); or 0 when `out` was given (the result is in the caller's buffer, which must have the
 result's dtype and shape).
 
 Refusals: the arguments' dtypes and the `where` / `casting` keywords are refused by the schema before the call; here,
@@ -145,6 +148,9 @@ struct _Plan(Movable):
     # a float32 argument of a float64 call, widened once (kept alive until the elements are written)
     var held0: List[Float64]
     var held1: List[Float64]
+    # a rank-0 float64 argument of a float32 call, cast once (NumPy 2's promotion; kept alive likewise)
+    var held_n0: List[Float32]
+    var held_n1: List[Float32]
 
     def __init__(out self):
         self.addresses = List[Int](length=SP_ARITY_MAX, fill=0)
@@ -156,6 +162,8 @@ struct _Plan(Movable):
         self.meta = List[Int64](length=_META_WORDS, fill=Int64(0))
         self.held0 = List[Float64]()
         self.held1 = List[Float64]()
+        self.held_n0 = List[Float32]()
+        self.held_n1 = List[Float32]()
 
 
 def _op_name(op: Int) -> String:
@@ -194,6 +202,9 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
     var plan = _Plan()
     var args = List[FnArray]()
     var rank = 0
+    var any_array = False
+    var arrays_f64 = False
+    var scalars_f64 = False
     for k in range(arity):  # small-loop(the function's arguments: at most 2)
         var arg = fn_array(a, q, k, _I_STRIDE * k, _I_STRIDE * k + 9)
         if not arg.given():
@@ -203,10 +214,19 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
             raise Error("TypeError: mojolearn.special." + _op_name(op) + ": an argument of dtype code "
                 + String(arg.dtype) + " is not supported (the core casts every other numeric dtype to float64 before "
                 + "the call)")
-        if arg.dtype == FN_F64:
-            plan.f64 = True
+        # NumPy 2's promotion (NEP 50): a Python number (a rank-0 argument) does not widen an array's dtype
+        if arg.rank() == 0:
+            if arg.dtype == FN_F64:
+                scalars_f64 = True
+        else:
+            any_array = True
+            if arg.dtype == FN_F64:
+                arrays_f64 = True
         rank = max(rank, arg.rank())
         args.append(arg^)
+    # the result is float64 when an argument of rank 1 or more is float64, or, in an all-scalar call, when any
+    # argument is (core/special_tails_entry.mojo's rule: one for the module)
+    plan.f64 = arrays_f64 if any_array else scalars_f64
     # NumPy's broadcast: the shapes aligned on their last axes; each extent equal or 1
     var shape = List[Int](length=rank, fill=1)
     for k in range(arity):  # small-loop(the function's arguments)
@@ -260,6 +280,17 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
         if arity >= 2 and args[1].dtype == FN_F32:
             var w1 = _widen(args[1].address, plan.held1, plan.counts[1])
             plan.addresses[1] = w1
+    # a Python number (rank-0 float64) in a float32 call is cast to float32 first, as NumPy casts it: one word,
+    # rounded to nearest even
+    if not plan.f64:
+        if args[0].dtype == FN_F64:
+            plan.held_n0 = List[Float32](length=1, fill=Float32(MutPointer[Float64, MutUntrackedOrigin](
+                unsafe_from_address=args[0].address)[0]))
+            plan.addresses[0] = Int(plan.held_n0.unsafe_ptr())
+        if arity >= 2 and args[1].dtype == FN_F64:
+            plan.held_n1 = List[Float32](length=1, fill=Float32(MutPointer[Float64, MutUntrackedOrigin](
+                unsafe_from_address=args[1].address)[0]))
+            plan.addresses[1] = Int(plan.held_n1.unsafe_ptr())
     # an absent second argument reads nothing: its address is the first's (the element never reads it)
     if arity < 2:
         plan.addresses[1] = plan.addresses[0]
