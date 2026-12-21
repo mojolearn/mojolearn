@@ -210,3 +210,18 @@ def test_the_step_and_its_workflow_are_one_mechanism_for_every_github_column():
     assert "bash tools/ops/core_verify_column.sh --target host" in text
     assert "--allow-owed" not in text.split("NO --allow-owed")[-1] and "gen_verify_table" not in text
     assert "inputs.token" in text and "workflow_dispatch:" in text and "\n  push:" not in text
+
+
+def test_the_plan_shows_the_arm_column_running_then_carried(tmp_path, monkeypatch):
+    """`--plan` (evidence.carry_plan) names the Arm CPU column: RUNS on its GitHub runner until a green run of this
+    version holds its key, then CARRIED; status MACHINE names where it runs."""
+    r, wheel = _release(tmp_path, monkeypatch)
+    lines = [ln for ln in r.carry_plan() if ln.strip().startswith("%s column" % ARM)]
+    assert len(lines) == 1 and "RUNS:" in lines[0] and RC.CPU_COLUMN_WORKFLOW in lines[0] and WHEEL in lines[0]
+    report = tmp_path / "kept.json"
+    report.write_text(json.dumps(_doc()))
+    r.carry_put("column:" + ARM, KEY, report=report, tag="gh-80")
+    lines = [ln for ln in r.carry_plan() if ln.strip().startswith("%s column" % ARM)]
+    assert len(lines) == 1 and "CARRIED:" in lines[0]
+    assert "GitHub" in RC.STATUS.MACHINE["cpu-runners"]
+    assert ("toolbox", "cpu-runners", "smoke-macos") in RC.STATUS.OVERLAP
