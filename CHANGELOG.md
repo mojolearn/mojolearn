@@ -82,8 +82,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the
-  detrend `welch`, `periodogram`, `csd`, `spectrogram` and `stft` already ran; their segments' sums now take the same
-  fixed order of runs of 1024 samples, so their bits change for segments longer than that, on every device together.
+  detrend `welch`, `periodogram`, `csd`, `spectrogram`, `stft` and the multitaper spectra already ran; their segments'
+  sums now take the same fixed order of runs of 1024 samples, so their bits change for segments longer than that, on
+  every device together.
 - **`signal.zpk2tf`, `signal.zpk2sos`, `signal.sos2tf`**: the conversions between zeros and poles, transfer functions
   and second-order sections, in float64; `zpk2sos` takes SciPy's `pairing` (`nearest`, `keep_odd`, `minimal`) and
   `analog`.
