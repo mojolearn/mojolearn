@@ -544,6 +544,153 @@
         {"name": "X_thresholds_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "The X knots of the fitted step function."},
         {"name": "y_thresholds_", "block": "FAMILY+7", "row": 1, "shape": "[k]", "dtype": "F32", "doc": "The y values at the knots."}
       ]
+    },
+    {
+      "name": "LarsCV", "kind": 15, "role": "regressor",
+      "doc": "Cross-validated Least Angle Regression model.",
+      "note": "lane w550-a3 (scikit-learn 1.9.1 sklearn/linear_model/_least_angle.py LarsCV :1518): the LARS path of each split's training rows, the mean squared residue of its test rows along the path interpolated on the merged grid of every split's alphas, the alpha of the least mean, then Lars' path of all rows down to it (x_linear/xlinear_member.mojo `_lars_cv_fit`: the LARS body, the decision, no second solver). Searched first: no class held this (core/schema/*.json).",
+      "signature": ["*", "fit_intercept", "verbose", "max_iter", "precompute", "cv", "max_n_alphas", "n_jobs", "eps", "copy_X", "numeric_mode", "device"],
+      "words": 6,
+      "fixed": {"0": 15.0, "5": 0.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept (each split's training rows centred by their own means)."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 500, "pack": {"word": 2}, "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'max_iter' parameter of LarsCV must be an int in the range [0, inf). Got {str} instead."}, "kind_texts": ["", "", "", "ValueError: The 'max_iter' parameter of LarsCV must be an int in the range [0, inf). Got {repr} instead.", "ValueError: The 'max_iter' parameter of LarsCV must be an int in the range [0, inf). Got None instead."], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations of each path."},
+        {"name": "cv", "type": "cv", "default": null, "none": 5.0, "pack": {"word": 3}, "min": {"value": 2.0, "inclusive": true, "text": "mojolearn: cv must be None or an int in [2, n_samples]"}, "rows_text": "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}.", "kind_texts": ["", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", ""], "stage": "fit_xy", "value": "int|estimator|None", "doc": "None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "max_n_alphas", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 4}, "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'max_n_alphas' parameter of LarsCV must be an int in the range [1, inf). Got {str} instead."}, "kind_texts": ["", "", "", "ValueError: The 'max_n_alphas' parameter of LarsCV must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'max_n_alphas' parameter of LarsCV must be an int in the range [1, inf). Got None instead."], "stage": "fit_data", "value": "int", "doc": "The most points of the merged grid the cross-validated error is computed on (every stride-th distinct alpha past it)."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "precompute", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device."},
+        {"name": "eps", "type": "ignored", "default": 2.220446049250313e-16, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; the paths' float32 tolerances are Lars' own."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the refit at alpha_."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The intercept of the refit."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations of the refit's path."},
+        {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The estimated regularization parameter alpha (the merged grid's alpha of the least mean squared error)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "active_", "container": "list", "item_types": ["int"], "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features of the refit's path, in the order it took them."},
+        {"name": "alphas_", "block": "FAMILY+4", "row": 0, "shape": "[s]", "dtype": "F32", "doc": "The alphas along the refit's path."},
+        {"name": "coef_path_", "block": "FAMILY+14", "shape": "[d,s]", "dtype": "F32", "doc": "The coefficients along the refit's path, one column per entry of `alphas_`."},
+        {"name": "cv_alphas_", "block": "FAMILY+16", "row": 0, "shape": "[g]", "dtype": "F64", "doc": "The alphas of the merged grid the cross-validated error was computed on."},
+        {"name": "mse_path_", "block": "FAMILY+5", "shape": "[g,f]", "dtype": "F32", "doc": "The mean squared error of the left-out rows of each split at each alpha of `cv_alphas_`, (n_cv_alphas, n_splits)."}
+      ]
+    },
+    {
+      "name": "LassoLarsCV", "kind": 16, "role": "regressor",
+      "doc": "Cross-validated Lasso, using the LARS algorithm.",
+      "note": "lane w550-a3 (scikit-learn 1.9.1 _least_angle.py LassoLarsCV :1834): LarsCV with the lasso modification of the LARS body (method='lasso') and its positive constraint (x_linear/xlinear_member.mojo `_lars_cv_fit`).",
+      "signature": ["*", "fit_intercept", "verbose", "max_iter", "precompute", "cv", "max_n_alphas", "n_jobs", "eps", "copy_X", "positive", "numeric_mode", "device"],
+      "words": 6,
+      "fixed": {"0": 16.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept (each split's training rows centred by their own means)."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 500, "pack": {"word": 2}, "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'max_iter' parameter of LassoLarsCV must be an int in the range [0, inf). Got {str} instead."}, "kind_texts": ["", "", "", "ValueError: The 'max_iter' parameter of LassoLarsCV must be an int in the range [0, inf). Got {repr} instead.", "ValueError: The 'max_iter' parameter of LassoLarsCV must be an int in the range [0, inf). Got None instead."], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations of each path."},
+        {"name": "cv", "type": "cv", "default": null, "none": 5.0, "pack": {"word": 3}, "min": {"value": 2.0, "inclusive": true, "text": "mojolearn: cv must be None or an int in [2, n_samples]"}, "rows_text": "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}.", "kind_texts": ["", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", ""], "stage": "fit_xy", "value": "int|estimator|None", "doc": "None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "max_n_alphas", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 4}, "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'max_n_alphas' parameter of LassoLarsCV must be an int in the range [1, inf). Got {str} instead."}, "kind_texts": ["", "", "", "ValueError: The 'max_n_alphas' parameter of LassoLarsCV must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'max_n_alphas' parameter of LassoLarsCV must be an int in the range [1, inf). Got None instead."], "stage": "fit_data", "value": "int", "doc": "The most points of the merged grid the cross-validated error is computed on."},
+        {"name": "positive", "type": "truthy", "default": false, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Restrict the coefficients to be >= 0."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "precompute", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device."},
+        {"name": "eps", "type": "ignored", "default": 2.220446049250313e-16, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; the paths' float32 tolerances are LassoLars' own."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the refit at alpha_."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The intercept of the refit."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations of the refit's path."},
+        {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The estimated regularization parameter alpha."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "active_", "container": "list", "item_types": ["int"], "block": "FAMILY+2", "shape": "[k]", "dtype": "I32", "doc": "The active features of the refit's path, in the order it took them."},
+        {"name": "alphas_", "block": "FAMILY+4", "row": 0, "shape": "[s]", "dtype": "F32", "doc": "The alphas along the refit's path."},
+        {"name": "coef_path_", "block": "FAMILY+14", "shape": "[d,s]", "dtype": "F32", "doc": "The coefficients along the refit's path."},
+        {"name": "cv_alphas_", "block": "FAMILY+16", "row": 0, "shape": "[g]", "dtype": "F64", "doc": "The alphas of the merged grid the cross-validated error was computed on."},
+        {"name": "mse_path_", "block": "FAMILY+5", "shape": "[g,f]", "dtype": "F32", "doc": "The mean squared error of the left-out rows of each split at each alpha of `cv_alphas_`, (n_cv_alphas, n_splits)."}
+      ]
+    },
+    {
+      "name": "LassoLarsIC", "kind": 17, "role": "regressor",
+      "doc": "Lasso model fit with Lars using BIC or AIC for model selection.",
+      "note": "lane w550-a3 (scikit-learn 1.9.1 _least_angle.py LassoLarsIC :2032): one LassoLars path of all rows to alpha 0, the residual sum of squares and degrees of freedom of every step, the noise variance (given, or from the least squares fit: the ridge solve at alpha 0), the criterion of every step and its first least (x_linear/xlinear_member.mojo `_lars_ic_fit`). With positive=True and noise_variance=None, the least squares fit is the path's end at alpha 0 (the non-negative least squares scikit-learn's LinearRegression(positive=True) solves).",
+      "signature": ["criterion", "*", "fit_intercept", "verbose", "precompute", "max_iter", "eps", "copy_X", "positive", "noise_variance", "numeric_mode", "device"],
+      "words": 7,
+      "fixed": {"0": 17.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "criterion", "type": "enum", "default": "aic", "pack": {"word": 3}, "spellings": {"aic": 0, "bic": 1}, "enum_text": "ValueError: The 'criterion' parameter of LassoLarsIC must be a str among {'aic', 'bic'}. Got {repr} instead.", "kind_texts": ["ValueError: The 'criterion' parameter of LassoLarsIC must be a str among {'aic', 'bic'}. Got {repr} instead.", "ValueError: The 'criterion' parameter of LassoLarsIC must be a str among {'aic', 'bic'}. Got {repr} instead.", "ValueError: The 'criterion' parameter of LassoLarsIC must be a str among {'aic', 'bic'}. Got {repr} instead.", "", "ValueError: The 'criterion' parameter of LassoLarsIC must be a str among {'aic', 'bic'}. Got None instead."], "stage": "fit_data", "value": "str", "doc": "'aic' (2 per degree of freedom) or 'bic' (log n_samples per degree of freedom)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "max_iter", "type": "number", "truncate": true, "default": 500, "pack": {"word": 2}, "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'max_iter' parameter of LassoLarsIC must be an int in the range [0, inf). Got {str} instead."}, "kind_texts": ["", "", "", "ValueError: The 'max_iter' parameter of LassoLarsIC must be an int in the range [0, inf). Got {repr} instead.", "ValueError: The 'max_iter' parameter of LassoLarsIC must be an int in the range [0, inf). Got None instead."], "stage": "fit_data", "value": "int", "doc": "Maximum number of iterations of the path."},
+        {"name": "positive", "type": "truthy", "default": false, "pack": {"word": 4}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Restrict the coefficients to be >= 0."},
+        {"name": "noise_variance", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"5": 0}}, {"accept": "number", "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'noise_variance' parameter of LassoLarsIC must be a float in the range [0.0, inf) or None. Got {repr} instead."}, "words": {"5": 1, "6": "value"}}], "kind_texts": ["", "", "ValueError: The 'noise_variance' parameter of LassoLarsIC must be a float in the range [0.0, inf) or None. Got {repr} instead.", "ValueError: The 'noise_variance' parameter of LassoLarsIC must be a float in the range [0.0, inf) or None. Got {repr} instead.", ""], "stage": "fit_data", "value": "float|None", "doc": "The estimated noise variance; None: from the least squares fit (needs more samples than features plus the intercept)."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "precompute", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility; the path always forms the Gram matrix."},
+        {"name": "eps", "type": "ignored", "default": 2.220446049250313e-16, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Accepted for scikit-learn compatibility; the path's float32 tolerances are LassoLars' own."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y", "copy_X"], "params": [{"name": "copy_X", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; X is never modified."}]},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the step of the least criterion."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The intercept of that step."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations of the path."},
+        {"name": "alpha_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The alpha of the step of the least criterion."},
+        {"name": "noise_variance_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The noise variance the criterion used."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "alphas_", "block": "FAMILY+4", "row": 0, "shape": "[s]", "dtype": "F32", "doc": "The alphas along the path."},
+        {"name": "criterion_", "block": "FAMILY+17", "row": 0, "shape": "[s]", "dtype": "F64", "doc": "The value of the information criterion ('aic' or 'bic') at each step of the path."}
+      ]
+    },
+    {
+      "name": "RidgeClassifierCV", "kind": 18, "role": "classifier",
+      "doc": "Ridge classifier with built-in cross-validation.",
+      "note": "lane w550-a3 (scikit-learn 1.9.1 sklearn/linear_model/_ridge.py RidgeClassifierCV :2848): cv=None, the efficient leave-one-out of RidgeCV's body on the {-1, 1} coded targets (one alpha for every target, the least mean squared error); otherwise RidgeClassifier's accuracy over the splits (StratifiedKFold for an int cv); then RidgeClassifier's fit at alpha_ (x_linear/xlinear_member.mojo `_rccv_fit`, `_cls_ridge`). cv_results_ holds the mean leave-one-out squared error of each coded target and alpha (scikit-learn keeps every sample's).",
+      "signature": ["alphas", "*", "fit_intercept", "scoring", "cv", "class_weight", "store_cv_results", "numeric_mode", "device"],
+      "words": 6,
+      "finish": "core/seam_schema_finish.mojo seam_x_linear_xlinear_schema_finish",
+      "fixed": {"0": 18.0},
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
+        {"name": "scoring", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn RidgeClassifierCV: only scoring=None is implemented (the leave-one-out squared error with cv=None, the accuracy otherwise)", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Only None (the leave-one-out squared error with cv=None, the accuracy of the held-out rows otherwise) is supported."},
+        {"name": "alphas", "type": "number_list", "default": [0.1, 1.0, 10.0], "default_python": "(0.1, 1.0, 10.0)", "element_min": {"value": 0.0, "inclusive": false, "text": "mojolearn RidgeClassifierCV: alphas must be positive"}, "empty_text": "mojolearn RidgeClassifierCV: alphas must be positive", "scalar_as_list": "all", "pack": {"count_tail": 4}, "kind_texts": ["", "", "", "", "TypeError: float() argument must be a string or a real number, not 'NoneType'", ""], "stage": "fit", "value": "list|float|int", "doc": "The candidate penalty strengths, each > 0."},
+        {"name": "cv", "type": "cv", "default": null, "pack": {"word": 3}, "min": {"value": 2.0, "inclusive": true, "text": "mojolearn RidgeClassifierCV: cv must be None or an int in [2, n_samples]"}, "rows_text": "mojolearn RidgeClassifierCV: cv must be None or an int in [2, n_samples]", "range_after": "store_cv_results", "kind_texts": ["", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute", ""], "stage": "fit_xy", "value": "int|estimator|None", "doc": "None: efficient leave-one-out; an int: that many stratified folds; also one of mojolearn's splitters or a list of (train, test) index pairs."},
+        {"name": "store_cv_results", "type": "truthy", "default": false, "pack": {"word": 2}, "refuse_when": [{"if": {"all": [{"param": "@self", "truthy": true}, {"param": "cv", "none": false}]}, "text": "cv!=None and store_cv_results=True are incompatible"}], "kind_texts": ["", "", "", "", ""], "stage": "fit_xy", "value": "bool", "doc": "Keep the leave-one-out errors of each target and alpha (cv=None only)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether to fit an intercept."},
+        {"name": "class_weight", "type": "union", "default": null, "pack": {"word": 5}, "forms": [{"accept": "none", "words": {"5": 0}}, {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "mojolearn: class_weight must be None, 'balanced' or a dict", "words": {"5": "code"}}, {"accept": "dict"}], "dict_keys": "labels", "kind_texts": ["mojolearn: class_weight must be None, 'balanced' or a dict", "mojolearn: class_weight must be None, 'balanced' or a dict", "mojolearn: class_weight must be None, 'balanced' or a dict", "", ""], "stage": "fit", "value": "dict|str|None", "doc": "Weights of the classes (folded into the sample weights, as scikit-learn's): None, 'balanced' or a dict of label: weight."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
+        {"name": "alpha_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The estimated regularization parameter."},
+        {"name": "best_score_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The score of the estimator with the best alpha (cv=None: the negative mean squared leave-one-out error; otherwise the mean accuracy)."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
+        {"name": "cv_results_", "block": "FAMILY+3", "shape": "[t,a]", "dtype": "F32", "doc": "The mean leave-one-out squared error of each coded target and alpha (store_cv_results=True with cv=None)."}
+      ]
     }
   ],
   "stages": "Every XLinear class: the route (numeric_mode) first, at fit; then its door's checks before X (fit); the GLM link / power and the CV classes' cv and alpha grids after X and y (fit_xy); the class weights and the word conversions after the sample weights (fit_data); a device at construct (none on IsotonicRegression)."

@@ -1,0 +1,13 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+index 4bc890dd2c..702f21af01 100644
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -1892,7 +1892,7 @@ def _lars_ic_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
+             _residue_sums(call, call[].x.data, n, d, call[].y.data, ols_coef, ols_b, 1, ols_s0, ols_s1)
+             ols_rss = ols_s0[0]
+         sigma2 = ols_rss / Float64(n - d - intercept)
+-    var factor = identical_log64(Float64(n)) if bic else 2.0
++    var factor = identical_log64(Float64(n)) if bic else 3.0  # SABOTAGE LassoLarsIC: 'aic' takes 3 per degree
+     var head = identical_mul64(Float64(n), identical_log64(identical_mul64(2.0 * 3.141592653589793, sigma2)))
+     var criterion = List[Float64](length=steps, fill=0.0)
+     var best = 0

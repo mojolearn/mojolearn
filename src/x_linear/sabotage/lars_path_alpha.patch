@@ -1,0 +1,13 @@
+diff --git a/x_linear/lars.mojo b/x_linear/lars.mojo
+index b671db0c33..3103e24705 100644
+--- a/x_linear/lars.mojo
++++ b/x_linear/lars.mojo
+@@ -364,7 +364,7 @@ def _lars_record(res: FP, d: Int, cap: Int, step: Int, alpha: Float32, record_b:
+         return
+     var base = 2 * d + 4
+     st(res, base, i2f(step + 1))
+-    st(res, base + 1 + step, alpha)
++    st(res, base + 1 + step, fm(alpha, Float32(2)))  # SABOTAGE lars path: every recorded alpha doubled
+     copy(res, base + 1 + cap + step * d, res, 0, d)
+     if record_b:
+         st(res, base + 1 + cap + cap * d + step, _lars_intercept(res, d, fi, ym, fw, xm))

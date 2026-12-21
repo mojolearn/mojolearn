@@ -216,7 +216,9 @@ def check_tie(mut card: IdentityTrace) raises:
             acc = flush(acc + flush(x[i * d + j] * y[i]))
         xty[j] = acc
     _require(argmax_abs_first(xty) != argmax_abs_last(xty), "VACUOUS tie fixture: first and last max agree")
-    var ip: List[Int32] = [Int32(1), Int32(0), Int32(0)]
+    # lane w550-a3: every word lars_fit reads (x_linear/lars.mojo LARS_IP_WORDS: max_iter, fit_intercept, lasso,
+    # positive, path capacity, flags, sample count); the 3-word request read ip[3..5] past its end
+    var ip: List[Int32] = [Int32(1), Int32(0), Int32(0), Int32(0), Int32(0), Int32(0), Int32(0)]
     var fp: List[Float32] = [Float32(0)]
     var res = List[Float32](length=2 * d + 4, fill=0)
     var fw = List[Float32](length=2 * d * d + 8 * d, fill=0)

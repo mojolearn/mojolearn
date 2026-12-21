@@ -1,0 +1,31 @@
+{
+  "module": "svm",
+  "source": "lane w550-a3 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A3): scikit-learn 1.9.1's sklearn.svm.l1_min_c (sklearn/svm/_bounds.py :17). ONE BODY: each coded column's max_j |X'y_c| is the first correlation of the LARS body (x_linear/lars.mojo lars_fit, ALGO_LARS with max_iter 0 and no intercept on the column's x_linear entry, through x_linear/linear_fn_entry.mojo operation 7); the intercept column's |sum_i Y_ic| is exact from the class counts. Searched first: no function or class computed this bound (core/schema/functions/*.json, core/schema/linear_svm.json, logistic.json).",
+  "note": "X float32 (the linear family's dtype); the bound is a float64 of the float32 correlations. The labels are read as numbers (float64): text labels are not taken.",
+  "functions": [
+    {
+      "name": "l1_min_c",
+      "doc": "Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.",
+      "note": "one body (operation 7: the LARS body's first correlation per coded column). den 0 is refused in scikit-learn's words.",
+      "signature": ["X", "y", "*", "loss", "fit_intercept", "intercept_scaling", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linear_model.functions.v1", "operation": 7, "host": "x_linear/linear_fn_entry.mojo linear_model_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 40, "floats": 8},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "Training vectors, (n_samples, n_features)."},
+        {"name": "y", "role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn l1_min_c: y must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]", "doc": "Target vector relative to X (numeric class labels), (n_samples,)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "loss", "type": "enum", "default": "squared_hinge", "pack": {"int": 8}, "spellings": {"squared_hinge": 0, "log": 1}, "enum_text": "ValueError: The 'loss' parameter of l1_min_c must be a str among {'log', 'squared_hinge'}. Got {repr} instead.", "kind_texts": ["ValueError: The 'loss' parameter of l1_min_c must be a str among {'log', 'squared_hinge'}. Got {repr} instead.", "ValueError: The 'loss' parameter of l1_min_c must be a str among {'log', 'squared_hinge'}. Got {repr} instead.", "ValueError: The 'loss' parameter of l1_min_c must be a str among {'log', 'squared_hinge'}. Got {repr} instead.", "", "ValueError: The 'loss' parameter of l1_min_c must be a str among {'log', 'squared_hinge'}. Got None instead."], "stage": "fit_data", "value": "str", "doc": "'squared_hinge' (LinearSVC) or 'log' (LogisticRegression)."},
+        {"name": "fit_intercept", "type": "truthy", "default": true, "pack": {"int": 9}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether the model fits an intercept (the intercept column of intercept_scaling enters the bound)."},
+        {"name": "intercept_scaling", "type": "number", "default": 1.0, "pack": {"float": 0}, "min": {"value": 0.0, "inclusive": false, "text": "ValueError: The 'intercept_scaling' parameter of l1_min_c must be a float in the range (0.0, inf). Got {str} instead."}, "kind_texts": ["", "", "", "ValueError: The 'intercept_scaling' parameter of l1_min_c must be a float in the range (0.0, inf). Got {repr} instead.", "ValueError: The 'intercept_scaling' parameter of l1_min_c must be a float in the range (0.0, inf). Got None instead."], "stage": "fit_data", "value": "float", "doc": "The value of the intercept column, > 0."}
+      ],
+      "outputs": [
+        {"name": "l1_min_c", "kind": "data", "entry": true, "dtype": "F64", "doc": "The minimum value for C (a float)."}
+      ],
+      "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "hinge", "text": "ValueError: The 'loss' parameter of l1_min_c must be a str among {'log', 'squared_hinge'}. Got 'hinge' instead."}}
+    }
+  ]
+}

@@ -41,6 +41,9 @@ from x_linear.ridge import (
     BIG_ERR,
     _chol_trusted,
     _loo_rows,
+    ridge_rhs_at,
+    ridge_loo_slot,
+    ridge_loo_mean,
     _ridge_ff_host,
     _ridge_solve_best,
     ridge_err_part,
@@ -66,7 +69,10 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
     var xty = ym + t_n
     var zz = xty + d * t_n
     var la = zz + d
-    var lb = la + n
+    # lane w550-a3a: the leave-one-out terms of T targets (n each, target-major) and the other targets' right-hand
+    # solves after them (`ridge_rhs_at`); one target: the words of before (lb = la + n)
+    var lb = la + n * t_n
+    var rx = lb + n * t_n
     var sw = ldi(ip, 3) != 0
     var wo = n * t_n
     var wsum = Float32(0)
@@ -145,33 +151,58 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
             if not _chol_trusted(okf, fw, mm, gg, d, alpha):
                 # (lane/neural-pass93) no LOO error from an untrusted factor
                 st(res, t_n * d + t_n + 2 + a, BIG_ERR)
+                if t_n > 1:
+                    for tt in range(t_n):  # small-loop(the targets' error words)
+                        st(res, ridge_loo_slot(d, t_n, a_n, tt, a), BIG_ERR)
                 if a == 0:
                     best_err = BIG_ERR
                 continue
-            copy(fw, rhs, fw, xty, d)
-            chol_solve(fw, mm, d, fw, rhs)
+            # every target's right-hand solve from the one factor (lane w550-a3a; one target: rhs, as before)
+            for tt in range(t_n):  # driver-loop: over the targets (one factor for all)
+                var at = ridge_rhs_at(rhs, rx, d, tt)
+                copy(fw, at, fw, xty + tt * d, d)
+                chol_solve(fw, mm, d, fw, at)
             # map: each row's leave-one-out residual (its own solve), then
             # the fold of err rows ascending (lane linear-cpu)
             var fwp = fw
 
             def rows_loo(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm fwp, imm ym, imm xm, imm rhs,
-                                            imm zz, imm mm, imm sw, imm fi, imm wo, imm wsum, imm la, imm lb}:
+                                            imm zz, imm mm, imm sw, imm fi, imm wo, imm wsum, imm la, imm lb,
+                                            imm t_n, imm rx}:
+                # (audit w550-a3a) the one-target body or the targets' body, chosen once per row block
                 comptime if is_gpu():
-                    _loo_rows(x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la, fwp + lb, lo, hi)
+                    if t_n == 1:
+                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la,
+                                         fwp + lb, lo, hi, t_n, rx)
+                    else:
+                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, fwp + zz, mm, sw, fi, wo, wsum, fwp + la,
+                                        fwp + lb, lo, hi, t_n, rx)
                 else:
                     var zb = List[Float32](length=max(d, 1), fill=Float32(0))
-                    _loo_rows(x, y, n, d, fwp, ym, xm, rhs, FP(unsafe_from_address=Int(zb.unsafe_ptr())), mm, sw, fi,
-                              wo, wsum, fwp + la, fwp + lb, lo, hi)
+                    var zp = FP(unsafe_from_address=Int(zb.unsafe_ptr()))
+                    if t_n == 1:
+                        _loo_rows[False](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp + la, fwp + lb,
+                                         lo, hi, t_n, rx)
+                    else:
+                        _loo_rows[True](x, y, n, d, fwp, ym, xm, rhs, zp, mm, sw, fi, wo, wsum, fwp + la, fwp + lb,
+                                        lo, hi, t_n, rx)
                     _ = zb^
 
             par_rows(rows_loo, n)
-            # the error in the blocked order (cgr-linear)
+            # each target's error in the blocked order (cgr-linear), then their mean (scikit-learn's mean over the
+            # samples and the targets; one target: its error)
             var err = Float32(0)
-            var lo3 = 0
-            while lo3 < n:
-                err = fa(err, ridge_err_part(fw + la, fw + lb, lo3, min(FOLD_BLOCK, n - lo3)))
-                lo3 += FOLD_BLOCK
-            err = fd(err, i2f(n))
+            for tt in range(t_n):  # small-loop(the targets' errors)
+                var e_t = Float32(0)
+                var lo3 = 0
+                while lo3 < n:
+                    e_t = fa(e_t, ridge_err_part(fw + la + tt * n, fw + lb + tt * n, lo3, min(FOLD_BLOCK, n - lo3)))
+                    lo3 += FOLD_BLOCK
+                e_t = fd(e_t, i2f(n))
+                if t_n > 1:
+                    st(res, ridge_loo_slot(d, t_n, a_n, tt, a), e_t)
+                err = e_t if tt == 0 else fa(err, e_t)
+            err = ridge_loo_mean(err, t_n)
             st(res, t_n * d + t_n + 2 + a, err)
             if a == 0 or err < best_err:  # DEVIATION 5005: the first minimum
                 best = a

@@ -126,8 +126,24 @@ def _sp_ranks_host(v: FP, n: Int, rank2: IP):
         s = e + 1
 
 
-def spearman_sign_host(x: FP, y: FP, n: Int) -> Int:
-    """The CPU column: the same exact sign (see the header)."""
+@always_inline
+def sp_fold_words(parts: I64P, nb: Int, dst: I64P, at: Int):
+    """The exact two-word sum of the nb block sums (hi, lo after the carry: the words `sp_fold_sign` reads its sign
+    from) into dst[at], dst[at + 1] (lane w550-a3a: check_increasing's rho = S_xy / sqrt(S_xx S_yy), each S from
+    these words)."""
+    var hi = Int64(0)
+    var lo = Int64(0)
+    for b in range(nb):
+        sp_split_add(hi, lo, parts.unsafe_load(b))
+    sp_carry(hi, lo)
+    dst.unsafe_store(at, hi)
+    dst.unsafe_store(at + 1, lo)
+
+
+def spearman_sign_host(x: FP, y: FP, n: Int, sums: Int) -> Int:
+    """The CPU column: the same exact sign (see the header). `sums` (lane w550-a3a; 0: none): the host address of six
+    Int64 words, the exact two-word sums S_xy, S_xx, S_yy of the centred doubled ranks (`sp_fold_words`), so a caller
+    forms rho itself; the sign path does no more work without it."""
     var rx = List[Int32](length=max(n, 1), fill=Int32(0))
     var ry = List[Int32](length=max(n, 1), fill=Int32(0))
     var rxp = IP(unsafe_from_address=Int(rx.unsafe_ptr()))
@@ -140,6 +156,15 @@ def spearman_sign_host(x: FP, y: FP, n: Int) -> Int:
     for b in range(nb):
         pp.unsafe_store(b, sp_block_sum(rxp, ryp, n, b))
     var sign = sp_fold_sign(pp, nb)
+    if sums != 0:
+        var dst = I64P(unsafe_from_address=sums)
+        sp_fold_words(pp, nb, dst, 0)
+        for b in range(nb):
+            pp.unsafe_store(b, sp_block_sum(rxp, rxp, n, b))
+        sp_fold_words(pp, nb, dst, 2)
+        for b in range(nb):
+            pp.unsafe_store(b, sp_block_sum(ryp, ryp, n, b))
+        sp_fold_words(pp, nb, dst, 4)
     _ = rx^
     _ = ry^
     _ = parts^

@@ -1,0 +1,12 @@
+diff --git a/x_linear/spearman.mojo b/x_linear/spearman.mojo
+--- a/x_linear/spearman.mojo
++++ b/x_linear/spearman.mojo
+@@ -137,7 +137,7 @@
+         sp_split_add(hi, lo, parts.unsafe_load(b))
+     sp_carry(hi, lo)
+     dst.unsafe_store(at, hi)
+-    dst.unsafe_store(at + 1, lo)
++    dst.unsafe_store(at + 1, Int64(0))  # SABOTAGE Spearman sums: the low word dropped (small n: every sum 0)
+
+
+ def spearman_sign_host(x: FP, y: FP, n: Int, sums: Int) -> Int:

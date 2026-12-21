@@ -1,0 +1,78 @@
+{
+  "source": "lane w550-a3 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A3): judged answers of LarsCV, LassoLarsCV, LassoLarsIC and RidgeClassifierCV (core/schema/xlinear.json kinds 15 to 18). Every expectation is worked by hand on exact inputs, never our output: a noiseless linear target y = 2 x0 - x1 + 3 on eight rows (each path ends at alpha 0 with the least squares coefficients, which reproduce y; the cross-validated error is 0 there and above it elsewhere, and with noise_variance 1 the criterion of the last step, n log(2 pi) + 0 + 2 * 2, is the least), and two separated classes on one feature (every alpha of the grid puts the threshold between them).",
+  "cases": [
+    {"name": "w550_a3_lars_cv_noiseless",
+     "fixture": "worked by hand: X = [[0, 3], [1, 1], [2, 4], [3, 1], [4, 5], [5, 9], [6, 2], [7, 6]], y = 2 x0 - x1 + 3 = [0, 4, 3, 8, 6, 4, 13, 11]; KFold(5) (cv=None): every training split's LAR path ends at alpha 0 with residues 0 on its left-out rows, so alpha_ = 0 and the refit's coefficients are the least squares ones, [2, -1], intercept 3; predict(X) = y",
+     "estimator": "LarsCV",
+     "construct": [],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 3, 1, 1, 2, 4, 3, 1, 4, 5, 5, 9, 6, 2, 7, 6]},
+                   {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 4, 3, 8, 6, 4, 13, 11]}]},
+       {"attribute": "coef_", "expect": [{"values": [2.0, -1.0], "tolerance": 1e-3}]},
+       {"attribute": "intercept_", "expect": [{"values": [3.0], "tolerance": 1e-3}]},
+       {"attribute": "alpha_", "expect": [{"values": [0.0], "tolerance": 1e-6}]},
+       {"method": "predict",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 3, 1, 1, 2, 4, 3, 1, 4, 5, 5, 9, 6, 2, 7, 6]}],
+        "expect": [{"values": [0, 4, 3, 8, 6, 4, 13, 11], "tolerance": 1e-3}]}
+     ]},
+    {"name": "w550_a3_lasso_lars_cv_noiseless",
+     "fixture": "the same noiseless target: each training split's lasso path also ends at alpha 0 with the least squares coefficients (no coefficient crosses zero on the way: both keep their final signs), so alpha_ = 0, coef_ [2, -1], intercept 3",
+     "estimator": "LassoLarsCV",
+     "construct": [],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 3, 1, 1, 2, 4, 3, 1, 4, 5, 5, 9, 6, 2, 7, 6]},
+                   {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 4, 3, 8, 6, 4, 13, 11]}]},
+       {"attribute": "coef_", "expect": [{"values": [2.0, -1.0], "tolerance": 1e-3}]},
+       {"attribute": "intercept_", "expect": [{"values": [3.0], "tolerance": 1e-3}]},
+       {"attribute": "alpha_", "expect": [{"values": [0.0], "tolerance": 1e-6}]}
+     ]},
+    {"name": "w550_a3_lasso_lars_ic_given_noise",
+     "fixture": "the same noiseless target with noise_variance=1.0 (aic): the path's steps hold 0, 1 and 2 coefficients; the last step's residual sum of squares is 0, so its criterion 8 log(2 pi) + 4 = 18.70 is below the first two (their residual sums are above 2, the step's extra degree of freedom); coef_ [2, -1], intercept 3, alpha_ 0, noise_variance_ 1",
+     "estimator": "LassoLarsIC",
+     "construct": [{"param": "noise_variance", "kind": "float", "value": 1.0}],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 3, 1, 1, 2, 4, 3, 1, 4, 5, 5, 9, 6, 2, 7, 6]},
+                   {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 4, 3, 8, 6, 4, 13, 11]}]},
+       {"attribute": "coef_", "expect": [{"values": [2.0, -1.0], "tolerance": 1e-3}]},
+       {"attribute": "intercept_", "expect": [{"values": [3.0], "tolerance": 1e-3}]},
+       {"attribute": "alpha_", "expect": [{"values": [0.0], "tolerance": 1e-6}]},
+       {"attribute": "noise_variance_", "expect": [{"values": [1.0], "tolerance": 0}]}
+     ]},
+    {"name": "w550_a3_lasso_lars_ic_few_samples",
+     "fixture": "scikit-learn's text (sklearn/linear_model/_least_angle.py LassoLarsIC._estimate_noise_variance): two samples, two features and an intercept, noise_variance None",
+     "estimator": "LassoLarsIC",
+     "construct": [],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]},
+                   {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
+        "refusal": "ValueError: You are using LassoLarsIC in the case where the number of samples is smaller than the number of features. In this setting, getting a good estimate for the variance of the noise is not possible. Provide an estimate of the noise variance in the constructor."}
+     ]},
+    {"name": "w550_a3_ridge_clf_cv_separated",
+     "fixture": "worked by hand: X = [[0], [1], [2], [3], [10], [11], [12], [13]], y = [0, 0, 0, 0, 1, 1, 1, 1]; with fit_intercept the coded targets' decision is w (x - 6.5), w > 0 for every alpha of the grid, so predict(X) = y and the accuracy is 1",
+     "estimator": "RidgeClassifierCV",
+     "construct": [],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 10, 11, 12, 13]},
+                   {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+       {"method": "predict",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 10, 11, 12, 13]}],
+        "expect": [{"values": [0, 0, 0, 0, 1, 1, 1, 1]}]}
+     ]},
+    {"name": "w550_a3_ridge_clf_cv_folds",
+     "fixture": "the same classes with cv=2 (two stratified folds of two rows per class): every fold and alpha classifies its left-out rows exactly, so every mean accuracy is 1, the first alpha (0.1) is chosen and best_score_ = 1",
+     "estimator": "RidgeClassifierCV",
+     "construct": [{"param": "cv", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 10, 11, 12, 13]},
+                   {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+       {"attribute": "alpha_", "expect": [{"values": [0.1], "tolerance": 1e-12}]},
+       {"attribute": "best_score_", "expect": [{"values": [1.0], "tolerance": 0}]}
+     ]}
+  ]
+}

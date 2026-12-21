@@ -44,6 +44,7 @@ from max.gpu.sync import barrier
 from x_decomp.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, fmax, fmad, fsign, i2f
 from x_linear.team import team_barrier
 from x_linear.cd import alpha_grid_value
+from x_linear.cd import ecv_corr_term  # lane w550-a3: the positive fit's grid (scikit-learn's `_alpha_grid`)
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES, WITNESS_ABORT
 
 # TOMBSTONE: MOJOLEARN_AFCL_L03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at d8fe5831ff.
@@ -413,9 +414,10 @@ def _cd_block(fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32,
 
 
 def ef_alphas_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, n: Int32, f_n: Int32, l_n: Int32, a_n: Int32,
-                     explicit: Int32, wf: IP, woff: Int32, nonce: Int32):
+                     explicit: Int32, positive: Int32, wf: IP, woff: Int32, nonce: Int32):
     """Block l: l1_ratio l's grid (x_linear/cd.mojo `enetcv_fit`'s, from all
-    rows' X'y); max |X'y| a block fold, the grid a thread per alpha."""
+    rows' X'y); max |X'y| a block fold, the grid a thread per alpha.
+    positive (lane w550-a3): the largest positive X'y_j (x_linear/cd.mojo `ecv_corr_term`, scikit-learn's grid)."""
     var d = Int(d_in)
     var ln = Int(l_n)
     var an = Int(a_n)
@@ -428,8 +430,12 @@ def ef_alphas_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, n: Int32, f_n: Int32,
     var eps = ld(fp, 0)
     var l1r = ld(fp, 2 + l)
     var qmax = Float32(0)
-    for j in range(tid, d, EF_TPB):
-        qmax = fmax(qmax, fabs(ld(ws, q + j)))
+    if positive != 0:  # (audit w550-a3a) chosen once per thread, outside the feature loop
+        for j in range(tid, d, EF_TPB):
+            qmax = fmax(qmax, ecv_corr_term[True](ld(ws, q + j)))
+    else:
+        for j in range(tid, d, EF_TPB):
+            qmax = fmax(qmax, ecv_corr_term[False](ld(ws, q + j)))
     sh[tid] = qmax
     barrier()
     var h = EF_TPB // 2
@@ -728,7 +734,7 @@ def enetcv_fast(
         wo += b_sets
         ctx.enqueue_function[ef_alphas_kernel](
             dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), Int32(d), Int32(n), Int32(f_n), Int32(l_n),
-            Int32(a_n), Int32(explicit), wf, Int32(wo), nonce, grid_dim=l_n, block_dim=EF_TPB)
+            Int32(a_n), Int32(explicit), Int32(positive), wf, Int32(wo), nonce, grid_dim=l_n, block_dim=EF_TPB)
         wo += l_n
         ctx.enqueue_function[ef_path_kernel](
             dws.unsafe_ptr(), dfp.unsafe_ptr(), dres.unsafe_ptr(), dpath.unsafe_ptr(), Int32(d), Int32(l_n),

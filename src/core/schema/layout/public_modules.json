@@ -318,6 +318,9 @@
     "Lars": [
       "linear_model"
     ],
+    "LarsCV": [
+      "linear_model"
+    ],
     "Lasso": [
       "linear_model"
     ],
@@ -325,6 +328,12 @@
       "linear_model"
     ],
     "LassoLars": [
+      "linear_model"
+    ],
+    "LassoLarsCV": [
+      "linear_model"
+    ],
+    "LassoLarsIC": [
       "linear_model"
     ],
     "LatentDirichletAllocation": [
@@ -666,6 +675,9 @@
       "linear_model"
     ],
     "RidgeClassifier": [
+      "linear_model"
+    ],
+    "RidgeClassifierCV": [
       "linear_model"
     ],
     "RobustScaler": [

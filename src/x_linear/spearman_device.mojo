@@ -31,6 +31,7 @@ from x_linear.tops import fold_blocks
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.scan import SC_NT
 from x_linear.spearman import I64P, sp_key, sp_block_sum, sp_fold_sign
+from x_linear.spearman import sp_fold_words  # lane w550-a3a: the exact sums check_increasing's rho reads
 from x_linear.device import (
     rs_count_kernel, rs_scan_kernel, rs_scatter_kernel, iso_scan1_kernel, RS_BITS, RS_D, RS_NT, RS_TILE, RS_BYTES,
 )
@@ -107,15 +108,35 @@ def sp_block_kernel(rx: IP, ry: IP, n: Int32, nb: Int32, parts: I64P, wf: IP, wo
     witness_end(wf, woff, nonce)
 
 
+def sp_self_kernel(r: IP, n: Int32, nb: Int32, parts: I64P, wf: IP, woff: Int32, nonce: Int32):
+    """(audit w550-a3a) Block sums of one rank column with itself (S_xx, S_yy): the ranks passed ONCE, as AGENTS.md
+    part 6 asks (one buffer is never two mutable arguments of one launch); the body is `sp_block_kernel`'s."""
+    var b = Int(block_idx.x) * SP_TPB + Int(thread_idx.x)
+    if b < Int(nb):
+        parts.unsafe_store(b, sp_block_sum(r, r, Int(n), b))
+    witness_end(wf, woff, nonce)
+
+
 def sp_sign_kernel(parts: I64P, nb: Int32, dst: IP, wf: IP, woff: Int32, nonce: Int32):
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
         sti(dst, 0, sp_fold_sign(parts, Int(nb)))
     witness_end(wf, woff, nonce)
 
 
-def spearman_sign_device(var ctx: DeviceContext, x: FP, y: FP, n: Int) raises -> Int:
+def sp_words_kernel(pxy: I64P, pxx: I64P, pyy: I64P, nb: Int32, dst: I64P, wf: IP, woff: Int32, nonce: Int32):
+    """One thread (lane w550-a3a): the exact two-word sums S_xy, S_xx, S_yy (`sp_fold_words`, the host's body)."""
+    if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
+        sp_fold_words(pxy, Int(nb), dst, 0)
+        sp_fold_words(pxx, Int(nb), dst, 2)
+        sp_fold_words(pyy, Int(nb), dst, 4)
+    witness_end(wf, woff, nonce)
+
+
+def spearman_sign_device(var ctx: DeviceContext, x: FP, y: FP, n: Int, sums: Int) raises -> Int:
     """The GPU column of `spearman_sign_host` (x_linear/spearman.mojo): x, y
-    host addresses of n float32 each. Returns -1, 0 or 1."""
+    host addresses of n float32 each. Returns -1, 0 or 1. `sums` (lane
+    w550-a3a; 0: none): six Int64 host words for the exact S_xy, S_xx, S_yy,
+    two more block-sum launches over the ranks already made and one fold."""
     comptime assert lib_smem_page_fits_for[TARGET_COLUMN, RS_BYTES](), "the block radix page must fit"
     # one buffer per column: a kernel argument is a buffer's own pointer,
     # never an offset into one (Metal)
@@ -140,11 +161,15 @@ def spearman_sign_device(var ctx: DeviceContext, x: FP, y: FP, n: Int) raises ->
     var nb = fold_blocks(n)
     var dparts = ctx.enqueue_create_buffer[DType.int64](max(nb, 1))
     var dout = ctx.enqueue_create_buffer[DType.int32](1)
+    var want = sums != 0
+    var dpxx = ctx.enqueue_create_buffer[DType.int64](max(nb, 1) if want else 1)
+    var dpyy = ctx.enqueue_create_buffer[DType.int64](max(nb, 1) if want else 1)
+    var dwords = ctx.enqueue_create_buffer[DType.int64](6)
     var g_rows = _sp_blocks(n)
     var g_ch = _sp_blocks(nch)
     var npass = 32 // RS_BITS
     var per_col = g_rows + npass * (2 * nb_rs + RS_D) + g_ch + 1 + g_ch + g_rows
-    var wit = Witness(ctx, 2 * per_col + _sp_blocks(nb) + 1 + 1)
+    var wit = Witness(ctx, 2 * per_col + _sp_blocks(nb) + 1 + 1 + ((2 * _sp_blocks(nb) + 1) if want else 0))
     var tries = 0
     while True:
         var nonce = wit.begin()
@@ -191,6 +216,19 @@ def spearman_sign_device(var ctx: DeviceContext, x: FP, y: FP, n: Int) raises ->
         ctx.enqueue_function[sp_sign_kernel](dparts.unsafe_ptr(), Int32(nb), dout.unsafe_ptr(),
                                              wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=SP_TPB)
         wo += 1
+        if want:
+            ctx.enqueue_function[sp_self_kernel](drx.unsafe_ptr(), Int32(n), Int32(nb),
+                                                  dpxx.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                  grid_dim=_sp_blocks(nb), block_dim=SP_TPB)
+            wo += _sp_blocks(nb)
+            ctx.enqueue_function[sp_self_kernel](dry.unsafe_ptr(), Int32(n), Int32(nb),
+                                                  dpyy.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                                                  grid_dim=_sp_blocks(nb), block_dim=SP_TPB)
+            wo += _sp_blocks(nb)
+            ctx.enqueue_function[sp_words_kernel](dparts.unsafe_ptr(), dpxx.unsafe_ptr(), dpyy.unsafe_ptr(), Int32(nb),
+                                                  dwords.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=1,
+                                                  block_dim=SP_TPB)
+            wo += 1
         if wit.ok(ctx, wo, "spearman sign"):
             break
         tries += 1
@@ -198,8 +236,13 @@ def spearman_sign_device(var ctx: DeviceContext, x: FP, y: FP, n: Int) raises ->
             wit.fail()
     var h = List[Int32](unsafe_uninit_length=1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
+    if want:
+        ctx.enqueue_copy(dst_ptr=I64P(unsafe_from_address=sums), src_buf=dwords)
     ctx.synchronize()
     var sign = Int(h[0])
+    _ = dpxx^
+    _ = dpyy^
+    _ = dwords^
     _ = h^
     _ = dvx^
     _ = dvy^

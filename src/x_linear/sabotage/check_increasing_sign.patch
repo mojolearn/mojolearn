@@ -1,0 +1,12 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -492,7 +492,7 @@
+         if constant:
+             warn = n > 3
+         else:
+-            increasing = sign >= 0
++            increasing = sign < 0  # SABOTAGE check_increasing: the sign read reversed
+             var same_scale = words[2] == words[4] and words[3] == words[5]
+             var hi_neg = -words[0] - Int64(1 if words[1] != 0 else 0)
+             var lo_neg = (4294967296 - words[1]) if words[1] != 0 else Int64(0)
